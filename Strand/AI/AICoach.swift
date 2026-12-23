@@ -1194,7 +1194,7 @@ final class AICoachEngine: ObservableObject {
     /// Used in place of the metrics context when the user has NOT granted data access.
     private let noConsentNote = """
     NOTE: The user has not granted access to their biometric data. Coach generally. Encourage \
-    them to enable "Let the coach use my data" for guidance tailored to their real numbers.
+    them to enable "What the coach may read" in Coach settings for guidance tailored to their real numbers.
     """
 
     init(repo: any CoachDataReading, memory: any CoachMemoryIndex, session: URLSession = .shared) {
