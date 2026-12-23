@@ -158,4 +158,23 @@ final class CoachLanguagePromptTests: XCTestCase {
         XCTAssertTrue(prompt.hasSuffix(language.promptClause))
         XCTAssertTrue(prompt.contains("Do not switch languages"))
     }
+
+    func testClockLineAndProposalDateIgnoreThaiBuddhistCalendar() throws {
+        let utc = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = utc
+        let expectedDate = try XCTUnwrap(gregorian.date(from: DateComponents(
+            year: 2026, month: 12, day: 24, hour: 8, minute: 30)))
+
+        var thaiBuddhist = Calendar(identifier: .buddhist)
+        thaiBuddhist.locale = Locale(identifier: "th_TH@calendar=buddhist")
+        thaiBuddhist.timeZone = utc
+
+        let line = AICoachEngine.clockLine(now: expectedDate, calendar: thaiBuddhist)
+        XCTAssertEqual(line, "Right now: Thursday, 2026-12-24, morning.")
+
+        let parsed = try XCTUnwrap(AICoachEngine.parseProposalDate(
+            dayKey: "2026-12-24", time: "08:30", calendar: thaiBuddhist))
+        XCTAssertEqual(parsed, expectedDate)
+    }
 }
