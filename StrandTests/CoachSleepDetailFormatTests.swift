@@ -198,4 +198,19 @@ final class CoachSleepDetailFormatTests: XCTestCase {
         XCTAssertTrue(text.contains("    awake 17m"), "got:\n\(text)")
         XCTAssertFalse(text.contains("stages:"), "minutes dict must not emit a stages timeline, got:\n\(text)")
     }
+
+    func testEfficiencyFractionAndPercentageBothFormatAsPercentage() {
+        func dayWithEfficiency(_ eff: Double?) -> DailyMetric {
+            DailyMetric(day: "2026-10-30", totalSleepMin: 420, efficiency: eff, deepMin: 80, remMin: 90,
+                        lightMin: 250, disturbances: 2, restingHr: 50, avgHrv: 60, recovery: 70,
+                        strain: 10, exerciseCount: nil)
+        }
+        let fractionText = AICoachEngine.formatSleepDetail(recentDays: [dayWithEfficiency(0.96)],
+                                                           sessions: [], habitualMidsleepSec: nil)
+        XCTAssertTrue(fractionText.contains("eff 96%"), "got:\n\(fractionText)")
+
+        let percentText = AICoachEngine.formatSleepDetail(recentDays: [dayWithEfficiency(96)],
+                                                          sessions: [], habitualMidsleepSec: nil)
+        XCTAssertTrue(percentText.contains("eff 96%"), "got:\n\(percentText)")
+    }
 }

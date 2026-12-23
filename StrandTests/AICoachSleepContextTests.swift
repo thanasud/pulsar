@@ -48,5 +48,7 @@ final class AICoachSleepContextTests: XCTestCase {
         XCTAssertEqual(e.efficiencyPercentOrDash(0), "—")
         // Above a fraction but below the percentage split: not a value this can honestly render.
         XCTAssertEqual(e.efficiencyPercentOrDash(1.2), "—")
+        XCTAssertEqual(AICoachEngine.formatEfficiencyPercentOrDash(0.96), "96%")
+        XCTAssertEqual(AICoachEngine.formatEfficiencyPercentOrDash(96.0), "96%")
     }
 }
