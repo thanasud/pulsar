@@ -67,7 +67,7 @@ struct CoachFirstUseSheet: View {
                               ? (forgeDesign
                                  ? "To answer well, it sends a short summary of your relevant metrics to the provider you chose, using your own key. That happens when you ask, and for its short notes after a workout and in the evening: at most three a day, never between 22:00 and 07:00, and each kind can be turned off. Nothing is sent otherwise."
                                  : "To answer well, it sends a short summary of your relevant metrics to the provider you chose — using your own key, and only when you ask. Nothing is sent otherwise.")
-                              : "Data sharing is OFF right now, so answers stay generic. Turn on \"Let the coach use my data\" in Settings → Privacy & data to have it answer from your real metrics — using your own key, and only when you ask.")
+                              : "Data sharing is OFF right now, so answers stay generic. Choose a level under \"What the coach may read\" in Coach settings → Data and privacy to have it answer from your real metrics — using your own key, and only when you ask.")
                     }
 
                     Button { showInfo = true } label: {

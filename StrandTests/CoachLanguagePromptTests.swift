@@ -13,22 +13,41 @@ final class CoachLanguagePromptTests: XCTestCase {
     private func makeEngine() -> AICoachEngine {
         UserDefaults.standard.removeObject(forKey: AICoachEngine.systemPromptKey)
         UserDefaults.standard.removeObject(forKey: CoachPersona.defaultsKey)
+        UserDefaults.standard.removeObject(forKey: CoachChatPrefs.replyLanguageKey)
         return AICoachEngine(repo: Repository(deviceId: "test-language-clause-\(UUID().uuidString)"))
     }
 
     override func tearDown() {
         UserDefaults.standard.removeObject(forKey: AICoachEngine.systemPromptKey)
         UserDefaults.standard.removeObject(forKey: CoachPersona.defaultsKey)
+        UserDefaults.standard.removeObject(forKey: CoachChatPrefs.replyLanguageKey)
         super.tearDown()
     }
 
-    func testLanguageClauseNamesTheCurrentAppLanguage() {
+    func testLanguageClauseWithoutOverrideFollowsLatestMessageAndAppLanguageFallback() {
         let engine = makeEngine()
         let expected = CoachReplyLanguage.current
+        XCTAssertFalse(expected.strict)
         XCTAssertTrue(engine.languageClause.contains(expected.englishName))
         XCTAssertTrue(engine.languageClause.contains(expected.identifier))
-        XCTAssertTrue(engine.languageClause.lowercased().contains("always reply in"))
+        XCTAssertTrue(engine.languageClause.contains("latest chat message"))
+        XCTAssertTrue(engine.languageClause.contains("coaching briefs"))
+        XCTAssertTrue(engine.languageClause.contains("tool's arguments"))
+        XCTAssertTrue(engine.languageClause.contains("never translated"))
+        XCTAssertFalse(engine.languageClause.contains("Do not switch languages"))
+    }
+
+    func testLanguageClauseWithOverrideUsesStrictContract() {
+        let engine = makeEngine()
+        UserDefaults.standard.set("de", forKey: CoachChatPrefs.replyLanguageKey)
+        let current = CoachReplyLanguage.current
+        XCTAssertTrue(current.strict)
+        XCTAssertEqual(current.identifier, "de")
+        XCTAssertEqual(current.englishName, "German")
+        XCTAssertTrue(engine.languageClause.contains("Always reply in German (de)"))
         XCTAssertTrue(engine.languageClause.contains("Do not switch languages"))
+        XCTAssertTrue(engine.languageClause.contains("tool's arguments"))
+        XCTAssertTrue(engine.languageClause.contains("never translated"))
     }
 
     func testLanguageClauseIsPresentInBothToolModes() {
@@ -73,6 +92,8 @@ final class CoachLanguagePromptTests: XCTestCase {
             (["ru-RU"], "ru"),
             (["zh-Hans-CN"], "zh-Hans"),
             (["zh-TW"], "zh-Hant"),
+            (["th"], "th"),
+            (["th-TH"], "th"),
             (["ja-JP"], "en"),
             (["pt-BR"], "en"),
             ([], "en"),
@@ -117,10 +138,43 @@ final class CoachLanguagePromptTests: XCTestCase {
         }
     }
 
+    func testThaiResolvesToThaiInCoachPickerWithoutJoiningAppLanguageCatalog() {
+        let th = CoachReplyLanguage.resolve(preferredLocalizations: ["th"])
+        XCTAssertEqual(th.identifier, "th")
+        XCTAssertEqual(th.englishName, "Thai")
+
+        let thRegion = CoachReplyLanguage.resolve(preferredLocalizations: ["th-TH"])
+        XCTAssertEqual(thRegion.identifier, "th")
+        XCTAssertEqual(thRegion.englishName, "Thai")
+
+        XCTAssertEqual(CoachReplyLanguage.resolve(preferredLocalizations: ["ja-JP"]).identifier, "en")
+        XCTAssertTrue(CoachChatPrefs.replyLanguageChoices.contains("th"))
+        XCTAssertFalse(AppLanguageCatalog.offered.contains { $0.tag == "th" })
+    }
+
     func testCardAnalysisUsesTheSameStrictLanguageContract() {
         let language = CoachReplyLanguage(identifier: "de", englishName: "German")
         let prompt = AICoachEngine.cardAnalysisSystem(persona: .friend, replyLanguage: language)
         XCTAssertTrue(prompt.hasSuffix(language.promptClause))
         XCTAssertTrue(prompt.contains("Do not switch languages"))
+    }
+
+    func testClockLineAndProposalDateIgnoreThaiBuddhistCalendar() throws {
+        let utc = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = utc
+        let expectedDate = try XCTUnwrap(gregorian.date(from: DateComponents(
+            year: 2026, month: 12, day: 24, hour: 8, minute: 30)))
+
+        var thaiBuddhist = Calendar(identifier: .buddhist)
+        thaiBuddhist.locale = Locale(identifier: "th_TH@calendar=buddhist")
+        thaiBuddhist.timeZone = utc
+
+        let line = AICoachEngine.clockLine(now: expectedDate, calendar: thaiBuddhist)
+        XCTAssertEqual(line, "Right now: Thursday, 2026-12-24, morning.")
+
+        let parsed = try XCTUnwrap(AICoachEngine.parseProposalDate(
+            dayKey: "2026-12-24", time: "08:30", calendar: thaiBuddhist))
+        XCTAssertEqual(parsed, expectedDate)
     }
 }

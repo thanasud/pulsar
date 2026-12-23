@@ -107,8 +107,14 @@ class CoachReplyLanguageHandoverTest(unittest.TestCase):
         self.assertIn("AppLanguageCatalog.language(appleCatalogCode:", reply,
                       "the resolver names languages itself again instead of asking the catalogue")
         self.assertNotRegex(
-            reply, r'englishName: "(?!English")',
+            reply, r'englishName: "(?!(?:English|Thai)")',
             "a language is named in the resolver; the catalogue is where names live")
+        # Coach-only reply languages (not offered in AppLanguageCatalog) stay explicitly bounded.
+        coach_only_match = re.search(r"coachOnlyLanguages\s*:\s*\[String:\s*String\]\s*=\s*\[([^\]]+)\]", reply, re.S)
+        if coach_only_match:
+            coach_only_keys = set(re.findall(r'"([a-z]{2}(?:-[A-Za-z]+)?)"\s*:', coach_only_match.group(1)))
+            self.assertEqual(coach_only_keys, {"th"},
+                             "unexpected coach-only languages; app languages belong in AppLanguageCatalog")
 
 
     def test_the_clause_covers_what_the_model_writes_into_tools(self):

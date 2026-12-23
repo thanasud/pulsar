@@ -33,10 +33,7 @@ extension AICoachEngine {
         // "HH:mm" on the proposal's own day — a time without its day would silently land on today.
         var when: Date?
         if let time, !time.isEmpty {
-            let df = DateFormatter()
-            df.dateFormat = "yyyy-MM-dd HH:mm"
-            df.timeZone = .current
-            when = df.date(from: "\(dayKey) \(time)")
+            when = Self.parseProposalDate(dayKey: dayKey, time: time)
         }
 
         let adaptation = CoachRecommendationAdaptation.advice(
@@ -229,10 +226,17 @@ extension AICoachEngine {
     /// Anthropic's `cache_control` breakpoint, and a time-of-day string that changes every request would
     /// invalidate the prefix cache on every single turn.
     func clockLine() -> String {
-        let now = Date()
+        Self.clockLine(now: Date())
+    }
+
+    /// Pure clock-line formatter pinned to Gregorian/POSIX so a Buddhist device calendar cannot emit BE years.
+    nonisolated static func clockLine(now: Date = Date(), calendar: Calendar = .current) -> String {
         let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.calendar = Calendar(identifier: .gregorian)
+        df.timeZone = calendar.timeZone
         df.dateFormat = "EEEE, yyyy-MM-dd"
-        let hour = Calendar.current.component(.hour, from: now)
+        let hour = calendar.component(.hour, from: now)
         let partOfDay: String
         switch hour {
         case 0..<5: partOfDay = "late night"
@@ -242,6 +246,17 @@ extension AICoachEngine {
         default: partOfDay = "night"
         }
         return "Right now: \(df.string(from: now)), \(partOfDay)."
+    }
+
+    /// Pure proposal date parser pinned to Gregorian/POSIX so `yyyy-MM-dd` is never read as Buddhist Era.
+    nonisolated static func parseProposalDate(dayKey: String, time: String,
+                                              calendar: Calendar = .current) -> Date? {
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.calendar = Calendar(identifier: .gregorian)
+        df.timeZone = calendar.timeZone
+        df.dateFormat = "yyyy-MM-dd HH:mm"
+        return df.date(from: "\(dayKey) \(time)")
     }
 
     /// Whole days between `ts` (unix seconds) and now, using calendar day boundaries (not a raw 24h
