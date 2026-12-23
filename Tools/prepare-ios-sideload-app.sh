@@ -40,6 +40,7 @@ WIDGET_ENTITLEMENTS="$ENTITLEMENTS_DIR/widget.plist"
 
 plutil -create xml1 "$APP_ENTITLEMENTS"
 plutil -insert 'com\.apple\.developer\.healthkit' -bool YES "$APP_ENTITLEMENTS"
+plutil -insert 'com\.apple\.developer\.healthkit\.background-delivery' -bool YES "$APP_ENTITLEMENTS"
 plutil -insert 'com\.apple\.developer\.healthkit\.access' -array "$APP_ENTITLEMENTS"
 plutil -insert 'com\.apple\.security\.application-groups' -array "$APP_ENTITLEMENTS"
 plutil -insert 'com\.apple\.security\.application-groups.0' -string "$APP_GROUP" "$APP_ENTITLEMENTS"
@@ -70,6 +71,13 @@ SIGNED_WIDGET_GROUP=$(/usr/libexec/PlistBuddy \
 }
 [ "$SIGNED_WIDGET_GROUP" = "$APP_GROUP" ] || {
   echo "signed widget lost App Group entitlement" >&2
+  exit 1
+}
+
+SIGNED_APP_BG_DELIVERY=$(/usr/libexec/PlistBuddy \
+  -c 'Print :com.apple.developer.healthkit.background-delivery' "$SIGNED_APP_ENTITLEMENTS")
+[ "$SIGNED_APP_BG_DELIVERY" = "true" ] || {
+  echo "signed app lost HealthKit background-delivery entitlement" >&2
   exit 1
 }
 

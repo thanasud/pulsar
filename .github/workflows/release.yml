@@ -1,0 +1,239 @@
+name: Release Pulsar iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Numeric app version already committed to source (for example 13.1.2)"
+        required: true
+        default: "13.1.2"
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: release-ios
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and release unsigned Pulsar IPA
+    runs-on: macos-26
+    timeout-minutes: 150
+
+    steps:
+      - name: Checkout the release commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Validate release metadata
+        id: meta
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "version must be numeric X.Y.Z" >&2; exit 1;
+          }
+
+          SOURCE_VERSION=$(grep -m1 'MARKETING_VERSION:' project.yml | sed -E 's/.*"([^"]+)".*/\1/')
+          BUILD=$(grep -m1 'CURRENT_PROJECT_VERSION:' project.yml | sed -E 's/.*"([0-9]+)".*/\1/')
+          NOTES="docs/fork/releases/v${VERSION}.md"
+
+          [[ "$SOURCE_VERSION" == "$VERSION" ]] || {
+            echo "project.yml is $SOURCE_VERSION, not requested $VERSION" >&2; exit 1;
+          }
+          [[ -f "$NOTES" ]] || {
+            echo "Missing release notes: $NOTES" >&2; exit 1;
+          }
+
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          echo "TAG=v${VERSION}" >> "$GITHUB_ENV"
+          echo "NOTES=$NOTES" >> "$GITHUB_ENV"
+          echo "IPA=Pulsar-${VERSION}.ipa" >> "$GITHUB_ENV"
+          echo "SUMS=Pulsar-${VERSION}.sha256" >> "$GITHUB_ENV"
+
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          for xcode_path in \
+            "/Applications/Xcode_26.5.app/Contents/Developer" \
+            "/Applications/Xcode_26.4.1.app/Contents/Developer" \
+            "/Applications/Xcode_26.4.app/Contents/Developer" \
+            "/Applications/Xcode.app/Contents/Developer"
+          do
+            if [[ -d "$xcode_path" ]]; then
+              sudo xcode-select -s "$xcode_path"
+              break
+            fi
+          done
+          xcodebuild -version
+
+      - name: Cache Nomic build inputs
+        uses: actions/cache@v4
+        with:
+          path: Vendor/Nomic
+          key: nomic-${{ hashFiles('Tools/bootstrap-nomic.sh') }}
+
+      - name: Bootstrap Nomic runtime and verify model pin
+        run: Tools/bootstrap-nomic.sh
+
+      - name: Apply Pulsar display renames
+        run: |
+          if [[ -f Tools/pulsar_rename.py ]]; then
+            python3 Tools/pulsar_rename.py .
+          fi
+
+      - name: Install XcodeGen and generate project
+        run: |
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate
+
+      - name: Build unsigned iOS Release app
+        run: >-
+          xcodebuild -project Strand.xcodeproj -scheme NOOPiOS -configuration Release
+          -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/noop-dd"
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          NOOP_BUILD_STAMP="release $(git rev-parse --short=7 HEAD) $(date -u +%Y-%m-%d)"
+          DEVELOPMENT_TEAM="" build
+
+      - name: Package and verify unsigned Pulsar IPA
+        run: |
+          set -euo pipefail
+          APP=$(find "$RUNNER_TEMP/noop-dd/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' -type d | head -1)
+          [[ -n "$APP" ]] || { echo "iOS .app not found" >&2; exit 1; }
+          if find "$APP" -name embedded.mobileprovision -print -quit | grep -q .; then
+            echo "Refusing to publish a provisioned IPA" >&2
+            exit 1
+          fi
+
+          MODEL=$(find "$APP" -name '*.gguf' -print -quit)
+          [[ -z "$MODEL" ]] || {
+            echo "Unexpected bundled coach memory model: $MODEL" >&2
+            exit 1
+          }
+
+          rm -rf "$APP/Watch"
+
+          APP_EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          WIDGET="$APP/PlugIns/NOOPWidgets.appex"
+          [[ -d "$WIDGET" ]] || { echo "Widget extension missing: $WIDGET" >&2; exit 1; }
+          WIDGET_EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$WIDGET/Info.plist")
+
+          mkdir -p "$RUNNER_TEMP/symbols"
+          cp -f "$APP/$APP_EXE" "$RUNNER_TEMP/symbols/${APP_EXE}"
+          cp -f "$WIDGET/$WIDGET_EXE" "$RUNNER_TEMP/symbols/${WIDGET_EXE}"
+
+          # App extensions (and AppIntent-using binaries) resolve global entry points dynamically,
+          # so strip only non-global and Swift symbols (-x -T); strip debug symbols (-S) on llama.
+          xcrun strip -x -T "$APP/$APP_EXE"
+          xcrun strip -x -T "$WIDGET/$WIDGET_EXE"
+          if [[ -f "$APP/Frameworks/llama.framework/llama" ]]; then
+            xcrun strip -S "$APP/Frameworks/llama.framework/llama"
+          fi
+
+          Tools/anonymize-ios-app.sh "$APP"
+          Tools/prepare-ios-sideload-app.sh "$APP"
+
+          STAGE=$(mktemp -d)
+          trap 'rm -rf "$STAGE"' EXIT
+          mkdir -p "$STAGE/Payload"
+          cp -R "$APP" "$STAGE/Payload/"
+          OUT_IPA="$PWD/$IPA"
+          rm -f "$OUT_IPA"
+          (cd "$STAGE" && zip -qry "$OUT_IPA" Payload)
+
+          Tools/check_pulsar_ipa.sh "$IPA" com.thanasud
+
+      - name: Upload unstripped symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: symbols
+          path: ${{ runner.temp }}/symbols/*
+          retention-days: 90
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pulsar-iOS-${{ env.VERSION }}
+          path: ${{ env.IPA }}
+          retention-days: 30
+
+      - name: Checksums
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          shasum -a 256 "$IPA" > "$SUMS"
+          cat "$SUMS"
+
+      - name: Attest build provenance
+        if: github.ref == 'refs/heads/main'
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: ${{ env.IPA }}
+
+      - name: Create or update release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          BODY=$(mktemp)
+          awk 'NR==1 && $0=="---"{frontmatter=1; next} frontmatter && $0=="---"{frontmatter=0; next} !frontmatter{print}' "$NOTES" > "$BODY"
+
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --prerelease=false --latest --title "Pulsar $VERSION" --notes-file "$BODY"
+          fi
+          gh release upload "$TAG" "$IPA" "$SUMS" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest
+
+          LATEST=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)
+          echo "releases/latest -> $LATEST"
+          [ "$LATEST" = "$TAG" ] || { echo "::error::releases/latest is $LATEST, expected $TAG"; exit 1; }
+
+      - name: Publish to the AltStore and SideStore source
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SIZE=$(stat -f%z "$IPA")
+          DATE=$(date -u +%Y-%m-%d)
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${IPA}"
+          DESCRIPTION="Pulsar ${VERSION}. See the release notes for what changed."
+          MIN_OS="17.0"
+          tmp=$(mktemp)
+
+          jq --arg version "$VERSION" --arg build "$BUILD" --arg date "$DATE" \
+             --arg description "$DESCRIPTION" --arg url "$URL" --arg minOS "$MIN_OS" \
+             --argjson size "$SIZE" '
+            .apps[0].versions |= ([{
+              version: $version,
+              buildVersion: $build,
+              date: $date,
+              localizedDescription: $description,
+              downloadURL: $url,
+              size: $size,
+              minOSVersion: $minOS
+            }] + map(select(.version != $version)))
+            | .apps[0].version = $version
+            | .apps[0].buildVersion = $build
+            | .apps[0].versionDate = $date
+            | .apps[0].versionDescription = $description
+            | .apps[0].downloadURL = $url
+            | .apps[0].size = $size
+            | .apps[0].minOSVersion = $minOS
+          ' altstore-source.json > "$tmp"
+          mv "$tmp" altstore-source.json
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add altstore-source.json
+          git diff --cached --quiet || git commit -m "Release ${VERSION}: publish sideload source [skip ci]"
+          git push origin HEAD:main
