@@ -7,7 +7,7 @@ enum AppChangelog {
 
     /// Bump this when you add a release below. The "What's New" sheet shows automatically when the
     /// stored last-seen version is behind this. (Decoupled from the bundle version on purpose.)
-    static let currentVersion = "13.1.1"
+    static let currentVersion = "13.1.2"
 
     struct Release: Identifiable {
         let version: String
@@ -28,6 +28,17 @@ enum AppChangelog {
 
     /// Newest first.
     static let releases: [Release] = [
+        Release(
+            version: "13.1.2",
+            title: "Pulsar, with a sharper Coach and a lighter download",
+            date: "December 2026",
+            items: [
+                "**Pulsar.** Built under its own name, bundle ID and repository (thanasud/pulsar), with a smaller iPhone download.",
+                "**The Coach sees the whole night.** Bedtimes, wake times, naps and stage timelines reach the Coach, with accurate sleep efficiency and clocks.",
+                "**The Coach replies in your language.** Answers follow the language of your message, and Thai is available in Coach settings.",
+                "**Widget diagnostics.** The iOS diagnostics log records the App Group status, last publish time and last widget read.",
+            ]
+        ),
         Release(
             version: "13.1.1",
             title: "Calmer, with your phone's alarm",
