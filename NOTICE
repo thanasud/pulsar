@@ -12,6 +12,8 @@ This copy is NOOP Forge, a fork of NOOP (https://github.com/ryanbr/noop). The fi
 line covers NOOP; the second covers what DX23876 added in the fork. Whoever passes on
 any part of this software must include both lines together with the license terms.
 
+Pulsar is a modified copy of NOOP Forge 13.1.1 (changes copyright 2026 thanasud).
+
 Bundled dependencies
 --------------------
 
