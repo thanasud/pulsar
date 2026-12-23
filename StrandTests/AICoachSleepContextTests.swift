@@ -110,6 +110,7 @@ final class AICoachSleepContextTests: XCTestCase {
         noConsentEngine.model = "test-model"
         noConsentEngine.customBaseURL = "https://example.invalid/v1"
         noConsentEngine.dataConsent = false
+        noConsentEngine.newPrivateConversation() // never saved, so later suites start without this chat
         await noConsentEngine.send("How did I sleep?")
         XCTAssertFalse(noConsentRepo.loaded)
         XCTAssertTrue(noConsentRepo.days.isEmpty)
@@ -121,6 +122,7 @@ final class AICoachSleepContextTests: XCTestCase {
         engine.model = "test-model"
         engine.customBaseURL = "https://example.invalid/v1"
         engine.dataConsent = true
+        engine.newPrivateConversation()
         await engine.send("How did I sleep?")
         XCTAssertTrue(repo.loaded)
         XCTAssertEqual(repo.days.count, 1)
