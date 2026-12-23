@@ -2048,6 +2048,11 @@ final class AICoachEngine: ObservableObject {
         // know it yet. Silent no-op for every other provider, and after the first successful probe.
         await ensureOpenRouterCapabilities()
 
+        // A Siri shortcut right after launch can hit `send` before the initial repository refresh lands.
+        if dataConsent, !repo.loaded, repo.days.isEmpty {
+            await repo.refresh()
+        }
+
         // Build the data context once and prepend it to the FIRST user turn we send. We send the
         // full running history so follow-ups stay coherent; the context only needs to ride the
         // earliest user message.

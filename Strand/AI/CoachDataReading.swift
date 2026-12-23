@@ -14,6 +14,7 @@ import WhoopStore
 protocol CoachDataReading: AnyObject {
     var days: [DailyMetric] { get }
     var sleeps: [CachedSleepSession] { get }
+    var loaded: Bool { get }
     var deviceId: String { get }
     /// The maximum heart rate the cardio lane prices with, and the profile's sex for the TRIMP coefficient.
     var cardioLoadMaxHR: Double { get }

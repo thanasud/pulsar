@@ -21,6 +21,7 @@ final class CoreCoachData: CoachDataReading {
 
     private(set) var days: [DailyMetric] = []
     private(set) var sleeps: [CachedSleepSession] = []
+    private(set) var loaded = false
     var deviceId: String { reader.activeDeviceId }
     private(set) var readinessLoadContext: ReadinessLoadContext?
     private(set) var trainingGuidance: TrainingGuidanceReader.Snapshot?
@@ -65,6 +66,7 @@ final class CoreCoachData: CoachDataReading {
         chargeRows = (await reader.unionDailyMetrics(from: chargeFrom, to: to),
                       await reader.unionComputedDailyMetrics(from: chargeFrom, to: to))
         await loadLanes()
+        loaded = true
     }
 
     /// `Repository.chargeBaselines(forDay:)`: the engine's rule over the stored rows, the nights before `day`.
