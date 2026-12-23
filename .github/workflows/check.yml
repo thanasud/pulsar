@@ -1,0 +1,141 @@
+name: Check
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Build and test Strand (macOS)
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          for xcode_path in \
+            "/Applications/Xcode_26.5.app/Contents/Developer" \
+            "/Applications/Xcode_26.4.1.app/Contents/Developer" \
+            "/Applications/Xcode_26.4.app/Contents/Developer" \
+            "/Applications/Xcode.app/Contents/Developer"
+          do
+            if [[ -d "$xcode_path" ]]; then
+              sudo xcode-select -s "$xcode_path"
+              break
+            fi
+          done
+          xcodebuild -version
+
+      - name: Install XcodeGen and generate project
+        run: |
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate
+
+      - name: Test Strand
+        run: >-
+          xcodebuild -project Strand.xcodeproj -scheme Strand -configuration Debug
+          -destination 'platform=macOS,arch=arm64' ONLY_ACTIVE_ARCH=YES
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+          SWIFT_COMPILATION_MODE=wholemodule
+          -resultBundlePath "$RUNNER_TEMP/Strand.xcresult"
+          test
+
+      - name: Upload xcresult on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Strand-xcresult
+          path: ${{ runner.temp }}/Strand.xcresult
+          retention-days: 14
+          if-no-files-found: ignore
+
+  ios:
+    name: Compile NOOPiOS (iOS Simulator)
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          for xcode_path in \
+            "/Applications/Xcode_26.5.app/Contents/Developer" \
+            "/Applications/Xcode_26.4.1.app/Contents/Developer" \
+            "/Applications/Xcode_26.4.app/Contents/Developer" \
+            "/Applications/Xcode.app/Contents/Developer"
+          do
+            if [[ -d "$xcode_path" ]]; then
+              sudo xcode-select -s "$xcode_path"
+              break
+            fi
+          done
+          xcodebuild -version
+
+      - name: Cache Nomic build inputs
+        uses: actions/cache@v4
+        with:
+          path: Vendor/Nomic
+          key: nomic-${{ hashFiles('Tools/bootstrap-nomic.sh') }}
+
+      - name: Bootstrap Nomic runtime and verify model pin
+        run: Tools/bootstrap-nomic.sh
+
+      - name: Install XcodeGen and generate project
+        run: |
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate
+
+      - name: Build NOOPiOS
+        run: >-
+          xcodebuild -project Strand.xcodeproj -scheme NOOPiOS -configuration Debug
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+          SWIFT_COMPILATION_MODE=wholemodule
+          build
+
+  packages:
+    name: Swift packages
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Test StrandCore
+        working-directory: Packages/StrandCore
+        run: swift test
+
+      - name: Build NoopCoreJNI
+        working-directory: Packages/NoopCoreJNI
+        run: swift build
+
+  tools:
+    name: Python checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Check sideload manifest
+        run: python3 Tools/check-sideload-manifest.py
+
+      - name: Test pulsar_rename
+        run: |
+          if [ -f Tools/test_pulsar_rename.py ]; then
+            python3 Tools/test_pulsar_rename.py
+          else
+            echo "Tools/test_pulsar_rename.py not present yet — skipped"
+          fi
+
+      - name: Test coach reply language handover
+        run: python3 Tools/test_coach_reply_language_handover.py
