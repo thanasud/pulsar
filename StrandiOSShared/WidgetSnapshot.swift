@@ -139,6 +139,8 @@ public struct WidgetSnapshot: Codable, Equatable {
     /// (PendingIntents, WidgetSnapshot.publish, Live Activity) writes where no other process reads.
     public static let suiteName: String = AppGroupResolver.current
     public static let storageKey = "noop.widget.snapshot"
+    public static let lastReadAtKey = "noop.widget.lastReadAt"
+    public static let lastReadFoundKey = "noop.widget.lastReadFound"
 
     /// The build-time part of the resolution, over one Info.plist: kept for the tests that pin how an
     /// AltStore / SideStore `ALTAppGroups` list is read.
@@ -179,12 +181,97 @@ public struct WidgetSnapshot: Codable, Equatable {
         WidgetSnapshot(recovery: nil, bpm: nil, batteryPct: nil, bonded: false, updated: .distantPast)
     }
 
-    /// Read the last-published snapshot from the shared suite, if any.
-    public static func load() -> WidgetSnapshot? {
-        guard let defaults = UserDefaults(suiteName: suiteName),
+    private static func loadSnapshot(from defaults: UserDefaults?) -> WidgetSnapshot? {
+        guard let defaults,
               let data = defaults.data(forKey: storageKey),
               let snap = try? JSONDecoder().decode(WidgetSnapshot.self, from: data) else { return nil }
         return snap
+    }
+
+    /// Record when a widget extension read the shared suite and whether a snapshot was found.
+    /// Stored in separate keys so the snapshot payload (`storageKey`) itself is never mutated.
+    public static func recordWidgetRead(found: Bool,
+                                        defaults: UserDefaults? = nil,
+                                        now: Date = Date()) {
+        guard let store = defaults ?? UserDefaults(suiteName: suiteName) else { return }
+        store.set(now.timeIntervalSince1970, forKey: lastReadAtKey)
+        store.set(found, forKey: lastReadFoundKey)
+    }
+
+    /// Read the last-published snapshot from the shared suite, if any.
+    /// When called inside an app extension (`.appex`), records the read timestamp and outcome.
+    public static func load() -> WidgetSnapshot? {
+        let defaults = UserDefaults(suiteName: suiteName)
+        let snap = loadSnapshot(from: defaults)
+        if Bundle.main.bundleURL.pathExtension == "appex" {
+            recordWidgetRead(found: snap != nil, defaults: defaults)
+        }
+        return snap
+    }
+
+    /// Mask any team ID or foreign certificate-profile suffix on an App Group identifier.
+    ///
+    /// AltStore / SideStore append `.<TEAMID>` to `configuredGroup`, so keeping `configuredGroup`
+    /// and replacing the trailing suffix with `.…` hides the Team ID while keeping the group name
+    /// legible (unlike `IOSDiagnostics.maskedIdentifier`, which keeps only the last segment).
+    public static func maskedGroupName(_ group: String, configuredGroup: String?) -> String {
+        let trimmedGroup = group.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedGroup.isEmpty else { return "?" }
+        let configured = configuredGroup?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !configured.isEmpty {
+            if trimmedGroup == configured { return trimmedGroup }
+            if trimmedGroup.hasPrefix(configured + ".") { return "\(configured).…" }
+            return "group.…"
+        }
+        if trimmedGroup == AppGroupResolver.fallbackGroup { return trimmedGroup }
+        return "group.…"
+    }
+
+    /// Pure formatter for the iOS diagnostics widget status line.
+    public static func diagnosticLine(groupName: String,
+                                      configuredGroup: String?,
+                                      groupGranted: Bool,
+                                      lastPublished: Date?,
+                                      lastRead: Date?,
+                                      lastReadFound: Bool?) -> String {
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime]
+        iso.timeZone = TimeZone(secondsFromGMT: 0)
+
+        let masked = maskedGroupName(groupName, configuredGroup: configuredGroup)
+        let grantedText = groupGranted ? "yes" : "no"
+        let publishedText = lastPublished.map { iso.string(from: $0) } ?? "never"
+        let readText: String = {
+            guard let lastRead else { return "never" }
+            let stamp = iso.string(from: lastRead)
+            let outcome: String
+            switch lastReadFound {
+            case true?: outcome = "found data"
+            case false?: outcome = "no data"
+            case nil: outcome = "unknown"
+            }
+            return "\(stamp) (\(outcome))"
+        }()
+        return "Widget snapshot: group \(masked), granted \(grantedText), published \(publishedText), last read \(readText)"
+    }
+
+    /// Diagnostics summary line for the current process's App Group and stored publish/read state.
+    public static func currentDiagnosticLine(defaults: UserDefaults? = nil,
+                                             configuredGroup: String? = Bundle.main.infoDictionary?["AppGroupIdentifier"] as? String,
+                                             groupName: String = suiteName,
+                                             groupGranted: Bool = groupContainerAvailable) -> String {
+        let store = defaults ?? UserDefaults(suiteName: groupName)
+        let lastPublished = loadSnapshot(from: store)?.updated
+        let lastRead = (store?.object(forKey: lastReadAtKey) as? Double).map { Date(timeIntervalSince1970: $0) }
+        let lastReadFound = store?.object(forKey: lastReadFoundKey) as? Bool
+        return diagnosticLine(
+            groupName: groupName,
+            configuredGroup: configuredGroup,
+            groupGranted: groupGranted,
+            lastPublished: lastPublished,
+            lastRead: lastRead,
+            lastReadFound: lastReadFound
+        )
     }
 
     /// What a widget may DRAW now: Effort belongs to one day (it rolls at 04:00, as Today's does), so a snapshot

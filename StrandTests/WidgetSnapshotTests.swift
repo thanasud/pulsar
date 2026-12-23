@@ -193,4 +193,83 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(morning.recovery, 65)
         XCTAssertEqual(morning.rest, 95)
     }
+
+    func testMaskedGroupNameHidesTeamIDSuffixAndForeignGroups() {
+        let configured = "group.com.thanasud.noop.staging"
+        XCTAssertEqual(WidgetSnapshot.maskedGroupName(configured, configuredGroup: configured), configured)
+
+        let suffixed = WidgetSnapshot.maskedGroupName("\(configured).TEAM123456", configuredGroup: configured)
+        XCTAssertEqual(suffixed, "\(configured).…")
+        XCTAssertFalse(suffixed.contains("TEAM123456"))
+
+        let foreign = WidgetSnapshot.maskedGroupName("group.com.seller.1", configuredGroup: configured)
+        XCTAssertEqual(foreign, "group.…")
+        XCTAssertFalse(foreign.contains("seller"))
+
+        XCTAssertEqual(WidgetSnapshot.maskedGroupName("group.com.noopapp.noop", configuredGroup: nil),
+                       "group.com.noopapp.noop")
+        XCTAssertEqual(WidgetSnapshot.maskedGroupName("", configuredGroup: configured), "?")
+    }
+
+    func testDiagnosticLineFormatsPublishedAndWidgetReadOutcome() {
+        let published = Date(timeIntervalSince1970: 1_700_000_000)
+        let read = Date(timeIntervalSince1970: 1_700_000_060)
+
+        let line = WidgetSnapshot.diagnosticLine(
+            groupName: "group.com.thanasud.noop.staging.TEAM123456",
+            configuredGroup: "group.com.thanasud.noop.staging",
+            groupGranted: true,
+            lastPublished: published,
+            lastRead: read,
+            lastReadFound: true
+        )
+        XCTAssertEqual(
+            line,
+            "Widget snapshot: group group.com.thanasud.noop.staging.…, granted yes, "
+                + "published 2023-11-14T22:13:20Z, last read 2023-11-14T22:14:20Z (found data)"
+        )
+        XCTAssertFalse(line.contains("TEAM123456"))
+
+        let empty = WidgetSnapshot.diagnosticLine(
+            groupName: "group.com.thanasud.noop.staging",
+            configuredGroup: "group.com.thanasud.noop.staging",
+            groupGranted: false,
+            lastPublished: nil,
+            lastRead: nil,
+            lastReadFound: nil
+        )
+        XCTAssertEqual(
+            empty,
+            "Widget snapshot: group group.com.thanasud.noop.staging, granted no, published never, last read never"
+        )
+    }
+
+    func testRecordWidgetReadUsesSeparateKeysWithoutMutatingSnapshot() throws {
+        let suiteName = "group.test.widget.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let published = Date(timeIntervalSince1970: 1_700_000_000)
+        let snap = renderedSnapshot(updated: published)
+        let encoded = try JSONEncoder().encode(snap)
+        defaults.set(encoded, forKey: WidgetSnapshot.storageKey)
+
+        let readAt = Date(timeIntervalSince1970: 1_700_000_120)
+        WidgetSnapshot.recordWidgetRead(found: false, defaults: defaults, now: readAt)
+
+        XCTAssertEqual(defaults.data(forKey: WidgetSnapshot.storageKey), encoded)
+
+        let line = WidgetSnapshot.currentDiagnosticLine(
+            defaults: defaults,
+            configuredGroup: "group.com.thanasud.noop.staging",
+            groupName: "group.com.thanasud.noop.staging.TEAM999",
+            groupGranted: true
+        )
+        XCTAssertEqual(
+            line,
+            "Widget snapshot: group group.com.thanasud.noop.staging.…, granted yes, "
+                + "published 2023-11-14T22:13:20Z, last read 2023-11-14T22:15:20Z (no data)"
+        )
+        XCTAssertFalse(line.contains("TEAM999"))
+    }
 }
