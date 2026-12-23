@@ -105,7 +105,7 @@ jobs:
           NOOP_BUILD_STAMP="release $(git rev-parse --short=7 HEAD) $(date -u +%Y-%m-%d)"
           DEVELOPMENT_TEAM="" build
 
-      - name: Package and verify unsigned Pulsar IPA
+      - name: Package unsigned Pulsar IPA
         run: |
           set -euo pipefail
           APP=$(find "$RUNNER_TEMP/noop-dd/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' -type d | head -1)
@@ -132,9 +132,9 @@ jobs:
           cp -f "$APP/$APP_EXE" "$RUNNER_TEMP/symbols/${APP_EXE}"
           cp -f "$WIDGET/$WIDGET_EXE" "$RUNNER_TEMP/symbols/${WIDGET_EXE}"
 
-          # App extensions (and AppIntent-using binaries) resolve global entry points dynamically,
-          # so strip only non-global and Swift symbols (-x -T); strip debug symbols (-S) on llama.
-          xcrun strip -x -T "$APP/$APP_EXE"
+          # What Xcode does when it archives: all symbols of an app, only the local and Swift ones of an
+          # extension (the system looks up its entry point by name), debug symbols of a framework.
+          xcrun strip "$APP/$APP_EXE"
           xcrun strip -x -T "$WIDGET/$WIDGET_EXE"
           if [[ -f "$APP/Frameworks/llama.framework/llama" ]]; then
             xcrun strip -S "$APP/Frameworks/llama.framework/llama"
@@ -151,8 +151,6 @@ jobs:
           rm -f "$OUT_IPA"
           (cd "$STAGE" && zip -qry "$OUT_IPA" Payload)
 
-          Tools/check_pulsar_ipa.sh "$IPA" com.thanasud
-
       - name: Upload unstripped symbols
         uses: actions/upload-artifact@v4
         with:
@@ -166,6 +164,10 @@ jobs:
           name: Pulsar-iOS-${{ env.VERSION }}
           path: ${{ env.IPA }}
           retention-days: 30
+
+      # After the uploads, so a file that fails the check can still be looked at. Nothing is published before it.
+      - name: Check the IPA
+        run: Tools/check_pulsar_ipa.sh "$IPA" com.thanasud
 
       - name: Checksums
         if: github.ref == 'refs/heads/main'

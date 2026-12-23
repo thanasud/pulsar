@@ -149,6 +149,8 @@ if [[ "$SYM_COUNT" -ge 100000 ]]; then
   exit 1
 fi
 echo "Symbols OK: $SYM_COUNT in $APP_EXE"
+WIDGET_BIN="$WIDGET/$(plist_get "$WIDGET/Info.plist" CFBundleExecutable)"
+echo "Widget symbols: $({ xcrun nm "$WIDGET_BIN" 2>/dev/null || true; } | wc -l | tr -d ' ')"
 
 PACKED_HR=$(du -sh "$IPA" | awk '{print $1}')
 PACKED_BYTES=$(stat -f%z "$IPA")
