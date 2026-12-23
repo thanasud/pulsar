@@ -1194,7 +1194,7 @@ final class AICoachEngine: ObservableObject {
     /// Used in place of the metrics context when the user has NOT granted data access.
     private let noConsentNote = """
     NOTE: The user has not granted access to their biometric data. Coach generally. Encourage \
-    them to enable "Let the coach use my data" for guidance tailored to their real numbers.
+    them to enable "What the coach may read" in Coach settings for guidance tailored to their real numbers.
     """
 
     init(repo: any CoachDataReading, memory: any CoachMemoryIndex, session: URLSession = .shared) {
@@ -2048,6 +2048,11 @@ final class AICoachEngine: ObservableObject {
         // know it yet. Silent no-op for every other provider, and after the first successful probe.
         await ensureOpenRouterCapabilities()
 
+        // A Siri shortcut right after launch can hit `send` before the initial repository refresh lands.
+        if dataConsent, !repo.loaded, repo.days.isEmpty {
+            await repo.refresh()
+        }
+
         // Build the data context once and prepend it to the FIRST user turn we send. We send the
         // full running history so follow-ups stay coherent; the context only needs to ride the
         // earliest user message.
@@ -2804,11 +2809,7 @@ final class AICoachEngine: ObservableObject {
         let recent = Array(all.suffix(n))
         guard !recent.isEmpty else { return "No sleep data recorded yet." }
 
-        // Stage minutes (`SleepStager.hypnogramMetrics`) stay out of this tool deliberately — bed/wake
-        // consistency is the most actionable thing a coach has on sleep, not a third data source
-        // bloating every call.
-        let now = Int(Date().timeIntervalSince1970)
-        let sessions = await repo.sleepSessions(from: now - (n + 2) * 86_400, to: now + 86_400, limit: n + 5)
+        let sessions = await repo.allSleepSessions(days: n + 2)
         let habitual = await repo.habitualMidsleepSec()
         var text = Self.formatSleepDetail(recentDays: recent, sessions: sessions, habitualMidsleepSec: habitual)
 
@@ -2836,29 +2837,42 @@ final class AICoachEngine: ObservableObject {
     /// have learned a habit, and only when the shift is large enough to be worth a line. Kept free of
     /// `repo`/store reads so it's unit-testable without a database.
     nonisolated static func formatSleepDetail(recentDays: [DailyMetric], sessions: [CachedSleepSession],
-                                              habitualMidsleepSec: Int?) -> String {
+                                              habitualMidsleepSec: Int?,
+                                              timeZone: TimeZone = .current) -> String {
         guard !recentDays.isEmpty else { return "No sleep data recorded yet." }
 
-        func wakeDay(_ s: CachedSleepSession) -> String {
-            let offsetSec = TimeZone.current.secondsFromGMT(for: Date(timeIntervalSince1970: TimeInterval(s.endTs)))
-            return AnalyticsEngine.dayString(s.endTs, offsetSec: offsetSec)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
+        let dayGroups = SleepNight.days(sessions, calendar: cal)
+        var mainByDay: [String: [CachedSleepSession]] = [:]
+        var newestMainGroup: [CachedSleepSession]?
+        for blocks in dayGroups {
+            guard let sample = blocks.last else { continue }
+            let offsetSec = timeZone.secondsFromGMT(for: Date(timeIntervalSince1970: TimeInterval(sample.endTs)))
+            let day = AnalyticsEngine.dayString(sample.endTs, offsetSec: offsetSec)
+            let group = SleepNight.mainGroup(blocks, offsetSec: offsetSec, habitualMidsleepSec: habitualMidsleepSec)
+            guard !group.isEmpty else { continue }
+            mainByDay[day] = group
+            if newestMainGroup == nil { newestMainGroup = group }
         }
-        let sessionByDay = Dictionary(sessions.map { (wakeDay($0), $0) }, uniquingKeysWith: { _, latest in latest })
+
         let clockFmt = DateFormatter()
+        clockFmt.locale = Locale(identifier: "en_US_POSIX")
         clockFmt.dateFormat = "HH:mm"
-        clockFmt.timeZone = .current
+        clockFmt.timeZone = timeZone
         func clock(_ ts: Int) -> String { clockFmt.string(from: Date(timeIntervalSince1970: TimeInterval(ts))) }
 
         var lines = ["SLEEP DETAIL (newest first) — bed→wake, asleep(h), efficiency(%), deep/REM/light(min), disturbances, RHR, HRV:"]
-        for d in recentDays.reversed() {
+        for (index, d) in recentDays.reversed().enumerated() {
             var parts = ["  \(d.day):"]
-            if let s = sessionByDay[d.day] {
-                parts.append("\(clock(s.effectiveStartTs))→\(clock(s.endTs))")
+            if let group = mainByDay[d.day], let last = group.last {
+                let onset = SleepNight.onsetTs(group)
+                parts.append("\(clock(onset))→\(clock(last.endTs))")
             } else {
                 parts.append("bed/wake —")
             }
             parts.append("slept " + (d.totalSleepMin.map { String(format: "%.1fh", $0 / 60) } ?? "—"))
-            parts.append("eff " + (d.efficiency.map { "\(Int($0.rounded()))%" } ?? "—"))
+            parts.append("eff " + Self.formatEfficiencyPercentOrDash(d.efficiency))
             parts.append("deep " + (d.deepMin.map { "\(Int($0.rounded()))m" } ?? "—"))
             parts.append("REM " + (d.remMin.map { "\(Int($0.rounded()))m" } ?? "—"))
             parts.append("light " + (d.lightMin.map { "\(Int($0.rounded()))m" } ?? "—"))
@@ -2866,13 +2880,18 @@ final class AICoachEngine: ObservableObject {
             parts.append("RHR " + (d.restingHr.map { "\($0)" } ?? "—"))
             parts.append("HRV " + (d.avgHrv.map { "\(Int($0.rounded()))ms" } ?? "—"))
             lines.append(parts.joined(separator: ", "))
+            if index == 0, let group = mainByDay[d.day],
+               let detail = newestNightDetailLine(group: group, clock: clock) {
+                lines.append(detail)
+            }
         }
 
-        if let habitual = habitualMidsleepSec, let lastNight = sessions.max(by: { $0.endTs < $1.endTs }) {
-            let offsetSec = TimeZone.current.secondsFromGMT(
-                for: Date(timeIntervalSince1970: TimeInterval(lastNight.endTs)))
+        if let habitual = habitualMidsleepSec, let lastGroup = newestMainGroup, let lastBlock = lastGroup.last {
+            let onset = SleepNight.onsetTs(lastGroup)
+            let wake = lastBlock.endTs
+            let offsetSec = timeZone.secondsFromGMT(for: Date(timeIntervalSince1970: TimeInterval(wake)))
             let secondsPerDay = 86_400
-            let mid = (lastNight.effectiveStartTs + lastNight.endTs) / 2
+            let mid = (onset + wake) / 2
             let localMid = (((mid + offsetSec) % secondsPerDay) + secondsPerDay) % secondsPerDay
             var diff = localMid - habitual
             if diff > secondsPerDay / 2 { diff -= secondsPerDay }
@@ -2886,6 +2905,64 @@ final class AICoachEngine: ObservableObject {
         }
 
         return lines.joined(separator: "\n")
+    }
+
+    private nonisolated static func newestNightDetailLine(group: [CachedSleepSession],
+                                                          clock: (Int) -> String) -> String? {
+        let onset = SleepNight.onsetTs(group)
+        let shown = Array(group.drop { $0.effectiveStartTs < onset })
+        guard !shown.isEmpty else { return nil }
+
+        var rawIntervals: [(stage: String, startTs: Int, endTs: Int)] = []
+        var awakeMin = 0.0
+        var hasStoredSegments = false
+        var hasKnownAwake = false
+
+        for frag in shown {
+            if let seg = SleepNight.segments(frag.stagesJSON, sessionStart: frag.effectiveStartTs),
+               seg.minutes.total > 0 {
+                hasStoredSegments = true
+                hasKnownAwake = true
+                awakeMin += seg.minutes.awake
+                for iv in seg.intervals {
+                    let s = frag.effectiveStartTs + Int(iv.start.rounded())
+                    let e = frag.effectiveStartTs + Int(iv.end.rounded())
+                    if e > s { rawIntervals.append((stage: iv.stage, startTs: s, endTs: e)) }
+                }
+            } else if let m = SleepNight.minutes(frag.stagesJSON), m.total > 0 {
+                hasKnownAwake = true
+                awakeMin += m.awake
+            }
+        }
+
+        for (prev, next) in zip(shown, shown.dropFirst()) {
+            let gapStart = prev.endTs
+            let gapEnd = next.effectiveStartTs
+            if gapEnd > gapStart {
+                rawIntervals.append((stage: "awake", startTs: gapStart, endTs: gapEnd))
+                awakeMin += Double(gapEnd - gapStart) / 60.0
+                hasKnownAwake = true
+            }
+        }
+
+        guard hasKnownAwake else { return nil }
+        let awakeText = "awake \(Int(awakeMin.rounded()))m"
+
+        guard hasStoredSegments, !rawIntervals.isEmpty else {
+            return "    \(awakeText)"
+        }
+
+        var merged: [(stage: String, startTs: Int, endTs: Int)] = []
+        for iv in rawIntervals.sorted(by: { $0.startTs < $1.startTs }) {
+            if let last = merged.last, last.stage == iv.stage, iv.startTs <= last.endTs {
+                merged[merged.count - 1].endTs = max(last.endTs, iv.endTs)
+            } else {
+                merged.append(iv)
+            }
+        }
+        let timeline = merged.map { "\(clock($0.startTs))-\(clock($0.endTs)) \($0.stage)" }
+            .joined(separator: ", ")
+        return "    \(awakeText); stages: \(timeline)"
     }
 
     /// `get_range_report`: the same per-metric stats + headlines the Trends report screen shows,

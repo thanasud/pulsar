@@ -21,6 +21,7 @@ final class CoreCoachData: CoachDataReading {
 
     private(set) var days: [DailyMetric] = []
     private(set) var sleeps: [CachedSleepSession] = []
+    private(set) var loaded = false
     var deviceId: String { reader.activeDeviceId }
     private(set) var readinessLoadContext: ReadinessLoadContext?
     private(set) var trainingGuidance: TrainingGuidanceReader.Snapshot?
@@ -65,6 +66,7 @@ final class CoreCoachData: CoachDataReading {
         chargeRows = (await reader.unionDailyMetrics(from: chargeFrom, to: to),
                       await reader.unionComputedDailyMetrics(from: chargeFrom, to: to))
         await loadLanes()
+        loaded = true
     }
 
     /// `Repository.chargeBaselines(forDay:)`: the engine's rule over the stored rows, the nights before `day`.
@@ -181,6 +183,10 @@ final class CoreCoachData: CoachDataReading {
     }
     func sleepSessions(from: Int, to: Int, limit: Int) async -> [CachedSleepSession] {
         await reader.unionSleepSessions(from: from, to: to, limit: limit)
+    }
+    func allSleepSessions(days: Int) async -> [CachedSleepSession] {
+        let t = Int(now.timeIntervalSince1970)
+        return await reader.allSleepSessions(from: t - days * 86_400, to: t + 86_400)
     }
     func habitualWakeSec(days: Int) async -> Int? {
         let offset = TimeZone.current.secondsFromGMT()

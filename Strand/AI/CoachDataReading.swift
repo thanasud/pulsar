@@ -14,6 +14,7 @@ import WhoopStore
 protocol CoachDataReading: AnyObject {
     var days: [DailyMetric] { get }
     var sleeps: [CachedSleepSession] { get }
+    var loaded: Bool { get }
     var deviceId: String { get }
     /// The maximum heart rate the cardio lane prices with, and the profile's sex for the TRIMP coefficient.
     var cardioLoadMaxHR: Double { get }
@@ -57,6 +58,7 @@ protocol CoachDataReading: AnyObject {
     func latestHRSampleTs() async -> Int?
     func restingHrByDay(fromDay: String, toDay: String) async -> [String: Double]
     func sleepSessions(from: Int, to: Int, limit: Int) async -> [CachedSleepSession]
+    func allSleepSessions(days: Int) async -> [CachedSleepSession]
     func habitualWakeSec(days: Int) async -> Int?
     func habitualMidsleepSec(days: Int) async -> Int?
 
@@ -118,6 +120,7 @@ extension CoachDataReading {
     func sleepSessions(from: Int, to: Int) async -> [CachedSleepSession] {
         await sleepSessions(from: from, to: to, limit: 100)
     }
+    func allSleepSessions() async -> [CachedSleepSession] { await allSleepSessions(days: 4000) }
     func habitualWakeSec() async -> Int? { await habitualWakeSec(days: 4000) }
     func habitualMidsleepSec() async -> Int? { await habitualMidsleepSec(days: 4000) }
     func energySummaries(profile: UserProfile) async -> [DailyEnergySummary] {

@@ -85,9 +85,7 @@ extension AICoachEngine {
     /// The naps block for the context (`CoachNapContext`): the last two weeks' daytime sleep, split from the
     /// night by the selector the Sleep tab uses. "" when no day in the window had a nap.
     func napsBlock() async -> String {
-        let now = Int(Date().timeIntervalSince1970)
-        let sessions = await repo.sleepSessions(from: now - (CoachNapContext.windowDays + 1) * 86_400,
-                                                to: now + 86_400, limit: 200)
+        let sessions = await repo.allSleepSessions(days: CoachNapContext.windowDays + 1)
         guard !sessions.isEmpty else { return "" }
         let habitual = await repo.habitualMidsleepSec()
         let naps = CoachNapContext.naps(dayGroups: SleepNight.days(sessions), habitualMidsleepSec: habitual) {
