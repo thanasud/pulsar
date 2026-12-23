@@ -1153,7 +1153,7 @@ extension AICoachEngine {
     /// languages it speaks, by the cheap model for the ones it doesn't (`questionRouting(for:)`).
     /// The policy itself is unchanged and stays synchronous and pure over its inputs.
     func coachTools(for question: String, routing: CoachQuestionRouting) -> [CoachTool] {
-        let historyRequested = routing.historyDays != nil
+        let historyRequested = (routing.historyDays ?? 0) > 14
         let catalogRequested = routing.wantsDataCatalog
         let logsRequested = routing.wantsPersonalLogs
         if historyRequested {
@@ -1165,15 +1165,17 @@ extension AICoachEngine {
                 }
                 return coachTools.filter { $0 == .recentWorkouts }
             }
-            // A numeric/imported long-history question has one deterministic route: discover the local
-            // metric key if necessary, then run the provenance-preserving timeline. Keeping logs and
-            // personal-pattern tools out is what prevents "weight last year" from searching Lab Book.
-            return coachTools.filter { $0 == .dataCatalog || $0 == .metricHistory }
+            // Keep core sleep, biometric, and range readers alongside the long-history tools so
+            // Essentials (without `.longHistory`) still receives tools and sleep questions never lose `.sleepDetail`.
+            let longHistoryTools: Set<CoachTool> = [
+                .dataCatalog, .metricHistory, .sleepDetail, .biometricSummary, .rangeReport
+            ]
+            return coachTools.filter { longHistoryTools.contains($0) }
         }
         return coachTools.filter { tool in
             switch tool {
-            case .metricHistory: return historyRequested
-            case .dataCatalog, .dataOverview: return catalogRequested
+            case .dataCatalog, .metricHistory: return true
+            case .dataOverview: return catalogRequested
             case .myLogs: return logsRequested && !CoachSensitiveJournalPolicy.questionNamesSensitiveTopic(question)
             case .sensitiveLogs:
                 return logsRequested && CoachSensitiveJournalPolicy.questionNamesSensitiveTopic(question)

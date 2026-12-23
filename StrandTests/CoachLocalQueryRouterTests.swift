@@ -62,26 +62,30 @@ final class CoachLocalQueryRouterTests: XCTestCase {
         XCTAssertFalse(CoachSensitiveJournalPolicy.isSensitive(label: "Did you take magnesium?"))
     }
 
-    func testLocalPolicyDoesNotOfferDeepHistoryOrLogsForAnOrdinaryQuestion() {
+    func testLocalPolicyDoesNotOfferLogsForAnOrdinaryQuestionWhileOfferingGrantedCatalogTools() {
         let engine = AICoachEngine(repo: Repository(deviceId: "test-local-policy-\(UUID().uuidString)"))
         engine.toolConsent = ToolConsent(enabled: Set(CoachPurpose.allCases))
 
         let ordinary = engine.coachTools(for: "Should I run today?")
-        XCTAssertFalse(ordinary.contains(.dataCatalog))
-        XCTAssertFalse(ordinary.contains(.metricHistory))
+        XCTAssertTrue(ordinary.contains(.dataCatalog))
+        XCTAssertTrue(ordinary.contains(.metricHistory))
+        XCTAssertFalse(ordinary.contains(.dataOverview))
         XCTAssertFalse(ordinary.contains(.myLogs))
 
         let trend = engine.coachTools(for: "How has my weight changed over 3 years?")
         XCTAssertTrue(trend.contains(.dataCatalog))
         XCTAssertTrue(trend.contains(.metricHistory))
+        XCTAssertTrue(trend.contains(.sleepDetail))
+        XCTAssertTrue(trend.contains(.biometricSummary))
+        XCTAssertTrue(trend.contains(.rangeReport))
         XCTAssertFalse(trend.contains(.myLogs))
         XCTAssertFalse(trend.contains(.personalPatterns),
                        "a metric-history question must not be diverted into Lab Book patterns")
 
         let journal = engine.coachTools(for: "Was habe ich in meinem Tagebuch notiert?")
         XCTAssertTrue(journal.contains(.myLogs))
-        XCTAssertFalse(journal.contains(.dataCatalog))
-        XCTAssertFalse(journal.contains(.metricHistory))
+        XCTAssertTrue(journal.contains(.dataCatalog))
+        XCTAssertTrue(journal.contains(.metricHistory))
     }
 
     func testLongWorkoutQuestionUsesWorkoutStoreInsteadOfLabsOrMetricCatalog() {
@@ -141,6 +145,55 @@ final class CoachLocalQueryRouterTests: XCTestCase {
         XCTAssertFalse(engine.coachTools(for: "Should I run today?").contains(.dataOverview))
         XCTAssertFalse(engine.coachTools(for: "What do you know about HRV?").contains(.dataOverview))
         XCTAssertEqual(CoachTool.dataOverview.purpose, .coreBiometrics)
+    }
+
+    func testHistoryWindowToolsAtEssentialsAndDeepInsightsKeepSleepDetail() throws {
+        let engine = AICoachEngine(repo: Repository(deviceId: "test-history-sleep-\(UUID().uuidString)"))
+        let essentials = try XCTUnwrap(CoachDataAccessMode.essentials.purposes)
+        let deepInsights = try XCTUnwrap(CoachDataAccessMode.deepInsights.purposes)
+
+        for days in [7, 14, 90] {
+            let routing = CoachQuestionRouting(
+                historyDays: days,
+                wantsWorkoutHistory: false,
+                wantsDataCatalog: false,
+                wantsPersonalLogs: false
+            )
+
+            engine.toolConsent = ToolConsent(enabled: essentials)
+            let essentialTools = engine.coachTools(for: "How was my sleep over \(days) days?", routing: routing)
+            XCTAssertFalse(essentialTools.isEmpty, "Essentials \(days)d must not be empty")
+            XCTAssertTrue(essentialTools.contains(.sleepDetail), "Essentials \(days)d must keep sleepDetail")
+            XCTAssertFalse(essentialTools.contains(.dataCatalog))
+            XCTAssertFalse(essentialTools.contains(.metricHistory))
+
+            engine.toolConsent = ToolConsent(enabled: deepInsights)
+            let deepTools = engine.coachTools(for: "How was my sleep over \(days) days?", routing: routing)
+            XCTAssertFalse(deepTools.isEmpty, "Deep insights \(days)d must not be empty")
+            XCTAssertTrue(deepTools.contains(.sleepDetail), "Deep insights \(days)d must keep sleepDetail")
+            XCTAssertTrue(deepTools.contains(.dataCatalog))
+            XCTAssertTrue(deepTools.contains(.metricHistory))
+
+            if days > 14 {
+                XCTAssertEqual(Set(essentialTools), [.biometricSummary, .sleepDetail, .rangeReport])
+                XCTAssertEqual(Set(deepTools), [.dataCatalog, .metricHistory, .sleepDetail, .biometricSummary, .rangeReport])
+            } else {
+                XCTAssertTrue(essentialTools.contains(.recentWorkouts))
+                XCTAssertTrue(deepTools.contains(.recentWorkouts))
+            }
+        }
+
+        let workoutRouting = CoachQuestionRouting(
+            historyDays: 90,
+            wantsWorkoutHistory: true,
+            wantsDataCatalog: false,
+            wantsPersonalLogs: false
+        )
+        engine.toolConsent = ToolConsent(enabled: deepInsights)
+        XCTAssertEqual(
+            engine.coachTools(for: "Show my workouts over the last 90 days", routing: workoutRouting),
+            [.recentWorkouts]
+        )
     }
 
     /// The overview names a purpose that is off without counting anything in it, and carries memory text only
