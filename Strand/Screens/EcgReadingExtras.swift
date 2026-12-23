@@ -208,7 +208,7 @@ struct EcgReportPage: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("ECG reading").font(StrandFont.title2)
-                Text(verbatim: ["NOOP Forge", "WHOOP MG", date].joined(separator: " · ")).font(StrandFont.caption)
+                Text(verbatim: ["Pulsar", "WHOOP MG", date].joined(separator: " · ")).font(StrandFont.caption)
                     .foregroundStyle(StrandPalette.textSecondary)
             }
             Text(EcgCategoryText.title(reading.category)).font(StrandFont.headline)

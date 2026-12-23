@@ -386,19 +386,19 @@ targets:
           # The nightly store compaction (StoreCompaction): a processing task with external power, so the
           # VACUUM that gives the store's free pages back runs while the phone charges.
           - $(PRODUCT_BUNDLE_IDENTIFIER).storecompact
-        NSBluetoothAlwaysUsageDescription: "NOOP connects directly to your WHOOP strap over Bluetooth to read heart rate, R-R intervals, battery, and sensor data locally on your iPhone. Nothing leaves your device."
-        NSLocationWhenInUseUsageDescription: "NOOP records your route during an outdoor workout to show distance, pace, and a map, and keeps recording while the screen is off. The route stays on your device. Nothing leaves it."
-        NSHealthShareUsageDescription: "NOOP reads your own Apple Health data on-device to compute recovery, strain, and sleep. Nothing leaves your device."
-        NSHealthUpdateUsageDescription: "NOOP writes the metrics it computes from your strap back into Apple Health, on-device and only when you allow it."
-        NSCameraUsageDescription: "NOOP takes progress photos for your own body log. They stay in the app on this device — never written to your photo library, never included in a backup, and their camera metadata, including location, is removed when they are saved."
-        NSMotionUsageDescription: "NOOP reads your iPhone's step count and barometer during a workout to show steps and the height you climbed. It stays on your device. Nothing leaves it."
-        NSCalendarsFullAccessUsageDescription: "NOOP reads only when you are busy, so the Training Studio places sessions in your free time. Titles and details of your appointments are never read, and nothing leaves your device."
+        NSBluetoothAlwaysUsageDescription: "Pulsar connects directly to your WHOOP strap over Bluetooth to read heart rate, R-R intervals, battery, and sensor data locally on your iPhone. Nothing leaves your device."
+        NSLocationWhenInUseUsageDescription: "Pulsar records your route during an outdoor workout to show distance, pace, and a map, and keeps recording while the screen is off. The route stays on your device. Nothing leaves it."
+        NSHealthShareUsageDescription: "Pulsar reads your own Apple Health data on-device to compute recovery, strain, and sleep. Nothing leaves your device."
+        NSHealthUpdateUsageDescription: "Pulsar writes the metrics it computes from your strap back into Apple Health, on-device and only when you allow it."
+        NSCameraUsageDescription: "Pulsar takes progress photos for your own body log. They stay in the app on this device — never written to your photo library, never included in a backup, and their camera metadata, including location, is removed when they are saved."
+        NSMotionUsageDescription: "Pulsar reads your iPhone's step count and barometer during a workout to show steps and the height you climbed. It stays on your device. Nothing leaves it."
+        NSCalendarsFullAccessUsageDescription: "Pulsar reads only when you are busy, so the Training Studio places sessions in your free time. Titles and details of your appointments are never read, and nothing leaves your device."
         # K4: Coach voice input. Speech is transcribed ON-DEVICE ONLY (requiresOnDeviceRecognition);
         # the mic button is disabled where the locale doesn't support that, never falls back to
         # server transcription. Only the resulting TEXT reaches the provider, via the same channel
         # a typed question already uses.
-        NSSpeechRecognitionUsageDescription: "NOOP transcribes your question on-device so you can ask the coach out loud instead of typing. Audio never leaves your iPhone."
-        NSMicrophoneUsageDescription: "NOOP uses the microphone so you can ask the coach by voice. Dictation is written down on your iPhone. A voice message goes to your coach provider only while you allow that in the Coach settings."
+        NSSpeechRecognitionUsageDescription: "Pulsar transcribes your question on-device so you can ask the coach out loud instead of typing. Audio never leaves your iPhone."
+        NSMicrophoneUsageDescription: "Pulsar uses the microphone so you can ask the coach by voice. Dictation is written down on your iPhone. A voice message goes to your coach provider only while you allow that in the Coach settings."
         # #187: the opt-in AI Coach's "Custom (OpenAI-compatible)" provider can point at a LOCAL LLM on
         # the LAN (Ollama / LM Studio at http://192.168.x.x:11434). ATS blocks cleartext by default;
         # NSAllowsLocalNetworking exempts loopback/.local/private-LAN hosts ONLY — public HTTPS endpoints

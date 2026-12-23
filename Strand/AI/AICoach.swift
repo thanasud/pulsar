@@ -2880,9 +2880,11 @@ final class AICoachEngine: ObservableObject {
             parts.append("RHR " + (d.restingHr.map { "\($0)" } ?? "—"))
             parts.append("HRV " + (d.avgHrv.map { "\(Int($0.rounded()))ms" } ?? "—"))
             lines.append(parts.joined(separator: ", "))
-            if index == 0, let group = mainByDay[d.day],
-               let detail = newestNightDetailLine(group: group, clock: clock) {
-                lines.append(detail)
+            if index == 0, let group = mainByDay[d.day], let last = group.last,
+               let night = SleepNight.main(
+                group, offsetSec: timeZone.secondsFromGMT(for: Date(timeIntervalSince1970: TimeInterval(last.endTs))),
+                habitualMidsleepSec: habitualMidsleepSec) {
+                lines.append(newestNightDetailLine(night, clock: clock))
             }
         }
 
@@ -2907,62 +2909,23 @@ final class AICoachEngine: ObservableObject {
         return lines.joined(separator: "\n")
     }
 
-    private nonisolated static func newestNightDetailLine(group: [CachedSleepSession],
-                                                          clock: (Int) -> String) -> String? {
-        let onset = SleepNight.onsetTs(group)
-        let shown = Array(group.drop { $0.effectiveStartTs < onset })
-        guard !shown.isEmpty else { return nil }
-
-        var rawIntervals: [(stage: String, startTs: Int, endTs: Int)] = []
-        var awakeMin = 0.0
-        var hasStoredSegments = false
-        var hasKnownAwake = false
-
-        for frag in shown {
-            if let seg = SleepNight.segments(frag.stagesJSON, sessionStart: frag.effectiveStartTs),
-               seg.minutes.total > 0 {
-                hasStoredSegments = true
-                hasKnownAwake = true
-                awakeMin += seg.minutes.awake
-                for iv in seg.intervals {
-                    let s = frag.effectiveStartTs + Int(iv.start.rounded())
-                    let e = frag.effectiveStartTs + Int(iv.end.rounded())
-                    if e > s { rawIntervals.append((stage: iv.stage, startTs: s, endTs: e)) }
-                }
-            } else if let m = SleepNight.minutes(frag.stagesJSON), m.total > 0 {
-                hasKnownAwake = true
-                awakeMin += m.awake
-            }
-        }
-
-        for (prev, next) in zip(shown, shown.dropFirst()) {
-            let gapStart = prev.endTs
-            let gapEnd = next.effectiveStartTs
-            if gapEnd > gapStart {
-                rawIntervals.append((stage: "awake", startTs: gapStart, endTs: gapEnd))
-                awakeMin += Double(gapEnd - gapStart) / 60.0
-                hasKnownAwake = true
-            }
-        }
-
-        guard hasKnownAwake else { return nil }
-        let awakeText = "awake \(Int(awakeMin.rounded()))m"
-
-        guard hasStoredSegments, !rawIntervals.isEmpty else {
-            return "    \(awakeText)"
-        }
-
-        var merged: [(stage: String, startTs: Int, endTs: Int)] = []
-        for iv in rawIntervals.sorted(by: { $0.startTs < $1.startTs }) {
-            if let last = merged.last, last.stage == iv.stage, iv.startTs <= last.endTs {
-                merged[merged.count - 1].endTs = max(last.endTs, iv.endTs)
+    /// The newest night's awake minutes and stage timeline, from the same merged night the Sleep tab draws.
+    private nonisolated static func newestNightDetailLine(_ night: SleepNight.Main, clock: (Int) -> String) -> String {
+        let awake = "    awake \(Int(night.minutes.awake.rounded()))m"
+        // An imported night stores minutes only: its sole intervals are the gaps between blocks, no timeline.
+        guard night.intervals.contains(where: { $0.stage != "awake" }) else { return awake }
+        var merged: [SleepNight.Interval] = []
+        for iv in night.intervals {
+            if let last = merged.last, last.stage == iv.stage, iv.start <= last.end {
+                merged[merged.count - 1].end = max(last.end, iv.end)
             } else {
                 merged.append(iv)
             }
         }
-        let timeline = merged.map { "\(clock($0.startTs))-\(clock($0.endTs)) \($0.stage)" }
-            .joined(separator: ", ")
-        return "    \(awakeText); stages: \(timeline)"
+        let timeline = merged.map {
+            "\(clock(night.onset + Int($0.start)))-\(clock(night.onset + Int($0.end))) \($0.stage)"
+        }.joined(separator: ", ")
+        return awake + "; stages: " + timeline
     }
 
     /// `get_range_report`: the same per-metric stats + headlines the Trends report screen shows,

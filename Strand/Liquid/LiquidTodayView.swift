@@ -3512,11 +3512,11 @@ private struct LiquidWordmark: View {
     var body: some View {
         // The header's centrepiece: it shares one line with the title, so it can be the larger of the two
         // without costing height between the header and the scores.
-        // NOOP Forge: the letters, then the "F" from the app icon at capital height, so it reads
-        // "NOOP Forge". The easter egg below moves both together.
+        // The app's name, then the "F" that opens Updates. Six letters at this spacing take the width the
+        // header was laid out for. The easter egg below moves both together.
         HStack(spacing: 15) {
-            HStack(spacing: 13) {
-                ForEach(Array("NOOP".enumerated()), id: \.offset) { _, ch in
+            HStack(spacing: 5) {
+                ForEach(Array("PULSAR".enumerated()), id: \.offset) { _, ch in
                     Text(String(ch))
                         .font(StrandFont.rounded(17, weight: .bold))
                         .foregroundStyle(StrandPalette.textPrimary.opacity(0.9))

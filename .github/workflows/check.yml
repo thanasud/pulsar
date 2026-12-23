@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
@@ -97,7 +100,7 @@ jobs:
       - name: Build NOOPiOS
         run: >-
           xcodebuild -project Strand.xcodeproj -scheme NOOPiOS -configuration Debug
-          -destination 'generic/platform=iOS Simulator'
+          -destination 'generic/platform=iOS Simulator' ARCHS=arm64
           CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
           SWIFT_COMPILATION_MODE=wholemodule
           build

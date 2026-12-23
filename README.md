@@ -27,7 +27,7 @@ https://raw.githubusercontent.com/thanasud/pulsar/main/altstore-source.json
 When SideStore asks about app extensions, keep them. The widgets need them.
 
 > [!IMPORTANT]
-> The pictures are built for the **iPhone 16 Pro on iOS 27** only. On any other device, use
+> The pictures are built for the **iPhone 16 Pro on iOS 26 or later** only. On any other device, use
 > [NOOP Forge](https://github.com/DX23876/noop_forge) instead.
 
 > [!WARNING]

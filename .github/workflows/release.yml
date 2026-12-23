@@ -99,6 +99,9 @@ jobs:
           xcodebuild -project Strand.xcodeproj -scheme NOOPiOS -configuration Release
           -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/noop-dd"
           CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          BUILD_ACTIVE_RESOURCES_ONLY=YES
+          ASSETCATALOG_FILTER_FOR_THINNING_DEVICE_CONFIGURATION=iPhone17,1
+          ASSETCATALOG_FILTER_FOR_DEVICE_OS_VERSION=26.0
           NOOP_BUILD_STAMP="release $(git rev-parse --short=7 HEAD) $(date -u +%Y-%m-%d)"
           DEVELOPMENT_TEAM="" build
 
@@ -207,7 +210,8 @@ jobs:
           DATE=$(date -u +%Y-%m-%d)
           URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${IPA}"
           DESCRIPTION="Pulsar ${VERSION}. See the release notes for what changed."
-          MIN_OS="17.0"
+          # The pictures are built for iPhone 16 Pro on iOS 26 and later only.
+          MIN_OS="26.0"
           tmp=$(mktemp)
 
           jq --arg version "$VERSION" --arg build "$BUILD" --arg date "$DATE" \

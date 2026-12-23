@@ -3,7 +3,7 @@
   "identifier": "com.thanasud.pulsar.source",
   "sourceURL": "https://raw.githubusercontent.com/thanasud/pulsar/main/altstore-source.json",
   "subtitle": "Your strap, your data, on your device.",
-  "description": "A SideStore and AltStore source for Pulsar, a personal non-commercial fork based on NOOP Forge by DX23876 and NOOP by ryanbr, not affiliated with WHOOP. Unsigned by design with no account or cloud service; pictures are built for iPhone 16 Pro on iOS 27 only.",
+  "description": "A SideStore and AltStore source for Pulsar, a personal non-commercial fork based on NOOP Forge by DX23876 and NOOP by ryanbr, not affiliated with WHOOP. Unsigned by design with no account or cloud service; pictures are built for iPhone 16 Pro on iOS 26 or later only.",
   "iconURL": "https://raw.githubusercontent.com/thanasud/pulsar/main/StrandiOS/Resources/Assets.xcassets/AppIcon.appiconset/icon_1024.png",
   "website": "https://github.com/thanasud/pulsar",
   "tintColor": "44E2B0",
@@ -13,7 +13,7 @@
       "bundleIdentifier": "com.thanasud.noopai",
       "developerName": "thanasud",
       "subtitle": "A local-first companion for your WHOOP strap.",
-      "localizedDescription": "Pulsar is a personal, non-commercial fork based on NOOP Forge by DX23876 and NOOP by ryanbr, and is not affiliated with WHOOP. It reads a WHOOP 4.0 or 5.0/MG strap you own directly over Bluetooth. Scores, history, goals, and coach memory stay on your device, and the optional coach uses only the provider and API key you choose when you send a message.\n\nThis IPA is unsigned on purpose, includes Home and Lock Screen widgets without the Watch app, and has pictures built for iPhone 16 Pro on iOS 27 only.",
+      "localizedDescription": "Pulsar is a personal, non-commercial fork based on NOOP Forge by DX23876 and NOOP by ryanbr, and is not affiliated with WHOOP. It reads a WHOOP 4.0 or 5.0/MG strap you own directly over Bluetooth. Scores, history, goals, and coach memory stay on your device, and the optional coach uses only the provider and API key you choose when you send a message.\n\nThis IPA is unsigned on purpose, includes Home and Lock Screen widgets without the Watch app, and has pictures built for iPhone 16 Pro on iOS 26 or later only.",
       "iconURL": "https://raw.githubusercontent.com/thanasud/pulsar/main/StrandiOS/Resources/Assets.xcassets/AppIcon.appiconset/icon_1024.png",
       "tintColor": "44E2B0",
       "category": "healthcare-fitness",
@@ -26,9 +26,9 @@
           "com.apple.security.application-groups"
         ],
         "privacy": {
-          "NSBluetoothAlwaysUsageDescription": "NOOP connects directly to your WHOOP strap over Bluetooth to read heart rate, R-R intervals, battery, and sensor data locally on your iPhone. Nothing leaves your device.",
-          "NSHealthShareUsageDescription": "NOOP reads your own Apple Health data on-device to compute recovery, strain, and sleep. Nothing leaves your device.",
-          "NSHealthUpdateUsageDescription": "NOOP writes the metrics it computes from your strap back into Apple Health, on-device and only when you allow it."
+          "NSBluetoothAlwaysUsageDescription": "Pulsar connects directly to your WHOOP strap over Bluetooth to read heart rate, R-R intervals, battery, and sensor data locally on your iPhone. Nothing leaves your device.",
+          "NSHealthShareUsageDescription": "Pulsar reads your own Apple Health data on-device to compute recovery, strain, and sleep. Nothing leaves your device.",
+          "NSHealthUpdateUsageDescription": "Pulsar writes the metrics it computes from your strap back into Apple Health, on-device and only when you allow it."
         }
       }
     }
