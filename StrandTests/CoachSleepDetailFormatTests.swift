@@ -88,4 +88,22 @@ final class CoachSleepDetailFormatTests: XCTestCase {
                                                     habitualMidsleepSec: nil)
         XCTAssertFalse(text.contains("usual, learned midsleep"))
     }
+
+    func testNightPlusNapUnderOneDayPrintsNightTimesNotNap() {
+        let utc = TimeZone(identifier: "UTC")!
+        let midnight = 1_793_318_400 // 2026-10-30 00:00 UTC
+        let night = CachedSleepSession(startTs: midnight - 3_600, endTs: midnight + 7 * 3_600,
+                                       efficiency: 0.9, restingHr: 50, avgHrv: 60, stagesJSON: nil)
+        let nap = CachedSleepSession(startTs: midnight + 14 * 3_600, endTs: midnight + 14 * 3_600 + 1_800,
+                                     efficiency: 0.9, restingHr: 55, avgHrv: 50, stagesJSON: nil)
+
+        let text = AICoachEngine.formatSleepDetail(recentDays: [day("2026-10-30")],
+                                                   sessions: [night, nap],
+                                                   habitualMidsleepSec: 3 * 3_600,
+                                                   timeZone: utc)
+        XCTAssertTrue(text.contains("23:00→07:00"), "expected main night bed/wake, got:\n\(text)")
+        XCTAssertFalse(text.contains("14:00→14:30"), "nap must not overwrite main night, got:\n\(text)")
+        XCTAssertFalse(text.contains("usual, learned midsleep"),
+                       "midsleep comparison must use main night (03:00), not nap, got:\n\(text)")
+    }
 }

@@ -2835,24 +2835,36 @@ final class AICoachEngine: ObservableObject {
     /// have learned a habit, and only when the shift is large enough to be worth a line. Kept free of
     /// `repo`/store reads so it's unit-testable without a database.
     nonisolated static func formatSleepDetail(recentDays: [DailyMetric], sessions: [CachedSleepSession],
-                                              habitualMidsleepSec: Int?) -> String {
+                                              habitualMidsleepSec: Int?,
+                                              timeZone: TimeZone = .current) -> String {
         guard !recentDays.isEmpty else { return "No sleep data recorded yet." }
 
-        func wakeDay(_ s: CachedSleepSession) -> String {
-            let offsetSec = TimeZone.current.secondsFromGMT(for: Date(timeIntervalSince1970: TimeInterval(s.endTs)))
-            return AnalyticsEngine.dayString(s.endTs, offsetSec: offsetSec)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
+        let dayGroups = SleepNight.days(sessions, calendar: cal)
+        var mainByDay: [String: [CachedSleepSession]] = [:]
+        var newestMainGroup: [CachedSleepSession]?
+        for blocks in dayGroups {
+            guard let sample = blocks.last else { continue }
+            let offsetSec = timeZone.secondsFromGMT(for: Date(timeIntervalSince1970: TimeInterval(sample.endTs)))
+            let day = AnalyticsEngine.dayString(sample.endTs, offsetSec: offsetSec)
+            let group = SleepNight.mainGroup(blocks, offsetSec: offsetSec, habitualMidsleepSec: habitualMidsleepSec)
+            guard !group.isEmpty else { continue }
+            mainByDay[day] = group
+            if newestMainGroup == nil { newestMainGroup = group }
         }
-        let sessionByDay = Dictionary(sessions.map { (wakeDay($0), $0) }, uniquingKeysWith: { _, latest in latest })
+
         let clockFmt = DateFormatter()
         clockFmt.dateFormat = "HH:mm"
-        clockFmt.timeZone = .current
+        clockFmt.timeZone = timeZone
         func clock(_ ts: Int) -> String { clockFmt.string(from: Date(timeIntervalSince1970: TimeInterval(ts))) }
 
         var lines = ["SLEEP DETAIL (newest first) — bed→wake, asleep(h), efficiency(%), deep/REM/light(min), disturbances, RHR, HRV:"]
         for d in recentDays.reversed() {
             var parts = ["  \(d.day):"]
-            if let s = sessionByDay[d.day] {
-                parts.append("\(clock(s.effectiveStartTs))→\(clock(s.endTs))")
+            if let group = mainByDay[d.day], let last = group.last {
+                let onset = SleepNight.onsetTs(group)
+                parts.append("\(clock(onset))→\(clock(last.endTs))")
             } else {
                 parts.append("bed/wake —")
             }
@@ -2867,11 +2879,12 @@ final class AICoachEngine: ObservableObject {
             lines.append(parts.joined(separator: ", "))
         }
 
-        if let habitual = habitualMidsleepSec, let lastNight = sessions.max(by: { $0.endTs < $1.endTs }) {
-            let offsetSec = TimeZone.current.secondsFromGMT(
-                for: Date(timeIntervalSince1970: TimeInterval(lastNight.endTs)))
+        if let habitual = habitualMidsleepSec, let lastGroup = newestMainGroup, let lastBlock = lastGroup.last {
+            let onset = SleepNight.onsetTs(lastGroup)
+            let wake = lastBlock.endTs
+            let offsetSec = timeZone.secondsFromGMT(for: Date(timeIntervalSince1970: TimeInterval(wake)))
             let secondsPerDay = 86_400
-            let mid = (lastNight.effectiveStartTs + lastNight.endTs) / 2
+            let mid = (onset + wake) / 2
             let localMid = (((mid + offsetSec) % secondsPerDay) + secondsPerDay) % secondsPerDay
             var diff = localMid - habitual
             if diff > secondsPerDay / 2 { diff -= secondsPerDay }
