@@ -13,22 +13,41 @@ final class CoachLanguagePromptTests: XCTestCase {
     private func makeEngine() -> AICoachEngine {
         UserDefaults.standard.removeObject(forKey: AICoachEngine.systemPromptKey)
         UserDefaults.standard.removeObject(forKey: CoachPersona.defaultsKey)
+        UserDefaults.standard.removeObject(forKey: CoachChatPrefs.replyLanguageKey)
         return AICoachEngine(repo: Repository(deviceId: "test-language-clause-\(UUID().uuidString)"))
     }
 
     override func tearDown() {
         UserDefaults.standard.removeObject(forKey: AICoachEngine.systemPromptKey)
         UserDefaults.standard.removeObject(forKey: CoachPersona.defaultsKey)
+        UserDefaults.standard.removeObject(forKey: CoachChatPrefs.replyLanguageKey)
         super.tearDown()
     }
 
-    func testLanguageClauseNamesTheCurrentAppLanguage() {
+    func testLanguageClauseWithoutOverrideFollowsLatestMessageAndAppLanguageFallback() {
         let engine = makeEngine()
         let expected = CoachReplyLanguage.current
+        XCTAssertFalse(expected.strict)
         XCTAssertTrue(engine.languageClause.contains(expected.englishName))
         XCTAssertTrue(engine.languageClause.contains(expected.identifier))
-        XCTAssertTrue(engine.languageClause.lowercased().contains("always reply in"))
+        XCTAssertTrue(engine.languageClause.contains("latest chat message"))
+        XCTAssertTrue(engine.languageClause.contains("coaching briefs"))
+        XCTAssertTrue(engine.languageClause.contains("tool's arguments"))
+        XCTAssertTrue(engine.languageClause.contains("never translated"))
+        XCTAssertFalse(engine.languageClause.contains("Do not switch languages"))
+    }
+
+    func testLanguageClauseWithOverrideUsesStrictContract() {
+        let engine = makeEngine()
+        UserDefaults.standard.set("de", forKey: CoachChatPrefs.replyLanguageKey)
+        let current = CoachReplyLanguage.current
+        XCTAssertTrue(current.strict)
+        XCTAssertEqual(current.identifier, "de")
+        XCTAssertEqual(current.englishName, "German")
+        XCTAssertTrue(engine.languageClause.contains("Always reply in German (de)"))
         XCTAssertTrue(engine.languageClause.contains("Do not switch languages"))
+        XCTAssertTrue(engine.languageClause.contains("tool's arguments"))
+        XCTAssertTrue(engine.languageClause.contains("never translated"))
     }
 
     func testLanguageClauseIsPresentInBothToolModes() {
