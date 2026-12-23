@@ -486,9 +486,15 @@ final class DailyAnalysisSmokeTests: XCTestCase {
         let start = Int(yesterday.timeIntervalSince1970)
         let walkStart = start + 15 * 3_600, walkEnd = walkStart + 35 * 60
         let lowStart = start + 18 * 3_600, lowEnd = lowStart + 3_600
-        var hr = stride(from: start - 24 * 3_600, to: start + 22 * 3_600, by: 60).filter {
-            !(walk && $0 >= walkStart && $0 < walkEnd) && !(lowHour && $0 >= lowStart && $0 < lowEnd)
-        }.map { HRSample(ts: $0, bpm: $0 < start || $0 >= start + 8 * 3_600 ? 70 : 50) }
+        // Typed closures: as one chain, Xcode 26's compiler gives up on this expression.
+        let minutes: [Int] = stride(from: start - 24 * 3_600, to: start + 22 * 3_600, by: 60).filter { (t: Int) -> Bool in
+            if walk, t >= walkStart, t < walkEnd { return false }
+            return !(lowHour && t >= lowStart && t < lowEnd)
+        }
+        let nightEnd = start + 8 * 3_600
+        var hr: [HRSample] = minutes.map { (t: Int) -> HRSample in
+            HRSample(ts: t, bpm: t < start || t >= nightEnd ? 70 : 50)
+        }
         var gravity = hr.filter { $0.ts >= start }.map { GravitySample(ts: $0.ts, x: 0, y: 0, z: 1) }
         if walk {
             for t in walkStart ..< walkEnd {
