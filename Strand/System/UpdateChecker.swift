@@ -4,12 +4,12 @@ import WhoopProtocol
 /// Canonical public endpoints for this fork. Keeping them together prevents the updater, About screen
 /// and future support links from silently drifting back to upstream independently.
 enum ProjectLinks {
-    static let repository = URL(string: "https://github.com/DX23876/noop_forge")!
-    static let latestReleaseAPI = URL(string: "https://api.github.com/repos/DX23876/noop_forge/releases/latest")!
-    static let issues = URL(string: "https://github.com/DX23876/noop_forge/issues")!
-    static let discussions = URL(string: "https://github.com/DX23876/noop_forge/discussions")!
-    static let altStoreSource = URL(string: "https://raw.githubusercontent.com/DX23876/noop_forge/main/altstore-source.json")!
-    /// The fork's optional donation page. Opened in the browser from About; the app never contacts it.
+    static let repository = URL(string: "https://github.com/thanasud/pulsar")!
+    static let latestReleaseAPI = URL(string: "https://api.github.com/repos/thanasud/pulsar/releases/latest")!
+    static let issues = URL(string: "https://github.com/thanasud/pulsar/issues")!
+    static let discussions = URL(string: "https://github.com/thanasud/pulsar/discussions")!
+    static let altStoreSource = URL(string: "https://raw.githubusercontent.com/thanasud/pulsar/main/altstore-source.json")!
+    /// NOOP Forge's optional donation page. Opened in the browser from About; the app never contacts it.
     static let support = URL(string: "https://ko-fi.com/dx23876")!
 }
 

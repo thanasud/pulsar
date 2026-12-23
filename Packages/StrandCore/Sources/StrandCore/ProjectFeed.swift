@@ -281,8 +281,8 @@ public struct ProjectFeedSources: Sendable {
     }
 
     public static let github = ProjectFeedSources(
-        roadmap: URL(string: "https://raw.githubusercontent.com/DX23876/noop_forge/main/docs/roadmap.json")!,
-        feed: URL(string: "https://raw.githubusercontent.com/DX23876/noop_forge/main/docs/app-feed.json")!)
+        roadmap: URL(string: "https://raw.githubusercontent.com/thanasud/pulsar/main/docs/roadmap.json")!,
+        feed: URL(string: "https://raw.githubusercontent.com/thanasud/pulsar/main/docs/app-feed.json")!)
 }
 
 /// Reads the two files, keeps the last good copy on disk, and hands a screen one value.

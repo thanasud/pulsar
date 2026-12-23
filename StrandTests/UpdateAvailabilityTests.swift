@@ -15,8 +15,9 @@ final class UpdateAvailabilityTests: XCTestCase {
         XCTAssertEqual(links.map(\.host), [
             "github.com", "api.github.com", "github.com", "github.com", "raw.githubusercontent.com",
         ])
-        XCTAssertTrue(links.allSatisfy { $0.path.lowercased().contains("dx23876/noop_forge") },
-                      "all user-facing project and update links must stay on DX23876/noop_forge")
+        XCTAssertTrue(links.allSatisfy { $0.path.lowercased().contains("thanasud/pulsar") },
+                      "all user-facing project and update links must stay on thanasud/pulsar")
+        XCTAssertEqual(ProjectLinks.support.host, "ko-fi.com")
     }
 
     private let day = UpdateAvailability.checkInterval
