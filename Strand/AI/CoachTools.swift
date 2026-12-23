@@ -235,7 +235,8 @@ enum CoachTool: String, CaseIterable {
                 + "than log_lab_marker for body weight. Confirm what you logged."
         case .sleepDetail:
             return "Get per-night sleep detail for recent nights: bed/wake times, efficiency, deep/REM/"
-                + "light minutes, disturbances, plus the rolling 14-night sleep-debt balance. Use for "
+                + "light minutes, disturbances, and for the newest night awake minutes and a stage "
+                + "timeline with clock times, plus the rolling 14-night sleep-debt balance. Use for "
                 + "any question about sleep quality, stages or sleep debt."
         case .rangeReport:
             return "Get a range report over the last N days (7–365): per-metric averages, trends and "

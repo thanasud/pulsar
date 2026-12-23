@@ -106,4 +106,96 @@ final class CoachSleepDetailFormatTests: XCTestCase {
         XCTAssertFalse(text.contains("usual, learned midsleep"),
                        "midsleep comparison must use main night (03:00), not nap, got:\n\(text)")
     }
+
+    func testTwoBlockNightWithGapCountsGapAsAwakeAndMergesStagesInUTC() throws {
+        let utc = TimeZone(identifier: "UTC")!
+        let midnight = 1_793_318_400 // 2026-10-30 00:00 UTC
+
+        func segJSON(_ segs: [(Int, Int, String)]) throws -> String {
+            let arr: [[String: Any]] = segs.map { ["start": $0.0, "end": $0.1, "stage": $0.2] }
+            let data = try JSONSerialization.data(withJSONObject: arr)
+            return String(decoding: data, as: UTF8.self)
+        }
+
+        // Older day also has segments — only the newest day should get a timeline.
+        let older = CachedSleepSession(
+            startTs: midnight - 86_400 - 3_600,
+            endTs: midnight - 86_400 + 6 * 3_600,
+            efficiency: 0.9, restingHr: 50, avgHrv: 60,
+            stagesJSON: try segJSON([(midnight - 86_400 - 3_600, midnight - 86_400 + 6 * 3_600, "light")])
+        )
+
+        // Newest night: 23:41-02:00 (11m wake, 39m light, 89m deep) + 6m gap + 02:06-03:00 (4m+20m light, 30m rem).
+        let t0 = midnight - 19 * 60 // 23:41
+        let t1 = midnight - 8 * 60  // 23:52
+        let t2 = midnight + 31 * 60 // 00:31
+        let t3 = midnight + 120 * 60 // 02:00
+        let t4 = midnight + 126 * 60 // 02:06
+        let t5 = midnight + 130 * 60 // 02:10
+        let t6 = midnight + 150 * 60 // 02:30
+        let t7 = midnight + 180 * 60 // 03:00
+
+        let block1 = CachedSleepSession(
+            startTs: t0, endTs: t3, efficiency: 0.9, restingHr: 50, avgHrv: 60,
+            stagesJSON: try segJSON([(t0, t1, "wake"), (t1, t2, "light"), (t2, t3, "deep")])
+        )
+        let block2 = CachedSleepSession(
+            startTs: t4, endTs: t7, efficiency: 0.9, restingHr: 50, avgHrv: 60,
+            stagesJSON: try segJSON([(t4, t5, "light"), (t5, t6, "light"), (t6, t7, "rem")])
+        )
+
+        let text = AICoachEngine.formatSleepDetail(recentDays: [day("2026-10-29"), day("2026-10-30")],
+                                                   sessions: [older, block1, block2],
+                                                   habitualMidsleepSec: nil,
+                                                   timeZone: utc)
+        let expectedTimeline = "    awake 17m; stages: 23:41-23:52 awake, 23:52-00:31 light, "
+            + "00:31-02:00 deep, 02:00-02:06 awake, 02:06-02:30 light, 02:30-03:00 rem"
+        XCTAssertTrue(text.contains(expectedTimeline), "got:\n\(text)")
+        let stageLines = text.components(separatedBy: "\n").filter { $0.contains("stages:") }
+        XCTAssertEqual(stageLines.count, 1, "only newest day should include stages timeline, got:\n\(text)")
+    }
+
+    func testPreOnsetStubIsDroppedFromTimelineAndBedtime() throws {
+        let utc = TimeZone(identifier: "UTC")!
+        let midnight = 1_793_318_400 // 2026-10-30 00:00 UTC
+        let stubStart = midnight - 120 * 60 // 22:00
+        let stubEnd = midnight - 90 * 60    // 22:30 (30m sleepless lead, < 60m gap so it bridges)
+        let mainStart = midnight - 60 * 60  // 23:00
+        let mainEnd = midnight + 6 * 3_600  // 06:00
+
+        let stubJSON = String(decoding: try JSONSerialization.data(withJSONObject: [
+            ["start": stubStart, "end": stubEnd, "stage": "wake"]
+        ]), as: UTF8.self)
+        let mainJSON = String(decoding: try JSONSerialization.data(withJSONObject: [
+            ["start": mainStart, "end": mainEnd, "stage": "light"]
+        ]), as: UTF8.self)
+
+        let stub = CachedSleepSession(startTs: stubStart, endTs: stubEnd, efficiency: nil,
+                                      restingHr: nil, avgHrv: nil, stagesJSON: stubJSON)
+        let main = CachedSleepSession(startTs: mainStart, endTs: mainEnd, efficiency: 0.9,
+                                      restingHr: 50, avgHrv: 60, stagesJSON: mainJSON)
+
+        let text = AICoachEngine.formatSleepDetail(recentDays: [day("2026-10-30")],
+                                                   sessions: [stub, main],
+                                                   habitualMidsleepSec: nil,
+                                                   timeZone: utc)
+        XCTAssertTrue(text.contains("23:00→06:00"), "got:\n\(text)")
+        XCTAssertTrue(text.contains("    awake 0m; stages: 23:00-06:00 light"), "got:\n\(text)")
+        XCTAssertFalse(text.contains("22:00"), "pre-onset stub must be dropped, got:\n\(text)")
+    }
+
+    func testImportedMinutesDictPrintsAwakeWithoutTimeline() {
+        let utc = TimeZone(identifier: "UTC")!
+        let midnight = 1_793_318_400
+        let night = CachedSleepSession(startTs: midnight - 3_600, endTs: midnight + 7 * 3_600,
+                                       efficiency: 0.9, restingHr: 50, avgHrv: 60,
+                                       stagesJSON: #"{"light": 200, "deep": 60, "rem": 80, "awake": 17}"#)
+
+        let text = AICoachEngine.formatSleepDetail(recentDays: [day("2026-10-30")],
+                                                   sessions: [night],
+                                                   habitualMidsleepSec: nil,
+                                                   timeZone: utc)
+        XCTAssertTrue(text.contains("    awake 17m"), "got:\n\(text)")
+        XCTAssertFalse(text.contains("stages:"), "minutes dict must not emit a stages timeline, got:\n\(text)")
+    }
 }
