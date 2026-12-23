@@ -1,7 +1,7 @@
 {
   "counts": {
     "fixed": 5,
-    "reported": 4,
+    "reported": 0,
     "working": 0
   },
   "decided": [],
@@ -37,34 +37,8 @@
       "title": "Android: App permanently hangs after enabling weigh-in reminder"
     }
   ],
-  "generated": "2026-12-14T21:47:40Z",
-  "issues": [
-    {
-      "n": 129,
-      "opened": "2026-12-14",
-      "status": "reported",
-      "title": "Recovery chart in the Health weekly report should use bars"
-    },
-    {
-      "n": 127,
-      "opened": "2026-12-14",
-      "status": "reported",
-      "title": "Polar H10 reports rising live heart rate while its sensor is off the strap"
-    },
-    {
-      "n": 126,
-      "opened": "2026-12-14",
-      "status": "reported",
-      "title": "Live screen’s Manage devices action does not open device management"
-    },
-    {
-      "n": 125,
-      "opened": "2026-12-14",
-      "status": "reported",
-      "title": "Today’s Live heart-rate entry opens Resting HR instead of the Live screen"
-    }
-  ],
+  "generated": "2026-12-24T00:00:00Z",
+  "issues": [],
   "schema": 1,
-  "service": "https://noop-relay.noop-relay.workers.dev",
   "suggestions": []
 }
