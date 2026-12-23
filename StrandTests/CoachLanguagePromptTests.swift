@@ -92,6 +92,8 @@ final class CoachLanguagePromptTests: XCTestCase {
             (["ru-RU"], "ru"),
             (["zh-Hans-CN"], "zh-Hans"),
             (["zh-TW"], "zh-Hant"),
+            (["th"], "th"),
+            (["th-TH"], "th"),
             (["ja-JP"], "en"),
             (["pt-BR"], "en"),
             ([], "en"),
@@ -134,6 +136,20 @@ final class CoachLanguagePromptTests: XCTestCase {
             // the picker cannot name the same language two ways.
             XCTAssertEqual(resolved.englishName, language.englishName, language.tag)
         }
+    }
+
+    func testThaiResolvesToThaiInCoachPickerWithoutJoiningAppLanguageCatalog() {
+        let th = CoachReplyLanguage.resolve(preferredLocalizations: ["th"])
+        XCTAssertEqual(th.identifier, "th")
+        XCTAssertEqual(th.englishName, "Thai")
+
+        let thRegion = CoachReplyLanguage.resolve(preferredLocalizations: ["th-TH"])
+        XCTAssertEqual(thRegion.identifier, "th")
+        XCTAssertEqual(thRegion.englishName, "Thai")
+
+        XCTAssertEqual(CoachReplyLanguage.resolve(preferredLocalizations: ["ja-JP"]).identifier, "en")
+        XCTAssertTrue(CoachChatPrefs.replyLanguageChoices.contains("th"))
+        XCTAssertFalse(AppLanguageCatalog.offered.contains { $0.tag == "th" })
     }
 
     func testCardAnalysisUsesTheSameStrictLanguageContract() {

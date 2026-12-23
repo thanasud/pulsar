@@ -61,6 +61,8 @@ struct CoachReplyLanguage: Equatable, Sendable {
         // One line, because there is nothing to decide: the OS tag's language subtag already names
         // these, and what they are CALLED comes from the catalogue.
         case "de", "es", "fr", "it", "pl", "ru": return named(language, strict: strict)
+        // Thai is offered for Coach replies without shipping a full Thai app UI localization.
+        case "th": return named("th", strict: strict)
         // Portuguese only as European Portuguese. Brazilian is a different language to write in and
         // the app does not have it, so it falls to English rather than being answered in the wrong one.
         case "pt": return parts.dropFirst().first == "pt" ? named("pt-PT", strict: strict) : fallback
@@ -79,6 +81,11 @@ struct CoachReplyLanguage: Equatable, Sendable {
         }
     }
 
+    /// Coach-only reply languages that are not offered as app UI languages in `AppLanguageCatalog`.
+    private static let coachOnlyLanguages: [String: String] = [
+        "th": "Thai"
+    ]
+
     /// The offered language the catalogue spells this way, named as the catalogue names it.
     ///
     /// The switch above decides WHICH language an OS tag means, which is Apple's script and region
@@ -87,12 +94,15 @@ struct CoachReplyLanguage: Equatable, Sendable {
     /// A code with no entry can only mean the two have come apart, which
     /// `CoachLanguagePromptTests` and `Tools/test_coach_reply_language_handover.py` both fail on.
     private static func named(_ appleCatalogCode: String, strict: Bool) -> CoachReplyLanguage {
-        guard let language = AppLanguageCatalog.language(appleCatalogCode: appleCatalogCode) else {
-            return strict
-                ? CoachReplyLanguage.english
-                : CoachReplyLanguage(identifier: "en", englishName: "English", strict: false)
+        if let language = AppLanguageCatalog.language(appleCatalogCode: appleCatalogCode) {
+            return CoachReplyLanguage(identifier: appleCatalogCode, englishName: language.englishName, strict: strict)
         }
-        return CoachReplyLanguage(identifier: appleCatalogCode, englishName: language.englishName, strict: strict)
+        if let englishName = coachOnlyLanguages[appleCatalogCode] {
+            return CoachReplyLanguage(identifier: appleCatalogCode, englishName: englishName, strict: strict)
+        }
+        return strict
+            ? CoachReplyLanguage.english
+            : CoachReplyLanguage(identifier: "en", englishName: "English", strict: false)
     }
 
     /// Kept in English because this is an instruction to the model, not UI text. Strict when the

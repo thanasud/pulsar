@@ -105,7 +105,7 @@ enum CoachChatPrefs {
     }
 
     /// The languages the coach can be given, as tags `CoachReplyLanguage.resolve` understands.
-    static let replyLanguageChoices = ["en", "de", "es", "fr", "it", "pl", "pt-PT", "ru", "zh-Hans", "zh-Hant"]
+    static let replyLanguageChoices = ["en", "de", "es", "fr", "it", "pl", "pt-PT", "ru", "th", "zh-Hans", "zh-Hant"]
 
     /// Suggestion chips under a reply and in an empty chat. On by default.
     static var showSuggestions: Bool {
