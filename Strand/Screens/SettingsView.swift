@@ -3983,10 +3983,10 @@ private struct SettingsPageContent: View, Equatable {
                             .appleInspiredMenuIcon("settings.about")
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("Support the project")
+                            Text("Support NOOP Forge")
                                 .font(SettingsRowFont.title)
                                 .foregroundStyle(StrandPalette.textPrimary)
-                            Text("Optional: buy a coffee on Ko-fi. NOOP stays free either way.")
+                            Text("Optional: buy a coffee on Ko-fi for NOOP Forge's developer. Pulsar stays free either way.")
                                 .font(StrandFont.footnote)
                                 .foregroundStyle(StrandPalette.textTertiary)
                                 .multilineTextAlignment(.leading)
@@ -4000,7 +4000,7 @@ private struct SettingsPageContent: View, Equatable {
                     }
                     .contentShape(Rectangle())
                 }
-                .accessibilityLabel("Support the project on Ko-fi")
+                .accessibilityLabel("Support NOOP Forge's developer on Ko-fi")
 
                 Text("A standalone companion for your WHOOP. Everything stays on this device: your history, your live stream, your numbers. Nothing is uploaded. NOOP is an independent, experimental project, not the WHOOP app.")
                     .font(StrandFont.subhead)
