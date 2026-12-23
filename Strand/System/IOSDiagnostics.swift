@@ -220,6 +220,7 @@ struct IOSDiagnostics {
         let entitlements = ProvisioningProfile.plist(inBundleAt: Bundle.main.bundleURL)?["Entitlements"]
             as? [String: Any]
         lines += Self.healthSigningLines(entitlements: entitlements, bundleID: Bundle.main.bundleIdentifier)
+        lines.append(WidgetSnapshot.currentDiagnosticLine())
         if let days = expiryDaysRemaining() {
             if days < 0 {
                 lines.append("Sideload expiry: EXPIRED \(-days) day\(abs(days) == 1 ? "" : "s") ago - re-sign to relaunch")
