@@ -2852,6 +2852,7 @@ final class AICoachEngine: ObservableObject {
         }
 
         let clockFmt = DateFormatter()
+        clockFmt.locale = Locale(identifier: "en_US_POSIX")
         clockFmt.dateFormat = "HH:mm"
         clockFmt.timeZone = timeZone
         func clock(_ ts: Int) -> String { clockFmt.string(from: Date(timeIntervalSince1970: TimeInterval(ts))) }
