@@ -182,6 +182,10 @@ final class CoreCoachData: CoachDataReading {
     func sleepSessions(from: Int, to: Int, limit: Int) async -> [CachedSleepSession] {
         await reader.unionSleepSessions(from: from, to: to, limit: limit)
     }
+    func allSleepSessions(days: Int) async -> [CachedSleepSession] {
+        let t = Int(now.timeIntervalSince1970)
+        return await reader.allSleepSessions(from: t - days * 86_400, to: t + 86_400)
+    }
     func habitualWakeSec(days: Int) async -> Int? {
         let offset = TimeZone.current.secondsFromGMT()
         return SleepStageTotals.habitualWakeSec(await historyBlocks(days: days, offsetSec: offset), offsetSec: offset)

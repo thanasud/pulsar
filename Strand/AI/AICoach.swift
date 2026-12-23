@@ -2807,8 +2807,7 @@ final class AICoachEngine: ObservableObject {
         // Stage minutes (`SleepStager.hypnogramMetrics`) stay out of this tool deliberately — bed/wake
         // consistency is the most actionable thing a coach has on sleep, not a third data source
         // bloating every call.
-        let now = Int(Date().timeIntervalSince1970)
-        let sessions = await repo.sleepSessions(from: now - (n + 2) * 86_400, to: now + 86_400, limit: n + 5)
+        let sessions = await repo.allSleepSessions(days: n + 2)
         let habitual = await repo.habitualMidsleepSec()
         var text = Self.formatSleepDetail(recentDays: recent, sessions: sessions, habitualMidsleepSec: habitual)
 

@@ -56,4 +56,21 @@ final class CoachNapContextTests: XCTestCase {
         let text = CoachNapContext.summary(naps: [nap], mainSleepMinByDay: [:], zone: utc)
         XCTAssertTrue(text.hasSuffix("; night not scored, naps 0.8h"))
     }
+
+    @MainActor
+    func testNapsBlockReadsComputedStrapOnlySessions() async throws {
+        let store = try await WhoopStore.inMemory()
+        let yesterdayMidnight = Int(Calendar.current.startOfDay(for: Date()).timeIntervalSince1970) - 86_400
+        let night = block(yesterdayMidnight + 3_600, yesterdayMidnight + 8 * 3_600,
+                          stages: #"{"light": 300, "deep": 90, "rem": 90, "awake": 0}"#)
+        let nap = block(yesterdayMidnight + 14 * 3_600, yesterdayMidnight + 14 * 3_600 + 1_800,
+                        stages: #"{"light": 20, "deep": 5, "rem": 0, "awake": 5}"#)
+        _ = try await store.upsertSleepSessions([night, nap], deviceId: "strap-1-noop")
+        let repo = Repository(deviceId: "strap-1")
+        repo.setStoreForTesting(store)
+
+        let text = await AICoachEngine(repo: repo).napsBlock()
+        XCTAssertTrue(text.contains("NAPS ("), "expected computed strap-only nap to appear, got:\n\(text)")
+        XCTAssertTrue(text.contains("25 min asleep"), "got:\n\(text)")
+    }
 }
