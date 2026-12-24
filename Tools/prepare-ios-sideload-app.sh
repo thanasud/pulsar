@@ -51,6 +51,12 @@ plutil -insert 'com\.apple\.security\.application-groups.0' -string "$APP_GROUP"
 
 # First sign every nested framework/bundle so the outer seal can be verified. Then replace the
 # extension and app signatures with their target-specific entitlements, signing from the inside out.
+# --deep skips Frameworks/ in an iOS bundle and --verify --deep does not notice, so each one by itself.
+for framework in "$APP"/Frameworks/*.framework; do
+  [[ -d "$framework" ]] || continue
+  codesign --force --sign - "$framework"
+  codesign --verify --strict "$framework"
+done
 codesign --force --deep --sign - "$APP"
 codesign --force --sign - --entitlements "$WIDGET_ENTITLEMENTS" "$WIDGET"
 codesign --force --sign - --entitlements "$APP_ENTITLEMENTS" "$APP"

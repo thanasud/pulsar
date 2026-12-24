@@ -109,6 +109,11 @@ SIGNED_HK_BG=$(plist_get "$APP_ENT" "com.apple.developer.healthkit.background-de
 }
 
 codesign --verify --deep --strict "$APP"
+# --deep skips Frameworks/ in an iOS bundle, and an app with an unsigned framework is killed at launch.
+for framework in "$APP"/Frameworks/*.framework; do
+  [[ -d "$framework" ]] || continue
+  codesign --verify --strict "$framework" || { echo "Framework not signed: ${framework##*/}" >&2; exit 1; }
+done
 
 ASSETS_CAR="$APP/Assets.car"
 [[ -f "$ASSETS_CAR" ]] || { echo "Assets.car missing: $ASSETS_CAR" >&2; exit 1; }

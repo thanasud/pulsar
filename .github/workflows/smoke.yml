@@ -70,7 +70,6 @@ jobs:
           plutil -create xml1 "$RIGHTS"
           plutil -insert 'com\.apple\.security\.application-groups' -array "$RIGHTS"
           plutil -insert 'com\.apple\.security\.application-groups.0' -string "$GROUP" "$RIGHTS"
-          codesign --force --deep --sign - "$APP"
           codesign --force --sign - --entitlements "$RIGHTS" "$APP/PlugIns/NOOPWidgets.appex"
           codesign --force --sign - --entitlements "$RIGHTS" "$APP"
 
