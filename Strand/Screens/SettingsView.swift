@@ -3401,7 +3401,7 @@ private struct SettingsPageContent: View, Equatable {
                     Text("Diagnostics")
                         .font(SettingsRowFont.title)
                         .foregroundStyle(StrandPalette.textPrimary)
-                    Text("Device, iOS build, Data Protection and sideload status, for bug reports.")
+                    Text("Device, iOS build, Data Protection and sideload status.")
                         .font(StrandFont.footnote)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -3478,7 +3478,7 @@ private struct SettingsPageContent: View, Equatable {
     private var iphoneForgeRows: some View {
         Button { presentedSheet = .diagnostics } label: {
             SettingsLinkLabel(icon: SettingsIcon("stethoscope"), title: Text("Diagnostics"),
-                              info: Text("Device, iOS build, Data Protection and sideload status, for bug reports."))
+                              info: Text("Device, iOS build, Data Protection and sideload status."))
         }
         .buttonStyle(.plain)
         SettingsRowLabel(icon: SettingsIcon("iphone"), title: Text("Using NOOP on iPhone"),
@@ -4328,7 +4328,7 @@ private struct SettingsPageContent: View, Equatable {
         SettingsSection(
             icon: "iphone",
             title: "This iPhone",
-            blurb: "Device details for bug reports, and what to expect from a sideloaded app."
+            blurb: "Device details, and what to expect from a sideloaded app."
         ) {
             SettingsRowStack(spacing: 16) {
                 // iOS reality & diagnostics — honest expectations for a sideloaded iPhone build, plus a
@@ -4658,8 +4658,6 @@ private struct DiagnosticsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Diagnostics").font(StrandFont.title2)
                         .foregroundStyle(StrandPalette.textPrimary)
-                    Text("Attach this to a bug report.").font(StrandFont.caption)
-                        .foregroundStyle(StrandPalette.textTertiary)
                 }
                 Spacer()
                 Button(action: onClose) {

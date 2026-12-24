@@ -71,7 +71,7 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
         case .coach: return String(localized: "Connect the coach and ask it")
         case .backup: return String(localized: "Set up a backup and restore it")
         case .importHistory: return String(localized: "Import your history")
-        case .reportProblem: return String(localized: "Report a problem")
+        case .reportProblem: return String(localized: "Export the strap log")
         }
     }
 
@@ -119,7 +119,7 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
         case .importHistory:
             return String(localized: "Open Data Sources to bring in your past from a WHOOP export, Apple Health and other apps. NOOP then has your history from the first day.")
         case .reportProblem:
-            return String(localized: "Under Settings and Help you can share the strap log and report what went wrong. The log helps find the cause quickly.")
+            return String(localized: "When something goes wrong, open Settings, then Help, and export the strap log. It helps find the cause.")
         }
     }
 
@@ -146,7 +146,7 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
         case .coach: return "sparkles"
         case .backup: return "externaldrive"
         case .importHistory: return "clock.arrow.circlepath"
-        case .reportProblem: return "ladybug"
+        case .reportProblem: return "square.and.arrow.up"
         }
     }
 

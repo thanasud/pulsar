@@ -476,9 +476,7 @@ struct AddDeviceWizard: View {
                     Spacer()
                 }
 
-                if type == .whoop5mg {
-                    experimentalNote
-                } else if type.isExperimental {
+                if type.isExperimental {
                     experimentalTierNote
                 }
 
@@ -1494,22 +1492,6 @@ struct AddDeviceWizard: View {
                 .foregroundStyle(StrandPalette.statusWarningForeground)
                 .accessibilityHidden(true)
             Text("Experimental, best-effort support. We're still testing these, so they might not connect on every device. They never make up data, and they'll tell you honestly when live isn't possible.")
-                .font(StrandFont.footnote)
-                .foregroundStyle(StrandPalette.statusWarningForeground)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(StrandPalette.statusWarning.opacity(0.10),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-
-    private var experimentalNote: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "flask")
-                .foregroundStyle(StrandPalette.statusWarningForeground)
-                .accessibilityHidden(true)
-            Text("WHOOP 5.0 / MG supports live data and strap history. Protocol-research tools are available separately in Test Centre.")
                 .font(StrandFont.footnote)
                 .foregroundStyle(StrandPalette.statusWarningForeground)
                 .fixedSize(horizontal: false, vertical: true)
