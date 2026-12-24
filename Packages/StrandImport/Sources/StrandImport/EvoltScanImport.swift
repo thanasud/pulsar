@@ -227,14 +227,9 @@ public enum EvoltScanImport {
 
     // MARK: - Helpers
 
+    /// "28,6" is 28.6 and "1,450" is 1450.
     private static func parseDecimal(_ raw: String) -> Double? {
-        guard raw.range(of: "^[+-]?[0-9]+(?:[.,][0-9]+)?$", options: .regularExpression) != nil else {
-            return nil
-        }
-        guard let value = Double(raw.replacingOccurrences(of: ",", with: ".")), value.isFinite else {
-            return nil
-        }
-        return value
+        LabMarkerCsvImport.numberToken(raw).flatMap { $0 >= 0 ? $0 : nil }
     }
 
     private static func replacing(_ s: String, pattern: String, with replacement: String) -> String {

@@ -6,6 +6,8 @@ import WhoopStore
 /// Describing a meal: the search words the coach is given exist in the food table, and one unknown word does not
 /// lose the food.
 final class CoachFoodLoggingTests: XCTestCase {
+    override func setUp() async throws { try await FoodCatalog.shared.prepareBundled() }
+
     func testEverySearchWordInThePromptFindsAFood() async throws {
         let store = try await WhoopStore.inMemory()
         let prompt = CoachFoodLogging.identifySystem

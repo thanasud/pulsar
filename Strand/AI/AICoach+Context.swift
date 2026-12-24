@@ -340,7 +340,7 @@ extension AICoachEngine {
             if let reading = metrics.asOf(key, day: today) {
                 let age = reading.ageDays(on: today)
                 let formattedValue: String
-                if let def = MarkerCatalog.definition(for: key), MarkerCatalog.bodyScanKeys.contains(key) {
+                if let def = MarkerCatalog.definition(for: key) {
                     let number = reading.value.formatted(.number.precision(.fractionLength(def.decimals)))
                     formattedValue = def.canonicalUnit.isEmpty ? number : "\(number) \(def.canonicalUnit)"
                 } else {

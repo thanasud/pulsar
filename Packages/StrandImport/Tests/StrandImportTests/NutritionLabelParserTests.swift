@@ -279,4 +279,51 @@ final class NutritionLabelParserTests: XCTestCase {
     func testAnAmountWithAnotherUnitIsNoEnergy() {
         XCTAssertNil(NutritionLabelParser.parse(lines: ["Calories 150g"]).per100["energy_kcal"])
     }
+
+    /// 100 g of a nutrient, of the pack or of the serving itself is no "per 100 g" column.
+    func testAnAmountOf100IsNoColumn() {
+        let box = NutritionLabelParser.parse(lines: [
+            "หนึ่งหน่วยบริโภค : 1 กล่อง (400 กรัม)", "พลังงานทั้งหมด 600 กิโลแคลอรี", "คาร์โบไฮเดรตทั้งหมด 100 ก.", "โปรตีน 24 ก.",
+        ])
+        XCTAssertEqual(box.per100, ["energy_kcal": 150, "carbs_g": 25, "protein_g": 6])
+        for pack in ["Net contents 100 ml", "Net 100g", "2 servings (100 g)"] {
+            let drink = NutritionLabelParser.parse(lines: [pack, "Serving size 1 bottle (50 ml)", "Calories 60", "Total Carbohydrate 15g"])
+            XCTAssertEqual(drink.per100, ["energy_kcal": 120, "carbs_g": 30], pack)
+            XCTAssertEqual(drink.basis, .per100ml, pack)
+        }
+        let cup = NutritionLabelParser.parse(lines: ["Serving size 1 cup (100 ml)", "Calories 120", "Protein 8g", "20%"])
+        XCTAssertEqual(cup.per100, ["energy_kcal": 120, "protein_g": 8])
+        XCTAssertEqual(cup.basis, .per100ml)
+        XCTAssertNil(cup.servingAmount)
+    }
+
+    func testAColumnPer100BesideTheServingIsKept() {
+        for header in ["Nährwerte 100 g Portion 30 g", "Nährwerte pro 100 g pro Portion (30 g, 2 Stück)", "Energy per 100 g, per serving (30 g)"] {
+            let reading = NutritionLabelParser.parse(lines: [header, "Fett 20 g 6 g", "Eiweiß 10 g 3 g"])
+            XCTAssertEqual(reading.per100, ["fat_g": 20, "protein_g": 10], header)
+        }
+    }
+
+    func testTheServingIsNotTheWholePack() {
+        let reading = NutritionLabelParser.parse(lines: [
+            "4 servings per container (120g)", "Serving size 1 bar (30g)", "Calories per serving 150", "Protein 6g", "Includes 5g Added Sugar",
+        ])
+        XCTAssertEqual(reading.per100, ["energy_kcal": 500, "protein_g": 20])
+        for (line, amount) in [("pro Portion (40 g, 2 Stück)", 40.0), ("Portionsgröße: 25 g", 25), ("per serving (40g / 1.4 oz)", 40),
+                               ("Serving size 1 bottle (8 fl oz / 240 ml)", 240), ("หนึ่งหน่วยบริโภค : 1 ซอง (30 ก)", 30)] {
+            XCTAssertEqual(NutritionLabelParser.parse(lines: [line]).servingAmount, amount, line)
+        }
+    }
+
+    func testAPercentageIsNoAmount() {
+        let reading = NutritionLabelParser.parse(lines: ["โซเดียม 11%", "โปรตีน", "4%", "210 มก.", "2 ก."])
+        XCTAssertEqual(reading.per100["sodium_mg"], 210)
+        XCTAssertEqual(reading.per100["protein_g"], 2)
+    }
+
+    func testALongLineOfUnitsIsReadQuickly() {
+        let start = Date()
+        _ = NutritionLabelParser.parse(lines: [String(repeating: "8 ก. ", count: 60) + "ข้อมูล"])
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1)
+    }
 }

@@ -198,6 +198,21 @@ final class EvoltScanImportTests: XCTestCase {
         XCTAssertNil(EvoltScanImport.parse(text: text))
     }
 
+    /// The labels come twice and in any order; only the value rows count.
+    func testTheOrderOfTheLabelsDoesNotMatter() throws {
+        let text = Self.sampleSheet
+            .replacingOccurrences(of: "1. LEAN BODY MASS KG/LBS\n6. BODY FAT", with: "6. BODY FAT")
+            .replacingOccurrences(of: "11. VISCERAL FAT LEVEL\n50.0", with: "11. VISCERAL FAT LEVEL\n1. LEAN BODY MASS KG/LBS\n50.0")
+        XCTAssertNotEqual(text, Self.sampleSheet)
+        XCTAssertEqual(EvoltScanImport.parse(text: text), EvoltScanImport.parse(text: Self.sampleSheet))
+    }
+
+    func testAThousandsCommaInTheBasalRate() throws {
+        let text = Self.sampleSheet.replacingOccurrences(of: "1450 kCal", with: "1,450 kCal")
+        let scan = try XCTUnwrap(EvoltScanImport.parse(text: text))
+        XCTAssertEqual(scan.candidates.first { $0.markerKey == "scan_bmr" }?.value, 1450)
+    }
+
     func testReorderedLabelsStillParse() throws {
         let text = Self.sampleSheet
             .replacingOccurrences(of: "1. LEAN BODY MASS KG/LBS", with: "LEAN BODY MASS")
