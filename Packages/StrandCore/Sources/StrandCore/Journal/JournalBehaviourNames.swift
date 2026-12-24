@@ -30,7 +30,8 @@ public enum JournalBehaviourNames {
     /// The behaviour's name, or nil for an id the catalogue does not know (a custom behaviour carries its
     /// own name).
     public static func name(_ id: String, languageTag: String) -> String? {
-        behaviours[id].map { $0[column(forLanguageTag: languageTag)] }
+        if JournalThaiNames.applies(languageTag), let thai = JournalThaiNames.behaviours[id] { return thai }
+        return behaviours[id].map { $0[column(forLanguageTag: languageTag)] }
     }
 
     /// The behaviour a name stands for in any offered language, case and accents ignored (the coach's tool and
@@ -39,6 +40,7 @@ public enum JournalBehaviourNames {
         let folded = fold(name)
         guard !folded.isEmpty else { return nil }
         return behaviours.first { $0.value.contains { fold($0) == folded } }?.key
+            ?? JournalThaiNames.behaviours.first { fold($0.value) == folded }?.key
     }
 
     static func fold(_ s: String) -> String {
@@ -47,12 +49,14 @@ public enum JournalBehaviourNames {
     }
 
     public static func categoryName(_ category: JournalBehaviourCategory, languageTag: String) -> String {
-        categories[category.rawValue]?[column(forLanguageTag: languageTag)] ?? category.rawValue
+        if JournalThaiNames.applies(languageTag), let thai = JournalThaiNames.categories[category.rawValue] { return thai }
+        return categories[category.rawValue]?[column(forLanguageTag: languageTag)] ?? category.rawValue
     }
 
     /// The word for step 1...5 of a feeling scale, nil outside the scale or for a non-scale id.
     public static func scaleStep(_ id: String, step: Int, languageTag: String) -> String? {
         guard (1...5).contains(step), let steps = scaleSteps[id] else { return nil }
+        if JournalThaiNames.applies(languageTag), let thai = JournalThaiNames.scaleSteps[id] { return thai[step - 1] }
         return steps[step - 1][column(forLanguageTag: languageTag)]
     }
 
@@ -65,6 +69,7 @@ public enum JournalBehaviourNames {
     /// The written unit: a symbol where one exists, otherwise the translated word.
     public static func unitName(_ unit: JournalUnit, languageTag: String) -> String {
         guard !unit.isSymbol else { return unit.symbol }
+        if JournalThaiNames.applies(languageTag), let thai = JournalThaiNames.units[unit.rawValue] { return thai }
         return units[unit.rawValue]?[column(forLanguageTag: languageTag)] ?? unit.symbol
     }
 
@@ -72,6 +77,7 @@ public enum JournalBehaviourNames {
     /// "2 drinks"; Polish and Russian also have their form for five and more). Symbols stay as they are.
     public static func unitName(_ unit: JournalUnit, count: Double, languageTag: String) -> String {
         guard !unit.isSymbol else { return unit.symbol }
+        if JournalThaiNames.applies(languageTag), let thai = JournalThaiNames.units[unit.rawValue] { return thai }
         let col = column(forLanguageTag: languageTag)
         let other = unitName(unit, languageTag: languageTag)
         let tag = AppLanguageCatalog.offered.indices.contains(col) ? AppLanguageCatalog.offered[col].tag : "en"
@@ -90,7 +96,8 @@ public enum JournalBehaviourNames {
 
     /// A named amount shortcut ("Cup of coffee"), or nil for a shortcut that is just its amount.
     public static func presetName(_ id: String, languageTag: String) -> String? {
-        presets[id].map { $0[column(forLanguageTag: languageTag)] }
+        if JournalThaiNames.applies(languageTag), let thai = JournalThaiNames.presets[id] { return thai }
+        return presets[id].map { $0[column(forLanguageTag: languageTag)] }
     }
 
     // MARK: - Tables (en, de, es, fr, it, pt-PT, pl, ru, zh, zh-Hant)

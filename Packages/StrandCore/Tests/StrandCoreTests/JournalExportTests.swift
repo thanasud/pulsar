@@ -33,7 +33,7 @@ final class JournalExportTests: XCTestCase {
     func testGoalLabelsAndHabitKeys() {
         _ = JournalBook.entries(settings: [JournalBehaviourSetting(id: "custom.walk", custom: true, nameOverride: "Walk",
                                                                    active: true, updatedTs: 1)],
-                                recentlyAnswered: [], languageTag: "en")
+                                languageTag: "en")
         let wording = JournalWordingTable.entries.first { $0.target.behaviourId == "magnesium" }!.wording
         XCTAssertEqual(JournalAnswers.stableKey(wording), "magnesium")
         XCTAssertEqual(JournalAnswers.label(forStored: wording, languageTag: "de"),

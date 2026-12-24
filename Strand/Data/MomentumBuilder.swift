@@ -165,8 +165,7 @@ enum MomentumBuilder {
         out.append(MomentumMessage(
             kind: .bedtimeTarget, tone: .neutral,
             headline: String(localized: "Turn in \(shift) minutes earlier tonight"),
-            detail: String(localized: "You are \(durationText(owed)) short against your own need this week."),
-            actionLine: String(localized: "One earlier night, not the whole debt at once.")))
+            detail: String(localized: "You are \(durationText(owed)) short against your own need this week.")))
     }
 
     /// Today's evening and night, when the debt is said as tonight's action (`bedtimeTarget`) rather than as a

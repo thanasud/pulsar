@@ -45,9 +45,6 @@ public enum JournalWordingTable {
     }()
 
     /// NOOP's own starter questions (`JournalCatalog.starterQuestions` in the app), English.
-    /// The behaviours of NOOP's ten starter questions.
-    public static var noopStarterIds: Set<String> { Set(noopStarters.map(\.target.behaviourId)) }
-
     static let noopStarters: [(wording: String, target: JournalWordingTarget)] = [
         ("Did you drink any alcohol?", .init("alcohol")),
         ("Did you have caffeine late in the day?", .init("caffeine_late")),

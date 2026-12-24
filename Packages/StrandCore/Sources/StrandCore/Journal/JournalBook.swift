@@ -64,21 +64,15 @@ public enum JournalBook {
         public func unitName(count: Double) -> String? { count == 1 ? (unitNameOne ?? unitName) : unitName }
     }
 
-    /// The catalogue plus the wearer's own behaviours. `recentlyAnswered` turns a catalogue behaviour on when the
-    /// wearer has no setting for it yet (the plan's start: what was answered in the last 90 days is asked).
-    public static func entries(settings: [JournalBehaviourSetting], recentlyAnswered: Set<String>,
-                               languageTag: String) -> [Entry] {
+    /// The catalogue plus the wearer's own behaviours. Pulsar asks the day check and what the wearer turned on,
+    /// nothing else: an answer alone does not make a question come back.
+    public static func entries(settings: [JournalBehaviourSetting], languageTag: String) -> [Entry] {
         JournalAnswers.rememberOwnNames(settings)
         let byId = Dictionary(settings.map { ($0.id, $0) }, uniquingKeysWith: { _, b in b })
         var out: [Entry] = []
-        // A wearer with nothing answered and nothing set starts with the recommended set; everyone else keeps the
-        // set they had, so an entry new to the catalogue starts off for them (owner decision 2026-12-07).
-        let start = settings.isEmpty && recentlyAnswered.isEmpty ? JournalBehaviourCatalog.recommendedStart : startIds
         for (index, def) in JournalBehaviourCatalog.all.enumerated() {
             let s = byId[def.id]
             let category = s?.category.flatMap(JournalBehaviourCategory.init(rawValue:)) ?? def.category
-            let defaultActive = JournalBehaviourCatalog.dayCheck.contains(def.id) || recentlyAnswered.contains(def.id)
-                || start.contains(def.id)
             out.append(Entry(
                 id: def.id, custom: false, category: category.rawValue,
                 categoryName: JournalBehaviourNames.categoryName(category, languageTag: languageTag),
@@ -93,7 +87,7 @@ public enum JournalBook {
                     ?? JournalBehaviourNames.name(def.id, languageTag: languageTag) ?? def.id,
                 isFeeling: def.isFeeling,
                 steps: def.isFeeling ? steps(def.id, languageTag: languageTag) : [],
-                active: s?.active ?? defaultActive, archived: s?.archived ?? false,
+                active: s?.active ?? JournalBehaviourCatalog.dayCheck.contains(def.id), archived: s?.archived ?? false,
                 coachPrivate: s?.coachPrivate ?? category.isCoachPrivateByDefault,
                 autoMissingIsNo: s?.autoMissingIsNo ?? false, autoSources: def.autoSources.map(\.rawValue),
                 derived: def.kind == .derived, sortIndex: s?.sortIndex ?? index, mergedInto: s?.mergedInto))
@@ -154,11 +148,7 @@ public enum JournalBook {
 
     /// The entries as the wearer has them now.
     public static func entries(reader: StoreReader, today: String, languageTag: String) async -> [Entry] {
-        let recentFrom = WeeklyDigestEngine.addDays(today, -89)
-        let observations = await JournalObservations.read(reader: reader, from: recentFrom, to: today)
-        let recent = Set(observations.filter { $0.provenance != .derived }.map(\.behaviourId))
-        return entries(settings: (try? await reader.store.journalBehaviourSettings()) ?? [], recentlyAnswered: recent,
-                       languageTag: languageTag)
+        entries(settings: (try? await reader.store.journalBehaviourSettings()) ?? [], languageTag: languageTag)
     }
 
     /// The page's hints from the stored effects, the wearer's last own answer, the unsorted imported questions
@@ -211,12 +201,6 @@ public enum JournalBook {
         let rows = (try? await reader.store.behaviourEffects(window: String(JournalEffectsPass.recentDays))) ?? []
         return JournalInsights.week(to: to, observations: observations, effects: rows)
     }
-
-    /// Asked by default for a wearer who has used the journal before: the day check and NOOP's ten starter
-    /// questions, as they were before the large catalogue. A new wearer starts with
-    /// `JournalBehaviourCatalog.recommendedStart` instead.
-    public static let startIds: Set<String> = Set(JournalBehaviourCatalog.dayCheck)
-        .union(JournalWordingTable.noopStarterIds)
 
     static func captureNames(_ c: JournalCaptures) -> [String] {
         var out: [String] = []
@@ -288,11 +272,9 @@ public enum JournalBook {
     /// The page for `day`. `today` is the current journal day.
     public static func dayPage(reader: StoreReader, day: String, today: String, languageTag: String) async -> DayPage {
         let from = WeeklyDigestEngine.addDays(day, -(JournalPrefill.stillTrueAfterDays + 1))
-        let recentFrom = WeeklyDigestEngine.addDays(today, -89)
-        let observations = await JournalObservations.read(reader: reader, from: min(from, recentFrom), to: day)
+        let observations = await JournalObservations.read(reader: reader, from: from, to: day)
         let settings = (try? await reader.store.journalBehaviourSettings()) ?? []
-        let recent = Set(observations.filter { $0.day >= recentFrom && $0.provenance != .derived }.map(\.behaviourId))
-        let entries = entries(settings: settings, recentlyAnswered: recent, languageTag: languageTag)
+        let entries = entries(settings: settings, languageTag: languageTag)
         return page(day: day, today: today, observations: observations, entries: entries)
     }
 
@@ -300,7 +282,10 @@ public enum JournalBook {
     public static func page(day: String, today: String, observations: [JournalObservation], entries: [Entry]) -> DayPage {
         var byDay: [String: [String: JournalObservation]] = [:]
         for o in observations { byDay[o.day, default: [:]][o.behaviourId] = o }
-        let asked = entries.filter { $0.active && !$0.archived && !$0.derived }
+        // Something the wearer logged on this day (a set, the Log sheet) is shown on it, chosen as a question or not.
+        let asked = entries.filter {
+            ($0.active || byDay[day]?[$0.id]?.provenance == .wearer) && !$0.archived && !$0.derived
+        }
         let items = asked.map { JournalPrefill.Item(id: $0.id, isFeeling: $0.isFeeling,
                                                     section: JournalSection(rawValue: $0.section) ?? .daily,
                                                     defaultNo: $0.autoMissingIsNo) }

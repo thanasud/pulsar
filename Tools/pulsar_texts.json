@@ -1085,7 +1085,7 @@
    "th": "แก่กว่า %@ ปี"
   },
   "%@ years younger": {
-   "th": "อ่อนกว่า %@ ปี"
+   "th": "เด็กกว่า %@ ปี"
   },
   "%@ your %lld-day average of %@": {
    "th": "%1$@ ค่าเฉลี่ย %2$lld วันที่ %3$@"
@@ -3514,7 +3514,7 @@
   },
   "A strap with no charge cannot buzz. Charge it before bed when it is low.": {
    "en": "A strap without charge cannot buzz. Charge it before bed.",
-   "th": "แบตหมดแล้วสายสั่นไม่ได้ ชาร์จก่อนนอนเมื่อแบตเหลือน้อย"
+   "th": "แบตหมดแล้วสายไม่สั่น ชาร์จก่อนนอน"
   },
   "A streak in danger, in the evening": {
    "th": "เตือนตอนเย็นเมื่อสถิติต่อเนื่องจะขาด"
@@ -5044,17 +5044,17 @@
   },
   "Armed on the strap itself, so it can buzz at your wake time even if your phone is asleep or NOOP is closed. Sends the exact alarm command the official app sends, confirmed buzzing on a real WHOOP 4.0 (community wire capture + on-device test, #535). Keep a backup alarm for anything you truly can't miss.": {
    "en": "Set on the strap itself, so it buzzes even with the phone asleep. Keep a backup alarm.",
-   "th": "ตั้งปลุกไว้ในสาย สั่นได้แม้โทรศัพท์หลับ ควรมีปลุกสำรองเมื่อสำคัญ"
+   "th": "สายสั่นได้แม้โทรศัพท์หลับ ควรมีปลุกสำรอง"
   },
   "Arms": {
    "th": "แขน"
   },
   "Arms the strap to buzz at your wake time, even if NOOP is closed.": {
-   "th": "สายสั่นตามเวลาตื่น แม้ปิด Pulsar"
+   "th": "สายสั่นแม้ปิด Pulsar ควรมีปลุกสำรอง"
   },
   "Arms the strap to buzz at your wake time, even if NOOP is closed. Sends the exact alarm command the official app sends, confirmed buzzing on a real WHOOP 4.0 (community wire capture + on-device test, #535). Keep a backup alarm for anything you truly can't miss.": {
    "en": "The strap buzzes at your wake time, even with Pulsar closed. Keep a backup alarm.",
-   "th": "สายสั่นตามเวลาตื่น แม้ปิด Pulsar ควรมีปลุกสำรองเมื่อสำคัญ"
+   "th": "สายสั่นแม้ปิด Pulsar ควรมีปลุกสำรอง"
   },
   "Around 7,000 to 10,000 steps a day": {
    "th": "ราววันละ 7,000-10,000 ก้าว"
@@ -5744,7 +5744,7 @@
    "th": "จาก %lld ใน 182 วัน"
   },
   "Based on %lld of 182 days so far": {
-   "th": "จาก %lld จาก 182 วัน"
+   "th": "จาก %lld ใน 182 วัน"
   },
   "Baseline": {
    "th": "ปกติของคุณ"
@@ -7412,7 +7412,7 @@
   },
   "Choose which in-session cues buzz your wrist during a breathing session, timer, or workout.": {
    "en": "Which cues buzz during breathing, timers and workouts.",
-   "th": "เลือกว่าจะให้สั่นเมื่อไรระหว่างหายใจ จับเวลา หรือออกกำลังกาย"
+   "th": "เลือกจังหวะที่ให้สายสั่น"
   },
   "Choose which routine goes on which day": {
    "th": "เลือกโปรแกรมให้แต่ละวัน"
@@ -9695,7 +9695,7 @@
   },
   "Each time NOOP sends your wake time it asks the strap what it stored. If the strap keeps answering with another time or none, a warning appears on this page.": {
    "en": "Pulsar asks the strap what it stored each time. A mismatch shows here.",
-   "th": "ทุกครั้งที่ส่งเวลาปลุก แอปจะถามสายว่าเก็บเวลาไว้ถูกไหม ถ้าไม่ตรงจะเตือนที่หน้านี้"
+   "th": "แอปเช็คกับสายทุกครั้งว่าเก็บเวลาถูก"
   },
   "Each week grows by about a tenth, never more than a fifth. Every fourth week is lighter, and the last two weeks get shorter so you start fresh.": {
    "en": "Grows about a tenth a week; every fourth is lighter, the last two shorter.",
@@ -17312,7 +17312,7 @@
   },
   "Needs at least 14 days of history. When two or more signals drift together you get a banner on the dashboard and a notification, at most once a day.": {
    "en": "Needs 14 days. Warns when two or more signals drift, once a day at most.",
-   "th": "ต้องมีข้อมูล 14 วัน เตือนเมื่อสองค่าขึ้นไปผิดปกติพร้อมกัน สูงสุดวันละครั้ง"
+   "th": "เตือนเมื่อสองค่าผิดปกติพร้อมกัน ต้องมี 14 วัน"
   },
   "Needs attention": {
    "th": "ต้องดูแล"
@@ -19457,7 +19457,7 @@
   },
   "Once per high phase: it notifies again only after the lane has been back within its usual. It describes load only, never whether the load is good or bad.": {
    "en": "Once per high phase. It describes load, not good or bad.",
-   "th": "เตือนครั้งเดียวต่อช่วงที่สูง บอกแค่ปริมาณ ไม่ได้บอกว่าดีหรือไม่ดี"
+   "th": "เตือนครั้งเดียวต่อช่วงที่สูง"
   },
   "One activity can support several goals. Confirm the suggestions before saving.": {
    "en": "One activity can count for several goals. Confirm first.",
@@ -22376,7 +22376,7 @@
   },
   "Requires a connected, worn strap and current heart-rate data. This is a training aid, not medical monitoring, and it may react late or miss a reading.": {
    "en": "Needs a worn, connected strap. It may be late or miss a reading.",
-   "th": "ต้องสวมสายและมีชีพจรสด อาจช้าหรือพลาดได้ ไม่ใช่การเฝ้าระวังทางการแพทย์"
+   "th": "ต้องสวมสาย อาจช้าหรือพลาดได้"
   },
   "Rescan": {
    "th": "ค้นหาใหม่"
@@ -23636,8 +23636,8 @@
    "th": "ตั้งเวลา"
   },
   "Set a wake time for specific days (a lie-in at the weekend, say). These times move your strap alarm AND the evening reminder on those days.": {
-   "en": "Wake times for single days. They move the strap alarm and the reminder.",
-   "th": "ตั้งเวลาตื่นเฉพาะวัน ใช้ทั้งกับสายและการเตือนตอนเย็น"
+   "en": "A separate wake time for each day.",
+   "th": "ตั้งเวลาตื่นแยกแต่ละวัน"
   },
   "Set a wake time to plan the night.": {
    "th": "ตั้งเวลาตื่นเพื่อวางแผนคืนนี้"
@@ -25852,7 +25852,7 @@
   },
   "Swiping NOOP away stops it syncing your strap until you open it again. This shows a silent notification when NOOP hasn't synced for 3 hours, so a swipe or a strap left out of reach doesn't go unnoticed.": {
    "en": "A closed app cannot sync. A silent note appears after 3 hours.",
-   "th": "ปิดแอปแล้วสายจะไม่ซิงก์ เตือนเงียบๆ เมื่อขาดไป 3 ชั่วโมง"
+   "th": "เตือนเงียบๆ เมื่อไม่ได้ซิงก์ 3 ชั่วโมง"
   },
   "Switch off": {
    "th": "ปิด"
@@ -27037,7 +27037,7 @@
   },
   "The strap holds one wake at a time and gets it from NOOP when it connects. If it stays out of reach of this phone from the moment you set or change the alarm until your wake time, it does not get that wake.": {
    "en": "If the strap stays out of reach after you set the alarm, it will not wake you.",
-   "th": "ถ้าสายอยู่นอกระยะตั้งแต่ตั้งปลุกจนถึงเวลาตื่น สายจะไม่ปลุก"
+   "th": "สายต้องอยู่ใกล้โทรศัพท์ตอนตั้งปลุก"
   },
   "The strap is at %lld%%. Charge it before tonight.": {
    "th": "แบตสาย %lld%% ชาร์จก่อนคืนนี้"
@@ -29843,7 +29843,7 @@
   },
   "Watches your resting HR, HRV, skin temperature and respiration against your own 28-day baseline. On-device and approximate: informational only, not a diagnosis.": {
    "en": "Compares your vitals with your own 28 days. Not a diagnosis.",
-   "th": "เทียบชีพจรพัก HRV อุณหภูมิผิว และการหายใจกับ 28 วันของคุณ ไม่ใช่การวินิจฉัย"
+   "th": "เทียบค่าร่างกายกับ 28 วันของคุณ ไม่ใช่การวินิจฉัย"
   },
   "Watching": {
    "th": "เฝ้าดู"
@@ -30678,7 +30678,7 @@
   },
   "When a fresh, non-exercise HRV dip is detected while you're still, NOOP offers a one-minute guided breath: a single confirming buzz and a dismissible card. Never an alarm, never a diagnosis.": {
    "en": "When HRV dips while you are still, Pulsar offers a one-minute breath. One buzz.",
-   "th": "เมื่อ HRV ลดขณะอยู่นิ่ง จะชวนฝึกหายใจ 1 นาที สั่นครั้งเดียว"
+   "th": "HRV ลดตอนอยู่นิ่ง จะชวนหายใจ 1 นาที"
   },
   "When a pattern has held up, the coach suggests trying it for two weeks. Afterwards it compares the days you kept to it with similar days before.": {
    "en": "When a pattern holds, the coach suggests a two-week try and compares.",
@@ -31092,7 +31092,7 @@
    "th": "มี"
   },
   "With %@": {
-   "th": "มี%@"
+   "th": "มี %@"
   },
   "With Data": {
    "th": "มีข้อมูล"
@@ -31166,7 +31166,7 @@
    "th": "ไม่มี"
   },
   "Without %@": {
-   "th": "ไม่มี%@"
+   "th": "ไม่มี %@"
   },
   "Without a block the plan simply runs on.": {
    "th": "ถ้าไม่มีบล็อก แผนจะไปเรื่อยๆ"
@@ -32881,8 +32881,8 @@
    "th": "สายของคุณ"
   },
   "Your strap alarm and the wind-down reminder both use this time. It only wakes you when the strap alarm is on.": {
-   "en": "For the strap alarm and the evening reminder. Only the strap alarm wakes you.",
-   "th": "ใช้กับปลุกของสายและการเตือนตอนเย็น จะปลุกเมื่อเปิดปลุกของสายเท่านั้น"
+   "en": "Used by the strap alarm and the bedtime reminder.",
+   "th": "ใช้กับปลุกของสายและเตือนเข้านอน"
   },
   "Your strap alarm is what wakes you, next on %@.": {
    "en": "The strap wakes you next on %@.",
@@ -35200,10 +35200,10 @@
    "th": "ปีจากอายุจริง"
   },
   "years older": {
-   "th": "ปีที่แก่กว่า"
+   "th": "ปี แก่กว่าอายุจริง"
   },
   "years younger": {
-   "th": "ปีที่อ่อนกว่า"
+   "th": "ปี เด็กกว่าอายุจริง"
   },
   "yes": {
    "th": "ใช่"

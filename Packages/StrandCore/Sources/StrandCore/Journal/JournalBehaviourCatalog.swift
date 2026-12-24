@@ -236,13 +236,6 @@ public enum JournalBehaviourCatalog {
     /// Every scale the effects read as an outcome: the day check, then the felt scales.
     public static let outcomeScales: [String] = dayCheck + feltScales
 
-    /// What a new wearer is asked from the start: the day check and nine entries with strong sources that explain
-    /// the most nights (docs/fork/research/journal-catalogue.md).
-    public static let recommendedStart: Set<String> = Set(dayCheck).union([
-        "caffeine", "alcohol", "late_meal", "screen_in_bed", "outdoors", "sick", "travel",
-        "sleep_quality_felt", "muscle_soreness",
-    ])
-
     /// The catalogue's generation. A wearer who started on an older one sees "New in the catalogue" once.
     public static let generation = 2
 

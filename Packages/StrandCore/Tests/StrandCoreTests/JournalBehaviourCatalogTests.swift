@@ -20,6 +20,17 @@ final class JournalBehaviourCatalogTests: XCTestCase {
                        "a name without a behaviour is a typo")
     }
 
+    func testEverythingHasAThaiName() {
+        XCTAssertEqual(Set(JournalThaiNames.behaviours.keys), Set(JournalBehaviourNames.behaviours.keys))
+        XCTAssertEqual(Set(JournalThaiNames.categories.keys), Set(JournalBehaviourNames.categories.keys))
+        XCTAssertEqual(Set(JournalThaiNames.presets.keys), Set(JournalBehaviourNames.presets.keys))
+        XCTAssertEqual(Set(JournalThaiNames.units.keys), Set(JournalBehaviourNames.units.keys))
+        XCTAssertEqual(JournalThaiNames.scaleSteps.mapValues(\.count), JournalBehaviourNames.scaleSteps.mapValues(\.count))
+        XCTAssertEqual(JournalBehaviourNames.name("caffeine", languageTag: "th-TH"), "คาเฟอีน")
+        XCTAssertEqual(JournalBehaviourNames.id(forName: "คาเฟอีน"), "caffeine")
+        XCTAssertEqual(JournalBehaviourNames.unitName(.drinks, count: 1, languageTag: "th"), "แก้ว")
+    }
+
     func testEveryCategoryHasANameInEveryLanguage() {
         for category in JournalBehaviourCategory.allCases {
             XCTAssertEqual(JournalBehaviourNames.categories[category.rawValue]?.count, languageCount,
@@ -159,8 +170,6 @@ final class JournalBehaviourCatalogTests: XCTestCase {
             XCTAssertNotNil(JournalBehaviourCatalog.behaviour(id), id)
         }
         XCTAssertFalse(JournalBehaviourCatalog.behaviours(in: .cycle).isEmpty)
-        XCTAssertTrue(JournalBehaviourCatalog.recommendedStart.isSubset(of: Set(JournalBehaviourCatalog.all.map(\.id))))
-        XCTAssertEqual(JournalBehaviourCatalog.recommendedStart.count, 12, "the day check and nine entries")
     }
 
     func testPrivateByDefault() {

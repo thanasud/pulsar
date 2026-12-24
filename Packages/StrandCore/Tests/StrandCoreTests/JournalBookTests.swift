@@ -11,31 +11,35 @@ final class JournalBookTests: XCTestCase {
         StoreReader(store: store, activeDeviceId: "my-whoop", registeredWhoopIds: [])
     }
 
-    func testEntriesStartWithTheDayCheckStartersAndRecentAnswers() {
-        let entries = JournalBook.entries(settings: [], recentlyAnswered: ["sauna"], languageTag: "de")
-        let active = Set(entries.filter(\.active).map(\.id))
-        XCTAssertTrue(active.isSuperset(of: ["mood", "tension", "energy", "sauna"]))
-        XCTAssertTrue(active.isSuperset(of: JournalWordingTable.noopStarterIds))
-        XCTAssertFalse(active.contains("hyperbaric"))
-        let mood = entries.first { $0.id == "mood" }!
-        XCTAssertEqual(mood.steps.count, 5)
-        XCTAssertFalse(mood.steps[0].emoji.isEmpty)
-        XCTAssertEqual(entries.first { $0.id == "caffeine" }?.name, JournalBehaviourNames.name("caffeine", languageTag: "de"))
+    /// Settings with these questions turned on.
+    private func on(_ ids: String...) -> [JournalBehaviourSetting] {
+        ids.map { JournalBehaviourSetting(id: $0, active: true, updatedTs: 1) }
     }
 
-    func testANewWearerStartsWithTheRecommendedSetAndOthersKeepTheirs() {
-        let fresh = Set(JournalBook.entries(settings: [], recentlyAnswered: [], languageTag: "en").filter(\.active).map(\.id))
-        XCTAssertEqual(fresh, JournalBehaviourCatalog.recommendedStart)
-        XCTAssertTrue(fresh.contains("sleep_quality_felt"))
-        let used = Set(JournalBook.entries(settings: [], recentlyAnswered: ["caffeine"], languageTag: "en")
-            .filter(\.active).map(\.id))
-        XCTAssertTrue(used.isSuperset(of: JournalWordingTable.noopStarterIds), "an existing wearer keeps the old starters")
-        XCTAssertFalse(used.contains("glycine"), "a new catalogue entry starts off for an existing wearer")
-        XCTAssertFalse(used.contains("sleep_quality_felt"))
+    func testOnlyTheDayCheckAndTheChosenQuestionsAreAsked() {
+        let fresh = JournalBook.entries(settings: [], languageTag: "de")
+        XCTAssertEqual(Set(fresh.filter(\.active).map(\.id)), Set(JournalBehaviourCatalog.dayCheck))
+        let chosen = JournalBook.entries(settings: on("sauna"), languageTag: "de")
+        XCTAssertEqual(Set(chosen.filter(\.active).map(\.id)), Set(JournalBehaviourCatalog.dayCheck + ["sauna"]))
+        let mood = fresh.first { $0.id == "mood" }!
+        XCTAssertEqual(mood.steps.count, 5)
+        XCTAssertFalse(mood.steps[0].emoji.isEmpty)
+        XCTAssertEqual(fresh.first { $0.id == "caffeine" }?.name, JournalBehaviourNames.name("caffeine", languageTag: "de"))
+    }
+
+    /// An answer given elsewhere (the food page, an import) does not bring its question back.
+    func testAnAnswerAloneDoesNotTurnAQuestionOn() async throws {
+        let store = try await WhoopStore.inMemory()
+        try await JournalBook.answer(store: store, day: yesterday, id: "caffeine", answer: true)
+        let page = await JournalBook.dayPage(reader: reader(store), day: today, today: today, languageTag: "en")
+        XCTAssertTrue(page.groups.isEmpty)
+        XCTAssertEqual(page.dayCheck.map(\.id), JournalBehaviourCatalog.dayCheck)
+        let logged = await JournalBook.dayPage(reader: reader(store), day: yesterday, today: today, languageTag: "en")
+        XCTAssertEqual(logged.groups.flatMap(\.rows).map(\.id), ["caffeine"], "its own day still shows it")
     }
 
     func testAFeltScaleIsListedInItsCategoryNotInTheDayCheck() {
-        let entries = JournalBook.entries(settings: [], recentlyAnswered: [], languageTag: "en")
+        let entries = JournalBook.entries(settings: on("sleep_quality_felt", "muscle_soreness"), languageTag: "en")
         let page = JournalBook.page(day: yesterday, today: today, observations: [], entries: entries)
         XCTAssertEqual(page.dayCheck.map(\.id), JournalBehaviourCatalog.dayCheck)
         let sleep = page.groups.first { $0.category == JournalBehaviourCategory.sleepEvening.rawValue }
@@ -46,7 +50,7 @@ final class JournalBookTests: XCTestCase {
     }
 
     func testPageOrdersDayCheckGroupsAndMostlySameAndNeverSuggestsFeelings() {
-        let entries = JournalBook.entries(settings: [], recentlyAnswered: ["single", "magnesium"], languageTag: "en")
+        let entries = JournalBook.entries(settings: on("single", "magnesium"), languageTag: "en")
         let observations = [
             JournalObservation(day: yesterday, behaviourId: "magnesium", answer: true, amount: 300, unit: "mg",
                                provenance: .wearer),
@@ -70,7 +74,7 @@ final class JournalBookTests: XCTestCase {
 
     /// The morning sheet opens once a morning while yesterday still asks something, never for a new wearer.
     func testMorningSheetOpensOnceWhileYesterdayAsks() {
-        let entries = JournalBook.entries(settings: [], recentlyAnswered: [], languageTag: "en")
+        let entries = JournalBook.entries(settings: [], languageTag: "en")
         let open = JournalBook.page(day: yesterday, today: today, observations: [], entries: entries)
         XCTAssertTrue(JournalBook.morningDue(yesterday: open, today: today, shownOn: nil, hour: 7, hasHistory: true))
         XCTAssertFalse(JournalBook.morningDue(yesterday: open, today: today, shownOn: today, hour: 7, hasHistory: true))
@@ -87,6 +91,7 @@ final class JournalBookTests: XCTestCase {
 
     func testWritesCountOnlyOnceConfirmed() async throws {
         let store = try await WhoopStore.inMemory()
+        try await store.upsertJournalBehaviourSettings(on("magnesium", "caffeine"))
         try await JournalBook.answer(store: store, day: yesterday, id: "magnesium", answer: true, amount: 300, unit: "mg",
                                      minuteOfDay: 21 * 60)
         var page = await JournalBook.dayPage(reader: reader(store), day: today, today: today, languageTag: "en")
@@ -117,6 +122,7 @@ final class JournalBookTests: XCTestCase {
 
     func testIntakesAreListedChangedAndRemovedOneByOne() async throws {
         let store = try await WhoopStore.inMemory()
+        try await store.upsertJournalBehaviourSettings(on("magnesium"))
         try await JournalBook.answer(store: store, day: today, id: "magnesium", answer: true)
         var list = try await JournalBook.intakes(store: store, day: today)["magnesium"] ?? []
         XCTAssertEqual(list.count, 1)
@@ -162,8 +168,7 @@ final class JournalBookTests: XCTestCase {
             store: store, own: .init(name: "Nasal strip", category: "sleepEvening", captures: ["time"], unit: nil,
                                      section: "daily", askWhen: "evening"), languageTag: "en")
         XCTAssertTrue(own.hasPrefix("custom."))
-        let entries = JournalBook.entries(settings: try await store.journalBehaviourSettings(), recentlyAnswered: [],
-                                          languageTag: "en")
+        let entries = JournalBook.entries(settings: try await store.journalBehaviourSettings(), languageTag: "en")
         let entry = try XCTUnwrap(entries.first { $0.id == own })
         XCTAssertEqual(entry.name, "Nasal strip")
         XCTAssertEqual(entry.captures, ["time"])
@@ -243,8 +248,7 @@ final class JournalBookTests: XCTestCase {
         var obs = await JournalObservations.read(reader: reader(store), from: day, to: day)
         XCTAssertNil(obs.first { $0.behaviourId == coffee })
         XCTAssertEqual(obs.first { $0.behaviourId == "caffeine" }?.amount, 180, "own intakes add up")
-        var entries = JournalBook.entries(settings: try await store.journalBehaviourSettings(), recentlyAnswered: [],
-                                          languageTag: "en")
+        var entries = JournalBook.entries(settings: try await store.journalBehaviourSettings(), languageTag: "en")
         let merged = try XCTUnwrap(entries.first { $0.id == coffee })
         XCTAssertTrue(merged.archived)
         XCTAssertEqual(merged.mergedInto, "caffeine")
@@ -258,8 +262,7 @@ final class JournalBookTests: XCTestCase {
         obs = await JournalObservations.read(reader: reader(store), from: day, to: day)
         XCTAssertEqual(obs.first { $0.behaviourId == coffee }?.amount, 80)
         XCTAssertEqual(obs.first { $0.behaviourId == "caffeine" }?.amount, 100)
-        entries = JournalBook.entries(settings: try await store.journalBehaviourSettings(), recentlyAnswered: [],
-                                      languageTag: "en")
+        entries = JournalBook.entries(settings: try await store.journalBehaviourSettings(), languageTag: "en")
         XCTAssertEqual(entries.first { $0.id == coffee }?.archived, false)
         XCTAssertEqual(entries.first { $0.id == coffee }?.active, true)
     }

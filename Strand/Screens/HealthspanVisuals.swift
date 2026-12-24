@@ -90,11 +90,10 @@ struct HealthspanAgeGauge: View, Animatable {
         .accessibilityLabel(Text("\(Text("AgeLess age \(HealthspanSection.years(age))")), \(deltaText)"))
     }
 
-    /// "4.4 years younger" from the already translated "years younger" / "years older".
     private var deltaText: Text {
         let delta = age - actualAge
-        let words = Text(delta <= 0 ? "years younger" : "years older")
-        return Text("\(Text(verbatim: HealthspanSection.years(abs(delta)))) \(words)")
+        let years = HealthspanSection.years(abs(delta))
+        return delta <= 0 ? Text("\(years) years younger") : Text("\(years) years older")
     }
 
     private var deltaLine: some View {
