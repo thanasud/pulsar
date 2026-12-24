@@ -269,7 +269,28 @@ public final class FrameRouter {
                     // plausibility-gated) and an unrecognised payload still logs its raw hex - which is
                     // exactly as diagnostic. Labelled "strap reports", not "verified" (one firmware's
                     // answer format must never mislead a triage).
-                    if let epoch = Self.armedAlarmEpoch(in: frame) {
+                    if family == .whoop5 {
+                        let raw = Self.commandResponsePayloadHex(in: frame, family: .whoop5) ?? "empty"
+                        let r = Self.commandResultByte(in: frame, family: .whoop5)
+                        let d = UserDefaults.standard
+                        switch Self.decodeWhoop5AlarmReadback(in: frame) {
+                        case .epoch(let epoch):
+                            state.append(log: "Alarm: strap reports armed for \(Self.alarmLocalTime(epoch: epoch)) (epoch \(epoch)) [raw \(raw)]")
+                            d.set(Int(epoch), forKey: "alarm.lastReportedEpoch")
+                            d.set(deviceId, forKey: "alarm.lastReportedDeviceId")
+                            d.set(raw, forKey: "alarm.lastReportedRaw")
+                            d.set(Date().timeIntervalSince1970, forKey: "alarm.lastReportedAt")
+                            d.set(false, forKey: Self.alarmReadbackOwedKey)
+                        case .nothingStored:
+                            state.append(log: "Alarm: strap reports NO alarm stored (epoch 0) [raw \(raw)]")
+                            d.set(Date().timeIntervalSince1970, forKey: "alarm.lastReportedNoneAt")
+                            d.set(deviceId, forKey: "alarm.lastReportedDeviceId")
+                            d.set(false, forKey: Self.alarmReadbackOwedKey)
+                        case nil:
+                            let rText = r.map { String($0) } ?? "none"
+                            state.append(log: "Alarm: strap reports unusable alarm readback (result=\(rText)) [raw \(raw)]")
+                        }
+                    } else if let epoch = Self.armedAlarmEpoch(in: frame) {
                         // #34: log the RAW response bytes alongside the decoded epoch (previously only the
                         // decode-FAILURE branch below carried them). A successful-but-mismatched decode — the
                         // strap reporting a plausible epoch that never matches what we armed, the corrupted-
@@ -381,9 +402,15 @@ public final class FrameRouter {
                     // never gates behaviour. The WHOOP 4.0 result-code meaning is UNVERIFIED (the 5/MG puffin
                     // table is 0=FAILURE 1=SUCCESS 2=PENDING 3=UNSUPPORTED, but the 4.0 reboot probe assumed
                     // 0=accepted), so this claims NO verdict — it surfaces the byte, nothing more.
-                    let r = Self.commandResultByte(in: frame)
-                    let rhex = r.map { String(format: "0x%02x", UInt8(truncatingIfNeeded: $0)) } ?? "none"
-                    state.append(log: "Alarm: strap answered the arm (SET_ALARM_TIME) with result=\(rhex) — log-only, 4.0 result-code meaning unverified")
+                    if family == .whoop5 {
+                        let r = Self.commandResultByte(in: frame, family: .whoop5)
+                        let pay = Self.commandResponsePayload(in: frame, family: .whoop5)
+                        state.append(log: Self.whoop5SetAlarmMessage(result: r, payload: pay))
+                    } else {
+                        let r = Self.commandResultByte(in: frame)
+                        let rhex = r.map { String(format: "0x%02x", UInt8(truncatingIfNeeded: $0)) } ?? "none"
+                        state.append(log: "Alarm: strap answered the arm (SET_ALARM_TIME) with result=\(rhex) — log-only, 4.0 result-code meaning unverified")
+                    }
                 } else if cmd.hasPrefix("GET_HELLO_HARVARD") {
                     // #1303: capture aid for WHOOP-4.0 stable-serial identity. The strap serial lives in this
                     // GET_HELLO_HARVARD (cmd 35) response. This used to dump the payload RAW, which answered
@@ -673,7 +700,7 @@ public final class FrameRouter {
     /// @12 — the "+4 shift", Framing/Interpreter). Defaults to `.whoop4` so the WHOOP-4-only callers
     /// (rename, alarm-SET ack) stay untouched; only the both-families reboot ack passes the live family
     /// (bhelm/noop#4 — reading @8 on a 5/MG frame hit the inner type byte, not the result).
-    static func commandResultByte(in frame: [UInt8], family: DeviceFamily = .whoop4) -> Int? {
+    nonisolated static func commandResultByte(in frame: [UInt8], family: DeviceFamily = .whoop4) -> Int? {
         let inner = (family == .whoop5) ? 8 : whoop4InnerOffset
         let idx = inner + 4
         return idx < frame.count ? Int(frame[idx]) : nil
@@ -691,9 +718,17 @@ public final class FrameRouter {
     /// offset returns four bytes of envelope dressed as payload rather than failing visibly.
     nonisolated static func commandResponsePayload(in frame: [UInt8],
                                                    family: DeviceFamily = .whoop4) -> [UInt8]? {
-        guard frame.count > 2 else { return nil }
-        let length = Int(frame[1]) | (Int(frame[2]) << 8)        // crc32 starts here
-        let inner = (family == .whoop5) ? 8 : whoop4InnerOffset
+        let length: Int
+        let inner: Int
+        if family == .whoop5 {
+            guard frame.count >= 4 else { return nil }
+            length = (Int(frame[2]) | (Int(frame[3]) << 8)) + 4  // crc32 starts here
+            inner = 8
+        } else {
+            guard frame.count > 2 else { return nil }
+            length = Int(frame[1]) | (Int(frame[2]) << 8)        // crc32 starts here
+            inner = whoop4InnerOffset
+        }
         let start = inner + 5                                    // skip type,seq,cmd,origin_seq,result
         guard length <= frame.count, start < length else { return nil }
         return Array(frame[start..<length])
@@ -718,6 +753,55 @@ public final class FrameRouter {
     /// exact region #900 needs to inspect. Mirrors the Android `frame.joinToString("") { "%02x" }` dump.
     nonisolated static func fullFrameHex(_ frame: [UInt8]) -> String {
         frame.map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Result of decoding a WHOOP 5/MG GET_ALARM_TIME (cmd 67) readback.
+    enum Whoop5AlarmReadback: Equatable {
+        case epoch(UInt32)
+        case nothingStored
+    }
+
+    /// Decode a WHOOP 5/MG GET_ALARM_TIME response frame. Only accepts outer result 1, a body of at
+    /// least 20 bytes (older rev-4 records pad up to 21), revision 4, and alarm id 1.
+    nonisolated static func decodeWhoop5AlarmReadback(in frame: [UInt8]) -> Whoop5AlarmReadback? {
+        guard commandResultByte(in: frame, family: .whoop5) == 1,
+              let payload = commandResponsePayload(in: frame, family: .whoop5) else { return nil }
+        return decodeWhoop5AlarmReadback(payload: payload)
+    }
+
+    /// Decode a WHOOP 5/MG GET_ALARM_TIME response body `[4, id, epoch u32 LE, ...]`.
+    nonisolated static func decodeWhoop5AlarmReadback(payload: [UInt8]) -> Whoop5AlarmReadback? {
+        guard payload.count >= 20, payload[0] == 4, payload[1] == 1 else { return nil }
+        let epoch = UInt32(payload[2])
+            | (UInt32(payload[3]) << 8)
+            | (UInt32(payload[4]) << 16)
+            | (UInt32(payload[5]) << 24)
+        if epoch == 0 { return .nothingStored }
+        return isPlausibleAlarmEpoch(epoch) ? .epoch(epoch) : nil
+    }
+
+    /// Log line for a WHOOP 5/MG SET_ALARM_TIME (cmd 66) response combining outer result and detail.
+    nonisolated static func whoop5SetAlarmMessage(result: Int?, payload: [UInt8]?) -> String {
+        let rText = result.map { String($0) } ?? "none"
+        let detail: Int? = payload.flatMap { $0.count >= 2 && $0[0] == 4 ? Int($0[1]) : nil }
+        let detailText: String
+        switch (result, detail) {
+        case (1, 1):
+            detailText = "detail=1 (accepted)"
+        case (0, 1):
+            detailText = "detail=1 (time and pattern valid, but the strap reports a failure)"
+        case (_, 1):
+            detailText = "detail=1"
+        case (_, 10):
+            detailText = "detail=10 (time not in the future)"
+        case (_, 11):
+            detailText = "detail=11 (id out of range)"
+        case (_, let d?):
+            detailText = "detail=\(d)"
+        case (_, nil):
+            detailText = "detail=none"
+        }
+        return "Alarm: strap answered the arm (SET_ALARM_TIME) with result=\(rText), \(detailText)"
     }
 
     /// Plausibility gate for a readback epoch: a real armed alarm is near-now, so anything outside
