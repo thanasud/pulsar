@@ -259,7 +259,7 @@ final class DietCoachPromptTests: XCTestCase {
         XCTAssertTrue(text.contains("Goal: lose, way of eating: mediterranean"))
         XCTAssertTrue(text.contains("Phase today: main."))
         XCTAssertTrue(text.contains("This week's check: changed -100 kcal, trend -0.25 kg a week."), "a point, whatever the locale")
-        XCTAssertTrue(text.contains("Forge's suggestions this week: moreProtein."))
+        XCTAssertTrue(text.contains("Pulsar's suggestions this week: moreProtein."))
         XCTAssertEqual(lines.last, "If a change makes sense, propose it with propose_diet_change.")
     }
 
