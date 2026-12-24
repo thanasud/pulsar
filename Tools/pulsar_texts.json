@@ -1,4 +1,321 @@
 {
+ "Packages/StrandDesign/Sources/StrandDesign/Resources/Localizable.xcstrings": {
+  "%lld days ago": {
+   "th": "%lld วันก่อน"
+  },
+  "%lld hours": {
+   "th": "%lld ชั่วโมง"
+  },
+  "%lld minutes": {
+   "th": "%lld นาที"
+  },
+  "%lld points, mean %@, range %@ to %@": {
+   "th": "%lld จุด เฉลี่ย %@ ช่วง %@ ถึง %@"
+  },
+  "%lld readings": {
+   "th": "%lld ค่า"
+  },
+  "%lld workouts": {
+   "th": "%lld เวิร์กเอาต์"
+  },
+  "%lldd ago": {
+   "th": "%lld วันก่อน"
+  },
+  "%lldh ago": {
+   "th": "%lld ชม. ก่อน"
+  },
+  "%lldm ago": {
+   "th": "%lld นาทีก่อน"
+  },
+  "1 hour": {
+   "th": "1 ชั่วโมง"
+  },
+  "1 minute": {
+   "th": "1 นาที"
+  },
+  "1 workout": {
+   "th": "1 เวิร์กเอาต์"
+  },
+  "ALL-OUT": {
+   "th": "สุดกำลัง"
+  },
+  "Abdominals": {
+   "th": "หน้าท้อง"
+  },
+  "Add": {
+   "th": "เพิ่ม"
+  },
+  "Adductors": {
+   "th": "ต้นขาด้านใน"
+  },
+  "Awake": {
+   "th": "ตื่น"
+  },
+  "Back": {
+   "th": "หลัง"
+  },
+  "Bar only": {
+   "th": "แท่งอย่างเดียว"
+  },
+  "Baseline": {
+   "th": "ค่าปกติ"
+  },
+  "Biceps": {
+   "th": "ไบเซ็ปส์"
+  },
+  "Building": {
+   "th": "กำลังเก็บ"
+  },
+  "Calibrating": {
+   "th": "กำลังปรับค่า"
+  },
+  "Calm night": {
+   "th": "คืนที่สงบ"
+  },
+  "Calves": {
+   "th": "น่อง"
+  },
+  "Chest": {
+   "th": "อก"
+  },
+  "Classic": {
+   "th": "คลาสสิก"
+  },
+  "Clear search": {
+   "th": "ล้างการค้นหา"
+  },
+  "Custom": {
+   "th": "กำหนดเอง"
+  },
+  "DEPLETED": {
+   "th": "หมดแรง"
+  },
+  "Dark": {
+   "th": "มืด"
+  },
+  "Date": {
+   "th": "วันที่"
+  },
+  "Deep": {
+   "th": "ลึก"
+  },
+  "Default": {
+   "th": "ค่าเริ่มต้น"
+  },
+  "Done": {
+   "th": "เสร็จ"
+  },
+  "Fill": {
+   "th": "เติม"
+  },
+  "Filled": {
+   "th": "เต็ม"
+  },
+  "Fit": {
+   "th": "ความฟิต"
+  },
+  "Forearms": {
+   "th": "ปลายแขน"
+  },
+  "Front": {
+   "th": "ด้านหน้า"
+  },
+  "Glutes": {
+   "th": "ก้น"
+  },
+  "HIGH": {
+   "th": "สูง"
+  },
+  "Hamstrings": {
+   "th": "หลังต้นขา"
+  },
+  "Heart rate, 24 hours": {
+   "th": "ชีพจร 24 ชั่วโมง"
+  },
+  "LIGHT": {
+   "th": "เบา"
+  },
+  "LOW": {
+   "th": "ต่ำ"
+  },
+  "Last night": {
+   "th": "เมื่อคืน"
+  },
+  "Light": {
+   "th": "ตื้น"
+  },
+  "Live": {
+   "th": "สด"
+  },
+  "Lower back": {
+   "th": "หลังล่าง"
+  },
+  "MODERATE": {
+   "th": "ปานกลาง"
+  },
+  "Movement during sleep": {
+   "th": "การขยับตอนนอน"
+  },
+  "Neck": {
+   "th": "คอ"
+  },
+  "Next day": {
+   "th": "วันถัดไป"
+  },
+  "No data": {
+   "th": "ไม่มีข้อมูล"
+  },
+  "No heart-rate data": {
+   "th": "ไม่มีข้อมูลชีพจร"
+  },
+  "Obliques": {
+   "th": "ท้องด้านข้าง"
+  },
+  "PEAK": {
+   "th": "พีค"
+  },
+  "PRIMED": {
+   "th": "พร้อมเต็มที่"
+  },
+  "Pick a date": {
+   "th": "เลือกวันที่"
+  },
+  "Previous day": {
+   "th": "วันก่อนหน้า"
+  },
+  "Quadriceps": {
+   "th": "ต้นขาหน้า"
+  },
+  "Recovery calendar, %lld days, average %lld, low %lld, high %lld": {
+   "th": "ปฏิทิน Recovery %lld วัน เฉลี่ย %lld ต่ำสุด %lld สูงสุด %lld"
+  },
+  "Recovery calendar, no data": {
+   "th": "ปฏิทิน Recovery ไม่มีข้อมูล"
+  },
+  "Recovery — 30 days": {
+   "th": "Recovery — 30 วัน"
+  },
+  "Recovery — past year": {
+   "th": "Recovery — ปีที่ผ่านมา"
+  },
+  "Remove": {
+   "th": "เอาออก"
+  },
+  "Resting HR": {
+   "th": "ชีพจรพัก"
+  },
+  "Restless night": {
+   "th": "คืนที่ไม่สงบ"
+  },
+  "STRENUOUS": {
+   "th": "หนักมาก"
+  },
+  "Save": {
+   "th": "บันทึก"
+  },
+  "Shins": {
+   "th": "หน้าแข้ง"
+  },
+  "Shoulders": {
+   "th": "ไหล่"
+  },
+  "Sleep end": {
+   "th": "สิ้นสุดการนอน"
+  },
+  "Sleep performance": {
+   "th": "ประสิทธิภาพการนอน"
+  },
+  "Sleep stage": {
+   "th": "ช่วงการนอน"
+  },
+  "Sleep stages": {
+   "th": "ช่วงการนอน"
+  },
+  "Sleep stages, %@": {
+   "th": "ช่วงการนอน %@"
+  },
+  "Sleep stages, no data": {
+   "th": "ช่วงการนอน ไม่มีข้อมูล"
+  },
+  "Sleep start": {
+   "th": "เริ่มนอน"
+  },
+  "Stress": {
+   "th": "ความเครียด"
+  },
+  "Syncing": {
+   "th": "กำลังซิงก์"
+  },
+  "System": {
+   "th": "ตามระบบ"
+  },
+  "Time": {
+   "th": "เวลา"
+  },
+  "Today": {
+   "th": "วันนี้"
+  },
+  "Traps": {
+   "th": "บ่า"
+  },
+  "Trend": {
+   "th": "แนวโน้ม"
+  },
+  "Trend, %lld points, latest %@, low %@, high %@": {
+   "th": "แนวโน้ม %lld จุด ล่าสุด %@ ต่ำสุด %@ สูงสุด %@"
+  },
+  "Triceps": {
+   "th": "ไทรเซ็ปส์"
+  },
+  "Upper back": {
+   "th": "หลังบน"
+  },
+  "Value": {
+   "th": "ค่า"
+  },
+  "Values": {
+   "th": "ค่า"
+  },
+  "Wake": {
+   "th": "ตื่น"
+  },
+  "Yesterday": {
+   "th": "เมื่อวาน"
+  },
+  "about your usual": {
+   "th": "ใกล้เคียงปกติ"
+  },
+  "appearance.light": {
+   "th": "สว่าง"
+  },
+  "asleep %@": {
+   "th": "หลับ %@"
+  },
+  "average %@ bpm": {
+   "th": "เฉลี่ย %@ bpm"
+  },
+  "hour %lld": {
+   "th": "ชั่วโมง %lld"
+  },
+  "just now": {
+   "th": "เมื่อกี้"
+  },
+  "not trained": {
+   "th": "ไม่ได้ฝึก"
+  },
+  "range %@ to %@": {
+   "th": "ช่วง %@ ถึง %@"
+  },
+  "under your usual": {
+   "th": "ต่ำกว่าปกติ"
+  },
+  "well above your usual": {
+   "th": "สูงกว่าปกติมาก"
+  },
+  "well under your usual": {
+   "th": "ต่ำกว่าปกติมาก"
+  }
+ },
  "Strand/Resources/Localizable.xcstrings": {
   " %@ · typically %@ to %@, %@.": {
    "th": " %1$@ · ปกติ %2$@ ถึง %3$@, %4$@"
@@ -35035,6 +35352,588 @@
   },
   "🔥 %@ kcal today": {
    "th": "🔥 วันนี้ %@ kcal"
+  }
+ },
+ "StrandiOS/Resources/AppShortcuts.xcstrings": {
+  "Ask ${applicationName} Coach": {
+   "th": "ถามโค้ช ${applicationName}"
+  },
+  "Ask ${applicationName} about my recovery": {
+   "th": "ถาม ${applicationName} เรื่อง Recovery ของฉัน"
+  },
+  "Ask ${applicationName} how I'm doing": {
+   "th": "ถาม ${applicationName} ว่าฉันเป็นอย่างไร"
+  },
+  "Back up ${applicationName}": {
+   "th": "สำรองข้อมูล ${applicationName}"
+  },
+  "Back up my ${applicationName} data": {
+   "th": "สำรองข้อมูลใน ${applicationName}"
+  },
+  "Buzz my ${applicationName} strap": {
+   "th": "สั่งสาย ${applicationName} สั่น"
+  },
+  "How am I doing on my ${applicationName} goals": {
+   "th": "เป้าใน ${applicationName} เป็นอย่างไร"
+  },
+  "How are my goals in ${applicationName}": {
+   "th": "เป้าของฉันใน ${applicationName} เป็นอย่างไรบ้าง"
+  },
+  "How's my recovery in ${applicationName}": {
+   "th": "การฟื้นตัวใน ${applicationName} เป็นอย่างไร"
+  },
+  "Log a sleep mark in ${applicationName}": {
+   "th": "บันทึกเวลานอนใน ${applicationName}"
+  },
+  "Mark a moment in ${applicationName}": {
+   "th": "ทำเครื่องหมายช่วงเวลาใน ${applicationName}"
+  },
+  "Open my goals in ${applicationName}": {
+   "th": "เปิดเป้าหมายใน ${applicationName}"
+  },
+  "Show my ${applicationName} goals": {
+   "th": "แสดงเป้าหมายใน ${applicationName}"
+  },
+  "Sync ${applicationName}": {
+   "th": "ซิงก์ ${applicationName}"
+  },
+  "Sync my ${applicationName} strap": {
+   "th": "ซิงก์สาย ${applicationName}"
+  },
+  "What's my Charge in ${applicationName}": {
+   "th": "Recovery ใน ${applicationName} เท่าไร"
+  }
+ },
+ "StrandiOSWidgets/Localizable.xcstrings": {
+  "%@ active": {
+   "th": "%@ ที่ขยับ"
+  },
+  "%@ out of %lld": {
+   "th": "%@ จาก %lld"
+  },
+  "%@ steps": {
+   "th": "%@ ก้าว"
+  },
+  "%@%@ %@ in 30 days": {
+   "th": "%@%@ %@ ใน 30 วัน"
+  },
+  "%lld / %lld sets": {
+   "th": "%lld / %lld เซ็ต"
+  },
+  "%lld h %lld min": {
+   "th": "%1$lld ชม. %2$lld นาที"
+  },
+  "%lld min": {
+   "th": "%lld นาที"
+  },
+  "%lld min this week": {
+   "th": "%lld นาทีสัปดาห์นี้"
+  },
+  "%lld of %lld daily goals done": {
+   "th": "ทำเป้าวันนี้แล้ว %lld จาก %lld"
+  },
+  "%lld of 28 days trained": {
+   "th": "ฝึก %lld จาก 28 วัน"
+  },
+  "%lld out of range": {
+   "th": "%lld ค่านอกช่วง"
+  },
+  "%lld outside your usual range": {
+   "th": "%lld ค่านอกช่วงปกติ"
+  },
+  "%lld weigh-ins, 30 days": {
+   "th": "ชั่ง %lld ครั้งใน 30 วัน"
+  },
+  "%lld workouts": {
+   "th": "%lld เวิร์กเอาต์"
+  },
+  "%lld workouts · %lld min": {
+   "th": "%lld เวิร์กเอาต์ · %lld นาที"
+  },
+  "7-day average %@": {
+   "th": "เฉลี่ย 7 วัน %@"
+  },
+  "7-day average %lld %%": {
+   "th": "เฉลี่ย 7 วัน %lld %%"
+  },
+  "A weekly or monthly goal at a glance: what is left and whether you are on course.": {
+   "en": "A weekly or monthly goal: what is left, and are you on course.",
+   "th": "เป้าสัปดาห์หรือเดือน: เหลือเท่าไรและตามแผนไหม"
+  },
+  "Above your usual": {
+   "th": "สูงกว่าปกติ"
+  },
+  "Active": {
+   "th": "ขยับ"
+  },
+  "Add a date on the weight page to see what you will likely weigh then.": {
+   "en": "Add a date on the weight page to see your likely weight.",
+   "th": "ตั้งวันในหน้าน้ำหนักเพื่อดูว่าน่าจะหนักเท่าไร"
+  },
+  "All in range": {
+   "th": "อยู่ในช่วงทุกค่า"
+  },
+  "All in your usual range": {
+   "th": "ทุกค่าปกติ"
+  },
+  "As of %@": {
+   "th": "ข้อมูลเมื่อ %@"
+  },
+  "Basal": {
+   "th": "พื้นฐาน"
+  },
+  "Below your usual": {
+   "th": "ต่ำกว่าปกติ"
+  },
+  "Blue": {
+   "th": "น้ำเงิน"
+  },
+  "Calories left today, with protein, carbohydrate and fat.": {
+   "th": "แคลอรีที่เหลือวันนี้ พร้อมโปรตีน คาร์บ และไขมัน"
+  },
+  "Carbs": {
+   "th": "คาร์บ"
+  },
+  "Charge week": {
+   "th": "Recovery รายสัปดาห์"
+  },
+  "Charge, Effort and Rest as score rings, plus your last heart rate and strap battery at a glance.": {
+   "en": "Recovery, Strain and Sleep, plus last heart rate and strap battery.",
+   "th": "Recovery, Strain และ Sleep พร้อมชีพจรล่าสุดและแบตสาย"
+  },
+  "Charge, Effort and Rest as three rings, just like Today.": {
+   "th": "Recovery, Strain และ Sleep เป็นสามวงเหมือนหน้าวันนี้"
+  },
+  "Charge, Effort and Rest in the new design, with the coach's latest line.": {
+   "en": "Recovery, Strain and Sleep with the coach's latest line.",
+   "th": "Recovery, Strain และ Sleep พร้อมคำล่าสุดจากโค้ช"
+  },
+  "Choose a goal": {
+   "th": "เลือกเป้า"
+  },
+  "Choose the date and the widget's colour.": {
+   "th": "เลือกวันที่และสี"
+  },
+  "Choose the widget's colour.": {
+   "th": "เลือกสี"
+  },
+  "Coach": {
+   "th": "โค้ช"
+  },
+  "Coach Brief": {
+   "th": "สรุปจากโค้ช"
+  },
+  "Colour": {
+   "th": "สี"
+  },
+  "Connected": {
+   "th": "เชื่อมต่อแล้ว"
+  },
+  "Consistency": {
+   "th": "ความสม่ำเสมอ"
+  },
+  "Date": {
+   "th": "วันที่"
+  },
+  "Deep %@": {
+   "th": "ลึก %@"
+  },
+  "Disconnected": {
+   "th": "ไม่ได้เชื่อมต่อ"
+  },
+  "ENERGY": {
+   "th": "พลังงาน"
+  },
+  "Effort week": {
+   "th": "Strain รายสัปดาห์"
+  },
+  "Enable Morning Brief in Coach settings to see today's readiness here.": {
+   "en": "Turn on Morning Brief in Coach settings.",
+   "th": "เปิดสรุปตอนเช้าในตั้งค่าโค้ช"
+  },
+  "End": {
+   "th": "สิ้นสุด"
+  },
+  "Energy": {
+   "th": "พลังงาน"
+  },
+  "Estimated": {
+   "th": "ประมาณ"
+  },
+  "Everyday": {
+   "th": "ทั่วไป"
+  },
+  "Fat": {
+   "th": "ไขมัน"
+  },
+  "Forge Today": {
+   "th": "หน้าวันนี้"
+  },
+  "Four weigh-ins this month make a report.": {
+   "th": "ชั่งครบสี่ครั้งในเดือนนี้จะมีรายงาน"
+  },
+  "Goal": {
+   "th": "เป้า"
+  },
+  "Goals": {
+   "th": "เป้าหมาย"
+  },
+  "Green": {
+   "th": "เขียว"
+  },
+  "Heart Rate": {
+   "th": "ชีพจร"
+  },
+  "Heart rate": {
+   "th": "ชีพจร"
+  },
+  "Heart rate %lld bpm": {
+   "th": "ชีพจร %lld bpm"
+  },
+  "Heart rate %lld bpm, minimum %lld, maximum %lld": {
+   "th": "ชีพจร %1$lld bpm ต่ำสุด %2$lld สูงสุด %3$lld"
+  },
+  "Heart rate, no reading": {
+   "th": "ชีพจร ไม่มีค่า"
+  },
+  "In your usual range": {
+   "th": "อยู่ในช่วงปกติ"
+  },
+  "Indigo": {
+   "th": "คราม"
+  },
+  "Last 14 days": {
+   "th": "14 วันล่าสุด"
+  },
+  "Last 7 days": {
+   "th": "7 วันล่าสุด"
+  },
+  "Last 7 nights": {
+   "th": "7 คืนล่าสุด"
+  },
+  "Last night against your sleep need, with its stages and the past week.": {
+   "en": "Last night against your need, with stages and the past week.",
+   "th": "เมื่อคืนเทียบกับที่ต้องนอน พร้อมช่วงการนอนและสัปดาห์ที่ผ่านมา"
+  },
+  "Last night shows here once NOOP has scored it.": {
+   "th": "เมื่อคืนจะขึ้นเมื่อมีคะแนนแล้ว"
+  },
+  "Last night's blood oxygen, breathing and skin temperature against your usual.": {
+   "en": "Last night's oxygen, breathing and skin temperature against your usual.",
+   "th": "ออกซิเจน การหายใจ และอุณหภูมิผิวเมื่อคืนเทียบปกติ"
+  },
+  "Last night's vitals show here once it has been scored.": {
+   "th": "ค่าเมื่อคืนจะขึ้นเมื่อมีคะแนนแล้ว"
+  },
+  "Latest weigh-in, trend, weekly change and your progress at a glance.": {
+   "en": "Latest weight, trend and progress at a glance.",
+   "th": "น้ำหนักล่าสุด แนวโน้ม และความคืบหน้า"
+  },
+  "Learning": {
+   "th": "กำลังเรียนรู้"
+  },
+  "Learning your usual": {
+   "th": "กำลังเรียนรู้ค่าปกติ"
+  },
+  "Measured": {
+   "th": "วัดแล้ว"
+  },
+  "Min %lld • Max %lld": {
+   "th": "ต่ำสุด %lld • สูงสุด %lld"
+  },
+  "Most important": {
+   "th": "สำคัญที่สุด"
+  },
+  "NOOP Energy": {
+   "th": "Pulsar พลังงาน"
+  },
+  "NOOP Goals": {
+   "th": "Pulsar เป้าหมาย"
+  },
+  "NOOP Nutrition": {
+   "th": "Pulsar อาหาร"
+  },
+  "NOOP Rings": {
+   "th": "Pulsar วงแหวน"
+  },
+  "No brief yet": {
+   "th": "ยังไม่มีสรุป"
+  },
+  "No data": {
+   "th": "ไม่มีข้อมูล"
+  },
+  "No energy data today": {
+   "th": "วันนี้ไม่มีข้อมูลพลังงาน"
+  },
+  "No shared data": {
+   "th": "ไม่มีข้อมูลที่แชร์"
+  },
+  "Nothing logged today": {
+   "th": "วันนี้ยังไม่บันทึก"
+  },
+  "Nutrition": {
+   "th": "อาหาร"
+  },
+  "Orange": {
+   "th": "ส้ม"
+  },
+  "Partly estimated": {
+   "th": "ประมาณบางส่วน"
+  },
+  "Pause": {
+   "th": "หยุดพัก"
+  },
+  "Pause or resume workout": {
+   "th": "หยุดพักหรือทำต่อ"
+  },
+  "Paused": {
+   "th": "หยุดพักอยู่"
+  },
+  "Peak": {
+   "th": "สูงสุด"
+  },
+  "Pick the goal this widget shows, or let NOOP show the most important one.": {
+   "en": "Pick the goal to show, or let Pulsar show the most important one.",
+   "th": "เลือกเป้าที่จะแสดง หรือให้ Pulsar เลือกอันที่สำคัญสุด"
+  },
+  "Pink": {
+   "th": "ชมพู"
+  },
+  "Projected today": {
+   "th": "คาดการณ์วันนี้"
+  },
+  "Protein": {
+   "th": "โปรตีน"
+  },
+  "Purple": {
+   "th": "ม่วง"
+  },
+  "Resting HR": {
+   "th": "ชีพจรพัก"
+  },
+  "Resume": {
+   "th": "ทำต่อ"
+  },
+  "Set a weekly goal in NOOP to see it here.": {
+   "th": "ตั้งเป้ารายสัปดาห์ใน Pulsar เพื่อดูที่นี่"
+  },
+  "Set done": {
+   "th": "เสร็จเซ็ต"
+  },
+  "Shows here after the first scored night.": {
+   "th": "จะขึ้นหลังคืนแรกที่มีคะแนน"
+  },
+  "Shows here once a day has been scored.": {
+   "th": "จะขึ้นหลังวันแรกที่มีคะแนน"
+  },
+  "Skip": {
+   "th": "ข้าม"
+  },
+  "Sleep": {
+   "th": "การนอน"
+  },
+  "Sleep %@": {
+   "th": "การนอน %@"
+  },
+  "Steps": {
+   "th": "ก้าว"
+  },
+  "Stress": {
+   "th": "ความเครียด"
+  },
+  "Stress %@ of 3": {
+   "th": "ความเครียด %@ จาก 3"
+  },
+  "Stress %@ of 3, average %@, peak %@": {
+   "th": "ความเครียด %@ จาก 3 เฉลี่ย %@ สูงสุด %@"
+  },
+  "Stress, no reading today": {
+   "th": "ความเครียด วันนี้ไม่มีค่า"
+  },
+  "Teal": {
+   "th": "เขียวน้ำทะเล"
+  },
+  "The next date": {
+   "th": "วันถัดไป"
+  },
+  "The trend behind the daily ups and downs, and how fast it moves.": {
+   "en": "The trend behind the daily ups and downs.",
+   "th": "แนวโน้มน้ำหนักจริงและความเร็วที่เปลี่ยน"
+  },
+  "This install method gives NOOP no App Group, so widgets can't read the app. Install with Xcode, AltStore or SideStore.": {
+   "en": "Widgets can't read the app with this install. Reinstall with SideStore.",
+   "th": "วิดเจ็ตอ่านข้อมูลแอปไม่ได้จากวิธีติดตั้งนี้ ลงใหม่ผ่าน SideStore"
+  },
+  "This month's lowest weigh-in and average against last month.": {
+   "en": "This month's lowest and average weight against last month.",
+   "th": "น้ำหนักต่ำสุดและเฉลี่ยเดือนนี้เทียบเดือนก่อน"
+  },
+  "This week · %lld days left": {
+   "th": "สัปดาห์นี้ · เหลือ %lld วัน"
+  },
+  "This week · last day": {
+   "th": "สัปดาห์นี้ · วันสุดท้าย"
+  },
+  "Today": {
+   "th": "วันนี้"
+  },
+  "Today not scored yet": {
+   "th": "วันนี้ยังไม่มีคะแนน"
+  },
+  "Today's Charge and the last seven days at a glance.": {
+   "th": "Recovery วันนี้และเจ็ดวันล่าสุด"
+  },
+  "Today's Effort and the load of the last seven days.": {
+   "th": "Strain วันนี้และภาระเจ็ดวันล่าสุด"
+  },
+  "Today's coaching brief at a glance. Tap to open Coach.": {
+   "th": "สรุปวันนี้จากโค้ช แตะเพื่อเปิด"
+  },
+  "Today's heart rate variability against your usual range.": {
+   "th": "HRV วันนี้เทียบช่วงปกติ"
+  },
+  "Today's resting heart rate against your usual range.": {
+   "th": "ชีพจรพักวันนี้เทียบช่วงปกติ"
+  },
+  "Today's steps against your step goal, and the past week.": {
+   "th": "ก้าววันนี้เทียบเป้าและสัปดาห์ที่ผ่านมา"
+  },
+  "Today's steps show here after the next sync.": {
+   "th": "ก้าววันนี้จะขึ้นหลังซิงก์ครั้งหน้า"
+  },
+  "Today's stress as an hour-by-hour curve.": {
+   "th": "ความเครียดวันนี้แยกเป็นชั่วโมง"
+  },
+  "Total, active and basal calories for today, with an honest projection.": {
+   "en": "Total, active and basal calories today, with a projection.",
+   "th": "แคลอรีรวม ขยับ และพื้นฐานของวันนี้ พร้อมคาดการณ์"
+  },
+  "Training days, last 4 weeks": {
+   "th": "วันที่ฝึก 4 สัปดาห์ล่าสุด"
+  },
+  "Training week": {
+   "th": "สัปดาห์การฝึก"
+  },
+  "Trend": {
+   "th": "แนวโน้ม"
+  },
+  "Updated": {
+   "th": "อัปเดตแล้ว"
+  },
+  "Updated %@": {
+   "th": "อัปเดต %@"
+  },
+  "Usual %@–%@ %@": {
+   "th": "ปกติ %@–%@ %@"
+  },
+  "Vitals": {
+   "th": "ค่าสุขภาพ"
+  },
+  "Weigh-ins from NOOP or Apple Health show here.": {
+   "th": "น้ำหนักจาก Pulsar หรือ Apple Health จะขึ้นที่นี่"
+  },
+  "Weighed %@": {
+   "th": "ชั่งเมื่อ %@"
+  },
+  "Weight": {
+   "th": "น้ำหนัก"
+  },
+  "Weight figures": {
+   "th": "ตัวเลขน้ำหนัก"
+  },
+  "Weight in %@": {
+   "th": "น้ำหนักเป็น %@"
+  },
+  "Weight on a date": {
+   "th": "น้ำหนักในวันที่"
+  },
+  "Weight this month": {
+   "th": "น้ำหนักเดือนนี้"
+  },
+  "Weight trend": {
+   "th": "แนวโน้มน้ำหนัก"
+  },
+  "Weight widget": {
+   "th": "วิดเจ็ตน้ำหนัก"
+  },
+  "What you are likely to weigh on a date you set, counting down.": {
+   "en": "Your likely weight on a date you set, counting down.",
+   "th": "น้ำหนักที่น่าจะเป็นในวันที่ตั้งไว้ พร้อมนับถอยหลัง"
+  },
+  "Workouts and minutes this week, and your last workout.": {
+   "en": "Workouts and minutes this week, and your last one.",
+   "th": "เวิร์กเอาต์และนาทีสัปดาห์นี้ กับครั้งล่าสุด"
+  },
+  "Yellow": {
+   "th": "เหลือง"
+  },
+  "Your daily goals as rings, and the weekly or monthly goal that needs a look.": {
+   "en": "Daily goals as rings, and the longer goal that needs a look.",
+   "th": "เป้ารายวันเป็นวง และเป้าสัปดาห์หรือเดือนที่ควรดู"
+  },
+  "Your goals, each drawn in its own shape, and how many of today's goals are done.": {
+   "en": "Your goals, and how many of today's are done.",
+   "th": "เป้าของคุณและที่ทำเสร็จวันนี้"
+  },
+  "Your last heart rate reading with the last three hours as a trace.": {
+   "th": "ชีพจรล่าสุดพร้อมกราฟสามชั่วโมง"
+  },
+  "Your latest weigh-in and the last 30 days.": {
+   "th": "น้ำหนักล่าสุดและ 30 วันที่ผ่านมา"
+  },
+  "Your training days fill in here week by week.": {
+   "th": "วันที่ฝึกจะเติมขึ้นทุกสัปดาห์"
+  },
+  "Your training days of the last weeks at a glance.": {
+   "th": "วันที่ฝึกในสัปดาห์ที่ผ่านมา"
+  },
+  "Your workouts show here after the next sync.": {
+   "th": "เวิร์กเอาต์จะขึ้นหลังซิงก์ครั้งหน้า"
+  },
+  "avg %@": {
+   "th": "เฉลี่ย %@"
+  },
+  "in %lld days": {
+   "th": "ใน %lld วัน"
+  },
+  "kcal eaten today": {
+   "th": "kcal ที่กินวันนี้"
+  },
+  "kcal left today": {
+   "th": "kcal ที่เหลือวันนี้"
+  },
+  "kcal total so far": {
+   "th": "kcal รวมจนถึงตอนนี้"
+  },
+  "of %@ goal": {
+   "th": "จากเป้า %@"
+  },
+  "of %@ need": {
+   "th": "จากที่ต้องการ %@"
+  },
+  "of 28 days": {
+   "th": "จาก 28 วัน"
+  },
+  "of 3": {
+   "th": "จาก 3"
+  },
+  "today": {
+   "th": "วันนี้"
+  },
+  "total burned so far": {
+   "th": "ที่เผาจนถึงตอนนี้"
+  },
+  "unavailable": {
+   "th": "ไม่มีข้อมูล"
+  },
+  "workouts": {
+   "th": "เวิร์กเอาต์"
+  },
+  "~%@ projected": {
+   "th": "คาดไว้ ~%@"
+  },
+  "🔥 %@ kcal today": {
+   "th": "🔥 %@ kcal วันนี้"
   }
  }
 }
