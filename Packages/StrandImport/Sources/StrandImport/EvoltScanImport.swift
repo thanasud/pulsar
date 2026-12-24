@@ -160,14 +160,12 @@ public enum EvoltScanImport {
         expectedLean: Double,
         expectedFat: Double
     ) -> [(String, Double)]? {
-        guard let startRange = text.range(of: "segmental analysis", options: [.caseInsensitive, .backwards]) else {
-            return nil
-        }
-        let afterStart = text[startRange.upperBound...]
-        guard let endRange = afterStart.range(of: "calorie recommendations", options: .caseInsensitive) else {
-            return nil
-        }
-        var section = String(afterStart[..<endRange.lowerBound])
+        // The explanations on later pages name the segmental analysis again, so the end mark comes first.
+        guard let endRange = text.range(of: "calorie recommendations", options: .caseInsensitive),
+              let startRange = text.range(of: "segmental analysis", options: [.caseInsensitive, .backwards],
+                                          range: text.startIndex..<endRange.lowerBound)
+        else { return nil }
+        var section = String(text[startRange.upperBound..<endRange.lowerBound])
         section = replacing(section, pattern: "\\[[^\\]]*(?:\\]|$)", with: " ")
         section = replacing(section, pattern: "\\([^\\)]*(?:\\)|$)", with: " ")
 
@@ -209,9 +207,9 @@ public enum EvoltScanImport {
 
         let leanSum = leanArmL + leanArmR + leanTorso + leanLegL + leanLegR
         let fatSum = fatArmL + fatArmR + fatTorso + fatLegL + fatLegR
-        guard abs(leanSum - expectedLean) <= expectedLean * 0.15,
-              abs(fatSum - expectedFat) <= expectedFat * 0.15
-        else { return nil }
+        // The scan has no segment for the head, so the parts come to less than the total (84 % on a real sheet).
+        let share = 0.7...1.05
+        guard share.contains(leanSum / expectedLean), share.contains(fatSum / expectedFat) else { return nil }
 
         return [
             ("lean_arm_l", leanArmL),

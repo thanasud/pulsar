@@ -94,6 +94,8 @@ final class EvoltScanImportTests: XCTestCase {
     [2.00 - 3.00] 3.50 / Over [2.00 - 3.00]
     YOUR YOUR CALORIE RECOMMENDATIONS AND MACRONUTRIENT PROFILE BASED ON YOUR BODY SCAN AND GOALS.
     150g - 180g (30%) 150g - 200g (40%) 1500 - 1700 50g - 60g (30%)
+    18. SEGMENTAL ANALYSIS
+    Shows the lean and fat mass of each arm, each leg and the torso. Water is 50-65% of the body.
     """
 
     func testParsesFullEvoltSheetWithSegmentsAndDate() throws {
@@ -168,6 +170,13 @@ final class EvoltScanImportTests: XCTestCase {
         let text = Self.sampleSheet.replacingOccurrences(of: "23.50 / Optimal", with: "10.00 / Optimal")
         let scan = try XCTUnwrap(EvoltScanImport.parse(text: text))
         XCTAssertEqual(scan.candidates.count, 12)
+    }
+
+    /// The scan has no segment for the head: on a real sheet the lean parts come to 84 % of the total.
+    func testSegmentsWithoutTheHeadAreKept() throws {
+        let text = Self.sampleSheet.replacingOccurrences(of: "23.50 / Optimal", with: "19.50 / Optimal")
+        let scan = try XCTUnwrap(EvoltScanImport.parse(text: text))
+        XCTAssertEqual(scan.candidates.count, 22)
     }
 
     func testUnclosedBracketDoesNotTrapOrMisparse() {
