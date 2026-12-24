@@ -30,6 +30,12 @@
   "%1$@ of %2$@ today": {
    "th": "วันนี้ %1$@ จาก %2$@"
   },
+  "%1$@ · last %2$@": {
+   "th": "%1$@ · ล่าสุด %2$@"
+  },
+  "%1$@ · last %2$@, %3$@": {
+   "th": "%1$@ · ล่าสุด %2$@, %3$@"
+  },
   "%1$lld min in Zone %2$lld": {
    "th": "%1$lld นาทีในโซน %2$lld"
   },
@@ -68,6 +74,12 @@
   },
   "%@ (%lld of %lld)": {
    "th": "%@ (%lld จาก %lld)"
+  },
+  "%@ (Beta)": {
+   "th": "%@ (เบต้า)"
+  },
+  "%@ (experimental)": {
+   "th": "%@ (ทดลอง)"
   },
   "%@ a day": {
    "th": "วันละ %@"
@@ -266,6 +278,10 @@
    "en": "%1$@ is over the %2$@ limit for restoring without asking. If you exported it yourself, go on. Your %3$@ needs the free space; choose the file again.",
    "th": "%1$@ ใหญ่กว่า %2$@ ที่ Pulsar กู้คืนได้โดยไม่ถาม ถ้าเป็นไฟล์ที่คุณส่งออกเองก็ทำต่อได้ ต้องมีที่ว่างพอใน %3$@ และเลือกไฟล์อีกครั้ง"
   },
+  "%@ is larger than the %@ NOOP restores without asking. You can still restore it with Import… at the bottom of this page, which will ask you to confirm.": {
+   "en": "%1$@ is over %2$@. Use Import… at the bottom of this page instead.",
+   "th": "%1$@ ใหญ่กว่า %2$@ ใช้นำเข้า… ด้านล่างแทนได้"
+  },
   "%@ is listening to your voice message…": {
    "th": "%@ กำลังฟังข้อความเสียง…"
   },
@@ -291,6 +307,9 @@
   },
   "%@ is writing…": {
    "th": "%@ กำลังเขียน…"
+  },
+  "%@ is your active band. Pair or switch bands in Devices.": {
+   "th": "กำลังใช้ %@ เปลี่ยนได้ในอุปกรณ์"
   },
   "%@ kcal": {
    "th": "%@ kcal"
@@ -507,6 +526,10 @@
   "%@ since you set this goal.": {
    "th": "%@ ตั้งแต่ตั้งเป้านี้"
   },
+  "%@ stays connected. The readings of every other WHOOP entry move into it.": {
+   "en": "%@ stays connected. The other WHOOP entries' readings move into it.",
+   "th": "%@ ยังเชื่อมต่ออยู่ ค่าของ WHOOP อื่นจะย้ายมารวม"
+  },
   "%@ steps": {
    "th": "%@ ก้าว"
   },
@@ -618,6 +641,9 @@
   "%@ · %lld min": {
    "th": "%@ · %lld นาที"
   },
+  "%@ · Beta": {
+   "th": "%@ · เบต้า"
+  },
   "%@ · about %@ left": {
    "th": "%1$@ · เหลือราว %2$@"
   },
@@ -709,6 +735,9 @@
   },
   "%@, pace %@": {
    "th": "%@ เพซ %@"
+  },
+  "%@, signal %lld of 4": {
+   "th": "%1$@ สัญญาณ %2$lld จาก 4"
   },
   "%@, started at %@": {
    "th": "%@ เริ่ม %@"
@@ -867,6 +896,9 @@
   "%lld / %lld runs": {
    "th": "วิ่ง %lld / %lld ครั้ง"
   },
+  "%lld / %lld sets": {
+   "th": "%lld / %lld เซ็ต"
+  },
   "%lld AU": {
    "th": "%lld AU"
   },
@@ -881,6 +913,9 @@
   },
   "%lld answers": {
    "th": "%lld คำตอบ"
+  },
+  "%lld avg bpm": {
+   "th": "เฉลี่ย %lld bpm"
   },
   "%lld beats a minute": {
    "th": "%lld bpm"
@@ -903,6 +938,9 @@
   },
   "%lld cardio minutes a week": {
    "th": "คาร์ดิโอสัปดาห์ละ %lld นาที"
+  },
+  "%lld chunks": {
+   "th": "%lld ชุด"
   },
   "%lld chunks pulled": {
    "th": "ดึงมาแล้ว %lld ชุด"
@@ -969,6 +1007,9 @@
   },
   "%lld drills": {
    "th": "%lld ท่าฝึกเสริม"
+  },
+  "%lld ease-off": {
+   "th": "ผ่อน %lld"
   },
   "%lld entries": {
    "th": "%lld รายการ"
@@ -1283,6 +1324,9 @@
   "%lld or younger": {
    "th": "%lld ลงมา"
   },
+  "%lld paired": {
+   "th": "จับคู่แล้ว %lld"
+  },
   "%lld percent": {
    "th": "%lld เปอร์เซ็นต์"
   },
@@ -1297,6 +1341,9 @@
   },
   "%lld points from how hard and how long you trained, last seven days": {
    "th": "%lld แต้ม จากความหนักและเวลาฝึกใน 7 วัน"
+  },
+  "%lld push": {
+   "th": "เร่ง %lld"
   },
   "%lld questions a day is a lot. Turn off what you do not need to know about.": {
    "en": "%lld questions a day is a lot. Turn some off.",
@@ -1323,6 +1370,9 @@
   "%lld readings · your own entries": {
    "th": "%lld ค่า · คุณกรอกเอง"
   },
+  "%lld recent": {
+   "th": "ล่าสุด %lld"
+  },
   "%lld reps": {
    "th": "%lld ครั้ง"
   },
@@ -1340,6 +1390,9 @@
   },
   "%lld sessions a week": {
    "th": "สัปดาห์ละ %lld ครั้ง"
+  },
+  "%lld sessions guarded": {
+   "th": "ดูแลแล้ว %lld ครั้ง"
   },
   "%lld sessions short of your week": {
    "th": "สัปดาห์นี้ขาดอีก %lld ครั้ง"
@@ -1369,6 +1422,9 @@
   },
   "%lld sets unpriced": {
    "th": "%lld เซ็ตไม่มีปริมาณ"
+  },
+  "%lld skipped": {
+   "th": "ข้าม %lld"
   },
   "%lld sports": {
    "th": "%lld กีฬา"
@@ -1545,6 +1601,10 @@
   "(photo attached)": {
    "th": "(แนบรูป)"
   },
+  "* worked out on this iPhone: skin temp is a nightly ±°C deviation, steps are a raw motion count (#78). Blood oxygen is read at night and shown, never used in a score.": {
+   "en": "* worked out on this iPhone. Skin temp is a nightly deviation; blood oxygen is shown, not scored.",
+   "th": "* คิดบน iPhone นี้: อุณหภูมิผิวเป็นค่าต่างต่อคืน ออกซิเจนในเลือดแสดงอย่างเดียว ไม่ใช้ในคะแนน"
+  },
   "+ Bottle": {
    "th": "+ ขวด"
   },
@@ -1631,6 +1691,9 @@
   "1 of %lld (%@)": {
    "th": "1 จาก %lld (%@)"
   },
+  "1 paired": {
+   "th": "จับคู่แล้ว 1"
+  },
   "1 portion (%@ g)": {
    "th": "1 ส่วน (%@ ก.)"
   },
@@ -1661,6 +1724,9 @@
   },
   "1 session": {
    "th": "1 ครั้ง"
+  },
+  "1 session guarded": {
+   "th": "ดูแลแล้ว 1 ครั้ง"
   },
   "1 session · %@": {
    "th": "1 ครั้ง · %@"
@@ -1812,6 +1878,12 @@
   "5 min": {
    "th": "5 นาที"
   },
+  "5-minute average · selected day": {
+   "th": "เฉลี่ย 5 นาที · วันที่เลือก"
+  },
+  "5-minute average · since midnight": {
+   "th": "เฉลี่ย 5 นาที · ตั้งแต่เที่ยงคืน"
+  },
   "5×5, three days": {
    "th": "5×5 สามวัน"
   },
@@ -1862,6 +1934,13 @@
   },
   "A back that holds up": {
    "th": "หลังที่แข็งแรงทนทาน"
+  },
+  "A backup in your list is damaged. The others are not affected by it.": {
+   "en": "One backup is damaged. The others are fine.",
+   "th": "มีไฟล์สำรองหนึ่งไฟล์เสีย ไฟล์อื่นไม่กระทบ"
+  },
+  "A backup right away, for example before you change phones or try something new.": {
+   "th": "สำรองทันที เช่น ก่อนเปลี่ยนเครื่อง"
   },
   "A band, not a promise. Forge redraws it every week with your real weight.": {
    "en": "A band, not a promise. Redrawn weekly with your real weight.",
@@ -2621,8 +2700,16 @@
    "en": "Four fifths very easy, the rest really hard.",
    "th": "สี่ในห้าส่วนเบามาก ที่เหลือหนักจริง"
   },
+  "About half the battery cost of recording all day. Daytime stress and naps get fewer HRV readings.": {
+   "en": "About half the battery cost of all day, with fewer daytime readings.",
+   "th": "ใช้แบตราวครึ่งหนึ่งของทั้งวัน แต่ได้ HRV กลางวันน้อยลง"
+  },
   "About in sync with your schedule": {
    "th": "ใกล้เคียงตาราง"
+  },
+  "About once a day, when you open NOOP. Older backups beyond the number below are removed, oldest first.": {
+   "en": "About once a day when you open Pulsar. The oldest beyond the number below are removed.",
+   "th": "ราววันละครั้งเมื่อเปิด Pulsar ลบไฟล์เก่าสุดเมื่อเกินจำนวนด้านล่าง"
   },
   "About right": {
    "th": "กำลังดี"
@@ -2663,11 +2750,20 @@
   "About your usual": {
    "th": "ใกล้ปกติของคุณ"
   },
+  "Above band": {
+   "th": "สูงกว่าช่วง"
+  },
+  "Above target · ease off": {
+   "th": "สูงกว่าเป้า · ผ่อน"
+  },
   "Above the recommendation": {
    "th": "สูงกว่าที่แนะนำ"
   },
   "Above usual": {
    "th": "สูงกว่าปกติ"
+  },
+  "Above your band.": {
+   "th": "สูงกว่าช่วงของคุณ"
   },
   "Above your energy goal; today is a new day.": {
    "th": "เกินเป้าพลังงาน วันนี้เริ่มใหม่"
@@ -2758,6 +2854,9 @@
   "Active weeks": {
    "th": "สัปดาห์ที่ฝึก"
   },
+  "Active · Live": {
+   "th": "ใช้อยู่ · สด"
+  },
   "Active-calorie heatmap, last 13 weeks": {
    "th": "แผนที่แคลอรีจากการขยับ 13 สัปดาห์"
   },
@@ -2818,6 +2917,9 @@
   "Add a date, like a holiday or a wedding, to see what you are likely to weigh then.": {
    "en": "Add a date, like a holiday, to see your likely weight then.",
    "th": "เพิ่มวัน เช่น วันเที่ยว เพื่อดูน้ำหนักที่น่าจะเป็น"
+  },
+  "Add a device": {
+   "th": "เพิ่มอุปกรณ์"
   },
   "Add a drink": {
    "th": "เพิ่มเครื่องดื่ม"
@@ -3875,6 +3977,10 @@
   "Auto · %@ confidence": {
    "th": "อัตโนมัติ · มั่นใจ %@"
   },
+  "Auto-backup hasn't run in a few days. Check the backup folder is still available — a moved or disconnected cloud folder stops backups silently.": {
+   "en": "No backup for a few days. Check that the folder is still there.",
+   "th": "ไม่ได้สำรองมาหลายวัน ตรวจว่าโฟลเดอร์ยังใช้ได้"
+  },
   "Auto-nudge": {
    "th": "เตือนเอง"
   },
@@ -3883,6 +3989,15 @@
   },
   "Automatic": {
    "th": "อัตโนมัติ"
+  },
+  "Automatic backups are off until you choose a folder.": {
+   "th": "การสำรองอัตโนมัติปิดอยู่จนกว่าจะเลือกโฟลเดอร์"
+  },
+  "Automatic backups are off.": {
+   "th": "การสำรองอัตโนมัติปิดอยู่"
+  },
+  "Automatic backups are on, about once a day.": {
+   "th": "สำรองอัตโนมัติราววันละครั้ง"
   },
   "Automatic takes the strap's count first, then the phone's.": {
    "en": "Automatic: the strap first, then the phone.",
@@ -4004,6 +4119,9 @@
   "Away": {
    "th": "นอกบ้าน"
   },
+  "BETA": {
+   "th": "เบต้า"
+  },
   "BIA scale": {
    "th": "เครื่องชั่ง BIA"
   },
@@ -4025,6 +4143,9 @@
   "Back to my own plan": {
    "th": "กลับไปแผนของฉัน"
   },
+  "Back to standard setup": {
+   "th": "กลับไปตั้งค่าแบบปกติ"
+  },
   "Back to the marker list": {
    "th": "กลับไปรายการ"
   },
@@ -4034,8 +4155,14 @@
   "Back to the strap": {
    "th": "กลับไปที่สาย"
   },
+  "Back up now": {
+   "th": "สำรองตอนนี้"
+  },
   "Back-off": {
    "th": "ลดน้ำหนักลง"
+  },
+  "Backed up": {
+   "th": "สำรองแล้ว"
   },
   "Background": {
    "th": "พื้นหลัง"
@@ -4050,8 +4177,18 @@
   "Background scaling": {
    "th": "การปรับขนาดพื้นหลัง"
   },
+  "Backing up": {
+   "th": "กำลังสำรอง"
+  },
+  "Backs up to your folder about once a day and keeps the latest %lld. On this platform it runs when you next open NOOP.": {
+   "en": "Backs up about once a day when you open Pulsar and keeps the latest %lld.",
+   "th": "สำรองราววันละครั้งเมื่อเปิด Pulsar และเก็บ %lld ไฟล์ล่าสุด"
+  },
   "Backup": {
    "th": "สำรองข้อมูล"
+  },
+  "Backup & Sync": {
+   "th": "สำรองและซิงก์"
   },
   "Backup & Sync to a folder": {
    "th": "สำรองและซิงก์ไปโฟลเดอร์"
@@ -4062,11 +4199,20 @@
   "Backup & restore": {
    "th": "สำรองและกู้คืน"
   },
+  "Backup checked thoroughly": {
+   "th": "ตรวจไฟล์สำรองละเอียดแล้ว"
+  },
   "Backup exported": {
    "th": "ส่งออกข้อมูลสำรองแล้ว"
   },
+  "Backup failed - re-pick the folder and try again.": {
+   "th": "สำรองไม่สำเร็จ เลือกโฟลเดอร์ใหม่แล้วลองอีกครั้ง"
+  },
   "Backup failed: %@": {
    "th": "สำรองข้อมูลไม่สำเร็จ: %@"
+  },
+  "Backup folder": {
+   "th": "โฟลเดอร์สำรอง"
   },
   "Backup imported": {
    "th": "นำเข้าข้อมูลสำรองแล้ว"
@@ -4079,6 +4225,13 @@
   },
   "Backups are failing": {
    "th": "สำรองข้อมูลไม่สำเร็จ"
+  },
+  "Backups moved": {
+   "th": "ย้ายไฟล์สำรองแล้ว"
+  },
+  "Backups will be saved inside NOOP. Open the Files app → On My iPhone → NOOP → Backups to see them, or drag that folder into iCloud Drive to read it on your Mac. To use a different folder later, tap Change folder.": {
+   "en": "Backups go to Files → On My iPhone → Pulsar → Backups. You can change the folder later.",
+   "th": "ไฟล์สำรองอยู่ในแอปไฟล์ → บน iPhone ของฉัน → Pulsar → Backups เปลี่ยนโฟลเดอร์ได้ทีหลัง"
   },
   "Backwards walking": {
    "th": "เดินถอยหลัง"
@@ -4199,11 +4352,29 @@
   "Battery": {
    "th": "แบตเตอรี่"
   },
+  "Battery %lld percent": {
+   "th": "แบตเตอรี่ %lld เปอร์เซ็นต์"
+  },
+  "Battery %lld%%": {
+   "th": "แบตเตอรี่ %lld%%"
+  },
+  "Battery %lld%% · %@": {
+   "th": "แบตเตอรี่ %lld%% · %@"
+  },
+  "Battery %lld%% · Charging": {
+   "th": "แบตเตอรี่ %lld%% · กำลังชาร์จ"
+  },
   "Battery & Recording": {
    "th": "แบตเตอรี่และการบันทึก"
   },
   "Battery alerts": {
    "th": "เตือนแบตเตอรี่"
+  },
+  "Battery pack %.1f%%": {
+   "th": "แบตเสริม %.1f%%"
+  },
+  "Battery voltage %.2f volts": {
+   "th": "แรงดันแบต %.2f โวลต์"
   },
   "Battle rope": {
    "th": "เชือกฟาด"
@@ -4216,6 +4387,9 @@
   },
   "Beat your best: 8.4 of 10 km": {
    "th": "ทำลายสถิติ: 8.4 จาก 10 กม."
+  },
+  "Beats per minute": {
+   "th": "ครั้งต่อนาที"
   },
   "Beats per minute across the session": {
    "th": "ชีพจรตลอดการฝึก"
@@ -4303,11 +4477,20 @@
   "Below Zone 1 · %lld%%": {
    "th": "ต่ำกว่าโซน 1 · %lld%%"
   },
+  "Below band": {
+   "th": "ต่ำกว่าช่วง"
+  },
+  "Below target · increase intensity": {
+   "th": "ต่ำกว่าเป้า · เร่งขึ้น"
+  },
   "Below the recommendation": {
    "th": "ต่ำกว่าที่แนะนำ"
   },
   "Below usual": {
    "th": "ต่ำกว่าปกติ"
+  },
+  "Below your band.": {
+   "th": "ต่ำกว่าช่วงของคุณ"
   },
   "Below your target zone. Pick it up.": {
    "th": "ต่ำกว่าโซนเป้า เร่งขึ้น"
@@ -4361,8 +4544,17 @@
   "Best week": {
    "th": "สัปดาห์ที่ดีที่สุด"
   },
+  "Beta": {
+   "th": "เบต้า"
+  },
+  "Beta feature": {
+   "th": "ฟีเจอร์เบต้า"
+  },
   "Beta. Not a medical value.": {
    "th": "เบต้า ไม่ใช่ค่าทางการแพทย์"
+  },
+  "Beta. Read this first.": {
+   "th": "เบต้า อ่านก่อน"
   },
   "Better": {
    "th": "ดีขึ้น"
@@ -4426,6 +4618,10 @@
   },
   "Blood oxygen": {
    "th": "ออกซิเจนในเลือด"
+  },
+  "Blood oxygen (SpO2 %)": {
+   "en": "Blood oxygen (SpO₂ %)",
+   "th": "ออกซิเจนในเลือด (SpO₂ %)"
   },
   "Blood panel": {
    "th": "ผลเลือด"
@@ -4547,6 +4743,15 @@
   },
   "Bodyweight volume": {
    "th": "ปริมาณบอดี้เวต"
+  },
+  "Bonded · idle": {
+   "th": "จับคู่แล้ว · ว่าง"
+  },
+  "Bonded · streaming": {
+   "th": "จับคู่แล้ว · กำลังส่งข้อมูล"
+  },
+  "Bonded, streaming.": {
+   "th": "จับคู่แล้ว กำลังส่งข้อมูล"
   },
   "Bosu ball": {
    "th": "บอสุบอล"
@@ -4767,6 +4972,9 @@
   "Buzz on each interval change.": {
    "th": "สั่นเมื่อเปลี่ยนช่วง"
   },
+  "Buzz strap": {
+   "th": "สั่งสายสั่น"
+  },
   "Buzz strength": {
    "th": "ความแรงการสั่น"
   },
@@ -4806,6 +5014,9 @@
   },
   "C-reactive protein (CRP)": {
    "th": "C-reactive protein (CRP)"
+  },
+  "CONNECTING": {
+   "th": "กำลังเชื่อมต่อ"
   },
   "CSV exported": {
    "th": "ส่งออก CSV แล้ว"
@@ -4864,6 +5075,9 @@
   "Calibrating (%lld of %lld)": {
    "th": "กำลังเก็บค่าปกติ %1$lld จาก %2$lld"
   },
+  "Calibrating, no data yet": {
+   "th": "กำลังปรับค่า ยังไม่มีข้อมูล"
+  },
   "Caliper": {
    "th": "คาลิเปอร์"
   },
@@ -4896,6 +5110,9 @@
   },
   "Can't apply this draft": {
    "th": "ใช้แบบร่างนี้ไม่ได้"
+  },
+  "Can't connect: your strap's pairing was reset": {
+   "th": "เชื่อมต่อไม่ได้: การจับคู่ของสายถูกรีเซ็ต"
   },
   "Cancel": {
    "th": "ยกเลิก"
@@ -4984,6 +5201,9 @@
   "Change extras and variations": {
    "th": "เปลี่ยนท่าเสริมและแบบอื่น"
   },
+  "Change folder": {
+   "th": "เปลี่ยนโฟลเดอร์"
+  },
   "Change goal": {
    "th": "เปลี่ยนเป้าหมาย"
   },
@@ -5066,6 +5286,9 @@
   },
   "Charge %lld %%": {
    "th": "Recovery %lld %%"
+  },
+  "Charge %lld today, so your band is %lld–%lld bpm.": {
+   "th": "วันนี้ Recovery %lld ช่วงของคุณคือ %lld–%lld bpm"
   },
   "Charge %lld.": {
    "th": "Recovery %lld"
@@ -5194,6 +5417,13 @@
   "Check the whole plan": {
    "th": "ตรวจทั้งแผน"
   },
+  "Check thoroughly": {
+   "th": "ตรวจละเอียด"
+  },
+  "Check thoroughly restores the backup into a throwaway copy and opens it. Your data is not touched.": {
+   "en": "Restores the backup into a throwaway copy. Your data is not touched.",
+   "th": "ตรวจละเอียดคือกู้ลงสำเนาชั่วคราวแล้วเปิดดู ข้อมูลของคุณไม่ถูกแตะ"
+  },
   "Check values": {
    "th": "ตรวจค่า"
   },
@@ -5218,6 +5448,13 @@
   "Check: %lld of 8 weekly comparisons so far": {
    "th": "ตรวจ: เทียบแล้ว %lld จาก 8 สัปดาห์"
   },
+  "Checked": {
+   "th": "ตรวจแล้ว"
+  },
+  "Checked: read back in full after it was written, and again once a week while it is on %@. Thoroughly checked: restored once into a throwaway copy that opened without a fault. Not yet checked: made before NOOP checked backups, or not read back yet. Damaged: its contents are no longer what was saved, so it cannot be restored.": {
+   "en": "Checked: read back in full on %@. Thoroughly checked: restored into a throwaway copy. Damaged: cannot be restored.",
+   "th": "ตรวจแล้ว: อ่านกลับครบบน%@ ตรวจละเอียด: กู้ลงสำเนาแล้วเปิดได้ เสีย: กู้ไม่ได้"
+  },
   "Checking": {
    "th": "กำลังตรวจ"
   },
@@ -5226,6 +5463,10 @@
   },
   "Checking recent insights…": {
    "th": "กำลังดูข้อมูลล่าสุด…"
+  },
+  "Checking this backup thoroughly needs %@ free for a moment. %@ is free now. Nothing was checked.": {
+   "en": "A thorough check needs %1$@ free; %2$@ is free now.",
+   "th": "ตรวจละเอียดต้องมีที่ว่าง %1$@ ตอนนี้มี %2$@"
   },
   "Checking…": {
    "th": "กำลังตรวจ…"
@@ -5251,6 +5492,9 @@
   },
   "Choose CSV…": {
    "th": "เลือก CSV…"
+  },
+  "Choose a backup": {
+   "th": "เลือกไฟล์สำรอง"
   },
   "Choose a day": {
    "th": "เลือกวัน"
@@ -5293,6 +5537,9 @@
   "Choose date": {
    "th": "เลือกวันที่"
   },
+  "Choose folder": {
+   "th": "เลือกโฟลเดอร์"
+  },
   "Choose from Photos": {
    "th": "เลือกจากรูปภาพ"
   },
@@ -5310,6 +5557,9 @@
   "Choose only the device worn for this session. NOOP does not average multiple trackers.": {
    "en": "Choose the device you wore. Trackers are not averaged.",
    "th": "เลือกเฉพาะอุปกรณ์ที่ใส่ครั้งนี้ จะไม่เฉลี่ยหลายตัว"
+  },
+  "Choose optional haptic target-zone guidance before this session starts.": {
+   "th": "เลือกให้สายสั่นตามโซนเป้าก่อนเริ่ม (ไม่บังคับ)"
   },
   "Choose photo": {
    "th": "เลือกรูป"
@@ -5385,6 +5635,9 @@
   },
   "Clock": {
    "th": "นาฬิกา"
+  },
+  "Clock latched: %@ · last frame %@": {
+   "th": "เวลาตรงแล้ว: %1$@ · เฟรมล่าสุด %2$@"
   },
   "Close": {
    "th": "ปิด"
@@ -5694,6 +5947,9 @@
   "Confirm: %@": {
    "th": "ยืนยัน: %@"
   },
+  "Confirmation word": {
+   "th": "คำยืนยัน"
+  },
   "Connect": {
    "th": "เชื่อมต่อ"
   },
@@ -5727,8 +5983,20 @@
    "en": "Connect and sync the strap; the night follows by itself.",
    "th": "เชื่อมต่อและซิงก์สาย แล้วคืนนี้จะถูกคำนวณเอง"
   },
+  "Connect the strap first, then mark a workout from the live stream.": {
+   "th": "เชื่อมต่อสายก่อนแล้วค่อยเริ่มเวิร์กเอาต์"
+  },
+  "Connect to read wear state": {
+   "th": "เชื่อมต่อเพื่อดูว่าสวมอยู่ไหม"
+  },
   "Connect your strap first.": {
    "th": "เชื่อมต่อสายก่อน"
+  },
+  "Connect your strap first. The reading needs the live R-R stream.": {
+   "th": "เชื่อมต่อสายก่อน"
+  },
+  "Connect your strap to see live heart rate": {
+   "th": "เชื่อมต่อสายเพื่อดูชีพจรสด"
   },
   "Connect your strap to sync its stored history. Until then, only imported data shows here.": {
    "en": "Connect the strap to sync. Only imported data shows for now.",
@@ -5737,8 +6005,29 @@
   "Connected": {
    "th": "เชื่อมต่อแล้ว"
   },
+  "Connected now": {
+   "th": "เชื่อมต่ออยู่"
+  },
+  "Connected to %@. Pair or switch bands in Devices.": {
+   "th": "เชื่อมต่อกับ %@ แล้ว เปลี่ยนได้ในอุปกรณ์"
+  },
   "Connected · Battery %lld%%": {
    "th": "เชื่อมต่อแล้ว · แบตเตอรี่ %lld%%"
+  },
+  "Connected, authenticating…": {
+   "th": "เชื่อมต่อแล้ว กำลังยืนยัน…"
+  },
+  "Connected, but not paired": {
+   "th": "เชื่อมต่อแล้ว แต่ยังไม่จับคู่"
+  },
+  "Connected, waiting for a streaming state.": {
+   "th": "เชื่อมต่อแล้ว รอข้อมูล"
+  },
+  "Connected, waiting for live heart rate.": {
+   "th": "เชื่อมต่อแล้ว รอชีพจรสด"
+  },
+  "Connected.": {
+   "th": "เชื่อมต่อแล้ว"
   },
   "Connected. Finishing the secure pairing handshake…": {
    "en": "Connected. Finishing the pairing…",
@@ -5747,6 +6036,12 @@
   "Connected. New strap data is written automatically, with periodic background refresh when iOS allows it.": {
    "en": "Connected. New strap data is written automatically.",
    "th": "เชื่อมต่อแล้ว ข้อมูลใหม่จากสายเขียนให้อัตโนมัติ"
+  },
+  "Connected; strap history sync is experimental on this strap": {
+   "th": "เชื่อมต่อแล้ว ซิงก์ประวัติของสายนี้ยังทดลอง"
+  },
+  "Connection": {
+   "th": "การเชื่อมต่อ"
   },
   "Connection, steps and heart rate sharing": {
    "th": "การเชื่อมต่อ ก้าว และการแชร์ชีพจร"
@@ -5772,11 +6067,17 @@
   "Continue with ChatGPT": {
    "th": "เข้าด้วย ChatGPT"
   },
+  "Continuous HRV": {
+   "th": "HRV ต่อเนื่อง"
+  },
   "Contributors": {
    "th": "ปัจจัย"
   },
   "Controls": {
    "th": "ปุ่มควบคุม"
+  },
+  "Controls unlocked": {
+   "th": "ควบคุมได้แล้ว"
   },
   "Conversation history": {
    "th": "ประวัติแชต"
@@ -5806,6 +6107,9 @@
   },
   "Copy": {
    "th": "คัดลอก"
+  },
+  "Copy saved": {
+   "th": "บันทึกสำเนาแล้ว"
   },
   "Copy to": {
    "th": "คัดลอกไป"
@@ -5854,6 +6158,9 @@
   "Couldn't change the app icon": {
    "th": "เปลี่ยนไอคอนไม่ได้"
   },
+  "Couldn't check this backup": {
+   "th": "ตรวจไฟล์สำรองนี้ไม่ได้"
+  },
   "Couldn't check. Try again.": {
    "th": "ตรวจไม่ได้ ลองอีกครั้ง"
   },
@@ -5884,6 +6191,9 @@
   },
   "Couldn't read the provider's reply. Try again.": {
    "th": "อ่านคำตอบไม่ได้ ลองอีกครั้ง"
+  },
+  "Couldn't restore that backup.": {
+   "th": "กู้คืนไฟล์สำรองนั้นไม่ได้"
   },
   "Couldn't safely back up right now. Recent changes are still in the write-ahead log.": {
    "en": "Cannot back up yet; changes are still being written.",
@@ -6006,6 +6316,9 @@
   },
   "Creatinine": {
    "th": "ครีเอตินิน"
+  },
+  "Cues sent": {
+   "th": "สั่นบอกแล้ว"
   },
   "Cup": {
    "th": "แก้ว"
@@ -6174,6 +6487,12 @@
   "Daily 0-3 proxy": {
    "th": "คะแนนรายวัน 0 ถึง 3"
   },
+  "Daily auto-backup": {
+   "th": "สำรองทุกวันอัตโนมัติ"
+  },
+  "Daily backups start once you choose a folder.": {
+   "th": "เลือกโฟลเดอร์แล้วจะเริ่มสำรองทุกวัน"
+  },
   "Daily check-in": {
    "th": "เช็กอินทุกวัน"
   },
@@ -6209,6 +6528,9 @@
   },
   "Dairy": {
    "th": "นม"
+  },
+  "Damaged": {
+   "th": "เสีย"
   },
   "Dark": {
    "th": "มืด"
@@ -6258,6 +6580,9 @@
   },
   "Data catalog": {
    "th": "รายการข้อมูล"
+  },
+  "Data kept": {
+   "th": "เก็บข้อมูลไว้"
   },
   "Data quality & calculation": {
    "th": "คุณภาพข้อมูลและการคำนวณ"
@@ -6464,11 +6789,17 @@
   "Delete all logged period starts?": {
    "th": "ลบวันเริ่มประจำเดือนทั้งหมดไหม"
   },
+  "Delete all of this device's data?": {
+   "th": "ลบข้อมูลทั้งหมดของอุปกรณ์นี้ไหม"
+  },
   "Delete all period history": {
    "th": "ลบประวัติประจำเดือนทั้งหมด"
   },
   "Delete and download again": {
    "th": "ลบแล้วดาวน์โหลดใหม่"
+  },
+  "Delete data": {
+   "th": "ลบข้อมูล"
   },
   "Delete date": {
    "th": "ลบวัน"
@@ -6505,6 +6836,9 @@
   },
   "Delete the %lld millilitre drink logged at %@": {
    "th": "ลบเครื่องดื่ม %1$lld มล. ที่บันทึกเวลา %2$@"
+  },
+  "Delete this device's data…": {
+   "th": "ลบข้อมูลของอุปกรณ์นี้…"
   },
   "Delete this goal?": {
    "th": "ลบเป้าหมายนี้ไหม"
@@ -6550,6 +6884,10 @@
   "Deleting NOOP deletes them too. Open Backup to move them to iCloud Drive.": {
    "en": "Deleting Pulsar deletes them too. Move them to iCloud Drive under Backup.",
    "th": "ลบ Pulsar แล้วไฟล์จะหายด้วย ย้ายไป iCloud Drive ได้ในหน้าสำรองข้อมูล"
+  },
+  "Deleting NOOP deletes these backups too. Move them to iCloud Drive and they survive a reinstall.": {
+   "en": "Deleting Pulsar deletes these backups too. iCloud Drive keeps them.",
+   "th": "ลบแอปแล้วไฟล์สำรองจะหายด้วย ย้ายไป iCloud Drive จะปลอดภัย"
   },
   "Deleting this sleep failed. Nothing was changed.": {
    "th": "ลบการนอนนี้ไม่สำเร็จ ไม่มีอะไรเปลี่ยน"
@@ -6613,6 +6951,15 @@
   },
   "Development": {
    "th": "พัฒนาการ"
+  },
+  "Device": {
+   "th": "อุปกรณ์"
+  },
+  "Device actions for %@": {
+   "th": "จัดการ %@"
+  },
+  "Device name": {
+   "th": "ชื่ออุปกรณ์"
   },
   "Devices": {
    "th": "อุปกรณ์"
@@ -6696,6 +7043,9 @@
   },
   "Disconnect provider": {
    "th": "ยกเลิกผู้ให้บริการ"
+  },
+  "Disconnected": {
+   "th": "ไม่ได้เชื่อมต่อ"
   },
   "Discreet on the Lock Screen": {
    "th": "แสดงบนหน้าจอล็อกแบบไม่บอกรายละเอียด"
@@ -6850,9 +7200,16 @@
   "Double-tap not logged: under 5 seconds after the last one": {
    "th": "ไม่บันทึกการแตะสองครั้ง: ห่างครั้งก่อนไม่ถึง 5 วินาที"
   },
+  "Double-tap the strap to complete the next set with the numbers in its row. Change a number first and the sets after it follow.": {
+   "en": "Double-tap the strap to complete the next set as shown.",
+   "th": "แตะสายสองครั้งเพื่อจบเซ็ตถัดไปตามตัวเลขในแถว"
+  },
   "Double-tap the strap to trigger an action on %@. (The strap exposes a single double-tap gesture.)": {
    "en": "Double-tap the strap for an action on %@.",
    "th": "แตะสายสองครั้งเพื่อสั่งงานบน %@"
+  },
+  "Double-tap the strap: next set": {
+   "th": "แตะสายสองครั้ง: เซ็ตถัดไป"
   },
   "Double-tap to select": {
    "th": "แตะสองครั้งเพื่อเลือก"
@@ -7366,6 +7723,9 @@
   "Elevation loss": {
    "th": "ความสูงที่ลง"
   },
+  "Eligible for live physiology": {
+   "th": "ใช้ค่าร่างกายสดได้"
+  },
   "Elliptical": {
    "th": "เครื่องเดินวงรี"
   },
@@ -7394,6 +7754,12 @@
   "Enable wrist alerts": {
    "th": "เปิดเตือนที่ข้อมือ"
   },
+  "Encrypted": {
+   "th": "เข้ารหัสแล้ว"
+  },
+  "Encrypted stream: deep controls and history sync available.": {
+   "th": "เข้ารหัสแล้ว: ควบคุมและซิงก์ประวัติได้"
+  },
   "End": {
    "th": "จบ"
   },
@@ -7414,6 +7780,9 @@
   },
   "End plan": {
    "th": "จบแผน"
+  },
+  "End session": {
+   "th": "จบ"
   },
   "End the plan": {
    "th": "จบแผน"
@@ -7761,6 +8130,10 @@
    "en": "Computed on this phone. Nothing was sent.",
    "th": "คำนวณในเครื่องนี้ทั้งหมด ไม่ได้ส่งออก"
   },
+  "Exact model unknown. Shows what every WHOOP can do. * on-device estimate · no SpO₂ % off the strap (import a WHOOP CSV for that).": {
+   "en": "Exact model unknown. Shows what every WHOOP can do.",
+   "th": "ไม่รู้รุ่นแน่ชัด แสดงสิ่งที่ WHOOP ทุกรุ่นทำได้"
+  },
   "Exact value": {
    "th": "ค่าที่แน่นอน"
   },
@@ -7852,6 +8225,9 @@
   },
   "Experiment, day %lld of %lld": {
    "th": "การทดลอง วันที่ %lld จาก %lld"
+  },
+  "Experimental": {
+   "th": "ทดลอง"
   },
   "Experimental features": {
    "th": "ฟีเจอร์ทดลอง"
@@ -7952,6 +8328,12 @@
   },
   "FIT — Garmin Connect": {
    "th": "FIT — Garmin Connect"
+  },
+  "FULL BOND": {
+   "th": "จับคู่สมบูรณ์"
+  },
+  "FW %@": {
+   "th": "FW %@"
   },
   "Face away, arms relaxed. Same distance and same stance as the front shot.": {
    "en": "Face away, arms relaxed, same distance as the front shot.",
@@ -8177,8 +8559,14 @@
    "en": "Pairing. Sync now works once that is done.",
    "th": "กำลังจับคู่ ซิงก์ได้เมื่อจับคู่เสร็จ"
   },
+  "Fire a test haptic buzz on the strap (requires an active strap connection)": {
+   "th": "ทดสอบให้สายสั่น (ต้องเชื่อมต่ออยู่)"
+  },
   "Fires the moment the strap leaves your wrist.": {
    "th": "ทำงานทันทีที่ถอดสาย"
+  },
+  "Firmware version %@": {
+   "th": "เฟิร์มแวร์ %@"
   },
   "First %@, pro-rated: %@ to go": {
    "th": "%@แรก คิดตามสัดส่วน: เหลือ %@"
@@ -8515,6 +8903,9 @@
    "en": "In bed by %@ for enough sleep.",
    "th": "เข้านอนก่อน %@ เพื่อให้นอนพอ"
   },
+  "Force-quit the official WHOOP app first, or pairing may fail.": {
+   "th": "ปิดแอป WHOOP ก่อน ไม่งั้นอาจจับคู่ไม่ได้"
+  },
   "Forearm (left)": {
    "th": "แขนท่อนล่าง (ซ้าย)"
   },
@@ -8585,6 +8976,12 @@
   "Forget all remembered facts": {
    "th": "ลืมทุกข้อที่จำไว้"
   },
+  "Forget device": {
+   "th": "เลิกใช้อุปกรณ์"
+  },
+  "Forget device…": {
+   "th": "เลิกใช้อุปกรณ์…"
+  },
   "Forget every provider's key": {
    "th": "ลืม key ของทุกผู้ให้บริการ"
   },
@@ -8605,6 +9002,9 @@
   },
   "Forget saved key": {
    "th": "ลืม key ที่บันทึก"
+  },
+  "Forget this device?": {
+   "th": "เลิกใช้อุปกรณ์นี้ไหม"
   },
   "Forget your saved %@ key?": {
    "th": "ลืม key ของ %@ ไหม"
@@ -8639,6 +9039,9 @@
   "Four days, split into upper and lower body. Heavier and lighter days take turns within the week.": {
    "en": "Four days, upper and lower body, heavy and light in turn.",
    "th": "สี่วัน แบ่งบนล่าง สลับวันหนักและเบา"
+  },
+  "Frame": {
+   "th": "เฟรม"
   },
   "Frames every reply": {
    "th": "ใช้กับทุกคำตอบ"
@@ -8804,6 +9207,12 @@
   "Full points with none": {
    "th": "เต็มแต้มเมื่อไม่มีเลย"
   },
+  "Full strap stream is active.": {
+   "th": "ข้อมูลจากสายมาครบ"
+  },
+  "Fully quit and reopen NOOP to load it.": {
+   "th": "ปิด Pulsar ให้สนิทแล้วเปิดใหม่"
+  },
   "Functional strength training": {
    "th": "เวตแบบฟังก์ชันนัล"
   },
@@ -8892,6 +9301,12 @@
   },
   "Getting worse": {
    "th": "กำลังแย่ลง"
+  },
+  "Getting your devices ready": {
+   "th": "กำลังเตรียมอุปกรณ์"
+  },
+  "Give %@ %@ a name you'll recognise.": {
+   "th": "ตั้งชื่อให้ %1$@ %2$@"
   },
   "Give it a name to continue.": {
    "th": "ตั้งชื่อเพื่อไปต่อ"
@@ -9080,6 +9495,9 @@
   "Guardian persona, never messages first": {
    "th": "แบบผู้ดูแล ไม่ส่งข้อความก่อน"
   },
+  "Guarding your session. Silence means you're on track.": {
+   "th": "กำลังดูแลอยู่ ถ้าเงียบแปลว่าดีแล้ว"
+  },
   "Guided breathing": {
    "th": "ฝึกหายใจแบบมีไกด์"
   },
@@ -9110,6 +9528,9 @@
   "HOURS OF SLEEP": {
    "th": "ชั่วโมงนอน"
   },
+  "HOW YOUR STRAPS COMPARE": {
+   "th": "สายแต่ละเส้นเทียบกัน"
+  },
   "HR": {
    "th": "ชีพจร"
   },
@@ -9137,6 +9558,9 @@
   "HRV %lld%% under baseline": {
    "th": "HRV ต่ำกว่าปกติ %lld%%"
   },
+  "HRV (rMSSD)": {
+   "th": "HRV"
+  },
   "HRV has dropped well below your baseline, pointing to elevated stress or fatigue. Ease off and give your body time to recover.": {
    "en": "HRV is well below your baseline. Ease off today.",
    "th": "HRV ต่ำกว่าปกติมาก ร่างกายล้าหรือเครียด วันนี้ผ่อนลง"
@@ -9147,6 +9571,9 @@
   },
   "HRV is below your baseline, so ease into the day": {
    "th": "HRV ต่ำกว่าปกติ เริ่มวันเบาๆ"
+  },
+  "HRV reading": {
+   "th": "วัด HRV"
   },
   "HRV window": {
    "th": "ช่วงวัด HRV"
@@ -9252,6 +9679,10 @@
   "Heads-up": {
    "th": "ควรรู้"
   },
+  "Heads-up. Your WHOOP only talks to one phone at a time. Force-quit the official WHOOP app first, or pairing may fail.": {
+   "en": "Your WHOOP talks to one phone at a time. Force-quit the WHOOP app first.",
+   "th": "WHOOP คุยได้ทีละเครื่อง ปิดแอป WHOOP ก่อน"
+  },
   "Health": {
    "th": "สุขภาพ"
   },
@@ -9306,6 +9737,9 @@
   "Heart rate": {
    "th": "ชีพจร"
   },
+  "Heart rate %lld beats per minute": {
+   "th": "ชีพจร %lld ครั้งต่อนาที"
+  },
   "Heart rate %lld.": {
    "th": "ชีพจร %lld"
   },
@@ -9321,6 +9755,9 @@
   "Heart rate during this workout": {
    "th": "ชีพจรระหว่างเวิร์กเอาต์นี้"
   },
+  "Heart rate not available": {
+   "th": "ไม่มีชีพจร"
+  },
   "Heart rate recovery at %@, %lld beats per minute": {
    "th": "ชีพจรลดลงที่ %@: %lld bpm"
   },
@@ -9330,8 +9767,15 @@
   "Heart rate sharing": {
    "th": "แชร์ชีพจร"
   },
+  "Heart rate sharing with other devices is in Settings, under Strap.": {
+   "en": "Sharing heart rate with other devices is in Settings, under Strap.",
+   "th": "แชร์ชีพจรให้เครื่องอื่นอยู่ในตั้งค่า หัวข้อสาย"
+  },
   "Heart rate since last night": {
    "th": "ชีพจรตั้งแต่เมื่อคืน"
+  },
+  "Heart rate stream is active.": {
+   "th": "กำลังรับชีพจร"
   },
   "Heart rate through the day": {
    "th": "ชีพจรตลอดวัน"
@@ -9342,6 +9786,12 @@
   },
   "Heart rate zones": {
    "th": "โซนชีพจร"
+  },
+  "Heart rate · HRV · Blood oxygen · Skin temp* · Resp rate* · Steps* · Sleep · Strain · Battery": {
+   "th": "ชีพจร · HRV · ออกซิเจน · อุณหภูมิผิว* · การหายใจ* · ก้าว* · การนอน · Strain · แบต"
+  },
+  "Heart rate · HRV · Skin temp* · Resp rate* · Sleep · Strain · Battery": {
+   "th": "ชีพจร · HRV · อุณหภูมิผิว* · การหายใจ* · การนอน · Strain · แบต"
   },
   "Heart rhythm": {
    "th": "จังหวะหัวใจ"
@@ -9357,6 +9807,9 @@
   },
   "Heart-rate recovery · %@": {
    "th": "การฟื้นตัวของชีพจร · %@"
+  },
+  "Heart-rate strap": {
+   "th": "สายวัดชีพจร"
   },
   "Heart-rate zone": {
    "th": "โซนชีพจร"
@@ -9552,11 +10005,17 @@
   "Hips & hamstrings": {
    "th": "สะโพกและหลังขา"
   },
+  "Historical record layout v%lld": {
+   "th": "รูปแบบข้อมูลย้อนหลัง v%lld"
+  },
   "History": {
    "th": "ประวัติ"
   },
   "History chart": {
    "th": "กราฟย้อนหลัง"
+  },
+  "History sync": {
+   "th": "ซิงก์ประวัติ"
   },
   "History synced": {
    "th": "ซิงก์ประวัติแล้ว"
@@ -9848,6 +10307,9 @@
   "How should I adjust this plan to my recent recovery?": {
    "th": "ปรับแผนนี้ตามการฟื้นตัวช่วงนี้อย่างไร"
   },
+  "How strap logging works": {
+   "th": "บันทึกด้วยสายทำอย่างไร"
+  },
   "How strong the buzz is.": {
    "th": "สั่นแรงแค่ไหน"
   },
@@ -9877,6 +10339,9 @@
   },
   "How this works": {
    "th": "ทำงานอย่างไร"
+  },
+  "How to fix pairing": {
+   "th": "วิธีแก้การจับคู่"
   },
   "How to measure it": {
    "th": "วัดอย่างไร"
@@ -9990,9 +10455,17 @@
   "If scores look wrong": {
    "th": "ถ้าคะแนนดูผิด"
   },
+  "If the Open button does nothing, tap Save a copy instead to put your newest backup in iCloud Drive.": {
+   "en": "If Open does nothing, tap Save a copy instead.",
+   "th": "ถ้าปุ่มเปิดไม่ทำงาน ให้แตะบันทึกสำเนาแทน"
+  },
   "If the week is full, plan fewer days. A smaller plan that happens beats a bigger one that does not.": {
    "en": "Full week? Plan fewer days. A small plan that happens wins.",
    "th": "ถ้าสัปดาห์แน่น วางแผนน้อยวัน แผนเล็กที่ทำได้ดีกว่า"
+  },
+  "If these are straps you replaced over time, merge them into one WHOOP entry. All readings are kept and your active strap stays connected. Keep them separate if they belong to different people.": {
+   "en": "Straps you replaced over time? Merge them. Keep them apart if they belong to different people.",
+   "th": "ถ้าเป็นสายที่เปลี่ยนตามเวลา ให้รวมเป็นรายการเดียว ถ้าของคนละคนให้แยกไว้"
   },
   "If this sleep came only from an import and no raw samples are stored, it may not reappear.": {
    "en": "If it came only from an import, it may not reappear.",
@@ -10105,6 +10578,10 @@
   "Import readings": {
    "th": "นำเข้าค่า"
   },
+  "Import replaces everything on %@. The file is not encrypted.": {
+   "en": "Import replaces everything on %@. The file is not encrypted.",
+   "th": "การนำเข้าจะแทนที่ทุกอย่างบน%@ ไฟล์ไม่ได้เข้ารหัส"
+  },
   "Import routines": {
    "th": "นำเข้าโปรแกรม"
   },
@@ -10123,8 +10600,17 @@
   "Imported": {
    "th": "นำเข้าแล้ว"
   },
+  "Imported %lld days (%lld values)": {
+   "th": "นำเข้า %1$lld วัน (%2$lld ค่า)"
+  },
   "Imported %lld readings (%lld markers)": {
    "th": "นำเข้า %1$lld ค่า (%2$lld รายการ)"
+  },
+  "Imported %lld workouts": {
+   "th": "นำเข้าเวิร์กเอาต์ %lld ครั้ง"
+  },
+  "Imported 1 workout": {
+   "th": "นำเข้าเวิร์กเอาต์ 1 ครั้ง"
   },
   "Imported before. Importing again updates it.": {
    "th": "เคยนำเข้าแล้ว นำเข้าอีกครั้งจะอัปเดต"
@@ -10185,6 +10671,12 @@
   "In about %lld weeks": {
    "th": "ในราว %lld สัปดาห์"
   },
+  "In and out, but the band won more than it lost.": {
+   "th": "เข้าๆ ออกๆ แต่อยู่ในช่วงมากกว่า"
+  },
+  "In band": {
+   "th": "อยู่ในช่วง"
+  },
   "In ml/kg/min, from your recent readings.": {
    "th": "หน่วย ml/kg/min จากค่าล่าสุด"
   },
@@ -10206,6 +10698,9 @@
   },
   "In sync with your body clock": {
    "th": "ตรงกับนาฬิการ่างกาย"
+  },
+  "In target zone": {
+   "th": "อยู่ในโซนเป้า"
   },
   "In the afternoon and evening much less.": {
    "th": "บ่ายและเย็นขยับน้อยกว่ามาก"
@@ -10268,6 +10763,9 @@
   },
   "In this plan": {
    "th": "ในแผนนี้"
+  },
+  "In your band. On track.": {
+   "th": "อยู่ในช่วงของคุณ ดีแล้ว"
   },
   "In your data": {
    "th": "ในข้อมูลของคุณ"
@@ -10385,6 +10883,9 @@
   "It can work, but slowly. Expect small changes over months.": {
    "th": "ได้ผลแต่ช้า ใช้เวลาหลายเดือน"
   },
+  "It cannot be restored. Your current data was not touched.": {
+   "th": "กู้คืนไม่ได้ ข้อมูลตอนนี้ไม่ถูกแตะ"
+  },
   "It has been checked or it has gone": {
    "th": "ตรวจแล้วหรือหายแล้ว"
   },
@@ -10456,6 +10957,10 @@
   },
   "It works with your data": {
    "th": "ทำงานกับข้อมูลของคุณ"
+  },
+  "It would be deleted along with NOOP. Pick a folder in iCloud Drive, or tap Save a copy instead.": {
+   "en": "It would go with the app. Pick a folder in iCloud Drive.",
+   "th": "จะหายไปพร้อมแอป เลือกโฟลเดอร์ใน iCloud Drive"
   },
   "It's a notebook, not a lab. NOOP can help you review recognised text, but it doesn't test or judge your readings. Not medical advice.": {
    "en": "A notebook, not a lab. Not medical advice.",
@@ -10607,6 +11112,9 @@
   "Keep it simple": {
    "th": "เอาแบบง่าย"
   },
+  "Keep last snapshots": {
+   "th": "จำนวนไฟล์ที่เก็บ"
+  },
   "Keep logging": {
    "th": "บันทึกต่อไป"
   },
@@ -10686,6 +11194,10 @@
   "Keeping up: no signal stood out this week.": {
    "th": "รับไหว สัปดาห์นี้ไม่มีค่าผิดปกติ"
   },
+  "Keeps the beat-to-beat heart-rate stream running, not only while Live is open. More detail for night HRV, recovery and sleep. Uses more strap battery.": {
+   "en": "Beat-to-beat data all the time: finer HRV and sleep, more strap battery.",
+   "th": "รับจังหวะชีพจรทีละครั้งตลอด HRV และการนอนละเอียดขึ้น ใช้แบตมากขึ้น"
+  },
   "Keeps the display awake only while a workout is recording. This uses more battery and leaves the unlocked screen visible.": {
    "en": "Only while a workout records. Uses more battery.",
    "th": "เปิดจอค้างเฉพาะตอนบันทึกเวิร์กเอาต์ ใช้แบตมากขึ้น"
@@ -10756,6 +11268,15 @@
   },
   "LEFT": {
    "th": "ซ้าย"
+  },
+  "LIVE HR ONLY": {
+   "th": "ชีพจรสดอย่างเดียว"
+  },
+  "LIVE PHYSIOLOGY": {
+   "th": "ค่าร่างกายสด"
+  },
+  "LIVE SESSION": {
+   "th": "กำลังฝึก"
   },
   "LOW": {
    "th": "ต่ำ"
@@ -10830,6 +11351,12 @@
   "Last background call failed: %@ — %@": {
    "th": "งานเบื้องหลังล่าสุดไม่สำเร็จ: %@ %@"
   },
+  "Last backup": {
+   "th": "สำรองล่าสุด"
+  },
+  "Last backup: %@": {
+   "th": "สำรองล่าสุด: %@"
+  },
   "Last best": {
    "th": "ดีที่สุดครั้งก่อน"
   },
@@ -10894,6 +11421,9 @@
   "Last night: %@ of sleep, %@ under your usual.": {
    "th": "เมื่อคืนนอน %@ น้อยกว่าปกติ %@"
   },
+  "Last offload completed": {
+   "th": "ดึงข้อมูลล่าสุดเสร็จแล้ว"
+  },
   "Last one": {
    "th": "อันสุดท้าย"
   },
@@ -10910,6 +11440,9 @@
    "en": "Last reading %@. Wear the strap overnight.",
    "th": "ค่าล่าสุด %@ สวมสายนอนเพื่ออัปเดต"
   },
+  "Last reported by strap": {
+   "th": "สายรายงานล่าสุด"
+  },
   "Last retrieval: keyword fallback": {
    "th": "ค้นล่าสุด: ใช้คำค้น"
   },
@@ -10921,6 +11454,9 @@
   },
   "Last section": {
    "th": "ช่วงสุดท้าย"
+  },
+  "Last seen %@": {
+   "th": "เห็นล่าสุด %@"
   },
   "Last seven days: %lld %% less training than usual": {
    "th": "7 วันล่าสุด: ฝึกน้อยกว่าปกติ %lld %%"
@@ -10939,6 +11475,9 @@
   },
   "Last step %@ ago": {
    "th": "ก้าวล่าสุด %@ ก่อน"
+  },
+  "Last sync": {
+   "th": "ซิงก์ล่าสุด"
   },
   "Last synced %@.": {
    "th": "ซิงก์ล่าสุด %@"
@@ -11078,6 +11617,9 @@
   "Leave empty days open": {
    "th": "เว้นวันที่ว่างไว้"
   },
+  "Leave none active": {
+   "th": "ไม่ใช้เส้นไหนเลย"
+  },
   "Leave out": {
    "th": "ไม่รวม"
   },
@@ -11093,6 +11635,9 @@
   },
   "Left today": {
    "th": "เหลือวันนี้"
+  },
+  "Left wrist": {
+   "th": "ข้อมือซ้าย"
   },
   "Leg muscles": {
    "th": "กล้ามเนื้อขา"
@@ -11323,14 +11868,31 @@
   "List": {
    "th": "รายการ"
   },
+  "Listening for the strap's reply…": {
+   "th": "รอสายตอบ…"
+  },
   "Listening…": {
    "th": "กำลังฟัง…"
   },
   "Live": {
    "th": "สด"
   },
+  "Live Body Console": {
+   "th": "หน้าค่าร่างกายสด"
+  },
   "Live HR": {
    "th": "ชีพจรสด"
+  },
+  "Live HR (not fully paired)": {
+   "th": "ชีพจรสด (ยังจับคู่ไม่ครบ)"
+  },
+  "Live HR + R-R only · no sleep, recovery, skin temp, SpO₂, steps or battery (those are WHOOP-only).": {
+   "en": "Live heart rate only. No sleep, Recovery or steps.",
+   "th": "ชีพจรสดเท่านั้น ไม่มีการนอน Recovery หรือก้าว"
+  },
+  "Live HR works. Free the strap to unlock buzz, alarms & sync": {
+   "en": "Live HR works. Free the strap to unlock buzz, alarms and sync.",
+   "th": "ชีพจรสดใช้ได้ ปลดสายจากแอปอื่นเพื่อใช้สั่น ปลุก และซิงก์"
   },
   "Live Session": {
    "th": "Live Session"
@@ -11340,6 +11902,13 @@
   },
   "Live heart rate": {
    "th": "ชีพจรสด"
+  },
+  "Live heart rate appears here once a strap is connected.": {
+   "th": "ชีพจรสดจะขึ้นเมื่อเชื่อมต่อสาย"
+  },
+  "Live heart rate is flowing; full strap controls need an encrypted bond.": {
+   "en": "Heart rate is live; full controls need an encrypted bond.",
+   "th": "มีชีพจรสด แต่การควบคุมต้องจับคู่แบบเข้ารหัส"
   },
   "Live heart rate is streaming, but your strap is not fully paired. The encrypted pairing is what carries motion, skin temperature, SpO₂ and respiratory rate — without it, sleep is staged from heart rate alone. Buzz, alarms and history sync need it too.": {
    "en": "Live heart rate works, but pairing is not complete. Skin temperature, SpO₂, alarms and sync need it.",
@@ -11356,6 +11925,9 @@
   },
   "Live vitals, streamed from the strap.": {
    "th": "สัญญาณชีพสดจากสาย"
+  },
+  "Live · beat by beat": {
+   "th": "สด · ทีละจังหวะ"
   },
   "Living": {
    "th": "มีชีวิต"
@@ -11507,6 +12079,9 @@
    "en": "Log period starts on this device to anchor the estimate.",
    "th": "บันทึกวันเริ่มประจำเดือนไว้ในเครื่องเพื่อช่วยประมาณรอบ"
   },
+  "Log sets with the strap": {
+   "th": "บันทึกเซ็ตด้วยสาย"
+  },
   "Log the whole meal again with one tap from your favourites.": {
    "en": "Log the whole meal again with one tap.",
    "th": "บันทึกทั้งมื้ออีกครั้งด้วยการแตะเดียวจากรายการโปรด"
@@ -11581,6 +12156,9 @@
   "Long easy rides at the weekend and two shorter rides in the week, one of them with intervals.": {
    "en": "Long easy rides at the weekend, two shorter ones in the week.",
    "th": "ปั่นเบายาวสุดสัปดาห์ และสั้นสองครั้งกลางสัปดาห์ หนึ่งครั้งเป็นอินเทอร์วัล"
+  },
+  "Long press to show or hide your heart rate.": {
+   "th": "กดค้างเพื่อแสดงหรือซ่อนชีพจร"
   },
   "Long run": {
    "th": "วิ่งยาว"
@@ -11777,6 +12355,9 @@
   "MEDIUM": {
    "th": "ปานกลาง"
   },
+  "MERGE": {
+   "th": "รวม"
+  },
   "Machine": {
    "th": "เครื่อง"
   },
@@ -11815,6 +12396,17 @@
   "Maintain": {
    "th": "รักษาระดับ"
   },
+  "Make %@ your active device now? It will provide your live data. You can change this any time.": {
+   "en": "Make %@ your active device? You can change this any time.",
+   "th": "ใช้ %@ เป็นอุปกรณ์หลักไหม เปลี่ยนได้ทุกเมื่อ"
+  },
+  "Make %@ your active strap? From now on it provides your live data. %@'s history stays exactly as it is. Only new days come from %@.": {
+   "en": "Make %1$@ your active strap? %2$@'s history stays; new days come from %3$@.",
+   "th": "ใช้ %1$@ เป็นสายหลักไหม ประวัติของ %2$@ อยู่ครบ วันใหม่มาจาก %3$@"
+  },
+  "Make active": {
+   "th": "ใช้เป็นหลัก"
+  },
   "Make it mine": {
    "th": "ทำให้เป็นของฉัน"
   },
@@ -11824,12 +12416,24 @@
   "Make one new entry": {
    "th": "สร้างรายการใหม่"
   },
+  "Make sure it's NOT connected to the official WHOOP app right now.": {
+   "th": "ปิดแอป WHOOP ก่อน"
+  },
+  "Make sure it's awake and not connected elsewhere.": {
+   "th": "ตรวจว่าเปิดอยู่และไม่ได้ต่อกับเครื่องอื่น"
+  },
   "Make the next week smaller or easier to schedule.": {
    "th": "ทำสัปดาห์หน้าให้เบาหรือจัดเวลาง่ายขึ้น"
   },
   "Make the strap do things: tap to act, walk away to lock, train by feel.": {
    "en": "What the strap can do: taps, locks and buzzes.",
    "th": "สั่งงานด้วยสาย: แตะ ล็อก และฝึกด้วยการสั่น"
+  },
+  "Make this your active device?": {
+   "th": "ใช้เป็นอุปกรณ์หลักไหม"
+  },
+  "Make this your active strap?": {
+   "th": "ใช้เป็นสายหลักไหม"
   },
   "Make today's planned session shorter, about half the time, and tell me what to keep.": {
    "th": "ทำให้แผนวันนี้สั้นลงเหลือราวครึ่ง แล้วบอกว่าควรเก็บอะไรไว้"
@@ -11845,6 +12449,9 @@
   },
   "Manage": {
    "th": "จัดการ"
+  },
+  "Manage devices": {
+   "th": "จัดการอุปกรณ์"
   },
   "Manage my weight": {
    "th": "คุมน้ำหนัก"
@@ -12131,11 +12738,17 @@
   "Merge (%lld)": {
    "th": "รวม (%lld)"
   },
+  "Merge WHOOP entries?": {
+   "th": "รวมรายการ WHOOP ไหม"
+  },
   "Merge with another entry": {
    "th": "รวมกับรายการอื่น"
   },
   "Merged": {
    "th": "รวมแล้ว"
+  },
+  "Merging your WHOOP entries": {
+   "th": "กำลังรวมรายการ WHOOP"
   },
   "Method": {
    "th": "วิธี"
@@ -12376,6 +12989,9 @@
   "More about %@": {
    "th": "เพิ่มเติมเรื่อง %@"
   },
+  "More about this device": {
+   "th": "เพิ่มเติมเกี่ยวกับอุปกรณ์นี้"
+  },
   "More carbohydrate on training days, a little less on rest days.": {
    "th": "วันฝึกคาร์บมากขึ้น วันพักน้อยลงหน่อย"
   },
@@ -12396,6 +13012,9 @@
   },
   "More in the chat": {
    "th": "ดูต่อในแชต"
+  },
+  "More information": {
+   "th": "ข้อมูลเพิ่มเติม"
   },
   "More on active days": {
    "th": "วันที่ขยับเยอะได้มากขึ้น"
@@ -12429,6 +13048,9 @@
   "More than four weekly goals get hard to follow. Want to pause one?": {
    "en": "More than four weekly goals is a lot. Pause one?",
    "th": "เกินสี่เป้าสัปดาห์ตามยาก พักสักข้อไหม"
+  },
+  "More than one WHOOP nearby": {
+   "th": "มี WHOOP ใกล้ๆ มากกว่าหนึ่ง"
   },
   "More training than usual. Whether it pays off shows once there is performance data.": {
    "en": "More training than usual. Whether it pays off is not known yet.",
@@ -12506,11 +13128,19 @@
   "Mostly from": {
    "th": "ส่วนใหญ่จาก"
   },
+  "Mostly over the band — harder than today's Charge could pay for.": {
+   "en": "Mostly over the band: harder than today's Recovery allows.",
+   "th": "เกินช่วงเป็นส่วนใหญ่ หนักกว่าที่ Recovery วันนี้รับได้"
+  },
   "Mostly plants, meat or fish now and then.": {
    "th": "กินพืชเป็นหลัก มีเนื้อหรือปลาบ้าง"
   },
   "Mostly the same": {
    "th": "เหมือนเดิมเป็นส่วนใหญ่"
+  },
+  "Mostly under the band — there was more in the tank today.": {
+   "en": "Mostly under the band: there was more in the tank.",
+   "th": "ต่ำกว่าช่วงเป็นส่วนใหญ่ วันนี้ยังไหวอีก"
   },
   "Motif": {
    "th": "ลาย"
@@ -12563,6 +13193,9 @@
   },
   "Move to another day": {
    "th": "ย้ายไปวันอื่น"
+  },
+  "Move to iCloud Drive": {
+   "th": "ย้ายไป iCloud Drive"
   },
   "Move to tomorrow": {
    "th": "ย้ายไปพรุ่งนี้"
@@ -12742,9 +13375,17 @@
    "en": "Could not read that image. Try another JPEG or PNG.",
    "th": "อ่านรูปนี้ไม่ได้ ลองรูปอื่น หรือไฟล์ JPEG, PNG"
   },
+  "NOOP couldn't read the file. If it is in iCloud, open the folder in Files once so it downloads, then try again.": {
+   "en": "Couldn't read the file. If it is in iCloud, open its folder in Files first.",
+   "th": "อ่านไฟล์ไม่ได้ ถ้าอยู่ใน iCloud ให้เปิดโฟลเดอร์ในแอปไฟล์ก่อน"
+  },
   "NOOP couldn't take a consistent copy of its database to back up (%@). A backup needs about as much free space as your data, so free some up and try again. Nothing was written.": {
    "en": "Backup failed (%@). Free up some space and try again.",
    "th": "สำรองข้อมูลไม่ได้ (%@) ลองเพิ่มพื้นที่ว่างแล้วทำใหม่"
+  },
+  "NOOP didn't get a folder back from the picker. If the Open button won't do anything, tap \"Use NOOP's own folder\" below to back up inside NOOP instead — you can read those backups from the Files app.": {
+   "en": "No folder came back. Tap \"Use Pulsar's own folder\" below instead.",
+   "th": "ไม่ได้โฟลเดอร์กลับมา แตะ \"ใช้โฟลเดอร์ของ Pulsar\" ด้านล่างแทน"
   },
   "NOOP does not bundle, host, mirror or proxy these files. A download you start does not create any additional licence through NOOP.": {
    "en": "Pulsar does not host these files or license them.",
@@ -12766,6 +13407,10 @@
    "en": "No phone alarm yet, so the strap stays quiet.",
    "th": "ยังไม่มีเวลาปลุกจากโทรศัพท์ สายจะไม่สั่น"
   },
+  "NOOP has not been told which strap is yours, and the first one it connects to keeps the entry. Pick yours — the strongest signal is listed first.": {
+   "en": "Pick your strap. The strongest signal is listed first.",
+   "th": "ยังไม่รู้ว่าสายไหนเป็นของคุณ เลือกเลย สัญญาณแรงสุดอยู่บนสุด"
+  },
   "NOOP has withdrawn this media provider. Exercises, routines and analytics are unaffected.": {
    "en": "This media provider was withdrawn. Exercises still work.",
    "th": "เลิกใช้ผู้ให้บริการสื่อนี้แล้ว ท่าและการวิเคราะห์ยังใช้ได้"
@@ -12773,6 +13418,9 @@
   "NOOP is not a medical device. It is for informational and personal-insight purposes only and is not intended to diagnose, treat, cure or prevent any condition. Talk to a clinician for medical advice.": {
    "en": "Pulsar is not a medical device. For your information only; ask a doctor for medical advice.",
    "th": "Pulsar ไม่ใช่เครื่องมือแพทย์ ใช้ดูข้อมูลส่วนตัวเท่านั้น หากมีปัญหาสุขภาพให้ปรึกษาแพทย์"
+  },
+  "NOOP is opening your on-device data. Your paired bands will appear here in a moment.": {
+   "th": "กำลังเปิดข้อมูล อุปกรณ์จะขึ้นในไม่ช้า"
   },
   "NOOP never decides whether a value is \"normal,\" \"high,\" or \"low.\" Any reference range shown is exactly what you typed from your own report.": {
    "en": "Pulsar never calls a value normal, high or low. Ranges are what you typed.",
@@ -12782,6 +13430,17 @@
    "en": "Pulsar only shows what you type from your report.",
    "th": "Pulsar แสดงตามที่คุณพิมพ์จากรายงานเท่านั้น"
   },
+  "NOOP now backs up to %@.": {
+   "th": "Pulsar สำรองไปที่ %@ แล้ว"
+  },
+  "NOOP now backs up to %@. Some earlier backups could not be copied; they are still in NOOP's own folder.": {
+   "en": "Backing up to %@. Some earlier backups are still in Pulsar's own folder.",
+   "th": "สำรองไปที่ %@ แล้ว ไฟล์เก่าบางไฟล์คัดลอกไม่ได้ ยังอยู่ในโฟลเดอร์ Pulsar"
+  },
+  "NOOP now backs up to %@. Your earlier backups were copied there.": {
+   "en": "Backing up to %@. Earlier backups were copied there.",
+   "th": "สำรองไปที่ %@ แล้ว คัดลอกไฟล์เก่าไปด้วย"
+  },
   "NOOP pairs directly with your WHOOP over Bluetooth: no WHOOP app, no cloud.": {
    "en": "Pairs with your WHOOP over Bluetooth. No WHOOP app, no cloud.",
    "th": "จับคู่กับ WHOOP ผ่านบลูทูธโดยตรง ไม่ใช้แอป WHOOP หรือคลาวด์"
@@ -12789,6 +13448,10 @@
   "NOOP reads stress from your heart. A higher resting pulse and more even gaps between beats than you usually have push it up, the reverse brings it down. It shows the load on your body, not your mood.": {
    "en": "Read from your heart: a higher resting pulse and more even beats mean more stress.",
    "th": "อ่านความเครียดจากหัวใจ: ชีพจรพักสูงและจังหวะเรียบกว่าปกติ = เครียดขึ้น"
+  },
+  "NOOP removes this device from your list and deletes its recorded data here. You can re-pair the strap to pull its recent history back.": {
+   "en": "Removes this device and its data here. Pairing again brings recent history back.",
+   "th": "เอาอุปกรณ์นี้ออกและลบข้อมูลที่บันทึก จับคู่ใหม่จะได้ประวัติล่าสุดคืน"
   },
   "NOOP shows what you are likely to weigh on this day, and afterwards what you did weigh.": {
    "en": "Your likely weight on this day, and later the real one.",
@@ -12810,15 +13473,25 @@
    "en": "Only when a score looks wrong. Pulsar updates by itself.",
    "th": "Pulsar อัปเดตเองอยู่แล้ว ใช้เมื่อคะแนนดูผิดเท่านั้น"
   },
+  "NOOP will look for it nearby.": {
+   "th": "จะค้นหาใกล้ๆ"
+  },
   "NOOP will re-learn your baseline from tonight's data onward. Your history is kept, and it takes a few nights to settle.": {
    "en": "Learns your baseline again from tonight. History stays.",
    "th": "จะเรียนรู้ค่าปกติใหม่ตั้งแต่คืนนี้ ใช้เวลาไม่กี่คืน ประวัติยังอยู่"
+  },
+  "NOOP's own Charge, Effort and Rest, computed on your device from published methods.": {
+   "en": "Recovery, Strain and Sleep, computed on your device.",
+   "th": "Recovery, Strain และ Sleep ที่คิดในเครื่องจากวิธีที่ตีพิมพ์"
   },
   "NOOP: all your data, none of the cloud.": {
    "th": "Pulsar: ข้อมูลทั้งหมดอยู่กับคุณ"
   },
   "Name": {
    "th": "ชื่อ"
+  },
+  "Name & confirm": {
+   "th": "ตั้งชื่อและยืนยัน"
   },
   "Name the merged session": {
    "th": "ตั้งชื่อครั้งที่รวม"
@@ -12909,6 +13582,9 @@
   },
   "Needs five nights in a row recorded by your strap": {
    "th": "ต้องมีข้อมูลจากสาย 5 คืนติดกัน"
+  },
+  "Needs interval frames": {
+   "th": "ต้องมีข้อมูลช่วงจังหวะ"
   },
   "Needs sleep data": {
    "th": "ต้องมีข้อมูลการนอน"
@@ -13056,8 +13732,14 @@
   "New week tomorrow": {
    "th": "พรุ่งนี้เริ่มสัปดาห์ใหม่"
   },
+  "Newer WHOOP band with live data and history sync": {
+   "th": "WHOOP รุ่นใหม่ มีข้อมูลสดและซิงก์ประวัติ"
+  },
   "Next": {
    "th": "ถัดไป"
+  },
+  "Next alarm %@": {
+   "th": "ปลุกครั้งถัดไป %@"
   },
   "Next block: carry on with this plan. The weights keep stepping up as before.": {
    "en": "Next block: carry on; weights keep stepping up.",
@@ -13175,6 +13857,9 @@
   "Nights of enough sleep": {
    "th": "คืนที่นอนพอ"
   },
+  "Nights only": {
+   "th": "กลางคืนเท่านั้น"
+  },
   "Nights that left nothing to make up.": {
    "th": "คืนที่นอนพอ"
   },
@@ -13197,6 +13882,10 @@
   "No %@ recorded since you set this goal.": {
    "th": "ยังไม่มี %@ ตั้งแต่ตั้งเป้านี้"
   },
+  "No Charge banked today, so your band takes a careful middle course: %lld–%lld bpm.": {
+   "en": "No Recovery today, so a careful middle band: %lld–%lld bpm.",
+   "th": "วันนี้ไม่มี Recovery จึงใช้ช่วงกลางๆ: %lld–%lld bpm"
+  },
   "No Charge yet today.": {
    "th": "วันนี้ยังไม่มี Recovery"
   },
@@ -13218,12 +13907,30 @@
   "No VO₂max yet": {
    "th": "ยังไม่มี VO₂max"
   },
+  "No active stream": {
+   "th": "ไม่มีข้อมูลเข้ามา"
+  },
   "No advantage at the same calories, the first weeks feel long.": {
    "en": "No advantage at equal calories; the first weeks feel long.",
    "th": "แคลอรีเท่ากันไม่ได้เปรียบ และช่วงแรกรู้สึกนาน"
   },
   "No amount": {
    "th": "ไม่มีปริมาณ"
+  },
+  "No backup to copy yet": {
+   "th": "ยังไม่มีไฟล์สำรองให้คัดลอก"
+  },
+  "No backup yet.": {
+   "th": "ยังไม่มีไฟล์สำรอง"
+  },
+  "No backups found": {
+   "th": "ไม่พบไฟล์สำรอง"
+  },
+  "No backups in this folder yet.": {
+   "th": "โฟลเดอร์นี้ยังไม่มีไฟล์สำรอง"
+  },
+  "No barometer": {
+   "th": "ไม่มีบารอมิเตอร์"
   },
   "No biometrics yet": {
    "th": "ยังไม่มีค่าร่างกาย"
@@ -13274,6 +13981,9 @@
   },
   "No comparison yet": {
    "th": "ยังเทียบไม่ได้"
+  },
+  "No completed offload yet": {
+   "th": "ยังไม่เคยดึงข้อมูลเสร็จ"
   },
   "No completed sets": {
    "th": "ยังไม่มีเซ็ตที่เสร็จ"
@@ -13346,6 +14056,15 @@
   "No finished period": {
    "th": "ยังไม่มีช่วงที่จบ"
   },
+  "No folder chosen yet.": {
+   "th": "ยังไม่เลือกโฟลเดอร์"
+  },
+  "No folder chosen yet. Pick one your cloud app already syncs, or any local folder.": {
+   "th": "ยังไม่เลือกโฟลเดอร์ เลือกในคลาวด์หรือในเครื่องก็ได้"
+  },
+  "No folder selected": {
+   "th": "ยังไม่เลือกโฟลเดอร์"
+  },
   "No free day for it this week.": {
    "th": "สัปดาห์นี้ไม่มีวันว่าง"
   },
@@ -13396,6 +14115,19 @@
   },
   "No limit. Asked today: %lld.": {
    "th": "ไม่จำกัด วันนี้ถามไป %lld"
+  },
+  "No live connection": {
+   "th": "ไม่ได้เชื่อมต่อ"
+  },
+  "No live reading. Coaching is paused until the strap comes back.": {
+   "en": "No live reading. Coaching waits for the strap.",
+   "th": "ไม่มีค่าสด หยุดแนะนำจนกว่าสายจะกลับมา"
+  },
+  "No live reading. Coaching is paused.": {
+   "th": "ไม่มีค่าสด หยุดแนะนำไว้"
+  },
+  "No live stream.": {
+   "th": "ไม่มีข้อมูลสด"
   },
   "No load left on this one.": {
    "th": "ไม่มีภาระเหลือในครั้งนี้"
@@ -13709,9 +14441,17 @@
   "No training suggestions": {
    "th": "ไม่มีคำแนะนำการฝึก"
   },
+  "No usable activity found. Point at a .gpx, .tcx or .fit workout file.": {
+   "en": "No activity found. Choose a .gpx, .tcx or .fit file.",
+   "th": "ไม่พบกิจกรรม เลือกไฟล์ .gpx .tcx หรือ .fit"
+  },
   "No usable heart-rate trace in this window, so cardiovascular load is not estimated": {
    "en": "No usable heart rate here, so cardio load is not estimated",
    "th": "ช่วงนี้ไม่มีชีพจรที่ใช้ได้ จึงไม่ประมาณคาร์ดิโอ"
+  },
+  "No usable rows found. Check the file has a date column (yyyy-MM-dd) and daily totals.": {
+   "en": "No usable rows. The file needs a date column (yyyy-MM-dd) and daily totals.",
+   "th": "ไม่พบแถวที่ใช้ได้ ต้องมีคอลัมน์วันที่ (yyyy-MM-dd) และยอดรายวัน"
   },
   "No usable rows found. Check the file has date, marker and value columns.": {
    "en": "No usable rows. The file needs date, marker and value columns.",
@@ -13758,6 +14498,10 @@
   "No workouts found": {
    "th": "ไม่พบเวิร์กเอาต์"
   },
+  "No workouts found. Point at a Hevy CSV export or a Liftosaur JSON export.": {
+   "en": "No workouts found. Choose a Hevy CSV or Liftosaur JSON export.",
+   "th": "ไม่พบเวิร์กเอาต์ เลือกไฟล์ CSV จาก Hevy หรือ JSON จาก Liftosaur"
+  },
   "No workouts yet": {
    "th": "ยังไม่มีเวิร์กเอาต์"
   },
@@ -13799,6 +14543,9 @@
   },
   "None yet": {
    "th": "ยังไม่มี"
+  },
+  "None — silence, start to finish": {
+   "th": "ไม่สั่นเลย เงียบตลอด"
   },
   "Normal": {
    "th": "ปกติ"
@@ -13849,6 +14596,9 @@
   "Not connected": {
    "th": "ไม่ได้เชื่อมต่อ"
   },
+  "Not connected. Open Live to pair.": {
+   "th": "ไม่ได้เชื่อมต่อ เปิดหน้าสดเพื่อจับคู่"
+  },
   "Not counted": {
    "th": "ไม่นับ"
   },
@@ -13882,6 +14632,9 @@
   "Not enough days yet. After two weeks this shows what moved.": {
    "en": "After two weeks this shows what moved.",
    "th": "ใช้สักสองสัปดาห์ แล้วจะเห็นว่าอะไรเปลี่ยน"
+  },
+  "Not enough free space": {
+   "th": "พื้นที่ว่างไม่พอ"
   },
   "Not enough fully measured days yet to show a %lld-day average.": {
    "en": "Not enough days for a %lld-day average.",
@@ -13931,6 +14684,9 @@
    "en": "Not in the catalogue: sets count, muscles don't",
    "th": "ไม่อยู่ในคลังท่า นับเซ็ตได้แต่นับกล้ามเนื้อไม่ได้"
   },
+  "Not logged, the phone and Lock Screen say why": {
+   "th": "ไม่ได้บันทึก ดูเหตุผลที่โทรศัพท์"
+  },
   "Not logged: %@ of %@ has no numbers yet": {
    "th": "ไม่ได้บันทึก: %@ จาก %@ ยังไม่มีตัวเลข"
   },
@@ -13971,6 +14727,10 @@
   "Not set yet": {
    "th": "ยังไม่ได้ตั้ง"
   },
+  "Not showing up? The official WHOOP app may still be holding it. Force-quit that app, then tap Rescan.": {
+   "en": "Not showing up? Force-quit the WHOOP app, then tap Rescan.",
+   "th": "ไม่ขึ้นใช่ไหม ปิดแอป WHOOP ให้สนิทแล้วแตะค้นหาใหม่"
+  },
   "Not sure": {
    "th": "ไม่แน่ใจ"
   },
@@ -13994,6 +14754,9 @@
   },
   "Not yet": {
    "th": "ยัง"
+  },
+  "Not yet checked": {
+   "th": "ยังไม่ได้ตรวจ"
   },
   "Note": {
    "th": "โน้ต"
@@ -14292,6 +15055,9 @@
   "Nuts and pulses": {
    "th": "ถั่วและเมล็ด"
   },
+  "OFFLINE": {
+   "th": "ออฟไลน์"
+  },
   "OK": {
    "th": "ตกลง"
   },
@@ -14334,6 +15100,9 @@
   },
   "Off the wrist": {
    "th": "ไม่ได้สวมสาย"
+  },
+  "Off wrist": {
+   "th": "ถอดอยู่"
   },
   "Off your usual weight": {
    "th": "ห่างจากน้ำหนักปกติ"
@@ -14404,6 +15173,10 @@
   },
   "Older": {
    "th": "เก่ากว่า"
+  },
+  "Older backups beyond this many are pruned, oldest first (≈ that many days). If data ever corrupts, restore the newest.": {
+   "en": "Keeps this many, oldest go first. If data ever breaks, restore the newest.",
+   "th": "เก็บเท่าจำนวนนี้ ลบไฟล์เก่าสุดก่อน ถ้าข้อมูลเสียให้กู้ไฟล์ล่าสุด"
   },
   "Older chats are deleted from this device. Pinned chats always stay.": {
    "en": "Older chats are deleted. Pinned ones stay.",
@@ -14488,6 +15261,9 @@
   },
   "On weekend mornings": {
    "th": "เช้าวันหยุด"
+  },
+  "On wrist": {
+   "th": "สวมอยู่"
   },
   "On your way": {
    "th": "กำลังไปได้"
@@ -14697,6 +15473,9 @@
   "Only nudge during your active hours.": {
    "th": "เตือนเฉพาะช่วงเวลาที่กำหนด"
   },
+  "Only on %@": {
+   "th": "บน%@เท่านั้น"
+  },
   "Only on days without a journal entry.": {
    "th": "เฉพาะวันที่ยังไม่ได้ตอบ Journal"
   },
@@ -14818,6 +15597,9 @@
   "Open journal": {
    "th": "เปิด Journal"
   },
+  "Open live view": {
+   "th": "เปิดหน้าสด"
+  },
   "Open plan": {
    "th": "เปิดแผน"
   },
@@ -14869,6 +15651,9 @@
   },
   "Opens the AI coach with this metric's data.": {
    "th": "เปิดโค้ชพร้อมข้อมูลของค่านี้"
+  },
+  "Opens the Devices screen, where you pair and switch bands.": {
+   "th": "เปิดหน้าอุปกรณ์เพื่อจับคู่หรือเปลี่ยนสาย"
   },
   "Opens the coach for this page": {
    "th": "เปิดโค้ชสำหรับหน้านี้"
@@ -14960,11 +15745,17 @@
   "Other": {
    "th": "อื่นๆ"
   },
+  "Other files": {
+   "th": "ไฟล์อื่น"
+  },
   "Other goals": {
    "th": "เป้าหมายอื่น"
   },
   "Other measures": {
    "th": "ค่าอื่น"
+  },
+  "Other metrics (R-R, frames, battery, history) need a full sync.": {
+   "th": "ค่าอื่นต้องซิงก์เต็มก่อน"
   },
   "Other routine": {
    "th": "โปรแกรมอื่น"
@@ -15038,6 +15829,9 @@
   "Own goal": {
    "th": "เป้าหมายเอง"
   },
+  "PAIRED": {
+   "th": "จับคู่แล้ว"
+  },
   "PDF": {
    "th": "PDF"
   },
@@ -15101,11 +15895,30 @@
   "Pain": {
    "th": "ปวด"
   },
+  "Pair and manage the bands NOOP reads from.": {
+   "th": "จับคู่และจัดการสายที่ใช้"
+  },
+  "Paired": {
+   "th": "จับคู่แล้ว"
+  },
   "Paired to fit your time": {
    "th": "จับคู่ให้พอดีเวลา"
   },
+  "Paired · idle": {
+   "th": "จับคู่แล้ว · ว่าง"
+  },
+  "Pairing help: %@": {
+   "th": "ช่วยเรื่องจับคู่: %@"
+  },
+  "Pairing needs attention": {
+   "th": "การจับคู่มีปัญหา"
+  },
   "Pairing…": {
    "th": "กำลังจับคู่…"
+  },
+  "Pairs directly with your strap over Bluetooth: no WHOOP app, no cloud.": {
+   "en": "Pairs directly with your strap: no WHOOP app, no cloud.",
+   "th": "จับคู่กับสายโดยตรง ไม่ใช้แอป WHOOP ไม่ใช้คลาวด์"
   },
   "Pale tops are estimated from a workout's average heart rate, where no heart-rate trace was kept. They are not counted in the level or the band.": {
    "en": "Pale tops are estimated from average heart rate and don't count.",
@@ -15355,6 +16168,9 @@
    "en": "Pick a model first: tap Refresh in Coach settings or type an id.",
    "th": "เลือกโมเดลก่อน แตะรีเฟรชในตั้งค่าโค้ชหรือพิมพ์ชื่อเอง"
   },
+  "Pick a new active strap": {
+   "th": "เลือกสายหลักใหม่"
+  },
   "Pick a wearable signal (resting HR, HRV, sleep, Charge, weight…) to line it up against this marker. NOOP averages the signal over the %@ before each reading.": {
    "en": "Pick a signal to compare. Pulsar averages it over the %@ before each reading.",
    "th": "เลือกค่าจากสายเพื่อเทียบ ใช้ค่าเฉลี่ย%@ก่อนแต่ละครั้ง"
@@ -15381,6 +16197,9 @@
   "Pick what's driving this — the coach uses it to shape its advice, not just decorate the screen.": {
    "en": "What drives this goal. The coach uses it.",
    "th": "เลือกสิ่งที่ผลักดันเป้านี้ โค้ชใช้ปรับคำแนะนำ"
+  },
+  "Pick your device": {
+   "th": "เลือกอุปกรณ์"
   },
   "Picked by the coach from your goals, your chat and the mornings nothing explains.": {
    "en": "Picked by the coach from your goals, chat and mornings.",
@@ -15621,6 +16440,18 @@
   "Power saving and continuous HRV": {
    "th": "ประหยัดพลังงานและ HRV ต่อเนื่อง"
   },
+  "Power users only.": {
+   "th": "สำหรับผู้ใช้ขั้นสูง"
+  },
+  "Powers Charge, Effort, Rest and Sleep": {
+   "th": "ใช้กับ Recovery, Strain และ Sleep"
+  },
+  "Powers Charge, Effort, Rest, Sleep + Health Monitor": {
+   "th": "ใช้กับ Recovery, Strain, Sleep และหน้าสุขภาพ"
+  },
+  "Powers the live console + Effort. No Charge, Rest or Sleep": {
+   "th": "ใช้กับหน้าสดและ Strain ไม่มี Recovery และ Sleep"
+  },
   "Pre-season": {
    "th": "ก่อนฤดูแข่ง"
   },
@@ -15749,6 +16580,9 @@
   },
   "Projected": {
    "th": "คาดการณ์"
+  },
+  "Proof that the console is current": {
+   "th": "หลักฐานว่าข้อมูลเป็นปัจจุบัน"
   },
   "Protected": {
    "th": "ป้องกันไว้"
@@ -15883,6 +16717,9 @@
   "Put plan aside": {
    "th": "พักแผนไว้"
   },
+  "Put the band into pairing mode, on your wrist and awake.": {
+   "th": "เข้าโหมดจับคู่ สวมไว้และเปิดอยู่"
+  },
   "Put this plan aside?": {
    "th": "พักแผนนี้ไว้ไหม"
   },
@@ -15941,11 +16778,20 @@
   "Quite a lot of sugar.": {
    "th": "น้ำตาลค่อนข้างเยอะ"
   },
+  "R-R intervals": {
+   "th": "ช่วงจังหวะ R-R"
+  },
+  "RECORDING WORKOUT": {
+   "th": "กำลังบันทึกเวิร์กเอาต์"
+  },
   "REM": {
    "th": "REM"
   },
   "REM Sleep": {
    "th": "หลับ REM"
+  },
+  "REMOVED": {
+   "th": "เอาออกแล้ว"
   },
   "REPS": {
    "th": "ครั้ง"
@@ -15965,6 +16811,9 @@
   "RIR counts the repetitions left in reserve; RPE rates the set from 1 to 10. Off hides per-set effort entry and keeps ratings you already logged.": {
    "en": "RIR: reps left. RPE: effort 1 to 10. Off hides the entry.",
    "th": "RIR คือจำนวนครั้งที่ยังทำได้อีก RPE คือความหนัก 1-10 ปิดแล้วไม่ต้องกรอก"
+  },
+  "RMSSD": {
+   "th": "RMSSD"
   },
   "RPE": {
    "th": "RPE"
@@ -15995,6 +16844,9 @@
   },
   "Race week": {
    "th": "สัปดาห์แข่ง"
+  },
+  "Radio connected, stream not yet trusted.": {
+   "th": "เชื่อมต่อแล้ว ข้อมูลยังไม่นิ่ง"
   },
   "Raise HRV": {
    "th": "เพิ่ม HRV"
@@ -16111,6 +16963,9 @@
   "Read aloud": {
    "th": "อ่านออกเสียง"
   },
+  "Read at %@": {
+   "th": "อ่านเมื่อ %@"
+  },
   "Read every new reply aloud": {
    "th": "อ่านคำตอบใหม่ทุกครั้ง"
   },
@@ -16118,8 +16973,14 @@
    "en": "From your last weeks; the suggestion is a little above your usual.",
    "th": "อ่านจากหลายสัปดาห์ล่าสุด ระดับที่แนะนำสูงกว่าปกติเล็กน้อย"
   },
+  "Read just now": {
+   "th": "อ่านเมื่อกี้"
+  },
   "Read more": {
    "th": "อ่านต่อ"
+  },
+  "Read on %1$@ at %2$@": {
+   "th": "อ่านเมื่อ %1$@ เวลา %2$@"
   },
   "Read replies aloud": {
    "th": "อ่านคำตอบออกเสียง"
@@ -16129,6 +16990,9 @@
   },
   "Read the full note about your health records": {
    "th": "อ่านรายละเอียดเรื่องบันทึกสุขภาพ"
+  },
+  "Read yesterday at %@": {
+   "th": "อ่านเมื่อวาน เวลา %@"
   },
   "Read your heart rate, HRV, blood oxygen, respiratory rate, sleep, steps and energy straight from Apple Health, and write NOOP's strap data back: sleep with full stages, continuous heart rate, workouts, nightly vitals, and your profile weight. Everything stays on %@.": {
    "en": "Reads from Apple Health and writes the strap's data back. All stays on %@.",
@@ -16220,6 +17084,9 @@
   "Ready": {
    "th": "พร้อม"
   },
+  "Ready for a marked effort.": {
+   "th": "พร้อมเริ่ม"
+  },
   "Ready for more load or a harder variation": {
    "th": "พร้อมเพิ่มภาระหรือท่าที่ยากขึ้น"
   },
@@ -16290,6 +17157,9 @@
   "Recent": {
    "th": "ล่าสุด"
   },
+  "Recent intervals: %@ ms": {
+   "th": "ช่วงจังหวะล่าสุด: %@ ms"
+  },
   "Recent moments": {
    "th": "ช่วงล่าสุด"
   },
@@ -16356,6 +17226,13 @@
   "Reconnect": {
    "th": "เชื่อมต่อใหม่"
   },
+  "Reconnect drops the current link, if any, and connects to the ring again. To pair or switch bands, open Devices.": {
+   "en": "Drops the link and connects again. Pair or switch in Devices.",
+   "th": "ตัดการเชื่อมต่อแล้วต่อใหม่ จับคู่หรือเปลี่ยนสายที่อุปกรณ์"
+  },
+  "Reconnect help: %@": {
+   "th": "ช่วยเรื่องเชื่อมต่อใหม่: %@"
+  },
   "Reconnect strap": {
    "th": "เชื่อมต่อสายใหม่"
   },
@@ -16373,6 +17250,9 @@
   },
   "Record added weight": {
    "th": "จดน้ำหนักที่เพิ่ม"
+  },
+  "Record or inspect the current stream": {
+   "th": "บันทึกหรือดูข้อมูลสด"
   },
   "Record route": {
    "th": "บันทึกเส้นทาง"
@@ -16401,8 +17281,16 @@
   "Records & sources": {
    "th": "สถิติและแหล่งข้อมูล"
   },
+  "Records HRV all day and night, at about twice the battery cost.": {
+   "en": "HRV all day and night, at about twice the battery cost.",
+   "th": "บันทึก HRV ทั้งวันทั้งคืน ใช้แบตราวสองเท่า"
+  },
   "Records appear once there are steps or workouts on record.": {
    "th": "สถิติจะขึ้นเมื่อมีก้าวหรือเวิร์กเอาต์"
+  },
+  "Records only in your quiet hours (22:00 to 07:00 by default), which roughly halves the battery cost. Daytime stress and naps get fewer readings. For a daytime reading, use \"Take an HRV reading\" on Live.": {
+   "en": "Only in quiet hours (22:00 to 07:00 by default); about half the battery cost.",
+   "th": "บันทึกเฉพาะช่วงเงียบ (ปกติ 22:00 ถึง 07:00) ใช้แบตน้อยลงราวครึ่ง"
   },
   "Records, progression, muscles and balance": {
    "th": "สถิติ การเพิ่มระดับ กล้ามเนื้อ และสมดุล"
@@ -16485,6 +17373,9 @@
   "Reference range from your own report, optional": {
    "th": "ช่วงอ้างอิงจากรายงานของคุณ ไม่บังคับ"
   },
+  "Refresh": {
+   "th": "รีเฟรช"
+  },
   "Refresh Fitness Age now": {
    "th": "รีเฟรช Fitness Age ตอนนี้"
   },
@@ -16496,6 +17387,9 @@
   },
   "Refresh permissions": {
    "th": "รีเฟรชสิทธิ์"
+  },
+  "Refresh strap battery and connection state.": {
+   "th": "รีเฟรชแบตและการเชื่อมต่อ"
   },
   "Refresh today": {
    "th": "รีเฟรชวันนี้"
@@ -16578,6 +17472,10 @@
   "Remove %@": {
    "th": "เอา %@ ออก"
   },
+  "Remove %@? NOOP will stop connecting to it. Its recorded data is kept and you can re-add it any time.": {
+   "en": "Remove %@? Its data stays and you can add it again.",
+   "th": "เอา %@ ออกไหม ข้อมูลยังอยู่และเพิ่มกลับได้"
+  },
   "Remove caffeine intake at %@": {
    "th": "ลบคาเฟอีนเวลา %@"
   },
@@ -16599,6 +17497,9 @@
   "Remove superset": {
    "th": "แยกซูเปอร์เซ็ต"
   },
+  "Remove this device?": {
+   "th": "เอาอุปกรณ์นี้ออกไหม"
+  },
   "Remove this one": {
    "th": "เอาอันนี้ออก"
   },
@@ -16616,6 +17517,9 @@
   },
   "Removed": {
    "th": "ลบแล้ว"
+  },
+  "Removed · data kept": {
+   "th": "เอาออกแล้ว · ข้อมูลยังอยู่"
   },
   "Removes the custom background and restores the day-cycle sky": {
    "th": "ลบพื้นหลังแล้วกลับไปใช้ท้องฟ้า"
@@ -16636,6 +17540,9 @@
   },
   "Rename conversation": {
    "th": "เปลี่ยนชื่อแชต"
+  },
+  "Rename device": {
+   "th": "เปลี่ยนชื่ออุปกรณ์"
   },
   "Rep range: %lld–%lld": {
    "th": "ช่วงจำนวนครั้ง: %lld–%lld"
@@ -16665,14 +17572,32 @@
   "Repetitions in your best set": {
    "th": "จำนวนครั้งในเซ็ตที่ดีสุด"
   },
+  "Replace all current data with the backup %@? This cannot be undone.": {
+   "en": "Replace all data with the backup %@? This cannot be undone.",
+   "th": "แทนที่ข้อมูลทั้งหมดด้วยไฟล์ %@ ไหม ย้อนกลับไม่ได้"
+  },
+  "Replace all current data with the backup from %@? This cannot be undone.": {
+   "en": "Replace all data with the backup from %@? This cannot be undone.",
+   "th": "แทนที่ข้อมูลทั้งหมดด้วยไฟล์สำรองของ %@ ไหม ย้อนกลับไม่ได้"
+  },
+  "Replace all data": {
+   "th": "แทนที่ข้อมูลทั้งหมด"
+  },
   "Replace from Photos": {
    "th": "เลือกรูปอื่น"
   },
   "Replace it": {
    "th": "แทนที่"
   },
+  "Replace this device's data with one of the backups in your folder. This overwrites current data, so back up first if you're unsure.": {
+   "en": "Replaces this device's data with a backup. Back up first if unsure.",
+   "th": "แทนที่ข้อมูลในเครื่องด้วยไฟล์สำรอง ถ้าไม่แน่ใจให้สำรองก่อน"
+  },
   "Replace your existing goal?": {
    "th": "แทนที่เป้าเดิมไหม"
+  },
+  "Replaces my previous WHOOP": {
+   "th": "ใช้แทน WHOOP เส้นเดิม"
   },
   "Replies count against your ChatGPT plan's limits. You can cap how much NOOP may use.": {
    "en": "Replies count against your ChatGPT plan. You can cap them.",
@@ -16711,6 +17636,9 @@
   "Requires a connected, worn strap and current heart-rate data. This is a training aid, not medical monitoring, and it may react late or miss a reading.": {
    "en": "Needs a worn, connected strap. It may be late or miss a reading.",
    "th": "ต้องสวมสายและมีชีพจรสด อาจช้าหรือพลาดได้ ไม่ใช่การเฝ้าระวังทางการแพทย์"
+  },
+  "Rescan": {
+   "th": "ค้นหาใหม่"
   },
   "Reset": {
    "th": "รีเซ็ต"
@@ -16772,6 +17700,9 @@
   "Rest days: %@": {
    "th": "วันพัก: %@"
   },
+  "Rest ends in 5 seconds": {
+   "th": "พักอีก 5 วินาที"
+  },
   "Rest is over.": {
    "th": "หมดเวลาพัก"
   },
@@ -16814,6 +17745,19 @@
   },
   "Rest: %lld sec": {
    "th": "พัก: %lld วิ"
+  },
+  "Restart": {
+   "th": "รีสตาร์ท"
+  },
+  "Restart %@? It disconnects for about 30 seconds while it reboots, then reconnects on its own. Your recorded data is kept.": {
+   "en": "Restart %@? It drops for about 30 seconds and reconnects. Your data stays.",
+   "th": "รีสตาร์ท %@ ไหม หลุดราว 30 วินาทีแล้วต่อเอง ข้อมูลยังอยู่"
+  },
+  "Restart strap…": {
+   "th": "รีสตาร์ทสาย…"
+  },
+  "Restart this strap?": {
+   "th": "รีสตาร์ทสายนี้ไหม"
   },
   "Restarts the roughly 4-night build-up for Charge and your HRV baseline from tonight. Use it if a bad first week, like wearing it while sick, set your baseline off. Your history stays.": {
    "en": "Restarts the 4-night baseline from tonight, for example after wearing it sick.",
@@ -16881,6 +17825,27 @@
   },
   "Restore": {
    "th": "กู้คืน"
+  },
+  "Restore backup %@": {
+   "th": "กู้คืนไฟล์สำรอง %@"
+  },
+  "Restore backup from %@": {
+   "th": "กู้คืนไฟล์สำรองของ %@"
+  },
+  "Restore from a backup…": {
+   "th": "กู้คืนจากไฟล์สำรอง…"
+  },
+  "Restore problem": {
+   "th": "กู้คืนมีปัญหา"
+  },
+  "Restore this backup": {
+   "th": "กู้คืนไฟล์นี้"
+  },
+  "Restore this backup?": {
+   "th": "กู้คืนไฟล์นี้ไหม"
+  },
+  "Restored": {
+   "th": "กู้คืนแล้ว"
   },
   "Result": {
    "th": "ผล"
@@ -16990,6 +17955,9 @@
   "Right repetitions": {
    "th": "จำนวนครั้งข้างขวา"
   },
+  "Right wrist": {
+   "th": "ข้อมือขวา"
+  },
   "Rights holder": {
    "th": "เจ้าของสิทธิ์"
   },
@@ -16998,6 +17966,9 @@
   },
   "Rising": {
    "th": "กำลังเพิ่ม"
+  },
+  "Rolling RMSSD %lld milliseconds": {
+   "th": "RMSSD ต่อเนื่อง %lld มิลลิวินาที"
   },
   "Room to grow": {
    "th": "ยังดีขึ้นได้"
@@ -17148,6 +18119,9 @@
   "SET": {
    "th": "เซ็ต"
   },
+  "SILENT GUARDIAN": {
+   "th": "SILENT GUARDIAN"
+  },
   "SOURCE": {
    "th": "แหล่ง"
   },
@@ -17159,6 +18133,9 @@
   },
   "STREAMING": {
    "th": "กำลังส่ง"
+  },
+  "SYNCING %lld": {
+   "th": "กำลังซิงก์ %lld"
   },
   "Sage": {
    "th": "เขียวเสจ"
@@ -17227,6 +18204,13 @@
   },
   "Save %lld reading%@": {
    "th": "บันทึก %1$lld ค่า%2$@"
+  },
+  "Save a copy instead": {
+   "th": "บันทึกสำเนาแทน"
+  },
+  "Save a full backup to a folder you choose - point it at Google Drive, iCloud or Dropbox for off-device sync.": {
+   "en": "Saves a full backup to your folder, such as iCloud or Google Drive.",
+   "th": "สำรองเต็มลงโฟลเดอร์ที่เลือก เช่น iCloud หรือ Google Drive"
   },
   "Save and follow this plan": {
    "th": "บันทึกและใช้แผนนี้"
@@ -17300,6 +18284,9 @@
   "Saved %lld reviewed readings to your health records.": {
    "th": "บันทึก %lld ค่าลงบันทึกสุขภาพแล้ว"
   },
+  "Saved a backup to your folder and read it back in full: it is whole.": {
+   "th": "สำรองลงโฟลเดอร์และอ่านกลับครบแล้ว"
+  },
   "Saved as a routine": {
    "th": "บันทึกเป็นโปรแกรมแล้ว"
   },
@@ -17328,6 +18315,10 @@
   "Saved, pending your confirmation: %@": {
    "th": "บันทึกแล้ว รอคุณยืนยัน: %@"
   },
+  "Saves strap battery. Beat-to-beat HRV is recorded only while Live is open.": {
+   "en": "Saves strap battery. Beat-to-beat HRV only while Live is open.",
+   "th": "ประหยัดแบตสาย บันทึก HRV ละเอียดเฉพาะตอนเปิดหน้าสด"
+  },
   "Saving": {
    "th": "กำลังบันทึก"
   },
@@ -17343,6 +18334,9 @@
   "Saving the new sleep times failed. Nothing was changed.": {
    "en": "Saving failed. Nothing was changed.",
    "th": "บันทึกเวลานอนไม่สำเร็จ ไม่มีอะไรเปลี่ยน"
+  },
+  "Saving to: %@": {
+   "th": "บันทึกไปที่: %@"
   },
   "Saving, correcting and forgetting facts, and searching past chats.": {
    "en": "Save, correct, forget facts and search chats.",
@@ -17363,6 +18357,16 @@
   },
   "Scan": {
    "th": "สแกน"
+  },
+  "Scan & connect": {
+   "th": "ค้นหาและเชื่อมต่อ"
+  },
+  "Scan connects to %@. To pair or switch bands, open Devices.": {
+   "en": "Scan connects to %@. Switch bands in Devices.",
+   "th": "ค้นหาจะเชื่อมต่อกับ %@ เปลี่ยนสายได้ในอุปกรณ์"
+  },
+  "Scan for %@": {
+   "th": "ค้นหา %@"
   },
   "Schedule": {
    "th": "ตารางเวลา"
@@ -17436,6 +18440,12 @@
   },
   "Search workouts": {
    "th": "ค้นหาเวิร์กเอาต์"
+  },
+  "Searching": {
+   "th": "กำลังค้นหา"
+  },
+  "Searching…": {
+   "th": "กำลังค้นหา…"
   },
   "Season": {
    "th": "ฤดูกาล"
@@ -17587,6 +18597,9 @@
   "Session rating": {
    "th": "ให้คะแนนความหนัก"
   },
+  "Session summary": {
+   "th": "สรุปครั้งนี้"
+  },
   "Session time": {
    "th": "เวลาฝึก"
   },
@@ -17683,6 +18696,9 @@
   "Set goal": {
    "th": "ตั้งเป้า"
   },
+  "Set logged": {
+   "th": "บันทึกเซ็ตแล้ว"
+  },
   "Set my goal": {
    "th": "ตั้งเป้าหมาย"
   },
@@ -17715,6 +18731,9 @@
   },
   "Set up your profile": {
    "th": "ตั้งค่าโปรไฟล์"
+  },
+  "Set which wrist you wear it on…": {
+   "th": "เลือกข้อมือที่ใส่…"
   },
   "Set your daily calories to match. Optional.": {
    "th": "ตั้งแคลอรีต่อวันให้ตรงกัน (ไม่บังคับ)"
@@ -17762,6 +18781,9 @@
   },
   "Seven to nine hours go with the lowest risk.": {
    "th": "นอน 7-9 ชั่วโมง ความเสี่ยงต่ำสุด"
+  },
+  "Several WHOOP entries": {
+   "th": "มี WHOOP หลายรายการ"
   },
   "Sex": {
    "th": "เพศ"
@@ -18029,6 +19051,9 @@
   "Sign-in was cancelled. You can go back to NOOP.": {
    "th": "ยกเลิกการเข้าสู่ระบบแล้ว กลับไปที่ Pulsar ได้"
   },
+  "Signal Trust": {
+   "th": "ความน่าเชื่อถือของสัญญาณ"
+  },
   "Signals up": {
    "th": "ค่าที่สูงขึ้น"
   },
@@ -18117,6 +19142,9 @@
   "Skin Temperature": {
    "th": "อุณหภูมิผิว"
   },
+  "Skin temp": {
+   "th": "อุณหภูมิผิว"
+  },
   "Skin temperature": {
    "th": "อุณหภูมิผิว"
   },
@@ -18125,6 +19153,9 @@
   },
   "Skin temperature is up": {
    "th": "อุณหภูมิผิวสูงขึ้น"
+  },
+  "Skin-temperature trend": {
+   "th": "แนวโน้มอุณหภูมิผิว"
   },
   "Skip": {
    "th": "ข้าม"
@@ -18264,6 +19295,9 @@
   },
   "Sleep stages (test)": {
    "th": "ช่วงการนอน (ทดสอบ)"
+  },
+  "Sleep staging": {
+   "th": "ช่วงการนอน"
   },
   "Sleep, steps and recovery need its history, and none has arrived since %@.": {
    "en": "No history from the strap since %@.",
@@ -18541,6 +19575,15 @@
   "Standard": {
    "th": "มาตรฐาน"
   },
+  "Standard HR is not a full bond": {
+   "th": "ชีพจรมาตรฐานยังไม่ใช่การจับคู่เต็ม"
+  },
+  "Standard HR mode (low bandwidth)": {
+   "th": "โหมดชีพจรมาตรฐาน"
+  },
+  "Standard HR mode, low bandwidth. %@": {
+   "th": "โหมดชีพจรมาตรฐาน %@"
+  },
   "Standard bands": {
    "th": "โซนมาตรฐาน"
   },
@@ -18560,6 +19603,9 @@
   "Start a Breathe session": {
    "th": "เริ่มฝึกหายใจ"
   },
+  "Start a live stream": {
+   "th": "เริ่มรับข้อมูลสด"
+  },
   "Start a running plan": {
    "th": "เริ่มแผนวิ่ง"
   },
@@ -18571,6 +19617,10 @@
   },
   "Start a workout": {
    "th": "เริ่มเวิร์กเอาต์"
+  },
+  "Start a workout when the stream matters. NOOP records the interval, HR, peak, average and effort from the same live feed.": {
+   "en": "Start a workout to record heart rate and effort.",
+   "th": "เริ่มเวิร์กเอาต์เพื่อบันทึกชีพจรและ Strain"
   },
   "Start and target are the same": {
    "th": "จุดเริ่มและเป้าเท่ากัน"
@@ -18737,6 +19787,9 @@
   "Step %lld of %lld": {
    "th": "ขั้นที่ %lld จาก %lld"
   },
+  "Step %lld of 4": {
+   "th": "ขั้นที่ %lld จาก 4"
+  },
   "Step correction": {
    "th": "ปรับก้าว"
   },
@@ -18766,6 +19819,9 @@
   },
   "Steps (estimated)": {
    "th": "ก้าว (ประมาณ)"
+  },
+  "Steps / motion": {
+   "th": "ก้าว / การเคลื่อนไหว"
   },
   "Steps a day": {
    "th": "ก้าวต่อวัน"
@@ -18870,6 +19926,9 @@
   "Stop recording added weight": {
    "th": "เลิกจดน้ำหนักที่เพิ่ม"
   },
+  "Stop sync": {
+   "th": "หยุดซิงก์"
+  },
   "Stop the experiment": {
    "th": "หยุดการทดลอง"
   },
@@ -18945,6 +20004,9 @@
   "Strap history": {
    "th": "ประวัติของสาย"
   },
+  "Strap history synced %@ ago": {
+   "th": "ซิงก์ประวัติสายเมื่อ %@ ก่อน"
+  },
   "Strap last seen low": {
    "th": "แบตสายต่ำตอนเห็นล่าสุด"
   },
@@ -18957,14 +20019,23 @@
   "Strap not worn?": {
    "th": "ไม่ได้ใส่สาย?"
   },
+  "Strap sync": {
+   "th": "ซิงก์สาย"
+  },
   "Strap wake-alarm": {
    "th": "ปลุกด้วยสาย"
   },
   "Streak": {
    "th": "ต่อเนื่อง"
   },
+  "Streaming": {
+   "th": "กำลังรับข้อมูล"
+  },
   "Streaming live": {
    "th": "กำลังส่งสด"
+  },
+  "Streaming now": {
+   "th": "กำลังรับข้อมูล"
   },
   "Strength": {
    "th": "เวต"
@@ -19389,8 +20460,14 @@
   "Synced %@": {
    "th": "ซิงก์ %@"
   },
+  "Synced %@ ago": {
+   "th": "ซิงก์เมื่อ %@ ก่อน"
+  },
   "Syncing": {
    "th": "กำลังซิงก์"
+  },
+  "Syncing strap history, %lld chunks": {
+   "th": "กำลังซิงก์ประวัติสาย %lld ชุด"
   },
   "Syncing strap history…": {
    "th": "กำลังซิงก์ประวัติจากสาย…"
@@ -19400,6 +20477,9 @@
   },
   "Syncing…": {
    "th": "กำลังซิงก์…"
+  },
+  "Syncing… %lld chunks": {
+   "th": "กำลังซิงก์… %lld ชุด"
   },
   "Syncs your strap's stored history right away, instead of waiting for the next automatic sync.": {
    "th": "ซิงก์ประวัติจากสายทันที"
@@ -19427,6 +20507,9 @@
   },
   "Take %@": {
    "th": "ใช้ %@"
+  },
+  "Take a 60-second seated HRV reading from the live R-R stream.": {
+   "th": "วัด HRV ท่านั่ง 60 วินาที"
   },
   "Take a break week": {
    "th": "พักหนึ่งสัปดาห์"
@@ -19480,6 +20563,9 @@
   "Talk me through the draft you prepared": {
    "th": "อธิบายแบบร่างที่เตรียมไว้ให้หน่อย"
   },
+  "Tap Back up now first, then save a copy.": {
+   "th": "แตะสำรองตอนนี้ก่อน แล้วค่อยบันทึกสำเนา"
+  },
   "Tap a bar to change it": {
    "th": "แตะแท่งเพื่อเปลี่ยน"
   },
@@ -19512,6 +20598,9 @@
   },
   "Tap it to keep it, even when you change the plan.": {
    "th": "แตะเพื่อเก็บไว้ แม้เปลี่ยนแผน"
+  },
+  "Tap the one that's yours.": {
+   "th": "แตะอันที่เป็นของคุณ"
   },
   "Tap the star to choose what is shown first. Up to four fit.": {
    "en": "Tap the star to choose what shows first. Four fit.",
@@ -19635,8 +20724,14 @@
   "That file is too large for a markers CSV import.": {
    "th": "ไฟล์ CSV ใหญ่เกินไป"
   },
+  "That file is too large to import.": {
+   "th": "ไฟล์ใหญ่เกินกว่าจะนำเข้า"
+  },
   "That file isn't a NOOP backup. It doesn't look like a SQLite database.": {
    "th": "ไฟล์นี้ไม่ใช่ไฟล์สำรองของ Pulsar"
+  },
+  "That folder is inside NOOP too": {
+   "th": "โฟลเดอร์นั้นอยู่ใน Pulsar เหมือนกัน"
   },
   "That has held up on the days since.": {
    "th": "หลายวันต่อมาก็ยังเป็นแบบนั้น"
@@ -19854,6 +20949,10 @@
    "en": "How fresh you are likely to be if you follow the plan. A model, not a promise.",
    "th": "กราฟคือความสดที่คาดถ้าฝึกตามแผน จะเปลี่ยนตามจริง"
   },
+  "The daily backup and Back up now write the same full file: strap history, sleeps, workouts, journal and settings.": {
+   "en": "Daily backup and Back up now write the same full file.",
+   "th": "สำรองรายวันและสำรองตอนนี้ได้ไฟล์เต็มเหมือนกัน"
+  },
   "The date is close; the plan builds what fits in the time left.": {
    "th": "ใกล้วันแล้ว แผนจัดเท่าที่เวลาพอ"
   },
@@ -20022,6 +21121,10 @@
   },
   "The last backups failed": {
    "th": "สำรองข้อมูลล่าสุดไม่สำเร็จ"
+  },
+  "The last backups failed. Check that the backup folder is still there, then tap Back up now.": {
+   "en": "The last backups failed. Check the folder, then tap Back up now.",
+   "th": "สำรองล่าสุดไม่สำเร็จ ตรวจโฟลเดอร์แล้วแตะสำรองตอนนี้"
   },
   "The last set left more in the tank than planned.": {
    "th": "เซ็ตสุดท้ายเหลือแรงมากกว่าที่วางแผน"
@@ -20434,6 +21537,9 @@
    "en": "Then weights hold and very heavy sets are left out.",
    "th": "แผนจะคงน้ำหนักและไม่มีเซ็ตหนักมาก"
   },
+  "There are no NOOP backups in your folder yet. Use Back up now first.": {
+   "th": "โฟลเดอร์ยังไม่มีไฟล์สำรอง แตะสำรองตอนนี้ก่อน"
+  },
   "There are no runs of yours here yet. Say where you stand and the plan starts there; recorded runs take over as soon as there are some.": {
    "en": "No runs yet. Say where you stand and the plan starts there.",
    "th": "ยังไม่มีการวิ่งของคุณ บอกระดับตอนนี้เพื่อเริ่ม"
@@ -20491,6 +21597,10 @@
   "These are your own numbers shown back to you. NOOP doesn't decide whether any value is normal, high or low.": {
    "en": "Your own numbers. Pulsar doesn't call them normal, high or low.",
    "th": "ตัวเลขของคุณเอง ไม่ตัดสินว่าปกติ สูง หรือต่ำ"
+  },
+  "These backups are unencrypted too. If this folder syncs to Drive, Dropbox or iCloud, the readable file goes there as well — only point it at a service you trust.": {
+   "en": "Backups are not encrypted. Use a cloud you trust.",
+   "th": "ไฟล์สำรองไม่ได้เข้ารหัส ใช้คลาวด์ที่ไว้ใจได้"
   },
   "These belong to the plan and leave with it.": {
    "th": "เป็นของแผนนี้และจะหายไปด้วยกัน"
@@ -20559,12 +21669,23 @@
    "en": "This backup is damaged. Your data is untouched. Try an earlier file.",
    "th": "ไฟล์สำรองเสีย ข้อมูลตอนนี้ไม่เปลี่ยน ลองไฟล์ก่อนหน้า"
   },
+  "This backup is damaged": {
+   "th": "ไฟล์สำรองนี้เสีย"
+  },
+  "This backup restored into a throwaway copy without a fault. Your data was not touched.": {
+   "en": "Restored into a throwaway copy without a fault.",
+   "th": "กู้ลงสำเนาชั่วคราวได้ไม่มีปัญหา ข้อมูลไม่ถูกแตะ"
+  },
   "This block so far": {
    "th": "บล็อกนี้จนถึงตอนนี้"
   },
   "This can take several minutes. NOOP keeps all raw data and manual corrections and recalculates only derived scores.": {
    "en": "Can take several minutes. Raw data and your edits stay.",
    "th": "อาจใช้เวลาหลายนาที ข้อมูลดิบและที่แก้ไว้ไม่เปลี่ยน"
+  },
+  "This can't be undone in the app. NOOP saves a full backup to Files › NOOP › Backups first, and merges nothing if that fails.": {
+   "en": "This can't be undone. Pulsar makes a full backup first.",
+   "th": "ย้อนกลับไม่ได้ Pulsar จะสำรองเต็มก่อนรวม"
   },
   "This catalog does not allow local storage.": {
    "th": "คลังนี้ไม่อนุญาตให้เก็บในเครื่อง"
@@ -20573,11 +21694,18 @@
    "en": "Not saved, not remembered. It ends when you leave.",
    "th": "แชตนี้ไม่บันทึกและไม่จำ จบเมื่อออก"
   },
+  "This copy does not update by itself. NOOP keeps backing up to its own folder, so save a new copy now and then.": {
+   "en": "This copy does not update itself. Save a new one now and then.",
+   "th": "สำเนานี้ไม่อัปเดตเอง บันทึกใหม่เป็นครั้งคราว"
+  },
   "This date has passed, but nothing has been assumed.": {
    "th": "เลยวันนี้แล้ว แต่ยังไม่ได้สรุปอะไร"
   },
   "This day": {
    "th": "วันนี้"
+  },
+  "This device has no barometer, so NOOP shows no elevation rather than guessing it from GPS.": {
+   "th": "เครื่องนี้ไม่มีบารอมิเตอร์ จึงไม่แสดงความสูง"
   },
   "This exercise": {
    "th": "ท่านี้"
@@ -20733,6 +21861,10 @@
   "This pace is faster than usually recommended. Add your reason before applying the goal.": {
    "th": "เร็วกว่าที่แนะนำ ใส่เหตุผลก่อนใช้"
   },
+  "This permanently deletes all data recorded from %@. This can't be undone.": {
+   "en": "Deletes all data from %@ for good. This can't be undone.",
+   "th": "ลบข้อมูลทั้งหมดจาก %@ ถาวร ย้อนกลับไม่ได้"
+  },
   "This permanently removes the on-device period-start history. Sensor history is not changed.": {
    "en": "Removes the period history for good. Sensor data stays.",
    "th": "ลบประวัติวันเริ่มประจำเดือนถาวร ข้อมูลเซ็นเซอร์ไม่เปลี่ยน"
@@ -20817,6 +21949,9 @@
   "This strap does not count steps.": {
    "th": "สายนี้นับก้าวไม่ได้"
   },
+  "This strap gets its own entry, for example a second person's strap.": {
+   "th": "สายนี้แยกเป็นรายการใหม่ เช่น ของอีกคน"
+  },
   "This system is made for more experience. The plan starts where you are and grows from there.": {
    "en": "Made for more experience. The plan starts where you are.",
    "th": "ระบบนี้สำหรับคนมีประสบการณ์มากกว่า แผนจะเริ่มจากระดับคุณ"
@@ -20875,6 +22010,9 @@
   },
   "This workout is no longer stored.": {
    "th": "เวิร์กเอาต์นี้ไม่มีแล้ว"
+  },
+  "Thoroughly checked": {
+   "th": "ตรวจละเอียดแล้ว"
   },
   "Those measurements do not produce a plausible estimate. Check that neck and waist were not swapped.": {
    "en": "Not a plausible estimate. Were neck and waist swapped?",
@@ -21053,8 +22191,15 @@
   "Time-of-day sky": {
    "th": "ท้องฟ้าตามเวลา"
   },
+  "Timed set over": {
+   "th": "เซ็ตจับเวลาจบแล้ว"
+  },
   "Timeline": {
    "th": "ไทม์ไลน์"
+  },
+  "Tip: choose a folder in iCloud Drive and your backups sync to all your Apple devices automatically, no account setup needed.": {
+   "en": "Choose a folder in iCloud Drive and backups sync by themselves.",
+   "th": "เลือกโฟลเดอร์ใน iCloud Drive แล้วไฟล์สำรองจะซิงก์เอง"
   },
   "Tips": {
    "th": "เคล็ดลับ"
@@ -21272,6 +22417,9 @@
   "Too short": {
    "th": "สั้นไป"
   },
+  "Too short to judge — the band needs a few minutes to mean anything.": {
+   "th": "สั้นไป ต้องหลายนาทีถึงจะบอกได้"
+  },
   "Too small to tell apart from chance.": {
    "th": "ต่างน้อยจนอาจเป็นความบังเอิญ"
   },
@@ -21325,6 +22473,9 @@
   },
   "Towards a race": {
    "th": "เตรียมแข่ง"
+  },
+  "Track a workout manually. Records heart rate and effort until you end it.": {
+   "th": "บันทึกเวิร์กเอาต์เองจนกว่าจะจบ"
   },
   "Track left and right separately": {
    "th": "นับซ้ายขวาแยกกัน"
@@ -21627,6 +22778,9 @@
   "Turn it off any time": {
    "th": "ปิดได้ทุกเมื่อ"
   },
+  "Turn it off in Settings › Training.": {
+   "th": "ปิดได้ในตั้งค่า › การฝึก"
+  },
   "Turn off cycle awareness": {
    "th": "ปิดการติดตามรอบเดือน"
   },
@@ -21779,6 +22933,9 @@
   "Type": {
    "th": "ชนิด"
   },
+  "Type %@ to confirm.": {
+   "th": "พิมพ์ %@ เพื่อยืนยัน"
+  },
   "Type a question for the coach.": {
    "th": "พิมพ์คำถามถึงโค้ช"
   },
@@ -21876,6 +23033,9 @@
   "Unknown": {
    "th": "ไม่ทราบ"
   },
+  "Unnamed strap": {
+   "th": "สายไม่มีชื่อ"
+  },
   "Unpin": {
    "th": "เลิกปัก"
   },
@@ -21914,6 +23074,10 @@
   },
   "Unusual shortness of breath": {
    "th": "หายใจไม่ทันผิดปกติ"
+  },
+  "Unvalidated instrumentation, not a medical measurement and not a diagnosis.": {
+   "en": "Not validated, not a medical measurement.",
+   "th": "ยังไม่ผ่านการตรวจสอบ ไม่ใช่การวัดทางการแพทย์"
   },
   "Unwell": {
    "th": "ไม่สบาย"
@@ -22020,12 +23184,18 @@
    "en": "Using Pulsar with just an Apple Watch.",
    "th": "ใช้ Pulsar กับ Apple Watch อย่างเดียว"
   },
+  "Use NOOP's own folder (browse in Files)": {
+   "th": "ใช้โฟลเดอร์ของ Pulsar (ดูในแอปไฟล์)"
+  },
   "Use an eligible ChatGPT Plus or Pro plan instead of an API key. You sign in on OpenAI's own page, so NOOP never sees your password.": {
    "en": "Use a ChatGPT Plus or Pro plan instead of an API key. You sign in on OpenAI's page.",
    "th": "ใช้แผน ChatGPT Plus หรือ Pro แทน API key เข้าสู่ระบบบนหน้าของ OpenAI"
   },
   "Use custom model": {
    "th": "ใช้โมเดลที่กำหนดเอง"
+  },
+  "Use file import": {
+   "th": "นำเข้าจากไฟล์แทน"
   },
   "Use for the last 21 days": {
    "th": "ใช้กับ 21 วันล่าสุด"
@@ -22092,11 +23262,18 @@
   "Uses a conventional local calendar day from 00:00 to 00:00.": {
    "th": "ใช้วันตามปฏิทิน 00:00 ถึง 00:00"
   },
+  "Uses the most strap battery of any switch here. Night HRV, recovery and sleep get beat-to-beat detail.": {
+   "en": "Uses the most strap battery; night HRV and sleep get beat-to-beat detail.",
+   "th": "ใช้แบตสายมากที่สุด แต่ HRV และการนอนละเอียดทีละจังหวะ"
+  },
   "Uses the zones entered in your profile. Changes there apply immediately.": {
    "th": "ใช้โซนจากโปรไฟล์"
   },
   "Using NOOP on iPhone": {
    "th": "ใช้ Pulsar บน iPhone"
+  },
+  "Using NOOP's folder": {
+   "th": "ใช้โฟลเดอร์ของ Pulsar อยู่"
   },
   "Usual": {
    "th": "ปกติ"
@@ -22332,6 +23509,10 @@
   "WHOOP 4.0 · motion → steps": {
    "th": "WHOOP 4.0 · การเคลื่อนไหว → ก้าว"
   },
+  "WHOOP 5.0 / MG bonds to one device at a time. Unpair it from the official WHOOP app first.": {
+   "en": "WHOOP 5.0 / MG pairs with one device. Unpair it in the WHOOP app first.",
+   "th": "WHOOP 5.0 / MG จับคู่ได้ทีละเครื่อง ยกเลิกจากแอป WHOOP ก่อน"
+  },
   "WHOOP 5.0 / MG · motion → steps": {
    "th": "WHOOP 5.0 / MG · การเคลื่อนไหว → ก้าว"
   },
@@ -22339,11 +23520,26 @@
    "en": "A rhythm age from a week of movement. Needs three full days. Beta.",
    "th": "อายุจังหวะร่างกายจากการขยับทั้งสัปดาห์ ต้องสวม 3 วันเต็ม (เบต้า)"
   },
+  "WHOOP 5.0/MG pairs with one app at a time. If a scan finds nothing, unpair it in the official WHOOP app and fully close that app, then Scan again.": {
+   "en": "WHOOP 5.0/MG pairs with one app. Nothing found? Unpair it in the WHOOP app and close that app.",
+   "th": "WHOOP 5.0/MG ใช้ได้ทีละแอป ถ้าไม่เจอให้ยกเลิกจับคู่ในแอป WHOOP แล้วปิดแอป"
+  },
+  "WHOOP Strap (Live BLE)": {
+   "th": "สาย WHOOP (บลูทูธสด)"
+  },
   "WHOOP export, files and other wearables": {
    "th": "ข้อมูล WHOOP ไฟล์ และอุปกรณ์อื่น"
   },
   "WHOOP import": {
    "th": "นำเข้าจาก WHOOP"
+  },
+  "WHOOP is NOOP's primary, fully-supported band. Other heart-rate straps are an early, in-development addition: they stream live heart rate and HRV, but not WHOOP's deeper sleep and recovery data.": {
+   "en": "WHOOP is fully supported. Other straps give live heart rate and HRV only.",
+   "th": "WHOOP รองรับเต็มที่ สายวัดชีพจรอื่นให้แค่ชีพจรและ HRV"
+  },
+  "WHOOP is NOOP's primary, fully-supported band. Other heart-rate straps stream live heart rate and HRV, but not WHOOP's deeper sleep and recovery data.": {
+   "en": "WHOOP is fully supported. Other straps give live heart rate and HRV only.",
+   "th": "WHOOP รองรับเต็มที่ สายวัดชีพจรอื่นให้แค่ชีพจรและ HRV"
   },
   "WHOOP's imported per-zone split for this session.": {
    "th": "สัดส่วนโซนที่นำเข้าจาก WHOOP"
@@ -22375,14 +23571,29 @@
   "Waist, %lld inches": {
    "th": "รอบเอว %lld นิ้ว"
   },
+  "Waiting for R-R intervals.": {
+   "th": "รอช่วงจังหวะ R-R"
+  },
+  "Waiting for a live heartbeat…": {
+   "th": "รอชีพจรสด…"
+  },
   "Waiting for a pulse": {
    "th": "กำลังรอชีพจร"
+  },
+  "Waiting for heart rate": {
+   "th": "รอชีพจร"
   },
   "Waiting for last night's sleep": {
    "th": "กำลังรอการนอนเมื่อคืน"
   },
   "Waiting for location updates to resume.": {
    "th": "กำลังรอตำแหน่ง"
+  },
+  "Waiting for the strap": {
+   "th": "รอสาย"
+  },
+  "Waiting for the strap's reply…": {
+   "th": "รอสายตอบ…"
   },
   "Waiting for your confirmation": {
    "th": "รอคุณยืนยัน"
@@ -22408,6 +23619,9 @@
   },
   "Wake window and wind-down": {
    "th": "ช่วงเวลาปลุกและผ่อนคลายก่อนนอน"
+  },
+  "Wake your strap. Put it on, or dampen the contacts.": {
+   "th": "ปลุกสาย: สวมไว้หรือทำให้ขั้วชื้น"
   },
   "Wake-ups": {
    "th": "ตื่นกลางคืน"
@@ -22474,6 +23688,9 @@
   },
   "Warm-up sets": {
    "th": "เซ็ตวอร์ม"
+  },
+  "Warming up. Cues stay quiet for the first minute.": {
+   "th": "กำลังวอร์ม นาทีแรกจะไม่สั่น"
   },
   "Warn me about caffeine close to bedtime": {
    "th": "เตือนเมื่อดื่มคาเฟอีนใกล้เวลานอน"
