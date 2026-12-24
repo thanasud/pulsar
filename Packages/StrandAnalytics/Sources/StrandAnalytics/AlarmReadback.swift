@@ -163,7 +163,9 @@ public enum AlarmReadback {
         switch (freshReportedAt, freshNoneAt) {
         case (nil, nil):
             return .noAnswer
-        case (_, let n?) where freshReportedAt == nil || n >= freshReportedAt!:
+        case (nil, _?):
+            return .nothing
+        case (let r?, let n?) where n >= r:
             return .nothing
         case (_?, _):
             guard let reported = reportedEpoch, reported > 0 else { return .noAnswer }
