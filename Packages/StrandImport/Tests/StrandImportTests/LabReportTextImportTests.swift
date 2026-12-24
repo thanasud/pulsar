@@ -33,4 +33,15 @@ final class LabReportTextImportTests: XCTestCase {
         XCTAssertTrue(result.textTooLarge)
         XCTAssertTrue(result.candidates.isEmpty)
     }
+
+    func testBodyScanKeysAreIgnoredByGeneralTextImport() {
+        let result = LabReportTextImport.parse(text: """
+        Visceral fat: 6
+        Fat mass: 20 kg
+        Visceral fat mass: 3.0 kg
+        Subcutaneous fat mass: 17.0 kg
+        Left arm lean mass: 3.1 kg
+        """)
+        XCTAssertTrue(result.candidates.isEmpty)
+    }
 }

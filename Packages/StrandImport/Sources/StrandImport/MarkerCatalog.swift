@@ -132,6 +132,36 @@ public enum MarkerCatalog {
         .init(key: "biceps_r", displayName: "Biceps (right)", category: .bodyMeasurement, canonicalUnit: "cm", decimals: 1),
         .init(key: "forearm_l", displayName: "Forearm (left)", category: .bodyMeasurement, canonicalUnit: "cm", decimals: 1),
         .init(key: "forearm_r", displayName: "Forearm (right)", category: .bodyMeasurement, canonicalUnit: "cm", decimals: 1),
+        // Body scan composition & segments (excluded from generic text extraction via bodyScanKeys).
+        .init(key: "lean_mass", displayName: "Lean body mass", category: .bodyMeasurement, canonicalUnit: "kg", decimals: 1),
+        .init(key: "skeletal_muscle", displayName: "Skeletal muscle", category: .bodyMeasurement, canonicalUnit: "kg", decimals: 1),
+        .init(key: "fat_mass", displayName: "Fat mass", category: .bodyMeasurement, canonicalUnit: "kg", decimals: 1),
+        .init(key: "subcutaneous_fat_mass", displayName: "Subcutaneous fat mass", category: .bodyMeasurement, canonicalUnit: "kg", decimals: 1),
+        .init(key: "visceral_fat_mass", displayName: "Visceral fat mass", category: .bodyMeasurement, canonicalUnit: "kg", decimals: 1),
+        .init(key: "visceral_fat_area", displayName: "Visceral fat area", category: .bodyMeasurement, canonicalUnit: "cm²", decimals: 0),
+        .init(key: "visceral_fat_level", displayName: "Visceral fat level", category: .bodyMeasurement, canonicalUnit: "", decimals: 0),
+        .init(key: "body_water", displayName: "Body water", category: .bodyMeasurement, canonicalUnit: "L", decimals: 1),
+        .init(key: "scan_bmr", displayName: "Basal rate (body scan)", category: .bodyMeasurement, canonicalUnit: "kcal", decimals: 0),
+        .init(key: "lean_arm_l", displayName: "Lean mass, left arm", category: .bodyMeasurement, canonicalUnit: "kg", decimals: 1),
+        .init(key: "lean_arm_r", displayName: "Lean mass, right arm", category: .bodyMeasurement, canonicalUnit: "kg", decimals: 1),
+        .init(key: "lean_torso", displayName: "Lean mass, torso", category: .bodyMeasurement, canonicalUnit: "kg", decimals: 1),
+        .init(key: "lean_leg_l", displayName: "Lean mass, left leg", category: .bodyMeasurement, canonicalUnit: "kg", decimals: 1),
+        .init(key: "lean_leg_r", displayName: "Lean mass, right leg", category: .bodyMeasurement, canonicalUnit: "kg", decimals: 1),
+        .init(key: "fat_arm_l", displayName: "Fat mass, left arm", category: .bodyMeasurement, canonicalUnit: "kg", decimals: 1),
+        .init(key: "fat_arm_r", displayName: "Fat mass, right arm", category: .bodyMeasurement, canonicalUnit: "kg", decimals: 1),
+        .init(key: "fat_torso", displayName: "Fat mass, torso", category: .bodyMeasurement, canonicalUnit: "kg", decimals: 1),
+        .init(key: "fat_leg_l", displayName: "Fat mass, left leg", category: .bodyMeasurement, canonicalUnit: "kg", decimals: 1),
+        .init(key: "fat_leg_r", displayName: "Fat mass, right leg", category: .bodyMeasurement, canonicalUnit: "kg", decimals: 1),
+    ]
+
+    /// Keys added for body scans. Kept out of `LabReportTextImport` so lines like "Visceral fat: 6"
+    /// or "Fat mass: 20 kg" in ordinary reports do not change what the general text reader finds.
+    public static let bodyScanKeys: Set<String> = [
+        "lean_mass", "skeletal_muscle", "fat_mass", "subcutaneous_fat_mass",
+        "visceral_fat_mass", "visceral_fat_area", "visceral_fat_level",
+        "body_water", "scan_bmr",
+        "lean_arm_l", "lean_arm_r", "lean_torso", "lean_leg_l", "lean_leg_r",
+        "fat_arm_l", "fat_arm_r", "fat_torso", "fat_leg_l", "fat_leg_r",
     ]
 
     /// The circumference sites, in head-to-toe order — the order the capture sheet and the Body page
