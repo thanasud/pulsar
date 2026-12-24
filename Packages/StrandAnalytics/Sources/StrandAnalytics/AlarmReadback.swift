@@ -169,7 +169,7 @@ public enum AlarmReadback {
             return .nothing
         case (_?, _):
             guard let reported = reportedEpoch, reported > 0 else { return .noAnswer }
-            return abs(reported - sent) <= toleranceS ? .kept(epoch: reported) : .other(epoch: reported)
+            return abs(reported - expected) <= toleranceS ? .kept(epoch: reported) : .other(epoch: reported)
         }
     }
 }

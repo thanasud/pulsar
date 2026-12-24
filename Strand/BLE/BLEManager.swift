@@ -1159,6 +1159,7 @@ public final class BLEManager: NSObject, ObservableObject {
     /// strap disarmed — without making every connect emit a DISABLE_ALARM for the majority who never
     /// armed one. Cleared once a disarm actually reaches the strap.
     private(set) var disarmPending = false
+    private var hapticClockGeneration = 0
     private var cmdNotifyCharacteristic: CBCharacteristic?
     private var eventNotifyCharacteristic: CBCharacteristic?
     private var dataNotifyCharacteristic: CBCharacteristic?
@@ -6297,6 +6298,12 @@ public final class BLEManager: NSObject, ObservableObject {
                 log("Alarm: 5/MG firmware alarm needs Protocol probes (Test Centre) — not armed")
                 return
             }
+            // Out of reach nothing is sent, so nothing is recorded either: the page keeps the strap's last
+            // answer for an unchanged time, and the connect hook arms again (`connectSettled`).
+            guard commandChannelReady else {
+                log("Alarm: queued 5/MG rev4 for \(localFmt.string(from: date)) — strap not connected; will send on next connect")
+                return
+            }
             // 5/MG SET_ALARM_TIME is REVISION_4: [04][id][u32 sec][u16 subsec][12-byte 47/152
             // pattern, overallLoop 7, 30 s]. No SET_CLOCK preamble (see doc comment above).
             let wakeMs = Int64((date.timeIntervalSince1970 * 1000).rounded())
@@ -6309,9 +6316,7 @@ public final class BLEManager: NSObject, ObservableObject {
             // (FrameRouter: matched, "NO alarm currently stored", or an unparseable answer), and a report
             // where the two sat one under the other — "armed for Wed 07:28" above "strap reports NO alarm
             // currently stored" — is what #2893 arrived as.
-            log(commandChannelReady   // #613: reflect whether send() actually reached the strap, not just a non-nil uuid
-                ? "Alarm: sent 5/MG rev4 for \(localFmt.string(from: date)) — your local wake time; the strap's own readback follows"
-                : "Alarm: queued 5/MG rev4 for \(localFmt.string(from: date)) — strap not connected; will send on next connect")
+            log("Alarm: sent 5/MG rev4 for \(localFmt.string(from: date)) — your local wake time; the strap's own readback follows")
             // Ask the 5/MG what it stored right after SET, matching the 4.0 branch below.
             // Never send RUN_ALARM to a 5/MG: it clears the stored alarm.
             send(.getAlarmTime, payload: AlarmPayload.getRev4())
@@ -6376,6 +6381,11 @@ public final class BLEManager: NSObject, ObservableObject {
         UserDefaults.standard.set(0, forKey: "alarm.rejectStreak")
         // Nothing armed means no readback answers an arm: a check after this must not count as a refusal.
         UserDefaults.standard.set(false, forKey: FrameRouter.alarmReadbackOwedKey)
+        if selectedModel.deviceFamily == .whoop5 {
+            // The page must not show an answer from before the disarm when the alarm is switched on again.
+            UserDefaults.standard.removeObject(forKey: "alarm.lastReportedAt")
+            UserDefaults.standard.removeObject(forKey: "alarm.lastReportedNoneAt")
+        }
         // #730: report the OUTCOME, not the intent — using the SAME `commandChannelReady` gate the arm
         // path already uses (it reports "queued" rather than a false "armed"). The disarm never adopted
         // it: `send` drops the write when the link isn't up and logs "ignored — not connected", then this
@@ -6470,6 +6480,9 @@ public final class BLEManager: NSObject, ObservableObject {
         log("Haptic Clock: buzzing \(pulses.count) pulses for the current time (\(is24h ? "24h" : "12h")).")
         // Walk the encoder's pulse list, converting each (durationMs,gapMs) into a scheduled buzz.
         // A long pulse is felt as a heavier buzz (2 stacked loops); a short pulse as a light one (1).
+        // A walk takes up to 29 s on a 5/MG: a second one must replace the first, not mix with it.
+        hapticClockGeneration += 1
+        let generation = hapticClockGeneration
         let family = deviceFamily
         var offsetMs = 0
         for pulse in pulses {
@@ -6477,7 +6490,8 @@ public final class BLEManager: NSObject, ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(offsetMs)) { [weak self] in
                 // patternId/loops payload — send() remaps this to the 5/MG maverick notify buzz; on a
                 // WHOOP 4.0 it's the native runHapticsPattern. Same call the inactivity nudge uses.
-                self?.send(.runHapticsPattern, payload: [2, UInt8(clamping: loops), 0, 0, 0])
+                guard let self, self.hapticClockGeneration == generation else { return }
+                self.send(.runHapticsPattern, payload: [2, UInt8(clamping: loops), 0, 0, 0])
             }
             offsetMs += pulse.spacingMs(on: family)
         }

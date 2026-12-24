@@ -337,4 +337,37 @@ final class AlarmReadbackDecodeTests: XCTestCase {
         let other = FrameRouter.whoop5SetAlarmMessage(result: 0, payload: [4, 7])
         XCTAssertTrue(other.contains("detail=7"))
     }
+
+    /// The answers must reach the alarm page through `handle()`: a decoder nobody calls proves nothing.
+    @MainActor
+    func testHandle_whoop5Answers_reachTheAlarmPage() {
+        let d = UserDefaults.standard
+        let keys = ["alarm.lastReportedEpoch", "alarm.lastReportedRaw", "alarm.lastReportedAt", "alarm.lastReportedNoneAt",
+                    "alarm.lastReportedDeviceId", "alarm.rejectStreak", FrameRouter.alarmReadbackOwedKey]
+        let before = keys.map { d.object(forKey: $0) }
+        defer { for (key, value) in zip(keys, before) { d.set(value, forKey: key) } }
+        keys.forEach { d.removeObject(forKey: $0) }
+        d.set(true, forKey: FrameRouter.alarmReadbackOwedKey)
+        let live = LiveState()
+        let router = FrameRouter(state: live)
+        router.family = .whoop5
+        router.deviceId = "whoop-5"
+
+        router.handle(frame: whoop5AlarmResponseFrame(result: 0, body: whoop5AlarmBody(epoch: 1_781_912_880)))
+        XCTAssertNil(d.object(forKey: "alarm.lastReportedAt"), "a failed answer says nothing about the alarm")
+        XCTAssertTrue(d.bool(forKey: FrameRouter.alarmReadbackOwedKey), "the real answer is still owed")
+
+        router.handle(frame: whoop5AlarmResponseFrame(body: whoop5AlarmBody(epoch: 1_781_912_880)))
+        XCTAssertEqual(d.integer(forKey: "alarm.lastReportedEpoch"), 1_781_912_880)
+        XCTAssertEqual(d.string(forKey: "alarm.lastReportedDeviceId"), "whoop-5")
+        XCTAssertNotNil(d.object(forKey: "alarm.lastReportedAt"))
+        XCTAssertFalse(d.bool(forKey: FrameRouter.alarmReadbackOwedKey))
+
+        router.handle(frame: whoop5AlarmResponseFrame(body: whoop5AlarmBody(epoch: 0)))
+        XCTAssertNotNil(d.object(forKey: "alarm.lastReportedNoneAt"))
+        XCTAssertEqual(d.integer(forKey: "alarm.rejectStreak"), 0)
+
+        router.handle(frame: whoop5AlarmResponseFrame(cmd: 66, body: [4, 10]))
+        XCTAssertTrue(live.log.contains { $0.contains("time not in the future") }, "\(live.log)")
+    }
 }

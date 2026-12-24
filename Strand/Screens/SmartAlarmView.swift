@@ -851,7 +851,7 @@ struct SmartAlarmView: View {
             expectedEpoch: Int(expected.timeIntervalSince1970),
             sentEpoch: alarmLastArmSentEpoch > 0 ? alarmLastArmSentEpoch : nil,
             sentAt: alarmLastArmAt > 0 ? alarmLastArmAt : nil,
-            sentDeviceId: alarmLastArmDeviceId.isEmpty ? nil : alarmLastArmDeviceId,
+            sentDeviceId: alarmLastArmDeviceId == model.ble.deviceId ? alarmLastArmDeviceId : nil,
             reportedEpoch: alarmLastReportedEpoch > 0 ? alarmLastReportedEpoch : nil,
             reportedAt: alarmLastReportedAt > 0 ? alarmLastReportedAt : nil,
             noneAt: alarmLastReportedNoneAt > 0 ? alarmLastReportedNoneAt : nil,

@@ -245,6 +245,7 @@ public final class FrameRouter {
                              + "\(GenericHrProfileGate.enabledEvent)/\(GenericHrProfileGate.disabledEvent) "
                              + "event, not this reply frame=\(Self.fullFrameHex(frame))")
             }
+            if family == .whoop5, let cmd = parsed.cmdName { routeWhoop5AlarmAnswer(cmd, frame: frame) }
             if family == .whoop4, let cmd = parsed.cmdName {
                 if cmd.hasPrefix("TOGGLE_GENERIC_HR_PROFILE") {
                     // #2400: this is evidence that the strap answered opcode 14, not a read-back of the
@@ -269,28 +270,7 @@ public final class FrameRouter {
                     // plausibility-gated) and an unrecognised payload still logs its raw hex - which is
                     // exactly as diagnostic. Labelled "strap reports", not "verified" (one firmware's
                     // answer format must never mislead a triage).
-                    if family == .whoop5 {
-                        let raw = Self.commandResponsePayloadHex(in: frame, family: .whoop5) ?? "empty"
-                        let r = Self.commandResultByte(in: frame, family: .whoop5)
-                        let d = UserDefaults.standard
-                        switch Self.decodeWhoop5AlarmReadback(in: frame) {
-                        case .epoch(let epoch):
-                            state.append(log: "Alarm: strap reports armed for \(Self.alarmLocalTime(epoch: epoch)) (epoch \(epoch)) [raw \(raw)]")
-                            d.set(Int(epoch), forKey: "alarm.lastReportedEpoch")
-                            d.set(deviceId, forKey: "alarm.lastReportedDeviceId")
-                            d.set(raw, forKey: "alarm.lastReportedRaw")
-                            d.set(Date().timeIntervalSince1970, forKey: "alarm.lastReportedAt")
-                            d.set(false, forKey: Self.alarmReadbackOwedKey)
-                        case .nothingStored:
-                            state.append(log: "Alarm: strap reports NO alarm stored (epoch 0) [raw \(raw)]")
-                            d.set(Date().timeIntervalSince1970, forKey: "alarm.lastReportedNoneAt")
-                            d.set(deviceId, forKey: "alarm.lastReportedDeviceId")
-                            d.set(false, forKey: Self.alarmReadbackOwedKey)
-                        case nil:
-                            let rText = r.map { String($0) } ?? "none"
-                            state.append(log: "Alarm: strap reports unusable alarm readback (result=\(rText)) [raw \(raw)]")
-                        }
-                    } else if let epoch = Self.armedAlarmEpoch(in: frame) {
+                    if let epoch = Self.armedAlarmEpoch(in: frame) {
                         // #34: log the RAW response bytes alongside the decoded epoch (previously only the
                         // decode-FAILURE branch below carried them). A successful-but-mismatched decode — the
                         // strap reporting a plausible epoch that never matches what we armed, the corrupted-
@@ -402,15 +382,9 @@ public final class FrameRouter {
                     // never gates behaviour. The WHOOP 4.0 result-code meaning is UNVERIFIED (the 5/MG puffin
                     // table is 0=FAILURE 1=SUCCESS 2=PENDING 3=UNSUPPORTED, but the 4.0 reboot probe assumed
                     // 0=accepted), so this claims NO verdict — it surfaces the byte, nothing more.
-                    if family == .whoop5 {
-                        let r = Self.commandResultByte(in: frame, family: .whoop5)
-                        let pay = Self.commandResponsePayload(in: frame, family: .whoop5)
-                        state.append(log: Self.whoop5SetAlarmMessage(result: r, payload: pay))
-                    } else {
-                        let r = Self.commandResultByte(in: frame)
-                        let rhex = r.map { String(format: "0x%02x", UInt8(truncatingIfNeeded: $0)) } ?? "none"
-                        state.append(log: "Alarm: strap answered the arm (SET_ALARM_TIME) with result=\(rhex) — log-only, 4.0 result-code meaning unverified")
-                    }
+                    let r = Self.commandResultByte(in: frame)
+                    let rhex = r.map { String(format: "0x%02x", UInt8(truncatingIfNeeded: $0)) } ?? "none"
+                    state.append(log: "Alarm: strap answered the arm (SET_ALARM_TIME) with result=\(rhex) — log-only, 4.0 result-code meaning unverified")
                 } else if cmd.hasPrefix("GET_HELLO_HARVARD") {
                     // #1303: capture aid for WHOOP-4.0 stable-serial identity. The strap serial lives in this
                     // GET_HELLO_HARVARD (cmd 35) response. This used to dump the payload RAW, which answered
@@ -458,7 +432,8 @@ public final class FrameRouter {
                cmd.hasPrefix("GET_HELLO("),          // not GET_HELLO_HARVARD — Schema appends "(145)"
                TestCentre.active(.connection),
                let pay = Self.commandResponsePayload(in: frame, family: family) {
-                state.append(log: HelloIdentityProbe.report(payload: pay) + " — locate the strap serial (#1303)")
+                // The payload starts at frame[13], the decoder's at frame[11]: the serial it reads at 16 is at 14 here.
+                state.append(log: HelloIdentityProbe.report(payload: pay, knownNameOffset: 14) + " — locate the strap serial (#1303)")
             }
             // The 5/MG battery pack (cmd 151). `BatteryPackInfo` has decoded this reply since its offsets
             // were captured, and until now nothing sent the command — so the decoder had no caller and the
@@ -753,6 +728,35 @@ public final class FrameRouter {
     /// exact region #900 needs to inspect. Mirrors the Android `frame.joinToString("") { "%02x" }` dump.
     nonisolated static func fullFrameHex(_ frame: [UInt8]) -> String {
         frame.map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// A 5/MG's answers to the alarm commands: what it stored (67) goes to the alarm page, its verdict on the
+    /// arm (66) to the log. An unusable answer changes nothing, so the page keeps saying "not confirmed".
+    private func routeWhoop5AlarmAnswer(_ cmd: String, frame: [UInt8]) {
+        if cmd.hasPrefix("SET_ALARM_TIME") {
+            state.append(log: Self.whoop5SetAlarmMessage(
+                result: Self.commandResultByte(in: frame, family: .whoop5),
+                payload: Self.commandResponsePayload(in: frame, family: .whoop5)))
+        } else if cmd.hasPrefix("GET_ALARM_TIME") {
+            let raw = Self.commandResponsePayloadHex(in: frame, family: .whoop5) ?? "empty"
+            let d = UserDefaults.standard
+            switch Self.decodeWhoop5AlarmReadback(in: frame) {
+            case .epoch(let epoch):
+                state.append(log: "Alarm: strap reports armed for \(Self.alarmLocalTime(epoch: epoch)) (epoch \(epoch)) [raw \(raw)]")
+                d.set(Int(epoch), forKey: "alarm.lastReportedEpoch")
+                d.set(raw, forKey: "alarm.lastReportedRaw")
+                d.set(Date().timeIntervalSince1970, forKey: "alarm.lastReportedAt")
+            case .nothingStored:
+                state.append(log: "Alarm: strap reports NO alarm stored (epoch 0) [raw \(raw)]")
+                d.set(Date().timeIntervalSince1970, forKey: "alarm.lastReportedNoneAt")
+            case nil:
+                let result = Self.commandResultByte(in: frame, family: .whoop5).map(String.init) ?? "none"
+                state.append(log: "Alarm: strap reports unusable alarm readback (result=\(result)) [raw \(raw)]")
+                return
+            }
+            d.set(deviceId, forKey: "alarm.lastReportedDeviceId")
+            d.set(false, forKey: Self.alarmReadbackOwedKey)
+        }
     }
 
     /// Result of decoding a WHOOP 5/MG GET_ALARM_TIME (cmd 67) readback.

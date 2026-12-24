@@ -17,6 +17,7 @@ final class AlarmReadbackFrameLineTests: XCTestCase {
     private static let keys = [
         "alarm.lastArmSentEpoch", "alarm.lastArmAt",
         "alarm.lastReportedEpoch", "alarm.lastReportedAt", "alarm.lastReportedRaw",
+        "alarm.lastReportedNoneAt",
     ]
 
     override func setUp() {
