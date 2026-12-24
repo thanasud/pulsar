@@ -53,8 +53,7 @@ struct ForgeDevicesSourcesView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 SettingsList {
-                    link(.devices, "sensor.tag.radiowaves.forward.fill", .blue, Text("Devices"),
-                         info: Text("Strap, chest strap, Apple Watch"))
+                    link(.devices, "sensor.tag.radiowaves.forward.fill", .blue, Text("Devices"))
                 }
                 SettingsListGroup(title: "Bring in history") {
                     link(.dataSources, "square.and.arrow.down.fill", .indigo, Text("Imports"))

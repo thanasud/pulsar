@@ -20,7 +20,6 @@ struct PeriodGoalDetailView: View {
     @State private var showNotCounted = false
     /// The new design folds "What counted" away: the count above already says how many; the list is for checking.
     @State private var showCounted = false
-    @State private var showSeriesRule = false
     @State private var showAdvanced = false
     @State private var showDeleteConfirm = false
     @State private var showPauseConfirm = false
@@ -518,13 +517,7 @@ struct PeriodGoalDetailView: View {
                                                                 calendar: TrainingPreferences.weekCalendar)
                         Text("\(GoalFormat.range(days)): \(GoalFormat.amount(entry.value, s.goal.metric)) of \(GoalFormat.amount(entry.target, s.goal.metric)) · \(GoalStatusStyle.of(entry.outcome).wordText)")
                             .font(StrandFont.footnote).foregroundStyle(StrandPalette.textPrimary)
-                    } else if NoopVisualStyle.skin == .forge {
-                        if showSeriesRule {
-                            Text("A period at 80 % or more keeps the series as “Almost”. Paused periods don't break it.")
-                                .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    } else {
+                    } else if NoopVisualStyle.skin != .forge {
                         let reached = s.history.filter { $0.outcome == .achieved }.count
                         Text(s.goal.period == .week
                              ? String(localized: "Reached in \(reached) of the last \(s.history.count) weeks. Tap a column for details.")
@@ -595,14 +588,7 @@ struct PeriodGoalDetailView: View {
                     }
                 }
             }
-            Spacer(minLength: NoopMetrics.space2)
-            Button {
-                withAnimation(StrandMotion.fade) { showSeriesRule.toggle() }
-            } label: {
-                Image(systemName: "info.circle").foregroundStyle(StrandPalette.textTertiary)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("How the series counts"))
+            Spacer(minLength: 0)
         }
     }
 

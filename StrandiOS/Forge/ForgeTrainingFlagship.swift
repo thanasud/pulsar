@@ -912,27 +912,13 @@ struct ForgeWhatWorksCard: View {
     let history: ResolvedStrengthHistory
     @EnvironmentObject private var repo: Repository
     @State private var findings: [WhatWorks.Finding] = []
-    @State private var explaining = false
     @State private var expanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !findings.isEmpty {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(WhatWorksText.title).font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    Button { explaining.toggle() } label: {
-                        Image(systemName: "info.circle").font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(ForgeColor.secondary).frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("About this"))
-                    .popover(isPresented: $explaining) {
-                        Text(WhatWorksText.intro).font(ForgeFont.body).padding(16).frame(maxWidth: 320)
-                            .fixedSize(horizontal: false, vertical: true).presentationCompactAdaptation(.popover)
-                    }
-                }
+                Text(WhatWorksText.title).font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
+                    .accessibilityAddTraits(.isHeader)
                 .padding(.leading, 4).padding(.top, 4)
                 VStack(alignment: .leading, spacing: 0) {
                     // Compact until opened (critique 2026-12-01): the first ones, which `displayOrder` puts as the

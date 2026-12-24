@@ -252,8 +252,7 @@ struct EnergyPlanView: View {
         NoopCard(tint: StrandPalette.metricAmber) {
             VStack(alignment: .leading, spacing: NoopMetrics.space2) {
                 energyHeader("From a published formula", overline: "Calculated",
-                             icon: "function", tint: StrandPalette.metricAmber,
-                             info: .pal)
+                             icon: "function", tint: StrandPalette.metricAmber)
                 if let basal = model.basalRate(model.currentFormula, profile: analyticsProfile) {
                     HStack {
                         Text("Basal rate").font(StrandFont.subhead)
@@ -379,7 +378,7 @@ struct EnergyPlanView: View {
             VStack(alignment: .leading, spacing: NoopMetrics.space2) {
                 energyHeader("What your band recorded", overline: "Your data",
                              icon: "sensor.tag.radiowaves.forward.fill",
-                             tint: StrandPalette.metricCyan, info: .quality)
+                             tint: StrandPalette.metricCyan)
                 metricLabel("Average burn", icon: "waveform.path.ecg",
                             tint: StrandPalette.metricCyan)
                 Text(model.burn.measuredMeanKcal.map { kcalPerDay($0) }
@@ -393,12 +392,6 @@ struct EnergyPlanView: View {
                 HStack {
                     metricLabel("Energy balance", icon: "scalemass.fill",
                                 tint: StrandPalette.metricPurple)
-                    Spacer()
-                    Button { infoTopic = .balance } label: {
-                        Image(systemName: "info.circle").foregroundStyle(StrandPalette.textTertiary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("What this means"))
                 }
                 if let balance = model.balance {
                     Text(kcalPerDay(balance.estimatedDailyKcal))

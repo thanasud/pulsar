@@ -409,14 +409,6 @@ private struct BreathingContent: View {
                 HStack {
                     Text(NoopVisualStyle.skin == .forge ? pace.label : pace.label.uppercased()).strandOverline()
                     Spacer()
-                    Button {
-                        showEdu = true
-                    } label: {
-                        Image(systemName: "info.circle")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(StrandPalette.textSecondary)
-                    }
-                    .accessibilityLabel(String(localized: "Protocol info"))
                     if selectedBpm > 0 {
                         Text(String(localized: "\(UnitFormatter.localizedMark(String(format: "%.1f", selectedBpm))) br/min"))
                             .font(StrandFont.captionNumber)

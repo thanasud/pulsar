@@ -96,17 +96,7 @@ struct LabBookView: View {
                         }
                     }
                 }
-                if NoopVisualStyle.skin == .forge {
-                    Button { showingDisclaimer = true } label: {
-                        Label("What your health records are (and aren't)", systemImage: "info.circle")
-                            .font(StrandFont.footnote)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                            .frame(minHeight: 44)
-                    }
-                    .buttonStyle(.plain)
-                } else {
-                    disclaimerNote
-                }
+                if NoopVisualStyle.skin != .forge { disclaimerNote }
             }
         }
         .task(id: repo.refreshSeq) { await load() }

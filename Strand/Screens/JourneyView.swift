@@ -530,7 +530,6 @@ struct JourneyView: View {
                 Text(trend.line)
                     .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                explanation(id: "trend", text: JourneyExplain.trendExplanation)
             }
         }
     }
@@ -697,7 +696,6 @@ struct JourneyView: View {
                         .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                explanation(id: "milestones", text: milestoneExplanation(goal))
             }
         }
     }
@@ -746,9 +744,6 @@ struct JourneyView: View {
                 Text(readiness.summary)
                     .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                // This card looks goal-specific because of where it sits. It isn't, and saying so is the
-                // whole point of the note.
-                explanation(id: "readiness", text: JourneyExplain.readinessExplanation)
             }
         }
     }

@@ -44,10 +44,6 @@ struct HealthspanDetailView: View {
                 if !week.levers.isEmpty { HealthspanLeversCard(week: week) }
                 ForEach(HealthspanDomain.allCases, id: \.self) { domain($0) }
                 if shown > 0 { trend }
-                HealthspanInfoButton()
-                    .font(StrandFont.footnote)
-                    .foregroundStyle(StrandPalette.textSecondary)
-                    .frame(minHeight: 44, alignment: .leading)
             }
             .padding(NoopMetrics.space4)
         }

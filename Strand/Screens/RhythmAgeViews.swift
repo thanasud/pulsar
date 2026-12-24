@@ -326,11 +326,6 @@ struct RhythmAgeDetailView: View {
                     lever(r)
                     if history.count >= 2 { trend }
                 }
-                Button { showsAbout = true } label: { Label("About the rhythm age", systemImage: "info.circle") }
-                    .buttonStyle(.plain)
-                    .font(StrandFont.footnote)
-                    .foregroundStyle(StrandPalette.textSecondary)
-                    .frame(minHeight: 44, alignment: .leading)
             }
             .padding(NoopMetrics.space4)
         }

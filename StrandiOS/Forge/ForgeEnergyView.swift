@@ -315,12 +315,7 @@ struct ForgeEnergyView: View {
                 ForgeRowDivider()
                 if let everyday = s.everydayBurnedSoFar, everyday > 0 {
                     partRow(symbol: "chair.lounge.fill", tint: StrandPalette.forgeEnergyEveryday,
-                            title: String(localized: "Everyday"), value: everyday, share: everyday / total,
-                            info: AnyView(ExplainerInfoButton(
-                                title: String(localized: "Everyday"),
-                                text: String(localized: "Sitting, standing and small things cost more than lying in bed. Awake time without steps or training counts a little above your resting burn. Sleep stays at your resting burn. Digesting food adds about a tenth of the day.") + digestionLine(s)) {
-                                    ExplainerEverydayBars()
-                                }))
+                            title: String(localized: "Everyday"), value: everyday, share: everyday / total)
                     ForgeRowDivider()
                 }
                 partRow(symbol: "figure.walk", tint: StrandPalette.forgeEnergyMovement, title: String(localized: "Daily movement"),

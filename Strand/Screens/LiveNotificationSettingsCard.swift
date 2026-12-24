@@ -75,7 +75,7 @@ struct LiveNotificationSettingsCard: View {
     private func liveNotificationSwitch(_ title: LocalizedStringKey, symbol: String, isOn: Binding<Bool>,
                                         detail: LocalizedStringKey) -> some View {
         if NoopVisualStyle.skin == .forge {
-            SettingsToggleRow(icon: SettingsIcon(symbol), title: title, info: Text(detail), isOn: isOn)
+            SettingsToggleRow(icon: SettingsIcon(symbol), title: title, isOn: isOn)
         } else {
             VStack(alignment: .leading, spacing: NoopMetrics.space1) {
                 Toggle(isOn: isOn) {

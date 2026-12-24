@@ -184,19 +184,19 @@ struct AutomationsView: View {
                  active: breathingHaptic || intervalsHaptic || liveSessionHaptic || workoutHaptic) {
             SettingsRowStack {
                 ToggleRow(symbol: "wind", label: String(localized: "Breathing pacer"),
-                          help: String(localized: "Buzz each inhale and exhale during a breathing or resonance session."),
+                          help: "",
                           isOn: $breathingHaptic)
                 rowDivider
                 ToggleRow(symbol: "timer", label: String(localized: "Interval timer"),
-                          help: String(localized: "Buzz on each interval change."),
+                          help: "",
                           isOn: $intervalsHaptic)
                 rowDivider
                 ToggleRow(symbol: "waveform", label: String(localized: "Live Session cues"),
-                          help: String(localized: "Coaching buzzes during a live workout session."),
+                          help: "",
                           isOn: $liveSessionHaptic)
                 rowDivider
                 ToggleRow(symbol: "figure.run", label: String(localized: "Workout start & end"),
-                          help: String(localized: "A buzz confirms a workout starting and saving."),
+                          help: "",
                           isOn: $workoutHaptic)
             }
         }
@@ -286,11 +286,11 @@ struct AutomationsView: View {
                 rowDivider
                 #endif
                 shortcutFieldRow(String(localized: "Run a Shortcut when taken off"),
-                                 help: String(localized: "Presence automation: set a Focus, pause media, set away…"),
+                                 help: "",
                                  text: $behavior.wristOffShortcut)
                 rowDivider
                 shortcutFieldRow(String(localized: "Run a Shortcut when put back on"),
-                                 help: String(localized: "Reverse the above when you return."),
+                                 help: "",
                                  text: $behavior.wristOnShortcut)
             }
         }
@@ -409,7 +409,7 @@ struct AutomationsView: View {
                               isOn: $behavior.stressAutoNudge)
                     rowDivider
                     ToggleRow(symbol: "moon.fill", label: String(localized: "Respect quiet hours"),
-                              help: String(localized: "Suppress auto-nudges overnight (10pm-7am)."),
+                              help: "",
                               isOn: $behavior.stressQuietHours)
                     rowDivider
                     ToggleRow(symbol: "lungs.fill", label: String(localized: "Use my resonance pace"),
@@ -537,7 +537,7 @@ struct AutomationsView: View {
                  active: inactivity.enabled) {
             SettingsRowStack {
                 ToggleRow(symbol: "chair.lounge.fill", label: String(localized: "Enable inactivity reminder"),
-                          help: String(localized: "Buzzes after you've been sitting past your threshold."),
+                          help: "",
                           isOn: $inactivity.enabled)
                 if inactivity.enabled {
                     if !notifMasterOn {
@@ -558,7 +558,7 @@ struct AutomationsView: View {
                                value: $inactivity.buzzLoops, suffix: "×", range: 1...4, step: 1)
                     rowDivider
                     ToggleRow(symbol: "clock.fill", label: String(localized: "Only during active hours"),
-                              help: String(localized: "Only nudge during your active hours."),
+                              help: "",
                               isOn: $inactivity.activeHoursEnabled)
                     if inactivity.activeHoursEnabled {
                         rowDivider
@@ -869,7 +869,7 @@ struct AutomationsView: View {
         if NoopVisualStyle.skin == .forge {
             VStack(alignment: .leading, spacing: NoopMetrics.space2) {
                 SettingsRowLabel(icon: SettingsIcon("square.and.arrow.up.on.square"), title: Text(verbatim: label),
-                                 info: Text(verbatim: help))
+                                 info: help.isEmpty ? nil : Text(verbatim: help))
                 shortcutField(String(localized: "Shortcut name"), text: text)
                     .frame(maxWidth: .infinity)
             }
@@ -975,7 +975,7 @@ private struct ToggleRow: View {
     var body: some View {
         if NoopVisualStyle.skin == .forge {
             Toggle(isOn: $isOn) {
-                SettingsRowLabel(icon: SettingsIcon(symbol), title: Text(label), info: Text(help))
+                SettingsRowLabel(icon: SettingsIcon(symbol), title: Text(label), info: help.isEmpty ? nil : Text(help))
             }
             .toggleStyle(.switch)
             .tint(StrandPalette.chargeColor)

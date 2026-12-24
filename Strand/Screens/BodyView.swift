@@ -317,12 +317,6 @@ struct BodyView: View {
             VStack(alignment: .leading, spacing: NoopMetrics.space2) {
                 HStack {
                     SectionHeader("What changed", overline: "Development")
-                    Spacer()
-                    Button { infoTopic = .development } label: {
-                        Image(systemName: "info.circle").foregroundStyle(StrandPalette.textTertiary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("What this means"))
                 }
                 Picker("Window", selection: $model.comparison) {
                     ForEach(BodyModel.ComparisonWindow.allCases) { Text($0.label).tag($0) }
@@ -453,12 +447,6 @@ struct BodyView: View {
             VStack(alignment: .leading, spacing: NoopMetrics.space2) {
                 HStack {
                     SectionHeader("Change since the first reading", overline: "Weight · waist · body fat")
-                    Spacer()
-                    Button { infoTopic = .comparison } label: {
-                        Image(systemName: "info.circle").foregroundStyle(StrandPalette.textTertiary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("What this means"))
                 }
                 Picker("Range", selection: $model.range) {
                     ForEach(BodyModel.HistoryRange.allCases) { Text($0.label).tag($0) }

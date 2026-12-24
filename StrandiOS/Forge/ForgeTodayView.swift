@@ -980,14 +980,6 @@ struct ForgeTodayView: View {
                     .foregroundStyle(ForgeColor.accent)
                     .lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()
-                Button { whyEntry = entry } label: {
-                    Image(systemName: "info.circle")
-                        .font(.system(.subheadline))
-                        .foregroundStyle(ForgeColor.tertiary)
-                        .frame(width: 32, height: 28)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Why am I seeing this?"))
             }
             Text(entry.title)
                 .font(.system(.title3, weight: .bold))

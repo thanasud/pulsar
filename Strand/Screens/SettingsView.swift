@@ -1892,8 +1892,7 @@ private struct SettingsPageContent: View, Equatable {
                 // picker would appear to do nothing until the app restarted.
                 .onChangeCompat(of: clockFormatRaw) { _ in AppClock.invalidate() }
                 rowDivider
-                SettingsChoiceRow(icon: SettingsIcon("calendar"), title: "Week start",
-                                  info: Text("Used by training, the weekly review, Trends and the goal calendar."), options: [
+                SettingsChoiceRow(icon: SettingsIcon("calendar"), title: "Week start", options: [
                     (TrainingWeekStart.monday.rawValue, Text("Monday")),
                     (TrainingWeekStart.sunday.rawValue, Text("Sunday"))],
                                   selection: $trainingWeekStartRaw) {
@@ -2094,14 +2093,12 @@ private struct SettingsPageContent: View, Equatable {
     /// The new design's Style: the menus together on one card, then the coloured-icons switch as its own group
     /// with what it does as the footer under it.
     private var designGroups: some View {
-        SettingsListGroup(title: "Style",
-                          info: Text("Light, dark or your system setting, plus accent, rings and icons.")) {
+        SettingsListGroup(title: "Style") {
             designMenuRows
             #if os(iOS)
             designTabRows
             #endif
             SettingsToggleRow(icon: SettingsIcon("heart.square.fill"), title: "Coloured icons",
-                              info: Text("Colours the icons in Settings, More, Coach and Goals like Apple Health. Charts and warnings keep their colours. Off keeps blue controls."),
                               isOn: $appleInspiredColors)
         }
     }
@@ -2136,7 +2133,7 @@ private struct SettingsPageContent: View, Equatable {
 
     /// The new design's charts: each choice as pictures of what it draws.
     private var chartGroups: some View {
-        SettingsListGroup(title: "Charts", info: Text("How charts look. The data stays the same.")) {
+        SettingsListGroup(title: "Charts") {
             SettingsPreviewTiles(title: "Chart colours",
                                  options: ChartStyle.allCases.map { ($0.rawValue, Text(verbatim: $0.label)) },
                                  selection: $chartStyleRaw, columns: 4, height: 64) { raw in
@@ -2301,12 +2298,10 @@ private struct SettingsPageContent: View, Equatable {
                               isOn: $quietMotion)
             #if os(iOS)
             SettingsToggleRow(icon: SettingsIcon("gyroscope"), title: "Motion effect",
-                              info: Text("The Today rings lean and ripple as you move your phone. Off, they keep their own slow movement."),
                               isOn: $heroReactsToMovement)
                 .disabled(quietMotion || ScoreRingStyle.resolve(scoreRingStyleRaw).isStill)
             #endif
             SettingsToggleRow(icon: SettingsIcon("sparkles"), title: "Coach animation",
-                              info: Text("The coach tile on Today pulses gently. Off keeps it still."),
                               isOn: $coachTileBreathing)
         }
     }
@@ -2624,7 +2619,6 @@ private struct SettingsPageContent: View, Equatable {
             #if os(iOS)
             SettingsList {
                 SettingsToggleRow(icon: SettingsIcon("sun.max.fill"), title: "Keep screen on while syncing",
-                                  info: Text("Only while a sync runs and NOOP is open. Uses a little more battery."),
                                   isOn: $syncKeepScreenOn)
             }
             #endif
@@ -3477,8 +3471,7 @@ private struct SettingsPageContent: View, Equatable {
     @ViewBuilder
     private var iphoneForgeRows: some View {
         Button { presentedSheet = .diagnostics } label: {
-            SettingsLinkLabel(icon: SettingsIcon("stethoscope"), title: Text("Diagnostics"),
-                              info: Text("Device, iOS build, Data Protection and sideload status."))
+            SettingsLinkLabel(icon: SettingsIcon("stethoscope"), title: Text("Diagnostics"))
         }
         .buttonStyle(.plain)
         SettingsRowLabel(icon: SettingsIcon("iphone"), title: Text("Using NOOP on iPhone"),

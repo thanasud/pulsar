@@ -186,11 +186,7 @@ extension StrengthView {
         let readings = model.balance.filter { $0.total > 0 }
         if !readings.isEmpty {
             VStack(alignment: .leading, spacing: NoopMetrics.gap) {
-                HStack {
-                    SectionHeader("Balance", overline: "Counted sets")
-                    Spacer(minLength: 8)
-                    infoButton(.balance)
-                }
+                SectionHeader("Balance", overline: "Counted sets")
                 NoopCard {
                     VStack(alignment: .leading, spacing: 14) {
                         ForEach(readings, id: \.axis) { reading in balanceRow(reading) }

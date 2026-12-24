@@ -1937,10 +1937,7 @@ struct TrainingLoadView: View {
     /// the week had easier days, with monotony and strain as figures behind the info symbol only.
     private var forgeShapeCard: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space2) {
-            HStack(alignment: .center) {
-                ForgeSectionHeading("Shape of the week")
-                ExplainerInfoButton(title: String(localized: "Shape of the week"), text: shapeExplainer) { EmptyView() }
-            }
+            ForgeSectionHeading("Shape of the week")
             NoopCard {
                 VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                     ForgeTileRow(symbol: TrainingLane.strength.symbol, tint: TrainingLane.strength.color,
