@@ -74,6 +74,16 @@ jobs:
           codesign --force --sign - --entitlements "$RIGHTS" "$APP/PlugIns/NOOPWidgets.appex"
           codesign --force --sign - --entitlements "$RIGHTS" "$APP"
 
+      - name: Keep the app
+        run: ditto -c -k --keepParent "$RUNNER_TEMP/dd/Build/Products/$CONFIG-iphonesimulator/Pulsar.app" "$RUNNER_TEMP/Pulsar-$CONFIG.zip"
+
+      # Lets a faster Mac try the widgets: on the runner they miss the 30 seconds the system allows.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulator-app-${{ matrix.config }}
+          path: ${{ runner.temp }}/Pulsar-${{ matrix.config }}.zip
+          retention-days: 3
+
       - name: Open it
         run: |
           set -euo pipefail

@@ -711585,7 +711585,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An Strain of %@ to %@ fits today."
+            "value" : "A Strain of %@ to %@ fits today."
           }
         },
         "de" : {
