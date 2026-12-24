@@ -367,7 +367,7 @@ enum SettingsSearchCatalog {
         SettingsSearchEntry(
             id: .dataConnections,
             title: "Apple Health & imports",
-            keywords: ["Apple Health", "HealthKit", "data sources", "WHOOP export", "CSV", "Mi Band",
+            keywords: ["Apple Health", "HealthKit", "data sources", "WHOOP export", "CSV",
                        "shortcuts export", "storage", "clean up"]
         ),
         SettingsSearchEntry(
