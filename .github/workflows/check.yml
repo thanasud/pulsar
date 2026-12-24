@@ -108,7 +108,7 @@ jobs:
   packages:
     name: Swift packages
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v5
