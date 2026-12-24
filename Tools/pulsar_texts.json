@@ -21012,12 +21012,19 @@
   "Silent Guardian": {
    "th": "Silent Guardian"
   },
+  "Silent strap coaching against today's Charge.": {
+   "th": "สั่นที่สายเงียบๆ ตาม Recovery วันนี้"
+  },
   "Similar nights show what came with them, not what caused them.": {
    "en": "What came with similar nights, not what caused them.",
    "th": "คืนที่คล้ายกันบอกสิ่งที่มาด้วยกัน ไม่ใช่สาเหตุ"
   },
   "Simple": {
    "th": "แบบง่าย"
+  },
+  "Simple rhythmic connected pacing at 2 seconds in and 2 seconds out — useful when you want a steady musical-feel loop without holds.": {
+   "en": "Two seconds in, two out. A steady loop, no holds.",
+   "th": "เข้า 2 วิ ออก 2 วิ เป็นจังหวะต่อเนื่อง ไม่กลั้น"
   },
   "Simple shows what to do today and why. Detailed adds the bands, the method and the Lab.": {
    "en": "Simple shows what to do and why. Detailed adds bands, method and Lab.",
@@ -21064,6 +21071,9 @@
    "en": "Sitting, standing and small moves cost more than lying down. Digesting adds about a tenth.",
    "th": "นั่ง ยืน และขยับเล็กน้อยใช้พลังงานมากกว่านอน การย่อยอาหารเพิ่มอีกราวหนึ่งในสิบ"
   },
+  "Sitting, standing, digesting": {
+   "th": "นั่ง ยืน ย่อยอาหาร"
+  },
   "Six-minute walk": {
    "th": "เดิน 6 นาที"
   },
@@ -21091,6 +21101,9 @@
   "Skin temperature": {
    "th": "อุณหภูมิผิว"
   },
+  "Skin temperature %@. %@. Reliable.": {
+   "th": "อุณหภูมิผิว %1$@ %2$@ เชื่อถือได้"
+  },
   "Skin temperature display": {
    "th": "การแสดงอุณหภูมิผิว"
   },
@@ -21105,6 +21118,10 @@
   },
   "Skip for now": {
    "th": "ข้ามไปก่อน"
+  },
+  "Skip if pregnant, dizzy, or have uncontrolled hypertension. Stop if strained.": {
+   "en": "Skip if pregnant, dizzy or with high blood pressure.",
+   "th": "เลี่ยงถ้าตั้งครรภ์ เวียนหัว หรือความดันสูง"
   },
   "Skip remaining sets": {
    "th": "ข้ามเซ็ตที่เหลือ"
@@ -21201,6 +21218,12 @@
   "Sleep details": {
    "th": "รายละเอียดการนอน"
   },
+  "Sleep duration": {
+   "th": "ระยะเวลานอน"
+  },
+  "Sleep end": {
+   "th": "ตื่น"
+  },
   "Sleep goal this week": {
    "th": "เป้าการนอนสัปดาห์นี้"
   },
@@ -21229,12 +21252,27 @@
   "Sleep performance %lld of 100": {
    "th": "คะแนนการนอน %lld จาก 100"
   },
+  "Sleep performance %lld percent": {
+   "th": "Sleep %lld เปอร์เซ็นต์"
+  },
+  "Sleep performance %lld percent. %@ slept, %@ needed": {
+   "th": "Sleep %1$lld เปอร์เซ็นต์ นอน %2$@ ต้องการ %3$@"
+  },
+  "Sleep performance not available": {
+   "th": "ไม่มีคะแนน Sleep"
+  },
   "Sleep periods": {
    "th": "ช่วงการนอน"
+  },
+  "Sleep quality": {
+   "th": "คุณภาพการนอน"
   },
   "Sleep sorting, scores, recording, and where your numbers come from.": {
    "en": "Sleep method, scores, recording and sources.",
    "th": "วิธีแบ่งการนอน คะแนน การบันทึก และที่มาของตัวเลข"
+  },
+  "Sleep stage": {
+   "th": "ช่วงการนอน"
   },
   "Sleep stage breakdown: deep %lld percent, light %lld percent, REM %lld percent, awake %lld percent": {
    "th": "ช่วงการนอน: ลึก %lld%% ตื้น %lld%% REM %lld%% ตื่น %lld%%"
@@ -21242,11 +21280,26 @@
   "Sleep stage method": {
    "th": "วิธีแบ่งช่วงการนอน"
   },
+  "Sleep stages": {
+   "th": "ช่วงการนอน"
+  },
   "Sleep stages (test)": {
    "th": "ช่วงการนอน (ทดสอบ)"
   },
+  "Sleep stages, %@": {
+   "th": "ช่วงการนอน %@"
+  },
+  "Sleep stages, no data": {
+   "th": "ช่วงการนอน ไม่มีข้อมูล"
+  },
   "Sleep staging": {
    "th": "ช่วงการนอน"
+  },
+  "Sleep start": {
+   "th": "เริ่มนอน"
+  },
+  "Sleep steadiness: Rest varied ±%@ pts night to night.": {
+   "th": "ความคงที่: Sleep ต่างกัน ±%@ จุดต่อคืน"
   },
   "Sleep, steps and recovery need its history, and none has arrived since %@.": {
    "en": "No history from the strap since %@.",
@@ -21285,6 +21338,15 @@
   "Slot 4": {
    "th": "ช่อง 4"
   },
+  "Slow": {
+   "th": "ช้า"
+  },
+  "Slow in · soft holds · slow out": {
+   "th": "เข้าช้า · กลั้นเบา · ออกช้า"
+  },
+  "Slow inhale · soft hold · long exhale": {
+   "th": "เข้าช้า · กลั้นเบา · ออกยาว"
+  },
   "Slow lowering: 4 seconds down": {
    "th": "ลงช้าๆ 4 วินาที"
   },
@@ -21305,6 +21367,9 @@
   },
   "Small steps count here. Every step toward the green end of the scale takes years off.": {
    "th": "ก้าวเล็กๆ ก็ช่วยลดอายุได้"
+  },
+  "Small steps, big impact": {
+   "th": "ทีละนิด ได้ผลมาก"
   },
   "Small · a heart beating with your pulse": {
    "th": "เล็ก · หัวใจเต้นตามชีพจร"
@@ -21359,6 +21424,9 @@
   },
   "Solid": {
    "th": "ดี"
+  },
+  "Soma": {
+   "th": "Soma"
   },
   "Some": {
    "th": "บางส่วน"
@@ -21436,6 +21504,12 @@
   "Source synced from Oura": {
    "th": "ซิงก์จาก Oura"
   },
+  "Source: %@": {
+   "th": "ที่มา: %@"
+  },
+  "Source: Apple Watch": {
+   "th": "ที่มา: Apple Watch"
+  },
   "Source: German Nutrient Database (BLS 4.0), Max Rubner-Institut, CC BY 4.0.": {
    "en": "Source: German Nutrient Database (BLS 4.0), Max Rubner-Institut, CC BY 4.0.",
    "th": "ที่มา: ฐานข้อมูลเยอรมัน (BLS 4.0), Max Rubner-Institut, CC BY 4.0"
@@ -21446,6 +21520,9 @@
   },
   "Sources": {
    "th": "แหล่งข้อมูล"
+  },
+  "Sources differ": {
+   "th": "แหล่งข้อมูลไม่ตรงกัน"
   },
   "Sources: a review of 29 long-term studies of weight loss (Anderson and others, 2001), a review of keeping lost weight off (Hall and Kahan, 2018), and the US National Weight Control Registry of people who kept their weight off.": {
    "en": "Sources: Anderson 2001, Hall and Kahan 2018, US National Weight Control Registry.",
@@ -21499,6 +21576,9 @@
   },
   "Sprints and jumps": {
    "th": "สปรินต์และกระโดด"
+  },
+  "Square breath · steady focus": {
+   "th": "หายใจแบบกล่อง · มีสมาธิ"
   },
   "Squat rack": {
    "th": "แร็คสควอต"
@@ -21564,6 +21644,10 @@
   "Start a Breathe session": {
    "th": "เริ่มฝึกหายใจ"
   },
+  "Start a live session. Beta. Silent strap coaching against today's Charge.": {
+   "en": "Start a live session (beta). The strap guides you by today's Recovery.",
+   "th": "เริ่มฝึกแบบสด (เบต้า) สายสั่นบอกตาม Recovery วันนี้"
+  },
   "Start a live stream": {
    "th": "เริ่มรับข้อมูลสด"
   },
@@ -21582,6 +21666,9 @@
   "Start a workout when the stream matters. NOOP records the interval, HR, peak, average and effort from the same live feed.": {
    "en": "Start a workout to record heart rate and effort.",
    "th": "เริ่มเวิร์กเอาต์เพื่อบันทึกชีพจรและ Strain"
+  },
+  "Start a workout, log your journal, or breathe": {
+   "th": "เริ่มเวิร์กเอาต์ บันทึก Journal หรือหายใจ"
   },
   "Start and target are the same": {
    "th": "จุดเริ่มและเป้าเท่ากัน"
@@ -21678,6 +21765,9 @@
   "Starting": {
    "th": "เริ่ม"
   },
+  "Starting soon": {
+   "th": "ใกล้เริ่มแล้ว"
+  },
   "Starting value": {
    "th": "ค่าเริ่มต้น"
   },
@@ -21715,6 +21805,9 @@
   "Stay healthy": {
    "th": "สุขภาพดี"
   },
+  "Stay in a comfortable range; never force breath holds.": {
+   "th": "อยู่ในระดับที่สบาย อย่าฝืนกลั้น"
+  },
   "Stay in the loop": {
    "th": "รับการแจ้งเตือน"
   },
@@ -21729,6 +21822,9 @@
   },
   "Steady": {
    "th": "คงที่"
+  },
+  "Steady and healthy": {
+   "th": "คงที่และดีต่อสุขภาพ"
   },
   "Steady bedtime": {
    "th": "เข้านอนสม่ำเสมอ"
@@ -21753,6 +21849,9 @@
   },
   "Step %lld of 4": {
    "th": "ขั้นที่ %lld จาก 4"
+  },
+  "Step back to a day the strap was worn.": {
+   "th": "ย้อนไปวันที่ใส่สาย"
   },
   "Step correction": {
    "th": "ปรับก้าว"
@@ -21793,6 +21892,9 @@
   "Steps a day": {
    "th": "ก้าวต่อวัน"
   },
+  "Steps estimate": {
+   "th": "ประมาณก้าว"
+  },
   "Steps from": {
    "th": "ก้าวจาก"
   },
@@ -21828,6 +21930,9 @@
   "Steps: %@ a day on average.": {
    "th": "เดินเฉลี่ยวันละ %@ ก้าว"
   },
+  "Still": {
+   "th": "นิ่ง"
+  },
   "Still being scored": {
    "th": "ยังคิดคะแนนอยู่"
   },
@@ -21839,6 +21944,9 @@
   },
   "Still learning your baseline and keeping an eye on your signals.": {
    "th": "กำลังเรียนรู้ค่าปกติของคุณ"
+  },
+  "Still open": {
+   "th": "ยังไม่เสร็จ"
   },
   "Still open from the last days": {
    "th": "ยังค้างจากวันก่อนๆ"
@@ -21869,6 +21977,10 @@
   "Stop caffeine after about %@ to keep most of it cleared by %@.": {
    "en": "Stop caffeine after about %1$@ to clear it by %2$@.",
    "th": "หยุดคาเฟอีนหลังราว %1$@ เพื่อให้หมดฤทธิ์ก่อน %2$@"
+  },
+  "Stop if dizzy. Avoid with high blood pressure, pregnancy, or recent surgery unless cleared by a clinician.": {
+   "en": "Stop if dizzy. Avoid with high blood pressure, pregnancy or recent surgery.",
+   "th": "หยุดถ้าเวียนหัว เลี่ยงถ้าความดันสูง ตั้งครรภ์ หรือเพิ่งผ่าตัด"
   },
   "Stop if you feel dizzy, sick or pain in your chest. With a known heart condition, ask your doctor first.": {
    "en": "Stop if dizzy, sick or in chest pain. Heart condition? Ask your doctor first.",
@@ -21940,6 +22052,9 @@
   "Stored locally with your training data.": {
    "th": "เก็บในเครื่องพร้อมข้อมูลการฝึก"
   },
+  "Strain": {
+   "th": "Strain"
+  },
   "Strain nudges and your smart alarm tap your wrist the moment they fire.": {
    "th": "การเตือน Strain และปลุกอัจฉริยะสั่นที่ข้อมือทันที"
   },
@@ -21948,6 +22063,9 @@
   },
   "Strain target": {
    "th": "เป้า Strain"
+  },
+  "Strained": {
+   "th": "ล้า"
   },
   "Strap": {
    "th": "สาย"
@@ -21960,6 +22078,12 @@
   },
   "Strap and devices": {
    "th": "สายและอุปกรณ์"
+  },
+  "Strap battery": {
+   "th": "แบตสาย"
+  },
+  "Strap battery %lld percent%@%@": {
+   "th": "แบตสาย %1$lld เปอร์เซ็นต์%2$@%3$@"
   },
   "Strap battery low": {
    "th": "แบตสายต่ำ"
@@ -21980,6 +22104,9 @@
   "Strap history": {
    "th": "ประวัติของสาย"
   },
+  "Strap history sync is experimental on this strap": {
+   "th": "ซิงก์ประวัติของสายนี้ยังทดลอง"
+  },
   "Strap history synced %@ ago": {
    "th": "ซิงก์ประวัติสายเมื่อ %@ ก่อน"
   },
@@ -21992,6 +22119,9 @@
   "Strap not connected": {
    "th": "ไม่ได้เชื่อมต่อสาย"
   },
+  "Strap not connected. Tap to connect.": {
+   "th": "สายหลุด แตะเพื่อเชื่อมต่อ"
+  },
   "Strap not worn?": {
    "th": "ไม่ได้ใส่สาย?"
   },
@@ -22000,6 +22130,12 @@
   },
   "Strap wake-alarm": {
    "th": "ปลุกด้วยสาย"
+  },
+  "Strap worn": {
+   "th": "เวลาที่ใส่สาย"
+  },
+  "Strap, worn-time estimate": {
+   "th": "สาย ประมาณจากเวลาที่ใส่"
   },
   "Streak": {
    "th": "ต่อเนื่อง"
@@ -22155,6 +22291,9 @@
   },
   "Stress Trend": {
    "th": "แนวโน้มความเครียด"
+  },
+  "Stress check-in": {
+   "th": "เช็กความเครียด"
   },
   "Stress check-ins (haptic)": {
    "th": "เช็กอินความเครียด (สั่น)"
@@ -22439,11 +22578,23 @@
   "Synced %@ ago": {
    "th": "ซิงก์เมื่อ %@ ก่อน"
   },
+  "Synced from": {
+   "th": "ซิงก์จาก"
+  },
+  "Synced from: %@": {
+   "th": "ซิงก์จาก: %@"
+  },
   "Syncing": {
    "th": "กำลังซิงก์"
   },
+  "Syncing strap history": {
+   "th": "กำลังซิงก์ประวัติสาย"
+  },
   "Syncing strap history, %lld chunks": {
    "th": "กำลังซิงก์ประวัติสาย %lld ชุด"
+  },
+  "Syncing strap history, chunk %lld": {
+   "th": "กำลังซิงก์ประวัติสาย ชุดที่ %lld"
   },
   "Syncing strap history…": {
    "th": "กำลังซิงก์ประวัติจากสาย…"
@@ -22542,6 +22693,9 @@
   "Talk me through the draft you prepared": {
    "th": "อธิบายแบบร่างที่เตรียมไว้ให้หน่อย"
   },
+  "Tap": {
+   "th": "แตะ"
+  },
   "Tap Back up now first, then save a copy.": {
    "th": "แตะสำรองตอนนี้ก่อน แล้วค่อยบันทึกสำเนา"
   },
@@ -22584,6 +22738,9 @@
   "Tap the star to choose what is shown first. Up to four fit.": {
    "en": "Tap the star to choose what shows first. Four fit.",
    "th": "แตะดาวเพื่อเลือกที่แสดงก่อน ได้ 4 อย่าง"
+  },
+  "Tap to compare": {
+   "th": "แตะเพื่อเทียบ"
   },
   "Tap to edit the amount": {
    "th": "แตะเพื่อแก้ปริมาณ"
@@ -22756,11 +22913,18 @@
   "The API key could not be saved securely.": {
    "th": "เก็บ API key อย่างปลอดภัยไม่ได้"
   },
+  "The Deep sleep HRV window needs a night with deep-stage sleep to score Charge. Switch to Whole night in Settings, or wait for a night with more deep sleep.": {
+   "en": "The Deep sleep window needs deep sleep. Switch to Whole night in Settings if it is often missing.",
+   "th": "HRV ช่วงหลับลึกต้องมีหลับลึก ใช้ทั้งคืนแทนได้ในตั้งค่า"
+  },
   "The Hevy routines could not be loaded.": {
    "th": "โหลดโปรแกรม Hevy ไม่ได้"
   },
   "The Navy estimate": {
    "th": "ค่าประมาณแบบ Navy"
+  },
+  "The Presence Process": {
+   "th": "The Presence Process"
   },
   "The Today rings lean and ripple as you move your phone. Off, they keep their own slow movement.": {
    "en": "The rings lean as you move the phone.",
@@ -22848,6 +23012,9 @@
    "en": "Change after exercise. Positive means it fell; a dash means no data.",
    "th": "ชีพจรที่ลดลงหลังจบ ค่าบวกคือลดลง ขีดคือไม่มีข้อมูล"
   },
+  "The chosen formula applies to your whole history, so every day is compared on the same method.": {
+   "th": "สูตรที่เลือกใช้กับประวัติทั้งหมด"
+  },
   "The coach could not be reached or gave no usable answer. Sort them yourself or try again.": {
    "en": "The coach gave no answer. Sort them yourself or try again.",
    "th": "ติดต่อโค้ชไม่ได้ จัดเองหรือลองใหม่"
@@ -22923,6 +23090,12 @@
   "The coloured strip records whether that lane was below, near, above or well above your usual range at the end of each period.": {
    "en": "The strip shows below, near, above or well above usual.",
    "th": "แถบสีบอกว่าต่ำกว่า ใกล้ สูงกว่า หรือสูงกว่าปกติมาก"
+  },
+  "The curve draws once the strap offloads, or once an import brings one in.": {
+   "th": "กราฟจะขึ้นเมื่อสายส่งข้อมูลหรือนำเข้า"
+  },
+  "The curve needs two of them to draw a line.": {
+   "th": "ต้องมีสองจุดถึงจะวาดเส้นได้"
   },
   "The curve shows how fresh you are likely to be if you train as planned. It is a model of your load, not a promise; it moves as your real days come in.": {
    "en": "How fresh you are likely to be if you follow the plan. A model, not a promise.",
@@ -23164,6 +23337,9 @@
   "The method and its sources": {
    "th": "วิธีคิดและที่มา"
   },
+  "The method behind the score, not today's values.": {
+   "th": "วิธีคิดคะแนน ไม่ใช่ค่าของวันนี้"
+  },
   "The model then writes the answer in plain language. When a specific number is needed, it can use a permitted tool; NOOP checks that tool locally before returning a result.": {
    "en": "The model writes the answer and gets numbers through permitted tools.",
    "th": "โมเดลเขียนคำตอบ ถ้าต้องใช้ตัวเลขจะขอผ่านเครื่องมือที่อนุญาต"
@@ -23364,6 +23540,10 @@
   "The stated figure is lower. Check both before you keep them.": {
    "th": "ตัวเลขที่ระบุต่ำกว่า ตรวจทั้งสองก่อนเก็บ"
   },
+  "The steps are conventions. They come from the literature and are what every calorie calculator uses, but nobody's actual life has a multiplier of exactly 1.55 — the ladder is a way of talking about activity, not a measurement of it.\n\nThat is the difference between this page and the other one. This page says what a formula predicts for a body like yours. The other says what your own days actually recorded.": {
+   "en": "The activity steps are conventions. This page is what a formula predicts; the other is what your days recorded.",
+   "th": "ระดับการขยับเป็นค่ามาตรฐานจากงานวิจัย หน้านี้คือที่สูตรคาด อีกหน้าคือที่บันทึกจริง"
+  },
   "The strap alarm is a silent buzz, not a sound": {
    "th": "ปลุกด้วยสายเป็นการสั่น ไม่มีเสียง"
   },
@@ -23411,6 +23591,10 @@
   },
   "The target must be at least the bar weight.": {
    "th": "เป้าต้องไม่น้อยกว่าน้ำหนักบาร์"
+  },
+  "The three land %lld kcal apart. Work with that range, not with one number.": {
+   "en": "The three are %lld kcal apart. Use the range.",
+   "th": "สามค่าห่างกัน %lld kcal ให้ดูเป็นช่วง"
   },
   "The token answer carried no access token.": {
    "th": "ไม่ได้รับ access token"
@@ -23621,6 +23805,10 @@
    "en": "These stay on this device: not in your photo library, backups or iCloud. Location is removed.",
    "th": "อยู่ในเครื่องนี้ ไม่ลงคลังรูป ไม่อยู่ในไฟล์สำรองหรือ iCloud และลบตำแหน่งออก"
   },
+  "These steps are conventions, not measurements — nobody's day is exactly ×%@. Which is why the figure below is a prediction, not a reading.": {
+   "en": "These steps are conventions; nobody is exactly ×%@. Read it as a prediction.",
+   "th": "เป็นค่ามาตรฐาน ไม่มีใครตรง ×%@ พอดี จึงเป็นการคาด"
+  },
   "These tiles fit what you picked. Keep the ones you want. Later you hold any tile on Today to move, resize or remove it.": {
    "en": "These tiles fit your choice. Hold one later to move or remove it.",
    "th": "ไทล์เหล่านี้ตรงกับที่เลือก กดค้างเพื่อย้ายหรือเอาออกทีหลัง"
@@ -23628,6 +23816,9 @@
   "These times span more than 24 hours. Check the date on both — a night that crosses midnight ends on the NEXT day.": {
    "en": "These times span over 24 hours. Check both dates.",
    "th": "ช่วงเวลาเกิน 24 ชั่วโมง ตรวจวันที่ทั้งสองช่อง"
+  },
+  "These vitals are from %@": {
+   "th": "ค่าเหล่านี้มาจาก %@"
   },
   "These weekly or monthly goals would go past your limit. End one first or raise the limit in goal settings.": {
    "en": "Past your limit. End a goal or raise the limit.",
@@ -23657,6 +23848,9 @@
   },
   "Thirteen weeks at a glance": {
    "th": "ภาพรวม 13 สัปดาห์"
+  },
+  "This activity supports none of these": {
+   "th": "กิจกรรมนี้ใช้กับสิ่งเหล่านี้ไม่ได้"
   },
   "This backup file is damaged and can't be restored (SQLite reports: %@). Your current data was left untouched. Try an earlier backup file.": {
    "en": "This backup is damaged (SQLite: %@). Your data is untouched. Try an earlier file.",
@@ -23713,6 +23907,9 @@
   },
   "This fills in as you train": {
    "th": "จะเติมขึ้นเมื่อคุณฝึก"
+  },
+  "This formula needs a body-fat reading, and there is none yet.": {
+   "th": "สูตรนี้ต้องมีค่าไขมัน ตอนนี้ยังไม่มี"
   },
   "This goal and routine draft has already been decided.": {
    "th": "แบบร่างนี้ตัดสินใจไปแล้ว"
@@ -23802,6 +23999,10 @@
   "This is your last reading, not today's. Wear the strap tonight for a current one.": {
    "en": "Your last reading, not today's. Wear the strap tonight.",
    "th": "เป็นค่าล่าสุด ไม่ใช่ของวันนี้ ใส่สายคืนนี้"
+  },
+  "This is your last scored session. Wear the strap overnight for a fresh score.": {
+   "en": "Your last scored sleep. Wear the strap tonight for a new score.",
+   "th": "นี่คือคะแนนล่าสุด ใส่สายคืนนี้เพื่อคะแนนใหม่"
   },
   "This is your own goal, so NOOP can't know what counts towards it. Anything you log against it counts, as does any session you tick off in Your plan while it's active.": {
    "en": "Your own goal: anything you log or tick off counts.",
@@ -23957,6 +24158,10 @@
    "en": "Made for more experience. The plan starts where you are.",
    "th": "ระบบนี้สำหรับคนมีประสบการณ์มากกว่า แผนจะเริ่มจากระดับคุณ"
   },
+  "This time had elevated heart rate without confirmed movement or a workout. NOOP does not count it as activity and widens the uncertainty range.": {
+   "en": "Raised heart rate without movement; not counted as activity.",
+   "th": "ชีพจรสูงแต่ไม่ได้ขยับ จึงไม่นับเป็นกิจกรรม"
+  },
   "This updates calculated scores only. Raw data and your sleep or workout corrections stay unchanged.": {
    "en": "Only scores change. Raw data and your edits stay.",
    "th": "อัปเดตเฉพาะคะแนน ข้อมูลดิบและที่แก้ไว้ไม่เปลี่ยน"
@@ -23990,6 +24195,12 @@
   "This week you reached less than four fifths of your protein. It protects muscle, above all in a deficit.": {
    "th": "สัปดาห์นี้โปรตีนไม่ถึงสี่ในห้าของเป้า"
   },
+  "This week · %lld days left": {
+   "th": "สัปดาห์นี้ · เหลือ %lld วัน"
+  },
+  "This week · last day": {
+   "th": "สัปดาห์นี้ · วันสุดท้าย"
+  },
   "This week's goal shows what closes the gap.": {
    "th": "เป้าสัปดาห์นี้บอกว่าต้องทำอะไรให้ทัน"
   },
@@ -24005,6 +24216,9 @@
   },
   "This week, every week": {
    "th": "สัปดาห์นี้และทุกสัปดาห์"
+  },
+  "This week: ": {
+   "th": "สัปดาห์นี้: "
   },
   "This week: vegetables %lld of %lld portions a day.": {
    "th": "สัปดาห์นี้: ผัก %lld จาก %lld ส่วนต่อวัน"
@@ -24055,6 +24269,9 @@
   "Three quarters done": {
    "th": "ไปแล้วสามในสี่"
   },
+  "Three routes": {
+   "th": "สามทาง"
+  },
   "Three routes to one number": {
    "th": "สามทางสู่ตัวเลขเดียว"
   },
@@ -24100,6 +24317,9 @@
   "Tick off": {
    "th": "ติ๊ก"
   },
+  "Tick off from the journal": {
+   "th": "ติ๊กจาก Journal"
+  },
   "Ticked off · %@": {
    "th": "ติ๊กแล้ว · %@"
   },
@@ -24114,6 +24334,9 @@
   },
   "Tidy up (%lld)": {
    "th": "จัดระเบียบ (%lld)"
+  },
+  "Tile": {
+   "th": "ไทล์"
   },
   "Tile board": {
    "th": "กระดานช่อง"
@@ -24258,6 +24481,10 @@
   "Today cards": {
    "th": "การ์ดหน้าวันนี้"
   },
+  "Today could still end between %@ and %@. Check back later.": {
+   "en": "Today could end between %@ and %@.",
+   "th": "วันนี้ยังจบได้ระหว่าง %@ ถึง %@ กลับมาดูทีหลัง"
+  },
   "Today is the last day to close it.": {
    "th": "วันนี้เป็นวันสุดท้ายที่จะปิดให้ครบ"
   },
@@ -24272,6 +24499,9 @@
   },
   "Today so far": {
    "th": "วันนี้จนถึงตอนนี้"
+  },
+  "Today · no time set": {
+   "th": "วันนี้ · ไม่กำหนดเวลา"
   },
   "Today's Effort target: %@ to %@.": {
    "th": "เป้า Strain วันนี้: %@ ถึง %@"
@@ -24310,6 +24540,9 @@
   "Today's scores as a shortcut input": {
    "th": "คะแนนวันนี้สำหรับคำสั่งลัด"
   },
+  "Today's scores owned by %@": {
+   "th": "คะแนนวันนี้มาจาก %@"
+  },
   "Today's stress level": {
    "th": "ระดับความเครียดวันนี้"
   },
@@ -24322,6 +24555,9 @@
   "Today's weights or repetitions differ from your routine for %@. Save them as the targets for your next session?": {
    "en": "Today differs from your routine for %@. Use it as the next target?",
    "th": "น้ำหนักหรือจำนวนครั้งวันนี้ต่างจากโปรแกรม %@ ใช้เป็นเป้าครั้งหน้าไหม"
+  },
+  "Today, %@": {
+   "th": "วันนี้ %@"
   },
   "Today: %@ kcal → %@ kcal": {
    "th": "วันนี้: %@ kcal → %@ kcal"
@@ -24358,6 +24594,9 @@
   },
   "Tonight": {
    "th": "คืนนี้"
+  },
+  "Tonight's lands after you sleep with the strap on.": {
+   "th": "ของคืนนี้มาหลังนอนโดยใส่สาย"
   },
   "Tonight's sleep": {
    "th": "การนอนคืนนี้"
@@ -24478,6 +24717,10 @@
   "Total weight": {
    "th": "น้ำหนักรวม"
   },
+  "Total, active and basal calories for today, with an honest projection.": {
+   "en": "Total, active and basal calories today, with a projection.",
+   "th": "แคลอรีวันนี้: รวม ขยับ และพื้นฐาน พร้อมที่คาด"
+  },
   "Towards a race": {
    "th": "เตรียมแข่ง"
   },
@@ -24499,6 +24742,9 @@
   "Tracks your wake time — around %@ lately. Refreshes each time you open NOOP.": {
    "en": "Follows your wake time, lately around %@.",
    "th": "ตามเวลาตื่นของคุณ ช่วงนี้ราว %@"
+  },
+  "Traditional sessions are long; use a short timer here as a check-in only.": {
+   "th": "แบบดั้งเดิมใช้เวลานาน ที่นี่ทำสั้นๆ ก็พอ"
   },
   "Trailing window": {
    "th": "ช่วงย้อนหลัง"
@@ -24639,6 +24885,9 @@
   "Training settings": {
    "th": "ตั้งค่าการฝึก"
   },
+  "Training variety": {
+   "th": "ความหลากหลายของการฝึก"
+  },
   "Training view": {
    "th": "มุมมองการฝึก"
   },
@@ -24721,6 +24970,12 @@
   "Trend charts": {
    "th": "กราฟแนวโน้ม"
   },
+  "Trend window": {
+   "th": "ช่วงแนวโน้ม"
+  },
+  "Trend, %lld points, latest %@, low %@, high %@": {
+   "th": "แนวโน้ม %lld จุด ล่าสุด %@ ต่ำสุด %@ สูงสุด %@"
+  },
   "Trends": {
    "th": "แนวโน้ม"
   },
@@ -24778,6 +25033,9 @@
   "Tuesday": {
    "th": "วันอังคาร"
   },
+  "Tummo": {
+   "th": "Tummo"
+  },
   "Turn a quarter turn, arms hanging naturally. Pick one side and always use the same one.": {
    "en": "Turn sideways, arms hanging. Always the same side.",
    "th": "หันข้าง ปล่อยแขน ใช้ข้างเดิมทุกครั้ง"
@@ -24790,6 +25048,9 @@
   },
   "Turn it off in Settings › Training.": {
    "th": "ปิดได้ในตั้งค่า › การฝึก"
+  },
+  "Turn off": {
+   "th": "ปิด"
   },
   "Turn off cycle awareness": {
    "th": "ปิดการติดตามรอบเดือน"
@@ -24962,6 +25223,9 @@
   "Typical effort, no data": {
    "th": "ความหนักปกติ ไม่มีข้อมูล"
   },
+  "Typical for you": {
+   "th": "ปกติของคุณ"
+  },
   "Typical range": {
    "th": "ช่วงปกติ"
   },
@@ -24974,6 +25238,13 @@
   "Tyre": {
    "th": "ยางรถ"
   },
+  "Ujjayi": {
+   "th": "Ujjayi"
+  },
+  "Ujjayi (ocean) breath: slightly constrict the throat so the breath sounds like distant waves. Equal slow inhale and exhale through the nose (~4.5s each).": {
+   "en": "Narrow the throat so the breath sounds like waves. In and out ~4.5s each.",
+   "th": "บีบคอเบาๆ ให้ลมหายใจมีเสียงเหมือนคลื่น เข้าออกทางจมูก ~4.5 วิ"
+  },
   "Unarchive": {
    "th": "เอาออกจากที่เก็บถาวร"
   },
@@ -24982,6 +25253,9 @@
   },
   "Uncalibrated": {
    "th": "ยังไม่ปรับเทียบ"
+  },
+  "Unchanged since %@": {
+   "th": "ไม่เปลี่ยนตั้งแต่ %@"
   },
   "Unclear": {
    "th": "ไม่ชัด"
@@ -25029,6 +25303,9 @@
   },
   "Undo sleep deletion": {
    "th": "เลิกลบการนอน"
+  },
+  "Unexplained elevated heart rate": {
+   "th": "ชีพจรสูงโดยไม่รู้สาเหตุ"
   },
   "Unfinished features. Off by default; turn one off again any time.": {
    "en": "Unfinished features, off by default.",
@@ -25139,8 +25416,17 @@
   "Update your routine": {
    "th": "อัปเดตโปรแกรมไหม"
   },
+  "Updated": {
+   "th": "อัปเดตแล้ว"
+  },
+  "Updated %@": {
+   "th": "อัปเดตเมื่อ %@"
+  },
   "Updates": {
    "th": "อัปเดต"
+  },
+  "Updates, %lld unread": {
+   "th": "อัปเดต ยังไม่อ่าน %lld"
   },
   "Updating calculations…": {
    "th": "กำลังอัปเดตการคำนวณ…"
@@ -25219,6 +25505,9 @@
   "Use it for the plan": {
    "th": "ใช้กับแผน"
   },
+  "Use local suggestions": {
+   "th": "ใช้คำแนะนำในเครื่อง"
+  },
   "Use my calendar": {
    "th": "ใช้ปฏิทินของฉัน"
   },
@@ -25282,11 +25571,18 @@
   "Uses the zones entered in your profile. Changes there apply immediately.": {
    "th": "ใช้โซนจากโปรไฟล์"
   },
+  "Using": {
+   "th": "ใช้อยู่"
+  },
   "Using NOOP on iPhone": {
    "th": "ใช้ Pulsar บน iPhone"
   },
   "Using NOOP's folder": {
    "th": "ใช้โฟลเดอร์ของ Pulsar อยู่"
+  },
+  "Using about %lld kcal per kilogram: what a kilogram holds for a body with your body fat. The usual 7,700 fits nobody exactly.": {
+   "en": "Uses about %lld kcal per kg for your body fat instead of the usual 7,700.",
+   "th": "ใช้ราว %lld kcal ต่อ กก. ตามไขมันของคุณ แทนค่าทั่วไป 7,700"
   },
   "Usual": {
    "th": "ปกติ"
@@ -25337,6 +25633,9 @@
   "VO₂max automatic": {
    "th": "VO₂max อัตโนมัติ"
   },
+  "VO₂max for workouts": {
+   "th": "VO₂max สำหรับเวิร์กเอาต์"
+  },
   "VO₂max is how much oxygen your body can use. Every gain of about 3.5 went with roughly 13 % lower risk of dying early.": {
    "en": "How much oxygen your body can use. Every 3.5 more: about 13 % lower risk.",
    "th": "ปริมาณออกซิเจนที่ร่างกายใช้ได้ ทุก 3.5 ที่เพิ่ม เสี่ยงลดราว 13 %"
@@ -25348,6 +25647,9 @@
    "th": "VO₂max คาร์ดิโอ และเวต"
   },
   "Value": {
+   "th": "ค่า"
+  },
+  "Values": {
    "th": "ค่า"
   },
   "Values are read from your last weeks. You can change each goal later.": {
@@ -25571,6 +25873,9 @@
   "WHOOP's imported per-zone split for this session.": {
    "th": "สัดส่วนโซนที่นำเข้าจาก WHOOP"
   },
+  "WORKOUT IN PROGRESS": {
+   "th": "กำลังทำเวิร์กเอาต์"
+  },
   "Waist": {
    "th": "รอบเอว"
   },
@@ -25627,6 +25932,9 @@
   },
   "Waiting to be sent": {
    "th": "รอส่ง"
+  },
+  "Wake": {
+   "th": "ตื่น"
   },
   "Wake check": {
    "th": "ตรวจการตื่น"
@@ -25720,6 +26028,9 @@
   "Warm-up sets": {
    "th": "เซ็ตวอร์ม"
   },
+  "Warmer than your baseline": {
+   "th": "อุ่นกว่าปกติของคุณ"
+  },
   "Warming up. Cues stay quiet for the first minute.": {
    "th": "กำลังวอร์ม นาทีแรกจะไม่สั่น"
   },
@@ -25741,6 +26052,9 @@
   },
   "Was under stress": {
    "th": "เคยเครียด"
+  },
+  "Watch": {
+   "th": "นาฬิกา"
   },
   "Watch for early-illness signs": {
    "th": "เฝ้าดูสัญญาณก่อนป่วย"
@@ -25818,8 +26132,15 @@
    "en": "Wear the strap overnight; this reads from skin temperature.",
    "th": "ใส่สายนอนแล้วค่านี้จะอ่านจากอุณหภูมิผิว"
   },
+  "Wear the strap overnight to score a night first.": {
+   "th": "ใส่สายนอนก่อนเพื่อให้มีคะแนน"
+  },
   "Wear your Apple Watch on walks, or enter a lab value.": {
    "th": "สวม Apple Watch ตอนเดิน หรือกรอกผลแล็บ"
+  },
+  "Wear your Apple Watch on walks, or enter a lab value. Your long walks put it at %@ or more.": {
+   "en": "Wear your Apple Watch on walks or enter a lab value. Long walks suggest %@ or more.",
+   "th": "ใส่ Apple Watch ตอนเดิน หรือใส่ค่าจากแล็บ การเดินยาวของคุณบอกว่า %@ ขึ้นไป"
   },
   "Wear your strap and allow your location.": {
    "th": "ใส่สายและอนุญาตตำแหน่ง"
@@ -25851,6 +26172,9 @@
   },
   "Week by week": {
    "th": "รายสัปดาห์"
+  },
+  "Week in review": {
+   "th": "สรุปสัปดาห์"
   },
   "Week low": {
    "th": "ต่ำสุดของสัปดาห์"
@@ -26123,6 +26447,9 @@
   "What counts as a change": {
    "th": "อะไรนับว่าเปลี่ยน"
   },
+  "What counts as measured": {
+   "th": "อะไรนับว่าวัดจริง"
+  },
   "What did you notice?": {
    "th": "สังเกตเห็นอะไรบ้าง"
   },
@@ -26230,6 +26557,9 @@
   "What shaped the night": {
    "th": "อะไรมีผลกับคืนนี้"
   },
+  "What shaped your Charge": {
+   "th": "อะไรทำให้ Recovery เป็นแบบนี้"
+  },
   "What should I train next?": {
    "th": "ควรฝึกอะไรต่อ"
   },
@@ -26308,6 +26638,9 @@
   },
   "What this plan asks of a week": {
    "th": "แผนนี้ต้องทำอะไรในหนึ่งสัปดาห์"
+  },
+  "What this rests on": {
+   "th": "อ้างอิงจากอะไร"
   },
   "What time": {
    "th": "กี่โมง"
@@ -26396,6 +26729,9 @@
   "What you say goes as text to your coach provider. A voice recording stays on this device.": {
    "en": "Sent to your coach as text. The recording stays here.",
    "th": "ส่งเป็นข้อความให้โค้ช ไฟล์เสียงอยู่ในเครื่องนี้"
+  },
+  "What your band recorded": {
+   "th": "ที่สายบันทึก"
   },
   "What your body did": {
    "th": "ร่างกายทำอะไรไป"
@@ -26552,8 +26888,14 @@
   "Where to build": {
    "th": "เพิ่มส่วนไหน"
   },
+  "Where today lands": {
+   "th": "วันนี้จะจบที่เท่าไร"
+  },
   "Where you train": {
    "th": "ที่ฝึก"
+  },
+  "Which basal formula": {
+   "th": "ใช้สูตรไหน"
   },
   "Which goals did %@ support?": {
    "th": "%@ ช่วยเป้าไหน"
@@ -26704,6 +27046,9 @@
   "Why this pace?": {
    "th": "ทำไมต้องเร็วเท่านี้"
   },
+  "Why three numbers": {
+   "th": "ทำไมมีสามตัวเลข"
+  },
   "Why was my night like this?": {
    "th": "ทำไมเมื่อคืนเป็นแบบนี้"
   },
@@ -26763,6 +27108,13 @@
   },
   "Wide · your next planned routine, ready to start": {
    "th": "กว้าง · โปรแกรมถัดไป พร้อมเริ่ม"
+  },
+  "Wim Hof": {
+   "th": "Wim Hof"
+  },
+  "Wim Hof–style rounds typically use ~30 deeper breaths, then an empty hold, then a recovery inhale hold (~15s). Because holds and intensity are personal, this entry is guided: follow a trusted protocol you already know; NOOP times the session and shows reminders — it does not force breath holds.": {
+   "en": "About 30 deep breaths, an empty hold, then a ~15s recovery hold. A timer with reminders only.",
+   "th": "หายใจลึก ~30 ครั้ง กลั้นตอนลมหมด แล้วกลั้นตอนเข้า ~15 วิ มีแค่ตัวจับเวลาและการเตือน"
   },
   "Wind down": {
    "th": "ผ่อนคลายก่อนนอน"
@@ -27025,6 +27377,12 @@
   "Worth a look": {
    "th": "น่าดู"
   },
+  "Worth a look.": {
+   "th": "ควรสังเกต"
+  },
+  "Worth about %@ years in AgeLess": {
+   "th": "มีค่าราว %@ ปีใน AgeLess"
+  },
   "Worth adding": {
    "th": "น่าเพิ่ม"
   },
@@ -27210,6 +27568,10 @@
   "You can still bring your data in by importing a Health export from Data Sources. A build from the App Store, or one signed with a paid Apple Developer account, connects directly.": {
    "en": "You can still import a Health export from Data Sources.",
    "th": "ยังนำเข้าไฟล์สุขภาพได้จากแหล่งข้อมูล"
+  },
+  "You carried more Charge than you spent this week, so there is room to push if you want it.": {
+   "en": "More Recovery than you spent this week. Room to push if you like.",
+   "th": "สัปดาห์นี้ฟื้นมากกว่าที่ใช้ อยากฝึกเพิ่มก็ได้"
   },
   "You change the days and minutes on the next step.": {
    "th": "เปลี่ยนวันและนาทีได้ในขั้นถัดไป"
@@ -27477,6 +27839,24 @@
    "en": "Your ChatGPT plan's limit is reached. It resets on its own.",
    "th": "ถึงเพดานแผน ChatGPT แล้ว จะรีเซ็ตเองหรือเพิ่มเพดานได้"
   },
+  "Younger, but speeding up": {
+   "th": "เด็กกว่า แต่กำลังเร็วขึ้น"
+  },
+  "Your AgeLess age appears after 30 nights of sleep data.": {
+   "th": "อายุ AgeLess จะขึ้นหลังนอน 30 คืน"
+  },
+  "Your AgeLess age appears after 30 nights of sleep data. %lld so far.": {
+   "en": "Your AgeLess age needs 30 nights. %lld so far.",
+   "th": "อายุ AgeLess จะขึ้นหลังนอน 30 คืน ตอนนี้ %lld"
+  },
+  "Your AgeLess age is below your actual age and your pace is steady or slowing. %@ helps you most; keep it up.": {
+   "en": "Your AgeLess age is below your real age and steady. %@ helps most.",
+   "th": "อายุ AgeLess ต่ำกว่าอายุจริงและคงที่ %@ ช่วยมากที่สุด"
+  },
+  "Your AgeLess age is rising faster than the calendar. Start with %@; it is your strongest lever.": {
+   "en": "Your AgeLess age rises faster than the calendar. Start with %@.",
+   "th": "อายุ AgeLess เพิ่มเร็วกว่าปฏิทิน เริ่มจาก %@"
+  },
   "Your AgeLess is still settling until it has half a year of data.": {
    "th": "AgeLess จะนิ่งเมื่อมีข้อมูลครึ่งปี"
   },
@@ -27511,9 +27891,17 @@
    "en": "Your ChatGPT sign-in ended. Sign in again in Coach settings.",
    "th": "การเข้าสู่ระบบ ChatGPT หมดอายุ เข้าใหม่ในตั้งค่าโค้ช"
   },
+  "Your Effort outpaced your Charge this week. Watch for a dip in recovery.": {
+   "en": "Your Strain outpaced your Recovery this week.",
+   "th": "สัปดาห์นี้ Strain เกิน Recovery ระวังการฟื้นตัวตก"
+  },
   "Your GPS route for this session, recorded and stored on your device. Nothing leaves your phone.": {
    "en": "Your route, stored only on this phone.",
    "th": "เส้นทาง GPS ของครั้งนี้ เก็บในเครื่องเท่านั้น"
+  },
+  "Your HRV dipped while you were still. Want a minute to breathe?": {
+   "en": "Your HRV dipped while you were still. A minute to breathe?",
+   "th": "HRV ตกตอนที่คุณนิ่งอยู่ หายใจสักนาทีไหม"
   },
   "Your HRV has been above baseline for %lld days": {
    "th": "HRV สูงกว่าปกติมา %lld วัน"
@@ -27589,8 +27977,21 @@
   "Your backups are only on %@": {
    "th": "ไฟล์สำรองอยู่บน %@ เท่านั้น"
   },
+  "Your band": {
+   "th": "สายของคุณ"
+  },
   "Your bands": {
    "th": "สายของคุณ"
+  },
+  "Your bands report different numbers. Here's every source, and the one NOOP is using.": {
+   "en": "Your bands disagree. Here is every source and the one in use.",
+   "th": "สายแต่ละเส้นให้ค่าต่างกัน นี่คือทุกแหล่งและที่ใช้อยู่"
+  },
+  "Your basal rate falls by %lld kcal a day": {
+   "th": "พลังงานพื้นฐานลดวันละ %lld kcal"
+  },
+  "Your basal rate rises by %lld kcal a day": {
+   "th": "พลังงานพื้นฐานเพิ่มวันละ %lld kcal"
   },
   "Your best days are %@.": {
    "th": "วันที่ดีที่สุดของคุณคือ %@"
@@ -27655,6 +28056,10 @@
    "en": "Your body looks strained. Signals up: %@. Take it easy. Not a diagnosis.",
    "th": "ร่างกายดูล้า ค่าที่สูงขึ้น: %@ วันนี้พักหน่อย"
   },
+  "Your body-fat reading is an estimate, so this is not reliably better than Mifflin–St Jeor": {
+   "en": "Your body fat is an estimate, so this may be no better than Mifflin–St Jeor",
+   "th": "ค่าไขมันเป็นค่าประมาณ จึงไม่แน่ว่าดีกว่า Mifflin–St Jeor"
+  },
   "Your build is working: load at or above your usual, and it is paying off.": {
    "en": "It is working: more load, and it pays off.",
    "th": "กำลังได้ผล: ภาระสูงกว่าปกติและผลงานดีขึ้น"
@@ -27713,6 +28118,9 @@
   "Your cardio is below your usual while your strength work holds steady.": {
    "en": "Cardio is below usual while strength holds.",
    "th": "คาร์ดิโอต่ำกว่าปกติ เวตคงที่"
+  },
+  "Your cards": {
+   "th": "การ์ดของคุณ"
   },
   "Your choice": {
    "th": "ที่คุณเลือก"
@@ -27994,6 +28402,14 @@
   "Your last 28 days": {
    "th": "28 วันล่าสุดของคุณ"
   },
+  "Your last 30 days are less healthy than your six-month average, so your AgeLess age is starting to rise. %@ would help most right now.": {
+   "en": "Your last 30 days are below your six-month average. %@ would help most.",
+   "th": "30 วันล่าสุดแย่กว่าเฉลี่ยหกเดือน %@ ช่วยมากที่สุดตอนนี้"
+  },
+  "Your last 30 days beat your six-month average so clearly that your AgeLess age is falling. %@ helps you most; keep it up.": {
+   "en": "Your last 30 days beat your six-month average clearly. %@ helps most.",
+   "th": "30 วันล่าสุดดีกว่าเฉลี่ยหกเดือนมาก %@ ช่วยมากที่สุด"
+  },
   "Your last few sessions and their strain": {
    "th": "การฝึกล่าสุดและ Strain"
   },
@@ -28003,6 +28419,9 @@
   "Your last hard run was a while ago, so the range is wider. A new race or a hard run sharpens it.": {
    "en": "Your last hard run was a while ago, so the range is wide.",
    "th": "วิ่งหนักครั้งล่าสุดนานแล้ว ช่วงจึงกว้าง"
+  },
+  "Your last heart rate reading with the last three hours as a trace.": {
+   "th": "ชีพจรล่าสุดพร้อมกราฟสามชั่วโมง"
   },
   "Your last session at a glance.": {
    "th": "ครั้งล่าสุดโดยย่อ"
@@ -28019,6 +28438,10 @@
   },
   "Your lifts stand still": {
    "th": "แรงของคุณนิ่งอยู่"
+  },
+  "Your live heart rate is working from the strap, and charge, effort and rest build from it over your next few nights of wear, sharpening as it learns your baseline. Want your full history instantly? Import your WHOOP export in Data Sources and it backfills in about a minute.": {
+   "en": "Heart rate is live; scores build over the next nights. For history now, import your WHOOP export.",
+   "th": "ชีพจรสดใช้ได้แล้ว คะแนนจะมาในไม่กี่คืน อยากได้ประวัติทันทีให้นำเข้าไฟล์ WHOOP"
   },
   "Your logs": {
    "th": "บันทึกของคุณ"
@@ -28043,6 +28466,9 @@
   "Your measured load is available now. A first personal comparison appears after 21 complete days.": {
    "en": "Your load is here. A comparison follows after 21 full days.",
    "th": "มีภาระที่วัดได้แล้ว เทียบกับตัวเองหลังครบ 21 วัน"
+  },
+  "Your measured resting rate": {
+   "th": "พลังงานตอนพักที่วัดได้"
   },
   "Your measurements, and the three daily-energy estimates with their sources": {
    "th": "ค่าที่วัด และค่าประมาณพลังงานสามแบบ"
@@ -28232,6 +28658,10 @@
   "Your reason: “%@”": {
    "th": "เหตุผลของคุณ: “%@”"
   },
+  "Your recent habits beat your six-month average, so your AgeLess age is coming down. Your strongest next step: %@.": {
+   "en": "Your AgeLess age is coming down. Strongest next step: %@.",
+   "th": "30 วันล่าสุดดีกว่าเฉลี่ยหกเดือน อายุ AgeLess กำลังลด ต่อไป: %@"
+  },
   "Your recent nights have covered your need.": {
    "th": "คืนที่ผ่านมานอนพอแล้ว"
   },
@@ -28303,6 +28733,10 @@
   "Your sets": {
    "th": "เซ็ตของคุณ"
   },
+  "Your signals are aligned and your load is supported. A harder session is well backed today.": {
+   "en": "Signals and load look good. A harder session fits today.",
+   "th": "สัญญาณดีและภาระรับไหว วันนี้ฝึกหนักได้"
+  },
   "Your sleep consistency over four weeks: asleep and awake at the same times.": {
    "en": "Sleep consistency over four weeks.",
    "th": "ความสม่ำเสมอของการนอนใน 4 สัปดาห์"
@@ -28334,6 +28768,10 @@
   "Your strap and your scale agree.": {
    "th": "สายกับเครื่องชั่งตรงกัน"
   },
+  "Your strap hasn't synced today yet — this is an estimate until it does.": {
+   "en": "Your strap hasn't synced today; this is an estimate.",
+   "th": "วันนี้สายยังไม่ซิงก์ นี่เป็นค่าประมาณ"
+  },
   "Your strap history is in. NOOP is detecting and staging the night now.": {
    "en": "Strap history is in. Reading the night now.",
    "th": "ประวัติจากสายมาแล้ว กำลังตรวจการนอน"
@@ -28343,6 +28781,9 @@
   },
   "Your strap is bonded · %lld%% battery.": {
    "th": "จับคู่สายแล้ว · แบต %lld%%"
+  },
+  "Your strap is connected and saving data.": {
+   "th": "สายเชื่อมต่ออยู่และบันทึกข้อมูล"
   },
   "Your strap is connected. The first values appear once it has synced a night.": {
    "en": "Strap connected. Values appear after the first synced night.",
@@ -28420,6 +28861,9 @@
   },
   "Your swimming": {
    "th": "การว่ายน้ำของคุณ"
+  },
+  "Your target": {
+   "th": "เป้าของคุณ"
   },
   "Your targets, your pace, your progress.": {
    "th": "เป้า ความเร็ว และความคืบหน้าของคุณ"
@@ -28725,6 +29169,15 @@
   "a short night": {
    "th": "คืนที่นอนน้อย"
   },
+  "a strong night, supporting recovery": {
+   "th": "นอนดี ช่วยการฟื้นตัว"
+  },
+  "a touch below baseline": {
+   "th": "ต่ำกว่าปกตินิดหน่อย"
+  },
+  "a typical night": {
+   "th": "คืนปกติ"
+  },
   "a week": {
    "th": "ต่อสัปดาห์"
   },
@@ -28749,8 +29202,23 @@
   "above": {
    "th": "สูงกว่า"
   },
+  "above baseline, limiting recovery": {
+   "th": "สูงกว่าปกติ ทำให้ Recovery ลด"
+  },
+  "above baseline, supporting recovery": {
+   "th": "สูงกว่าปกติ ช่วย Recovery"
+  },
+  "above baseline, too small to change Charge": {
+   "th": "สูงกว่าปกติ แต่น้อยเกินจะมีผล"
+  },
+  "above your baseline - well recovered": {
+   "th": "สูงกว่าปกติ ฟื้นตัวดี"
+  },
   "above your usual": {
    "th": "สูงกว่าปกติ"
+  },
+  "above your usual (%@)": {
+   "th": "สูงกว่าปกติ (%@)"
   },
   "active": {
    "th": "ใช้งาน"
@@ -28766,6 +29234,9 @@
   },
   "after 5 min": {
    "th": "หลัง 5 นาที"
+  },
+  "ahead of plan": {
+   "th": "เร็วกว่าแผน"
   },
   "all history": {
    "th": "ประวัติทั้งหมด"
@@ -28791,6 +29262,9 @@
   "asleep": {
    "th": "หลับ"
   },
+  "asleep %@": {
+   "th": "นอน %@"
+  },
   "asleep last night": {
    "th": "หลับเมื่อคืน"
   },
@@ -28806,6 +29280,9 @@
   "at least %@": {
    "th": "อย่างน้อย %@"
   },
+  "at or below baseline": {
+   "th": "เท่าหรือต่ำกว่าปกติ"
+  },
   "at the current pace": {
    "th": "ด้วยความเร็วตอนนี้"
   },
@@ -28814,6 +29291,9 @@
   },
   "average": {
    "th": "เฉลี่ย"
+  },
+  "average %@ bpm": {
+   "th": "เฉลี่ย %@ bpm"
   },
   "average from two runs of 3 km": {
    "th": "เฉลี่ยจากการวิ่ง 3 กม. สองครั้ง"
@@ -28839,6 +29319,9 @@
   "avg · %lldd": {
    "th": "เฉลี่ย · %lld วัน"
   },
+  "balance so far": {
+   "th": "สมดุลจนถึงตอนนี้"
+  },
   "balanced": {
    "th": "สมดุล"
   },
@@ -28854,8 +29337,27 @@
   "before this goal": {
    "th": "ก่อนเป้านี้"
   },
+  "behind plan": {
+   "th": "ช้ากว่าแผน"
+  },
   "below": {
    "th": "ต่ำกว่า"
+  },
+  "below a good night, limiting recovery": {
+   "th": "นอนไม่ดีพอ ทำให้ Recovery ลด"
+  },
+  "below baseline, limiting recovery": {
+   "th": "ต่ำกว่าปกติ ทำให้ Recovery ลด"
+  },
+  "below baseline, limiting recovery, though low resting HR suggests this may be parasympathetic saturation rather than fatigue": {
+   "en": "below baseline, limiting recovery; the low resting HR hints it may not be fatigue",
+   "th": "ต่ำกว่าปกติ ทำให้ Recovery ลด แต่ชีพจรพักต่ำ อาจไม่ใช่ความล้า"
+  },
+  "below baseline, supporting recovery": {
+   "th": "ต่ำกว่าปกติ ช่วย Recovery"
+  },
+  "below baseline, too small to change Charge": {
+   "th": "ต่ำกว่าปกติ แต่น้อยเกินจะมีผล"
   },
   "below your usual": {
    "th": "ต่ำกว่าปกติ"
@@ -28890,6 +29392,9 @@
   "breaths/min": {
    "th": "ครั้ง/นาที"
   },
+  "building": {
+   "th": "กำลังเพิ่ม"
+  },
   "by %@": {
    "th": "ภายใน %@"
   },
@@ -28898,6 +29403,9 @@
   },
   "calm": {
    "th": "สงบ"
+  },
+  "captured": {
+   "th": "เก็บแล้ว"
   },
   "cardio points": {
    "th": "แต้มคาร์ดิโอ"
@@ -28917,8 +29425,14 @@
   "completed — effect not rated": {
    "th": "เสร็จ ยังไม่ให้คะแนนผล"
   },
+  "cooler than baseline, limiting recovery": {
+   "th": "เย็นกว่าปกติ ทำให้ Recovery ลด"
+  },
   "covered": {
    "th": "ครอบคลุม"
+  },
+  "currently moving away from the target": {
+   "th": "กำลังห่างจากเป้า"
   },
   "day": {
    "th": "วัน"
@@ -28965,11 +29479,20 @@
   "down": {
    "th": "ลง"
   },
+  "down %lld points": {
+   "th": "ลดลง %lld จุด"
+  },
+  "down 1 point": {
+   "th": "ลดลง 1 จุด"
+  },
   "drink": {
    "th": "เครื่องดื่ม"
   },
   "drop": {
    "th": "ลดลง"
+  },
+  "due now": {
+   "th": "ถึงเวลาแล้ว"
   },
   "e.g. 18 hard sets a week for legs": {
    "th": "เช่น ขาสัปดาห์ละ 18 เซ็ตหนัก"
@@ -29037,11 +29560,20 @@
   "effort %@": {
    "th": "Strain %@"
   },
+  "elevated - overtraining or illness can do this": {
+   "th": "สูง อาจจากฝึกหนักหรือกำลังป่วย"
+  },
   "ends today": {
    "th": "จบวันนี้"
   },
+  "entered %@": {
+   "th": "ใส่เมื่อ %@"
+  },
   "entries": {
    "th": "รายการ"
+  },
+  "est.": {
+   "th": "ประมาณ"
   },
   "est. from activity": {
    "th": "ประมาณจากกิจกรรม"
@@ -29055,11 +29587,17 @@
   "est. from strap data": {
    "th": "ประมาณจากข้อมูลสาย"
   },
+  "est. · %@": {
+   "th": "ประมาณ · %@"
+  },
   "estimated": {
    "th": "ประมาณ"
   },
   "estimated one-rep max %lld %@": {
    "th": "1RM ประมาณ %lld %@"
+  },
+  "estimated, activity level %lld": {
+   "th": "ประมาณ ระดับการขยับ %lld"
   },
   "every reading you've entered": {
    "th": "ทุกค่าที่กรอก"
@@ -29088,6 +29626,9 @@
   "fits": {
    "th": "ตรง"
   },
+  "flat": {
+   "th": "คงที่"
+  },
   "food.action.scan": {
    "th": "สแกน"
   },
@@ -29115,6 +29656,9 @@
   "from R-R": {
    "th": "จาก R-R"
   },
+  "from profile": {
+   "th": "จากโปรไฟล์"
+  },
   "from the strap": {
    "th": "จากสาย"
   },
@@ -29123,6 +29667,9 @@
   },
   "from your data": {
    "th": "จากข้อมูลของคุณ"
+  },
+  "from your height, weight and age": {
+   "th": "จากส่วนสูง น้ำหนัก และอายุ"
   },
   "from your report": {
    "th": "จากรายงานของคุณ"
@@ -29162,6 +29709,9 @@
   },
   "holds back": {
    "th": "ฉุด"
+  },
+  "hour %lld": {
+   "th": "ชั่วโมงที่ %lld"
   },
   "hours a week": {
    "th": "ชั่วโมงต่อสัปดาห์"
@@ -29225,8 +29775,14 @@
   "in the last four weeks": {
    "th": "ใน 4 สัปดาห์ล่าสุด"
   },
+  "in your normal range": {
+   "th": "อยู่ในช่วงปกติของคุณ"
+  },
   "incomplete": {
    "th": "ไม่ครบ"
+  },
+  "just now": {
+   "th": "เมื่อกี้"
   },
   "kcal": {
    "th": "kcal"
@@ -29245,6 +29801,12 @@
   },
   "kcal over": {
    "th": "kcal เกิน"
+  },
+  "kcal total so far": {
+   "th": "kcal รวมจนถึงตอนนี้"
+  },
+  "kcal/min": {
+   "th": "kcal/นาที"
   },
   "kg": {
    "th": "กก."
@@ -29312,6 +29874,9 @@
   "low": {
    "th": "ต่ำ"
   },
+  "low - similar load every day raises strain/illness risk": {
+   "th": "ต่ำ ฝึกเท่ากันทุกวันเสี่ยงล้าหรือป่วย"
+  },
   "low-stress days · %lldd": {
    "th": "วันที่เครียดต่ำ · %lld วัน"
   },
@@ -29336,11 +29901,17 @@
   "measured %@, target %@": {
    "th": "วัดได้ %@ เป้า %@"
   },
+  "measured on %lld of %lld days": {
+   "th": "วัดได้ %1$lld จาก %2$lld วัน"
+  },
   "measured, forecast %@": {
    "th": "วัดได้ คาดไว้ %@"
   },
   "mg": {
    "th": "มก."
+  },
+  "mid": {
+   "th": "กลาง"
   },
   "min": {
    "th": "นาที"
@@ -29363,6 +29934,9 @@
   "moderate": {
    "th": "ปานกลาง"
   },
+  "monotony %@": {
+   "th": "ความซ้ำ %@"
+  },
   "month": {
    "th": "เดือน"
   },
@@ -29371,6 +29945,9 @@
   },
   "more": {
    "th": "เพิ่มเติม"
+  },
+  "more overnight wear to unlock your %@ baseline": {
+   "th": "ใส่นอนเพิ่มอีกเพื่อให้มีค่าปกติของ %@"
   },
   "more than usual": {
    "th": "มากกว่าปกติ"
@@ -29386,6 +29963,9 @@
    "en": "last one about %@ ago. A rough guide.",
    "th": "ครั้งล่าสุดราว %@ ก่อน เป็นค่าคร่าวๆ"
   },
+  "mostly modelled — only %lld of %lld days measured": {
+   "th": "ส่วนใหญ่ประมาณ วัดจริง %lld จาก %lld วัน"
+  },
   "moved": {
    "th": "เลื่อนแล้ว"
   },
@@ -29398,11 +29978,20 @@
   "ms": {
    "th": "ms"
   },
+  "near baseline": {
+   "th": "ใกล้ปกติ"
+  },
   "need %@ h": {
    "th": "ต้องการ %@ ชม."
   },
+  "needs a tracked night": {
+   "th": "ต้องมีคืนที่บันทึก"
+  },
   "needs history": {
    "th": "ต้องมีประวัติ"
+  },
+  "needs ~2 weeks of food logs and weigh-ins": {
+   "th": "ต้องบันทึกอาหารและชั่งราว 2 สัปดาห์"
   },
   "negative": {
    "th": "ทางลบ"
@@ -29437,6 +30026,9 @@
   "no Effort recorded": {
    "th": "ไม่มี Strain"
   },
+  "no change": {
+   "th": "ไม่เปลี่ยน"
+  },
   "no clear direction": {
    "th": "ไม่มีทิศทางชัดเจน"
   },
@@ -29449,8 +30041,14 @@
   "no load left": {
    "th": "ไม่มีภาระเหลือ"
   },
+  "no reading yet": {
+   "th": "ยังไม่มีค่า"
+  },
   "no readings yet": {
    "th": "ยังไม่มีค่า"
+  },
+  "no start or target set": {
+   "th": "ยังไม่ตั้งจุดเริ่มหรือเป้า"
   },
   "no time of its own": {
    "th": "ไม่มีเวลาของตัวเอง"
@@ -29467,14 +30065,23 @@
   "not known": {
    "th": "ไม่ทราบ"
   },
+  "not known yet": {
+   "th": "ยังไม่รู้"
+  },
   "not measured": {
    "th": "ไม่ได้วัด"
+  },
+  "not trained": {
+   "th": "ไม่ได้ฝึก"
   },
   "not trained in this week": {
    "th": "สัปดาห์นี้ไม่ได้ฝึก"
   },
   "not yet": {
    "th": "ยังไม่มี"
+  },
+  "nothing planned": {
+   "th": "ไม่มีแผน"
   },
   "now": {
    "th": "ตอนนี้"
@@ -29533,6 +30140,9 @@
   "older": {
    "th": "แก่กว่า"
   },
+  "on course": {
+   "th": "ตามทาง"
+  },
   "on demand · today's R-R": {
    "th": "วัดเมื่อสั่ง · R-R วันนี้"
   },
@@ -29565,6 +30175,9 @@
   },
   "pace, distance, load": {
    "th": "เพซ ระยะทาง ภาระ"
+  },
+  "part measured, part modelled — %lld of %lld days": {
+   "th": "วัดบางส่วน ประมาณบางส่วน — %1$lld จาก %2$lld วัน"
   },
   "partial": {
    "th": "บางส่วน"
@@ -29608,6 +30221,9 @@
   "raw on-device stages": {
    "th": "ช่วงการนอนดิบจากเครื่อง"
   },
+  "readiness.rest": {
+   "th": "พัก"
+  },
   "ready": {
    "th": "พร้อม"
   },
@@ -29619,6 +30235,9 @@
   },
   "rising": {
    "th": "กำลังเพิ่ม"
+  },
+  "running a little high": {
+   "th": "สูงนิดหน่อย"
   },
   "running balance": {
    "th": "ยอดสะสม"
@@ -29677,6 +30296,21 @@
   "slight": {
    "th": "เล็กน้อย"
   },
+  "slightly above baseline, limiting recovery": {
+   "th": "สูงกว่าปกติเล็กน้อย ทำให้ Recovery ลด"
+  },
+  "slightly above baseline, supporting recovery": {
+   "th": "สูงกว่าปกติเล็กน้อย ช่วย Recovery"
+  },
+  "slightly below baseline, limiting recovery": {
+   "th": "ต่ำกว่าปกติเล็กน้อย ทำให้ Recovery ลด"
+  },
+  "slightly below baseline, supporting recovery": {
+   "th": "ต่ำกว่าปกติเล็กน้อย ช่วย Recovery"
+  },
+  "slightly raised vs baseline": {
+   "th": "สูงกว่าปกติเล็กน้อย"
+  },
   "slower than this stays easy": {
    "th": "ช้ากว่านี้คือเบา"
   },
@@ -29697,6 +30331,9 @@
   },
   "starting at %@": {
    "th": "เริ่ม %@"
+  },
+  "starting soon": {
+   "th": "ใกล้เริ่มแล้ว"
   },
   "starting value": {
    "th": "ค่าเริ่มต้น"
@@ -29860,6 +30497,9 @@
   "studio.title.strength": {
    "th": "แรง"
   },
+  "suppressed - a sign of autonomic fatigue": {
+   "th": "ถูกกด เป็นสัญญาณของความล้า"
+  },
   "surplus": {
    "th": "เกิน"
   },
@@ -29935,6 +30575,12 @@
   "thin data": {
    "th": "ข้อมูลน้อย"
   },
+  "this Mac": {
+   "th": "Mac เครื่องนี้"
+  },
+  "this device": {
+   "th": "เครื่องนี้"
+  },
   "this morning": {
    "th": "เช้านี้"
   },
@@ -29977,6 +30623,9 @@
   "tonnes lifted per week": {
    "th": "ตันที่ยกต่อสัปดาห์"
   },
+  "too slow to project an arrival": {
+   "th": "ช้าเกินกว่าจะคาดวันได้"
+  },
   "top set": {
    "th": "เซ็ตหนักสุด"
   },
@@ -29989,8 +30638,14 @@
   "top set, added": {
    "th": "เซ็ตหนักสุด เพิ่มแล้ว"
   },
+  "total burned so far": {
+   "th": "ที่เผาจนถึงตอนนี้"
+  },
   "total volume": {
    "th": "ปริมาณรวม"
+  },
+  "tracked, not scored": {
+   "th": "บันทึกแต่ไม่คิดคะแนน"
   },
   "trained": {
    "th": "ฝึกแล้ว"
@@ -30007,11 +30662,17 @@
   "typically %@": {
    "th": "ปกติ %@"
   },
+  "unavailable": {
+   "th": "ไม่มีข้อมูล"
+  },
   "unconfirmed": {
    "th": "ยังไม่ยืนยัน"
   },
   "under an hour": {
    "th": "ไม่ถึงชั่วโมง"
+  },
+  "under your usual": {
+   "th": "ต่ำกว่าปกติ"
   },
   "unit": {
    "th": "หน่วย"
@@ -30031,8 +30692,17 @@
   "up": {
    "th": "ขึ้น"
   },
+  "up %lld points": {
+   "th": "เพิ่มขึ้น %lld จุด"
+  },
+  "up 1 point": {
+   "th": "เพิ่มขึ้น 1 จุด"
+  },
   "up to %@": {
    "th": "ได้ถึง %@"
+  },
+  "up vs baseline - sometimes an early sign of getting sick": {
+   "th": "สูงกว่าปกติ บางครั้งเป็นสัญญาณแรกของการป่วย"
   },
   "usual": {
    "th": "ปกติ"
@@ -30094,6 +30764,9 @@
   "wake": {
    "th": "ตื่น"
   },
+  "warmer than baseline, limiting recovery": {
+   "th": "อุ่นกว่าปกติ ทำให้ Recovery ลด"
+  },
   "watching": {
    "th": "เฝ้าดู"
   },
@@ -30102,6 +30775,18 @@
   },
   "week": {
    "th": "สัปดาห์"
+  },
+  "week in progress": {
+   "th": "สัปดาห์ยังไม่จบ"
+  },
+  "week met": {
+   "th": "ทำครบสัปดาห์"
+  },
+  "week missed": {
+   "th": "ไม่ครบสัปดาห์"
+  },
+  "week protected": {
+   "th": "สัปดาห์ที่ได้รับการยกเว้น"
   },
   "weeks": {
    "th": "สัปดาห์"
@@ -30112,11 +30797,23 @@
   "weigh-ins": {
    "th": "ครั้งที่ชั่ง"
   },
+  "weight history": {
+   "th": "ประวัติน้ำหนัก"
+  },
   "weight × reps": {
    "th": "น้ำหนัก × ครั้ง"
   },
   "weighted sets": {
    "th": "เซ็ตถ่วงน้ำหนัก"
+  },
+  "well above your usual": {
+   "th": "สูงกว่าปกติมาก"
+  },
+  "well above your usual (%@) - watch fatigue": {
+   "th": "สูงกว่าปกติมาก (%@) ระวังความล้า"
+  },
+  "well under your usual": {
+   "th": "ต่ำกว่าปกติมาก"
   },
   "what are you logging?": {
    "th": "บันทึกอะไร"
@@ -30220,6 +30917,9 @@
   "~%@ kcal, estimated from the strap's heart rate and movement": {
    "th": "~%@ kcal ประมาณจากชีพจรและการเคลื่อนไหวของสาย"
   },
+  "~%@ projected": {
+   "th": "คาดไว้ ~%@"
+  },
   "~day %lld": {
    "th": "~วันที่ %lld"
   },
@@ -30263,6 +30963,9 @@
   "↓ Tired": {
    "th": "↓ เหนื่อย"
   },
+  "−%@ yrs": {
+   "th": "−%@ ปี"
+  },
   "≈ %@ / %@ kcal": {
    "th": "≈ %@ / %@ kcal"
   },
@@ -30275,11 +30978,20 @@
   "≈ %@ steps at this setting": {
    "th": "≈ %@ ก้าวที่ค่านี้"
   },
+  "≈%lld kcal/day": {
+   "th": "≈%lld kcal/วัน"
+  },
+  "▼ 6-month average · ↑↓ last 30 days": {
+   "th": "▼ เฉลี่ย 6 เดือน · ↑↓ 30 วันล่าสุด"
+  },
   "⭐ %@ reached": {
    "th": "⭐ ถึง %@ แล้ว"
   },
   "⭐ %lld daily goals reached": {
    "th": "⭐ ถึงเป้าประจำวัน %lld ข้อ"
+  },
+  "🔥 %@ kcal today": {
+   "th": "🔥 วันนี้ %@ kcal"
   }
  }
 }
