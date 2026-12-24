@@ -38,6 +38,7 @@ struct SmartAlarmView: View {
     // FrameRouter). ≥2 = the strap is persistently refusing the alarm (a corrupted clock/alarm register),
     // which the strapRejectedCard surfaces with reset guidance. @AppStorage so it updates live.
     @AppStorage("alarm.rejectStreak") private var alarmRejectStreak = 0
+    @AppStorage(PuffinExperiment.defaultsKey) private var whoop5AlarmAllowed = false
     /// Calendar weekday numbers laid out Monday-first (Mon…Sun → 2,3,4,5,6,7,1), matching AutomationsView.
     private nonisolated static let weekdayOrder = [2, 3, 4, 5, 6, 7, 1]
 
@@ -393,11 +394,18 @@ struct SmartAlarmView: View {
                     // was truth-synced once a real 4.0 wake was confirmed (PR #535: official-app wire
                     // capture + on-device buzz by the capture author); 5/MG remains experimental, so this
                     // gated branch keeps its backup-alarm wording.
-                    if model.whoop5Detected && !PuffinExperiment.isEnabled {
-                        Text("WHOOP 5/MG strap alarms require Protocol probes (Test Centre → 5/MG protocol diagnostics). Your wake time is saved, but the strap is not armed yet. Keep a backup alarm.")
+                    if model.whoop5Detected && !whoop5AlarmAllowed {
+                        Text("Your strap will not buzz yet. On a WHOOP 5.0 or MG the strap alarm is still being tested, so it has to be switched on once. Keep a second alarm for anything you cannot miss.")
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.statusWarningForeground)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                        Button {
+                            whoop5AlarmAllowed = true
+                            rearmStrapAlarmIfOn()
+                        } label: {
+                            Text("Switch on the strap alarm")
+                        }
+                        .buttonStyle(NoopButtonStyle(.primary, fullWidth: true))
                     } else if model.whoop5Detected {
                         // 5/MG with Protocol probes ON: the rev-4 command arms the strap. One wake was
                         // captured on an MG (#864) and one reported on a 5.0 without a log (#2464);
@@ -692,7 +700,7 @@ struct SmartAlarmView: View {
     /// A strap that is merely disconnected is NOT excluded here: `armStrapAlarm` queues and arms on
     /// reconnect, so the alarm is real and the countdown to it is true.
     private var strapAlarmWillArm: Bool {
-        NextStrapAlarm.willArm(whoop5Detected: model.whoop5Detected)
+        !(model.whoop5Detected && !whoop5AlarmAllowed)
     }
 
     /// The one moment every alarm readout on this screen is derived from, or nil when nothing will fire.
