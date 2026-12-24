@@ -18,6 +18,9 @@
   "% Max": {
    "th": "% สูงสุด"
   },
+  "%1$.0f hours": {
+   "th": "%1$.0f ชั่วโมง"
+  },
   "%1$@ of %2$@ kcal eaten": {
    "th": "กินแล้ว %1$@ จาก %2$@ kcal"
   },
@@ -30,6 +33,9 @@
   "%1$lld of %2$lld days reached": {
    "th": "ทำได้ %1$lld จาก %2$lld วัน"
   },
+  "%@ %% of calories": {
+   "th": "%@ %% ของแคลอรี"
+  },
   "%@ %@ higher %@ for each %@ more": {
    "th": "%@ %@ %@ สูงขึ้นทุก %@ ที่เพิ่ม"
   },
@@ -38,6 +44,9 @@
   },
   "%@ %@ higher %@ when it was late": {
    "th": "%@ %@ %@ สูงกว่าเมื่อทำดึก"
+  },
+  "%@ %@ kcal": {
+   "th": "%@ %@ kcal"
   },
   "%@ %@ lower %@ for each %@ more": {
    "th": "%@ %@ %@ ต่ำลงทุก %@ ที่เพิ่ม"
@@ -122,6 +131,12 @@
    "en": "%@ takes no audio. Voice is written down on this phone.",
    "th": "%@ ฟังเสียงไม่ได้ จะถอดเป็นข้อความในเครื่องนี้แทน"
   },
+  "%@ done, %@ to go.": {
+   "th": "เสร็จ %@ เหลือ %@"
+  },
+  "%@ drinks a day": {
+   "th": "เครื่องดื่มวันละ %@"
+  },
   "%@ e1RM": {
    "th": "1RM ประมาณ %@"
   },
@@ -138,6 +153,12 @@
   "%@ for %@: none of the last three months lasted this long.": {
    "en": "%@ for %@: your longest in three months.",
    "th": "%@ ใน %@: นานที่สุดใน 3 เดือน"
+  },
+  "%@ g a day": {
+   "th": "วันละ %@ ก."
+  },
+  "%@ g salt a day": {
+   "th": "เกลือวันละ %@ ก."
   },
   "%@ gets few hard sets for your goal.": {
    "th": "%@ มีเซ็ตหนักน้อยไปสำหรับเป้านี้"
@@ -271,6 +292,9 @@
   "%@ kcal active (estimate)": {
    "th": "%@ kcal จากการขยับ (ประมาณ)"
   },
+  "%@ kcal eaten": {
+   "th": "กินไป %@ kcal"
+  },
   "%@ kcal past a usual day": {
    "th": "เกินวันปกติ %@ kcal"
   },
@@ -292,6 +316,9 @@
   "%@ lb": {
    "th": "%@ ปอนด์"
   },
+  "%@ less": {
+   "th": "น้อยลง %@"
+  },
   "%@ less moved": {
    "th": "ยกน้อยลง %@"
   },
@@ -303,6 +330,9 @@
   },
   "%@ lower on days with this.": {
    "th": "วันที่มีสิ่งนี้ ต่ำลง %@"
+  },
+  "%@ mg a day": {
+   "th": "วันละ %@ มก."
   },
   "%@ mi": {
    "th": "%@ ไมล์"
@@ -367,6 +397,9 @@
   "%@ of %@ kcal eaten": {
    "th": "กินแล้ว %@ จาก %@ kcal"
   },
+  "%@ of %@ litres": {
+   "th": "%1$@ จาก %2$@ ลิตร"
+  },
   "%@ of %@ steps": {
    "th": "%@ จาก %@ ก้าว"
   },
@@ -376,12 +409,25 @@
   "%@ of %@ used": {
    "th": "ใช้ไป %@ จาก %@"
   },
+  "%@ of calories": {
+   "th": "%@ ของแคลอรี"
+  },
   "%@ of recording left, but tonight needs about %@. Charge before bed.": {
    "en": "%@ of recording left; tonight needs about %@. Charge before bed.",
    "th": "บันทึกได้อีก %@ แต่คืนนี้ต้องใช้ราว %@ ชาร์จก่อนนอน"
   },
+  "%@ of the calories have no food group, so the note is uncertain.": {
+   "en": "%@ of the calories have no food group, so the note is unsure.",
+   "th": "%@ ของแคลอรีไม่มีหมวดอาหาร คะแนนจึงไม่แน่นอน"
+  },
+  "%@ of the calories have no food group.": {
+   "th": "%@ ของแคลอรีไม่มีหมวดอาหาร"
+  },
   "%@ of today calm": {
    "th": "วันนี้สงบ %@"
+  },
+  "%@ of your weight a week, for you about %@.": {
+   "th": "สัปดาห์ละ %@ ของน้ำหนัก สำหรับคุณราว %@"
   },
   "%@ on %@ days %@": {
    "th": "%@ ใน %@ วัน %@"
@@ -404,8 +450,20 @@
   "%@ over target": {
    "th": "เกินเป้า %@"
   },
+  "%@ percentage points": {
+   "th": "%@ จุดเปอร์เซ็นต์"
+  },
   "%@ points": {
    "th": "%@ แต้ม"
+  },
+  "%@ portions a day": {
+   "th": "วันละ %@ ส่วน"
+  },
+  "%@ products": {
+   "th": "%@ รายการ"
+  },
+  "%@ products · %@": {
+   "th": "%@ รายการ · %@"
   },
   "%@ repetitions a week": {
    "th": "%@ ครั้งต่อสัปดาห์"
@@ -530,17 +588,26 @@
   "%@ your %lld-day average of %@": {
    "th": "%1$@ ค่าเฉลี่ย %2$lld วันที่ %3$@"
   },
+  "%@ · %@ a week": {
+   "th": "%@ · สัปดาห์ละ %@"
+  },
   "%@ · %@ to %@": {
    "th": "%@ · %@ ถึง %@"
   },
   "%@ · %lld kcal": {
    "th": "%@ · %lld kcal"
   },
+  "%@ · %lld mg": {
+   "th": "%1$@ · %2$lld มก."
+  },
   "%@ · %lld min": {
    "th": "%@ · %lld นาที"
   },
   "%@ · about %@ left": {
    "th": "%1$@ · เหลือราว %2$@"
+  },
+  "%@ · amount not logged": {
+   "th": "%@ · ไม่ได้บันทึกปริมาณ"
   },
   "%@ · best %lld": {
    "th": "%@ · ดีสุด %lld"
@@ -584,6 +651,9 @@
   "%@%lld vs usual": {
    "th": "%@%lld จากปกติ"
   },
+  "%@, %@ kcal": {
+   "th": "%@, %@ kcal"
+  },
   "%@, %@. If today does not suit, you can move it in the plan.": {
    "th": "%@, %@ ถ้าวันนี้ไม่สะดวก ย้ายได้ในแผน"
   },
@@ -613,8 +683,14 @@
   "%@, long-term": {
    "th": "%@ ระยะยาว"
   },
+  "%@, nothing logged": {
+   "th": "%@ ยังไม่บันทึก"
+  },
   "%@, pace %@": {
    "th": "%@ เพซ %@"
+  },
+  "%@, started at %@": {
+   "th": "%@ เริ่ม %@"
   },
   "%@, typical %@": {
    "th": "%@ ปกติ %@"
@@ -646,6 +722,9 @@
   "%@: %@ is above your estimated one-rep max of %@ for this movement. The estimate is a projection, not a lift you made — but check the number.": {
    "en": "%@: %@ is above your estimated one-rep max of %@. Check the number.",
    "th": "%@: %@ สูงกว่า 1RM ที่ประมาณไว้ (%@) ลองตรวจตัวเลขอีกครั้ง"
+  },
+  "%@: %@ litres": {
+   "th": "%1$@: %2$@ ลิตร"
   },
   "%@: %@ of %@ · %@": {
    "th": "%@: %@ จาก %@ · %@"
@@ -834,6 +913,9 @@
   "%lld days left.": {
    "th": "เหลือ %lld วัน"
   },
+  "%lld days logged in a row": {
+   "th": "บันทึกต่อเนื่อง %lld วัน"
+  },
   "%lld days not measured": {
    "th": "ไม่ได้วัด %lld วัน"
   },
@@ -863,6 +945,10 @@
   },
   "%lld entries": {
    "th": "%lld รายการ"
+  },
+  "%lld entries from the last 14 days follow the corrected values. Their amounts and times stay.": {
+   "en": "%lld entries of the last 14 days use the corrected values.",
+   "th": "%lld รายการใน 14 วันใช้ค่าที่แก้ ปริมาณและเวลาเท่าเดิม"
   },
   "%lld entries have not changed for 30 days, so no difference can show for them yet.": {
    "th": "%lld รายการเหมือนเดิมมา 30 วัน จึงยังเทียบไม่ได้"
@@ -898,6 +984,9 @@
   "%lld hard sets %@": {
    "th": "%1$lld เซ็ตหนัก %2$@"
   },
+  "%lld hours": {
+   "th": "%lld ชั่วโมง"
+  },
   "%lld hours excluded — you were moving.": {
    "th": "ไม่นับ %lld ชั่วโมง เพราะกำลังเคลื่อนไหว"
   },
@@ -913,6 +1002,9 @@
   "%lld inside 10–20": {
    "th": "%lld อยู่ใน 10–20"
   },
+  "%lld intakes still in the estimate. Rough guide only, based on what you logged.": {
+   "th": "ยังนับอยู่ %lld รายการ เป็นค่าคร่าวๆ"
+  },
   "%lld kcal": {
    "th": "%lld kcal"
   },
@@ -925,8 +1017,18 @@
   "%lld lifts": {
    "th": "%lld ท่ายก"
   },
+  "%lld logged caffeines are past your bedtime cutoff. They may still be on board and keep you up. Just a timing heads-up.": {
+   "en": "%lld caffeines are past your bedtime cutoff and may keep you up.",
+   "th": "คาเฟอีน %lld รายการเลยเวลาตัดก่อนนอน อาจทำให้นอนไม่หลับ"
+  },
   "%lld milestones reached": {
    "th": "ถึงหลัก %lld ครั้ง"
+  },
+  "%lld millilitres": {
+   "th": "%lld มิลลิลิตร"
+  },
+  "%lld millilitres from Apple Health. Edit it in the app that logged it.": {
+   "th": "%lld มิลลิลิตรจาก Apple Health แก้ในแอปที่บันทึก"
   },
   "%lld min": {
    "th": "%lld นาที"
@@ -951,6 +1053,9 @@
   },
   "%lld minutes": {
    "th": "%lld นาที"
+  },
+  "%lld ml": {
+   "th": "%lld มล."
   },
   "%lld months in a row": {
    "th": "%lld เดือนติดกัน"
@@ -1248,6 +1353,14 @@
   "%lld unread": {
    "th": "ยังไม่อ่าน %lld"
   },
+  "%lld vitamins and minerals are taken from a similar food in the German Nutrient Database.": {
+   "en": "%lld vitamins and minerals come from a similar food in the German database.",
+   "th": "วิตามินและแร่ธาตุ %lld ค่าใช้จากอาหารคล้ายกันในฐานข้อมูลเยอรมัน"
+  },
+  "%lld vitamins and minerals are your coach's estimate. No similar food in the German Nutrient Database was close enough. Treat them as rough.": {
+   "en": "%lld vitamins and minerals are your coach's rough estimate.",
+   "th": "วิตามินและแร่ธาตุ %lld ค่าโค้ชประมาณ เป็นค่าคร่าวๆ"
+  },
   "%lld waiting for you to confirm": {
    "th": "รอยืนยัน %lld"
   },
@@ -1336,6 +1449,9 @@
    "en": "%lld%% left. Recording stops near 10%%, so charge before bed.",
    "th": "แบตสายเหลือ %lld%% ต่ำกว่า 10%% จะหยุดบันทึก ชาร์จก่อนนอน"
   },
+  "%lld%% of today's goal": {
+   "th": "%lld%% ของเป้าวันนี้"
+  },
   "%lld/%lld rated": {
    "th": "ให้คะแนน %lld/%lld"
   },
@@ -1344,6 +1460,9 @@
   },
   "%lld:%@ /km": {
    "th": "%lld:%@ /กม."
+  },
+  "%lldh ago": {
+   "th": "%lld ชม. ก่อน"
   },
   "%lldh elevated": {
    "th": "สูง %lld ชม."
@@ -1366,6 +1485,9 @@
   "+ Cup": {
    "th": "+ แก้ว"
   },
+  "+%@ kcal for your active day": {
+   "th": "+%@ kcal เพราะวันนี้ขยับเยอะ"
+  },
   "+%lld more": {
    "th": "อีก %lld"
   },
@@ -1383,6 +1505,10 @@
   },
   "/min": {
    "th": "/นาที"
+  },
+  "0.83 g for every kilogram of a healthy body weight, the amount the European Food Safety Authority (EFSA) recommends for adults. If you train hard, more is fine.": {
+   "en": "0.83 g per kg of body weight, as EFSA recommends. More is fine if you train hard.",
+   "th": "0.83 ก. ต่อน้ำหนัก 1 กก. ตามที่ EFSA แนะนำ ถ้าฝึกหนักกินมากกว่านี้ได้"
   },
   "1 day in a row": {
    "th": "1 วันติดกัน"
@@ -1402,6 +1528,9 @@
   "1 goal": {
    "th": "1 เป้าหมาย"
   },
+  "1 hour": {
+   "th": "1 ชั่วโมง"
+  },
   "1 hour excluded — you were moving.": {
    "th": "ไม่นับ 1 ชั่วโมง เพราะกำลังเคลื่อนไหว"
   },
@@ -1420,6 +1549,18 @@
   },
   "1 night ago": {
    "th": "1 คืนก่อน"
+  },
+  "1 of %lld (%@)": {
+   "th": "1 จาก %lld (%@)"
+  },
+  "1 portion (%@ g)": {
+   "th": "1 ส่วน (%@ ก.)"
+  },
+  "1 portion (%@ ml)": {
+   "th": "1 ส่วน (%@ มล.)"
+  },
+  "1 portion (%@)": {
+   "th": "1 ส่วน (%@)"
   },
   "1 reading · %@": {
    "th": "วัด 1 ครั้ง · %@"
@@ -1441,6 +1582,9 @@
   },
   "1 sport": {
    "th": "1 กีฬา"
+  },
+  "1 to 3 years": {
+   "th": "1 ถึง 3 ปี"
   },
   "1 weekly or monthly goal": {
    "th": "เป้าสัปดาห์หรือเดือน 1 ข้อ"
@@ -1481,6 +1625,9 @@
   },
   "10 years": {
    "th": "10 ปี"
+  },
+  "100 days logged": {
+   "th": "บันทึกครบ 100 วัน"
   },
   "12-hour": {
    "th": "12 ชั่วโมง"
@@ -1545,6 +1692,9 @@
   },
   "30 days": {
    "th": "30 วัน"
+  },
+  "30 days logged": {
+   "th": "บันทึกครบ 30 วัน"
   },
   "30 nights": {
    "th": "30 คืน"
@@ -1613,8 +1763,15 @@
   "A back that holds up": {
    "th": "หลังที่แข็งแรงทนทาน"
   },
+  "A band, not a promise. Forge redraws it every week with your real weight.": {
+   "en": "A band, not a promise. Redrawn weekly with your real weight.",
+   "th": "เป็นช่วง ไม่ใช่คำสัญญา วาดใหม่ทุกสัปดาห์ตามน้ำหนักจริง"
+  },
   "A bit tired": {
    "th": "เหนื่อยเล็กน้อย"
+  },
+  "A break week from today": {
+   "th": "สัปดาห์พักเริ่มวันนี้"
   },
   "A buzz confirms a workout starting and saving.": {
    "th": "สั่นเมื่อเวิร์กเอาต์เริ่มและบันทึก"
@@ -1642,6 +1799,9 @@
   "A change to your diet plan, waiting on the plan page": {
    "th": "การเปลี่ยนแผนอาหารรออยู่ในหน้าแผน"
   },
+  "A chicken or turkey breast, 150 g": {
+   "th": "อกไก่ 150 ก."
+  },
   "A common starting point": {
    "th": "จุดเริ่มที่คนนิยม"
   },
@@ -1661,6 +1821,9 @@
   "A day counts from %@ steps": {
    "th": "นับวันที่เดินตั้งแต่ %@ ก้าว"
   },
+  "A day with logged strength training counts as a training day too.": {
+   "th": "วันที่บันทึกเวตนับเป็นวันฝึกด้วย"
+  },
   "A different question": {
    "th": "ถามอย่างอื่น"
   },
@@ -1679,8 +1842,19 @@
    "en": "Inside the band is normal. With few nights it shows the adult range.",
    "th": "จุดในแถบสีคือปกติ ถ้ายังมีไม่กี่คืน จะใช้ช่วงของผู้ใหญ่ทั่วไป"
   },
+  "A download is a public file from the NOOP Forge release on GitHub. It carries nothing about you.": {
+   "en": "A public file from GitHub. It carries nothing about you.",
+   "th": "เป็นไฟล์สาธารณะจาก GitHub ไม่มีข้อมูลของคุณ"
+  },
   "A draggable button that floats over every screen": {
    "th": "ปุ่มลอยบนทุกหน้า ลากย้ายได้"
+  },
+  "A fasting form keeps its own days, so nothing moves between training and rest days.": {
+   "en": "A fasting form keeps its own days.",
+   "th": "แบบอดอาหารมีวันของตัวเอง ไม่ย้ายระหว่างวันฝึกกับวันพัก"
+  },
+  "A few extras": {
+   "th": "เพิ่มเติมเล็กน้อย"
   },
   "A few hard minutes pay off.": {
    "th": "หนักไม่กี่นาทีก็คุ้ม"
@@ -1690,6 +1864,10 @@
   },
   "A few more days and we can show your Vitality.": {
    "th": "อีกไม่กี่วันจะเห็น Vitality"
+  },
+  "A few questions. Forge sets calories and macros and adjusts them every week.": {
+   "en": "A few questions. Pulsar sets calories and macros, adjusted weekly.",
+   "th": "ตอบไม่กี่ข้อ แล้ว Pulsar ตั้งแคลอรีและสารอาหาร ปรับทุกสัปดาห์"
   },
   "A few quick questions and your coach knows what you're working towards — so it can tell you where you stand, not just how you slept.": {
    "en": "A few questions so your coach knows your goal.",
@@ -1706,6 +1884,9 @@
   "A few signals are up": {
    "th": "บางค่าสูงขึ้น"
   },
+  "A fillet of fish, 150 g": {
+   "th": "ปลาหนึ่งชิ้น 150 ก."
+  },
   "A fixed value independent of maximum heart rate and profile zones.": {
    "en": "A fixed value, separate from your zones.",
    "th": "ค่าคงที่ ไม่ขึ้นกับชีพจรสูงสุดหรือโซน"
@@ -1713,6 +1894,9 @@
   "A full build and taper take several weeks. Two main events less than six weeks apart leave room for only one full peak.": {
    "en": "Two main events within six weeks leave room for one full peak.",
    "th": "แข่งสำคัญสองรายการห่างกันไม่ถึง 6 สัปดาห์ ฟิตสุดได้แค่ครั้งเดียว"
+  },
+  "A full week": {
+   "th": "เต็มสัปดาห์"
   },
   "A full week looks hard to fit. These sessions keep your goals moving with the least time.": {
    "en": "A full week looks hard. These sessions keep you moving on.",
@@ -1733,8 +1917,18 @@
    "en": "A goal like this is active. Replacing closes it; its history stays.",
    "th": "มีเป้าหมายแบบนี้อยู่แล้ว ถ้าแทนที่ เป้าเดิมจะปิดแต่ประวัติยังอยู่"
   },
+  "A goal weight? It is optional.": {
+   "th": "น้ำหนักเป้า (ไม่บังคับ)"
+  },
   "A good day to push.": {
    "th": "วันนี้ลุยได้"
+  },
+  "A good fit while you still carry some body fat.": {
+   "th": "เหมาะเมื่อยังมีไขมันอยู่"
+  },
+  "A good fit: new and returning lifters gain muscle fastest, even at about the same weight.": {
+   "en": "A good fit: new and returning lifters gain muscle fastest.",
+   "th": "เหมาะ: คนเพิ่งเริ่มหรือกลับมาเล่นเวตกล้ามขึ้นเร็วสุด"
   },
   "A good week.": {
    "th": "สัปดาห์ที่ดี"
@@ -1823,6 +2017,10 @@
   "A little slower.": {
    "th": "ช้าลงนิดหน่อย"
   },
+  "A logged caffeine is past your bedtime cutoff. It may still be on board and keep you up. Just a timing heads-up.": {
+   "en": "A caffeine is past your bedtime cutoff and may keep you up.",
+   "th": "คาเฟอีนรายการหนึ่งเลยเวลาตัดก่อนนอน อาจทำให้นอนไม่หลับ"
+  },
   "A long-term goal instead": {
    "th": "ตั้งเป้าระยะยาวแทน"
   },
@@ -1848,6 +2046,13 @@
   },
   "A metric plotted over time": {
    "th": "กราฟของค่าหนึ่งตามเวลา"
+  },
+  "A missed day a week does not break the run. Badges reward logging, eating well and keeping habits, never a bigger deficit.": {
+   "en": "One missed day a week is fine. Badges reward logging and eating well.",
+   "th": "ขาดสัปดาห์ละวันไม่เป็นไร เหรียญให้รางวัลการบันทึกและกินดี"
+  },
+  "A month of 8": {
+   "th": "หนึ่งเดือนได้ 8"
   },
   "A new badge": {
    "th": "เหรียญใหม่"
@@ -1907,9 +2112,17 @@
    "en": "A photo goes with that one question and stays on this phone.",
    "th": "รูปส่งไปกับคำถามนั้นครั้งเดียว และเก็บในเครื่องนี้"
   },
+  "A picture above each meal: your own photo, or a drawing of its main food.": {
+   "en": "A picture above each meal: your photo or a drawing.",
+   "th": "รูปบนแต่ละมื้อ: รูปของคุณหรือภาพอาหารหลัก"
+  },
   "A plan from a coach, a book or another app. The coach reads it and builds it in the Studio as a draft; you see it before anything changes.": {
    "en": "A plan from a coach, book or app. The coach turns it into a draft for you.",
    "th": "แผนจากโค้ช หนังสือ หรือแอปอื่น โค้ชจะอ่านและทำเป็นแบบร่างให้"
+  },
+  "A plan works when you can keep it. Forge starts from what you eat and burn today, asks a few questions and then checks every week how your body answers. Whether you lose, hold or build muscle, slow and steady beats short and hard, because the body pushes back against quick changes. After losing weight, for example, you get noticeably hungrier and burn a little less, and in large reviews more than half of the weight lost comes back within two years. So Forge plans with you slowly and honestly, with habits you will still live in a year.": {
+   "en": "A plan works when you can keep it. Pulsar starts from what you eat and burn, then checks weekly. Slow and steady beats short and hard.",
+   "th": "แผนที่ดีคือแผนที่ทำได้ Pulsar เริ่มจากที่คุณกินและเผาอยู่ แล้วดูผลทุกสัปดาห์ ช้าแต่สม่ำเสมอดีกว่าเร็วและหักโหม"
   },
   "A plan you can keep beats a plan that looks good.": {
    "th": "แผนที่ทำได้จริงดีกว่าแผนที่ดูดี"
@@ -1927,6 +2140,9 @@
   },
   "A published programme, as written": {
    "th": "โปรแกรมต้นฉบับที่เผยแพร่"
+  },
+  "A quarter of the way": {
+   "th": "ไปแล้วหนึ่งในสี่"
   },
   "A quick nudge": {
    "th": "เตือนสั้นๆ"
@@ -2028,6 +2244,10 @@
   "A shorter version?": {
    "th": "แบบสั้นลงไหม"
   },
+  "A simple goal that adjusts to your effort. General wellness guidance, not medical advice.": {
+   "en": "A simple goal that follows your effort. Not medical advice.",
+   "th": "เป้าง่ายๆ ที่ปรับตามการออกแรง ไม่ใช่คำแนะนำแพทย์"
+  },
   "A sky that follows the time of day, behind Today, Sleep and other screens. Off gives a plain dark background.": {
    "en": "A sky that follows the time of day. Off: plain dark.",
    "th": "ท้องฟ้าตามเวลาจริงหลังหน้าต่างๆ ปิดแล้วเป็นพื้นมืด"
@@ -2042,9 +2262,20 @@
    "en": "Deleted sleep stays here and can come back.",
    "th": "การนอนที่ลบจะอยู่ที่นี่ กู้คืนได้"
   },
+  "A slower pace is easier to keep and keeps more muscle.": {
+   "th": "ช้าลงทำได้ง่ายกว่าและรักษากล้ามได้มากกว่า"
+  },
+  "A small surplus and plenty of protein, so the gain is mostly muscle.": {
+   "en": "A small surplus and plenty of protein, for mostly muscle.",
+   "th": "กินเกินเล็กน้อยและโปรตีนสูง ให้ที่เพิ่มเป็นกล้าม"
+  },
   "A sore knee, back or shoulder keeps its weights and plan steps": {
    "en": "A sore knee, back or shoulder keeps its weights and step",
    "th": "เข่า หลัง หรือไหล่ที่เจ็บจะคงน้ำหนักและขั้นเดิม"
+  },
+  "A steady deficit you can keep, with enough protein to protect your muscles.": {
+   "en": "A steady deficit with enough protein for your muscles.",
+   "th": "กินขาดเล็กน้อยสม่ำเสมอ โปรตีนพอเพื่อรักษากล้าม"
   },
   "A step count on a number of days each week.": {
    "th": "เดินครบก้าวกี่วันต่อสัปดาห์"
@@ -2101,9 +2332,19 @@
    "en": "A water log with a goal that grows with effort. Reads Apple Health too.",
    "th": "บันทึกน้ำ เป้าเพิ่มตามการออกแรง อ่านจาก Apple Health ด้วยถ้าอนุญาต"
   },
+  "A week at maintenance every %lld weeks": {
+   "th": "พักหนึ่งสัปดาห์ทุก %lld สัปดาห์"
+  },
+  "A week at maintenance: you eat what you burn, your body and head get a rest.": {
+   "en": "A week at maintenance: eat what you burn and rest.",
+   "th": "สัปดาห์รักษาระดับ: กินเท่าที่เผา ให้ร่างกายได้พัก"
+  },
   "A week grew faster than your body is used to; it was kept to a steadier step.": {
    "en": "A week grew too fast; it was kept steadier.",
    "th": "สัปดาห์หนึ่งเพิ่มเร็วไป จึงปรับให้ช้าลง"
+  },
+  "A week of 8": {
+   "th": "หนึ่งสัปดาห์ได้ 8"
   },
   "A week of this plan": {
    "th": "หนึ่งสัปดาห์ของแผนนี้"
@@ -2188,11 +2429,17 @@
   "About %@ behind your nightly need.": {
    "th": "ขาดจากที่ต้องนอนราว %@"
   },
+  "About %@ g protein are still open today.": {
+   "th": "วันนี้ยังขาดโปรตีนราว %@ ก."
+  },
   "About %@ left on the strap. Charge it tonight.": {
    "th": "สายเหลือราว %@ ชาร์จคืนนี้"
   },
   "About %lld hours left — not enough to record tonight.": {
    "th": "เหลือราว %lld ชั่วโมง ไม่พอสำหรับคืนนี้"
+  },
+  "About %lld mg may still be active": {
+   "th": "อาจยังออกฤทธิ์ราว %lld มก."
   },
   "About %lld min each": {
    "th": "ครั้งละราว %lld นาที"
@@ -2211,6 +2458,9 @@
   },
   "About %lld minutes, with the rests as set.": {
    "th": "ราว %lld นาที รวมเวลาพัก"
+  },
+  "About %lld more portions from this list a day close it.": {
+   "th": "เพิ่มจากรายการนี้อีกราววันละ %lld ส่วนก็พอ"
   },
   "About %lld steps below your normal day.": {
    "th": "น้อยกว่าวันปกติราว %lld ก้าว"
@@ -2288,8 +2538,14 @@
   "About your usual": {
    "th": "ใกล้ปกติของคุณ"
   },
+  "Above the recommendation": {
+   "th": "สูงกว่าที่แนะนำ"
+  },
   "Above usual": {
    "th": "สูงกว่าปกติ"
+  },
+  "Above your energy goal; today is a new day.": {
+   "th": "เกินเป้าพลังงาน วันนี้เริ่มใหม่"
   },
   "Above your target zone. Ease off.": {
    "th": "เกินโซนเป้า ผ่อนลง"
@@ -2416,11 +2672,23 @@
   "Add %@": {
    "th": "เพิ่ม %@"
   },
+  "Add %@ %@": {
+   "th": "เพิ่ม %@ %@"
+  },
+  "Add %lld · %@ kcal": {
+   "th": "เพิ่ม %lld · %@ kcal"
+  },
+  "Add 100 kcal": {
+   "th": "เพิ่ม 100 kcal"
+  },
   "Add 15 seconds": {
    "th": "เพิ่ม 15 วินาที"
   },
   "Add Workout": {
    "th": "เพิ่มเวิร์กเอาต์"
+  },
+  "Add a drink": {
+   "th": "เพิ่มเครื่องดื่ม"
   },
   "Add a fact": {
    "th": "เพิ่มข้อเท็จจริง"
@@ -2431,6 +2699,9 @@
   "Add a fixed session": {
    "th": "เพิ่มการฝึกประจำ"
   },
+  "Add a food": {
+   "th": "เพิ่มอาหาร"
+  },
   "Add a goal": {
    "th": "เพิ่มเป้าหมาย"
   },
@@ -2439,6 +2710,9 @@
   },
   "Add a monthly goal": {
    "th": "เพิ่มเป้าเดือน"
+  },
+  "Add a photo": {
+   "th": "เพิ่มรูป"
   },
   "Add a photo or open a shortcut": {
    "th": "เพิ่มรูปหรือเปิดคำสั่งลัด"
@@ -2497,6 +2771,9 @@
   "Add exercises as you go.": {
    "th": "เพิ่มท่าระหว่างฝึกได้"
   },
+  "Add food": {
+   "th": "เพิ่มอาหาร"
+  },
   "Add it anyway": {
    "th": "เพิ่มอยู่ดี"
   },
@@ -2517,6 +2794,12 @@
   },
   "Add the workout": {
    "th": "เพิ่มเวิร์กเอาต์"
+  },
+  "Add these yourself with the search.": {
+   "th": "เพิ่มเองได้จากการค้นหา"
+  },
+  "Add to favourites": {
+   "th": "เพิ่มในรายการโปรด"
   },
   "Add to my plan": {
    "th": "เพิ่มในแผน"
@@ -2575,6 +2858,9 @@
   "Added Cards": {
    "th": "การ์ดที่เพิ่ม"
   },
+  "Added sugar and juice": {
+   "th": "น้ำตาลเติมและน้ำผลไม้"
+  },
   "Adding this sleep failed. Nothing was changed; try again.": {
    "en": "Could not add this sleep. Try again.",
    "th": "เพิ่มการนอนไม่สำเร็จ ลองอีกครั้ง"
@@ -2602,6 +2888,9 @@
    "en": "Adds one exercise per region on its days.",
    "th": "เพิ่มหนึ่งท่าต่อส่วน ในวันที่ฝึกส่วนนั้น"
   },
+  "Adds points": {
+   "th": "เพิ่มแต้ม"
+  },
   "Adds stress, ordinary logs and personal patterns.": {
    "th": "เพิ่มความเครียด บันทึกทั่วไป และรูปแบบส่วนตัว"
   },
@@ -2613,6 +2902,9 @@
   },
   "Adjust": {
    "th": "ปรับ"
+  },
+  "Adjust amount": {
+   "th": "ปรับปริมาณ"
   },
   "Adjust manually": {
    "th": "ปรับเอง"
@@ -2635,6 +2927,9 @@
   },
   "Adjusted to your scale since %@: %@.": {
    "th": "ปรับตามเครื่องชั่งตั้งแต่ %@: %@"
+  },
+  "Advanced": {
+   "th": "ขั้นสูง"
   },
   "Advanced HRV": {
    "th": "HRV ขั้นสูง"
@@ -2696,6 +2991,9 @@
   },
   "After the birth": {
    "th": "หลังคลอด"
+  },
+  "After the goal comes holding": {
+   "th": "ถึงเป้าแล้วต่อด้วยการรักษา"
   },
   "After the goal, the plan holds: lots of everyday movement and a weigh-in each week.": {
    "en": "After the goal the plan holds: move a lot, weigh in weekly.",
@@ -2875,6 +3173,9 @@
   "All strength sources": {
    "th": "แหล่งข้อมูลเวตทั้งหมด"
   },
+  "All ways of eating": {
+   "th": "วิธีกินทั้งหมด"
+  },
   "All workouts": {
    "th": "เวิร์กเอาต์ทั้งหมด"
   },
@@ -2883,6 +3184,10 @@
   },
   "Allow location access": {
    "th": "อนุญาตตำแหน่ง"
+  },
+  "Allow notifications for Forge in the iPhone's Settings to get the reminders.": {
+   "en": "Allow notifications in iPhone Settings to get reminders.",
+   "th": "อนุญาตการแจ้งเตือนของ Pulsar ในตั้งค่า iPhone เพื่อรับการเตือน"
   },
   "Allow speaker": {
    "th": "อนุญาตลำโพง"
@@ -2893,6 +3198,10 @@
   "Almost all endurance time is easy. That is fine for building a base; a goal with a date may want a bit more pace later.": {
    "en": "Almost all easy: fine for a base. A race may need more pace later.",
    "th": "เกือบทั้งหมดเบา ดีสำหรับสร้างฐาน ถ้ามีวันแข่งค่อยเพิ่มความเร็ว"
+  },
+  "Almost no carbohydrate. For people who find strict rules easier than moderation.": {
+   "en": "Almost no carbs. For people who prefer strict rules.",
+   "th": "แทบไม่มีคาร์บ เหมาะกับคนที่ชอบกฎชัดเจน"
   },
   "Almost the same load every day, few easier days.": {
    "th": "ภาระเกือบเท่ากันทุกวัน มีวันเบาน้อย"
@@ -2933,6 +3242,12 @@
   "Also trains": {
    "th": "ฝึกส่วนนี้ด้วย"
   },
+  "Alternate day fasting": {
+   "th": "อดอาหารวันเว้นวัน"
+  },
+  "Alternate day fasting, full": {
+   "th": "อดอาหารวันเว้นวัน แบบเต็ม"
+  },
   "Always": {
    "th": "ตลอดเวลา"
   },
@@ -2951,6 +3266,12 @@
   },
   "Amount and time": {
    "th": "ปริมาณและเวลา"
+  },
+  "Amount in mg (optional)": {
+   "th": "ปริมาณเป็น มก. (ไม่บังคับ)"
+  },
+  "Amount in millilitres": {
+   "th": "ปริมาณเป็นมิลลิลิตร"
   },
   "An Effort of %@ to %@ fits today.": {
    "th": "วันนี้เหมาะกับ Strain %@ ถึง %@"
@@ -3056,6 +3377,9 @@
   "Anything else — the coach will hold it.": {
    "th": "อย่างอื่น โค้ชจะจำไว้"
   },
+  "Anything you leave out?": {
+   "th": "มีอะไรที่ไม่กินไหม"
+  },
   "App icon": {
    "th": "ไอคอนแอป"
   },
@@ -3096,6 +3420,9 @@
   },
   "Applies from this %@ on; earlier ones keep their target.": {
    "th": "ใช้ตั้งแต่%@นี้ ของเดิมไม่เปลี่ยน"
+  },
+  "Apply": {
+   "th": "ใช้"
   },
   "Apply %lld": {
    "th": "ใช้ %lld"
@@ -3186,6 +3513,9 @@
   },
   "As many as you can": {
    "th": "มากเท่าที่ทำได้"
+  },
+  "As usual · %@": {
+   "th": "ตามปกติ · %@"
   },
   "Ask Coach about your data…": {
    "th": "ถามโค้ชเรื่องข้อมูลของคุณ…"
@@ -3319,8 +3649,16 @@
   "At least 1 year younger than your age": {
    "th": "เด็กกว่าอายุจริงอย่างน้อย 1 ปี"
   },
+  "At least 250 mg of the omega-3 fats from fish (EPA and DHA) a day, as EFSA recommends. One or two portions of oily fish a week cover it.": {
+   "en": "At least 250 mg EPA and DHA a day (EFSA). One or two portions of oily fish a week cover it.",
+   "th": "โอเมก้า 3 จากปลา (EPA และ DHA) อย่างน้อยวันละ 250 มก. กินปลามันสัปดาห์ละ 1-2 ครั้งก็พอ"
+  },
   "At least 7 hours of sleep a night for adults": {
    "th": "ผู้ใหญ่ควรนอนอย่างน้อยคืนละ 7 ชั่วโมง"
+  },
+  "At least two days a week. Training days get more carbohydrate, rest days a little less; the week stays the same.": {
+   "en": "At least two days a week. Training days get more carbs; the week stays the same.",
+   "th": "อย่างน้อยสัปดาห์ละสองวัน วันฝึกได้คาร์บมากกว่า รวมทั้งสัปดาห์เท่าเดิม"
   },
   "At most": {
    "th": "มากสุด"
@@ -3353,6 +3691,10 @@
   "At the navel, standing relaxed. Do not pull the stomach in — the same posture every time matters more than the posture you pick.": {
    "en": "At the navel, relaxed, same posture every time.",
    "th": "วัดระดับสะดือ ยืนผ่อนคลาย ไม่แขม่ว ท่าเดิมทุกครั้ง"
+  },
+  "At the same calories and enough protein, people lose about the same on all of them. What counts is whether you keep it up. Pick the one that suits your life, not the one that sounds strictest.": {
+   "en": "At equal calories and protein all work alike. Pick the one you can keep.",
+   "th": "แคลอรีและโปรตีนเท่ากัน ทุกแบบลดได้พอๆ กัน เลือกแบบที่ทำได้นาน"
   },
   "At the widest point below the elbow, arm hanging relaxed.": {
    "th": "ส่วนกว้างสุดใต้ศอก ปล่อยแขน"
@@ -3522,6 +3864,9 @@
   "Back to the rings": {
    "th": "กลับไปที่วงแหวน"
   },
+  "Back to the strap": {
+   "th": "กลับไปที่สาย"
+  },
   "Back-off": {
    "th": "ลดน้ำหนักลง"
   },
@@ -3586,6 +3931,9 @@
   "Badges are switched off in the goal settings.": {
    "th": "ปิดเหรียญไว้ในตั้งค่าเป้าหมาย"
   },
+  "Badges come from logging, eating well and keeping habits.": {
+   "th": "เหรียญมาจากการบันทึก กินดี และรักษานิสัย"
+  },
   "Badges for steps, streaks and reached goals, your personal records and a cheering line near the goal. Worked out on this device from your own data.": {
    "en": "Badges for steps, streaks, goals and records, worked out on this device.",
    "th": "เหรียญจากก้าว ความต่อเนื่อง เป้า และสถิติของคุณ คิดในเครื่องนี้"
@@ -3646,6 +3994,9 @@
    "en": "Barbell and dumbbells first; machines only if needed.",
    "th": "บาร์เบลและดัมบ์เบลก่อน ใช้เครื่องเมื่อจำเป็น"
   },
+  "Barcode": {
+   "th": "บาร์โค้ด"
+  },
   "Bars": {
    "th": "แท่ง"
   },
@@ -3661,6 +4012,9 @@
   },
   "Base": {
    "th": "พื้นฐาน"
+  },
+  "Base the plan on it": {
+   "th": "ใช้เป็นฐานของแผน"
   },
   "Based on %lld of 182 days": {
    "th": "จาก %lld ใน 182 วัน"
@@ -3736,6 +4090,9 @@
    "en": "Before each answer Pulsar picks only the relevant, allowed data on this device.",
    "th": "ก่อนตอบ Pulsar จะเลือกเฉพาะข้อมูลที่เกี่ยวและได้รับอนุญาตในเครื่องนี้"
   },
+  "Before we plan": {
+   "th": "ก่อนวางแผน"
+  },
   "Before work": {
    "th": "ก่อนทำงาน"
   },
@@ -3774,6 +4131,9 @@
   },
   "Below Zone 1 · %lld%%": {
    "th": "ต่ำกว่าโซน 1 · %lld%%"
+  },
+  "Below the recommendation": {
+   "th": "ต่ำกว่าที่แนะนำ"
   },
   "Below usual": {
    "th": "ต่ำกว่าปกติ"
@@ -3862,8 +4222,14 @@
   "Biceps (right)": {
    "th": "ไบเซ็ปส์ (ขวา)"
   },
+  "Big portions for few calories.": {
+   "th": "ได้เยอะ แคลอรีน้อย"
+  },
   "Bigger step": {
    "th": "ขั้นใหญ่ขึ้น"
+  },
+  "Biotin": {
+   "th": "ไบโอติน"
   },
   "Bloating": {
    "th": "ท้องอืด"
@@ -3931,6 +4297,10 @@
   },
   "Body fat from a smart scale.": {
    "th": "ไขมันจากเครื่องชั่งอัจฉริยะ"
+  },
+  "Body fat or your waist goes down, your lifts go up, the scale barely moves.": {
+   "en": "Fat or waist goes down, lifts go up, the scale barely moves.",
+   "th": "ไขมันหรือรอบเอวลด แรงเพิ่ม น้ำหนักแทบไม่เปลี่ยน"
   },
   "Body geometry: MuscleMap · MIT License": {
    "th": "รูปร่างกาย: MuscleMap · MIT License"
@@ -4016,6 +4386,9 @@
   "Both: %@": {
    "th": "ทั้งคู่: %@"
   },
+  "Bottle": {
+   "th": "ขวด"
+  },
   "Bottom": {
    "th": "ล่าง"
   },
@@ -4027,6 +4400,24 @@
   },
   "Box": {
    "th": "กล่อง"
+  },
+  "Brand": {
+   "th": "ยี่ห้อ"
+  },
+  "Branded products": {
+   "th": "สินค้ามียี่ห้อ"
+  },
+  "Bread": {
+   "th": "ขนมปัง"
+  },
+  "Bread and pasta": {
+   "th": "ขนมปังและพาสต้า"
+  },
+  "Bread, pasta and rice become rare.": {
+   "th": "แทบไม่กินขนมปัง พาสต้า และข้าว"
+  },
+  "Break week: eat what you burn": {
+   "th": "สัปดาห์พัก: กินเท่าที่เผา"
   },
   "Breakfast": {
    "th": "มื้อเช้า"
@@ -4084,6 +4475,9 @@
   },
   "Browsing your database": {
    "th": "กำลังค้นฐานข้อมูล"
+  },
+  "Build a meal": {
+   "th": "สร้างมื้ออาหาร"
   },
   "Build a plan": {
    "th": "สร้างแผน"
@@ -4214,6 +4608,9 @@
    "en": "If this were your week for half a year. Only training minutes change.",
    "th": "ถ้าทำแบบนี้ครึ่งปี เปลี่ยนแค่นาทีฝึก การนอนและก้าวเท่าเดิม"
   },
+  "By time": {
+   "th": "ตามเวลา"
+  },
   "By tonight about %@ to %@ kcal": {
    "th": "ถึงคืนนี้ราว %@ ถึง %@ kcal"
   },
@@ -4235,11 +4632,17 @@
   "Caffeine log": {
    "th": "บันทึกคาเฟอีน"
   },
+  "Caffeine may still be active": {
+   "th": "คาเฟอีนอาจยังออกฤทธิ์"
+  },
   "Caffeine on the day": {
    "th": "คาเฟอีนในวันนั้น"
   },
   "Caffeine you logged": {
    "th": "คาเฟอีนที่บันทึก"
+  },
+  "Calcium": {
+   "th": "แคลเซียม"
   },
   "Calculating last night's sleep…": {
    "th": "กำลังคำนวณการนอนเมื่อคืน…"
@@ -4280,11 +4683,17 @@
   "Calories In": {
    "th": "แคลอรีที่กิน"
   },
+  "Calories a day": {
+   "th": "แคลอรีต่อวัน"
+  },
   "Calories in kilocalories, optional": {
    "th": "แคลอรีเป็น kcal (ไม่บังคับ)"
   },
   "Calories must be 0-20,000.": {
    "th": "แคลอรีต้องอยู่ที่ 0-20,000"
+  },
+  "Calories only": {
+   "th": "แคลอรีอย่างเดียว"
   },
   "Calves": {
    "th": "น่อง"
@@ -4306,6 +4715,12 @@
   },
   "Carbs": {
    "th": "คาร์บ"
+  },
+  "Carbs (g)": {
+   "th": "คาร์บ (ก.)"
+  },
+  "Carbs of the rest": {
+   "th": "คาร์บของส่วนที่เหลือ"
   },
   "Card analyses": {
    "th": "วิเคราะห์การ์ด"
@@ -4376,6 +4791,9 @@
   "Change goal": {
    "th": "เปลี่ยนเป้าหมาย"
   },
+  "Change it": {
+   "th": "เปลี่ยน"
+  },
   "Change it where?": {
    "th": "เปลี่ยนที่ไหน"
   },
@@ -4384,6 +4802,9 @@
   },
   "Change photo": {
    "th": "เปลี่ยนรูป"
+  },
+  "Change plan": {
+   "th": "เปลี่ยนแผน"
   },
   "Change size": {
    "th": "เปลี่ยนขนาด"
@@ -4543,6 +4964,9 @@
   "Check automatically": {
    "th": "ตรวจอัตโนมัติ"
   },
+  "Check before adding": {
+   "th": "ตรวจก่อนเพิ่ม"
+  },
   "Check for updates": {
    "th": "ตรวจหาอัปเดต"
   },
@@ -4560,6 +4984,9 @@
   },
   "Check the whole plan": {
    "th": "ตรวจทั้งแผน"
+  },
+  "Check values": {
+   "th": "ตรวจค่า"
   },
   "Check what the strap has stored": {
    "th": "ดูว่าสายเก็บอะไรไว้"
@@ -4607,8 +5034,14 @@
   "Chest pain, dizziness or a racing heart": {
    "th": "เจ็บหน้าอก เวียนหัว หรือใจสั่น"
   },
+  "Cholesterol": {
+   "th": "คอเลสเตอรอล"
+  },
   "Choose": {
    "th": "เลือก"
+  },
+  "Choose a day": {
+   "th": "เลือกวัน"
   },
   "Choose a folder for NOOP backups (for example a Google Drive or iCloud folder).": {
    "en": "Choose a backup folder, for example in iCloud.",
@@ -4646,12 +5079,19 @@
   "Choose muscles once for exercises the file could not match to the Hevy catalogue.": {
    "th": "เลือกกล้ามเนื้อให้ท่าที่จับคู่ไม่ได้"
   },
+  "Choose online search or a download for your country. Until then Forge searches the German Nutrient Database and your own foods, offline.": {
+   "en": "Choose online search or a country download. Until then only offline foods are searched.",
+   "th": "เลือกค้นออนไลน์หรือดาวน์โหลดของประเทศคุณ ก่อนนั้นค้นในเครื่องเท่านั้น"
+  },
   "Choose only the device worn for this session. NOOP does not average multiple trackers.": {
    "en": "Choose the device you wore. Trackers are not averaged.",
    "th": "เลือกเฉพาะอุปกรณ์ที่ใส่ครั้งนี้ จะไม่เฉลี่ยหลายตัว"
   },
   "Choose photo": {
    "th": "เลือกรูป"
+  },
+  "Choose the amount": {
+   "th": "เลือกปริมาณ"
   },
   "Choose the equipment you can use. The exercise library can then show matching exercises. If nothing is selected, every exercise remains available.": {
    "en": "Pick what you have. With none, every exercise shows.",
@@ -4687,6 +5127,12 @@
   },
   "Clear rating": {
    "th": "ล้างคะแนน"
+  },
+  "Clear rules": {
+   "th": "กฎชัดเจน"
+  },
+  "Clear rules are easier for me than moderation": {
+   "th": "กฎชัดเจนง่ายกว่าการกินแต่พอดี"
   },
   "Clear search": {
    "th": "ล้างการค้นหา"
@@ -4730,6 +5176,9 @@
   },
   "Closer look": {
    "th": "ดูใกล้ๆ"
+  },
+  "Closest to how you eat now": {
+   "th": "ใกล้กับที่กินตอนนี้ที่สุด"
   },
   "Closest: %@ at %lld %%.": {
    "th": "ใกล้สุด: %@ ที่ %lld %%"
@@ -4915,6 +5364,9 @@
   "Comfortably hard": {
    "th": "หนักกำลังดี"
   },
+  "Coming back": {
+   "th": "กลับมาเริ่มใหม่"
+  },
   "Coming days": {
    "th": "วันต่อๆ ไป"
   },
@@ -5095,6 +5547,9 @@
   "Conversations": {
    "th": "แชต"
   },
+  "Cooked lentils, beans or chickpeas, 200 g": {
+   "th": "ถั่วต้มสุก 200 ก."
+  },
   "Cool down": {
    "th": "คูลดาวน์"
   },
@@ -5109,8 +5564,17 @@
    "en": "Copies exercise animations to your watch, up to 40 MB.",
    "th": "คัดลอกภาพท่าออกกำลังกายไปที่นาฬิกา สูงสุด 40 MB"
   },
+  "Copper": {
+   "th": "ทองแดง"
+  },
   "Copy": {
    "th": "คัดลอก"
+  },
+  "Copy to": {
+   "th": "คัดลอกไป"
+  },
+  "Copy to other days": {
+   "th": "คัดลอกไปวันอื่น"
   },
   "Copy to the sets below": {
    "th": "คัดลอกไปเซ็ตด้านล่าง"
@@ -5127,12 +5591,21 @@
   "Correct the night": {
    "th": "แก้เวลานอน"
   },
+  "Correct the product's values": {
+   "th": "แก้ค่าของสินค้า"
+  },
+  "Correct what is logged": {
+   "th": "แก้ที่บันทึกไว้"
+  },
   "Correct when you went to bed and woke. Stages are re-derived from your data; the edit is kept through the next strap sync.": {
    "en": "Correct bed and wake times. Stages are worked out again.",
    "th": "แก้เวลาเข้านอนและตื่น ช่วงการนอนจะคำนวณใหม่"
   },
   "Corrected by you": {
    "th": "คุณแก้ไขแล้ว"
+  },
+  "Costs points": {
+   "th": "หักแต้ม"
   },
   "Couch stretch": {
    "th": "ยืดกับโซฟา"
@@ -5207,6 +5680,10 @@
   "Counted from your iPhone's barometer.": {
    "th": "นับจากบารอมิเตอร์ของ iPhone"
   },
+  "Counted on its own, not inside the note. Known only for products that carry a processing class.": {
+   "en": "Counted apart from the note; known only for some products.",
+   "th": "นับแยกจากคะแนน รู้เฉพาะสินค้าที่มีระดับการแปรรูป"
+  },
   "Counted on-device from what your provider reports back — not every request format reports usage, so this may undercount rather than overcount.": {
    "en": "Counted from what the provider reports; may be low.",
    "th": "นับจากที่ผู้ให้บริการรายงาน อาจน้อยกว่าจริง"
@@ -5221,6 +5698,9 @@
   "Counted so far: %lld with, %lld without. Each side needs at least 8.": {
    "en": "Counted: %lld with, %lld without. Each side needs 8.",
    "th": "นับแล้ว: มี %lld ไม่มี %lld ต้องมีอย่างน้อยฝั่งละ 8"
+  },
+  "Countries to search": {
+   "th": "ประเทศที่จะค้น"
   },
   "Counts": {
    "th": "นับ"
@@ -5271,6 +5751,9 @@
   "Created locally by NOOP. This plan contains no completed workouts or tracker identifiers.": {
    "en": "Created by Pulsar on this device. No workouts or identifiers inside.",
    "th": "Pulsar สร้างในเครื่อง ไม่มีประวัติการฝึกหรือรหัสอุปกรณ์"
+  },
+  "Cup": {
+   "th": "แก้ว"
   },
   "Current": {
    "th": "ตอนนี้"
@@ -5329,6 +5812,9 @@
   "Custom": {
    "th": "กำหนดเอง"
   },
+  "Custom %lld ml": {
+   "th": "กำหนดเอง %lld มล."
+  },
   "Custom accent colour": {
    "th": "สีเน้นที่กำหนดเอง"
   },
@@ -5349,6 +5835,9 @@
   "Custom photo": {
    "th": "รูปของคุณ"
   },
+  "Custom size": {
+   "th": "ขนาดกำหนดเอง"
+  },
   "Custom · %@": {
    "th": "กำหนดเอง · %@"
   },
@@ -5366,6 +5855,9 @@
   },
   "Custom…": {
    "th": "กำหนดเอง…"
+  },
+  "Cutoff before bed": {
+   "th": "หยุดก่อนนอน"
   },
   "Cycle": {
    "th": "รอบเดือน"
@@ -5397,6 +5889,9 @@
   "DATE": {
    "th": "วันที่"
   },
+  "DHA": {
+   "th": "DHA"
+  },
   "DIST": {
    "th": "ระยะ"
   },
@@ -5423,6 +5918,9 @@
   },
   "Daily energy burn": {
    "th": "พลังงานที่ใช้ต่อวัน"
+  },
+  "Daily look back": {
+   "th": "ทบทวนรายวัน"
   },
   "Daily movement": {
    "th": "การขยับทั่วไป"
@@ -5560,6 +6058,9 @@
   "Days": {
    "th": "วัน"
   },
+  "Days chosen: %lld": {
+   "th": "เลือกแล้ว %lld วัน"
+  },
   "Days further back stay as they are.": {
    "th": "วันก่อนหน้านั้นไม่เปลี่ยน"
   },
@@ -5574,6 +6075,10 @@
   },
   "Days of data": {
    "th": "จำนวนวันที่มีข้อมูล"
+  },
+  "Days that count, logged with at least a third of your usual food.": {
+   "en": "Days count when a third of your usual food is logged.",
+   "th": "วันที่นับ: บันทึกอย่างน้อยหนึ่งในสามของปกติ"
   },
   "Days with at least one workout each week.": {
    "th": "วันที่ออกกำลังกายต่อสัปดาห์"
@@ -5701,6 +6206,9 @@
   "Delete index": {
    "th": "ลบดัชนี"
   },
+  "Delete meal": {
+   "th": "ลบมื้อนี้"
+  },
   "Delete nap": {
    "th": "ลบงีบ"
   },
@@ -5709,6 +6217,9 @@
   },
   "Delete routine": {
    "th": "ลบโปรแกรม"
+  },
+  "Delete the %lld millilitre drink logged at %@": {
+   "th": "ลบเครื่องดื่ม %1$lld มล. ที่บันทึกเวลา %2$@"
   },
   "Delete this goal?": {
    "th": "ลบเป้าหมายนี้ไหม"
@@ -5758,6 +6269,9 @@
   "Deload after %lld misses": {
    "th": "ลดน้ำหนักหลังพลาด %lld ครั้ง"
   },
+  "Demanding": {
+   "th": "ท้าทาย"
+  },
   "Demanding — one clear call, holds you to it": {
    "th": "เข้มงวด บอกชัดและทวงถาม"
   },
@@ -5766,6 +6280,12 @@
   },
   "Descended": {
    "th": "ลงเนิน"
+  },
+  "Describe": {
+   "th": "บรรยาย"
+  },
+  "Describe a meal": {
+   "th": "บรรยายมื้ออาหาร"
   },
   "Describe it in one sentence": {
    "th": "อธิบายในประโยคเดียว"
@@ -5820,6 +6340,9 @@
   },
   "Did you know that already?": {
    "th": "รู้อยู่แล้วไหม"
+  },
+  "Did you log everything today?": {
+   "th": "วันนี้บันทึกครบไหม"
   },
   "Did you notice any of these during or after training?": {
    "th": "ระหว่างหรือหลังฝึกมีอาการเหล่านี้ไหม"
@@ -5937,6 +6460,9 @@
   "Do: %@": {
    "th": "ทำ: %@"
   },
+  "Doable": {
+   "th": "ทำได้"
+  },
   "Does a medication change your pulse?": {
    "th": "กินยาที่มีผลกับชีพจรไหม"
   },
@@ -5945,6 +6471,9 @@
   },
   "Does it still hurt? %@": {
    "th": "ยังเจ็บอยู่ไหม %@"
+  },
+  "Does not go with keto.": {
+   "th": "ไม่เข้ากับคีโต"
   },
   "Does this plan fit what I have been training lately?": {
    "th": "แผนนี้เข้ากับการฝึกช่วงนี้ของฉันไหม"
@@ -6025,6 +6554,9 @@
   "Double-tap to select": {
    "th": "แตะสองครั้งเพื่อเลือก"
   },
+  "Down %@ on the one before.": {
+   "th": "ลดลง %@ จากครั้งก่อน"
+  },
   "Down %lld %% on the four weeks before.": {
    "th": "ลดลง %lld %% จาก 4 สัปดาห์ก่อนหน้า"
   },
@@ -6036,6 +6568,9 @@
   },
   "Download external media?": {
    "th": "ดาวน์โหลดสื่อจากภายนอกไหม"
+  },
+  "Download for offline": {
+   "th": "ดาวน์โหลดไว้ใช้ออฟไลน์"
   },
   "Download from external source": {
    "th": "ดาวน์โหลดจากแหล่งภายนอก"
@@ -6150,6 +6685,10 @@
   "During a workout": {
    "th": "ระหว่างออกกำลังกาย"
   },
+  "During pregnancy and nursing, Forge plans no deficit. Your doctor knows best.": {
+   "en": "No deficit during pregnancy or nursing. Ask your doctor.",
+   "th": "ระหว่างตั้งครรภ์และให้นม ไม่วางแผนลดน้ำหนัก ปรึกษาหมอ"
+  },
   "During strength training, a double-tap completes the next prepared set and one buzz confirms it. A quick second tap is ignored.": {
    "en": "A double-tap finishes the next set. One buzz confirms it.",
    "th": "ระหว่างเวต แตะสายสองครั้งเพื่อจบเซ็ต แล้วสายจะสั่นยืนยัน"
@@ -6187,6 +6726,10 @@
    "en": "Typical for most people: %@ lower %@ per unit.",
    "th": "โดยทั่วไป ทุกหน่วยที่เพิ่ม %@ %@ จะต่ำลง"
   },
+  "Each food keeps its own values. The cart stays, so you can still add it now.": {
+   "en": "Each food keeps its own values. You can still add it now.",
+   "th": "อาหารแต่ละอย่างมีค่าของตัวเอง ยังเพิ่มได้ตอนนี้"
+  },
   "Each goal needs a minimum amount of training to move. When the week has less, the first goal gets what it needs and the others get the smallest dose that holds them.": {
    "en": "Each goal needs a minimum. With little time, the first goal comes first.",
    "th": "แต่ละเป้าต้องฝึกขั้นต่ำ ถ้าเวลาน้อย เป้าแรกได้ก่อน"
@@ -6204,6 +6747,18 @@
   "Each line shows how many beats per minute your heart rate changed after exercise. Only high-intensity workouts with recorded post-workout heart rate are included.": {
    "en": "Each line: how far the heart rate fell after hard workouts.",
    "th": "แต่ละเส้นคือชีพจรที่ลดลงหลังฝึกหนัก"
+  },
+  "Each meal goes to Apple Health with its nutrients. Forge does not read its own meals back, so nothing is counted twice.": {
+   "en": "Meals go to Apple Health with nutrients and are not counted twice.",
+   "th": "ทุกมื้อเขียนลง Apple Health พร้อมสารอาหาร ไม่นับซ้ำ"
+  },
+  "Each morning a look back on yesterday's note and goal, on Mondays on the week. In the evening only when one meal can still close a gap. The warning appears while you log, only when you are losing weight and an entry takes the day more than a fifth over your goal.": {
+   "en": "A morning look back, the week on Mondays, evenings only when one meal can still close a gap.",
+   "th": "เช้าทบทวนเมื่อวาน วันจันทร์ทบทวนสัปดาห์ เย็นเตือนเมื่อยังเติมได้"
+  },
+  "Each morning your note and goal from yesterday, and on Mondays the week. In the evening only when one meal can still close a gap.": {
+   "en": "A morning look back, the week on Mondays, evenings only when one meal can still help.",
+   "th": "เช้าทบทวนเมื่อวาน วันจันทร์ทบทวนสัปดาห์ เย็นเตือนเมื่อยังเติมได้"
   },
   "Each night is measured against this.": {
    "th": "เทียบทุกคืนกับค่านี้"
@@ -6298,6 +6853,12 @@
   "Easy runs": {
    "th": "วิ่งเบา"
   },
+  "Easy to live with": {
+   "th": "ทำได้สบาย"
+  },
+  "Easy to start": {
+   "th": "เริ่มง่าย"
+  },
   "Easy today": {
    "th": "วันนี้เบาๆ"
   },
@@ -6310,8 +6871,20 @@
   "Easy, you can talk": {
    "th": "เบา ยังคุยได้"
   },
+  "Eat as much as you burn and eat better along the way.": {
+   "th": "กินเท่าที่เผาและกินให้ดีขึ้น"
+  },
+  "Eat within eight hours, nothing in the other sixteen.": {
+   "th": "กินภายใน 8 ชั่วโมง อีก 16 ชั่วโมงงด"
+  },
   "Eaten": {
    "th": "กินแล้ว"
+  },
+  "Eating days %@ kcal · %@ fasting days a week at %@ kcal": {
+   "th": "วันกิน %@ kcal · งดสัปดาห์ละ %@ วัน วันละ %@ kcal"
+  },
+  "Eating days %@ kcal, fasting days %@ kcal": {
+   "th": "วันกิน %@ kcal วันงด %@ kcal"
   },
   "Eating less, training a lot and a late period together can mean your body is short of energy. Please talk to a doctor or a sports dietitian. Until then there are no celebrations and no advice to eat less.": {
    "en": "Eating less, much training and a late period can mean too little energy. Please see a doctor.",
@@ -6329,6 +6902,9 @@
   "Edit Workout": {
    "th": "แก้เวิร์กเอาต์"
   },
+  "Edit amount, time or meal": {
+   "th": "แก้ปริมาณ เวลา หรือมื้อ"
+  },
   "Edit and ask again": {
    "th": "แก้แล้วถามใหม่"
   },
@@ -6340,6 +6916,9 @@
   },
   "Edit details…": {
    "th": "แก้รายละเอียด…"
+  },
+  "Edit drink": {
+   "th": "แก้เครื่องดื่ม"
   },
   "Edit fact": {
    "th": "แก้ข้อเท็จจริง"
@@ -6353,6 +6932,9 @@
   },
   "Edit in a new chat from here": {
    "th": "แก้ในแชตใหม่จากตรงนี้"
+  },
+  "Edit meal": {
+   "th": "แก้มื้ออาหาร"
   },
   "Edit plan": {
    "th": "แก้แผน"
@@ -6402,6 +6984,9 @@
   "Effort %lld of 10": {
    "th": "ความหนัก %lld จาก 10"
   },
+  "Effort %lld of 5": {
+   "th": "ความยาก %lld จาก 5"
+  },
   "Effort adds up how hard your heart worked through the day against your own resting and maximum heart rate, workouts included. The target comes from this morning's Charge: more Charge, more room. Everything is calculated on this iPhone.": {
    "en": "How hard your heart worked today. The target comes from this morning's Recovery.",
    "th": "รวมว่าหัวใจทำงานหนักแค่ไหนทั้งวัน เป้ามาจาก Recovery เช้านี้"
@@ -6433,6 +7018,12 @@
   },
   "Effort total": {
    "th": "Strain รวม"
+  },
+  "Eggs": {
+   "th": "ไข่"
+  },
+  "Eight points or more in this part, four weeks in a row.": {
+   "th": "ส่วนนี้ได้ 8 แต้มขึ้นไปสี่สัปดาห์ติดกัน"
   },
   "Elapsed": {
    "th": "ผ่านไป"
@@ -6498,6 +7089,9 @@
   "End must be after the start.": {
    "th": "เวลาจบต้องหลังเวลาเริ่ม"
   },
+  "End plan": {
+   "th": "จบแผน"
+  },
   "End the plan": {
    "th": "จบแผน"
   },
@@ -6531,6 +7125,12 @@
   "Energy appears as soon as a connected source records activity.": {
    "en": "Appears once there is activity data.",
    "th": "จะแสดงเมื่อมีข้อมูลกิจกรรม"
+  },
+  "Energy on goal.": {
+   "th": "พลังงานตรงเป้า"
+  },
+  "Energy worked out from the nutrients": {
+   "th": "พลังงานที่คิดจากสารอาหาร"
   },
   "Enhanced": {
    "th": "เพิ่มขึ้น"
@@ -6624,6 +7224,9 @@
   "Estimated most you could lift once (%@)": {
    "th": "น้ำหนักสูงสุดที่น่าจะยกได้หนึ่งครั้ง (%@)"
   },
+  "Estimated mostly cleared. Nothing logged is likely still active.": {
+   "th": "น่าจะหมดฤทธิ์แล้ว"
+  },
   "Estimated one-rep max trend": {
    "th": "แนวโน้ม 1RM ประมาณ"
   },
@@ -6645,6 +7248,9 @@
   },
   "Evening recap": {
    "th": "สรุปตอนเย็น"
+  },
+  "Evening reminder": {
+   "th": "เตือนตอนเย็น"
   },
   "Event": {
    "th": "รายการแข่ง"
@@ -6677,6 +7283,13 @@
   "Every day left counts: %@": {
    "th": "วันที่เหลือสำคัญทุกวัน: %@"
   },
+  "Every day of a week logged.": {
+   "th": "บันทึกครบทุกวันของสัปดาห์"
+  },
+  "Every dial: pace, macros, fasting forms, diet breaks. Also settings Forge does not suggest.": {
+   "en": "Every dial: pace, macros, fasting, diet breaks.",
+   "th": "ปรับได้ทุกอย่าง: ความเร็ว สารอาหาร การอด และการพัก"
+  },
   "Every exercise works without them. Download the optional pack once to see how each one is done.": {
    "en": "Everything works without them. Download once to see how each is done.",
    "th": "ทุกท่าใช้ได้โดยไม่มีสื่อ ดาวน์โหลดเพื่อดูวิธีทำ"
@@ -6707,6 +7320,12 @@
   "Every number is read on this iPhone. Your coach provider writes the words around them from the data you allowed in Coach settings.": {
    "en": "Numbers are read on this iPhone. The AI only writes the words.",
    "th": "ตัวเลขอ่านในเครื่องนี้ AI เขียนแค่ข้อความ จากข้อมูลที่คุณอนุญาต"
+  },
+  "Every other day at about a quarter of your usual food.": {
+   "th": "วันเว้นวันกินราวหนึ่งในสี่ของปกติ"
+  },
+  "Every other day without food. Only with a doctor's okay.": {
+   "th": "วันเว้นวันงดอาหาร เฉพาะเมื่อหมออนุญาต"
   },
   "Every planned session done": {
    "th": "ทำครบตามแผนแล้ว"
@@ -6747,6 +7366,9 @@
    "en": "Same data in every style.",
    "th": "ทุกแบบใช้ข้อมูลเดียวกัน เปลี่ยนกลับได้"
   },
+  "Every training day": {
+   "th": "ทุกวันที่ฝึก"
+  },
   "Every week": {
    "th": "ทุกสัปดาห์"
   },
@@ -6761,6 +7383,9 @@
   },
   "Everyday movement": {
    "th": "การขยับทั่วไป"
+  },
+  "Everything": {
+   "th": "ทุกอย่าง"
   },
   "Everything a gym has": {
    "th": "ทุกอย่างที่ยิมมี"
@@ -6780,6 +7405,9 @@
   },
   "Everything is up to date.": {
    "th": "ข้อมูลล่าสุดแล้ว"
+  },
+  "Everything logged": {
+   "th": "บันทึกครบแล้ว"
   },
   "Everything on this page was computed on this phone. Nothing was sent anywhere to produce it.": {
    "en": "Computed on this phone. Nothing was sent.",
@@ -7012,6 +7640,10 @@
   "Faster": {
    "th": "เร็วขึ้น"
   },
+  "Faster than 1 % a week costs muscle and makes you hungrier. Allowed, but not what Forge suggests.": {
+   "en": "Faster than 1 % a week costs muscle and makes you hungrier.",
+   "th": "เร็วกว่าสัปดาห์ละ 1 % จะเสียกล้ามและหิวขึ้น"
+  },
   "Faster than your target range.": {
    "th": "เร็วกว่าช่วงเป้า"
   },
@@ -7024,14 +7656,35 @@
   "Fastest run": {
    "th": "วิ่งเร็วที่สุด"
   },
+  "Fasting 16:8": {
+   "th": "อด 16:8"
+  },
+  "Fasting 5:2": {
+   "th": "อด 5:2"
+  },
+  "Fasting days are hard at first. Plan them on quiet days.": {
+   "th": "วันงดช่วงแรกยาก เลือกวันที่ไม่ยุ่ง"
+  },
   "Fat": {
    "th": "ไขมัน"
+  },
+  "Fat (g)": {
+   "th": "ไขมัน (ก.)"
   },
   "Fat burn": {
    "th": "เผาไขมัน"
   },
+  "Fat is going down and strength up, at about the same weight.": {
+   "th": "ไขมันลดและแรงเพิ่ม น้ำหนักใกล้เดิม"
+  },
   "Fatigue": {
    "th": "ล้า"
+  },
+  "Fats": {
+   "th": "ไขมัน"
+  },
+  "Fats, fibre and protein": {
+   "th": "ไขมัน ใยอาหาร และโปรตีน"
   },
   "Favorite": {
    "th": "รายการโปรด"
@@ -7041,6 +7694,9 @@
   },
   "Favour rest today, and treat any plan as optional.": {
    "th": "วันนี้เน้นพัก แผนที่มีทำหรือไม่ก็ได้"
+  },
+  "Favourites": {
+   "th": "รายการโปรด"
   },
   "Feel better and more attractive": {
    "th": "รู้สึกดีและดูดีขึ้น"
@@ -7091,6 +7747,9 @@
   "Fibre": {
    "th": "ใยอาหาร"
   },
+  "Fibre on the low side.": {
+   "th": "ใยอาหารค่อนข้างน้อย"
+  },
   "Field test": {
    "th": "ทดสอบภาคสนาม"
   },
@@ -7102,6 +7761,9 @@
   },
   "Fill in": {
    "th": "กรอก"
+  },
+  "Fill in missing nutrients": {
+   "th": "เติมสารอาหารที่ขาด"
   },
   "Filter": {
    "th": "กรอง"
@@ -7118,8 +7780,17 @@
   "Filters (%lld)": {
    "th": "ตัวกรอง (%lld)"
   },
+  "Find branded products too": {
+   "th": "ค้นสินค้ามียี่ห้อด้วย"
+  },
   "Find by muscle": {
    "th": "ค้นตามกล้ามเนื้อ"
+  },
+  "Find the foods": {
+   "th": "ค้นหาอาหาร"
+  },
+  "Find your products": {
+   "th": "ค้นหาสินค้าของคุณ"
   },
   "Finding GPS": {
    "th": "กำลังหา GPS"
@@ -7191,6 +7862,12 @@
   "First: %@, %@ %@": {
    "th": "ครั้งแรก: %@, %@ %@"
   },
+  "Fish": {
+   "th": "ปลา"
+  },
+  "Fish, no meat.": {
+   "th": "กินปลา ไม่กินเนื้อ"
+  },
   "Fit": {
    "th": "พอดี"
   },
@@ -7255,6 +7932,9 @@
   "Fixed BPM": {
    "th": "BPM คงที่"
   },
+  "Fixed calorie goal": {
+   "th": "เป้าแคลอรีคงที่"
+  },
   "Fixed sessions": {
    "th": "การฝึกประจำ"
   },
@@ -7267,6 +7947,9 @@
   "Flat rings in clear colours: Charge red to green by its value, Effort blue, Rest light blue. They stand still and use less battery.": {
    "en": "Flat, still rings that use less battery.",
    "th": "วงแหวนเรียบ อยู่นิ่ง ใช้แบตน้อยกว่า"
+  },
+  "Flexitarian": {
+   "th": "กินพืชเป็นหลัก"
   },
   "Floating button": {
    "th": "ปุ่มลอย"
@@ -7285,6 +7968,9 @@
   },
   "Focused & brief": {
    "th": "ตรงประเด็นและสั้น"
+  },
+  "Folate": {
+   "th": "โฟเลต"
   },
   "Folder, daily backup, checks, export and import": {
    "th": "โฟลเดอร์ สำรองทุกวัน ส่งออก และนำเข้า"
@@ -7307,8 +7993,27 @@
   "Food": {
    "th": "อาหาร"
   },
+  "Food data": {
+   "th": "ข้อมูลอาหาร"
+  },
   "Food log": {
    "th": "บันทึกอาหาร"
+  },
+  "Food note of the last weeks": {
+   "th": "คะแนนอาหารหลายสัปดาห์ล่าสุด"
+  },
+  "Foods": {
+   "th": "อาหาร"
+  },
+  "Foods that suit it": {
+   "th": "อาหารที่เหมาะ"
+  },
+  "Foods that suit your plan carry a small leaf when you add them. Nothing is forbidden.": {
+   "en": "Foods that suit your plan carry a small leaf. Nothing is forbidden.",
+   "th": "อาหารที่เข้ากับแผนมีใบไม้เล็กๆ ไม่มีอะไรห้าม"
+  },
+  "Foods you scan or type in, and your recipes.": {
+   "th": "อาหารที่สแกน พิมพ์เอง และสูตรของคุณ"
   },
   "Football": {
    "th": "ฟุตบอล"
@@ -7352,8 +8057,20 @@
   "For example: keep up with my kids": {
    "th": "เช่น วิ่งเล่นกับลูกไหว"
   },
+  "For example: two slices of wholemeal bread with butter and a banana": {
+   "en": "For example: two slices of bread with butter and a banana",
+   "th": "เช่น ข้าวกะเพราไก่ไข่ดาวหนึ่งจาน กล้วยหนึ่งลูก"
+  },
+  "For lean, long-trained people recomposition is slow. A light surplus, then a light deficit, usually brings more.": {
+   "en": "For lean, trained people this is slow. A light surplus, then a light deficit, works better.",
+   "th": "คนผอมที่ฝึกมานานเปลี่ยนรูปร่างช้า สลับเพิ่มและลดเล็กน้อยดีกว่า"
+  },
   "For people your age who already do the recommended amount.": {
    "th": "สำหรับวัยคุณที่ทำได้ตามคำแนะนำแล้ว"
+  },
+  "For the amount above. Nutrients the source does not state are left out.": {
+   "en": "For the amount above. Unknown nutrients are left out.",
+   "th": "สำหรับปริมาณด้านบน ไม่แสดงสารอาหารที่ไม่มีข้อมูล"
   },
   "For the calorie and Effort formulas, your water goal and AgeLess.": {
    "en": "For calories, Strain, your water goal and AgeLess.",
@@ -7426,8 +8143,15 @@
    "en": "Two weeks: walk at least as much as usual.",
    "th": "2 สัปดาห์: เดินอย่างน้อยเท่าปกติ"
   },
+  "For weeks without a training plan:": {
+   "th": "สัปดาห์ที่ไม่มีแผนการฝึก:"
+  },
   "For your heart rate zones and your Effort score.": {
    "th": "ใช้คิดโซนชีพจรและ Strain"
+  },
+  "For your real burn Forge needs %lld days on which you logged everything, and %lld weigh-ins in four weeks. So far %lld and %lld.": {
+   "en": "Needs %lld fully logged days and %lld weigh-ins in four weeks. So far %lld and %lld.",
+   "th": "ต้องบันทึกครบ %lld วันและชั่ง %lld ครั้งใน 4 สัปดาห์ ตอนนี้ %lld และ %lld"
   },
   "For your sleep need, in bed by %@.": {
    "en": "In bed by %@ for enough sleep.",
@@ -7441,6 +8165,55 @@
   },
   "Forearms": {
    "th": "แขนท่อนล่าง"
+  },
+  "Forge adjusts": {
+   "th": "Pulsar ปรับให้"
+  },
+  "Forge always knows the German Nutrient Database and your own foods. Branded products and barcodes can come on top.": {
+   "en": "The German database and your foods are always there. Brands and barcodes can be added.",
+   "th": "มีฐานข้อมูลเยอรมันและอาหารของคุณเสมอ เพิ่มสินค้าและบาร์โค้ดได้"
+  },
+  "Forge checks once a week.": {
+   "th": "Pulsar ตรวจสัปดาห์ละครั้ง"
+  },
+  "Forge checks that your weight stays in its band and moves your calories a little when it does not.": {
+   "en": "Keeps your weight in its band by moving calories a little.",
+   "th": "ดูให้น้ำหนักอยู่ในช่วง และขยับแคลอรีเล็กน้อยเมื่อหลุด"
+  },
+  "Forge compares your trend with the plan and moves your calories by at most 150 kcal.": {
+   "en": "Compares trend and plan, moving calories by 150 kcal at most.",
+   "th": "เทียบแนวโน้มกับแผนและขยับไม่เกิน 150 kcal"
+  },
+  "Forge follows your training plan week by week. Move a session there, and the extra calories move with it.": {
+   "en": "Follows your training plan; extra calories move with a session.",
+   "th": "ตามแผนการฝึกทีละสัปดาห์ ย้ายวันฝึก แคลอรีเสริมก็ย้ายตาม"
+  },
+  "Forge has lowered it by %@ kcal so far, from your trend.": {
+   "th": "Pulsar ลดไปแล้ว %@ kcal ตามแนวโน้ม"
+  },
+  "Forge has raised it by %@ kcal so far, from your trend.": {
+   "th": "Pulsar เพิ่มไปแล้ว %@ kcal ตามแนวโน้ม"
+  },
+  "Forge reckons your protein on your weight without fat.": {
+   "th": "คิดโปรตีนจากน้ำหนักที่ไม่รวมไขมัน"
+  },
+  "Forge searches the German Nutrient Database and your own foods on this iPhone. Nothing goes online.": {
+   "en": "Searches the German database and your foods on this iPhone. Nothing goes online.",
+   "th": "ค้นในฐานข้อมูลเยอรมันและอาหารของคุณบน iPhone นี้ ไม่ออนไลน์"
+  },
+  "Forge suggests ways of eating that keep these.": {
+   "th": "แนะนำวิธีกินที่ยังมีสิ่งเหล่านี้"
+  },
+  "Forge takes these from your weigh-ins and from what your strap measured over the last weeks.": {
+   "en": "From your weigh-ins and what your strap measured.",
+   "th": "มาจากการชั่งและค่าที่สายวัดในหลายสัปดาห์"
+  },
+  "Forge takes what you ate on the days you marked as completely logged and what your weight trend did over the same four weeks. Energy you did not burn shows up as weight, energy you burned beyond your food as weight lost. Days with forgotten snacks would make the burn look too low, so only marked days count. Your strap measures heart rate and movement and estimates from them, which can run high or low; the two side by side show which way.": {
+   "en": "From food on fully logged days and your weight trend over four weeks. The strap only estimates; compare the two.",
+   "th": "คิดจากที่กินในวันที่บันทึกครบเทียบกับแนวโน้มน้ำหนัก 4 สัปดาห์ สายเป็นค่าประมาณ จึงเทียบกันได้"
+  },
+  "Forge works these out from your burn, your goal and your way of eating.": {
+   "th": "คิดจากพลังงานที่เผา เป้า และวิธีกินของคุณ"
   },
   "Forget": {
    "th": "ลืม"
@@ -7533,12 +8306,24 @@
   "From %@": {
    "th": "จาก %@"
   },
+  "From %lld completely logged days and your weight trend.": {
+   "th": "จากวันที่บันทึกครบ %lld วันและแนวโน้มน้ำหนัก"
+  },
+  "From %lld logged days of the last 28": {
+   "th": "จากที่บันทึก %lld วันใน 28 วัน"
+  },
+  "From %lld logged days of the last 7": {
+   "th": "จากที่บันทึก %lld วันใน 7 วัน"
+  },
   "From 60, two days": {
    "th": "วัย 60 ขึ้นไป สองวัน"
   },
   "From 65, the WHO also recommends balance and strength work on three days a week.": {
    "en": "From 65, the WHO also suggests balance and strength on three days.",
    "th": "ตั้งแต่ 65 WHO แนะนำทรงตัวและเวตสัปดาห์ละ 3 วันด้วย"
+  },
+  "From Apple Health": {
+   "th": "จาก Apple Health"
   },
   "From strap HR": {
    "th": "จากชีพจรของสาย"
@@ -7552,8 +8337,14 @@
   "From walking breaks to easy runs, at your pace": {
    "th": "จากเดินสลับวิ่งไปวิ่งเบา ตามจังหวะคุณ"
   },
+  "From week 3, every week": {
+   "th": "ตั้งแต่สัปดาห์ที่ 3 ทุกสัปดาห์"
+  },
   "From your answers.": {
    "th": "จากคำตอบของคุณ"
+  },
+  "From your food and weight": {
+   "th": "จากอาหารและน้ำหนักของคุณ"
   },
   "From your heart rate": {
    "th": "จากชีพจร"
@@ -7588,6 +8379,9 @@
   "From your test on %@": {
    "th": "จากการทดสอบเมื่อ %@"
   },
+  "From your training plan": {
+   "th": "จากแผนการฝึกของคุณ"
+  },
   "Front": {
    "th": "ด้านหน้า"
   },
@@ -7597,6 +8391,9 @@
   "Front of body": {
    "th": "ด้านหน้าของร่างกาย"
   },
+  "Fruit": {
+   "th": "ผลไม้"
+  },
   "Full": {
    "th": "เต็ม"
   },
@@ -7605,6 +8402,30 @@
   },
   "Full body, three days": {
    "th": "ทั้งตัว สามวัน"
+  },
+  "Full points from 1 portion a day": {
+   "th": "เต็มแต้มเมื่อวันละ 1 ส่วน"
+  },
+  "Full points from 30 g a day": {
+   "th": "เต็มแต้มเมื่อวันละ 30 ก."
+  },
+  "Full points from 4 portions a day": {
+   "th": "เต็มแต้มเมื่อวันละ 4 ส่วน"
+  },
+  "Full points from 5 portions a day": {
+   "th": "เต็มแต้มเมื่อวันละ 5 ส่วน"
+  },
+  "Full points from 75 g a day": {
+   "th": "เต็มแต้มเมื่อวันละ 75 ก."
+  },
+  "Full points from 90 g a day": {
+   "th": "เต็มแต้มเมื่อวันละ 90 ก."
+  },
+  "Full points from about two fish meals a week": {
+   "th": "เต็มแต้มเมื่อกินปลาสัปดาห์ละราว 2 มื้อ"
+  },
+  "Full points with none": {
+   "th": "เต็มแต้มเมื่อไม่มีเลย"
   },
   "Functional strength training": {
    "th": "เวตแบบฟังก์ชันนัล"
@@ -7643,8 +8464,15 @@
   "Generated %@": {
    "th": "สร้างเมื่อ %@"
   },
+  "Gentle": {
+   "th": "เบาๆ"
+  },
   "Gentler on your %@": {
    "th": "เบาต่อ %@"
+  },
+  "German Nutrient Database (Bundeslebensmittelschlüssel) 4.0, Max Rubner-Institut, CC BY 4.0.": {
+   "en": "German Nutrient Database (BLS) 4.0, Max Rubner-Institut, CC BY 4.0",
+   "th": "ฐานข้อมูลอาหารเยอรมัน (BLS) 4.0, Max Rubner-Institut, CC BY 4.0"
   },
   "Get a notification when the strap battery runs low (15%) so you can top it up before tonight, and when it finishes charging.": {
    "en": "When the strap is at 15%, and when it is full.",
@@ -7709,6 +8537,9 @@
   "Goal": {
    "th": "เป้าหมาย"
   },
+  "Goal %@": {
+   "th": "เป้า %@"
+  },
   "Goal 1 first": {
    "th": "เป้าที่ 1 ก่อน"
   },
@@ -7720,6 +8551,15 @@
   },
   "Goal deadline": {
    "th": "วันสิ้นสุดเป้าหมาย"
+  },
+  "Goal in about %lld to %lld weeks.": {
+   "th": "ถึงเป้าในราว %lld ถึง %lld สัปดาห์"
+  },
+  "Goal in about %lld weeks.": {
+   "th": "ถึงเป้าในราว %lld สัปดาห์"
+  },
+  "Goal in about a week.": {
+   "th": "ถึงเป้าในราวหนึ่งสัปดาห์"
   },
   "Goal invitation on Today": {
    "th": "ชวนตั้งเป้าในหน้าวันนี้"
@@ -7737,6 +8577,9 @@
   "Goal reached": {
    "th": "ถึงเป้าแล้ว"
   },
+  "Goal reached: stepping down to holding": {
+   "th": "ถึงเป้าแล้ว: ค่อยๆ ปรับไปรักษาน้ำหนัก"
+  },
   "Goal running": {
    "th": "กำลังทำเป้าหมาย"
   },
@@ -7748,6 +8591,12 @@
   },
   "Goal type": {
    "th": "ชนิดเป้าหมาย"
+  },
+  "Goal, pace, way of eating and a forecast": {
+   "th": "เป้า ความเร็ว วิธีกิน และการคาดการณ์"
+  },
+  "Goal: %@": {
+   "th": "เป้า: %@"
   },
   "Goals": {
    "th": "เป้าหมาย"
@@ -7803,6 +8652,9 @@
   "Good to have you back.": {
    "th": "กลับมาแล้ว ดีเลย"
   },
+  "Good with strength training": {
+   "th": "ไปกันได้ดีกับเวต"
+  },
   "Good, hold this": {
    "th": "ดี รักษาไว้"
   },
@@ -7814,6 +8666,12 @@
   },
   "Grade · last 50 m": {
    "th": "ความชัน · 50 ม. ล่าสุด"
+  },
+  "Grains": {
+   "th": "ธัญพืช"
+  },
+  "Grams": {
+   "th": "กรัม"
   },
   "Grant access to record this route.": {
    "th": "อนุญาตเพื่อบันทึกเส้นทาง"
@@ -7925,11 +8783,20 @@
   "Habit days": {
    "th": "วันที่ทำตามนิสัย"
   },
+  "Habit: %@": {
+   "th": "นิสัย: %@"
+  },
   "Habits": {
    "th": "นิสัย"
   },
   "Habits and experiments": {
    "th": "นิสัยและการทดลอง"
+  },
+  "Had it": {
+   "th": "กินแล้ว"
+  },
+  "Half a pack (%@)": {
+   "th": "ครึ่งห่อ (%@)"
   },
   "Half marathon": {
    "th": "ฮาล์ฟมาราธอน"
@@ -7939,6 +8806,9 @@
   },
   "Halfway": {
    "th": "ครึ่งทาง"
+  },
+  "Halfway there": {
+   "th": "ครึ่งทางแล้ว"
   },
   "Hamstrings": {
    "th": "ต้นขาหลัง"
@@ -8039,6 +8909,9 @@
   },
   "Heart and vitals": {
    "th": "หัวใจและค่าร่างกาย"
+  },
+  "Heart healthy (DASH)": {
+   "th": "ดีต่อหัวใจ (DASH)"
   },
   "Heart rate": {
    "th": "ชีพจร"
@@ -8229,6 +9102,9 @@
   "Hide tip": {
    "th": "ซ่อนคำแนะนำ"
   },
+  "Hide weight and numbers": {
+   "th": "ซ่อนน้ำหนักและตัวเลข"
+  },
   "Hide what grounded this answer": {
    "th": "ซ่อนข้อมูลที่ใช้ตอบ"
   },
@@ -8237,6 +9113,9 @@
   },
   "High": {
    "th": "สูง"
+  },
+  "High protein": {
+   "th": "โปรตีนสูง"
   },
   "Higher": {
    "th": "สูงกว่า"
@@ -8258,6 +9137,9 @@
   },
   "Highlights this stage on the sleep chart": {
    "th": "เน้นช่วงนี้บนกราฟ"
+  },
+  "Highly processed food": {
+   "th": "อาหารแปรรูปมาก"
   },
   "Hiking": {
    "th": "เดินป่า"
@@ -8308,14 +9190,27 @@
    "en": "Hold a card to move or hide it.",
    "th": "กดค้างที่การ์ดเพื่อย้ายหรือซ่อน"
   },
+  "Hold my weight": {
+   "th": "รักษาน้ำหนัก"
+  },
+  "Holding steady": {
+   "th": "กำลังรักษาระดับ"
+  },
   "Holding steady: %@": {
    "th": "คงที่: %@"
   },
   "Holding you back: %@": {
    "th": "ที่ฉุดไว้: %@"
   },
+  "Holding your goal weight": {
+   "th": "รักษาน้ำหนักเป้า"
+  },
   "Holding your level": {
    "th": "รักษาระดับอยู่"
+  },
+  "Holding your weight means eating about as much as you burn. Forge keeps an eye on the trend.": {
+   "en": "Holding means eating what you burn. Pulsar watches the trend.",
+   "th": "รักษาน้ำหนักคือกินเท่าที่เผา Pulsar ดูแนวโน้มให้"
   },
   "Holds the liquid gauges, the sky and the tilt response still, and turns off the motion sensor that drives them. Saves battery. Low Power Mode and the system Reduce Motion setting already do this.": {
    "en": "Stops the moving gauges and sky to save battery.",
@@ -8411,6 +9306,9 @@
   "How do I keep this up?": {
    "th": "ทำอย่างไรให้รักษาไว้ได้"
   },
+  "How do you want to eat?": {
+   "th": "อยากกินแบบไหน"
+  },
   "How evenly the week's load fell across its days. Training science calls this monotony: the daily average divided by how much the days differ. From 2 on, almost every day carries the same load and easier days are missing. Strain is the week's total multiplied by monotony. Neither judges the week.": {
    "en": "How evenly the load fell. From 2 on, almost every day is the same and easy days are missing.",
    "th": "บอกว่าภาระกระจายดีแค่ไหน ตั้งแต่ 2 ขึ้นไปคือแทบทุกวันเท่ากัน ขาดวันเบา"
@@ -8418,6 +9316,9 @@
   "How far your heart rate fell after the end of the effort. A larger drop is a sign of fitness.": {
    "en": "How far the heart rate fell afterwards. More is fitter.",
    "th": "ชีพจรลดลงเท่าไรหลังจบ ยิ่งลดมากยิ่งฟิต"
+  },
+  "How fast?": {
+   "th": "เร็วแค่ไหน"
   },
   "How fresh you are likely to be": {
    "th": "น่าจะสดแค่ไหน"
@@ -8445,6 +9346,9 @@
   },
   "How hard was the whole session? (1–10)": {
    "th": "ทั้งครั้งหนักแค่ไหน (1–10)"
+  },
+  "How healthy you are eating, out of 10": {
+   "th": "คะแนนการกินดี เต็ม 10"
   },
   "How is my day looking?": {
    "th": "วันนี้เป็นอย่างไร"
@@ -8481,6 +9385,9 @@
   },
   "How much do you train in a usual week?": {
    "th": "ปกติฝึกสัปดาห์ละเท่าไร"
+  },
+  "How much do you want to set yourself?": {
+   "th": "อยากกำหนดเองแค่ไหน"
   },
   "How much history to import": {
    "th": "นำเข้าย้อนหลังแค่ไหน"
@@ -8542,6 +9449,9 @@
   },
   "How strong the buzz is.": {
    "th": "สั่นแรงแค่ไหน"
+  },
+  "How the goal is set": {
+   "th": "เป้าตั้งอย่างไร"
   },
   "How the load builds": {
    "th": "ภาระสะสมอย่างไร"
@@ -8611,8 +9521,17 @@
    "en": "How young your daily rhythm keeps you.",
    "th": "จังหวะชีวิตทำให้คุณดูอ่อนวัยแค่ไหน"
   },
+  "How your burn is worked out": {
+   "th": "พลังงานที่เผาคิดอย่างไร"
+  },
   "How your last week and month went.": {
    "th": "สัปดาห์และเดือนที่แล้วเป็นอย่างไร"
+  },
+  "How your plan runs": {
+   "th": "แผนทำงานอย่างไร"
+  },
+  "How your real burn is found": {
+   "th": "พลังงานที่เผาจริงหาอย่างไร"
   },
   "How your scores work": {
    "th": "คะแนนคิดอย่างไร"
@@ -8629,9 +9548,18 @@
   "Hydration days": {
    "th": "วันที่ดื่มน้ำครบ"
   },
+  "Hydration today": {
+   "th": "น้ำวันนี้"
+  },
+  "I am pregnant or nursing": {
+   "th": "ฉันตั้งครรภ์หรือให้นม"
+  },
   "I can hold this goal and shape your training around it, but I can't measure it from your strap — so I won't invent progress numbers for it.": {
    "en": "I can plan around this goal, but the strap cannot measure it.",
    "th": "วางแผนการฝึกให้เป้านี้ได้ แต่สายวัดความคืบหน้าไม่ได้"
+  },
+  "I do strength training": {
+   "th": "ฉันเล่นเวต"
   },
   "I knew": {
    "th": "รู้อยู่แล้ว"
@@ -8677,6 +9605,9 @@
   "If you don't see the prompt, enable NOOP under Settings › Health › Data Access & Devices.": {
    "en": "No prompt? Enable Pulsar under Settings › Health › Data Access & Devices.",
    "th": "ถ้าไม่เห็นหน้าขออนุญาต เปิด Pulsar ในตั้งค่า › Health › Data Access & Devices"
+  },
+  "If you know them": {
+   "th": "ถ้ารู้"
   },
   "If you tick one of these, training advice, step ups and tests pause until a doctor has looked at it or it has gone. If it is severe or does not stop, call emergency services.": {
    "en": "Tick one and training advice pauses until checked or gone. If severe, call emergency services.",
@@ -8822,6 +9753,9 @@
   "In %lld min": {
    "th": "อีก %lld นาที"
   },
+  "In %lld weeks about %@, between %@ and %@.": {
+   "th": "ใน %lld สัปดาห์ราว %@ ระหว่าง %@ ถึง %@"
+  },
   "In 6 months: %@ if the last 30 days continue": {
    "th": "อีก 6 เดือน: %@ ถ้าเป็นแบบ 30 วันนี้ต่อไป"
   },
@@ -8831,6 +9765,12 @@
   "In a large study, people sleeping 5 hours had about 29 % higher risk of dying early than people sleeping 7.": {
    "en": "Sleeping 5 hours: about 29 % higher risk of dying early than 7 hours.",
    "th": "คนที่นอน 5 ชม. เสี่ยงเสียชีวิตก่อนวัยสูงกว่าคนที่นอน 7 ชม. ราว 29 %"
+  },
+  "In about %lld to %lld weeks": {
+   "th": "ในราว %lld ถึง %lld สัปดาห์"
+  },
+  "In about %lld weeks": {
+   "th": "ในราว %lld สัปดาห์"
   },
   "In ml/kg/min, from your recent readings.": {
    "th": "หน่วย ml/kg/min จากค่าล่าสุด"
@@ -8847,6 +9787,9 @@
   },
   "In place of %@": {
    "th": "แทน %@"
+  },
+  "In range": {
+   "th": "อยู่ในช่วง"
   },
   "In the afternoon and evening much less.": {
    "th": "บ่ายและเย็นขยับน้อยกว่ามาก"
@@ -9002,6 +9945,9 @@
   "Intraday": {
    "th": "ระหว่างวัน"
   },
+  "Iodine": {
+   "th": "ไอโอดีน"
+  },
   "Iron": {
    "th": "ธาตุเหล็ก"
   },
@@ -9013,6 +9959,9 @@
   },
   "Is my volume where it should be?": {
    "th": "ปริมาณการฝึกของฉันเหมาะไหม"
+  },
+  "It can work, but slowly. Expect small changes over months.": {
+   "th": "ได้ผลแต่ช้า ใช้เวลาหลายเดือน"
   },
   "It has been checked or it has gone": {
    "th": "ตรวจแล้วหรือหายแล้ว"
@@ -9163,6 +10112,9 @@
   "KCAL": {
    "th": "KCAL"
   },
+  "Keep": {
+   "th": "เก็บ"
+  },
   "Keep %@": {
    "th": "เก็บ %@"
   },
@@ -9175,6 +10127,9 @@
   "Keep as a habit": {
    "th": "เก็บเป็นนิสัย"
   },
+  "Keep as favourite": {
+   "th": "เก็บเป็นรายการโปรด"
+  },
   "Keep both": {
    "th": "เก็บทั้งคู่"
   },
@@ -9183,6 +10138,9 @@
   },
   "Keep chats": {
    "th": "เก็บแชต"
+  },
+  "Keep fish and some oil, your body needs those fats.": {
+   "th": "ยังควรมีปลาและน้ำมันบ้าง ร่างกายต้องใช้"
   },
   "Keep from the coach": {
    "th": "ไม่ให้โค้ชเห็น"
@@ -9219,6 +10177,9 @@
   },
   "Keep logging": {
    "th": "บันทึกต่อไป"
+  },
+  "Keep my goal": {
+   "th": "ใช้เป้าเดิม"
   },
   "Keep my plan": {
    "th": "ใช้แผนเดิม"
@@ -9298,6 +10259,12 @@
    "en": "Faster answers from memory. Uses about 330 MB and a little battery.",
    "th": "ตอบจากความจำได้ทันที ใช้หน่วยความจำราว 330 MB และแบตเพิ่มเล็กน้อย"
   },
+  "Keeps what you love": {
+   "th": "ยังได้กินของที่ชอบ"
+  },
+  "Keeps you full and protects your muscles in a deficit.": {
+   "th": "อิ่มนานและรักษากล้ามตอนลดน้ำหนัก"
+  },
   "Kept as a habit": {
    "th": "เก็บเป็นนิสัยแล้ว"
   },
@@ -9306,6 +10273,9 @@
   },
   "Kept to it so far: %lld of %lld": {
    "th": "ทำได้ %lld จาก %lld"
+  },
+  "Keto": {
+   "th": "คีโต"
   },
   "Kettlebell": {
    "th": "เคตเทิลเบล"
@@ -9534,11 +10504,20 @@
   "Last time %@": {
    "th": "ครั้งก่อน %@"
   },
+  "Last time %@ g": {
+   "th": "ครั้งก่อน %@ ก."
+  },
+  "Last time %@ ml": {
+   "th": "ครั้งก่อน %@ มล."
+  },
   "Last week": {
    "th": "สัปดาห์ก่อน"
   },
   "Last week had no session from the plan.": {
    "th": "สัปดาห์ก่อนไม่ได้ฝึกตามแผน"
+  },
+  "Last week on average %lld g, about %lld g short.": {
+   "th": "สัปดาห์ก่อนเฉลี่ย %lld ก. ขาดราว %lld ก."
   },
   "Last week went to plan.": {
    "th": "สัปดาห์ก่อนเป็นไปตามแผน"
@@ -9560,6 +10539,9 @@
   },
   "Last year": {
    "th": "ปีก่อน"
+  },
+  "Late dinners": {
+   "th": "มื้อเย็นดึก"
   },
   "Later": {
    "th": "ภายหลัง"
@@ -9599,6 +10581,9 @@
   },
   "Lean and healthy": {
    "th": "เพรียวและแข็งแรง"
+  },
+  "Lean beef or pork, 150 g": {
+   "th": "เนื้อหรือหมูไม่ติดมัน 150 ก."
   },
   "Lean body mass": {
    "th": "มวลไร้ไขมัน"
@@ -9673,6 +10658,10 @@
   "Less": {
    "th": "น้อยลง"
   },
+  "Less bread, pasta and rice. Some feel fewer cravings.": {
+   "en": "Less bread, pasta and rice. Fewer cravings for some.",
+   "th": "ลดขนมปัง พาสต้า และข้าว บางคนอยากของหวานน้อยลง"
+  },
   "Less exhausted": {
    "th": "เหนื่อยน้อยลง"
   },
@@ -9698,6 +10687,9 @@
   "Less than one minute recorded. Save it if this was intentional, or discard it.": {
    "en": "Under one minute recorded. Save or discard it.",
    "th": "บันทึกไม่ถึงหนึ่งนาที บันทึกหรือทิ้ง"
+  },
+  "Less than your body needs; eat enough today.": {
+   "th": "น้อยกว่าที่ร่างกายต้องการ วันนี้กินให้พอ"
   },
   "Less training than usual. Whether it costs fitness shows once there is performance data.": {
    "en": "Less training than usual. The effect on fitness is not known yet.",
@@ -9994,6 +10986,16 @@
   "Log %@": {
    "th": "บันทึก %@"
   },
+  "Log %@ again": {
+   "th": "บันทึก %@ อีกครั้ง"
+  },
+  "Log a coffee, tea, or energy drink and NOOP shows a rough estimate of how much may still be active. It's a guide based on a typical 5 to 6 hour half-life, not a measurement.": {
+   "en": "Log coffee or tea to see roughly how much caffeine is left.",
+   "th": "บันทึกกาแฟหรือชาแล้วดูว่าคาเฟอีนเหลือราวเท่าไร"
+  },
+  "Log a few more days": {
+   "th": "บันทึกอีกไม่กี่วัน"
+  },
   "Log a lift at least four times within six weeks to see which way it is moving.": {
    "en": "Log a lift four times in six weeks to see its trend.",
    "th": "บันทึกท่าเดียวกันอย่างน้อย 4 ครั้งใน 6 สัปดาห์เพื่อดูแนวโน้ม"
@@ -10015,6 +11017,12 @@
   "Log again": {
    "th": "บันทึกอีกครั้ง"
   },
+  "Log custom %lld millilitres": {
+   "th": "บันทึก %lld มิลลิลิตร"
+  },
+  "Log food": {
+   "th": "บันทึกอาหาร"
+  },
   "Log going to sleep": {
    "th": "บันทึกเข้านอน"
   },
@@ -10031,6 +11039,10 @@
    "en": "Log period starts on this device to anchor the estimate.",
    "th": "บันทึกวันเริ่มประจำเดือนไว้ในเครื่องเพื่อช่วยประมาณรอบ"
   },
+  "Log the whole meal again with one tap from your favourites.": {
+   "en": "Log the whole meal again with one tap.",
+   "th": "บันทึกทั้งมื้ออีกครั้งด้วยการแตะเดียวจากรายการโปรด"
+  },
   "Log today": {
    "th": "บันทึกวันนี้"
   },
@@ -10043,8 +11055,14 @@
   "Log with the coach": {
    "th": "บันทึกผ่านโค้ช"
   },
+  "Log your strength sessions, and your main lifts show here.": {
+   "th": "บันทึกเวตแล้วท่าหลักจะขึ้นที่นี่"
+  },
   "Log yourself": {
    "th": "บันทึกเอง"
+  },
+  "Logged %lld millilitres at %@": {
+   "th": "บันทึก %1$lld มิลลิลิตร เวลา %2$@"
   },
   "Logged bedtime at %@.": {
    "th": "บันทึกเข้านอนเวลา %@"
@@ -10159,6 +11177,10 @@
   "Look at my Charge, this week's training and my routines, and suggest what I should train today.": {
    "th": "ดู Recovery การฝึกสัปดาห์นี้ และโปรแกรมของฉัน แล้วแนะนำว่าวันนี้ควรฝึกอะไร"
   },
+  "Look at my diet plan and tell me how it is going and what you would change.": {
+   "en": "Look at my diet plan: how is it going and what would you change?",
+   "th": "ดูแผนการกินให้หน่อย เป็นอย่างไร และควรเปลี่ยนอะไร"
+  },
   "Look at this more closely": {
    "th": "ดูให้ละเอียดขึ้น"
   },
@@ -10177,18 +11199,36 @@
   "Look for naps after a sync": {
    "th": "หางีบหลังซิงก์"
   },
+  "Look up unknown barcodes online": {
+   "th": "ค้นบาร์โค้ดที่ไม่รู้จักทางออนไลน์"
+  },
   "Looking back": {
    "th": "มองย้อนกลับ"
   },
+  "Lose fat and build muscle at about the same weight, with strength training and plenty of protein.": {
+   "en": "Lose fat and build muscle at about the same weight.",
+   "th": "ลดไขมันและเพิ่มกล้ามที่น้ำหนักใกล้เดิม ด้วยเวตและโปรตีน"
+  },
   "Lose weight": {
    "th": "ลดน้ำหนัก"
+  },
+  "Losing fast feels good, but it often costs muscle and makes you hungrier. Up to about 1 % of your weight a week stays doable, above all with enough protein and some strength training. Slower is not worse: it is the pace you keep up for longer.": {
+   "en": "Losing fast costs muscle and makes you hungrier. Up to about 1 % of your weight a week is doable; slower is fine.",
+   "th": "ลดเร็วมักเสียกล้ามและหิวขึ้น สัปดาห์ละไม่เกินราว 1 % ของน้ำหนักยังทำได้ ช้ากว่านั้นก็ดี"
   },
   "Losing weight lowers this pulse too. That is real everyday fitness, not VO₂max.": {
    "en": "Losing weight lowers this pulse too. Real fitness, not VO₂max.",
    "th": "น้ำหนักลด ชีพจรนี้ก็ลดด้วย เป็นความฟิตจริง แต่ไม่ใช่ VO₂max"
   },
+  "Lots of vegetables, fruit and low fat dairy, little salt. Made for blood pressure.": {
+   "en": "Vegetables, fruit, low-fat dairy, little salt. For blood pressure.",
+   "th": "ผัก ผลไม้ นมไขมันต่ำ เกลือน้อย ช่วยความดัน"
+  },
   "Low": {
    "th": "ต่ำ"
+  },
+  "Low carb": {
+   "th": "คาร์บต่ำ"
   },
   "Low confidence": {
    "th": "ความมั่นใจต่ำ"
@@ -10196,6 +11236,9 @@
   "Low confidence staging. This night scored high efficiency but very little deep or REM, more likely an estimate miss than a real restorative shortfall.": {
    "en": "Stages are uncertain tonight: very little deep or REM.",
    "th": "ช่วงการนอนคืนนี้ไม่ค่อยแม่น หลับลึกหรือ REM น้อยผิดปกติ"
+  },
+  "Low fat": {
+   "th": "ไขมันต่ำ"
   },
   "Lower": {
    "th": "ต่ำกว่า"
@@ -10341,6 +11384,9 @@
   "Manage usage": {
    "th": "จัดการการใช้งาน"
   },
+  "Manganese": {
+   "th": "แมงกานีส"
+  },
   "Manual": {
    "th": "กำหนดเอง"
   },
@@ -10378,6 +11424,9 @@
   },
   "Mark a moment": {
    "th": "ทำเครื่องหมายช่วงนี้"
+  },
+  "Mark as completely logged": {
+   "th": "บอกว่าบันทึกครบแล้ว"
   },
   "Mark as not done, and say why": {
    "th": "บอกว่าไม่ได้ทำ และเพราะอะไร"
@@ -10460,8 +11509,23 @@
   "Meadow": {
    "th": "ทุ่งหญ้า"
   },
+  "Meal": {
+   "th": "มื้ออาหาร"
+  },
+  "Meal actions": {
+   "th": "จัดการมื้อ"
+  },
+  "Meal pictures": {
+   "th": "รูปมื้ออาหาร"
+  },
+  "Meals": {
+   "th": "มื้ออาหาร"
+  },
   "Mean RPE": {
    "th": "RPE เฉลี่ย"
+  },
+  "Measure body fat or your waist on the Body page now and then.": {
+   "th": "วัดไขมันหรือรอบเอวในหน้าร่างกายบ้าง"
   },
   "Measured": {
    "th": "วัดจริง"
@@ -10481,6 +11545,9 @@
   },
   "Measured by another device, on %@.": {
    "th": "วัดด้วยอุปกรณ์อื่น เมื่อ %@"
+  },
+  "Measured by your strap": {
+   "th": "วัดโดยสาย"
   },
   "Measured climb in %lld of %lld sessions, the rest counted as flat. Not used as performance evidence.": {
    "en": "Climb measured in %lld of %lld sessions; the rest count as flat.",
@@ -10513,6 +11580,9 @@
   "Meat": {
    "th": "เนื้อสัตว์"
   },
+  "Meat, fish and plants.": {
+   "th": "เนื้อ ปลา และพืช"
+  },
   "Median of %lld of the last %lld days": {
    "th": "ค่ากลางของ %lld จาก %lld วันล่าสุด"
   },
@@ -10521,6 +11591,9 @@
   },
   "Medicine ball": {
    "th": "เมดิซินบอล"
+  },
+  "Mediterranean": {
+   "th": "เมดิเตอร์เรเนียน"
   },
   "Medium": {
    "th": "กลาง"
@@ -10613,6 +11686,9 @@
   "Milestones · %lld of %lld": {
    "th": "หลักสำคัญ · %lld จาก %lld"
   },
+  "Millilitres": {
+   "th": "มิลลิลิตร"
+  },
   "Min": {
    "th": "ต่ำสุด"
   },
@@ -10624,6 +11700,9 @@
   },
   "Mindfulness": {
    "th": "สติ"
+  },
+  "Minerals": {
+   "th": "แร่ธาตุ"
   },
   "Minimum duration": {
    "th": "ระยะเวลาขั้นต่ำ"
@@ -10767,6 +11846,13 @@
    "en": "Monotony: how even the week was. Strain here is the total times that.",
    "th": "ความซ้ำสูงคือฝึกเท่ากันทุกวัน ความเครียดสะสมคือผลรวมคูณความซ้ำ"
   },
+  "Monounsaturated and polyunsaturated fat, sugar and cholesterol have no daily amount of their own. They are shown so you can see where they come from.": {
+   "en": "These have no daily amount; shown so you see where they come from.",
+   "th": "ค่าเหล่านี้ไม่มีปริมาณแนะนำ แสดงให้เห็นว่ามาจากไหน"
+  },
+  "Monounsaturated fat": {
+   "th": "ไขมันไม่อิ่มตัวเชิงเดี่ยว"
+  },
   "Month": {
    "th": "เดือน"
   },
@@ -10788,6 +11874,9 @@
   "More about %@": {
    "th": "เพิ่มเติมเรื่อง %@"
   },
+  "More carbohydrate on training days, a little less on rest days.": {
+   "th": "วันฝึกคาร์บมากขึ้น วันพักน้อยลงหน่อย"
+  },
   "More confident": {
    "th": "มั่นใจขึ้น"
   },
@@ -10805,6 +11894,12 @@
   },
   "More in the chat": {
    "th": "ดูต่อในแชต"
+  },
+  "More on active days": {
+   "th": "วันที่ขยับเยอะได้มากขึ้น"
+  },
+  "More protein": {
+   "th": "โปรตีนมากขึ้น"
   },
   "More pushing than pulling this week. A row or a pull-down would even it out.": {
    "en": "More pushing than pulling. Add a row or pull-down.",
@@ -10861,6 +11956,9 @@
   "Morning letter": {
    "th": "จดหมายตอนเช้า"
   },
+  "Morning look back": {
+   "th": "ทบทวนตอนเช้า"
+  },
   "Morning note": {
    "th": "ข้อความตอนเช้า"
   },
@@ -10892,6 +11990,15 @@
   "Mostly easy running, one faster session a week and a long run that grows. Lighter weeks give your body time to catch up.": {
    "en": "Mostly easy, one faster session a week and a growing long run.",
    "th": "วิ่งเบาเป็นหลัก วิ่งเร็วสัปดาห์ละครั้ง และวิ่งยาวที่เพิ่มขึ้น"
+  },
+  "Mostly estimated by your coach.": {
+   "th": "ส่วนใหญ่โค้ชประมาณ"
+  },
+  "Mostly from": {
+   "th": "ส่วนใหญ่จาก"
+  },
+  "Mostly plants, meat or fish now and then.": {
+   "th": "กินพืชเป็นหลัก มีเนื้อหรือปลาบ้าง"
   },
   "Mostly the same": {
    "th": "เหมือนเดิมเป็นส่วนใหญ่"
@@ -10959,6 +12066,12 @@
   },
   "Move, relative to tonight": {
    "th": "เลื่อนเทียบกับคืนนี้"
+  },
+  "Moved to training days": {
+   "th": "ย้ายไปวันฝึก"
+  },
+  "Moved to training days: %@": {
+   "th": "ย้ายไปวันฝึก: %@"
   },
   "Movement": {
    "th": "การเคลื่อนไหว"
@@ -11054,6 +12167,9 @@
   },
   "My equipment": {
    "th": "อุปกรณ์ของฉัน"
+  },
+  "My foods": {
+   "th": "อาหารของฉัน"
   },
   "My goals": {
    "th": "เป้าหมายของฉัน"
@@ -11308,6 +12424,9 @@
   "New badge: %@": {
    "th": "เหรียญใหม่: %@"
   },
+  "New badge: %@.": {
+   "th": "เหรียญใหม่: %@"
+  },
   "New best recorded split": {
    "th": "สถิติรอบใหม่"
   },
@@ -11354,6 +12473,9 @@
    "en": "New entries. Turn on what fits you.",
    "th": "เพิ่มใหม่ เปิดเฉพาะที่ตรงกับคุณ"
   },
+  "New meal": {
+   "th": "มื้อใหม่"
+  },
   "New message from the coach": {
    "th": "ข้อความใหม่จากโค้ช"
   },
@@ -11380,6 +12502,9 @@
   },
   "New this block": {
    "th": "ใหม่ในบล็อกนี้"
+  },
+  "New to it": {
+   "th": "เพิ่งเริ่ม"
   },
   "New to me": {
    "th": "เพิ่งรู้"
@@ -11473,6 +12598,12 @@
   "Next: %@, %@": {
    "th": "ถัดไป: %@, %@"
   },
+  "Niacin": {
+   "th": "ไนอาซิน"
+  },
+  "Nice": {
+   "th": "ดี"
+  },
   "Nice trend": {
    "th": "แนวโน้มดี"
   },
@@ -11540,17 +12671,28 @@
   "No VO₂max yet": {
    "th": "ยังไม่มี VO₂max"
   },
+  "No advantage at the same calories, the first weeks feel long.": {
+   "en": "No advantage at equal calories; the first weeks feel long.",
+   "th": "แคลอรีเท่ากันไม่ได้เปรียบ และช่วงแรกรู้สึกนาน"
+  },
   "No amount": {
    "th": "ไม่มีปริมาณ"
   },
   "No biometrics yet": {
    "th": "ยังไม่มีค่าร่างกาย"
   },
+  "No body fat measurement yet. Forge reckons protein on your weight; a reading from Apple Health or the tape measure on the Body page makes it more precise.": {
+   "en": "No body fat value yet, so protein goes by weight. Measure on the Body page.",
+   "th": "ยังไม่มีค่าไขมัน จึงคิดโปรตีนจากน้ำหนัก วัดในหน้าร่างกายให้แม่นขึ้น"
+  },
   "No brief yet": {
    "th": "ยังไม่มีสรุป"
   },
   "No by default": {
    "th": "ถือว่าไม่"
+  },
+  "No caffeine logged. Log an intake to see an estimate.": {
+   "th": "ยังไม่บันทึกคาเฟอีน"
   },
   "No cardio target": {
    "th": "ไม่มีเป้าคาร์ดิโอ"
@@ -11595,6 +12737,9 @@
   "No conversations yet": {
    "th": "ยังไม่มีแชต"
   },
+  "No country downloaded yet.": {
+   "th": "ยังไม่ได้ดาวน์โหลดประเทศไหน"
+  },
   "No current-day activity data was available.": {
    "th": "ไม่มีข้อมูลกิจกรรมของวันนี้"
   },
@@ -11617,6 +12762,9 @@
    "en": "No days yet that both the strap and the phone counted.",
    "th": "ยังไม่มีวันที่ทั้งสายและโทรศัพท์นับก้าวพร้อมกัน"
   },
+  "No diet breaks": {
+   "th": "ไม่มีสัปดาห์พัก"
+  },
   "No different on days with this.": {
    "th": "วันที่มีสิ่งนี้ไม่ต่างกัน"
   },
@@ -11625,6 +12773,10 @@
   },
   "No draft waiting": {
    "th": "ไม่มีแบบร่างรออยู่"
+  },
+  "No drinks logged yet. Tap Sip, Cup or Bottle to start.": {
+   "en": "No drinks yet. Tap Sip, Cup or Bottle.",
+   "th": "ยังไม่บันทึกเครื่องดื่ม แตะจิบ แก้ว หรือขวด"
   },
   "No earlier night stored yet. Earlier nights sync in the morning.": {
    "th": "ยังไม่มีคืนก่อนหน้า จะซิงก์ตอนเช้า"
@@ -11653,6 +12805,9 @@
   "No goal set": {
    "th": "ยังไม่ได้ตั้งเป้า"
   },
+  "No goal weight": {
+   "th": "ไม่มีน้ำหนักเป้า"
+  },
   "No goals yet": {
    "th": "ยังไม่มีเป้าหมาย"
   },
@@ -11676,6 +12831,9 @@
   },
   "No heart-rate zones recorded": {
    "th": "ไม่มีโซนชีพจร"
+  },
+  "No history yet.": {
+   "th": "ยังไม่มีประวัติ"
   },
   "No iOS diagnostics available.": {
    "th": "ไม่มีข้อมูลวินิจฉัยจาก iOS"
@@ -11715,6 +12873,9 @@
   "No measurements here yet. They appear once your strap or your imports provide them.": {
    "en": "No measurements yet.",
    "th": "ยังไม่มีค่าที่วัด จะขึ้นเมื่อสายหรือการนำเข้าส่งมา"
+  },
+  "No meat or fish. Plan protein on purpose.": {
+   "th": "ไม่กินเนื้อและปลา วางแผนโปรตีนให้พอ"
   },
   "No messages yet": {
    "th": "ยังไม่มีข้อความ"
@@ -11774,11 +12935,17 @@
   "No nights yet": {
    "th": "ยังไม่มีข้อมูลการนอน"
   },
+  "No note for this day yet": {
+   "th": "วันนี้ยังไม่มีคะแนน"
+  },
   "No note yet.": {
    "th": "ยังไม่มีข้อความ"
   },
   "No on-device store yet.": {
    "th": "ยังไม่มีฐานข้อมูลในเครื่อง"
+  },
+  "No pace needed": {
+   "th": "ไม่ต้องตั้งความเร็ว"
   },
   "No particular reason": {
    "th": "ไม่มีเหตุผลพิเศษ"
@@ -11830,6 +12997,9 @@
   },
   "No recent reading: %@": {
    "th": "ไม่มีค่าล่าสุด: %@"
+  },
+  "No recommendation": {
+   "th": "ไม่มีคำแนะนำ"
   },
   "No recorded sessions yet": {
    "th": "ยังไม่มีการออกกำลังกายที่บันทึก"
@@ -12114,6 +13284,9 @@
   "Not due today": {
    "th": "วันนี้ไม่ต้องทำ"
   },
+  "Not enough data": {
+   "th": "ข้อมูลไม่พอ"
+  },
   "Not enough data for this window.": {
    "th": "ข้อมูลในช่วงนี้ไม่พอ"
   },
@@ -12164,6 +13337,9 @@
   },
   "Not for me": {
    "th": "ไม่เหมาะกับฉัน"
+  },
+  "Not found": {
+   "th": "ไม่พบ"
   },
   "Not found in NOOP, left out: %lld": {
    "th": "ไม่มีใน Pulsar จึงตัดออก: %lld"
@@ -12224,6 +13400,9 @@
   "Not this one": {
    "th": "ไม่ใช่อันนี้"
   },
+  "Not this week": {
+   "th": "ไม่ใช่สัปดาห์นี้"
+  },
   "Not today": {
    "th": "ไม่ใช่วันนี้"
   },
@@ -12279,6 +13458,9 @@
   "Nothing found. Try another word or ask the coach.": {
    "th": "ไม่พบ ลองคำอื่นหรือถามโค้ช"
   },
+  "Nothing from animals. Plan protein and take B12.": {
+   "th": "ไม่มีของจากสัตว์ วางแผนโปรตีนและกิน B12"
+  },
   "Nothing from this session is saved.": {
    "th": "ไม่บันทึกอะไรจากครั้งนี้"
   },
@@ -12308,6 +13490,9 @@
   "Nothing in your health settings holds the plan back.": {
    "th": "ค่าสุขภาพไม่มีอะไรจำกัดแผน"
   },
+  "Nothing is left out. The easiest start.": {
+   "th": "ไม่งดอะไร เริ่มง่ายที่สุด"
+  },
   "Nothing left to sort.": {
    "th": "จัดครบแล้ว"
   },
@@ -12322,6 +13507,9 @@
   },
   "Nothing logged in this calendar week.": {
    "th": "สัปดาห์นี้ไม่มีบันทึก"
+  },
+  "Nothing logged today": {
+   "th": "วันนี้ยังไม่บันทึก"
   },
   "Nothing logged yet today. Workouts, meals and notes from the coach appear here as the day goes on.": {
    "en": "Nothing logged yet today.",
@@ -12343,6 +13531,21 @@
   },
   "Nothing noted yet for these days.": {
    "th": "ยังไม่มีบันทึกของวันเหล่านี้"
+  },
+  "Nothing off up to 350 g a week": {
+   "th": "ไม่หักแต้มถ้าไม่เกินสัปดาห์ละ 350 ก."
+  },
+  "Nothing off up to a tenth of your calories": {
+   "th": "ไม่หักแต้มถ้าไม่เกินหนึ่งในสิบของแคลอรี"
+  },
+  "Nothing off up to a twentieth of your calories": {
+   "th": "ไม่หักแต้มถ้าไม่เกินหนึ่งในยี่สิบของแคลอรี"
+  },
+  "Nothing off up to about 4 g salt a day": {
+   "th": "ไม่หักแต้มถ้าเกลือไม่เกินวันละราว 4 ก."
+  },
+  "Nothing off without sausage and cured meat": {
+   "th": "ไม่หักแต้มถ้าไม่มีไส้กรอกและเนื้อแปรรูป"
   },
   "Nothing planned": {
    "th": "ไม่มีแผน"
@@ -12468,14 +13671,29 @@
   "Now %@; after the plan likely %@ to %@.": {
    "th": "ตอนนี้ %@ จบแผนน่าจะได้ %@ ถึง %@"
   },
+  "Now and then": {
+   "th": "บางครั้ง"
+  },
+  "Now and then, or not at all": {
+   "th": "บางครั้งหรือไม่เลย"
+  },
   "Number %lld of %lld": {
    "th": "ที่ %lld จาก %lld"
   },
   "Number of goals, rest days and step goal": {
    "th": "จำนวนเป้าหมาย วันพัก และเป้าก้าว"
   },
+  "Nutrients": {
+   "th": "สารอาหาร"
+  },
   "Nutrition": {
    "th": "โภชนาการ"
+  },
+  "Nutrition quality": {
+   "th": "คุณภาพการกิน"
+  },
+  "Nuts and pulses": {
+   "th": "ถั่วและเมล็ด"
   },
   "OK": {
    "th": "ตกลง"
@@ -12519,6 +13737,9 @@
   },
   "Off the wrist": {
    "th": "ไม่ได้สวมสาย"
+  },
+  "Off your usual weight": {
+   "th": "ห่างจากน้ำหนักปกติ"
   },
   "Off — no closer-look option": {
    "th": "ปิด: ไม่มี \"ดูให้ละเอียดขึ้น\""
@@ -12575,6 +13796,12 @@
   "Often": {
    "th": "บ่อย"
   },
+  "Oil and nuts are rich in calories.": {
+   "th": "น้ำมันและถั่วแคลอรีสูง"
+  },
+  "Oils and fats": {
+   "th": "น้ำมันและไขมัน"
+  },
   "Okay": {
    "th": "พอใช้"
   },
@@ -12584,6 +13811,12 @@
   "Older chats are deleted from this device. Pinned chats always stay.": {
    "en": "Older chats are deleted. Pinned ones stay.",
    "th": "แชตเก่าจะถูกลบจากเครื่อง แชตที่ปักหมุดยังอยู่"
+  },
+  "Omega-3": {
+   "th": "โอเมก้า 3"
+  },
+  "Omega-3, total": {
+   "th": "โอเมก้า 3 รวม"
   },
   "On": {
    "th": "เปิด"
@@ -12612,6 +13845,9 @@
   },
   "On course": {
    "th": "ตามแผน"
+  },
+  "On goal": {
+   "th": "ตรงเป้า"
   },
   "On iPhone, Nomic can also find related text in your approved memories, your own chat messages and journal notes. This semantic search runs entirely on the iPhone. It does not embed raw sensor streams or numerical health histories, and it falls back to keyword search if the local model is not ready.": {
    "en": "Nomic searches memories, chats and journal notes on this iPhone, with keywords as fallback.",
@@ -12643,6 +13879,9 @@
   "On these days": {
    "th": "ในวันเหล่านี้"
   },
+  "On this iPhone": {
+   "th": "บน iPhone นี้"
+  },
   "On track": {
    "th": "ตามแผน"
   },
@@ -12652,6 +13891,9 @@
   },
   "On weekend mornings": {
    "th": "เช้าวันหยุด"
+  },
+  "On your way": {
+   "th": "กำลังไปได้"
   },
   "On-device": {
    "th": "ในเครื่อง"
@@ -12734,6 +13976,12 @@
   "One hand on the counter, lightly": {
    "th": "มือหนึ่งแตะเคาน์เตอร์เบาๆ"
   },
+  "One meal can still do it": {
+   "th": "อีกมื้อเดียวก็ถึง"
+  },
+  "One more portion from this list a day closes it.": {
+   "th": "เพิ่มจากรายการนี้อีกวันละส่วนก็พอ"
+  },
   "One more rep in the tank": {
    "th": "เหลืออีกหนึ่งครั้ง"
   },
@@ -12792,6 +14040,9 @@
   "Ongoing": {
    "th": "กำลังดำเนินอยู่"
   },
+  "Online search is not reachable right now.": {
+   "th": "ตอนนี้ค้นออนไลน์ไม่ได้"
+  },
   "Only %lld of %lld sessions are complete; the measured total is a lower bound": {
    "en": "Only %lld of %lld sessions are complete; the total may be higher",
    "th": "ครบแค่ %lld จาก %lld ครั้ง ค่าจริงอาจสูงกว่านี้"
@@ -12819,6 +14070,9 @@
   "Only clear ones": {
    "th": "เฉพาะที่ชัดเจน"
   },
+  "Only completely logged days count toward your real burn.": {
+   "th": "นับเฉพาะวันที่บันทึกครบ"
+  },
   "Only during active hours": {
    "th": "เฉพาะช่วงเวลาที่กำหนด"
   },
@@ -12830,6 +14084,9 @@
   },
   "Only important": {
    "th": "เฉพาะเรื่องสำคัญ"
+  },
+  "Only me": {
+   "th": "แค่ฉัน"
   },
   "Only needed when your step count looks wrong.": {
    "th": "ใช้เมื่อจำนวนก้าวผิดเท่านั้น"
@@ -12857,6 +14114,10 @@
   "Only setbacks and big milestones — the things worth a nudge.": {
    "en": "Only setbacks and big milestones.",
    "th": "เฉพาะเมื่อถดถอยและถึงหลักใหญ่"
+  },
+  "Only the barcode number goes to Open Food Facts, and only for a product that is not on this iPhone.": {
+   "en": "Only the barcode goes to Open Food Facts, for unknown products.",
+   "th": "ส่งแค่เลขบาร์โค้ดไป Open Food Facts เมื่อสินค้าไม่มีในเครื่อง"
   },
   "Only the captured route will be saved.": {
    "th": "บันทึกแค่เส้นทางที่จับได้"
@@ -12914,6 +14175,13 @@
   },
   "Open Energy to compare the scale with the strap.": {
    "th": "เปิดพลังงานเพื่อเทียบเครื่องชั่งกับสาย"
+  },
+  "Open Food Facts": {
+   "th": "Open Food Facts"
+  },
+  "Open Food Facts, openfoodfacts.org, ODbL 1.0. Product values are entered by volunteers.": {
+   "en": "Open Food Facts, openfoodfacts.org, ODbL 1.0. Entered by volunteers.",
+   "th": "Open Food Facts, openfoodfacts.org, ODbL 1.0 ค่ากรอกโดยอาสาสมัคร"
   },
   "Open NOOP for your readiness and today's plan.": {
    "th": "เปิด Pulsar เพื่อดูความพร้อมและแผนวันนี้"
@@ -13135,6 +14403,9 @@
   "Over goal": {
    "th": "เกินเป้า"
   },
+  "Over months": {
+   "th": "หลายเดือน"
+  },
   "Over time": {
    "th": "ตามเวลา"
   },
@@ -13187,6 +14458,9 @@
   "Pace, distance, zones and cardio load": {
    "th": "เพซ ระยะทาง โซน และภาระคาร์ดิโอ"
   },
+  "Pace: %@ a week": {
+   "th": "ความเร็ว: สัปดาห์ละ %@"
+  },
   "Paced breathing": {
    "th": "หายใจตามจังหวะ"
   },
@@ -13220,6 +14494,9 @@
   "Pale tops are estimated from a workout's average heart rate, where no heart-rate trace was kept. They are not counted in the level or the band.": {
    "en": "Pale tops are estimated from average heart rate and don't count.",
    "th": "ส่วนสีจางประมาณจากชีพจรเฉลี่ย ไม่นับในระดับ"
+  },
+  "Pantothenic acid": {
+   "th": "กรดแพนโทเทนิก"
   },
   "Parasympathetic (rest) band of your HRV.": {
    "th": "ช่วงพาราซิมพาเทติก (พัก) ของ HRV"
@@ -13319,9 +14596,16 @@
   "Peaked": {
    "th": "ถึงจุดสูงสุดแล้ว"
   },
+  "People who keep their weight for years often share the same habits: they weigh themselves regularly, move a lot, eat similarly across the week and notice setbacks early. Forge helps: it shows your trend every week, and when you reach your goal it plans the step to holding instead of simply lifting the calories.": {
+   "en": "People who keep their weight weigh in often, move a lot, eat alike all week and react early. Pulsar shows your trend weekly.",
+   "th": "คนที่รักษาน้ำหนักได้นานมักชั่งสม่ำเสมอ ขยับเยอะ กินคล้ายกันทุกวัน และรู้ตัวเร็ว Pulsar ช่วยดูแนวโน้มให้"
+  },
   "People with the most regular sleep times had about 30 % lower risk of dying early than the least regular fifth.": {
    "en": "The most regular sleepers had about 30 % lower risk of dying early.",
    "th": "คนที่นอนเป็นเวลาที่สุด เสี่ยงเสียชีวิตก่อนวัยน้อยกว่าราว 30 %"
+  },
+  "Per 100 g": {
+   "th": "ต่อ 100 ก."
   },
   "Per movement": {
    "th": "ต่อการเคลื่อนไหว"
@@ -13396,6 +14680,9 @@
   "Personality": {
    "th": "บุคลิก"
   },
+  "Pescatarian": {
+   "th": "กินปลา ไม่กินเนื้อ"
+  },
   "Phase": {
    "th": "ช่วง"
   },
@@ -13408,8 +14695,14 @@
   "Phone": {
    "th": "โทรศัพท์"
   },
+  "Phosphorus": {
+   "th": "ฟอสฟอรัส"
+  },
   "Photo": {
    "th": "รูป"
+  },
+  "Photo added": {
+   "th": "เพิ่มรูปแล้ว"
   },
   "Photo attached": {
    "th": "แนบรูปแล้ว"
@@ -13466,6 +14759,9 @@
   },
   "Picture": {
    "th": "รูปภาพ"
+  },
+  "Pin to the Food page": {
+   "th": "ปักในหน้าอาหาร"
   },
   "Pin to top": {
    "th": "ปักไว้ด้านบน"
@@ -13563,6 +14859,9 @@
   "Plan with the coach": {
    "th": "วางแผนกับโค้ช"
   },
+  "Plan your diet": {
+   "th": "วางแผนการกิน"
+  },
   "Plan your diet to see your way here.": {
    "th": "วางแผนอาหารก่อน แล้วจะเห็นเส้นทางที่นี่"
   },
@@ -13623,6 +14922,12 @@
    "en": "Much cardio, little strength: lifting is losing ground.",
    "th": "คาร์ดิโอเยอะ เวตน้อย แรงเวตกำลังตก"
   },
+  "Plenty of fibre.": {
+   "th": "ใยอาหารพอ"
+  },
+  "Plenty of protein.": {
+   "th": "โปรตีนพอ"
+  },
   "Plenty of strength work without the lifts improving, and your cardio is well above your usual too. Decide which of the two to ease first.": {
    "en": "Much strength without gains, and cardio is high too. Ease one of them.",
    "th": "เวตเยอะแต่ไม่ดีขึ้น คาร์ดิโอก็สูง เลือกผ่อนหนึ่งอย่าง"
@@ -13638,6 +14943,9 @@
   "Points": {
    "th": "แต้ม"
   },
+  "Polyunsaturated fat": {
+   "th": "ไขมันไม่อิ่มตัวเชิงซ้อน"
+  },
   "Pool length": {
    "th": "ความยาวสระ"
   },
@@ -13650,9 +14958,18 @@
   "Poorly": {
    "th": "แย่"
   },
+  "Portion": {
+   "th": "ส่วน"
+  },
   "Posts after your strap syncs and NOOP scores the day — not the exact second you cross it. At most once per day.": {
    "en": "After a sync, once a day at most.",
    "th": "เตือนหลังซิงก์และคิดคะแนน สูงสุดวันละครั้ง"
+  },
+  "Potassium": {
+   "th": "โพแทสเซียม"
+  },
+  "Poultry": {
+   "th": "สัตว์ปีก"
   },
   "Pounds (lb)": {
    "th": "ปอนด์ (lb)"
@@ -13755,8 +15072,15 @@
    "en": "Probably your cycle, which raises some of these signals.",
    "th": "น่าจะเป็นรอบเดือน ช่วงครึ่งหลังค่าเหล่านี้มักสูงขึ้น"
   },
+  "Product": {
+   "th": "สินค้า"
+  },
   "Productive development": {
    "th": "กำลังพัฒนา"
+  },
+  "Products of the countries you download are searched on this iPhone, without the internet.": {
+   "en": "Downloaded countries are searched offline on this iPhone.",
+   "th": "สินค้าของประเทศที่ดาวน์โหลดค้นได้ในเครื่องโดยไม่ใช้อินเทอร์เน็ต"
   },
   "Profile": {
    "th": "โปรไฟล์"
@@ -13772,6 +15096,9 @@
   },
   "Progress": {
    "th": "ความคืบหน้า"
+  },
+  "Progress toward today's goal": {
+   "th": "ความคืบหน้าของเป้าวันนี้"
   },
   "Progression": {
    "th": "การเพิ่มระดับ"
@@ -13800,12 +15127,35 @@
   "Protein": {
    "th": "โปรตีน"
   },
+  "Protein (g)": {
+   "th": "โปรตีน (ก.)"
+  },
+  "Protein is below what your goal needs. Your muscles may pay for it.": {
+   "en": "Protein is below your goal. Your muscles may pay for it.",
+   "th": "โปรตีนน้อยกว่าที่เป้าต้องการ กล้ามอาจหาย"
+  },
+  "Protein on the low side.": {
+   "th": "โปรตีนค่อนข้างน้อย"
+  },
   "Protein over the block: about %@ g per kg of body weight a day on the days you logged food. Protein works over weeks, not single days.": {
    "en": "Protein over the block: about %@ g per kg a day, on logged days.",
    "th": "โปรตีนในบล็อก: วันละราว %@ ก. ต่อ กก. ในวันที่บันทึก"
   },
+  "Protein per everyday portion, rounded from common food tables.": {
+   "th": "โปรตีนต่อส่วนทั่วไป ปัดเศษ"
+  },
+  "Protein per kg": {
+   "th": "โปรตีนต่อ กก."
+  },
+  "Protein per lb": {
+   "th": "โปรตีนต่อปอนด์"
+  },
   "Protein was under 80 % of your goal on your complete food days, a possible reason for the strength.": {
    "th": "โปรตีนต่ำกว่าสี่ในห้าของเป้า อาจมีผลกับแรง"
+  },
+  "Protein, carbohydrate and fat are what energy is worked out from. Fill those three in and the figure follows.": {
+   "en": "Energy comes from protein, carbs and fat. Fill in those three.",
+   "th": "พลังงานคิดจากโปรตีน คาร์บ และไขมัน กรอกสามค่านี้"
   },
   "Proven systems": {
    "th": "ระบบที่พิสูจน์แล้ว"
@@ -13868,6 +15218,9 @@
   "Pulse drop after hard sessions": {
    "th": "ชีพจรที่ลดลงหลังฝึกหนัก"
   },
+  "Pulses and nuts": {
+   "th": "ถั่วต่างๆ"
+  },
   "Push": {
    "th": "ดัน"
   },
@@ -13923,6 +15276,9 @@
   "Quick access": {
    "th": "เข้าถึงด่วน"
   },
+  "Quick entry": {
+   "th": "กรอกเร็ว"
+  },
   "Quick guide": {
    "th": "คู่มือสั้น"
   },
@@ -13937,6 +15293,15 @@
   },
   "Quieter day than usual": {
    "th": "เงียบกว่าวันปกติ"
+  },
+  "Quite a lot of %@ for %@.": {
+   "th": "%@ ค่อนข้างเยอะสำหรับ %@"
+  },
+  "Quite a lot of saturated fat.": {
+   "th": "ไขมันอิ่มตัวค่อนข้างเยอะ"
+  },
+  "Quite a lot of sugar.": {
+   "th": "น้ำตาลค่อนข้างเยอะ"
   },
   "REM": {
    "th": "REM"
@@ -14202,6 +15567,9 @@
   "Ready for the next level?": {
    "th": "พร้อมขึ้นระดับถัดไปไหม"
   },
+  "Ready meals": {
+   "th": "อาหารสำเร็จรูป"
+  },
   "Ready to import": {
    "th": "พร้อมนำเข้า"
   },
@@ -14284,6 +15652,13 @@
   "Recommendation effect: %@. Change feedback": {
    "th": "ผลของคำแนะนำ: %@ เปลี่ยนความเห็น"
   },
+  "Recommendations": {
+   "th": "คำแนะนำ"
+  },
+  "Recommendations are for healthy adults. They are not medical advice; pregnancy, illness or medication can change what you need.": {
+   "en": "For healthy adults. Not medical advice.",
+   "th": "สำหรับผู้ใหญ่สุขภาพดี ไม่ใช่คำแนะนำแพทย์"
+  },
   "Recommended": {
    "th": "แนะนำ"
   },
@@ -14292,6 +15667,19 @@
   },
   "Recommended for you": {
    "th": "แนะนำสำหรับคุณ"
+  },
+  "Recommended: at least %@ a day": {
+   "th": "แนะนำ: อย่างน้อยวันละ %@"
+  },
+  "Recommended: under %@ a day": {
+   "th": "แนะนำ: ไม่เกินวันละ %@"
+  },
+  "Recomposition": {
+   "th": "เปลี่ยนรูปร่าง"
+  },
+  "Recomposition takes months. These three lines show whether it is working.": {
+   "en": "It takes months. These three lines show if it works.",
+   "th": "ใช้เวลาหลายเดือน สามเส้นนี้บอกว่าได้ผลไหม"
   },
   "Recompute clears the deletion marker and scans the most recent 21 days.": {
    "en": "Clears the deletion and scans the last 21 days.",
@@ -14423,6 +15811,9 @@
   "Recovery. Tomorrow: %@.": {
    "th": "พักฟื้น พรุ่งนี้: %@"
   },
+  "Red meat": {
+   "th": "เนื้อแดง"
+  },
   "Reduce motion": {
    "th": "ลดการเคลื่อนไหว"
   },
@@ -14516,8 +15907,14 @@
   "Remove %@": {
    "th": "เอา %@ ออก"
   },
+  "Remove caffeine intake at %@": {
+   "th": "ลบคาเฟอีนเวลา %@"
+  },
   "Remove expiry": {
    "th": "เอาวันหมดอายุออก"
+  },
+  "Remove from favourites": {
+   "th": "เอาออกจากรายการโปรด"
   },
   "Remove image": {
    "th": "ลบรูป"
@@ -14571,6 +15968,9 @@
   },
   "Rep range: %lld–%lld": {
    "th": "ช่วงจำนวนครั้ง: %lld–%lld"
+  },
+  "Repeat": {
+   "th": "ทำซ้ำ"
   },
   "Repeat %lld×": {
    "th": "ทำซ้ำ %lld×"
@@ -14646,6 +16046,9 @@
   },
   "Reset to default": {
    "th": "รีเซ็ตเป็นค่าเริ่มต้น"
+  },
+  "Reshaping": {
+   "th": "เปลี่ยนรูปร่าง"
   },
   "Resistance band": {
    "th": "ยางยืด"
@@ -14910,6 +16313,12 @@
   "Rising": {
    "th": "กำลังเพิ่ม"
   },
+  "Room to grow": {
+   "th": "ยังดีขึ้นได้"
+  },
+  "Room to grow: %@.": {
+   "th": "ยังดีขึ้นได้: %@"
+  },
   "Room today": {
    "th": "วันนี้ยังเพิ่มได้"
   },
@@ -14921,6 +16330,9 @@
   },
   "Rough": {
    "th": "คร่าวๆ"
+  },
+  "Rough guide only, based on what you logged.": {
+   "th": "ค่าคร่าวๆ จากที่บันทึก"
   },
   "Route": {
    "th": "เส้นทาง"
@@ -15065,6 +16477,12 @@
   "Sage": {
    "th": "เขียวเสจ"
   },
+  "Salt": {
+   "th": "เกลือ"
+  },
+  "Salt on the high side.": {
+   "th": "เกลือค่อนข้างสูง"
+  },
   "Same as coaching model": {
    "th": "เหมือนโมเดลที่ใช้คุย"
   },
@@ -15095,11 +16513,21 @@
   "Sat": {
    "th": "ส."
   },
+  "Saturated fat": {
+   "th": "ไขมันอิ่มตัว"
+  },
+  "Saturated fat under a tenth of your calories, as the WHO recommends.": {
+   "en": "Saturated fat under a tenth of calories, as the WHO advises.",
+   "th": "ไขมันอิ่มตัวไม่เกินหนึ่งในสิบของแคลอรีตาม WHO"
+  },
   "Saturday": {
    "th": "วันเสาร์"
   },
   "Sauna": {
    "th": "ซาวน่า"
+  },
+  "Sausage and cured meat": {
+   "th": "ไส้กรอกและเนื้อแปรรูป"
   },
   "Save": {
    "th": "บันทึก"
@@ -15109,6 +16537,12 @@
   },
   "Save anyway": {
    "th": "บันทึกต่อไป"
+  },
+  "Save as meal": {
+   "th": "บันทึกเป็นมื้อ"
+  },
+  "Save as recipe": {
+   "th": "บันทึกเป็นสูตร"
   },
   "Save as routine": {
    "th": "บันทึกเป็นโปรแกรม"
@@ -15151,6 +16585,9 @@
    "en": "Save this workout as a FIT file for Strava, Garmin Connect and others.",
    "th": "บันทึกเวิร์กเอาต์และชีพจรเป็นไฟล์ FIT สำหรับ Strava และแอปอื่น"
   },
+  "Save values": {
+   "th": "บันทึกค่า"
+  },
   "Save workout": {
    "th": "บันทึกเวิร์กเอาต์"
   },
@@ -15189,6 +16626,9 @@
   "Saved, pending your confirmation: %@": {
    "th": "บันทึกแล้ว รอคุณยืนยัน: %@"
   },
+  "Saving": {
+   "th": "กำลังบันทึก"
+  },
   "Saving recording…": {
    "th": "กำลังบันทึก…"
   },
@@ -15218,6 +16658,9 @@
   },
   "Scales the calories of your workouts.": {
    "th": "ปรับแคลอรีของเวิร์กเอาต์"
+  },
+  "Scan": {
+   "th": "สแกน"
   },
   "Schedule": {
    "th": "ตารางเวลา"
@@ -15255,12 +16698,21 @@
   "Search conversations": {
    "th": "ค้นหาแชต"
   },
+  "Search foods": {
+   "th": "ค้นหาอาหาร"
+  },
+  "Search for a food, scan a barcode or just enter the calories.": {
+   "th": "ค้นหา สแกนบาร์โค้ด หรือใส่แคลอรี"
+  },
   "Search for a metric like HRV, a screen like Workouts, or a setting like the alarm.": {
    "en": "Search a metric, a screen or a setting.",
    "th": "ค้นหาค่า เช่น HRV หน้า เช่น เวิร์กเอาต์ หรือการตั้งค่า เช่น ปลุก"
   },
   "Search in this chat": {
    "th": "ค้นหาในแชตนี้"
+  },
+  "Search online": {
+   "th": "ค้นออนไลน์"
   },
   "Search screens and settings": {
    "th": "ค้นหาหน้าและการตั้งค่า"
@@ -15333,8 +16785,15 @@
   "Select the setup goal or link another active goal.": {
    "th": "เลือกเป้าหมายหรือเชื่อมกับเป้าที่มีอยู่"
   },
+  "Select these days": {
+   "th": "เลือกวันเหล่านี้"
+  },
   "Selected": {
    "th": "เลือกแล้ว"
+  },
+  "Selects every ticked weekday after this day up to the date. Untick single days in the calendar.": {
+   "en": "Selects the ticked weekdays up to the date. Untick any in the calendar.",
+   "th": "เลือกวันที่ติ๊กทุกสัปดาห์จนถึงวันที่ตั้ง เอาออกทีละวันได้"
   },
   "Semantic memory": {
    "th": "ความจำตามความหมาย"
@@ -15386,6 +16845,9 @@
   },
   "Serves a long-term goal": {
    "th": "ช่วยเป้าระยะยาว"
+  },
+  "Servings: %lld": {
+   "th": "จำนวนที่: %lld"
   },
   "Session": {
    "th": "ครั้ง"
@@ -15451,6 +16913,9 @@
   "Set %lld · %@": {
    "th": "เซ็ต %lld · %@"
   },
+  "Set a goal weight": {
+   "th": "ตั้งน้ำหนักเป้า"
+  },
   "Set a goal weight in your plan to see your way here.": {
    "th": "ตั้งน้ำหนักเป้าหมายในแผนก่อน"
   },
@@ -15482,8 +16947,15 @@
   "Set aside": {
    "th": "พักไว้"
   },
+  "Set by your diet plan. Tap the plan at the top to change it.": {
+   "en": "Set by your diet plan. Tap it at the top to change.",
+   "th": "ตั้งโดยแผนการกิน แตะแผนด้านบนเพื่อเปลี่ยน"
+  },
   "Set complete": {
    "th": "จบเซ็ต"
+  },
+  "Set custom container size": {
+   "th": "ตั้งขนาดภาชนะเอง"
   },
   "Set done": {
    "th": "เซ็ตเสร็จ"
@@ -15511,6 +16983,9 @@
   },
   "Set this goal aside?": {
    "th": "พักเป้านี้ไว้ไหม"
+  },
+  "Set up Nutrition": {
+   "th": "ตั้งค่าโภชนาการ"
   },
   "Set up cycle tracking": {
    "th": "ตั้งค่าการติดตามรอบเดือน"
@@ -15747,6 +17222,9 @@
   "Show my plan": {
    "th": "แสดงแผนของฉัน"
   },
+  "Show protein foods": {
+   "th": "แสดงอาหารโปรตีน"
+  },
   "Show suggestions": {
    "th": "แสดงคำแนะนำ"
   },
@@ -15758,6 +17236,9 @@
   },
   "Show the line": {
    "th": "แสดงเส้นกราฟ"
+  },
+  "Show the setup again": {
+   "th": "แสดงการตั้งค่าอีกครั้ง"
   },
   "Show the timeline": {
    "th": "แสดงไทม์ไลน์"
@@ -15872,6 +17353,12 @@
   "Single-arm": {
    "th": "แขนเดียว"
   },
+  "Sip": {
+   "th": "จิบ"
+  },
+  "Sip %lld ml · Cup %lld ml · Bottle %lld ml": {
+   "th": "จิบ %1$lld มล. · แก้ว %2$lld มล. · ขวด %3$lld มล."
+  },
   "Siri & Shortcuts": {
    "th": "Siri และคำสั่งลัด"
   },
@@ -15945,6 +17432,9 @@
   },
   "Sky motif": {
    "th": "ลายท้องฟ้า"
+  },
+  "Skyr, quark or cottage cheese, 250 g": {
+   "th": "กรีกโยเกิร์ตหรือคอทเทจชีส 250 ก."
   },
   "Slate": {
    "th": "หินชนวน"
@@ -16149,11 +17639,20 @@
   "Smith machine": {
    "th": "สมิธแมชชีน"
   },
+  "Snack": {
+   "th": "ของว่าง"
+  },
   "So far": {
    "th": "จนถึงตอนนี้"
   },
   "So far: %@": {
    "th": "จนถึงตอนนี้: %@"
+  },
+  "So you know what to expect, and when.": {
+   "th": "จะได้รู้ว่าจะเจออะไรและเมื่อไร"
+  },
+  "Sodium": {
+   "th": "โซเดียม"
   },
   "Solid": {
    "th": "ดี"
@@ -16168,6 +17667,9 @@
    "en": "Some signals are up, likely from %@. Not a diagnosis.",
    "th": "บางค่าสูงขึ้น แต่คุณบันทึก %@ น่าจะเป็นเพราะสิ่งนั้น"
   },
+  "Some vegetables would help: %@ more portions for two today.": {
+   "th": "เพิ่มผักอีก %@ ส่วนจะครบสองส่วนวันนี้"
+  },
   "Some years": {
    "th": "หลายปี"
   },
@@ -16179,6 +17681,9 @@
   },
   "Something hurts": {
    "th": "มีที่เจ็บ"
+  },
+  "Something sweet": {
+   "th": "ของหวาน"
   },
   "Something that explains it?": {
    "th": "มีอะไรที่อธิบายได้ไหม"
@@ -16222,8 +17727,24 @@
   "Source synced from Oura": {
    "th": "ซิงก์จาก Oura"
   },
+  "Source: German Nutrient Database (BLS 4.0), Max Rubner-Institut, CC BY 4.0.": {
+   "en": "Source: German Nutrient Database (BLS 4.0), Max Rubner-Institut, CC BY 4.0.",
+   "th": "ที่มา: ฐานข้อมูลเยอรมัน (BLS 4.0), Max Rubner-Institut, CC BY 4.0"
+  },
+  "Source: Open Food Facts, ODbL. Values are entered by volunteers and can be wrong.": {
+   "en": "Source: Open Food Facts, ODbL. Entered by volunteers, may be wrong.",
+   "th": "ที่มา: Open Food Facts, ODbL กรอกโดยอาสาสมัคร อาจผิดได้"
+  },
   "Sources": {
    "th": "แหล่งข้อมูล"
+  },
+  "Sources: a review of 29 long-term studies of weight loss (Anderson and others, 2001), a review of keeping lost weight off (Hall and Kahan, 2018), and the US National Weight Control Registry of people who kept their weight off.": {
+   "en": "Sources: Anderson 2001, Hall and Kahan 2018, US National Weight Control Registry.",
+   "th": "ที่มา: Anderson 2001, Hall และ Kahan 2018, US National Weight Control Registry"
+  },
+  "Sources: a review of body recomposition in trained people (Barakat and others, 2020) and a review of protein needs in a calorie deficit (Helms and others, 2014), which puts them at 2.3 to 3.1 g per kilogram of fat-free mass.": {
+   "en": "Sources: Barakat 2020 and Helms 2014 (2.3 to 3.1 g protein per kg fat-free mass).",
+   "th": "ที่มา: Barakat 2020 และ Helms 2014 (โปรตีน 2.3 ถึง 3.1 ก. ต่อ กก. ไม่รวมไขมัน)"
   },
   "SpO₂": {
    "th": "SpO₂"
@@ -16309,6 +17830,10 @@
   "Standing": {
    "th": "ยืน"
   },
+  "Star a food, build a meal, or keep one from its menu on the Food page, to find it here.": {
+   "en": "Star a food or build a meal to find it here.",
+   "th": "ติดดาวอาหารหรือสร้างมื้อไว้ จะอยู่ที่นี่"
+  },
   "Start": {
    "th": "เริ่ม"
   },
@@ -16370,6 +17895,9 @@
   },
   "Start it, or move it in your plan.": {
    "th": "เริ่มเลย หรือย้ายในแผน"
+  },
+  "Start my plan": {
+   "th": "เริ่มแผนของฉัน"
   },
   "Start of the week": {
    "th": "ต้นสัปดาห์"
@@ -16584,6 +18112,10 @@
   "Stop and call your doctor or midwife if you notice bleeding, fluid leaking, regular painful contractions, the baby moving less, dizziness, chest pain, a headache, breathlessness before you start, calf pain or swelling, or muscle weakness that affects your balance.": {
    "en": "Stop and call your doctor or midwife with bleeding, leaking fluid, regular contractions, less movement of the baby, dizziness, chest pain, headache, breathlessness, calf pain or weakness.",
    "th": "หยุดและโทรหาหมอถ้ามีเลือด น้ำเดิน เจ็บท้องเป็นจังหวะ ลูกดิ้นน้อยลง เวียนหัว เจ็บหน้าอก หรือน่องบวม"
+  },
+  "Stop caffeine after about %@ to keep most of it cleared by %@.": {
+   "en": "Stop caffeine after about %1$@ to clear it by %2$@.",
+   "th": "หยุดคาเฟอีนหลังราว %1$@ เพื่อให้หมดฤทธิ์ก่อน %2$@"
   },
   "Stop if you feel dizzy, sick or pain in your chest. With a known heart condition, ask your doctor first.": {
    "en": "Stop if dizzy, sick or in chest pain. Heart condition? Ask your doctor first.",
@@ -16890,6 +18422,9 @@
   "Strong last set, bigger step up": {
    "th": "เซ็ตสุดท้ายดี เพิ่มขั้นใหญ่ขึ้น"
   },
+  "Strong: %@.": {
+   "th": "ดี: %@"
+  },
   "Stronger": {
    "th": "แข็งแรงขึ้น"
   },
@@ -16916,6 +18451,9 @@
   },
   "Subtract 15 seconds": {
    "th": "ลด 15 วินาที"
+  },
+  "Sugar": {
+   "th": "น้ำตาล"
   },
   "Suggest a different routine for today from my plan, given my Charge and this week's training.": {
    "th": "แนะนำโปรแกรมอื่นจากแผนของฉันสำหรับวันนี้ โดยดู Recovery และการฝึกสัปดาห์นี้"
@@ -16959,6 +18497,12 @@
   },
   "Suggestions from your own data. One tap adds one.": {
    "th": "คำแนะนำจากข้อมูลของคุณ แตะเพื่อเพิ่ม"
+  },
+  "Suggestions this week": {
+   "th": "คำแนะนำสัปดาห์นี้"
+  },
+  "Suits your plan": {
+   "th": "เข้ากับแผน"
   },
   "Summarise past chats": {
    "th": "สรุปแชตเก่า"
@@ -17045,6 +18589,12 @@
   },
   "Swap today with a later day?": {
    "th": "สลับวันนี้กับวันอื่นไหม"
+  },
+  "Sweet drinks": {
+   "th": "เครื่องดื่มหวาน"
+  },
+  "Sweets": {
+   "th": "ขนมหวาน"
   },
   "Swim 400 m, rest, then 200 m, each as fast as you can hold evenly. With both times, swims show a pace per 100 m; without them, they show effort.": {
    "en": "Swim 400 m, rest, then 200 m, fast but even. Then swims show a pace per 100 m.",
@@ -17139,6 +18689,9 @@
   "Take %@": {
    "th": "ใช้ %@"
   },
+  "Take a break week": {
+   "th": "พักหนึ่งสัปดาห์"
+  },
   "Take a lighter week": {
    "th": "ใช้สัปดาห์เบา"
   },
@@ -17166,6 +18719,9 @@
   "Take the stairs easily": {
    "th": "ขึ้นบันไดสบาย"
   },
+  "Takes a little more planning when shopping.": {
+   "th": "ต้องวางแผนตอนซื้อของเพิ่มหน่อย"
+  },
   "Takes effect on the next analytics pass (after the next sync).": {
    "th": "มีผลหลังซิงก์ครั้งถัดไป"
   },
@@ -17175,6 +18731,9 @@
   },
   "Talk about it": {
    "th": "คุยเรื่องนี้"
+  },
+  "Talk it through with your coach": {
+   "th": "คุยกับโค้ช"
   },
   "Talk me through the draft you prepared": {
    "th": "อธิบายแบบร่างที่เตรียมไว้ให้หน่อย"
@@ -17187,6 +18746,13 @@
   },
   "Tap a day to open it.": {
    "th": "แตะวันเพื่อเปิด"
+  },
+  "Tap a drink to edit it, or use the trash to delete.": {
+   "th": "แตะเพื่อแก้ หรือแตะถังขยะเพื่อลบ"
+  },
+  "Tap a nutrient to see which foods it came from. Hold it to pin it to the Food page.": {
+   "en": "Tap to see which foods it came from. Hold to pin it.",
+   "th": "แตะเพื่อดูว่ามาจากอาหารไหน กดค้างเพื่อปักหน้าอาหาร"
   },
   "Tap a stage to compare with your 30-day typical.": {
    "th": "แตะช่วงเพื่อเทียบกับค่าปกติ 30 วัน"
@@ -17205,6 +18771,9 @@
   "Tap the star to choose what is shown first. Up to four fit.": {
    "en": "Tap the star to choose what shows first. Four fit.",
    "th": "แตะดาวเพื่อเลือกที่แสดงก่อน ได้ 4 อย่าง"
+  },
+  "Tap to edit the amount": {
+   "th": "แตะเพื่อแก้ปริมาณ"
   },
   "Tap to log": {
    "th": "แตะเพื่อบันทึก"
@@ -17263,6 +18832,10 @@
   },
   "Technique swim": {
    "th": "ว่ายน้ำฝึกเทคนิค"
+  },
+  "Tell Forge how long you have trained, and it says how well this fits.": {
+   "en": "Say how long you have trained to see how well this fits.",
+   "th": "บอกว่าฝึกมานานแค่ไหน แล้วจะบอกว่าเหมาะไหม"
   },
   "Tell me more": {
    "th": "บอกเพิ่ม"
@@ -17368,6 +18941,14 @@
   "The WHO recommendation for adults. With a strength focus a third strength day counts as well.": {
    "en": "WHO advice for adults. With a strength focus a third day counts.",
    "th": "คำแนะนำ WHO สำหรับผู้ใหญ่ ถ้าเน้นเวตนับวันเวตที่สามด้วย"
+  },
+  "The World Health Organization (WHO) and EFSA recommend at least 25 g; with 30 g or more the risk of heart disease, type 2 diabetes and bowel cancer is lowest.": {
+   "en": "WHO and EFSA recommend at least 25 g; 30 g or more is best.",
+   "th": "WHO และ EFSA แนะนำอย่างน้อย 25 ก. ถ้าได้ 30 ก. ขึ้นไปยิ่งดี"
+  },
+  "The amounts EFSA recommends for adults, for your sex and age. Where EFSA sets no recommended amount, its adequate intake is used. Thiamin and niacin grow with your calorie goal.": {
+   "en": "The amounts EFSA recommends for your sex and age.",
+   "th": "ปริมาณที่ EFSA แนะนำสำหรับเพศและวัยของคุณ"
   },
   "The answer from the strap appears in your strap log and debug export, with the raw bytes it replied with.": {
    "en": "The strap's answer is in the strap log.",
