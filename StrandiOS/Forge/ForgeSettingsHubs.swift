@@ -21,7 +21,7 @@ struct ForgeStrapSettingsView<DeviceRow: View>: View {
                     link(.settingsPage(.strapActions), SettingsPage.strapActions.icon, "Strap Actions",
                          subtitle: Text(SettingsPage.strapActions.subtitle))
                     link(.devices, "sensor.tag.radiowaves.forward", "Devices",
-                         subtitle: Text("Strap, chest strap, ring, Apple Watch"))
+                         subtitle: Text("Strap, chest strap, Apple Watch"))
                 }
                 SettingsView(embedded: [.heartRateSharing])
             }
@@ -54,12 +54,11 @@ struct ForgeDevicesSourcesView: View {
             VStack(alignment: .leading, spacing: 20) {
                 SettingsList {
                     link(.devices, "sensor.tag.radiowaves.forward.fill", .blue, Text("Devices"),
-                         info: Text("Strap, chest strap, ring, Apple Watch"))
+                         info: Text("Strap, chest strap, Apple Watch"))
                 }
                 SettingsListGroup(title: "Bring in history") {
                     link(.dataSources, "square.and.arrow.down.fill", .indigo, Text("Imports"))
                     link(.appleHealth, "heart.fill", .red, Text(verbatim: "Apple Health"))
-                    link(.miBand, "figure.walk.motion", .orange, Text(verbatim: "Mi Band"))
                     link(.fusedRecord, "square.stack.3d.up.fill", .purple, Text("Values by source"))
                 }
                 stepsSourcePicker

@@ -818,7 +818,7 @@ struct ForgeTodayView: View {
         case .weight: weightCard(entry)
         case .dayLog(let kind): dayLogCard(entry, kind: kind)
         case .meal: mealCard(entry)
-        case .ecg: ecgCard(entry)
+        case .ecg: EmptyView()
         case .notice: if let notice = entry.notice { noticeCard(notice) }
         case .dayEnd: if let end = entry.dayEnd { dayEndCard(end) }
         case .walks: walksCard(entry)
@@ -1935,15 +1935,6 @@ struct ForgeTodayView: View {
         return NavigationLink(value: ForgeRoute.food) {
             factRow(icon: icon, tint: ForgeColor.food, title: entry.title, detail: entry.detail, time: time(entry),
                     value: "\(Int((entry.value ?? 0).rounded()))", unit: "kcal")
-                .forgeEventTile()
-        }
-        .buttonStyle(LiquidPressStyle())
-    }
-
-    private func ecgCard(_ entry: ForgeTimeline.Entry) -> some View {
-        NavigationLink(value: MoreDestination.ecg) {
-            factRow(symbol: "waveform.path.ecg.rectangle", tint: ForgeColor.accent, title: String(localized: "ECG"), detail: nil,
-                    time: time(entry), value: entry.value.map { "\(Int($0))" }, unit: "bpm")
                 .forgeEventTile()
         }
         .buttonStyle(LiquidPressStyle())

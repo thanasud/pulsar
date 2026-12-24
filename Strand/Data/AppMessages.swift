@@ -446,7 +446,7 @@ enum AppMessageText {
     /// The last reading was low and the strap has not been heard from since.
     static func batteryStale(pct: Int, ageLabel: String) -> Words {
         Words(title: String(localized: "Strap last seen low"),
-              body: String(localized: "\(pct)% when NOOP last heard from it, \(ageLabel) ago. Charge it before tonight."))
+              body: String(localized: "\(pct)% when Pulsar last heard from it, \(ageLabel) ago. Charge it before tonight."))
     }
 
     /// How long ago, compact and plural-free ("6h", "3d"): the age is never under two hours here, and a plural rule

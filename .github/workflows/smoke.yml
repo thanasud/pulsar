@@ -42,6 +42,7 @@ jobs:
       - name: Rename and generate the project
         run: |
           python3 Tools/pulsar_rename.py .
+          python3 Tools/pulsar_languages.py .
           command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
 

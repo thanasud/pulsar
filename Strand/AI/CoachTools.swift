@@ -322,7 +322,7 @@ enum CoachTool: String, CaseIterable {
                 + "app; say the draft is waiting for review, never that it was created. Prefer a catalog goal "
                 + "(goal.template) whenever one fits. Size a period goal from recent weeks, not an ideal, and check "
                 + "the goals context so you do not repeat one already tracked. Routines: steps or workout for what "
-                + "NOOP measures, journal for a habit the user logs, manual only when nothing measures it (for a "
+                + "Pulsar measures, journal for a habit the user logs, manual only when nothing measures it (for a "
                 + "habit missing from the journal suggest the entry in the rationale). operation=update only with "
                 + "exact ids from the goal context. Set use_current_baseline=true instead of inventing a starting "
                 + "value. Never propose nutrition, medication, dosage or treatment routines."
@@ -365,7 +365,7 @@ enum CoachTool: String, CaseIterable {
                 + "today and still be fresh?'). Returns nothing when there's too little history to "
                 + "project honestly."
         case .trainingPlan:
-            return "Read the user's NOOP training plan: the active programme with its routines by weekday, "
+            return "Read the user's Pulsar training plan: the active programme with its routines by weekday, "
                 + "and the planned days of the next two weeks (routines, the walking or running plan's "
                 + "sessions with their status, coach sessions). Read before suggesting changes to a week, "
                 + "so a proposal fits the plan the user already follows. Changes still go through "
@@ -912,7 +912,7 @@ enum CoachTool: String, CaseIterable {
                 "action_id": ["type": "string", "description": "Exact routine UUID for update."],
                 "title": ["type": "string"],
                 "type": ["type": "string", "enum": ["steps", "workout", "journal", "manual"],
-                         "description": "Pick what NOOP can measure: steps for walking, workout with the activity for a session, journal for a habit the user logs. manual only when nothing can measure it."],
+                         "description": "Pick what Pulsar can measure: steps for walking, workout with the activity for a session, journal for a habit the user logs. manual only when nothing can measure it."],
                 "journal_question": ["type": "string", "description": "type=journal: the exact journal entry, copied from the user's journal."],
                 "wants_yes": ["type": "boolean", "description": "type=journal: true = done when logged yes (meditation), false = done when logged no (alcohol)."],
                 "minimum_steps": ["type": "integer"],
@@ -1587,7 +1587,7 @@ extension AICoachEngine {
     func trainingPlanTool(days: Int) async -> String {
         guard let store = await repo.storeHandle() else { return "Couldn't open the local store." }
         let today = StoreReader.localDayKey(Date())
-        var lines = ["NOOP TRAINING PLAN (read only; the user changes it in the app):"]
+        var lines = ["Pulsar TRAINING PLAN (read only; the user changes it in the app):"]
         let programs = (try? await store.trainingPrograms()) ?? []
         // Whether the programme lists any weekday with a session, so the line about dated entries never points at
         // weekdays that are not there (an untitled programme with no days read "the programme's weekdays above").

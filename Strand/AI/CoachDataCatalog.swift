@@ -124,15 +124,15 @@ struct CoachDataCatalog {
 enum CoachLocalSourceLabel {
     static func label(_ source: String) -> String {
         switch source {
-        case MetricResolver.whoopSource: return "WHOOP / NOOP"
+        case MetricResolver.whoopSource: return "WHOOP / Pulsar"
         case MetricResolver.appleHealthSource: return "Apple Health"
         case MetricResolver.healthConnectSource: return "Health Connect"
         case WhoopStore.labBookSourceId: return "Lab Book"
-        case WhoopStore.noopWeightSourceId: return "Weigh-ins logged in NOOP"
-        case JournalAdoption.moodSource: return "Mood check-ins logged in NOOP"
-        case HydrationRead.sourceId: return "Hydration logged in NOOP"
-        case JournalAdoption.doseSource: return "Journal amounts logged in NOOP"
-        case WhoopStore.foodLogSourceId, NutritionReads.manualIntakeSource: return "Food logged in NOOP"
+        case WhoopStore.noopWeightSourceId: return "Weigh-ins logged in Pulsar"
+        case JournalAdoption.moodSource: return "Mood check-ins logged in Pulsar"
+        case HydrationRead.sourceId: return "Hydration logged in Pulsar"
+        case JournalAdoption.doseSource: return "Journal amounts logged in Pulsar"
+        case WhoopStore.foodLogSourceId, NutritionReads.manualIntakeSource: return "Food logged in Pulsar"
         case NutritionReads.csvIntakeSource: return "Nutrition import"
         case "oura-import", "oura-api": return "Oura import"
         case "garmin-import": return "Garmin import"
@@ -141,7 +141,7 @@ enum CoachLocalSourceLabel {
             // Active straps use a durable `whoop-<uuid>` identifier rather than the canonical import
             // id. It is still WHOOP data; never turn that opaque identifier into a misleading generic
             // import label in a coach provenance line.
-            if source.hasPrefix("whoop-") || source.hasSuffix("-noop") { return "WHOOP / NOOP" }
+            if source.hasPrefix("whoop-") || source.hasSuffix("-noop") { return "WHOOP / Pulsar" }
             return "Another local import"
         }
     }

@@ -7,7 +7,6 @@ import Foundation
 /// result row in the More tab's index search — without matching on its display title, which is
 /// translated and therefore not a key.
 enum SettingsSectionID: String, CaseIterable, Hashable, Sendable {
-    case roadmap
     case profile
     case goals
     case strap
@@ -33,10 +32,8 @@ enum SettingsSectionID: String, CaseIterable, Hashable, Sendable {
     case backup
     case dataConnections
     case guides
-    case testCentre
     case diagnostics
     case lab
-    case labWhoop5
     case about
 }
 
@@ -46,7 +43,6 @@ enum SettingsSectionID: String, CaseIterable, Hashable, Sendable {
 /// Six pages are complete screens of their own (`isStandaloneScreen`); the rest are built from cards
 /// inside `SettingsView`.
 enum SettingsPage: String, CaseIterable, Identifiable, Hashable, Sendable {
-    case roadmap
     case profile, goals
     case strap, batteryRecording, strapActions
     case training, todayTrends, notifications, coach, siri
@@ -58,7 +54,6 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var title: LocalizedStringResource {
         switch self {
-        case .roadmap: return "Project"
         case .profile: return "Profile"
         case .goals: return "Goals"
         case .strap: return "Strap"
@@ -82,7 +77,6 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable, Sendable {
     /// A short list of nouns, never a sentence: it names what is on the page.
     var subtitle: LocalizedStringResource {
         switch self {
-        case .roadmap: return "The plan, reported problems, wishes, and how to help"
         case .profile: return "Body, heart rate and fitness"
         case .goals: return "Number of goals, rest days and step goal"
         case .strap: return "Connection, steps and heart rate sharing"
@@ -97,15 +91,14 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .appearance: return "Theme, background, charts and motion"
         case .calculations: return "Day start, effort, HRV and sleep"
         case .dataBackup: return "Backup, Apple Health, imports and storage"
-        case .help: return "Guides, Test Centre and bug reports"
+        case .help: return "Guides and exports"
         case .lab: return "Experimental features"
-        case .about: return "Version, updates and source code"
+        case .about: return "Version, updates and credits"
         }
     }
 
     var icon: String {
         switch self {
-        case .roadmap: return "map"
         case .profile: return "person.crop.circle"
         case .goals: return "target"
         case .strap: return "antenna.radiowaves.left.and.right"
@@ -128,7 +121,6 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var colorKey: String {
         switch self {
-        case .roadmap: return "settings.features"
         case .profile: return "settings.profile"
         case .goals: return "goalJourney"
         case .strap: return "settings.strap"
@@ -153,14 +145,13 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable, Sendable {
     /// `SettingsView`. `SettingsPageDestination` routes them.
     var isStandaloneScreen: Bool {
         switch self {
-        case .roadmap, .goals, .batteryRecording, .strapActions, .notifications, .coach, .siri: return true
+        case .goals, .batteryRecording, .strapActions, .notifications, .coach, .siri: return true
         default: return false
         }
     }
 
     var sectionIDs: [SettingsSectionID] {
         switch self {
-        case .roadmap: return [.roadmap]
         case .profile: return [.profile]
         case .goals: return [.goals]
         case .strap: return [.strap, .steps, .heartRateSharing]
@@ -182,8 +173,8 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .appearance: return [.design, .background, .charts, .motion]
         case .calculations: return [.calculation, .scoreRepair]
         case .dataBackup: return [.backup, .dataConnections]
-        case .help: return [.guides, .testCentre, .diagnostics]
-        case .lab: return [.lab, .labWhoop5]
+        case .help: return [.guides, .diagnostics]
+        case .lab: return [.lab]
         case .about: return [.about]
         }
     }
@@ -235,14 +226,6 @@ enum SettingsSearchCatalog {
 
     private static let allEntries: [SettingsSearchEntry] = [
         SettingsSearchEntry(
-            id: .roadmap,
-            title: "Project",
-            keywords: ["roadmap", "plan", "planned", "what's next", "coming", "issues", "bugs",
-                       "known problems", "reported", "fixed", "changelog of plans", "project",
-                       "wish", "wishes", "suggestion", "suggest", "idea", "feature request", "vote",
-                       "help build", "donate data", "teach a sport"]
-        ),
-        SettingsSearchEntry(
             id: .profile,
             title: "Profile",
             keywords: ["photo", "picture", "avatar", "name", "date of birth", "age",
@@ -266,7 +249,7 @@ enum SettingsSearchCatalog {
             id: .steps,
             title: "Steps",
             keywords: ["step count", "step-count correction", "steps estimate", "calibration",
-                       "too many steps", "WHOOP 4.0 steps"]
+                       "too many steps"]
         ),
         SettingsSearchEntry(
             id: .heartRateSharing,
@@ -390,37 +373,25 @@ enum SettingsSearchCatalog {
         SettingsSearchEntry(
             id: .guides,
             title: "Guides",
-            keywords: ["how NOOP works", "how your scores work", "Apple Watch data", "limitations",
+            keywords: ["how Pulsar works", "how your scores work", "Apple Watch data", "limitations",
                        "what works", "help"]
-        ),
-        SettingsSearchEntry(
-            id: .testCentre,
-            title: "Test Centre",
-            keywords: ["diagnostics", "bug report", "strap log", "scheduled export", "experimental probes"]
         ),
         SettingsSearchEntry(
             id: .diagnostics,
             title: "Diagnostics",
-            keywords: ["export raw sensor data", "CSV", "decoded streams", "device info", "sideload"]
+            keywords: ["strap log", "export raw sensor data", "CSV", "decoded streams", "device info", "sideload"]
         ),
         SettingsSearchEntry(
             id: .lab,
             title: "Lab",
             keywords: ["experimental", "beta", "stress baseline", "training-based VO2max",
-                       "daily rhythm", "rhythm age", "rhythm visualization", "CosinorAge", "blood oxygen",
-                       "SpO₂ estimate", "Oura"]
-        ),
-        SettingsSearchEntry(
-            id: .labWhoop5,
-            title: "Lab · WHOOP 5 / MG",
-            keywords: ["deep-data unlock", "R22", "ECG", "MG", "WHOOP 5", "protocol probes",
-                       "frame capture"]
+                       "daily rhythm", "rhythm age", "rhythm visualization", "CosinorAge"]
         ),
         SettingsSearchEntry(
             id: .about,
             title: "About",
-            keywords: ["version", "what's new", "update check", "source code", "GitHub", "licence",
-                       "acknowledgements", "medical", "support", "donate", "Ko-fi"]
+            keywords: ["version", "what's new", "update check", "licence", "credits",
+                       "acknowledgements", "medical"]
         ),
     ]
 

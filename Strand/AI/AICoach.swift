@@ -4224,7 +4224,7 @@ final class AICoachEngine: ObservableObject {
         var lines = ["TODAY'S ADVICE: \(a.stance.rawValue) (reason: \(a.reason.rawValue), state: \(a.state.rawValue))"]
         if let lane = a.limitedLane { lines.append("Held back: the \(lane.rawValue) lane only; the other lane is free.") }
         if let t = a.effortTarget {
-            lines.append(String(format: "Effort target today: %.0f to %.0f on NOOP's 0 to 100 scale.", t.lowerBound, t.upperBound))
+            lines.append(String(format: "Effort target today: %.0f to %.0f on Pulsar's 0 to 100 scale.", t.lowerBound, t.upperBound))
         }
         if a.ateTooLittle {
             lines.append("Food: the complete food days were well under the plan in a heavy week; do not push. Never praise eating little.")
@@ -4470,7 +4470,7 @@ final class AICoachEngine: ObservableObject {
             }
             return line
         }
-        return "WEEKLY AND MONTHLY GOALS (states computed by NOOP; do not recompute or contradict them; "
+        return "WEEKLY AND MONTHLY GOALS (states computed by Pulsar; do not recompute or contradict them; "
             + "suggest, never change a goal):\n" + lines.joined(separator: "\n")
     }
 

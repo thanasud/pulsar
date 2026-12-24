@@ -6,7 +6,6 @@ enum SettingsSubpage: Hashable {
     case bodyMeasurements
     case exerciseMedia
     case equipment
-    case testCentre
     case dashboard(String)
     case backupSync
     case appleWatchData
@@ -18,5 +17,4 @@ enum SettingsSubpage: Hashable {
     case dataSources
     /// iOS only (the Shortcuts drop file is an iPhone sideload path).
     case shortcutsExport
-    case noopLimitations
 }

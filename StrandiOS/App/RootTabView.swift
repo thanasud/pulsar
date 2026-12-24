@@ -102,33 +102,6 @@ struct RootTabView: View {
     /// Whitespace alone is not a search — it would blank the index for a stray space.
     private var isSearchingMore: Bool { !SearchMatch.tokens(moreQuery).isEmpty }
 
-    /// V8 liquid redesign is the default Today; the Settings picker lets a user choose Classic, or
-    /// either of the two reference-matched dashboards, instead (keyed identically to the SettingsView
-    /// picker). Default Liquid.
-    @AppStorage(TodayDashboardStyle.storageKey) private var todayDashboardStyleRaw = TodayDashboardStyle.liquid.rawValue
-    private var todayDashboardStyle: TodayDashboardStyle {
-        TodayDashboardStyle.resolve(todayDashboardStyleRaw) ?? .liquid
-    }
-
-    /// The Today tab root, honouring the chosen dashboard style.
-    ///
-    /// The Heute-screen redesign prototype used to take priority here when its own
-    /// `noop.heuteRedesignEnabled` flag was on. The flag is no longer read and the prototype was deleted
-    /// on 2026-10-10, so no persisted `true` from an earlier build can resurrect it.
-    ///
-    /// Every style carries the same `AnalysisUpdateBanner` at its foot while an analysis migration runs.
-    @ViewBuilder private var todayTabRoot: some View {
-        Group {
-            switch todayDashboardStyle {
-            case .classic:  TodayView()
-            case .liquid:   LiquidTodayView()
-            case .trends:   TrendsDashboardView()
-            case .overview: OverviewDashboardView()
-            }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) { AnalysisUpdateBanner() }
-    }
-
     /// Clear the selection indicator UIKit derives from the bar's tint. With NOOP's gold accent the
     /// native bar would otherwise fill a gold capsule behind the active icon; `.tint` should colour the
     /// icon and label, nothing behind them.
@@ -184,7 +157,6 @@ struct RootTabView: View {
                 let subs: [String: (SettingsPage, SettingsSubpage)] = [
                     "sub-backupsync": (.dataBackup, .backupSync), "sub-storage": (.dataBackup, .storage),
                     "sub-applehealth": (.dataBackup, .appleHealth), "sub-datasources": (.dataBackup, .dataSources),
-                    "sub-testcentre": (.help, .testCentre), "sub-limitations": (.help, .noopLimitations),
                     "sub-equipment": (.training, .equipment), "sub-exercisemedia": (.training, .exerciseMedia),
                     "sub-heartratesharing": (.strap, .heartRateSharing), "sub-bodymeasurements": (.profile, .bodyMeasurements),
                     "sub-applewatch": (.help, .appleWatchData), "sub-shortcuts": (.siri, .shortcutsExport),
@@ -214,12 +186,12 @@ struct RootTabView: View {
                     "trainingload": (2, { $0.append(TabRoute.trainingLoad) }), "goals": (2, { $0.append(TabRoute.goals) }), "plan": (2, { $0.append(MoreDestination.training) }),
                     "live": (2, { $0.append(MoreDestination.live) }),
                     "insights": (1, { $0.append(MoreDestination.insightsHub) }), "intelligence": (1, { $0.append(MoreDestination.intelligence) }), "momentum": (0, { $0.append(MoreDestination.momentum) }),
-                    "rhythm": (1, { $0.append(MoreDestination.rhythm) }), "rhythmage": (1, { $0.append(MoreDestination.rhythmAge) }), "applehealth": (0, { $0.append(MoreDestination.appleHealth) }), "miband": (0, { $0.append(MoreDestination.miBand) }),
-                    "limits": (0, { $0.append(MoreDestination.noopLimitations) }), "testcentre": (0, { $0.append(MoreDestination.testCentre) }), "siri": (0, { $0.append(MoreDestination.siriShortcuts) }),
+                    "rhythm": (1, { $0.append(MoreDestination.rhythm) }), "rhythmage": (1, { $0.append(MoreDestination.rhythmAge) }), "applehealth": (0, { $0.append(MoreDestination.appleHealth) }),
+                    "siri": (0, { $0.append(MoreDestination.siriShortcuts) }),
                     "powersaving": (0, { $0.append(MoreDestination.powerSaving) }), "journey": (2, { $0.append(MoreDestination.goalJourney) }), "energyplan": (1, { $0.append(MoreDestination.energyPlan) }),
                     "fused": (1, { $0.append(MoreDestination.fusedRecord) }), "shortcutsexport": (0, { $0.append(MoreDestination.shortcutsExport) }),
                     "hydration": (1, { $0.append(TabRoute.hydration) }), "weight": (1, { $0.append(TabRoute.weight) }), "energy": (1, { $0.append(TabRoute.energy) }), "stress": (1, { $0.append(TabRoute.stress) }),
-                    "ecg": (1, { $0.append(MoreDestination.ecg) }), "body": (1, { $0.append(MoreDestination.body) }), "ageless": (1, { $0.append(MoreDestination.ageless) }),
+                    "body": (1, { $0.append(MoreDestination.body) }), "ageless": (1, { $0.append(MoreDestination.ageless) }),
                     "labbook": (1, { $0.append(MoreDestination.labBook) }), "breathe": (1, { $0.append(MoreDestination.breathe) }), "explore": (1, { $0.append(MoreDestination.explore) }),
                     "compare": (1, { $0.append(MoreDestination.compare) }), "trends": (1, { $0.append(TabRoute.trends) }), "metric-hrv": (1, { $0.append(TabRoute.metric("hrv")) }),
                     "focus-fitness": (1, { $0.append(ForgeRoute.focus(.fitness)) }), "focus-sleep": (1, { $0.append(ForgeRoute.focus(.sleep)) }),
@@ -322,7 +294,7 @@ struct RootTabView: View {
                     forgeTabView
                 } else {
                     TabView(selection: nativeTabSelection) {
-                        tab(todayTabRoot, "Today", "square.grid.2x2", path: $tabPaths[0], scrollSignal: scrollTop[0]).environment(\.dashboardIsActive, selectedTab == 0).tag(0)
+                        tab(TodayView().safeAreaInset(edge: .bottom, spacing: 0) { AnalysisUpdateBanner() }, "Today", "square.grid.2x2", path: $tabPaths[0], scrollSignal: scrollTop[0]).environment(\.dashboardIsActive, selectedTab == 0).tag(0)
                         tab(TrendsView(), "Trends", "chart.line.uptrend.xyaxis", path: $tabPaths[1], scrollSignal: scrollTop[1]).environment(\.dashboardIsActive, selectedTab == 1).tag(1)
                         tab(TrainingHubView(), "Training", "dumbbell.fill", path: $tabPaths[2], scrollSignal: scrollTop[2]).environment(\.dashboardIsActive, selectedTab == 2).tag(2)
                         tab(SleepView(), "Sleep", "bed.double", path: $tabPaths[3], scrollSignal: scrollTop[3]).environment(\.dashboardIsActive, selectedTab == 3).tag(3)
@@ -756,7 +728,7 @@ struct RootTabView: View {
                 case .activeWorkout: LiveView()
                 // .liveSession routes to the Today tab (handled above — its Start entry owns the cover);
                 // this keeps the switch exhaustive and falls back to Today if it ever reaches the host.
-                case .liveSession: LiquidTodayView()
+                case .liveSession: TodayView()
                 // .breathe routes through the quick-action sheet (handled above); this keeps the switch
                 // exhaustive and falls back to BreathingView directly if it ever reaches the host.
                 case .breathe: BreathingView()
@@ -781,7 +753,7 @@ struct RootTabView: View {
                 // .goals is pushed onto Today's own stack (handled above); exhaustive fallback.
                 case .goals: CoachGoalJourneyScreen()
                 // .todayDetail is pushed onto Today's own stack (handled above); exhaustive fallback.
-                case .todayDetail: LiquidTodayView()
+                case .todayDetail: TodayView()
                 // .lab is pushed onto the More tab's own stack (handled above); exhaustive fallback.
                 case .lab: SettingsView(initialPage: .lab)
                 // .backupSync is pushed onto the More tab's own stack (handled above); exhaustive fallback.
@@ -1334,11 +1306,11 @@ enum MoreDestination: Hashable {
     case profile, devices, training
     case momentum
     case insightsHub, intelligence, coach, coachSettings, goalJourney, insights, explore, compare
-    case live, workouts, health, labBook, stress, breathe, rhythm, ecg, strength, cardio, trainingLoad
+    case live, workouts, health, labBook, stress, breathe, rhythm, strength, cardio, trainingLoad
     case body, energyPlan
     case ageless, rhythmAge
-    case fusedRecord, appleHealth, miBand, dataSources, backupSync, shortcutsExport, noopLimitations
-    case alarms, automations, testCentre, siriShortcuts, powerSaving, settings
+    case fusedRecord, appleHealth, dataSources, backupSync, shortcutsExport
+    case alarms, automations, siriShortcuts, powerSaving, settings
     /// How it works, the guide page (`ForgeHelpView`).
     case howItWorks
     /// Settings opened from a search hit, carrying the query so the screen lands already filtered to
@@ -1379,17 +1351,13 @@ enum MoreDestination: Hashable {
         case .stress:          StressView()
         case .breathe:         BreathingView()
         case .rhythm:          RhythmHost()
-        case .ecg:             EcgReadingsScreen()
         case .fusedRecord:     FusedRecordHost()
         case .appleHealth:     AppleHealthView()
-        case .miBand:          XiaomiBandView()
         case .dataSources:     DataSourcesView()
-        case .noopLimitations: NoopLimitationsView()
         case .backupSync:      BackupSyncView()
         case .shortcutsExport: ShortcutExportSettingsView()
         case .alarms:          SmartAlarmView()
         case .automations:     AutomationsView()
-        case .testCentre:      TestCentreView()
         case .siriShortcuts:   SiriShortcutsSettingsView()
         case .powerSaving:     PowerSavingView()
         case .settings:        SettingsView()
@@ -1821,12 +1789,12 @@ extension RootTabView {
             "insightshub": .insightsHub, "intelligence": .intelligence, "coach": .coach, "coachsettings": .coachSettings,
             "goaljourney": .goalJourney, "insights": .insights, "explore": .explore, "compare": .compare, "live": .live,
             "workouts": .workouts, "health": .health, "labbook": .labBook, "stress": .stress, "breathe": .breathe,
-            "rhythm": .rhythm, "ecg": .ecg, "strength": .strength, "cardio": .cardio,
+            "rhythm": .rhythm, "strength": .strength, "cardio": .cardio,
             "trainingload": .trainingLoad, "body": .body, "energyplan": .energyPlan, "ageless": .ageless,
-            "rhythmage": .rhythmAge, "fusedrecord": .fusedRecord, "applehealth": .appleHealth, "miband": .miBand,
+            "rhythmage": .rhythmAge, "fusedrecord": .fusedRecord, "applehealth": .appleHealth,
             "datasources": .dataSources, "backupsync": .backupSync, "shortcutsexport": .shortcutsExport,
-            "nooplimitations": .noopLimitations, "alarms": .alarms, "automations": .automations,
-            "testcentre": .testCentre, "sirishortcuts": .siriShortcuts, "powersaving": .powerSaving,
+            "alarms": .alarms, "automations": .automations,
+            "sirishortcuts": .siriShortcuts, "powersaving": .powerSaving,
             "settings": .settings, "settingssearch": .settingsSearch("")]
         let tab: [String: TabRoute] = [
             "fulldaychart": .fullDayChart, "battery": .battery, "metricexplorer": .metricExplorer, "workouts": .workouts,

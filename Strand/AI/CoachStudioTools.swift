@@ -97,7 +97,7 @@ extension CoachTool {
                 + "(title, current week, phases) and the drafts waiting for them, with plan ids. Call it before you "
                 + "solve, propose or revise a plan. Read only."
         case .findExercises:
-            return "Search the user's NOOP exercise library by words, movement pattern, muscle (a muscle id such as "
+            return "Search the user's Pulsar exercise library by words, movement pattern, muscle (a muscle id such as "
                 + "quadriceps, or a region: chest, back, shoulders, arms, core, legs) or equipment. Returns each "
                 + "exercise's id, title, pattern, primary muscles and equipment, and marks those needing gear the user "
                 + "has not saved. This is the ONLY source of exercise ids for Training Studio plans: copy ids "

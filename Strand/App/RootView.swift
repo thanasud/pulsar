@@ -28,21 +28,16 @@ enum NavItem: String, CaseIterable, Identifiable, Hashable {
     case stress = "Stress"
     case labBook = "Lab Book"
     case rhythm = "Rhythm"
-    case ecg = "Saved ECGs"
     case appleHealth = "Apple Health"
-    case miBand = "Mi Band"
     case dataSources = "Data Sources"
     case backupSync = "Backup & Sync"
     case fusedRecord = "Your Data, Fused"
     case devices = "Devices"
-    case noopLimitations = "NOOP Limitations"
     case notifications = "Notifications"
     case automation = "Automations"
     case smartAlarm = "Smart Alarm"
     case powerSaving = "Power saving"
-    case roadmap = "Project"
     case settings = "Settings"
-    case testCentre = "Test Centre"
 
     var id: String { rawValue }
 
@@ -74,14 +69,11 @@ enum NavItem: String, CaseIterable, Identifiable, Hashable {
         case .stress: return "Stress"
         case .labBook: return "Health records"
         case .rhythm: return "Heart rhythm"
-        case .ecg: return "Saved ECGs"
         case .appleHealth: return "Apple Health"
-        case .miBand: return "Mi Band"
         case .dataSources: return "Data Sources"
         case .backupSync: return "Backup"
         case .fusedRecord: return "Values by source"
         case .devices: return "Devices"
-        case .noopLimitations: return "NOOP Limitations"
         case .notifications: return "Notifications"
         case .automation: return "Automations"
         // "Alarms" is the ONE alarm surface (#766): the strap's silent wake-alarm (moved in from
@@ -89,9 +81,7 @@ enum NavItem: String, CaseIterable, Identifiable, Hashable {
         // The case name and rawValue stay `smartAlarm`/"Smart Alarm" as the in-memory nav identifier only.
         case .smartAlarm: return "Alarms"
         case .powerSaving: return "Battery & Recording"
-        case .roadmap: return "Project"
         case .settings: return "Settings"
-        case .testCentre: return "Test Centre"
         }
     }
 
@@ -127,22 +117,17 @@ enum NavItem: String, CaseIterable, Identifiable, Hashable {
         case .stress: return String(localized: "Stress")
         case .labBook: return String(localized: "Health records")
         case .rhythm: return String(localized: "Heart rhythm")
-        case .ecg: return String(localized: "Saved ECGs")
         case .appleHealth: return String(localized: "Apple Health")
-        case .miBand: return String(localized: "Mi Band")
         case .dataSources: return String(localized: "Data Sources")
         case .backupSync: return String(localized: "Backup")
         case .fusedRecord: return String(localized: "Values by source")
         case .devices: return String(localized: "Devices")
-        case .noopLimitations: return String(localized: "NOOP Limitations")
         case .notifications: return String(localized: "Notifications")
         case .automation: return String(localized: "Automations")
         // Mirrors the `titleKey` remap above (#766): the row reads "Alarms", not the raw "Smart Alarm".
         case .smartAlarm: return String(localized: "Alarms")
         case .powerSaving: return String(localized: "Battery & Recording")
-        case .roadmap: return String(localized: "Project")
         case .settings: return String(localized: "Settings")
-        case .testCentre: return String(localized: "Test Centre")
         }
     }
 
@@ -172,21 +157,16 @@ enum NavItem: String, CaseIterable, Identifiable, Hashable {
         case .stress: return "gauge.with.dots.needle.50percent"
         case .labBook: return "books.vertical.fill"
         case .rhythm: return "waveform.path"
-        case .ecg: return "waveform.path.ecg.rectangle"
         case .appleHealth: return "heart.fill"
-        case .miBand: return "figure.walk.motion"
         case .dataSources: return "square.and.arrow.down.fill"
         case .backupSync: return "externaldrive.fill.badge.icloud"
         case .fusedRecord: return "square.stack.3d.up.fill"
         case .devices: return "badge.plus.radiowaves.right"
-        case .noopLimitations: return "list.bullet.rectangle"
         case .notifications: return "bell.badge.fill"
         case .automation: return "wand.and.stars"
         case .smartAlarm: return "alarm.fill"
         case .powerSaving: return "battery.25"
-        case .roadmap: return "map"
         case .settings: return "gearshape.fill"
-        case .testCentre: return "stethoscope"
         }
     }
 }
@@ -223,11 +203,11 @@ struct NavGroup: Identifiable {
         // all collapse under this single Insights group rather than scattering across the flat list.
         NavGroup(title: "Insights", id: "insights", items: [
             .momentum, .intelligence, .insightsHub, .coach, .explore, .compare, .insights,
-            .labBook, .rhythm, .ecg, .trends,
+            .labBook, .rhythm, .trends,
         ]),
         NavGroup(title: "Data & App", id: "data_app", items: [
-            .devices, .noopLimitations, .dataSources, .appleHealth, .miBand, .backupSync, .fusedRecord,
-            .notifications, .automation, .smartAlarm, .powerSaving, .roadmap, .settings, .testCentre,
+            .devices, .dataSources, .appleHealth, .backupSync, .fusedRecord,
+            .notifications, .automation, .smartAlarm, .powerSaving, .settings,
         ]),
     ]
 
@@ -552,21 +532,16 @@ struct RootView: View {
         case .stress: StressView()
         case .labBook: LabBookView()
         case .rhythm: RhythmHost()
-        case .ecg: EcgReadingsScreen()
         case .appleHealth: AppleHealthView()
-        case .miBand: XiaomiBandView()
         case .dataSources: DataSourcesView()
         case .backupSync: BackupSyncView()
         case .fusedRecord: FusedRecordHost()
         case .devices: DevicesView()
-        case .noopLimitations: NoopLimitationsView()
         case .notifications: NotificationSettingsView()
         case .automation: AutomationsView()
         case .smartAlarm: SmartAlarmView()
         case .powerSaving: PowerSavingView()
-        case .roadmap: ProjectHubView()
         case .settings: settingsDetail
-        case .testCentre: TestCentreView()
         }
     }
 

@@ -26,12 +26,8 @@ SKIP_SUBSTRINGS = (
     "adopted",
     "builds on noop",
     "required notice",
-    "licen",
     "fork",
     "noop forge release on github",
-    "project wiki on github",
-    "gym visual",
-    "forge your form",
     "new name noop forge",
     "noop forge, with honest calories",
 )
@@ -62,7 +58,8 @@ def rename_text(text: str) -> str:
 
 def should_skip(key: str, entry: dict) -> bool:
     """True when an entry gives credit, names the upstream project, or uses Forge as a verb."""
-    haystack = (key + "\n" + json.dumps(entry, ensure_ascii=False)).lower()
+    english = entry.get("localizations", {}).get("en", {}) if isinstance(entry, dict) else {}
+    haystack = (key + "\n" + json.dumps(english, ensure_ascii=False)).lower()
     return any(marker in haystack for marker in SKIP_SUBSTRINGS)
 
 

@@ -11,7 +11,7 @@ import UserNotifications
 // that fills as you advance, Back always available, and a forward CTA per step.
 //
 // Steps:
-//  1 Welcome           — NOOP + "Forge your form, day by day."
+//  1 Welcome           — Pulsar + "Sleep, training and recovery in one place."
 //  2 What it does      — 3 calm value slides
 //  3 Bluetooth priming — explain BEFORE the OS prompt
 //  4 Wear & wake       — put your strap on, make sure it's charged
@@ -401,7 +401,7 @@ private struct WelcomeStep: View {
                     .opacity(appear ? 1 : 0)
                 // The Forge line (owner 2026-11-28: "einen motivierenden Satz"): the promise of the name, said once
                 // and big, with the privacy promise in the sentence under it.
-                Text("Forge your form, day by day.")
+                Text("Sleep, training and recovery in one place.")
                     .font(StrandFont.title1)
                     .foregroundStyle(StrandPalette.textPrimary)
                     .multilineTextAlignment(.center)
@@ -640,13 +640,9 @@ private struct ScanStep: View {
     @State private var scanning = false
     @State private var showHelp = false
 
-    /// Which strap to look for — shared with the Live screen via the same key.
-    @AppStorage("selectedWhoopModel") private var selectedModelRaw = WhoopModel.whoop4.rawValue
-    private var selectedModel: WhoopModel { WhoopModel(rawValue: selectedModelRaw) ?? .whoop4 }
-
     var body: some View {
         StepShell(title: String(localized: "Find your strap"),
-                  subtitle: live.bonded ? String(localized: "Connected. Let's go.") : String(localized: "Pick your strap below, then tap Scan. NOOP will find it.")) {
+                  subtitle: live.bonded ? String(localized: "Connected. Let's go.") : String(localized: "Tap Scan. Pulsar will find it.")) {
             VStack(spacing: 24) {
                 RadarSweep(active: scanning && !live.bonded, bonded: live.bonded)
                     .frame(width: 220, height: 220)
@@ -654,29 +650,14 @@ private struct ScanStep: View {
                 statusLine
 
                 if !live.bonded {
-                    VStack(spacing: 8) {
-                        Text("Which strap are you pairing?").font(StrandFont.caption)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                        SegmentedPillControl(
-                            WhoopModel.allCases,
-                            selection: Binding(
-                                get: { selectedModel },
-                                set: { restartScan(for: $0) }
-                            ),
-                            label: { $0.displayName }
-                        )
-                    }
-
                     // Proactive 5/MG guidance (#130): the strap bonds to one host at a time, so a scan
                     // here finds nothing while it's still paired in the official WHOOP app.
-                    if selectedModel == .whoop5mg {
-                        Text("WHOOP 5.0/MG pairs with one app at a time. If nothing is found, make sure no other phone or app is connected to it, then Scan. Keep the strap away from the official WHOOP app: it can install firmware that locks the strap for NOOP.")
-                            .font(StrandFont.footnote)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: 360)
-                    }
+                    Text("WHOOP 5.0/MG pairs with one app at a time. If nothing is found, make sure no other phone or app is connected to it, then Scan. Keep the strap away from the official WHOOP app: it can install firmware that locks the strap for NOOP.")
+                        .font(StrandFont.footnote)
+                        .foregroundStyle(StrandPalette.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: 360)
 
                     Button(action: { startScan() }) {
                         Label(scanning ? "Scanning…" : "Scan", systemImage: "dot.radiowaves.left.and.right")
@@ -691,7 +672,7 @@ private struct ScanStep: View {
                     // WHOOP is NOOP's primary band, so onboarding leads with it — but it isn't required.
                     // Make that obvious so a non-WHOOP user doesn't feel stuck here: they can continue now
                     // and pair a heart-rate strap or import data afterwards (in Devices / Data Sources).
-                    Text("No WHOOP? You can still continue. Pair a heart-rate strap (Polar, Wahoo, Coospo, Garmin HRM…) or a gym machine under Devices, or import from WHOOP, Apple Health, Oura, Fitbit, Garmin and more under Data Sources. You can do either any time.")
+                    Text("No WHOOP? You can still continue. Pair a heart-rate strap (Polar, Wahoo, Coospo, Garmin HRM…) or a gym machine under Devices, or import from WHOOP or Apple Health under Data Sources. You can do either any time.")
                         .font(StrandFont.footnote)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .multilineTextAlignment(.center)
@@ -717,11 +698,10 @@ private struct ScanStep: View {
         }
     }
 
-    private func startScan(model scanModel: WhoopModel? = nil) {
-        let modelToScan = scanModel ?? selectedModel
+    private func startScan() {
         scanning = true
         showHelp = false
-        model.scan(model: modelToScan)
+        model.scan(model: .whoop5mg)
         // Surface the reassurance card if we haven't bonded after a calm beat.
         DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
             if !live.bonded {
@@ -729,13 +709,6 @@ private struct ScanStep: View {
                 withAnimation(StrandMotion.gentle) { showHelp = true }
             }
         }
-    }
-
-    private func restartScan(for newModel: WhoopModel) {
-        selectedModelRaw = newModel.rawValue
-        guard !live.bonded else { return }
-        model.disconnect()
-        startScan(model: newModel)
     }
 
     // The calm, never-alarmist "can't find it" card.

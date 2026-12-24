@@ -168,9 +168,6 @@ enum MoreCatalog {
             // Renamed from "Rhythm": explicit that this is about heartbeat, not daily/circadian rhythm.
             MoreEntry("Heart rhythm", "waveform.path", .rhythm,
                       keywords: ["beat-to-beat", "R-R", "regularity", "experimental"]),
-            // Saved WHOOP MG readings, independent of the Devices card that starts one.
-            MoreEntry("Saved ECGs", "waveform.path.ecg.rectangle", .ecg,
-                      keywords: ["ECG", "EKG", "electrocardiogram", "WHOOP MG", "atrial fibrillation", "experimental"]),
         ]),
         MoreGroup(category: .tools, entries: [
             MoreEntry("Live", "waveform.path.ecg", .live,
@@ -190,7 +187,7 @@ enum MoreCatalog {
         MoreEntry("Settings", "gearshape.fill", .settings,
                   keywords: ["preferences", "options", "configuration"]),
         // Used every day, so one tap from the tab rather than inside a group. The settings-like screens
-        // that lived in More (Coach, Automations, Power saving, Siri, Apple Health, backup, Test Centre)
+        // that lived in More (Coach, Automations, Power saving, Siri, Apple Health, backup)
         // are Settings pages since the 2026-10 reorganisation; the More search still finds them there.
         MoreEntry("Alarms", "alarm.fill", .alarms,
                   keywords: ["smart alarm", "wake", "wake-up window"]),
@@ -207,8 +204,6 @@ enum MoreCatalog {
                   keywords: ["running", "cycling", "swimming", "pace", "distance", "endurance", "km", "speed", "rowing"]),
         MoreEntry("Training Load", "chart.bar.xaxis", .trainingLoad,
                   keywords: ["strength load", "cardio load", "session RPE", "sRPE", "acute", "chronic", "training stress"]),
-        MoreEntry("Mi Band", "figure.walk.motion", .miBand,
-                  keywords: ["Xiaomi", "Mi Fitness", "import"]),
     ]
 
     /// Every final destination searchable from the More root. Category pages themselves are excluded:

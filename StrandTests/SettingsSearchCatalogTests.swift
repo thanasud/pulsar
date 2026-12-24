@@ -29,7 +29,6 @@ final class SettingsSearchCatalogTests: XCTestCase {
 
     func testSettingsHubListsEveryPageExactlyOnceInStableOrder() {
         XCTAssertEqual(SettingsHubLayout.allPages, [
-            .roadmap,
             .profile, .goals,
             .strap, .batteryRecording, .strapActions,
             .training, .todayTrends, .notifications, .coach, .siri,
@@ -42,9 +41,9 @@ final class SettingsSearchCatalogTests: XCTestCase {
 
     /// The pages that are complete screens of their own carry exactly one section each, so a search
     /// hit on them names the screen it opens and never a card that page does not draw.
-    func testStandaloneScreensAreExactlyTheSevenScreenPages() {
+    func testStandaloneScreensAreExactlyTheSixScreenPages() {
         let standalone = SettingsPage.allCases.filter(\.isStandaloneScreen)
-        XCTAssertEqual(standalone, [.roadmap, .goals, .batteryRecording, .strapActions, .notifications,
+        XCTAssertEqual(standalone, [.goals, .batteryRecording, .strapActions, .notifications,
                                     .coach, .siri])
         for page in standalone {
             XCTAssertEqual(page.sectionIDs.count, 1, "\(page.rawValue) is one screen, so one section")
@@ -76,7 +75,7 @@ final class SettingsSearchCatalogTests: XCTestCase {
         XCTAssertTrue(SettingsSearchCatalog.section(.language, matches: "language"))
         XCTAssertTrue(SettingsSearchCatalog.section(.language, matches: "week start"))
         XCTAssertTrue(SettingsSearchCatalog.section(.backup, matches: "restore"))
-        XCTAssertTrue(SettingsSearchCatalog.section(.labWhoop5, matches: "ecg"))
+        XCTAssertTrue(SettingsSearchCatalog.section(.diagnostics, matches: "strap log"))
         XCTAssertTrue(SettingsSearchCatalog.section(.todayCards, matches: "hydration"))
         XCTAssertTrue(SettingsSearchCatalog.section(.training, matches: "rest timer"))
         XCTAssertTrue(SettingsSearchCatalog.section(.training, matches: "keep screen on"))

@@ -164,12 +164,8 @@ class PulsarRenameTests(unittest.TestCase):
                     "Credits for DX23876": {},
                     "People whose work NOOP Forge adopted": {},
                     "Required Notice: Copyright 2026": {},
-                    "Under its own licence through NOOP": {},
                     "This fork of NOOP": {},
                     "A download is a public file from the NOOP Forge release on GitHub.": {},
-                    "The setup guide lives in the project wiki on GitHub.": {},
-                    "Gym visual attribution for NOOP": {},
-                    "Forge your form, day by day.": {},
                     "under the new name NOOP Forge.": {},
                     "NOOP Forge, with honest calories": {},
                     "NOOP_RAW_KEY": {
@@ -181,7 +177,7 @@ class PulsarRenameTests(unittest.TestCase):
             )
 
             counts = pulsar_rename.rename_repo(root)
-            self.assertEqual(counts.entries_skipped, 12)
+            self.assertEqual(counts.entries_skipped, 8)
             self.assertEqual(counts.values_changed, 1)
 
             data = json.loads(cat.read_text(encoding="utf-8"))
@@ -189,7 +185,7 @@ class PulsarRenameTests(unittest.TestCase):
                 data["strings"]["NOOP_RAW_KEY"]["localizations"]["en"]["stringUnit"]["value"],
                 "NoopButtonStyle and Pulsar",
             )
-            self.assertNotIn("localizations", data["strings"]["Forge your form, day by day."])
+            self.assertNotIn("localizations", data["strings"]["NOOP Forge builds on NOOP by ryanbr"])
 
 
 if __name__ == "__main__":

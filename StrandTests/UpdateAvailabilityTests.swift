@@ -17,7 +17,6 @@ final class UpdateAvailabilityTests: XCTestCase {
         ])
         XCTAssertTrue(links.allSatisfy { $0.path.lowercased().contains("thanasud/pulsar") },
                       "all user-facing project and update links must stay on thanasud/pulsar")
-        XCTAssertEqual(ProjectLinks.support.host, "ko-fi.com")
     }
 
     private let day = UpdateAvailability.checkInterval

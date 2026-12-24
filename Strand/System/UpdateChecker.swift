@@ -9,8 +9,6 @@ enum ProjectLinks {
     static let issues = URL(string: "https://github.com/thanasud/pulsar/issues")!
     static let discussions = URL(string: "https://github.com/thanasud/pulsar/discussions")!
     static let altStoreSource = URL(string: "https://raw.githubusercontent.com/thanasud/pulsar/main/altstore-source.json")!
-    /// NOOP Forge's optional donation page. Opened in the browser from About; the app never contacts it.
-    static let support = URL(string: "https://ko-fi.com/dx23876")!
 }
 
 /// "Check for updates": one call to the project's PUBLIC releases API (GitHub), reading the latest

@@ -63,7 +63,7 @@ final class CoachGrantsAndHostTests: XCTestCase {
 
         let overview = await engine.dataOverviewTool(now: now)
         XCTAssertFalse(overview.contains("Another local import"), overview)
-        XCTAssertTrue(overview.contains("Stored measurement series from Mood check-ins logged in NOOP"), overview)
+        XCTAssertTrue(overview.contains("Stored measurement series from Mood check-ins logged in Pulsar"), overview)
         let catalog = await engine.dataCatalogTool()
         XCTAssertTrue(catalog.contains("• mood:"), catalog)
     }

@@ -55,29 +55,6 @@ final class LogBuilder: ObservableObject {
         }
     }
 
-    /// The report bundle for `profile`, handed to `ready` when it is whole. Nothing is handed over after a cancel.
-    func buildReport(profile: TestDomain, live: LiveState, repo: Repository?,
-                     ready: @escaping @MainActor ([FileExport.BundleEntry]) -> Void) {
-        start(.report) { [weak self] id in
-            guard let self else { return }
-            let (storage, whole) = await self.storage(repo: repo, live: live, id: id)
-            guard self.isCurrent(id) else { return }
-            self.isPartial = !whole
-            self.move(.report, .text, 0, id)
-            await Task.yield()
-            let gathered = TestBundleAssembler.gather(profile: profile, live: live)
-            self.move(.report, .text, 0.3, id)
-            let strap = UserDefaults.standard.string(forKey: "selectedWhoopModel")
-            // Redaction walks every line of the log with several patterns; on the main thread it froze the screen.
-            let entries = await Task.detached(priority: .userInitiated) {
-                TestBundleAssembler.finish(gathered, storage: storage, strapModel: strap)
-            }.value
-            guard self.isCurrent(id) else { return }
-            self.finish(id)
-            if entries.isEmpty { self.failure = .empty } else { ready(entries) }
-        }
-    }
-
     private func start(_ flow: LogBuildFlow, _ body: @escaping @MainActor (Int) async -> Void) {
         guard !isBuilding else { return }
         run += 1
@@ -109,12 +86,6 @@ final class LogBuilder: ObservableObject {
         }
     }
 
-    /// The storage block: file sizes always, the tables as far as they answered, and whether all of them did.
-    private func storage(repo: Repository?, live: LiveState, id: Int) async -> (TestBundleMeta.Storage?, Bool) {
-        await TestCentreReport.storageProbe(repo: repo, live: live, seconds: Self.answerSeconds) { [weak self] part in
-            self?.move(.report, .database, part, id)
-        }
-    }
 }
 
 /// The one sentence for each reason a log did not come out.

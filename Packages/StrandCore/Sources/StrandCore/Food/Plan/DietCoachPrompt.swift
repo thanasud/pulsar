@@ -21,7 +21,7 @@ public enum DietCoachPrompt {
             let trend = week.trendKgPerWeek.map { String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), $0) } ?? "unknown"
             lines.append("This week's check: \(week.hold?.rawValue ?? "changed \(Int(week.changeKcal)) kcal"), trend \(trend) kg a week.")
         }
-        if !adviceKinds.isEmpty { lines.append("Forge's suggestions this week: \(adviceKinds.joined(separator: ", ")).") }
+        if !adviceKinds.isEmpty { lines.append("Pulsar's suggestions this week: \(adviceKinds.joined(separator: ", ")).") }
         lines.append("If a change makes sense, propose it with propose_diet_change.")
         return lines.joined(separator: "\n")
     }

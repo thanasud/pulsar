@@ -1941,7 +1941,7 @@ struct ForgeLastWorkoutWidget: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(Repository.sessionName(row, titles: repo.sessionTitles))
                         .font(.system(.headline)).foregroundStyle(ForgeColor.text).lineLimit(1)
-                    Text(verbatim: LiquidTodayView.workoutDayText(start) + " "
+                    Text(verbatim: WorkoutDayText.text(start) + " "
                          + start.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale))
                          + " · " + String(localized: "\(Int(minutes)) min"))
                         .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).lineLimit(1)

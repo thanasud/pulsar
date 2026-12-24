@@ -175,7 +175,7 @@ struct LiveView: View {
                 // sticky across disconnects — so after the first pairing the picker vanished for good.)
                 // WHOOP only (#2305): `activeConnection` is false for a ring BY CONSTRUCTION, so without
                 // the brand gate the WHOOP picker was shown MORE readily under a ring than under a strap.
-                if activeIsWhoop, !activeConnection { modelPicker }
+                if activeIsWhoop, !activeConnection { whoop5PairingNote }
                 // Scan / Buzz / Disconnect are the WHOOP path (`model.scan` → `BLEManager.connect`, the
                 // explicit user-connect that bypasses the #1881 active-device gate on purpose). A ring
                 // gets its own row; any other brand keeps the Devices row alone.
@@ -280,7 +280,7 @@ struct LiveView: View {
                 hrvReadingRow
                 signalTrustRail
                 if activeIsWhoop, !activeConnection {
-                    modelPicker
+                    whoop5PairingNote
                     scanButton
                 } else if activeIsOura {
                     ringControls
@@ -665,37 +665,6 @@ struct LiveView: View {
             .strokeBorder(StrandPalette.accent.opacity(0.4), lineWidth: 1))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Standard HR mode, low bandwidth. \(detail)")
-    }
-
-    // MARK: - Strap picker
-
-    /// Pick the strap family to scan for. Switching the selection drops the current strap's bond so the
-    /// newly-picked one connects fresh — letting a user move between a WHOOP 4 and a 5/MG.
-    private var modelPicker: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Text("Strap").font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
-                SegmentedPillControl(
-                    WhoopModel.allCases,
-                    selection: Binding(
-                        get: { selectedModel },
-                        set: { newModel in
-                            guard newModel.rawValue != selectedModelRaw else { return }
-                            selectedModelRaw = newModel.rawValue
-                            // Clear the previous strap's sticky bond/connection so the next scan targets the
-                            // new family's service and bonds it fresh.
-                            model.prepareStrapSwitch()
-                        }
-                    ),
-                    label: { $0.displayName }
-                )
-                Spacer()
-            }
-            // Proactive 5/MG guidance: the strap bonds to one host at a time, so if it's still paired in
-            // the official WHOOP app a scan here finds nothing. Shown the moment 5/MG is picked — not only
-            // after a failed scan (#130) or a bond-refusal (which is the separate `pairingHint` banner).
-            if selectedModel == .whoop5mg { whoop5PairingNote }
-        }
     }
 
     private var whoop5PairingNote: some View {
@@ -1622,11 +1591,6 @@ private struct LiveLogCard: View {
     /// property a view reads. So what is cut is the COST of that re-evaluation, which is what the CPU limit
     /// measures: roughly fifteen built rows instead of five thousand, and none at all here.
     ///
-    /// Not free, to be exact about what remains: the header, the `Divider` and the `NavigationLink` are still
-    /// built per line, and `NavigationLink(destination:)` constructs `TestCentreView()` eagerly, which
-    /// evaluates its `@State` defaults (three `UserDefaults` reads). Microseconds against the five thousand
-    /// `Text` views this removes, but the place to look first if a background cost survives this.
-    ///
     /// Gated on `.background` rather than `!= .active` deliberately: `.inactive` is also when iOS takes the
     /// app-switcher snapshot, and blanking the log there would be visible for no benefit. The kill needs
     /// sustained non-frontmost CPU, which is `.background`.
@@ -1655,21 +1619,6 @@ private struct LiveLogCard: View {
                 logScroller
             }
 
-            // Users look on Live first when something's wrong (#507/#509), so link straight into the
-            // Test Centre diagnostic home, one tap from the log.
-            Divider().overlay(StrandPalette.hairline)
-            NavigationLink(destination: TestCentreView()) {
-                HStack(spacing: 8) {
-                    Image(systemName: "testtube.2").foregroundStyle(StrandPalette.accent)
-                    Text("Open Test Centre to report a bug").font(StrandFont.mono)
-                        .foregroundStyle(StrandPalette.accent)
-                    Spacer()
-                    Image(systemName: "chevron.right").foregroundStyle(StrandPalette.textSecondary)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Open Test Centre")
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

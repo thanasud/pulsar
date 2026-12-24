@@ -98,7 +98,6 @@ struct ForgeSettingsView<DeviceRow: View>: View {
                 }
                 group("Help and more") {
                     pageRow(.help)
-                    pageRow(.roadmap)
                     pageRow(.lab)
                     pageRow(.about)
                 }

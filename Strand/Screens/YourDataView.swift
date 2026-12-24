@@ -41,11 +41,9 @@ struct YourDataView: View {
             fact("figure.walk", Text("Movement"),
                  Text("For sleep and wake times, steps and workouts."))
             fact("thermometer.medium", Text("Skin temperature"),
-                 Text("For changes in your temperature at night. Read on 5.0 and MG, only partly on 4.0."))
+                 Text("For changes in your temperature at night."))
             fact("drop.fill", Text("Blood oxygen"),
-                 Text("Read by the 5.0 and MG at night. It is shown, never used in a score. On a 4.0 it comes only from an import you choose."))
-            fact("waveform.path.ecg", Text("ECG"),
-                 Text("On an MG, a reading you start yourself. It stays on this iPhone."))
+                 Text("Read at night. It is shown, never used in a score."))
             fact("square.and.pencil", Text("What you log"),
                  Text("Journal, food, weight, workouts and health records, for your goals and what goes with your scores."))
         }
@@ -75,7 +73,7 @@ struct YourDataView: View {
             autoBackup: FolderBackup.autoEnabled,
             hevyConnected: HevyCredentials.isConnected,
             hevyAutoSync: HevySyncState.isEnabled,
-            projectSharing: ProjectSharing.standard.isOn,
+            projectSharing: false,
             updateCheck: UpdateWatch.isEnabled)
         #if os(iOS)
         given.healthWriteBack = health.auth == .authorized
@@ -85,7 +83,8 @@ struct YourDataView: View {
     }
 
     private var exitsGroup: some View {
-        let routes = DataExits.all(inputs)
+        // Nothing goes to a project from Pulsar; the shared core still lists that way out.
+        let routes = DataExits.all(inputs).filter { $0.exit != .projectSharing }
         return SettingsListGroup(title: "Every way data can leave",
                                  note: Text("Each one is a choice you made. Nothing here is on because of an account, because there is none.")) {
             ForEach(routes, id: \.exit) { route in
@@ -110,10 +109,9 @@ struct YourDataView: View {
             label
             #endif
         case .hevy: link(label) { DataSourcesView() }
-        case .projectSharing: link(label) { SettingsPageDestination(page: .roadmap, belowDeclaringScreen: true) }
         case .updateCheck: link(label) { SettingsPageDestination(page: .about, belowDeclaringScreen: true) }
         // The exports by hand sit on the page this one was opened from.
-        case .manualExport: label
+        case .manualExport, .projectSharing: label
         }
     }
 

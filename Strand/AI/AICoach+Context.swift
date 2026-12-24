@@ -63,7 +63,7 @@ extension AICoachEngine {
         let max = UnitFormatter.effortScaleMax(scale)
         let example = UnitFormatter.effortWithScale(63, scale: scale)
         return "EFFORT AXIS — this user's app displays Effort on the WHOOP-style 0–\(max) axis, not "
-            + "NOOP's native 0–100. Every effort figure below, and every target_effort you pass to a "
+            + "Pulsar's native 0–100. Every effort figure below, and every target_effort you pass to a "
             + "tool, is on the 0–100 axis and MUST stay there: reason and call tools in 0–100. But when "
             + "you quote an effort number back to them in your reply, convert it — multiply by "
             + "\(UnitFormatter.effortScaleFactor), one decimal, and name the axis. An effort of 63 is "

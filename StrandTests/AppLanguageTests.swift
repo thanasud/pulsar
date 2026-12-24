@@ -6,25 +6,10 @@ final class AppLanguageTests: XCTestCase {
         XCTAssertEqual(AppLanguage.resolve("unsupported"), .system)
     }
 
-    func testChineseCatalogTagIsSupported() {
-        XCTAssertEqual(AppLanguage.resolve("zh"), .chinese)
-        XCTAssertEqual(AppLanguage.chinese.autonym, "简体中文")
-    }
-
-    func testItalianCatalogTagIsSupported() {
-        XCTAssertEqual(AppLanguage.resolve("it"), .italian)
-        XCTAssertEqual(AppLanguage.italian.autonym, "Italiano")
-    }
-
-    func testPolishCatalogTagIsSupported() {
-        XCTAssertEqual(AppLanguage.resolve("pl"), .polish)
-        XCTAssertEqual(AppLanguage.polish.autonym, "Polski")
-    }
-
-    func testEveryCatalogLanguageCanBeSelected() {
-        XCTAssertEqual(AppLanguage.resolve("it"), .italian)
-        XCTAssertEqual(AppLanguage.resolve("ru"), .russian)
-        XCTAssertEqual(AppLanguage.resolve("zh-Hant"), .traditionalChinese)
+    func testPulsarOffersEnglishAndThai() {
+        XCTAssertEqual(AppLanguage.allCases, [.system, .english, .thai])
+        XCTAssertEqual(AppLanguage.resolve("th"), .thai)
+        XCTAssertEqual(AppLanguage.resolve("de"), .system, "a language chosen in an older build follows the phone")
     }
 
     func testExplicitLanguageWritesAndSystemRemovesAppleOverride() throws {
@@ -32,12 +17,12 @@ final class AppLanguageTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        AppLanguage.apply(AppLanguage.german.rawValue, defaults: defaults)
+        AppLanguage.apply(AppLanguage.thai.rawValue, defaults: defaults)
         // Read the suite's OWN persisted domain here for the same reason the removal check below does,
         // plus one specific to this fork: the Strand test scheme pins `language: en` (project.yml), so
         // the test host launches with `-AppleLanguages (en)` in NSArgumentDomain — which outranks any
         // suite domain. `stringArray(forKey:)` would answer "en" no matter what `apply` wrote.
-        XCTAssertEqual(defaults.persistentDomain(forName: suiteName)?["AppleLanguages"] as? [String], ["de"])
+        XCTAssertEqual(defaults.persistentDomain(forName: suiteName)?["AppleLanguages"] as? [String], ["th"])
 
         AppLanguage.apply(AppLanguage.system.rawValue, defaults: defaults)
         // Read the suite's OWN persisted domain, not object(forKey:): the latter falls through to

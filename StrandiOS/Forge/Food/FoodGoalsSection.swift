@@ -36,7 +36,7 @@ struct FoodGoalsSection: View {
         let total = Int(protein + carbs + fat)
         let base = fixedKcal > 0 ? String(localized: "Your fixed goal replaces the energy plan's.")
                                  : String(localized: "The calorie goal follows your energy plan.")
-        let split = total == 100 ? "" : " " + String(localized: "The shares add up to \(total) %; Forge scales them to 100 %.")
+        let split = total == 100 ? "" : " " + String(localized: "The shares add up to \(total) %; Pulsar scales them to 100 %.")
         return base + split
     }
 }

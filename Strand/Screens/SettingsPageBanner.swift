@@ -70,7 +70,7 @@ extension SettingsPage {
         case .strap, .batteryRecording, .help: return .blue
         case .strapActions, .todayTrends: return .orange
         case .appearance, .about: return .cyan
-        case .languageUnits, .lab, .roadmap: return .indigo
+        case .languageUnits, .lab: return .indigo
         case .notifications: return .red
         case .dataBackup: return .teal
         case .calculations: return .mint

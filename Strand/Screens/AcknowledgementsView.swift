@@ -2,8 +2,8 @@ import SwiftUI
 import StrandDesign
 import StrandCore
 
-/// Third-party content NOOP uses under its own licence, in one place instead of scattered across the
-/// screens that happen to use it. Content mirrors `docs/fork/THIRD_PARTY_NOTICES.md` — keep both in
+/// What Pulsar is built on, then the third-party content it uses under its own licence, in one place instead
+/// of scattered across the screens that happen to use it. Content mirrors `docs/fork/THIRD_PARTY_NOTICES.md` — keep both in
 /// sync by hand when a source is added, removed or its rights status changes.
 struct AcknowledgementsView: View {
     let onClose: () -> Void
@@ -12,9 +12,13 @@ struct AcknowledgementsView: View {
         NavigationStack {
             List {
                 Section {
-                    Text("NOOP uses the following third-party content under its own licence. A licence in one domain (code, data, media) is not treated as a licence in another.")
+                    Text("Pulsar is built on NOOP and NOOP Forge, under the PolyForm Noncommercial License 1.0.0.")
                         .font(StrandFont.subhead)
                         .foregroundStyle(StrandPalette.textSecondary)
+                    ForEach(Self.requiredNotices, id: \.self) { notice in
+                        Text(verbatim: notice).font(StrandFont.caption)
+                    }
+                    Link(Self.licenseURL.absoluteString, destination: Self.licenseURL).font(StrandFont.caption)
                 }
                 ForEach(Acknowledgements.contentEntries, id: \.title) { item in
                     entry(title: item.title, detail: item.detail, link: item.link)
@@ -33,18 +37,6 @@ struct AcknowledgementsView: View {
                     }
                 }
                 entry(title: Acknowledgements.mediaEntry.title, detail: Acknowledgements.mediaEntry.detail)
-                Section {
-                    Text("NOOP Forge builds on NOOP by ryanbr and its contributors. These people's fixes and features were taken into NOOP Forge directly, from their own forks or their pull requests. ATTRIBUTION.md lists the sources.")
-                        .font(StrandFont.subhead)
-                        .foregroundStyle(StrandPalette.textSecondary)
-                    ForEach(Self.contributors) { person in
-                        entry(title: person.handle, detail: person.work)
-                    }
-                    Link(Self.attributionURL.absoluteString, destination: Self.attributionURL)
-                        .font(StrandFont.caption)
-                } header: {
-                    Text("People whose work NOOP Forge adopted")
-                }
             }
             .forgeListBackground()
             .navigationTitle(Text("Acknowledgements"))
@@ -52,11 +44,13 @@ struct AcknowledgementsView: View {
         }
     }
 
-    /// The people credited in ATTRIBUTION.md ("NOOP Forge: work adopted from other people"). The list itself is
-    /// `Acknowledgements.contributors` in StrandCore, which the Android screen reads too: add new people there.
-    static let contributors: [Contributor] = Acknowledgements.contributors.map {
-        Contributor(handle: $0.handle, work: $0.work)
-    }
+    /// The two lines the licence asks every copy to pass on, word for word (`LICENSE`). The people whose work went
+    /// into NOOP Forge are listed in ATTRIBUTION.md.
+    static let requiredNotices = [
+        "Required Notice: Copyright 2026 NoopApp",
+        "Required Notice: Copyright 2026 DX23876 (NOOP Forge) – https://github.com/DX23876/noop_forge",
+    ]
+    private static let licenseURL = URL(string: "https://github.com/thanasud/pulsar/blob/main/LICENSE")!
 
     /// Libraries, models and ported code inside the app whose licence asks for its text to travel with every
     /// copy (`Acknowledgements.bundledLicenses` in StrandCore). Each text ships verbatim in
@@ -75,14 +69,6 @@ struct AcknowledgementsView: View {
         /// "MIT · GRDB-LICENSE.txt": the licence and the bundled file, never translated.
         var fileLabel: String { licenseName + " · " + resource + ".txt" }
     }
-
-    struct Contributor: Identifiable {
-        let handle: String
-        let work: String
-        var id: String { handle }
-    }
-
-    private static let attributionURL = URL(string: Acknowledgements.attributionURL)!
 
     private func entry(title: String, detail: String, link: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 4) {

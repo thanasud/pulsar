@@ -66,7 +66,7 @@ extension AICoachEngine {
             #else
             let importedWeightLabel = "Apple Health"
             #endif
-            let weightSources = Set(weights.map { $0.source == .manual ? "Weigh-ins logged in NOOP" : importedWeightLabel })
+            let weightSources = Set(weights.map { $0.source == .manual ? "Weigh-ins logged in Pulsar" : importedWeightLabel })
             areas.append(.init(name: "Body weight", noun: ("weigh-in", "weigh-ins"),
                                coverage: .of(dayKeys: weights.map(\.day)), sources: weightSources.sorted(),
                                readWith: tools([.bodyMetrics, .energyBalance])))

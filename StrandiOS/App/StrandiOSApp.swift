@@ -80,9 +80,9 @@ struct StrandiOSApp: App {
         // that has them. Must run before any Today/RootTabView reads its @AppStorage default.
         CoachEntryPrefs.migrateIfNeeded()
 
-        // One-time migration of the retired Liquid-on/off bool onto the four-way dashboard style
-        // (Classic/Liquid/Trends/Overview). Must run before any Today host reads its @AppStorage.
-        TodayDashboardStyle.migrateLegacyBoolIfNeeded()
+        TestCentre.turnOffRetiredSwitches()
+        // Pulsar pairs a 5.0 and has no strap picker; a restored backup may still name a 4.0.
+        UserDefaults.standard.set(WhoopModel.whoop5mg.rawValue, forKey: "selectedWhoopModel")
 
         // #1008: pin the pre-change Overnight-only default for existing installs before
         // anything reads it. Idempotent; a no-op on fresh installs and after the first launch.
@@ -569,16 +569,6 @@ struct StrandiOSApp: App {
                 Task { @MainActor in await WeightWidgetPublisher.refresh(repo: model.repo) }
                 model.session.publishActivity()
                 model.drainPendingIntents(router: router)
-                // A reported problem that moved. Looks at most every six hours and only at this
-                // device's own reports; with none stored it reads nothing and builds no client.
-                Task { @MainActor in
-                    let changes = await ProjectReportWatcher.checkIfDue(service: {
-                        let page = await ProjectPageStore(directory: RoadmapModel.cacheDirectory)
-                            .cached()
-                        return ProjectService(service: page.service)
-                    })
-                    await ProjectReportWatcher.announce(changes)
-                }
                 // iOS grants a background refresh when it feels like it, and often not at all. Catch up
                 // on foreground so an enabled brief still lands on the day it was due instead of
                 // silently skipping whenever the system declined the wake. `catchUpIfDue` owns the
@@ -928,13 +918,6 @@ enum DemoScreens {
         case "longtermsetup": return AnyView(NavigationStack { LongTermGoalSetupView() })
         case "weighin": return AnyView(WeightLogSheet(draft: WeightLogDraft(seedKg: 96.4), unitSystem: .metric, onSave: { _, _, _, _ in }, onDelete: nil))
         case "library": return AnyView(DemoExerciseLibraryHost())
-        // The DEFAULT iOS Today (`noop.liquidTodayEnabled` ships true), so it needs its own entry — plain
-        // "today" renders the CLASSIC screen, which is exactly the screen whose behaviour Liquid was found
-        // to have diverged from. Without this, the default Today was the one screen the harness could not
-        // capture.
-        case "liquidtoday": return AnyView(LiquidTodayView())
-        case "trendsdashboard":  return AnyView(TrendsDashboardView())
-        case "overviewdashboard": return AnyView(OverviewDashboardView())
         case "trends":   return AnyView(TrendsView())
         case "sleep":    return AnyView(SleepView())
         // The NEW design's Sleep page, which `sleep` does not reach: that route renders the full Sleep
@@ -973,7 +956,6 @@ enum DemoScreens {
         case "forgesettings": return AnyView(NavigationStack { ForgeSettingsView { EmptyView() } })
         case "forgestrap": return AnyView(NavigationStack { ForgeStrapSettingsView { EmptyView() } })
         case "forgesources": return AnyView(NavigationStack { ForgeDevicesSourcesView() })
-        case "project": return AnyView(NavigationStack { ProjectHubView() })
         // Analysis migration required: no. This DEBUG-only route only makes the existing filtered
         // Training settings state directly screenshot-able; it changes no stored data or analysis.
         case "trainingsettings": return AnyView(SettingsView(initialPage: .training))

@@ -289,6 +289,10 @@ targets:
           - "MenuBar"
           - "Data/NotificationSettingsStore.swift"
           - "Screens/NotificationSettingsView.swift"
+          # The older Today looks: only the Mac app still offers them.
+          - "Liquid/LiquidTodayView.swift"
+          - "Screens/TrendsDashboardView.swift"
+          - "Screens/OverviewDashboardView.swift"
           # macOS-only AppIntents (BuzzStrap/MarkMoment) — iOS uses StrandiOS/System/NOOPAppIntents.swift.
           # Without this exclude both compile into the iOS target and collide on NOOPAppIntents.stringsdata.
           - "System/NOOPAppIntents.swift"

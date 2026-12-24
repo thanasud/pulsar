@@ -85,12 +85,10 @@ struct DataSourcesView: View {
                 switcherNote
                 whoopCard.staggeredAppear(index: 0)
                 appleHealthCard.staggeredAppear(index: 1)
-                xiaomiCard.staggeredAppear(index: 2)
                 nutritionCard.staggeredAppear(index: 3)
                 hevyCard.staggeredAppear(index: 4)
                 liftingCard.staggeredAppear(index: 5)
                 activityFileCard.staggeredAppear(index: 6)
-                wearableCard.staggeredAppear(index: 7)
                 #if OURA_CLOUD_IMPORT
                 ouraCloudCard.staggeredAppear(index: 8)
                 #endif

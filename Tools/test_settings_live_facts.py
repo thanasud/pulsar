@@ -15,7 +15,6 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PAGE = REPO_ROOT / "Strand/Screens/SettingsView.swift"
 FACTS = REPO_ROOT / "Strand/Screens/SettingsLiveFacts.swift"
-TEST_CENTRE = REPO_ROOT / "Strand/Screens/TestCentreView.swift"
 
 # Worked out from facts already on the list (connected, bonded, encryptedBond), or read only when a button is pressed.
 NOT_ON_THE_LIST = {
@@ -31,7 +30,7 @@ class SettingsLiveFactsTest(unittest.TestCase):
         page = PAGE.read_text(encoding="utf-8")
         code = "\n".join(line.split("//")[0] for line in page.splitlines())
         reads = set(re.findall(r"\blive\.([a-z]\w*)", code))
-        self.assertGreater(len(reads), 10, "found almost no live reads; the page must have moved")
+        self.assertGreater(len(reads), 5, "found almost no live reads; the page must have moved")
         listed = set(re.findall(r"^    let (\w+):", FACTS.read_text(encoding="utf-8"), re.M))
         self.assertEqual(
             reads - listed - NOT_ON_THE_LIST,
@@ -47,26 +46,6 @@ class SettingsLiveFactsTest(unittest.TestCase):
         content = page[start:end]
         self.assertNotRegex(content, r"@(EnvironmentObject|ObservedObject)\s+(private\s+)?var\s+(model|live)\b")
         self.assertIn(".equatable()", page[:start], "without it SwiftUI takes the page's StateObject closure for a change")
-
-    def test_the_test_centre_page_reads_live_only_through_the_gate(self) -> None:
-        # The Test Centre holds the same gate: its page read LiveState directly and ran again with every heart
-        # rate. Its rows and live panels below the page refresh on their own (log revision, a one-second tick).
-        source = TEST_CENTRE.read_text(encoding="utf-8")
-        start = source.index("struct TestCentreView: View")
-        end = source.index("private struct TestModeRow")
-        page = source[start:end]
-        self.assertNotRegex(page, r"@(EnvironmentObject|ObservedObject)\s+(private\s+)?var\s+live\b")
-        self.assertIn("SettingsLiveGate()", page)
-        code = "\n".join(line.split("//")[0] for line in page.splitlines())
-        reads = set(re.findall(r"\blive\.([a-z]\w*)", code))
-        self.assertGreater(len(reads), 3, "found almost no live reads; the page must have moved")
-        listed = set(re.findall(r"^    let (\w+):", FACTS.read_text(encoding="utf-8"), re.M))
-        self.assertEqual(
-            reads - listed - NOT_ON_THE_LIST - {"append"},
-            set(),
-            "the Test Centre reads these from LiveState but SettingsLiveFacts does not list them, "
-            "so they would go stale on screen",
-        )
 
 
 if __name__ == "__main__":

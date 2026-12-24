@@ -64,7 +64,7 @@ public enum Acknowledgements {
     /// The note on exercise media, which comes after the licences.
     public static let mediaEntry = Entry(
         title: "Exercise media (images and animations)",
-        detail: "© Gym visual — gymvisual.com. Not licensed to NOOP: cloning the exercises-dataset repository is not a licence to its media. NOOP never bundles these files; downloading them is an explicit, disclosed, opt-in action, and the credit line appears under every animation.")
+        detail: "© Gym visual — gymvisual.com. Not licensed to Pulsar: cloning the exercises-dataset repository is not a licence to its media. Pulsar never bundles these files; downloading them is an explicit, disclosed, opt-in action, and the credit line appears under every animation.")
 
     /// The people credited in ATTRIBUTION.md ("NOOP Forge: work adopted from other people"). Add to it when the fork
     /// adopts someone's work.

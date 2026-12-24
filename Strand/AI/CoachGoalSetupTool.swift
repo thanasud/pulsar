@@ -345,7 +345,7 @@ extension AICoachEngine {
                 $0.source != .manual || toolConsent.enabled.contains(.logs)
             }) else { return nil }
             let label = latest.source == .manual
-                ? "Latest weigh-in logged in NOOP" : "Latest Apple Health weight"
+                ? "Latest weigh-in logged in Pulsar" : "Latest Apple Health weight"
             return .init(value: latest.value, date: Self.parseSetupDay(latest.day), source: label)
         default:
             return nil

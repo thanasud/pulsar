@@ -61,7 +61,7 @@ final class CoachDataOverviewCoreTests: XCTestCase {
         XCTAssertTrue(result.hasPrefix("WHAT I KNOW ABOUT THE USER (local inventory on \(today)"), result)
         XCTAssertTrue(result.contains("  • Daily summaries (Charge, Effort, Rest, HRV, resting heart rate, steps and more): "
                                       + "2 days, "), result)
-        XCTAssertTrue(result.contains("sources: WHOOP / NOOP"), result)
+        XCTAssertTrue(result.contains("sources: WHOOP / Pulsar"), result)
         XCTAssertTrue(result.contains("  • Sleep: 1 night, on \(today) (latest today)"), result)
         XCTAssertTrue(result.contains("  • Workouts: 1 session, "), result)
         XCTAssertTrue(result.contains("sources: Apple Health"), result)
