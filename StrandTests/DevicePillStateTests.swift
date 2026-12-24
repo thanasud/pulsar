@@ -25,7 +25,7 @@ final class DevicePillStateTests: XCTestCase {
         XCTAssertEqual(
             DevicePillState.resolve(isArchived: false, isActive: true, isReconnecting: false,
                                      bondRefused: false, isLiveConnected: false).label,
-            "Active")
+            "In use")
     }
 
     func testNonActiveAndArchived() {

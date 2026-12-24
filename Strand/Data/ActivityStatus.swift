@@ -9,7 +9,7 @@ struct ActivityStatus: Codable, Equatable {
         /// Status-chip / sheet label (docs/fork/design/mockup-heute.html `.opt b`).
         var displayName: String {
             switch self {
-            case .active:  return String(localized: "Active", comment: "ActivityStatus label")
+            case .active:  return String(localized: "Active status", comment: "ActivityStatus label")
             case .sick:    return String(localized: "Sick", comment: "ActivityStatus label")
             case .injured: return String(localized: "Injured", comment: "ActivityStatus label")
             case .onBreak: return String(localized: "On break", comment: "ActivityStatus label")

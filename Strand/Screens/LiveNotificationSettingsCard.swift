@@ -21,7 +21,8 @@ struct LiveNotificationSettingsCard: View {
         SettingsSection(
             icon: "bell.badge",
             title: "Live notifications",
-            blurb: "Shown on the Lock Screen and in the Dynamic Island. A switch only hides one: NOOP still measures and records everything."
+            blurb: "Shown on the Lock Screen and in the Dynamic Island. A switch only hides one: NOOP still measures and records everything.",
+            forgeBlurbHidden: true
         ) {
             SettingsRowStack(spacing: NoopMetrics.rowSpacing) {
                 if NoopVisualStyle.skin == .forge { previews }

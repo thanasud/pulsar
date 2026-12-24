@@ -162,7 +162,7 @@ struct AutomationsView: View {
     /// `notif.masterEnabled` key the SedentaryDetector and the notification posting read.
     private var wristAlertsCard: some View {
         Section2(icon: "bell.badge.fill", title: String(localized: "Wrist alerts"),
-                 blurb: String(localized: "Let NOOP tap your wrist for the things you turn on below, so you can leave your phone and still feel what matters."),
+                 blurb: nil,
                  active: wristAlertsMaster) {
             SettingsRowStack {
                 ToggleRow(symbol: "iphone.radiowaves.left.and.right", label: String(localized: "Enable wrist alerts"),
@@ -180,7 +180,7 @@ struct AutomationsView: View {
     /// Android-only call/notification buzzes are not shown here (the latter can't exist on Apple).
     private var hapticsCard: some View {
         Section2(icon: "waveform.path", title: String(localized: "Haptics"),
-                 blurb: String(localized: "Choose which in-session cues buzz your wrist during a breathing session, timer, or workout."),
+                 blurb: nil,
                  active: breathingHaptic || intervalsHaptic || liveSessionHaptic || workoutHaptic) {
             SettingsRowStack {
                 ToggleRow(symbol: "wind", label: String(localized: "Breathing pacer"),
@@ -206,7 +206,7 @@ struct AutomationsView: View {
 
     private var doubleTapCard: some View {
         Section2(icon: "hand.tap.fill", title: String(localized: "Double-tap"),
-                 blurb: String(localized: "Double-tap the strap to trigger an action on \(Platform.deviceNounPhrase). (The strap exposes a single double-tap gesture.)"),
+                 blurb: nil,
                  active: behavior.doubleTapAction != .none) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
@@ -281,7 +281,7 @@ struct AutomationsView: View {
             SettingsRowStack {
                 #if os(macOS)
                 ToggleRow(symbol: "lock.iphone", label: String(localized: "Lock the Mac when I take the strap off"),
-                          help: String(localized: "Fires the moment the strap leaves your wrist."),
+                          help: "",
                           isOn: $behavior.autoLockOnWristOff)
                 rowDivider
                 #endif
@@ -300,7 +300,7 @@ struct AutomationsView: View {
 
     private var coachingCard: some View {
         Section2(icon: "bolt.heart.fill", title: String(localized: "Haptic coaching"),
-                 blurb: String(localized: "Train by feel. The strap buzzes so you don't have to watch a screen."),
+                 blurb: nil,
                  active: behavior.zoneCoaching || behavior.stressCheckIn) {
             SettingsRowStack {
                 ToggleRow(symbol: "heart.fill", label: String(localized: "Heart-rate ceiling"),
@@ -342,7 +342,7 @@ struct AutomationsView: View {
                         .frame(minHeight: 42).padding(.vertical, 4)
                     } else {
                         stepperRow(label: String(localized: "Heart-rate ceiling"),
-                                   help: String(localized: "A fixed value independent of maximum heart rate and profile zones."),
+                                   help: "",
                                    value: $behavior.hrCeilingBPM, suffix: String(localized: "BPM"),
                                    range: 40...220, step: 1)
                     }
@@ -444,7 +444,7 @@ struct AutomationsView: View {
     @ViewBuilder
     private var napReviewCard: some View {
         Section2(icon: "powersleep", title: String(localized: "Nap check"),
-                 blurb: String(localized: "After a sync NOOP can look for a daytime nap it might have missed and ask whether to keep it. It never adds one on its own."),
+                 blurb: nil,
                  active: napDetectionEnabled) {
             SettingsRowStack {
                 ToggleRow(symbol: "bed.double.fill", label: String(localized: "Look for naps after a sync"),
@@ -548,13 +548,13 @@ struct AutomationsView: View {
                             .padding(.top, 6)
                     }
                     rowDivider
-                    stepperRow(label: String(localized: "Sitting for"), help: String(localized: "Minutes seated before the first nudge."),
+                    stepperRow(label: String(localized: "Sitting for"), help: "",
                                value: $inactivity.thresholdMinutes, suffix: String(localized: "min"), range: 15...120, step: 15)
                     rowDivider
-                    stepperRow(label: String(localized: "Re-nudge every"), help: String(localized: "If you're still seated, buzz again this often."),
+                    stepperRow(label: String(localized: "Re-nudge every"), help: "",
                                value: $inactivity.reNudgeMinutes, suffix: String(localized: "min"), range: 15...120, step: 15)
                     rowDivider
-                    stepperRow(label: String(localized: "Buzz strength"), help: String(localized: "How strong the buzz is."),
+                    stepperRow(label: String(localized: "Buzz strength"), help: "",
                                value: $inactivity.buzzLoops, suffix: "×", range: 1...4, step: 1)
                     rowDivider
                     ToggleRow(symbol: "clock.fill", label: String(localized: "Only during active hours"),
@@ -600,8 +600,10 @@ struct AutomationsView: View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label).font(StrandFont.body).foregroundStyle(StrandPalette.textPrimary)
-                Text(help).font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !help.isEmpty {
+                    Text(help).font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer()
             Text("\(value.wrappedValue) \(suffix)")
@@ -616,7 +618,7 @@ struct AutomationsView: View {
 
     private var illnessCard: some View {
         Section2(icon: "waveform.path.ecg", title: String(localized: "Illness early-warning"),
-                 blurb: String(localized: "Watches your resting HR, HRV, skin temperature and respiration against your own 28-day baseline. On-device and approximate: informational only, not a diagnosis."),
+                 blurb: nil,
                  active: behavior.illnessWatch) {
             ToggleRow(symbol: "cross.case.fill", label: String(localized: "Watch for early-illness signs"),
                       help: String(localized: "Needs at least 14 days of history. When two or more signals drift together you get a banner on the dashboard and a notification, at most once a day."),
@@ -742,7 +744,7 @@ struct AutomationsView: View {
 
     private var batteryCard: some View {
         Section2(icon: "battery.25", title: String(localized: "Battery alerts"),
-                 blurb: String(localized: "Get a notification when the strap battery runs low (15%) so you can top it up before tonight, and when it finishes charging."),
+                 blurb: nil,
                  active: behavior.batteryAlerts) {
             ToggleRow(symbol: "battery.25percent", label: String(localized: "Notify on low and full battery"),
                       help: String(localized: "A reminder to recharge before bed when the strap drops to 15%, and a heads-up when it reaches 100%, each at most once per charge cycle."),
@@ -768,7 +770,7 @@ struct AutomationsView: View {
                  blurb: String(localized: "Swiping NOOP away stops it syncing your strap until you open it again. This shows a silent notification when NOOP hasn't synced for 3 hours, so a swipe or a strap left out of reach doesn't go unnoticed."),
                  active: behavior.syncReminder) {
             ToggleRow(symbol: "arrow.triangle.2.circlepath", label: String(localized: "Remind me when syncing stops"),
-                      help: String(localized: "No sound and no screen wake. Every sync moves it 3 hours ahead, so it never shows while NOOP is syncing."),
+                      help: "",
                       isOn: $behavior.syncReminder)
                 .onChangeCompat(of: behavior.syncReminder) { on in
                     if on { SyncReminder.requestAuthorization() }
@@ -785,7 +787,7 @@ struct AutomationsView: View {
                  blurb: String(localized: "A once-a-day nudge when your Effort reaches the low end of today's optimal strain range, worked out from your recovery."),
                  active: behavior.strainTargetNudge) {
             ToggleRow(symbol: "flag.checkered", label: String(localized: "Notify when optimal strain is reached"),
-                      help: String(localized: "Posts after your strap syncs and NOOP scores the day — not the exact second you cross it. At most once per day."),
+                      help: "",
                       isOn: $behavior.strainTargetNudge)
                 .onChangeCompat(of: behavior.strainTargetNudge) { on in
                     if on {
@@ -806,7 +808,7 @@ struct AutomationsView: View {
                  blurb: String(localized: "One notification when your strength or cardio load of the last seven days moves well above your usual — the same band Training Load shows."),
                  active: behavior.trainingLoadAlert) {
             ToggleRow(symbol: "chart.line.uptrend.xyaxis", label: String(localized: "Notify when a lane is well above usual"),
-                      help: String(localized: "Once per high phase: it notifies again only after the lane has been back within its usual. It describes load only, never whether the load is good or bad."),
+                      help: "",
                       isOn: $behavior.trainingLoadAlert)
                 .onChangeCompat(of: behavior.trainingLoadAlert) { on in
                     if on { TrainingLoadNotifier.requestAuthorization() }

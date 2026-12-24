@@ -66,13 +66,13 @@ struct StorageView: View {
             label: "Health database",
             bytes: r.db,
             tint: StrandPalette.accent)
-        Divider().overlay(StrandPalette.hairline)
+        if NoopVisualStyle.skin != .forge { Divider().overlay(StrandPalette.hairline) }  // the group draws its own
         row(icon: "tray.full",
             label: "Leftover import copies",
             bytes: r.inbox,
             tint: r.inbox > 0 ? StrandPalette.statusWarning : StrandPalette.textTertiary,
             note: r.inbox > 0 ? "Reclaimable" : nil)
-        Divider().overlay(StrandPalette.hairline)
+        if NoopVisualStyle.skin != .forge { Divider().overlay(StrandPalette.hairline) }  // the group draws its own
         row(icon: "clock.arrow.circlepath",
             label: "Import temp files",
             bytes: r.importTemp,
@@ -205,6 +205,7 @@ struct StorageView: View {
     /// Human byte size, decimal (matches iOS Settings' "Documents & Data" presentation).
     static func format(_ bytes: Int64) -> String {
         let f = ByteCountFormatter()
+        f.allowsNonnumericFormatting = false
         f.countStyle = .file
         f.allowedUnits = [.useKB, .useMB, .useGB]
         return f.string(fromByteCount: bytes)

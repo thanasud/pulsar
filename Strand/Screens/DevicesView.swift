@@ -871,7 +871,7 @@ struct DevicePillState: Equatable {
         if isReconnecting { return DevicePillState(label: "Reconnecting…", tone: .warning, pulsing: true) }
         if bondRefused { return DevicePillState(label: "Connected · not paired", tone: .warning) }
         if isLiveConnected { return DevicePillState(label: "Active · Live", tone: .positive, pulsing: true) }
-        return DevicePillState(label: "Active", tone: .positive)
+        return DevicePillState(label: "In use", tone: .positive)
     }
 }
 
