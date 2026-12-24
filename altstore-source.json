@@ -25,7 +25,7 @@
           "date": "2026-12-24",
           "localizedDescription": "Pulsar 13.1.2. See the release notes for what changed.",
           "downloadURL": "https://github.com/thanasud/pulsar/releases/download/v13.1.2/Pulsar-13.1.2.ipa",
-          "size": 66084208,
+          "size": 66096327,
           "minOSVersion": "26.0"
         }
       ],
@@ -46,7 +46,7 @@
       "versionDate": "2026-12-24",
       "versionDescription": "Pulsar 13.1.2. See the release notes for what changed.",
       "downloadURL": "https://github.com/thanasud/pulsar/releases/download/v13.1.2/Pulsar-13.1.2.ipa",
-      "size": 66084208,
+      "size": 66096327,
       "minOSVersion": "26.0"
     }
   ]
