@@ -28,6 +28,16 @@ enum CoachFoodLogging {
         - Estimate a realistic portion when none is given; never zero.
         - "name" in the language the person used; "search" as a plain German food name for the German
           Nutrient Database (for example "Vollkornbrot", "Banane roh", "Milch 3,5 % Fett").
+        - Its words for the state are "roh", "gekocht", "gebraten", "gegrillt" and "gedünstet", never "gegart".
+        - It holds hardly any Thai or other Asian dishes. Split such a dish into what it is made of, one object each
+          with its own grams as eaten: the cooked rice or noodles, the meat or fish, the egg, the vegetables, the
+          cooking oil, coconut milk, sugar, and salty sauces. Leave out herbs and spices below 5 grams. Its words:
+          "Reis poliert, gekocht" (also sticky rice), "Reis unpoliert, gekocht", "Reisnudeln gekocht",
+          "Glasnudeln gekocht", "Eierteigwaren gekocht", "Schwein Hackfleisch gebraten", "Schwein Kamm gebraten",
+          "Schwein Bauch gebraten", "Hähnchen Brustfilet gekocht", "Hähnchen Schenkel gebraten", "Garnele gekocht",
+          "Hühnerei gebraten", "Tofu", "Broccoli gekocht", "Sojabohnensprossen", "Papaya roh", "Erdnuss geröstet",
+          "Kokosmilch", "Rapsöl", "Zucker weiß", "Kondensmilch gezuckert", "Schwarztee", "Sojasauce" (also for fish
+          and oyster sauce).
         - Leave out what is not food. Do not give calories or nutrients.
         """
 
@@ -68,6 +78,12 @@ enum CoachFoodLogging {
         var candidates: [[FoodItem]] = []
         for guess in guesses {
             var found = await FoodLibrary.search(store: store, query: guess.search ?? guess.name, limit: 8)
+            // A word the table does not use ("Broccoli gegart") empties the whole search: drop words from the end.
+            var words = (guess.search ?? "").split(separator: " ")
+            while found.isEmpty, words.count > 1 {
+                words.removeLast()
+                found = await FoodLibrary.search(store: store, query: words.joined(separator: " "), limit: 8)
+            }
             if found.isEmpty, guess.search != nil { found = await FoodLibrary.search(store: store, query: guess.name, limit: 8) }
             candidates.append(found)
         }
