@@ -127,7 +127,7 @@ struct ForgeLoadCalendar: View {
                 Button { selectedDay = day.day } label: {
                     VStack(spacing: NoopMetrics.space2) {
                         VStack(spacing: 0) {
-                            Text(TrainingFlagshipText.weekdayName(day.weekday).prefix(2))
+                            Text(TrainingFlagshipText.weekdayShort(day.weekday.rawValue % 7))
                                 .foregroundStyle(ForgeColor.secondary)
                             Text(TrainingFlagshipText.dayDate(day.day)?.formatted(.dateTime.day()) ?? "—")
                                 .foregroundStyle(ForgeColor.text)

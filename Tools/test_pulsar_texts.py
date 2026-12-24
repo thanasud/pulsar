@@ -21,6 +21,12 @@ class PulsarTextsTests(unittest.TestCase):
         self.assertEqual((value("Charge", "th"), value("Plain", "th")), ("Recovery", "Plain"))
         self.assertNotIn("shouldTranslate", strings["Long text %@"])
 
+    def test_a_text_of_pulsars_own_is_added_and_a_vanished_one_is_reported(self):
+        strings = {}
+        problems = apply_catalog(strings, {"Ours": {"new": True, "th": "ของเรา"}, "Gone": {"th": "หาย"}})
+        self.assertEqual(strings, {"Ours": {"localizations": {"th": {"stringUnit": {"state": "translated", "value": "ของเรา"}}}}})
+        self.assertEqual(len(problems), 1)
+
     def test_a_text_with_other_placeholders_is_refused(self):
         strings = {"%lld of %@": {}}
         self.assertEqual(len(apply_catalog(strings, {"%lld of %@": {"th": "%@ จาก %lld"}})), 1)

@@ -1048,6 +1048,7 @@ struct SmartAlarmView: View {
     /// language (and Tue/Thu or Sat/Sun never share a single collision-prone key). English output
     /// is byte-identical to the old hardcoded initials.
     private static func alarmWeekdayInitial(_ dow: Int) -> String {
+        if AppLanguage.activeLocale.language.languageCode == .thai { return TrainingFlagshipText.weekdayShort(dow - 1) }
         let short = alarmWeekdayShort(dow)
         return short == "?" ? "?" : String(short.prefix(1))
     }

@@ -226,7 +226,7 @@ struct TrainingLadderSetupSheet: View {
                             Button {
                                 if on { days.remove(day) } else { days.insert(day) }
                             } label: {
-                                Text(Self.weekdayName(day).prefix(2))
+                                Text(TrainingFlagshipText.weekdayShort(day.rawValue % 7))
                                     .font(.system(.subheadline, weight: .semibold))
                                     .foregroundStyle(on ? Color.white : StrandPalette.textPrimary)
                                     .frame(maxWidth: .infinity, minHeight: 44)

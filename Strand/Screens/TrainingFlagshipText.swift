@@ -303,6 +303,15 @@ enum TrainingFlagshipText {
         return calendar.weekdaySymbols[day.rawValue % 7]
     }
 
+    /// The weekday on a small button, 0 for Sunday: "Mo", "จ". The first letters of a Thai weekday say only "day".
+    static func weekdayShort(_ index: Int) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = AppLanguage.activeLocale
+        return AppLanguage.activeLocale.language.languageCode == .thai
+            ? calendar.veryShortStandaloneWeekdaySymbols[index]
+            : String(calendar.shortStandaloneWeekdaySymbols[index].prefix(2))
+    }
+
     static var yourPlan: String { String(localized: "Your plan") }
     static var yourBody: String { String(localized: "Your body") }
     static var walkPlanPitch: String { String(localized: "Short walks that grow a little, step by step") }

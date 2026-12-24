@@ -657,7 +657,7 @@ final class InsightsHubViewModel: ObservableObject {
     }
 
     /// The outcome key for a prior's outcome name ("Charge" is recovery, "HRV" is hrv).
-    static func outcomeKey(forEngineName name: String) -> String {
+    nonisolated static func outcomeKey(forEngineName name: String) -> String {
         switch name {
         case "Charge": return "recovery"
         case "HRV":    return "hrv"
@@ -676,7 +676,11 @@ final class InsightsHubViewModel: ObservableObject {
         let latestOutcome: Double?
 
         var id: String { behavior.rawValue }
-        var outcomeName: String { response.outcome }
+        /// The score as the app calls it; the engine's own name is only a key.
+        var outcomeName: String {
+            let key = InsightsHubViewModel.outcomeKey(forEngineName: response.outcome)
+            return Outcome.allCases.first { $0.key == key }?.outcomeName ?? response.outcome
+        }
 
         var title: String {
             switch behavior {

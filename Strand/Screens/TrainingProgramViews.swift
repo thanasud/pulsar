@@ -499,9 +499,8 @@ struct TrainingProgramDetailView: View {
     private func weekdayLabel(_ routine: TrainingRoutine) -> String {
         let days = RoutineEditing.weekdays(of: routine.id, in: current.schedule)
         guard !days.isEmpty else { return String(localized: "No day") }
-        let symbols = Calendar.autoupdatingCurrent.shortStandaloneWeekdaySymbols
         return days.sorted { $0.rawValue < $1.rawValue }
-            .map { String(symbols[$0.rawValue % 7].prefix(2)) }
+            .map { TrainingFlagshipText.weekdayShort($0.rawValue % 7) }
             .joined(separator: " ")
     }
 

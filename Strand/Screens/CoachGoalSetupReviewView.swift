@@ -578,7 +578,6 @@ private struct CoachRoutineDraftEditor: View {
         onSave(changed); dismiss()
     }
     private func shortWeekday(_ value: Int) -> String {
-        let names = Calendar.current.shortStandaloneWeekdaySymbols
-        return names.indices.contains(value - 1) ? String(names[value - 1].prefix(2)) : "\(value)"
+        (1...7).contains(value) ? TrainingFlagshipText.weekdayShort(value - 1) : "\(value)"
     }
 }

@@ -35352,6 +35352,95 @@
   },
   "🔥 %@ kcal today": {
    "th": "🔥 วันนี้ %@ kcal"
+  },
+  "%lld%% when Pulsar last heard from it, %@ ago. Charge it before tonight.": {
+   "new": true,
+   "en": "%lld%%, last seen %@ ago. Charge before tonight.",
+   "th": "ล่าสุด %lld%% เมื่อ %@ ก่อน ชาร์จก่อนคืนนี้"
+  },
+  "Export the strap log": {
+   "new": true,
+   "th": "ส่งออกบันทึกของสาย"
+  },
+  "When something goes wrong, open Settings, then Help, and export the strap log. It helps find the cause.": {
+   "new": true,
+   "en": "Something wrong? Export the strap log in Settings › Help.",
+   "th": "ถ้ามีปัญหา ส่งออกบันทึกของสายใน ตั้งค่า › ช่วยเหลือ"
+  },
+  "Sleep, training and recovery in one place.": {
+   "new": true,
+   "th": "การนอน การฝึก และการฟื้นตัว ในที่เดียว"
+  },
+  "Tap Scan. Pulsar will find it.": {
+   "new": true,
+   "th": "แตะสแกน แล้ว Pulsar จะหาให้"
+  },
+  "No WHOOP? You can still continue. Pair a heart-rate strap (Polar, Wahoo, Coospo, Garmin HRM…) or a gym machine under Devices, or import from WHOOP or Apple Health under Data Sources. You can do either any time.": {
+   "new": true,
+   "en": "No WHOOP? Go on, and add a strap or import data later.",
+   "th": "ไม่มี WHOOP ก็ใช้ต่อได้ เพิ่มสายหรือนำเข้าข้อมูลทีหลังได้"
+  },
+  "Pulsar is built on NOOP and NOOP Forge, under the PolyForm Noncommercial License 1.0.0.": {
+   "new": true,
+   "th": "Pulsar สร้างจาก NOOP และ NOOP Forge ภายใต้ PolyForm Noncommercial License 1.0.0"
+  },
+  "Not enough history yet to recommend a value. After two %@ Pulsar will suggest one.": {
+   "new": true,
+   "en": "Not enough history yet. A suggestion comes after two %@.",
+   "th": "ข้อมูลยังไม่พอ จะแนะนำค่าให้หลังสอง%@"
+  },
+  "Still counts for this day until you sleep.": {
+   "new": true,
+   "th": "นับเป็นของวันนี้จนกว่าจะเข้านอน"
+  },
+  "Built on NOOP and NOOP Forge. Licences and credits.": {
+   "new": true,
+   "en": "Licences and credits.",
+   "th": "สัญญาอนุญาตและเครดิต"
+  },
+  "Device, iOS build, Data Protection and sideload status.": {
+   "new": true,
+   "en": "Device and install status.",
+   "th": "ข้อมูลเครื่องและการติดตั้ง"
+  },
+  "Device details, and what to expect from a sideloaded app.": {
+   "new": true,
+   "en": "Device and install status.",
+   "th": "ข้อมูลเครื่องและการติดตั้ง"
+  },
+  "For changes in your temperature at night.": {
+   "new": true,
+   "th": "ดูอุณหภูมิที่เปลี่ยนตอนกลางคืน"
+  },
+  "Read at night. It is shown, never used in a score.": {
+   "new": true,
+   "en": "Read at night. Shown, not scored.",
+   "th": "อ่านตอนกลางคืน แสดงอย่างเดียว ไม่ใช้ในคะแนน"
+  },
+  "When this is on, Pulsar rewrites a plain-text file (On My iPhone › Pulsar › noop_sync.txt) each time you leave the app: one line per 15 minutes of heart rate, HRV and steps, read straight from your strap. Pair it with the Siri Shortcut that reads the file and logs everything into Apple Health (no HealthKit entitlement needed), so it works on sideloaded installs.": {
+   "new": true,
+   "en": "Writes heart rate, HRV and steps to a file when you leave the app, for a Shortcut to log into Apple Health.",
+   "th": "เขียนไฟล์ชีพจร HRV และก้าวทุกครั้งที่ออกจากแอป ให้คำสั่งลัดส่งเข้า Apple Health"
+  },
+  "The shares add up to %lld %%; Pulsar scales them to 100 %%.": {
+   "new": true,
+   "th": "รวมได้ %lld %% Pulsar ปรับให้เป็น 100 %%"
+  },
+  "Strap, chest strap, Apple Watch": {
+   "new": true,
+   "th": "สาย สายคาดอก Apple Watch"
+  },
+  "Guides and exports": {
+   "new": true,
+   "th": "คู่มือและการส่งออก"
+  },
+  "Version, updates and credits": {
+   "new": true,
+   "th": "เวอร์ชัน อัปเดต และเครดิต"
+  },
+  "Choose a wearable in Devices to start the live stream.": {
+   "new": true,
+   "th": "เลือกอุปกรณ์ในหน้าอุปกรณ์เพื่อดูแบบสด"
   }
  },
  "StrandiOS/Resources/AppShortcuts.xcstrings": {

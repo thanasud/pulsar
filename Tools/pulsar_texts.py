@@ -3,7 +3,8 @@
 
 Runs after `pulsar_rename.py` and before `pulsar_languages.py`, and is never committed back: the catalogues in
 the repository stay as NOOP Forge ships them, so its updates merge cleanly. `Tools/pulsar_texts.json` holds
-`{catalogue: {key: {"th": text, "en": shorter text}}}`; either language may be missing.
+`{catalogue: {key: {"th": text, "en": shorter text}}}`; either language may be missing. `"new": true` marks a
+text only Pulsar's code has, which is added to the catalogue.
 
 Every entry without a Thai text gets its English one: iOS shows the raw key otherwise, and that is often an
 older English text or still says NOOP.
@@ -36,7 +37,8 @@ def apply_catalog(strings: dict, texts: dict) -> list[str]:
     """Writes the texts into one catalogue's entries and returns what is wrong with them."""
     problems = []
     for key, own in texts.items():
-        entry = strings.get(key)
+        own = dict(own)
+        entry = strings.setdefault(key, {}) if own.pop("new", False) else strings.get(key)
         if entry is None:
             problems.append(f"no longer in the catalogue: {key!r}")
             continue

@@ -928,7 +928,7 @@ struct RestDaysPicker: View {
                     if on { selection.remove(weekday) } else { selection.insert(weekday) }
                     StrandHaptic.selection.play()
                 } label: {
-                    Text(String(symbols[weekday - 1].prefix(2)))
+                    Text(TrainingFlagshipText.weekdayShort(weekday - 1))
                         .font(StrandFont.footnote)
                         .frame(maxWidth: .infinity, minHeight: 32)
                         .foregroundStyle(on ? StrandPalette.surfaceRaised : StrandPalette.textPrimary)

@@ -4070,7 +4070,7 @@ private struct RoutineEditorView: View {
                     HStack(spacing: NoopMetrics.space1) {
                         ForEach(TrainingWeekday.allCases, id: \.rawValue) { weekday in
                             ForgeWeekdayChip(title: weekday.title,
-                                             short: String(Calendar.autoupdatingCurrent.shortStandaloneWeekdaySymbols[weekday.rawValue % 7].prefix(2)),
+                                             short: TrainingFlagshipText.weekdayShort(weekday.rawValue % 7),
                                              isOn: weekdays.contains(weekday)) {
                                 if weekdays.contains(weekday) { weekdays.remove(weekday) } else { weekdays.insert(weekday) }
                             }
