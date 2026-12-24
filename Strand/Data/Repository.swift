@@ -191,7 +191,9 @@ final class Repository: ObservableObject {
     private var store: WhoopStore?
 
     /// Daily metrics (recovery/strain/sleep/HRV/RHR…) over the recent window, oldest→newest.
-    @Published var days: [DailyMetric] = []
+    @Published var days: [DailyMetric] = [] {
+        didSet { JournalBookModel.newestNight = days.last(where: { $0.totalSleepMin != nil })?.day }
+    }
     /// The resting heart rate today's Effort is scored against (`StoreReader.effortRestingHR`), refreshed with
     /// `days`: a workout recorded today is scored against it so it sits on the same yardstick as its day.
     private(set) var effortRestingHRToday: Double = StrainScorer.defaultRestingHR

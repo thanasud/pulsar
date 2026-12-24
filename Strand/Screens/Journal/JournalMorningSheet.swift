@@ -21,7 +21,9 @@ enum JournalMorning {
     /// Whether to open the sheet now. Marks the day as shown when it says yes, so it opens once a morning.
     static func due(repo: Repository, now: Date = Date()) async -> Bool {
         guard isEnabled, let store = await repo.storeHandle() else { return false }
-        let today = Repository.logicalDayKey(now)
+        // Awake after 04:00 without having slept is still the evening, not a morning.
+        let today = JournalBookModel.today
+        guard today == Repository.localDayKey(now) else { return false }
         let shownOn = UserDefaults.standard.string(forKey: shownOnKey)
         let hour = Calendar.current.component(.hour, from: now)
         guard shownOn != today, (4..<12).contains(hour) else { return false }

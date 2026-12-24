@@ -25,6 +25,42 @@ final class JournalLogicTests: XCTestCase {
         JournalEntry(day: day, question: q, answeredYes: yes, notes: nil)
     }
 
+    /// The page of a day is named after that day, also between midnight and 04:00 when the clock is one ahead.
+    @MainActor
+    func testOlderJournalDaysAreNamedAfterTheirOwnDate() {
+        let calendar = Calendar.current
+        for offset in 2...JournalBookModel.daysBack {
+            let date = JournalDayCard.pageDate(offset, anchor: "2026-12-23")
+            XCTAssertEqual(calendar.component(.weekday, from: date), offset == 2 ? 2 : 1)   // Mon 21, Sun 20
+            XCTAssertEqual(calendar.component(.day, from: date), 23 - offset)
+        }
+        XCTAssertEqual(JournalDayCard.dayLabel(0), String(localized: "Today"))
+    }
+
+    private func at(_ hour: Int) -> Date {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = .current
+        return gregorian.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: hour, minute: 30))!
+    }
+
+    /// The evening ends with sleep, not at 04:00: awake at 05:30 is still the day before, until a night is stored.
+    func testTheJournalDayEndsWithTheNight() {
+        func day(_ hour: Int, _ night: String?) -> String { JournalBookModel.today(now: at(hour), newestNight: night) }
+        XCTAssertEqual(day(1, "2026-12-23"), "2026-12-23")
+        XCTAssertEqual(day(5, "2026-12-23"), "2026-12-23")
+        XCTAssertEqual(day(5, nil), "2026-12-23")
+        XCTAssertEqual(day(5, "2026-12-24"), "2026-12-24")
+        XCTAssertEqual(day(7, "2026-12-23"), "2026-12-24")
+        XCTAssertEqual(day(23, nil), "2026-12-24")
+    }
+
+    @MainActor
+    func testTheHeaderExplainsTheDayAfterMidnight() {
+        let plain = JournalDayCard.dateLine("2026-12-23")
+        XCTAssertNotEqual(JournalDayCard.headerLine("2026-12-23", today: "2026-12-23", now: at(1)), plain)
+        XCTAssertEqual(JournalDayCard.headerLine("2026-12-23", today: "2026-12-24", now: at(9)), plain)
+    }
+
     func testNativeWinsOnCollision() {
         let imported = [e("2026-06-09", "Did you drink any alcohol?", false)]
         let native = [e("2026-06-09", "Did you drink any alcohol?", true)]

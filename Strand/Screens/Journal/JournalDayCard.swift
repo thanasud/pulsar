@@ -70,7 +70,7 @@ struct JournalDayCard: View {
                     .font(.system(.title, design: .rounded).weight(.semibold))
                     .foregroundStyle(StrandPalette.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: subtitle ?? Self.dateLine(page.day))
+                Text(verbatim: subtitle ?? Self.headerLine(page.day))
                     .font(StrandFont.subhead)
                     .foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -80,14 +80,24 @@ struct JournalDayCard: View {
         }
     }
 
-    static func dayTitle(_ offset: Int) -> String {
+    static func dayTitle(_ offset: Int, anchor: String = JournalBookModel.today) -> String {
         switch offset {
         case 0: return String(localized: "Today")
         case 1: return String(localized: "Yesterday")
-        default:
-            let date = Calendar.current.date(byAdding: .day, value: -offset, to: Date()) ?? Date()
-            return date.formatted(.dateTime.weekday(.wide))
+        default: return pageDate(offset, anchor: anchor).formatted(.dateTime.weekday(.wide))
         }
+    }
+
+    /// The date of the page `offset` days back, counted from the journal's own day. Counting from the clock
+    /// named the older pages one weekday too late between midnight and 04:00.
+    static func pageDate(_ offset: Int, anchor: String) -> Date {
+        StoreReader.localDay(fromKey: WeeklyDigestEngine.addDays(anchor, -offset)) ?? Date()
+    }
+
+    /// The page's date. After midnight it also says that the page still belongs to the evening.
+    static func headerLine(_ day: String, today: String = JournalBookModel.today, now: Date = Date()) -> String {
+        guard day == today, day != Repository.localDayKey(now) else { return dateLine(day) }
+        return dateLine(day) + "\n" + String(localized: "Still counts for this day until you sleep.")
     }
 
     static func dateLine(_ day: String) -> String {
@@ -95,13 +105,11 @@ struct JournalDayCard: View {
         return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
     }
 
-    static func dayLabel(_ offset: Int) -> String {
+    static func dayLabel(_ offset: Int, anchor: String = JournalBookModel.today) -> String {
         switch offset {
         case 0: return String(localized: "Today")
         case 1: return String(localized: "Yesterday")
-        default:
-            let date = Calendar.current.date(byAdding: .day, value: -offset, to: Date()) ?? Date()
-            return date.formatted(.dateTime.weekday(.abbreviated))
+        default: return pageDate(offset, anchor: anchor).formatted(.dateTime.weekday(.abbreviated).day())
         }
     }
 

@@ -40,8 +40,21 @@ final class JournalBookModel: ObservableObject {
     /// hint that looked up its entry rebuilt the whole dictionary over the full catalogue on each render of the page.
     private(set) var entries: [String: JournalBook.Entry] = [:]
 
-    /// Today's journal day (after midnight before sleep is still the evening).
-    static var today: String { Repository.logicalDayKey(Date()) }
+    /// The day of the newest stored night, by its wake day. Kept by `Repository.days`.
+    static var newestNight: String?
+
+    /// Today's journal day: the evening goes on after midnight until the wearer has slept.
+    static var today: String { today(now: Date(), newestNight: newestNight) }
+
+    /// Before 04:00 it is always still the evening. From 04:00 the new day starts with its stored night, and at
+    /// 07:00 at the latest, so a morning whose night is not read from the strap yet opens on the right day too.
+    nonisolated static func today(now: Date, newestNight: String?) -> String {
+        let evening = Repository.logicalDayKey(now, rolloverHour: 7)
+        let calendarDay = Repository.localDayKey(now)
+        guard evening != calendarDay, Repository.logicalDayKey(now) == calendarDay,
+              let newestNight, newestNight >= calendarDay else { return evening }
+        return calendarDay
+    }
 
     /// Opens a day: the day's own part first, so the page is there at once, then the part read over the whole
     /// history (effects, hints, wordings, the week), which a day switch reuses while nothing was written.

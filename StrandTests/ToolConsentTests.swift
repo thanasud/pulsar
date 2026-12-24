@@ -122,6 +122,15 @@ final class ToolConsentTests: XCTestCase {
         XCTAssertEqual(CoachDataAccessMode.current(for: [.coreBiometrics]), .expert)
     }
 
+    /// Picking Expert keeps the switches as they stand, so the purposes still read as the level before it.
+    func testExpertStaysPickedOnAPresetsPurposes() {
+        for mode in [CoachDataAccessMode.essentials, .personal, .deepInsights] {
+            XCTAssertEqual(CoachDataAccessMode.shown(for: mode.purposes!, expertChosen: true), .expert)
+            XCTAssertEqual(CoachDataAccessMode.shown(for: mode.purposes!, expertChosen: false), mode)
+        }
+        XCTAssertEqual(CoachDataAccessMode.shown(for: [.coreBiometrics], expertChosen: false), .expert)
+    }
+
     func testMemoryContextNeedsBothMasterAndMemoryGrants() {
         let engine = AICoachEngine(repo: Repository(deviceId: "test-memory-context-\(UUID().uuidString)"))
         engine.toolConsent = ToolConsent(enabled: [.memory])

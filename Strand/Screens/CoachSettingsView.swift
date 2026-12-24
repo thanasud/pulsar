@@ -86,7 +86,7 @@ struct CoachSettingsView: View {
     @State private var planReminderOn: Bool = PlanReminder.isEnabled
     @State private var planReminderDenied: Bool = false
     /// Fine-grained purpose toggles are intentionally secondary to the three simple privacy modes.
-    @State private var dataAccessExpertMode = false
+    @AppStorage(CoachDataAccessMode.expertChosenKey) private var dataAccessExpertMode = false
     /// The Coach is an explicit opt-in feature. It starts off on a new installation, including when no
     /// provider/key has been configured yet; the settings remain reachable so setup is never a dead end.
     @AppStorage(CoachFeaturePrefs.enabledKey) private var coachFeatureEnabled = false
@@ -176,6 +176,7 @@ struct CoachSettingsView: View {
                         coachFeatureBar
                         setupCard
                         readPreviewCard
+                        if previewAccessMode == .expert { singleAccessBars }
                         privacyFootnote
                     }
                     .padding(16)
@@ -1170,21 +1171,30 @@ struct CoachSettingsView: View {
         subpageScaffold {
             dataAccessExplanationBar
             dataAccessModeBar
-            if dataAccessExpertMode || CoachDataAccessMode.current(for: coach.toolConsent.enabled) == .expert {
-                coreBiometricsAccessBar
-                longHistoryAccessBar
-                workoutsAccessBar
-                planningAccessBar
-                stressAccessBar
-                logsAccessBar
-                foodAccessBar
-                sensitiveLogsAccessBar
-                memoryToolsAccessBar
-                onDeviceSignalsBar
-            }
+            if shownAccessMode == .expert { singleAccessBars }
         }
         .navigationTitle("Data access")
         .coachSubpageHead("Data access")
+    }
+
+    /// The level the pickers show, on both sides of the key.
+    private var shownAccessMode: CoachDataAccessMode {
+        CoachDataAccessMode.shown(for: coach.toolConsent.enabled, expertChosen: dataAccessExpertMode)
+    }
+
+    /// One switch per kind of data, shown when Expert is picked.
+    @ViewBuilder
+    private var singleAccessBars: some View {
+        coreBiometricsAccessBar
+        longHistoryAccessBar
+        workoutsAccessBar
+        planningAccessBar
+        stressAccessBar
+        logsAccessBar
+        foodAccessBar
+        sensitiveLogsAccessBar
+        memoryToolsAccessBar
+        onDeviceSignalsBar
     }
 
     /// Explains the boundary before showing switches. The provider receives only values returned through
@@ -1223,7 +1233,7 @@ struct CoachSettingsView: View {
                 Text(dataAccessModeDetail)
                     .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if !dataAccessExpertMode && CoachDataAccessMode.current(for: coach.toolConsent.enabled) != .expert {
+                if shownAccessMode != .expert {
                     Button("Fine-tune access") { dataAccessExpertMode = true }
                         .font(StrandFont.footnote).foregroundStyle(StrandPalette.accent)
                         .buttonStyle(.plain)
@@ -1237,7 +1247,7 @@ struct CoachSettingsView: View {
     /// The level shown before anything was chosen. An untouched install holds no purposes yet; turning
     /// sharing on later grants exactly the Essentials set (`ToolConsent.load`), so that is what it shows.
     private var previewAccessMode: CoachDataAccessMode {
-        coach.toolConsent.enabled.isEmpty ? .essentials : CoachDataAccessMode.current(for: coach.toolConsent.enabled)
+        coach.toolConsent.enabled.isEmpty && !dataAccessExpertMode ? .essentials : shownAccessMode
     }
 
     /// What the chosen level lets through, from `CoachDataAccessMode.purposes`, the same table the
@@ -1263,9 +1273,7 @@ struct CoachSettingsView: View {
                         Text("Essentials").tag(CoachDataAccessMode.essentials)
                         Text("Personal").tag(CoachDataAccessMode.personal)
                         Text("Deep insights").tag(CoachDataAccessMode.deepInsights)
-                        if previewAccessMode == .expert {
-                            Text("Expert").tag(CoachDataAccessMode.expert)
-                        }
+                        Text("Expert").tag(CoachDataAccessMode.expert)
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)
@@ -1292,7 +1300,11 @@ struct CoachSettingsView: View {
         Binding(
             get: { previewAccessMode },
             set: { mode in
-                if let purposes = mode.purposes { coach.toolConsent.enabled = purposes }
+                // An untouched install holds nothing yet, and shows Essentials: Expert starts from what was shown.
+                if mode == .expert, coach.toolConsent.enabled.isEmpty {
+                    coach.toolConsent.enabled = CoachDataAccessMode.essentials.purposes ?? []
+                }
+                dataAccessModeBinding.wrappedValue = mode
             }
         )
     }
@@ -1342,7 +1354,7 @@ struct CoachSettingsView: View {
 
     private var dataAccessModeBinding: Binding<CoachDataAccessMode> {
         Binding(
-            get: { CoachDataAccessMode.current(for: coach.toolConsent.enabled) },
+            get: { shownAccessMode },
             set: { mode in
                 if let purposes = mode.purposes {
                     coach.toolConsent.enabled = purposes
@@ -1355,7 +1367,7 @@ struct CoachSettingsView: View {
     }
 
     private var dataAccessModeDetail: String {
-        switch CoachDataAccessMode.current(for: coach.toolConsent.enabled) {
+        switch shownAccessMode {
         case .essentials:
             return "Core health, workouts, planning and memory."
         case .personal:
@@ -2051,7 +2063,7 @@ struct CoachSettingsView: View {
 
     private var dataLevelBinding: Binding<CoachDataAccessMode?> {
         Binding(
-            get: { coach.dataConsent ? CoachDataAccessMode.current(for: coach.toolConsent.enabled) : nil },
+            get: { coach.dataConsent ? shownAccessMode : nil },
             set: { level in
                 guard let level else { coach.dataConsent = false; return }
                 coach.dataConsent = true

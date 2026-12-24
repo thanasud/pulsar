@@ -14,6 +14,7 @@ struct YourDataView: View {
     #if os(iOS)
     @EnvironmentObject private var health: HealthKitBridge
     #endif
+    @AppStorage(CoachDataAccessMode.expertChosenKey) private var expertAccessChosen = false
     @AppStorage(CoachFeaturePrefs.enabledKey) private var coachFeatureEnabled = false
 
     var body: some View {
@@ -163,7 +164,7 @@ struct YourDataView: View {
             return Text("Only with your own key. Health data is not shared; it reads only the question you type.")
         }
         let level: Text
-        switch CoachDataAccessMode.current(for: coach.toolConsent.enabled) {
+        switch CoachDataAccessMode.shown(for: coach.toolConsent.enabled, expertChosen: expertAccessChosen) {
         case .essentials: level = Text("Essentials")
         case .personal: level = Text("Personal")
         case .deepInsights: level = Text("Deep insights")

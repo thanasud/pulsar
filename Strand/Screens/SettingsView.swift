@@ -339,10 +339,6 @@ private struct SettingsPageContent: View, Equatable {
     @AppStorage(ActivitySuggestions.levelKey) private var activityLevelRaw = ActivityCandidates.Level.balanced.rawValue
     @AppStorage(ActivitySuggestions.notificationsKey) private var activityNotifications = true
 
-    /// "Journal reminder" (#627, default ON). When ON, Today shows the persistent journal widget
-    /// (last-7-days strip + tap-through). Mirrors the Android `NoopPrefs.KEY_JOURNAL_REMINDER_ENABLED`.
-    @AppStorage(PuffinExperiment.journalReminderKey) private var journalReminderEnabled = true
-
     /// Opt-in "Keep screen on during a workout" (default OFF, #703). When ON, the live-workout view
     /// holds the screen awake while a manual recording is running so you can glance at your live HR
     /// without the device dimming. The live-workout view reads this same key. The string is shared
@@ -667,8 +663,10 @@ private struct SettingsPageContent: View, Equatable {
         case .todayLayout: todayLayoutCard
         case .todayCards:
             todayCardsCard
-            // How Coach shows on Today lives with the other Today cards (moved from the Coach settings).
+            // The card, banner and floating button belong to the old Today, which only the Mac still shows.
+            #if os(macOS)
             CoachTodayEntrySettings()
+            #endif
         case .language: languageCard
         case .units: unitsCard
         case .design: designCard
@@ -4475,18 +4473,6 @@ private struct SettingsPageContent: View, Equatable {
                 Text("A water log with a daily goal that grows with your effort.")
                     .settingsCaption()
                 #endif
-
-                rowDivider
-
-                Toggle(isOn: $journalReminderEnabled) {
-                    Text("Journal card")
-                        .font(SettingsRowFont.value)
-                        .foregroundStyle(StrandPalette.textPrimary)
-                }
-                .toggleStyle(.switch)
-                .appleInspiredTint("settings.controls")
-                Text("Shows your last 7 journal days and reminds you when today is still missing.")
-                    .settingsCaption()
 
                 rowDivider
 

@@ -42,6 +42,15 @@ enum CoachDataAccessMode: String, CaseIterable, Identifiable {
         }
         return .expert
     }
+
+    /// Where the wearer's own pick of Expert is kept. The purposes alone cannot tell it: Expert starts from
+    /// the level it was picked on, so without this the picker fell back to that level at once.
+    static let expertChosenKey = "ai.dataAccessExpertChosen"
+
+    /// The level to show for the granted purposes: a preset reads as Expert while Expert is picked.
+    static func shown(for enabled: Set<CoachPurpose>, expertChosen: Bool) -> CoachDataAccessMode {
+        expertChosen ? .expert : current(for: enabled)
+    }
 }
 
 extension CoachTool {

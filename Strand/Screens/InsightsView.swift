@@ -937,7 +937,7 @@ struct InsightsView: View {
 
     private func markExperimentToday(_ answeredYes: Bool) async {
         guard let behavior = activeExperimentSnapshot?.behavior else { return }
-        await repo.saveJournalAnswer(day: Repository.localDayKey(Date()),
+        await repo.saveJournalAnswer(day: JournalBookModel.today,
                                      question: behavior,
                                      answeredYes: answeredYes)
         await load()

@@ -309,7 +309,7 @@ enum SettingsSearchCatalog {
         SettingsSearchEntry(
             id: .todayCards,
             title: "Today cards",
-            keywords: ["water", "hydration", "journal", "journal card", "optional trackers"]
+            keywords: ["water", "hydration", "journal", "optional trackers"]
         ),
         SettingsSearchEntry(
             id: .notifications,
