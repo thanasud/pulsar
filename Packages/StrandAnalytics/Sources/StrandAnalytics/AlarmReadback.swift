@@ -125,4 +125,49 @@ public enum AlarmReadback {
 
     /// Whether this verdict is evidence the strap DID accept, which clears the streak.
     public static func clearsRejectionStreak(_ verdict: Verdict) -> Bool { verdict == .matches }
+
+    /// Status of the stored alarm shown on the Alarms screen (WHOOP 5/MG).
+    public enum Stored: Equatable {
+        case notSent
+        case noAnswer
+        case kept(epoch: Int)
+        case other(epoch: Int)
+        case nothing
+    }
+
+    /// Resolve what the strap has stored for the expected wake instant.
+    /// Zero/negative epochs and timestamps and empty device ids count as absent.
+    public static func stored(
+        expectedEpoch: Int?,
+        sentEpoch: Int?,
+        sentAt: Double?,
+        sentDeviceId: String?,
+        reportedEpoch: Int?,
+        reportedAt: Double?,
+        noneAt: Double?,
+        reportedDeviceId: String?,
+        toleranceS: Int = AlarmReadback.toleranceS
+    ) -> Stored {
+        let validSent = sentEpoch.flatMap { $0 > 0 ? $0 : nil }
+        guard let sent = validSent else { return .notSent }
+        guard let expected = expectedEpoch, expected > 0,
+              abs(sent - expected) <= toleranceS else { return .noAnswer }
+        guard let sentDeviceId, !sentDeviceId.isEmpty,
+              let reportedDeviceId, !reportedDeviceId.isEmpty,
+              sentDeviceId == reportedDeviceId else { return .noAnswer }
+        guard let sentAt, sentAt > 0 else { return .noAnswer }
+
+        let freshReportedAt = reportedAt.flatMap { $0 > 0 && $0 >= sentAt ? $0 : nil }
+        let freshNoneAt = noneAt.flatMap { $0 > 0 && $0 >= sentAt ? $0 : nil }
+
+        switch (freshReportedAt, freshNoneAt) {
+        case (nil, nil):
+            return .noAnswer
+        case (_, let n?) where freshReportedAt == nil || n >= freshReportedAt!:
+            return .nothing
+        case (_?, _):
+            guard let reported = reportedEpoch, reported > 0 else { return .noAnswer }
+            return abs(reported - sent) <= toleranceS ? .kept(epoch: reported) : .other(epoch: reported)
+        }
+    }
 }

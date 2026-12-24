@@ -39,6 +39,13 @@ struct SmartAlarmView: View {
     // which the strapRejectedCard surfaces with reset guidance. @AppStorage so it updates live.
     @AppStorage("alarm.rejectStreak") private var alarmRejectStreak = 0
     @AppStorage(PuffinExperiment.defaultsKey) private var whoop5AlarmAllowed = false
+    @AppStorage("alarm.lastArmSentEpoch") private var alarmLastArmSentEpoch = 0
+    @AppStorage("alarm.lastArmAt") private var alarmLastArmAt = 0.0
+    @AppStorage("alarm.lastArmDeviceId") private var alarmLastArmDeviceId = ""
+    @AppStorage("alarm.lastReportedEpoch") private var alarmLastReportedEpoch = 0
+    @AppStorage("alarm.lastReportedAt") private var alarmLastReportedAt = 0.0
+    @AppStorage("alarm.lastReportedNoneAt") private var alarmLastReportedNoneAt = 0.0
+    @AppStorage("alarm.lastReportedDeviceId") private var alarmLastReportedDeviceId = ""
     /// Calendar weekday numbers laid out Monday-first (Mon…Sun → 2,3,4,5,6,7,1), matching AutomationsView.
     private nonisolated static let weekdayOrder = [2, 3, 4, 5, 6, 7, 1]
 
@@ -250,8 +257,9 @@ struct SmartAlarmView: View {
     // actually does (BLEManager.armStrapAlarm / AppModel.applySmartAlarm), not a guess about firmware:
     // - the alarm is one absolute instant, sent when the strap connects (connectSettled) or on a change;
     //   a strap that is out of reach in between keeps no alarm or the one that already rang;
-    // - only a WHOOP 4.0 is asked what it stored (GET_ALARM_TIME), and the rejected card above appears
-    //   when it keeps reporting another time; a 5/MG is not asked, so its refusal cannot be seen;
+    // - each time the wake time is sent, NOOP asks the strap what it stored (GET_ALARM_TIME); on a 4.0
+    //   the rejected card appears when it keeps reporting another time, and on a 5/MG the card shows the
+    //   strap's answer directly;
     // - an empty strap cannot buzz, and a buzz off the wrist is felt by nobody.
     // Shown only while the alarm is on and will be armed: a 5/MG without Protocol probes already reads
     // "not armed" in the card above, and listing exceptions to an alarm that is not set would mislead.
@@ -267,9 +275,9 @@ struct SmartAlarmView: View {
                                 title: "It never reached the strap",
                                 detail: "The strap holds one wake at a time and gets it from NOOP when it connects. If it stays out of reach of this phone from the moment you set or change the alarm until your wake time, it does not get that wake.")
                 if model.whoop5Detected {
-                    strapAlarmLimit(symbol: "questionmark.circle",
+                    strapAlarmLimit(symbol: "clock.badge.exclamationmark",
                                     title: "The strap did not keep the time",
-                                    detail: "A 5.0 or MG strap is not asked what it stored, so NOOP cannot tell whether it kept your wake time.")
+                                    detail: "Each time Pulsar sends your wake time it asks the strap what it stored, and this page shows the answer.")
                 } else {
                     strapAlarmLimit(symbol: "clock.badge.exclamationmark",
                                     title: "The strap did not keep the time",
@@ -414,6 +422,20 @@ struct SmartAlarmView: View {
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                        if let expected = nextStrapAlarm() {
+                            if let statusLine = whoop5AlarmStatusLine(expected: expected) {
+                                Text(statusLine)
+                                    .font(StrandFont.footnote)
+                                    .foregroundStyle(StrandPalette.textSecondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            Button {
+                                rearmStrapAlarmIfOn()
+                            } label: {
+                                Text("Send and check again")
+                            }
+                            .buttonStyle(NoopButtonStyle(.secondary, fullWidth: true))
+                        }
                     } else {
                         if !Self.forge {
                         Text("Armed on the strap itself, so it can buzz at your wake time even if your phone is asleep or NOOP is closed. Sends the exact alarm command the official app sends, confirmed buzzing on a real WHOOP 4.0 (community wire capture + on-device test, #535). Keep a backup alarm for anything you truly can't miss.")
@@ -818,6 +840,37 @@ struct SmartAlarmView: View {
         if behavior.smartAlarmMinutes != minutes { behavior.smartAlarmMinutes = minutes }
         if WindDownNudge.wakeMinutes != minutes { WindDownNudge.setWakeMinutes(minutes) }
         UserDefaults.standard.set(true, forKey: doneKey)
+    }
+
+    /// One-line readback status for a WHOOP 5/MG alarm, or nil when nothing was sent or the sent alarm is already past.
+    private func whoop5AlarmStatusLine(expected: Date, now: Date = Date()) -> String? {
+        if alarmLastArmSentEpoch > 0 && Double(alarmLastArmSentEpoch) < now.timeIntervalSince1970 {
+            return nil
+        }
+        let status = AlarmReadback.stored(
+            expectedEpoch: Int(expected.timeIntervalSince1970),
+            sentEpoch: alarmLastArmSentEpoch > 0 ? alarmLastArmSentEpoch : nil,
+            sentAt: alarmLastArmAt > 0 ? alarmLastArmAt : nil,
+            sentDeviceId: alarmLastArmDeviceId.isEmpty ? nil : alarmLastArmDeviceId,
+            reportedEpoch: alarmLastReportedEpoch > 0 ? alarmLastReportedEpoch : nil,
+            reportedAt: alarmLastReportedAt > 0 ? alarmLastReportedAt : nil,
+            noneAt: alarmLastReportedNoneAt > 0 ? alarmLastReportedNoneAt : nil,
+            reportedDeviceId: alarmLastReportedDeviceId.isEmpty ? nil : alarmLastReportedDeviceId
+        )
+        switch status {
+        case .notSent:
+            return nil
+        case .noAnswer:
+            return "The strap has not confirmed this time yet."
+        case .kept(let epoch):
+            let time = NextStrapAlarm.Style.app.format(Date(timeIntervalSince1970: TimeInterval(epoch)), skeleton: "EEE")
+            return "The strap confirmed it: \(time)."
+        case .other(let epoch):
+            let time = NextStrapAlarm.Style.app.format(Date(timeIntervalSince1970: TimeInterval(epoch)), skeleton: "EEE")
+            return "The strap has a different time stored: \(time). Send it again."
+        case .nothing:
+            return "The strap answered that it has no alarm stored. Send it again, and keep a second alarm."
+        }
     }
 
     /// Re-arms the strap alarm after a schedule edit, only while it is on. The schedule is now editable
