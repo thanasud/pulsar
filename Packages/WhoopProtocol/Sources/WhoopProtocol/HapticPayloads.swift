@@ -68,6 +68,9 @@ public enum AlarmPayload {
             + [0x00, 0x00, 0x07, 30]   // loopControl u16 LE, overallLoop=7, duration=30 s
     }
 
+    /// GET_ALARM_TIME (cmd 67) REVISION_4 body `[0x04, alarmId]` (the 5/MG form).
+    public static func getRev4(alarmId: UInt8 = 1) -> [UInt8] { [0x04, alarmId] }
+
     /// DISABLE_ALARM (cmd 69) REVISION_2 body `[0x02, 0xFF]` (the 5/MG form).
     public static func disableRev2() -> [UInt8] { [0x02, 0xFF] }
 

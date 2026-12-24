@@ -1445,6 +1445,9 @@ public final class BLEManager: NSObject, ObservableObject {
     /// isn't. Mirrors the Android `LiveState.whoop5Detected` signal the equivalent screen reads.
     var isWhoop5: Bool { selectedModel.deviceFamily == .whoop5 }
 
+    /// The selected/connected strap's device family (read-only window onto `selectedModel`).
+    var deviceFamily: DeviceFamily { selectedModel.deviceFamily }
+
     /// True when the selected/connected strap is a WHOOP 4.0. Read-only window onto the private
     /// `selectedModel`, used to gate the 4.0-only reboot probe (Test Centre → Connection) in the UI.
     var isWhoop4: Bool { selectedModel.deviceFamily == .whoop4 }
@@ -6309,6 +6312,9 @@ public final class BLEManager: NSObject, ObservableObject {
             log(commandChannelReady   // #613: reflect whether send() actually reached the strap, not just a non-nil uuid
                 ? "Alarm: sent 5/MG rev4 for \(localFmt.string(from: date)) — your local wake time; the strap's own readback follows"
                 : "Alarm: queued 5/MG rev4 for \(localFmt.string(from: date)) — strap not connected; will send on next connect")
+            // Ask the 5/MG what it stored right after SET, matching the 4.0 branch below.
+            // Never send RUN_ALARM to a 5/MG: it clears the stored alarm.
+            send(.getAlarmTime, payload: AlarmPayload.getRev4())
             return
         }
         // Clamp rather than trap: an out-of-range alarm date (pre-1970 / post-2106) must not crash.
@@ -6327,10 +6333,8 @@ public final class BLEManager: NSObject, ObservableObject {
         }
         // Arm READBACK (#401 close-out): ask the strap what it now has armed (GET_ALARM_TIME, cmd 67) so
         // the strap log carries armed + strap-reports + fired as one decidable sequence in any future
-        // "didn't buzz" report. WHOOP 4.0 ONLY: cmd 67 is allowlisted for 5/MG but its puffin readback
-        // semantics are unverified, and this lands unacknowledged in the arm burst (trivial airtime).
-        // Log-only: FrameRouter parses the cmd-67 COMMAND_RESPONSE defensively and NEVER gates behaviour
-        // on it (the 4.0 response layout is undocumented; unparseable replies log raw hex).
+        // "didn't buzz" report. The 5/MG branch above sends the rev-4 form `[0x04, id]`; this 4.0 branch
+        // sends `[0x01]`. Log-only: FrameRouter parses the cmd-67 COMMAND_RESPONSE defensively.
         send(.getAlarmTime, payload: [0x01])
     }
 
@@ -6395,9 +6399,13 @@ public final class BLEManager: NSObject, ObservableObject {
     }
 
     /// Request the currently-armed alarm time from the strap (response arrives on cmd-notify char).
-    /// Parsing the reply is optional/bonus — the raw bytes will appear in the BLE log.
+    /// Picks the rev-4 `[0x04, id]` form on 5/MG and the legacy `[0x01]` form on 4.0.
     func getStrapAlarm() {
-        send(.getAlarmTime, payload: [0x01])
+        if selectedModel.deviceFamily == .whoop5 {
+            send(.getAlarmTime, payload: AlarmPayload.getRev4())
+        } else {
+            send(.getAlarmTime, payload: [0x01])
+        }
         log("Alarm: requested current alarm time")
     }
 
@@ -8002,10 +8010,9 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.requestConnectSync() }
                 startBackfillTimer()            // re-offload the type-47 store every backfillIntervalSeconds
                 // #34: signal settled directly (skip the cmd-notify gate `maybeSignalConnectSettled()`
-                // uses) — armStrapAlarm's 5/MG branch never sends GET_ALARM_TIME (log-only readback is
-                // WHOOP4-only, and the 5/MG alarm itself stays behind Protocol probes), so there's
-                // no reply-channel race to wait out here; this just keeps the re-arm-on-bond signal firing
-                // for 5/MG the way it did before `connectSettled` replaced raw `bonded`.
+                // uses) so the re-arm-on-bond signal fires for 5/MG even if the reply channel takes longer
+                // to confirm; if an alarm readback is still owed when whoop5NotifyChars[0] becomes active,
+                // didUpdateNotificationStateFor requests GET_ALARM_TIME again.
                 if !connectSettledSignaled {
                     connectSettledSignaled = true
                     state.connectSettled &+= 1
@@ -8703,6 +8710,15 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
             if characteristic === cmdNotifyCharacteristic, characteristic.isNotifying {
                 cmdNotifyConfirmedActive = true
                 maybeSignalConnectSettled()
+            }
+            // On 5/MG, the first GET_ALARM_TIME answer after arming may have arrived before the
+            // reply channel finished subscribing; ask again once it is active if an answer is owed.
+            if characteristic.uuid == BLEManager.whoop5NotifyChars[0],
+               characteristic.isNotifying,
+               selectedModel.deviceFamily == .whoop5,
+               PuffinExperiment.isEnabled,
+               UserDefaults.standard.bool(forKey: FrameRouter.alarmReadbackOwedKey) {
+                getStrapAlarm()
             }
         }
     }
