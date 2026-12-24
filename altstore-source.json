@@ -18,7 +18,17 @@
       "tintColor": "44E2B0",
       "category": "healthcare-fitness",
       "screenshotURLs": [],
-      "versions": [],
+      "versions": [
+        {
+          "version": "13.1.2",
+          "buildVersion": "337",
+          "date": "2026-12-24",
+          "localizedDescription": "Pulsar 13.1.2. See the release notes for what changed.",
+          "downloadURL": "https://github.com/thanasud/pulsar/releases/download/v13.1.2/Pulsar-13.1.2.ipa",
+          "size": 66084208,
+          "minOSVersion": "26.0"
+        }
+      ],
       "appPermissions": {
         "entitlements": [
           "com.apple.developer.healthkit",
@@ -30,7 +40,14 @@
           "NSHealthShareUsageDescription": "Pulsar reads your own Apple Health data on-device to compute recovery, strain, and sleep. Nothing leaves your device.",
           "NSHealthUpdateUsageDescription": "Pulsar writes the metrics it computes from your strap back into Apple Health, on-device and only when you allow it."
         }
-      }
+      },
+      "version": "13.1.2",
+      "buildVersion": "337",
+      "versionDate": "2026-12-24",
+      "versionDescription": "Pulsar 13.1.2. See the release notes for what changed.",
+      "downloadURL": "https://github.com/thanasud/pulsar/releases/download/v13.1.2/Pulsar-13.1.2.ipa",
+      "size": 66084208,
+      "minOSVersion": "26.0"
     }
   ]
 }
