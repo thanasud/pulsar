@@ -336,11 +336,17 @@ extension AICoachEngine {
         var lines: [String] = []
 
         var body: [String] = []
-        for key in ["weight", "body_fat", "waist"] {
+        for key in ["weight", "body_fat", "waist", "lean_mass", "skeletal_muscle", "visceral_fat_level"] {
             if let reading = metrics.asOf(key, day: today) {
                 let age = reading.ageDays(on: today)
-                body.append("\(key) \(reading.value.formatted(.number.precision(.fractionLength(1))))"
-                            + " (\(reading.source), \(age)d ago)")
+                let formattedValue: String
+                if let def = MarkerCatalog.definition(for: key), MarkerCatalog.bodyScanKeys.contains(key) {
+                    let number = reading.value.formatted(.number.precision(.fractionLength(def.decimals)))
+                    formattedValue = def.canonicalUnit.isEmpty ? number : "\(number) \(def.canonicalUnit)"
+                } else {
+                    formattedValue = reading.value.formatted(.number.precision(.fractionLength(1)))
+                }
+                body.append("\(key) \(formattedValue) (\(reading.source), \(age)d ago)")
             }
         }
         lines.append(body.isEmpty

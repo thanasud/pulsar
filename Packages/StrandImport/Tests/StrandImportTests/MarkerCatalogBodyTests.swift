@@ -46,4 +46,26 @@ final class MarkerCatalogBodyTests: XCTestCase {
             XCTAssertNil(MarkerCatalog.definition(for: key)?.higherIsBetter, key)
         }
     }
+
+    func testBodyScanKeysAreBodyMeasurementsAndNotCircumferences() throws {
+        XCTAssertEqual(MarkerCatalog.bodyScanKeys.count, 19)
+        let circumferences = Set(MarkerCatalog.circumferenceKeys)
+        for key in MarkerCatalog.bodyScanKeys {
+            let definition = try XCTUnwrap(MarkerCatalog.definition(for: key),
+                                           "no definition for \(key)")
+            XCTAssertEqual(definition.category, .bodyMeasurement, key)
+            XCTAssertFalse(circumferences.contains(key), key)
+            XCTAssertNil(definition.referenceTextHint, key)
+            XCTAssertNil(definition.higherIsBetter, key)
+        }
+        XCTAssertEqual(MarkerCatalog.definition(for: "subcutaneous_fat_mass")?.displayName, "Subcutaneous fat mass")
+        XCTAssertEqual(MarkerCatalog.definition(for: "visceral_fat_mass")?.displayName, "Visceral fat mass")
+        XCTAssertEqual(MarkerCatalog.definition(for: "visceral_fat_area")?.canonicalUnit, "cm²")
+        XCTAssertEqual(MarkerCatalog.definition(for: "visceral_fat_area")?.decimals, 0)
+        XCTAssertEqual(MarkerCatalog.definition(for: "visceral_fat_level")?.canonicalUnit, "")
+        XCTAssertEqual(MarkerCatalog.definition(for: "visceral_fat_level")?.decimals, 0)
+        XCTAssertEqual(MarkerCatalog.definition(for: "body_water")?.canonicalUnit, "L")
+        XCTAssertEqual(MarkerCatalog.definition(for: "scan_bmr")?.canonicalUnit, "kcal")
+        XCTAssertEqual(MarkerCatalog.definition(for: "scan_bmr")?.decimals, 0)
+    }
 }

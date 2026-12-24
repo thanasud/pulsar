@@ -12,14 +12,16 @@ struct LabReportReviewView: View {
     let onSave: (Date, [LabReportTextCandidate]) async -> Void
 
     @State private var selectedIDs: Set<String>
-    @State private var reportDate = Date()
+    @State private var reportDate: Date
     @State private var saving = false
 
     init(candidates: [LabReportTextCandidate],
+         date: Date? = nil,
          onSave: @escaping (Date, [LabReportTextCandidate]) async -> Void) {
         self.candidates = candidates
         self.onSave = onSave
         _selectedIDs = State(initialValue: Set(candidates.map(\.id)))
+        _reportDate = State(initialValue: date ?? Date())
     }
 
     private var selected: [LabReportTextCandidate] {

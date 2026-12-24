@@ -55,8 +55,12 @@ struct LabBookView: View {
     @State private var reportImporting = false
     @State private var reportSummary: String?
     @State private var reportFailed = false
-    @State private var reportCandidates: [LabReportTextCandidate] = []
-    @State private var showingReportReview = false
+    private struct PendingReportReview: Identifiable {
+        let id = UUID()
+        let candidates: [LabReportTextCandidate]
+        let date: Date?
+    }
+    @State private var pendingReportReview: PendingReportReview?
 
     var body: some View {
         ScreenScaffold(
@@ -142,8 +146,8 @@ struct LabBookView: View {
                 reportFailed = true
             }
         }
-        .sheet(isPresented: $showingReportReview) {
-            LabReportReviewView(candidates: reportCandidates) { date, candidates in
+        .sheet(item: $pendingReportReview) { review in
+            LabReportReviewView(candidates: review.candidates, date: review.date) { date, candidates in
                 await saveReportCandidates(candidates, on: date)
             }
         }
@@ -451,22 +455,34 @@ struct LabBookView: View {
                     return
                     #endif
                 }
-                let result = LabReportTextImport.parse(text: text)
-                guard !result.textTooLarge else {
-                    reportSummary = String(localized: "The extracted text is too large to review locally.")
-                    reportFailed = true
-                    reportImporting = false
-                    return
+                if let scan = EvoltScanImport.parse(text: text) {
+                    let scanDate = Calendar.current.gregorianForDayKeys.date(
+                        from: DateComponents(
+                            year: scan.date.year,
+                            month: scan.date.month,
+                            day: scan.date.day,
+                            hour: 12
+                        )
+                    )
+                    pendingReportReview = PendingReportReview(candidates: scan.candidates, date: scanDate)
+                    reportSummary = String(localized: "Found \(scan.candidates.count) readings to review. Nothing has been saved yet.")
+                } else {
+                    let result = LabReportTextImport.parse(text: text)
+                    guard !result.textTooLarge else {
+                        reportSummary = String(localized: "The extracted text is too large to review locally.")
+                        reportFailed = true
+                        reportImporting = false
+                        return
+                    }
+                    guard !result.candidates.isEmpty else {
+                        reportSummary = String(localized: "No recognisable readings were found. You can add them manually instead.")
+                        reportFailed = true
+                        reportImporting = false
+                        return
+                    }
+                    pendingReportReview = PendingReportReview(candidates: result.candidates, date: nil)
+                    reportSummary = String(localized: "Found \(result.candidates.count) readings to review. Nothing has been saved yet.")
                 }
-                guard !result.candidates.isEmpty else {
-                    reportSummary = String(localized: "No recognisable readings were found. You can add them manually instead.")
-                    reportFailed = true
-                    reportImporting = false
-                    return
-                }
-                reportCandidates = result.candidates
-                showingReportReview = true
-                reportSummary = String(localized: "Found \(result.candidates.count) readings to review. Nothing has been saved yet.")
             } catch {
                 reportSummary = String(localized: "Couldn't read that PDF locally: \(error.localizedDescription)")
                 reportFailed = true
@@ -479,28 +495,24 @@ struct LabBookView: View {
     /// The review sheet is the only write boundary for a report. The report itself is not retained; only
     /// user-confirmed marker values enter the existing private Lab Book with generic provenance.
     private func saveReportCandidates(_ candidates: [LabReportTextCandidate], on date: Date) async {
-        guard !candidates.isEmpty, let store = await repo.storeHandle() else {
+        guard !candidates.isEmpty else {
             reportSummary = String(localized: "Couldn't open the local store.")
             reportFailed = true
             return
         }
         let day = LabBookFormat.dayKey(date)
-        let epoch = LabBookFormat.noonEpoch(day)
-        let rows = candidates.map { candidate in
-            LabMarkerRow(id: "\(candidate.markerKey)-\(epoch)-\(UUID().uuidString.prefix(8))",
-                         deviceId: repo.deviceId, markerKey: candidate.markerKey,
-                         category: candidate.category.rawValue, day: day, takenAt: epoch,
-                         value: candidate.value, valueText: nil, unit: candidate.unit,
-                         source: LabReportTextImport.sourceId, note: nil, referenceText: nil)
-        }
-        do {
-            try await store.upsertLabMarkers(rows)
-            await repo.refresh()
+        switch await repo.saveReportReadings(candidates, day: day) {
+        case .saved(let count):
             await load()
-            reportSummary = String(localized: "Saved \(rows.count) reviewed readings to your health records.")
+            reportSummary = String(localized: "Saved \(count) reviewed readings to your health records.")
             reportFailed = false
-            logImport("Lab Book PDF: \(rows.count) user-confirmed readings")
-        } catch {
+            logImport("Lab Book PDF: \(count) user-confirmed readings")
+        case .savedWithoutWeight:
+            await load()
+            reportSummary = String(localized: "Saved the readings, but not the weight. Add it on the weight page.")
+            reportFailed = true
+            logImport("Lab Book PDF: weight save failed")
+        case .failed:
             reportSummary = String(localized: "Couldn't save the reviewed readings locally.")
             reportFailed = true
             logImport("Lab Book PDF save failed")

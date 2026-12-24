@@ -82,6 +82,7 @@ public enum LabReportTextImport {
         }
 
         for definition in MarkerCatalog.builtIn {
+            guard !MarkerCatalog.bodyScanKeys.contains(definition.key) else { continue }
             guard let suffix = suffixAfterKnownLabel(in: line, labels: labels(for: definition)) else { continue }
             guard let match = firstValueAndUnit(in: suffix),
                   let value = LabMarkerCsvImport.parseValue(match.value) else { continue }
