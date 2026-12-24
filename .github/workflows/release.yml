@@ -88,7 +88,8 @@ jobs:
           if [[ -f Tools/pulsar_rename.py ]]; then
             python3 Tools/pulsar_rename.py .
           fi
-          # After the rename: it reads the entries, this drops every language but English and Thai.
+          # Our own short English and Thai, then drop every language but English and Thai.
+          python3 Tools/pulsar_texts.py .
           python3 Tools/pulsar_languages.py .
 
       - name: Install XcodeGen and generate project

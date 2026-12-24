@@ -150,5 +150,8 @@ jobs:
       - name: Test pulsar_languages
         run: python3 Tools/test_pulsar_languages.py
 
+      - name: Test pulsar_texts
+        run: python3 Tools/test_pulsar_texts.py
+
       - name: Test coach reply language handover
         run: python3 Tools/test_coach_reply_language_handover.py
