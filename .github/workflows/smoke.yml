@@ -63,7 +63,16 @@ jobs:
           xcrun strip "$APP/Pulsar"
           xcrun strip -x -T "$APP/PlugIns/NOOPWidgets.appex/NOOPWidgets"
           Tools/anonymize-ios-app.sh "$APP"
-          Tools/prepare-ios-sideload-app.sh "$APP"
+          # Signed again with the App Group only: a simulator refuses to open an app that claims Apple Health
+          # without a profile ("denied by service delegate"). On a phone SideStore signs with a real one.
+          GROUP=$(/usr/libexec/PlistBuddy -c 'Print :AppGroupIdentifier' "$APP/Info.plist")
+          RIGHTS="$RUNNER_TEMP/rights.plist"
+          plutil -create xml1 "$RIGHTS"
+          plutil -insert 'com\.apple\.security\.application-groups' -array "$RIGHTS"
+          plutil -insert 'com\.apple\.security\.application-groups.0' -string "$GROUP" "$RIGHTS"
+          codesign --force --deep --sign - "$APP"
+          codesign --force --sign - --entitlements "$RIGHTS" "$APP/PlugIns/NOOPWidgets.appex"
+          codesign --force --sign - --entitlements "$RIGHTS" "$APP"
 
       - name: Open it
         run: |
