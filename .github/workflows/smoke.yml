@@ -1,0 +1,95 @@
+name: Smoke
+
+# Opens the app on a simulated iPhone 16 Pro set to Thailand and keeps a picture. Release is packed the way
+# release.yml packs it (renamed, thinned, stripped, signed again); Debug shows the demo data.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  launch:
+    name: Open the ${{ matrix.config }} app
+    runs-on: macos-26
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Release, Debug]
+    env:
+      CONFIG: ${{ matrix.config }}
+      APP_ID: com.thanasud.noopai
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Select Xcode
+        run: |
+          for v in 26.5 26.4.1 26.4; do
+            p="/Applications/Xcode_$v.app/Contents/Developer"
+            if [[ -d "$p" ]]; then sudo xcode-select -s "$p"; break; fi
+          done
+          xcodebuild -version
+
+      - name: Cache Nomic build inputs
+        uses: actions/cache@v4
+        with:
+          path: Vendor/Nomic
+          key: nomic-${{ hashFiles('Tools/bootstrap-nomic.sh') }}
+
+      - run: Tools/bootstrap-nomic.sh
+
+      - name: Rename and generate the project
+        run: |
+          python3 Tools/pulsar_rename.py .
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate
+
+      - name: Build for the simulator
+        run: >-
+          xcodebuild -project Strand.xcodeproj -scheme NOOPiOS -configuration "$CONFIG"
+          -destination 'generic/platform=iOS Simulator' ARCHS=arm64 -derivedDataPath "$RUNNER_TEMP/dd"
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SWIFT_COMPILATION_MODE=wholemodule
+          BUILD_ACTIVE_RESOURCES_ONLY=YES
+          ASSETCATALOG_FILTER_FOR_THINNING_DEVICE_CONFIGURATION=iPhone17,1
+          ASSETCATALOG_FILTER_FOR_DEVICE_OS_VERSION=26.0
+          build
+
+      - name: Pack like a release
+        if: matrix.config == 'Release'
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/Pulsar.app"
+          xcrun strip "$APP/Pulsar"
+          xcrun strip -x -T "$APP/PlugIns/NOOPWidgets.appex/NOOPWidgets"
+          Tools/anonymize-ios-app.sh "$APP"
+          Tools/prepare-ios-sideload-app.sh "$APP"
+
+      - name: Open it
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/smoke"; mkdir -p "$OUT"
+          APP="$RUNNER_TEMP/dd/Build/Products/$CONFIG-iphonesimulator/Pulsar.app"
+          SIM=$(xcrun simctl create pulsar "iPhone 16 Pro")
+          xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" -b >/dev/null
+          xcrun simctl install "$SIM" "$APP"
+          ARGS=(-AppleLocale "th_TH@calendar=buddhist")
+          if [[ "$CONFIG" == Debug ]]; then ARGS+=(--demo-seed --new-design); fi
+          PID=$(xcrun simctl launch "$SIM" "$APP_ID" "${ARGS[@]}" | awk '{print $NF}')
+          for t in 20 60; do
+            sleep "$t"; xcrun simctl io "$SIM" screenshot "$OUT/$CONFIG-$t.png"
+          done
+          xcrun simctl spawn "$SIM" log show --last 5m --style compact \
+            --predicate 'process == "NOOPWidgets" OR (process == "chronod" AND eventMessage CONTAINS "com.thanasud")' \
+            > "$OUT/$CONFIG-widgets.log" 2>&1 || true
+          cp ~/Library/Logs/DiagnosticReports/{Pulsar,NOOPWidgets}*.ips "$OUT/" 2>/dev/null || true
+          ls -la "$OUT"
+          kill -0 "$PID" || { echo "::error::Pulsar is no longer running"; exit 1; }
+          ! ls "$OUT"/*.ips >/dev/null 2>&1 || { echo "::error::a crash report was written"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-${{ matrix.config }}
+          path: ${{ runner.temp }}/smoke
+          retention-days: 14
