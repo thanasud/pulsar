@@ -59,4 +59,196 @@ final class NutritionLabelParserTests: XCTestCase {
         XCTAssertEqual(reading.per100["protein_g"], 12)
         XCTAssertFalse(reading.isComplete)
     }
+
+    func testThaiLabelPerServingScaledTo100g() {
+        let reading = NutritionLabelParser.parse(lines: [
+            "ข้อมูลโภชนาการ",
+            "หนึ่งหน่วยบริโภค : 1 ซอง (30 กรัม)",
+            "จำนวนหน่วยบริโภคต่อซอง : 1",
+            "คุณค่าทางโภชนาการต่อหนึ่งหน่วยบริโภค",
+            "พลังงานทั้งหมด 150 กิโลแคลอรี (พลังงานจากไขมัน 70 กิโลแคลอรี)",
+            "ร้อยละของปริมาณที่แนะนำต่อวัน *",
+            "ไขมันทั้งหมด 8 ก. 12%",
+            "ไขมันอิ่มตัว 3.5 ก. 18%",
+            "ไขมันทรานส์ 0 ก.",
+            "โคเลสเตอรอล 0 มก. 0%",
+            "โปรตีน 2 ก.",
+            "คาร์โบไฮเดรตทั้งหมด 18 ก. 6%",
+            "ใยอาหาร 1 ก. 4%",
+            "น้ำตาล 5 ก.",
+            "โซเดียม 210 มก. 11%",
+        ])
+        XCTAssertEqual(reading.basis, .per100g)
+        XCTAssertEqual(reading.servingAmount, 30)
+        XCTAssertEqual(reading.per100["energy_kcal"], 500)
+        XCTAssertEqual(reading.per100["fat_g"], 26.7)
+        XCTAssertEqual(reading.per100["sat_fat_g"], 11.7)
+        XCTAssertEqual(reading.per100["protein_g"], 6.7)
+        XCTAssertEqual(reading.per100["carbs_g"], 60)
+        XCTAssertEqual(reading.per100["fiber_g"], 3.3)
+        XCTAssertEqual(reading.per100["sugar_g"], 16.7)
+        XCTAssertEqual(reading.per100["sodium_mg"], 700)
+        XCTAssertEqual(reading.per100["salt_g"], 1.75)
+        XCTAssertTrue(reading.isComplete)
+    }
+
+    func testThaiDrinkServingInMillilitres() {
+        let reading = NutritionLabelParser.parse(lines: [
+            "หนึ่งหน่วยบริโภค : 1 กล่อง (200 มล.)",
+            "พลังงานทั้งหมด 120 กิโลแคลอรี",
+            "ไขมันทั้งหมด 2 ก.",
+            "โปรตีน 4 ก.",
+            "คาร์โบไฮเดรตทั้งหมด 22 ก.",
+        ])
+        XCTAssertEqual(reading.basis, .per100ml)
+        XCTAssertEqual(reading.servingAmount, 200)
+        XCTAssertEqual(reading.per100["energy_kcal"], 60)
+        XCTAssertEqual(reading.per100["fat_g"], 1)
+        XCTAssertEqual(reading.per100["protein_g"], 2)
+        XCTAssertEqual(reading.per100["carbs_g"], 11)
+    }
+
+    func testThaiLabelWithoutGramsStaysUnscaled() {
+        let reading = NutritionLabelParser.parse(lines: [
+            "หนึ่งหน่วยบริโภค : 1 ชิ้น",
+            "พลังงานทั้งหมด 150 กิโลแคลอรี",
+            "ไขมันทั้งหมด 8 ก.",
+            "โปรตีน 2 ก.",
+            "คาร์โบไฮเดรตทั้งหมด 18 ก.",
+        ])
+        XCTAssertEqual(reading.basis, .per100g)
+        XCTAssertNil(reading.servingAmount)
+        XCTAssertEqual(reading.per100["energy_kcal"], 150)
+        XCTAssertEqual(reading.per100["fat_g"], 8)
+        XCTAssertEqual(reading.per100["protein_g"], 2)
+        XCTAssertEqual(reading.per100["carbs_g"], 18)
+    }
+
+    func testThaiLabelWith100gColumnIsNotScaled() {
+        let reading = NutritionLabelParser.parse(lines: [
+            "คุณค่าทางโภชนาการต่อ 100 กรัม",
+            "หนึ่งหน่วยบริโภค : 1 ซอง (30 กรัม)",
+            "พลังงาน 150 กิโลแคลอรี",
+            "ไขมันทั้งหมด 8 ก.",
+            "โปรตีน 2 ก.",
+            "คาร์โบไฮเดรตทั้งหมด 18 ก.",
+            "โซเดียม 210 มก.",
+        ])
+        XCTAssertEqual(reading.basis, .per100g)
+        XCTAssertEqual(reading.servingAmount, 30)
+        XCTAssertEqual(reading.per100["energy_kcal"], 150)
+        XCTAssertEqual(reading.per100["fat_g"], 8)
+        XCTAssertEqual(reading.per100["protein_g"], 2)
+        XCTAssertEqual(reading.per100["carbs_g"], 18)
+        XCTAssertEqual(reading.per100["sodium_mg"], 210)
+    }
+
+    func testUSLabelPerServingIgnoresCaloriesFromFatAndTransFat() {
+        let reading = NutritionLabelParser.parse(lines: [
+            "Serving size 1 bar (40g)",
+            "Amount per serving",
+            "Calories 150",
+            "Calories from Fat 70",
+            "Total Fat 8g",
+            "Saturated Fat 3g",
+            "Trans Fat 0g",
+            "Cholesterol 10mg",
+            "Sodium 120mg",
+            "Total Carbohydrate 20g",
+            "Dietary Fiber 2g",
+            "Total Sugars 8g",
+            "Added Sugars 5g",
+            "Protein 5g",
+            "Based on a 2,000 calories a day diet",
+        ])
+        XCTAssertEqual(reading.basis, .per100g)
+        XCTAssertEqual(reading.servingAmount, 40)
+        XCTAssertEqual(reading.per100["energy_kcal"], 375)
+        XCTAssertEqual(reading.per100["fat_g"], 20)
+        XCTAssertEqual(reading.per100["sat_fat_g"], 7.5)
+        XCTAssertEqual(reading.per100["sodium_mg"], 300)
+        XCTAssertEqual(reading.per100["salt_g"], 0.75)
+        XCTAssertEqual(reading.per100["carbs_g"], 50)
+        XCTAssertEqual(reading.per100["fiber_g"], 5)
+        XCTAssertEqual(reading.per100["sugar_g"], 20)
+        XCTAssertEqual(reading.per100["protein_g"], 12.5)
+    }
+
+    func testSodiumRoundingAndDerivedSalt() {
+        let reading = NutritionLabelParser.parse(lines: [
+            "หนึ่งหน่วยบริโภค : 1 ซอง (30 กรัม)",
+            "โซเดียม 100 มก.",
+        ])
+        XCTAssertEqual(reading.per100["sodium_mg"], 333)
+        XCTAssertEqual(reading.per100["salt_g"], 0.83)
+    }
+
+    func testDecomposedThaiSugarBothForms() {
+        let nikhahitFirst = NutritionLabelParser.parse(lines: ["น\u{0E4D}\u{0E49}\u{0E32}ตาล 5 ก."])
+        let toneAfterSaraAm = NutritionLabelParser.parse(lines: ["น\u{0E33}\u{0E49}ตาล 5 ก."])
+        XCTAssertEqual(nikhahitFirst.per100["sugar_g"], 5)
+        XCTAssertEqual(toneAfterSaraAm.per100["sugar_g"], 5)
+    }
+
+    func testThaiDigitsAreNormalised() {
+        let reading = NutritionLabelParser.parse(lines: [
+            "หนึ่งหน่วยบริโภค : ๑ ซอง (๓๐ กรัม)",
+            "พลังงานทั้งหมด ๑๕๐ กิโลแคลอรี",
+            "โปรตีน ๒ ก.",
+            "โซเดียม ๒๑๐ มก.",
+        ])
+        XCTAssertEqual(reading.servingAmount, 30)
+        XCTAssertEqual(reading.per100["energy_kcal"], 500)
+        XCTAssertEqual(reading.per100["protein_g"], 6.7)
+        XCTAssertEqual(reading.per100["sodium_mg"], 700)
+    }
+
+    func testPlausibilityFilterRunsAfterScaling() {
+        let tooHigh = NutritionLabelParser.parse(lines: [
+            "หนึ่งหน่วยบริโภค : 1 ซอง (30 กรัม)",
+            "ไขมันทั้งหมด 35 ก.",
+        ])
+        XCTAssertNil(tooHigh.per100["fat_g"])
+
+        let validLargeServing = NutritionLabelParser.parse(lines: [
+            "หนึ่งหน่วยบริโภค : 1 กล่อง (400 กรัม)",
+            "คาร์โบไฮเดรตทั้งหมด 120 ก.",
+        ])
+        XCTAssertEqual(validLargeServing.per100["carbs_g"], 30)
+    }
+
+    func testStandaloneEnergyFromFatLineIsIgnored() {
+        let reading = NutritionLabelParser.parse(lines: [
+            "พลังงานจากไขมัน 70 กิโลแคลอรี",
+            "โปรตีน 5 ก.",
+        ])
+        XCTAssertNil(reading.per100["energy_kcal"])
+        XCTAssertNil(reading.per100["fat_g"])
+        XCTAssertEqual(reading.per100["protein_g"], 5)
+    }
+
+    func testTwoColumnThaiLabelWithIgnoredRows() {
+        let reading = NutritionLabelParser.parse(lines: [
+            "ไขมันทั้งหมด", "ไขมันทรานส์", "โคเลสเตอรอล", "โปรตีน",
+            "8 ก.", "0 ก.", "15 มก.", "6 ก.",
+        ])
+        XCTAssertEqual(reading.per100["fat_g"], 8)
+        XCTAssertEqual(reading.per100["protein_g"], 6)
+        XCTAssertNil(reading.per100["sat_fat_g"])
+    }
+
+    func testThaiThousandsSeparatorInSodium() {
+        let reading = NutritionLabelParser.parse(lines: ["โซเดียม 1,240 มก."])
+        XCTAssertEqual(reading.per100["sodium_mg"], 1240)
+    }
+
+    func testNutrientLineDoesNotSupplyServingSize() {
+        let reading = NutritionLabelParser.parse(lines: [
+            "Serving size 1 bar",
+            "Amount per serving",
+            "Total Fat 8g",
+        ])
+        XCTAssertNil(reading.servingAmount)
+        XCTAssertEqual(reading.per100["fat_g"], 8)
+    }
 }
