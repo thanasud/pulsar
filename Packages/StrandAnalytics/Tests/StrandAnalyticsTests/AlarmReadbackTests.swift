@@ -161,4 +161,119 @@ final class AlarmReadbackTests: XCTestCase {
         XCTAssertEqual(AlarmReadback.verdict(sentEpoch: sent, reportedEpoch: 0,
                                              sentDeviceId: "whoop-a", reportedDeviceId: "whoop-a"), .mismatch)
     }
+
+    // MARK: - Stored status (WHOOP 5/MG Alarms screen)
+
+    func testStored_missingOrNonPositiveSentEpoch_isNotSent() {
+        for bad in [nil, 0, -10] {
+            XCTAssertEqual(
+                AlarmReadback.stored(expectedEpoch: sent, sentEpoch: bad, sentAt: armedAt,
+                                     sentDeviceId: "w5", reportedEpoch: sent, reportedAt: armedAt + 5,
+                                     noneAt: nil, reportedDeviceId: "w5"),
+                .notSent)
+        }
+    }
+
+    func testStored_missingOrMismatchedExpectedEpoch() {
+        XCTAssertEqual(
+            AlarmReadback.stored(expectedEpoch: nil, sentEpoch: nil, sentAt: nil,
+                                 sentDeviceId: "w5", reportedEpoch: nil, reportedAt: nil,
+                                 noneAt: nil, reportedDeviceId: "w5"),
+            .notSent)
+        XCTAssertEqual(
+            AlarmReadback.stored(expectedEpoch: nil, sentEpoch: sent, sentAt: armedAt,
+                                 sentDeviceId: "w5", reportedEpoch: sent, reportedAt: armedAt + 5,
+                                 noneAt: nil, reportedDeviceId: "w5"),
+            .noAnswer)
+        XCTAssertEqual(
+            AlarmReadback.stored(expectedEpoch: 0, sentEpoch: sent, sentAt: armedAt,
+                                 sentDeviceId: "w5", reportedEpoch: sent, reportedAt: armedAt + 5,
+                                 noneAt: nil, reportedDeviceId: "w5"),
+            .noAnswer)
+        XCTAssertEqual(
+            AlarmReadback.stored(expectedEpoch: sent + 121, sentEpoch: sent, sentAt: armedAt,
+                                 sentDeviceId: "w5", reportedEpoch: sent, reportedAt: armedAt + 5,
+                                 noneAt: nil, reportedDeviceId: "w5"),
+            .noAnswer)
+    }
+
+    func testStored_missingOrDifferentDeviceIds_isNoAnswer() {
+        let pairs: [(String?, String?)] = [(nil, "w5"), ("w5", nil), ("", "w5"), ("w5", ""), ("w5", "w4")]
+        for (a, b) in pairs {
+            XCTAssertEqual(
+                AlarmReadback.stored(expectedEpoch: sent, sentEpoch: sent, sentAt: armedAt,
+                                     sentDeviceId: a, reportedEpoch: sent, reportedAt: armedAt + 5,
+                                     noneAt: nil, reportedDeviceId: b),
+                .noAnswer)
+        }
+    }
+
+    func testStored_missingOrStaleTimestamps_isNoAnswer() {
+        for badSentAt in [nil, 0.0, -1.0] {
+            XCTAssertEqual(
+                AlarmReadback.stored(expectedEpoch: sent, sentEpoch: sent, sentAt: badSentAt,
+                                     sentDeviceId: "w5", reportedEpoch: sent, reportedAt: armedAt + 5,
+                                     noneAt: nil, reportedDeviceId: "w5"),
+                .noAnswer)
+        }
+        XCTAssertEqual(
+            AlarmReadback.stored(expectedEpoch: sent, sentEpoch: sent, sentAt: armedAt,
+                                 sentDeviceId: "w5", reportedEpoch: sent, reportedAt: armedAt - 1,
+                                 noneAt: armedAt - 2, reportedDeviceId: "w5"),
+            .noAnswer)
+        XCTAssertEqual(
+            AlarmReadback.stored(expectedEpoch: sent, sentEpoch: sent, sentAt: armedAt,
+                                 sentDeviceId: "w5", reportedEpoch: sent, reportedAt: nil,
+                                 noneAt: nil, reportedDeviceId: "w5"),
+            .noAnswer)
+    }
+
+    func testStored_answerAtSameTimeAsSent_isValid() {
+        XCTAssertEqual(
+            AlarmReadback.stored(expectedEpoch: sent, sentEpoch: sent, sentAt: armedAt,
+                                 sentDeviceId: "w5", reportedEpoch: sent + 10, reportedAt: armedAt,
+                                 noneAt: nil, reportedDeviceId: "w5"),
+            .kept(epoch: sent + 10))
+        XCTAssertEqual(
+            AlarmReadback.stored(expectedEpoch: sent, sentEpoch: sent, sentAt: armedAt,
+                                 sentDeviceId: "w5", reportedEpoch: nil, reportedAt: nil,
+                                 noneAt: armedAt, reportedDeviceId: "w5"),
+            .nothing)
+    }
+
+    func testStored_noneAtNewerOrEqual_isNothing() {
+        XCTAssertEqual(
+            AlarmReadback.stored(expectedEpoch: sent, sentEpoch: sent, sentAt: armedAt,
+                                 sentDeviceId: "w5", reportedEpoch: sent, reportedAt: armedAt + 5,
+                                 noneAt: armedAt + 5, reportedDeviceId: "w5"),
+            .nothing)
+        XCTAssertEqual(
+            AlarmReadback.stored(expectedEpoch: sent, sentEpoch: sent, sentAt: armedAt,
+                                 sentDeviceId: "w5", reportedEpoch: sent, reportedAt: armedAt + 5,
+                                 noneAt: armedAt + 10, reportedDeviceId: "w5"),
+            .nothing)
+    }
+
+    func testStored_reportedTimeWinsWithoutValidEpoch_isNoAnswer() {
+        for badReported in [nil, 0, -5] {
+            XCTAssertEqual(
+                AlarmReadback.stored(expectedEpoch: sent, sentEpoch: sent, sentAt: armedAt,
+                                     sentDeviceId: "w5", reportedEpoch: badReported, reportedAt: armedAt + 10,
+                                     noneAt: armedAt + 5, reportedDeviceId: "w5"),
+                .noAnswer)
+        }
+    }
+
+    func testStored_keptCarriesReportedEpoch_andOtherReportsMismatch() {
+        XCTAssertEqual(
+            AlarmReadback.stored(expectedEpoch: sent, sentEpoch: sent, sentAt: armedAt,
+                                 sentDeviceId: "w5", reportedEpoch: sent + 30, reportedAt: armedAt + 5,
+                                 noneAt: armedAt + 2, reportedDeviceId: "w5"),
+            .kept(epoch: sent + 30))
+        XCTAssertEqual(
+            AlarmReadback.stored(expectedEpoch: sent, sentEpoch: sent, sentAt: armedAt,
+                                 sentDeviceId: "w5", reportedEpoch: sent + 121, reportedAt: armedAt + 5,
+                                 noneAt: nil, reportedDeviceId: "w5"),
+            .other(epoch: sent + 121))
+    }
 }

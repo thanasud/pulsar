@@ -77,4 +77,22 @@ final class HapticClockTests: XCTestCase {
             HapticClock.pulses(hour: -5, minute: -5, is24h: true),
             HapticClock.pulses(hour: 0, minute: 0, is24h: true))
     }
+
+    func testPulseSpacingByFamily() {
+        let short = P(durationMs: 200, gapMs: 450)
+        XCTAssertEqual(short.spacingMs(on: .whoop4), 650)
+        XCTAssertEqual(short.spacingMs(on: .whoop5), 1000)
+
+        let long = P(durationMs: 550, gapMs: 450)
+        XCTAssertEqual(long.spacingMs(on: .whoop4), 1000)
+        XCTAssertEqual(long.spacingMs(on: .whoop5), 1350)
+
+        let shortEnd = P(durationMs: 200, gapMs: 0)
+        XCTAssertEqual(shortEnd.spacingMs(on: .whoop4), 200)
+        XCTAssertEqual(shortEnd.spacingMs(on: .whoop5), 200)
+
+        let longEnd = P(durationMs: 550, gapMs: 0)
+        XCTAssertEqual(longEnd.spacingMs(on: .whoop4), 550)
+        XCTAssertEqual(longEnd.spacingMs(on: .whoop5), 550)
+    }
 }

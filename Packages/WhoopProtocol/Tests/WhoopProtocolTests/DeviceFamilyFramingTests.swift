@@ -367,4 +367,11 @@ final class DeviceFamilyFramingTests: XCTestCase {
         XCTAssertEqual(buzz, Self.hex("aa0114000001e1e1230113012f980000000000000000000098cb83a5"))
         XCTAssertTrue(verifyFrame(buzz, family: .whoop5).ok)
     }
+
+    func testAlarmGetRev4Payload() {
+        XCTAssertEqual(AlarmPayload.getRev4(), [0x04, 0x01])
+        XCTAssertEqual(AlarmPayload.getRev4(alarmId: 3), [0x04, 0x03])
+        let frame = puffinCommandFrame(cmd: 67, seq: 1, payload: AlarmPayload.getRev4())
+        XCTAssertTrue(verifyFrame(frame, family: .whoop5).ok)
+    }
 }
