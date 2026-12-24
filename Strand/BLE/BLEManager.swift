@@ -6470,6 +6470,7 @@ public final class BLEManager: NSObject, ObservableObject {
         log("Haptic Clock: buzzing \(pulses.count) pulses for the current time (\(is24h ? "24h" : "12h")).")
         // Walk the encoder's pulse list, converting each (durationMs,gapMs) into a scheduled buzz.
         // A long pulse is felt as a heavier buzz (2 stacked loops); a short pulse as a light one (1).
+        let family = deviceFamily
         var offsetMs = 0
         for pulse in pulses {
             let loops = pulse.isLong ? 2 : 1
@@ -6478,7 +6479,7 @@ public final class BLEManager: NSObject, ObservableObject {
                 // WHOOP 4.0 it's the native runHapticsPattern. Same call the inactivity nudge uses.
                 self?.send(.runHapticsPattern, payload: [2, UInt8(clamping: loops), 0, 0, 0])
             }
-            offsetMs += pulse.durationMs + pulse.gapMs
+            offsetMs += pulse.spacingMs(on: family)
         }
     }
 

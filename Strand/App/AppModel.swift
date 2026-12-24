@@ -3195,6 +3195,7 @@ final class AppModel: ObservableObject {
         cancelZoneTrainingHaptics(stopCurrent: true)
         zoneHapticGeneration += 1
         let generation = zoneHapticGeneration
+        let family = ble.deviceFamily
         var offsetMs = 0
         for pulse in pulses {
             let loops = pulse.isLong ? 2 : 1
@@ -3205,7 +3206,7 @@ final class AppModel: ObservableObject {
                       !self.hrCeilingEngine.episodeActive else { return }
                 self.buzz(loops: UInt8(clamping: loops))
             }
-            offsetMs += pulse.durationMs + pulse.gapMs
+            offsetMs += pulse.spacingMs(on: family)
         }
         zoneHapticActiveUntil = Date().addingTimeInterval(Double(offsetMs) / 1000)
     }

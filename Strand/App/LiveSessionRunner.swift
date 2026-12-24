@@ -236,6 +236,7 @@ final class LiveSessionRunner: ObservableObject {
         // and saved row (below), so turning the buzzes off doesn't erase the coaching record. Matches
         // Android, where the gate lives in the buzz closure, downstream of the count.
         if HapticPrefs.enabled(HapticPrefs.liveSession) {
+            let family = ble.deviceFamily
             hapticTask?.cancel()
             hapticTask = Task { @MainActor [weak ble] in
                 var delayMs = 0
@@ -250,10 +251,10 @@ final class LiveSessionRunner: ObservableObject {
                     guard !Task.isCancelled else { return }
                     let loops = pulse.isLong ? 2 : 1
                     ble?.send(.runHapticsPattern, payload: [2, UInt8(clamping: loops), 0, 0, 0])
-                    delayMs = pulse.durationMs + pulse.gapMs
+                    delayMs = pulse.spacingMs(on: family)
                 }
             }
-            offsetMs = pulses.reduce(0) { $0 + $1.durationMs + $1.gapMs }
+            offsetMs = pulses.reduce(0) { $0 + $1.spacingMs(on: family) }
         }
         hapticWalkUntil = nowDate.addingTimeInterval(Double(offsetMs) / 1000)
 
