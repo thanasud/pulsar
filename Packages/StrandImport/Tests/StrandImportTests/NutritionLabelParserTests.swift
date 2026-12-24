@@ -251,4 +251,32 @@ final class NutritionLabelParserTests: XCTestCase {
         XCTAssertNil(reading.servingAmount)
         XCTAssertEqual(reading.per100["fat_g"], 8)
     }
+
+    func testNetWeightOf100GramsIsNoColumn() {
+        for pack in ["น้ำหนักสุทธิ 100 กรัม", "Net weight 100 g", "Net wt. 100g"] {
+            let reading = NutritionLabelParser.parse(lines: [pack, "หนึ่งหน่วยบริโภค : 1 ซอง (30 กรัม)", "โปรตีน 3 ก."])
+            XCTAssertEqual(reading.per100["protein_g"], 10, pack)
+        }
+    }
+
+    func testServingWrittenOtherWays() {
+        for (line, grams) in [("หนึ่งหน่วยบริโภค : 1 ซอง (ประมาณ 30 กรัม)", 30.0), ("หนึ่งหน่วยบริโภค 1 ซอง 25 กรัม", 25),
+                              ("ขนาดหนึ่งหน่วยบริโภค 1/2 ถ้วย (55 ก.)", 55), ("Serving size 2/3 cup (55 g)", 55),
+                              ("Serving size: 12.5 g", 12.5)] {
+            XCTAssertEqual(NutritionLabelParser.parse(lines: [line]).servingAmount, grams, line)
+        }
+    }
+
+    func testFootnotesGiveNoValues() {
+        let reading = NutritionLabelParser.parse(lines: [
+            "หนึ่งหน่วยบริโภค : 1 ซอง (30 กรัม)", "โปรตีน 3 ก.",
+            "ผู้ที่ต้องการ พลังงานวันละ 2,000 กิโลแคลอรี ควรได้รับสารอาหารต่าง ๆ ดังนี้",
+            "พลังงาน (กิโลแคลอรี) ต่อกรัม : ไขมัน = 9 ; โปรตีน = 4 ; คาร์โบไฮเดรต = 4",
+        ])
+        XCTAssertEqual(reading.per100, ["protein_g": 10])
+    }
+
+    func testAnAmountWithAnotherUnitIsNoEnergy() {
+        XCTAssertNil(NutritionLabelParser.parse(lines: ["Calories 150g"]).per100["energy_kcal"])
+    }
 }
