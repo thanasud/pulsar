@@ -7,7 +7,7 @@ enum AppChangelog {
 
     /// Bump this when you add a release below. The "What's New" sheet shows automatically when the
     /// stored last-seen version is behind this. (Decoupled from the bundle version on purpose.)
-    static let currentVersion = "13.1.2"
+    static let currentVersion = "13.1.3"
 
     struct Release: Identifiable {
         let version: String
@@ -28,6 +28,18 @@ enum AppChangelog {
 
     /// Newest first.
     static let releases: [Release] = [
+        Release(
+            version: "13.1.3",
+            title: "Your day, your alarm, your food",
+            date: "December 2026",
+            items: [
+                "**Right on a Thai iPhone.** Food, energy, weight goals, workout reminders and widgets now read the right day when the phone counts years in the Buddhist calendar.",
+                "**An alarm you can check.** The strap alarm for WHOOP 5.0 has its own switch on the alarm page, and the page shows the time the strap says it stored.",
+                "**Clearer vibrations.** Buzzes that follow each other are spaced so a 5.0 keeps them apart, and Calm me buzzes on every second beat.",
+                "**Your body scan, read for you.** An Evolt 360 PDF fills in lean mass, muscle, body fat, visceral fat and more, and its weight counts on the weight page.",
+                "**Thai food.** Nutrition labels in Thai can be scanned, and Describe a meal splits Thai dishes into their ingredients.",
+            ]
+        ),
         Release(
             version: "13.1.2",
             title: "Pulsar, with a sharper Coach and a lighter download",
