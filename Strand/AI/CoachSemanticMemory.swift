@@ -1448,7 +1448,7 @@ final class CoachSemanticMemory: ObservableObject, SemanticMemoryCoordinator {
     /// folded per question and month.
     nonisolated static func groupingCutoffMonth(now: Date, calendar: Calendar = .current) -> String {
         let previous = calendar.date(byAdding: .month, value: -1, to: now) ?? now
-        let parts = calendar.dateComponents([.year, .month], from: previous)
+        let parts = calendar.gregorianForDayKeys.dateComponents([.year, .month], from: previous)
         return String(format: "%04d-%02d", parts.year ?? 1970, parts.month ?? 1)
     }
 

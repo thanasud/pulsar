@@ -43,7 +43,7 @@ public enum StrapStepExport {
             try Task.checkCancellation()
             guard let next = calendar.date(byAdding: .day, value: 1, to: start) else { break }
             let lo = Int(start.timeIntervalSince1970), hi = Int(next.timeIntervalSince1970)
-            let parts = calendar.dateComponents([.year, .month, .day], from: start)
+            let parts = calendar.gregorianForDayKeys.dateComponents([.year, .month, .day], from: start)
             let day = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
             start = next
             let owner = await DailyAnalysis.resolveDayOwner(

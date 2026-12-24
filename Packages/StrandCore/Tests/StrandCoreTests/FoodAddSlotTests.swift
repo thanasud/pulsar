@@ -4,7 +4,7 @@ import WhoopStore
 
 /// Adding from a meal's own plus joins that meal, whatever the clock says.
 final class FoodAddSlotTests: XCTestCase {
-    private let calendar = Calendar.current
+    private let calendar = Calendar.current.gregorianForDayKeys
 
     private func time(_ hour: Int, _ minute: Int = 0) -> Date {
         calendar.date(from: DateComponents(year: 2026, month: 12, day: 3, hour: hour, minute: minute))!

@@ -159,7 +159,7 @@ public enum SiblingStoreAdoption {
         guard parts.count == 3 else { return nil }
         var components = DateComponents()
         components.year = parts[0]; components.month = parts[1]; components.day = parts[2]; components.hour = 12
-        return Calendar.current.date(from: components).map { Int($0.timeIntervalSince1970) }
+        return Calendar.current.gregorianForDayKeys.date(from: components).map { Int($0.timeIntervalSince1970) }
     }
 
     /// The local day of an epoch second, as the fork keys weigh-ins and food entries.

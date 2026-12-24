@@ -197,7 +197,7 @@ public enum JournalDemoSeed {
     static func dayDate(_ day: String, calendar: Calendar) -> Date? {
         let parts = day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
-        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+        return calendar.gregorianForDayKeys.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 
     /// One generator per entry and day, seeded from the day and the entry's id (FNV-1a over UTF-8), so a day's

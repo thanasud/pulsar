@@ -84,7 +84,7 @@ public enum WeightSeries {
     public static func date(forDay day: String) -> Date? {
         let parts = day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
-        return Calendar.autoupdatingCurrent.date(
+        return Calendar.autoupdatingCurrent.gregorianForDayKeys.date(
             from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
     }
 

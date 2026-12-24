@@ -8,7 +8,7 @@ final class CoreTrainingReportsTests: XCTestCase {
     func testCardioKeepsMeasuredPaceSeparateFromUnmeasuredHeartRateLoad() async throws {
         let store = try await WhoopStore.inMemory()
         let reader = StoreReader(store: store, activeDeviceId: "strap-a", registeredWhoopIds: [])
-        let now = Int(try XCTUnwrap(Calendar.current.date(from:
+        let now = Int(try XCTUnwrap(Calendar.current.gregorianForDayKeys.date(from:
             DateComponents(year: 2026, month: 10, day: 26, hour: 12))).timeIntervalSince1970)
         let rows = [0, 7, 14, 21].map { back -> WorkoutRow in
             let start = now - back * 86_400 - 7_200
@@ -54,7 +54,7 @@ final class CoreTrainingReportsTests: XCTestCase {
         XCTAssertGreaterThan(load.nightsRead, 0, "Training Load must read computed physiology, not only imports")
     }
     private func clock() throws -> Int {
-        Int(try XCTUnwrap(Calendar.current.date(from:
+        Int(try XCTUnwrap(Calendar.current.gregorianForDayKeys.date(from:
             DateComponents(year: 2026, month: 10, day: 26, hour: 12))).timeIntervalSince1970)
     }
 

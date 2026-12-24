@@ -117,6 +117,13 @@ jobs:
         working-directory: Packages/StrandCore
         run: swift test
 
+      # A Thai iPhone counts years in the Buddhist calendar (2569), which this runner would never show.
+      - name: Test StrandCore again with a Thai region
+        working-directory: Packages/StrandCore
+        run: |
+          defaults write -g AppleLocale en_TH
+          swift test --skip-build
+
       - name: Build NoopCoreJNI
         working-directory: Packages/NoopCoreJNI
         run: swift build

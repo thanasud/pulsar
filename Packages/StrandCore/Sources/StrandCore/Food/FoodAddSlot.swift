@@ -34,7 +34,7 @@ public struct FoodAddSlot: Equatable, Sendable, Identifiable {
         case .snack: (16, 0)
         }
         guard parts.count == 3,
-              let time = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2],
+              let time = calendar.gregorianForDayKeys.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2],
                                                             hour: usual.hour, minute: usual.minute)) else {
             return FoodAddSlot(kind: kind, mark: kind, at: now)
         }

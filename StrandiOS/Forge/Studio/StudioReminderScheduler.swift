@@ -45,14 +45,16 @@ enum StudioReminderScheduler {
                                          nowMinute: (c.hour ?? 0) * 60 + (c.minute ?? 0))
         let center = UNUserNotificationCenter.current()
         for note in notes {
-            let parts = note.day.split(separator: "-").compactMap { Int($0) }
-            guard parts.count == 3 else { continue }
+            guard let day = WeightSeries.date(forDay: note.day) else { continue }
             let content = UNMutableNotificationContent()
             content.title = title(note)
             content.body = body(note)
             content.sound = .default
-            let when = DateComponents(year: parts[0], month: parts[1], day: parts[2],
-                                      hour: note.minute / 60, minute: note.minute % 60)
+            // Read back through the device's own calendar: a trigger reads its year in it, so 2026 never rang on a
+            // Buddhist-calendar iPhone.
+            var when = Calendar.current.dateComponents([.year, .month, .day], from: day)
+            when.hour = note.minute / 60
+            when.minute = note.minute % 60
             try? await center.add(UNNotificationRequest(
                 identifier: note.id, content: content,
                 trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))

@@ -23,7 +23,7 @@ final class JournalDemoSeedTests: XCTestCase {
     private let firstDay: Date = {
         var parts = DateComponents()
         (parts.year, parts.month, parts.day, parts.hour) = (2026, 12, 7, 12)
-        return Calendar.current.date(from: parts)!
+        return Calendar.current.gregorianForDayKeys.date(from: parts)!
     }()
 
     private var now: Date { firstDay }
