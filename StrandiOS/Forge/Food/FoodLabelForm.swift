@@ -62,7 +62,10 @@ struct FoodLabelForm: View {
 
     /// The form's field for one nutrient, over the one dictionary that holds them all.
     private func valueBinding(_ nutrient: FoodNutrient) -> Binding<Double?> {
-        Binding(get: { values[nutrient] }, set: { values[nutrient] = $0 })
+        Binding(get: { values[nutrient] }, set: {
+            values[nutrient] = $0
+            if nutrient == .saltG { values[.sodiumMg] = nil }
+        })
     }
 
     private func openCamera() { showCamera = true }

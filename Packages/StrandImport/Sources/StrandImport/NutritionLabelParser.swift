@@ -19,41 +19,72 @@ public struct NutritionLabelReading: Equatable, Sendable {
 }
 
 public enum NutritionLabelParser {
-    /// Label words in German and English, most specific first, so "davon gesättigte Fettsäuren" is read as
-    /// saturated fat before "Fett" can claim it.
+    /// Label words in German, English and Thai, most specific first, so "davon gesättigte Fettsäuren" is read as
+    /// saturated fat before "Fett" can claim it. An empty key marks a label whose value must be ignored (and still
+    /// takes a slot in two-column pairing).
     static let labels: [(key: String, patterns: [String])] = [
-        ("sat_fat_g", ["gesattigte fettsauren", "gesattigte", "saturates", "saturated fat", "saturated"]),
-        ("mono_fat_g", ["einfach ungesattigte", "monounsaturates", "monounsaturated"]),
-        ("poly_fat_g", ["mehrfach ungesattigte", "polyunsaturates", "polyunsaturated"]),
-        ("sugar_g", ["zucker", "sugars", "sugar"]),
-        ("fiber_g", ["ballaststoffe", "fibre", "fiber"]),
-        ("fat_g", ["fett", "fat"]),
-        ("carbs_g", ["kohlenhydrate", "kohlenhydrat", "carbohydrates", "carbohydrate", "carbs"]),
-        ("protein_g", ["eiweiss", "protein"]),
+        ("sat_fat_g", ["gesattigte fettsauren", "gesattigte", "saturates", "saturated fat", "saturated", "ไขมันอิ่มตัว"]),
+        ("mono_fat_g", ["einfach ungesattigte", "monounsaturates", "monounsaturated", "ไขมันไม่อิ่มตัวเชิงเดี่ยว"]),
+        ("poly_fat_g", ["mehrfach ungesattigte", "polyunsaturates", "polyunsaturated", "ไขมันไม่อิ่มตัวเชิงซ้อน"]),
+        ("", ["ไขมันทรานส์", "trans fat", "โคเลสเตอรอล", "คอเลสเตอรอล", "cholesterol", "added sugars", "ไขมันไม่อิ่มตัว"]),
+        ("sugar_g", ["zucker", "sugars", "sugar", "น\u{0E49}\u{0E33}ตาล"]),
+        ("fiber_g", ["ballaststoffe", "fibre", "fiber", "ใยอาหาร"]),
+        ("fat_g", ["fett", "fat", "ไขมันทั้งหมด", "ไขมัน"]),
+        ("carbs_g", ["kohlenhydrate", "kohlenhydrat", "carbohydrates", "carbohydrate", "carbs", "คาร์โบไฮเดรต"]),
+        ("protein_g", ["eiweiss", "protein", "โปรตีน"]),
         ("salt_g", ["salz", "salt"]),
-        ("sodium_mg", ["natrium", "sodium"]),
-        ("energy_kcal", ["brennwert", "energiewert", "energie", "energy", "kalorien", "calories"]),
+        ("sodium_mg", ["natrium", "sodium", "โซเดียม"]),
+        ("energy_kcal", ["brennwert", "energiewert", "energie", "energy", "kalorien", "calories", "พลังงาน"]),
     ]
 
+    private static let numbersOnlyPattern =
+        #"^(?:[\d\s.,<>~()/%]|kcal|kj|mg|ml|g|กิโลแคลอรี|แคลอรี|มิลลิกรัม|มิลลิลิตร|กรัม|มก\.?|มล\.?|ก\.?)+$"#
+    private static let energyFromFatPattern = #"\(?\s*(?:พลังงานจากไขมัน|calories from fat)[^)]*\)?"#
+    /// "2,000 kcal a day" and "energy per gram: fat = 9" below the table are no values of this food.
+    private static let footnotePattern = #"วันละ|ต่อกรัม|calories a day|calorie diet"#
+    /// "Net weight 100 g" is the pack, not a column of values per 100 g.
+    private static let netWeightPattern = #"สุทธิ|\bnet w"#
+
     public static func parse(lines raw: [String]) -> NutritionLabelReading {
-        let lines = raw.map(normalise).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        let joined = lines.joined(separator: " ")
-        let basis: NutritionLabelReading.Basis = joined.range(of: #"100\s?ml"#, options: .regularExpression) != nil
-            && joined.range(of: #"100\s?g\b"#, options: .regularExpression) == nil ? .per100ml : .per100g
+        let lines = raw.map(normalise)
+            .map { $0.replacingOccurrences(of: energyFromFatPattern, with: "", options: .regularExpression) }
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && $0.range(of: footnotePattern, options: .regularExpression) == nil }
+        let joined = lines.filter { $0.range(of: netWeightPattern, options: .regularExpression) == nil }
+            .joined(separator: " ")
+        let has100ml = joined.range(of: #"(?<!\d)100\s*(?:ml\b|มล|มิลลิลิตร)"#, options: .regularExpression) != nil
+        let has100g = joined.range(of: #"(?<!\d)100\s*(?:g\b|กรัม|ก\.)"#, options: .regularExpression) != nil
+        let has100Column = has100ml || has100g
+        let servingInfo = serving(in: lines)
+        let basis: NutritionLabelReading.Basis
+        if has100Column {
+            basis = has100ml && !has100g ? .per100ml : .per100g
+        } else if let servingInfo {
+            basis = servingInfo.isMl ? .per100ml : .per100g
+        } else {
+            basis = .per100g
+        }
+
         var per100: [String: Double] = [:]
         var waiting: [String] = []   // labels read without a number, for labels printed as a column
         var numberLines: [[Double]] = []
 
         for line in lines {
             if let key = label(in: line) {
-                if key == "energy_kcal", let kcal = energyKcal(in: line) {
-                    if per100[key] == nil { per100[key] = kcal }
-                } else if key != "energy_kcal", let value = numbers(in: afterLabel(line, key)).first {
+                if key.isEmpty {
+                    if numbers(in: line).first == nil { waiting.append("") }
+                } else if key == "energy_kcal" {
+                    if let kcal = energyKcal(in: line, allowBare: !has100Column) {
+                        if per100[key] == nil { per100[key] = kcal }
+                    } else if per100[key] == nil {
+                        waiting.append(key)
+                    }
+                } else if let value = numbers(in: afterLabel(line, key)).first {
                     if per100[key] == nil { per100[key] = value }
                 } else if per100[key] == nil {
                     waiting.append(key)
                 }
-            } else if !line.contains(where: \.isLetter) || line.range(of: #"^[\d\s.,<>~kcaljmg()/%]+$"#,
+            } else if !line.contains(where: \.isLetter) || line.range(of: numbersOnlyPattern,
                                                                      options: .regularExpression) != nil {
                 let values = numbers(in: line)
                 if !values.isEmpty { numberLines.append(values) }
@@ -65,25 +96,46 @@ public enum NutritionLabelParser {
             }
         }
         // A column of labels and a column of numbers, read one after the other: pair them in order.
-        for (key, values) in zip(waiting, numberLines) where per100[key] == nil {
+        for (key, values) in zip(waiting, numberLines) where !key.isEmpty && per100[key] == nil {
             if let first = values.first { per100[key] = first }
         }
-        if per100["salt_g"] == nil, let sodium = per100["sodium_mg"] { per100["salt_g"] = sodium * 2.5 / 1000 }
-        if per100["sodium_mg"] == nil, let salt = per100["salt_g"] { per100["sodium_mg"] = salt / 2.5 * 1000 }
+        if !has100Column, let amount = servingInfo?.amount {
+            let factor = 100.0 / amount
+            per100 = per100.mapValues { $0 * factor }
+            for (key, value) in per100 { per100[key] = rounded(value, for: key) }
+            if per100["salt_g"] == nil, let sodium = per100["sodium_mg"] {
+                per100["salt_g"] = rounded(sodium * 2.5 / 1000, for: "salt_g")
+            }
+            if per100["sodium_mg"] == nil, let salt = per100["salt_g"] {
+                per100["sodium_mg"] = rounded(salt / 2.5 * 1000, for: "sodium_mg")
+            }
+        } else {
+            if per100["salt_g"] == nil, let sodium = per100["sodium_mg"] { per100["salt_g"] = sodium * 2.5 / 1000 }
+            if per100["sodium_mg"] == nil, let salt = per100["salt_g"] { per100["sodium_mg"] = salt / 2.5 * 1000 }
+        }
         per100 = per100.filter { key, value in
             value.isFinite && value >= 0 && (key == "energy_kcal" ? value <= 950 : key == "sodium_mg" ? value <= 40_000 : value <= 100)
         }
-        return NutritionLabelReading(per100: per100, basis: basis, servingAmount: serving(in: joined))
+        return NutritionLabelReading(per100: per100, basis: basis, servingAmount: servingInfo?.amount)
     }
 
     // MARK: Pieces
 
-    /// Lower case, accents folded, decimal commas as points, OCR's usual letter-for-digit slips undone inside numbers.
+    /// Thai digits as ASCII, lower case, accents folded, "ำ" normalised, decimal commas as points, OCR slips undone.
     static func normalise(_ line: String) -> String {
-        var text = line.lowercased()
+        var text = String(line.unicodeScalars.map { scalar -> Character in
+            if scalar.value >= 0x0E50 && scalar.value <= 0x0E59 {
+                return Character(UnicodeScalar(scalar.value - 0x0E50 + 0x30)!)
+            }
+            return Character(scalar)
+        }).lowercased()
         for (from, to) in [("ä", "a"), ("ö", "o"), ("ü", "u"), ("ß", "ss"), ("é", "e"), ("è", "e"), ("à", "a")] {
             text = text.replacingOccurrences(of: from, with: to)
         }
+        // "ำ" can arrive decomposed (U+0E4D [tone] U+0E32) or with a tone mark after U+0E33; fold without NFKC.
+        text = text.replacingOccurrences(of: #"\x{0E4D}([\x{0E48}-\x{0E4B}]?)\x{0E32}"#, with: "$1\u{0E33}", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\x{0E33}([\x{0E48}-\x{0E4B}])"#, with: "$1\u{0E33}", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"(?<![\d.,])([1-9]\d{0,2}),(\d{3})(?![\d,.])"#, with: "$1$2", options: .regularExpression)
         text = text.replacingOccurrences(of: #"(\d),(\d)"#, with: "$1.$2", options: .regularExpression)
         text = text.replacingOccurrences(of: #"(?<=\d)[oO](?=\d|\s?g\b)"#, with: "0", options: .regularExpression)
         return text
@@ -119,19 +171,50 @@ public enum NutritionLabelParser {
         }
     }
 
-    /// kcal from an energy line: the number before "kcal", or kJ / 4.184 when only kilojoules are printed.
-    static func energyKcal(in line: String) -> Double? {
-        if let match = first(#"(\d+(?:\.\d+)?)\s?kcal"#, in: line) { return match }
+    /// kcal from an energy line: kcal / Thai calorie words first, then kJ / 4.184, then a bare number after the label.
+    static func energyKcal(in line: String, allowBare: Bool = false) -> Double? {
+        if let match = first(#"(\d+(?:\.\d+)?)\s?(?:kcal|กิโลแคลอรี|แคลอรี)"#, in: line) { return match }
         if let kj = first(#"(\d+(?:\.\d+)?)\s?kj"#, in: line) { return (kj / 4.184 * 10).rounded() / 10 }
+        if allowBare {
+            let tail = afterLabel(line, "energy_kcal")
+            if let bare = first(#"^\s*(?::\s*)?(\d++(?:\.\d++)?+)(?!\s*(?:kj|mg|ml|g\b|%|oz|กรัม|มิลลิกรัม|มิลลิลิตร|มก|มล|ก\.))"#, in: tail) {
+                return bare
+            }
+        }
         return nil
     }
 
-    static func serving(in text: String) -> Double? {
-        for pattern in [#"(?:portion|serving|pro portion|per portion|per serving)\D{0,12}(\d+(?:\.\d+)?)\s?(?:g|ml)\b"#,
-                        #"(\d+(?:\.\d+)?)\s?(?:g|ml)\s?(?:portion|serving)"#] {
-            if let value = first(pattern, in: text), value > 0, value != 100 { return value }
+    static func serving(in lines: [String]) -> (amount: Double, isMl: Bool)? {
+        let servingWord = #"(?:หนึ่งหน่วยบริโภค|serving size|pro portion|per portion|per serving|portion|serving)"#
+        let unit = #"(ml\b|มล\.?(?=[\s),;/]|$)|มิลลิลิตร|g\b|กรัม|ก\.(?=[\s),;/]|$))"#
+        let bracketed = servingWord + #"[^()]*\([^\d()]{0,15}(\d+(?:\.\d+)?)\s*"# + unit + #"\s*\)"#
+        let plainPatterns = [
+            servingWord + #"[^()]{0,24}?(?<![\d.])(\d+(?:\.\d+)?)\s*"# + unit,
+            #"(\d+(?:\.\d+)?)\s*"# + unit + #"\s*(?:portion|serving)"#,
+        ]
+        for line in lines where label(in: line) == nil {
+            if let match = firstPair(bracketed, in: line), match.0 > 0, match.0 != 100 {
+                return (match.0, isMlUnit(match.1))
+            }
+        }
+        for line in lines where label(in: line) == nil {
+            for pattern in plainPatterns {
+                if let match = firstPair(pattern, in: line), match.0 > 0, match.0 != 100 {
+                    return (match.0, isMlUnit(match.1))
+                }
+            }
         }
         return nil
+    }
+
+    private static func rounded(_ value: Double, for key: String) -> Double {
+        if key == "sodium_mg" { return value.rounded() }
+        if key == "salt_g" { return (value * 100).rounded() / 100 }
+        return (value * 10).rounded() / 10
+    }
+
+    private static func isMlUnit(_ unit: String) -> Bool {
+        unit.hasPrefix("ml") || unit.hasPrefix("มล") || unit.hasPrefix("มิลลิลิตร")
     }
 
     private static func first(_ pattern: String, in text: String) -> Double? {
@@ -139,5 +222,13 @@ public enum NutritionLabelParser {
         let ns = text as NSString
         guard let match = regex.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { return nil }
         return Double(ns.substring(with: match.range(at: 1)))
+    }
+
+    private static func firstPair(_ pattern: String, in text: String) -> (Double, String)? {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let ns = text as NSString
+        guard let match = regex.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)),
+              let value = Double(ns.substring(with: match.range(at: 1))) else { return nil }
+        return (value, ns.substring(with: match.range(at: 2)))
     }
 }
