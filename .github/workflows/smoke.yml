@@ -71,6 +71,8 @@ jobs:
           plutil -create xml1 "$RIGHTS"
           plutil -insert 'com\.apple\.security\.application-groups' -array "$RIGHTS"
           plutil -insert 'com\.apple\.security\.application-groups.0' -string "$GROUP" "$RIGHTS"
+          # The scrub above changed these too, and an app with a broken framework signature is killed at launch.
+          for f in "$APP"/Frameworks/*; do codesign --force --sign - "$f"; done
           codesign --force --sign - --entitlements "$RIGHTS" "$APP/PlugIns/NOOPWidgets.appex"
           codesign --force --sign - --entitlements "$RIGHTS" "$APP"
 
