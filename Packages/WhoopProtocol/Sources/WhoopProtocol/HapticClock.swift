@@ -34,6 +34,15 @@ public enum HapticClock {
         /// weight the buzz (heavier vs lighter) without reaching into the encoder's private timing
         /// table — the constants stay module-internal. Kotlin twin: `Pulse.isLong`.
         public var isLong: Bool { durationMs >= HapticClock.longMs }
+
+        /// Start-to-start spacing between pulses on `family`. On a WHOOP 5/MG, gaps scale by 16/9 so
+        /// two short taps start 1000 ms apart and are not dropped or merged by the strap.
+        public func spacingMs(on family: DeviceFamily) -> Int {
+            switch family {
+            case .whoop4: return durationMs + gapMs
+            case .whoop5: return durationMs + gapMs * 16 / 9
+            }
+        }
     }
 
     // Pulse + gap timing (ms). Kept in lock-step with HapticClock.kt — change both together.

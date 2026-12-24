@@ -262,8 +262,8 @@ final class BiofeedbackController: ObservableObject {
 
     // MARK: - L2: "Calm me" below-HR metronome
 
-    /// Start the L2 below-HR relaxation metronome from the current smoothed HR. Fires one light pulse per
-    /// target beat at a tempo `HRDownPacer` keeps a bounded Δ below live HR, recomputing every step from
+    /// Start the L2 below-HR relaxation metronome from the current smoothed HR. Fires one light pulse every
+    /// `HRDownPacer.beatsPerPulse` target beats at a tempo `HRDownPacer` keeps a bounded Δ below live HR, recomputing every step from
     /// the fresh smoothed HR so the cue TRAILS the heart down (never yanks it). Bounded by the pacer's
     /// floor + max-Δ + timeout; user-stoppable. Honest outcome on stop (settled vs held steady).
     func startCalmMe(config: HRDownPacer.Config = .default) {
@@ -296,9 +296,9 @@ final class BiofeedbackController: ObservableObject {
             return
         }
         calmTargetBpm = step.targetBpm
-        fireBuzz(loops: 1)   // one light pulse per target beat — a felt metronome, not a shock
+        fireBuzz(loops: 1)   // one light pulse every second target beat — a felt metronome, not a shock
 
-        let interval = step.intervalMs ?? 1_000
+        let interval = (step.intervalMs ?? 1_000) * HRDownPacer.beatsPerPulse
         let next = DispatchWorkItem { [weak self] in self?.scheduleCalmStep(config: config) }
         calmTick = next
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(interval), execute: next)

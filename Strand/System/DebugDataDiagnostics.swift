@@ -600,13 +600,17 @@ enum DebugDataDiagnostics {
                 line += " · HR \(hr) bpm at arm"
             }
             lines.append(line)
-            if let reported = d.object(forKey: "alarm.lastReportedEpoch") as? Int {
+            let reported = d.object(forKey: "alarm.lastReportedEpoch") as? Int
+            let readAt = d.object(forKey: "alarm.lastReportedAt") as? Double
+            let noneAt = d.object(forKey: "alarm.lastReportedNoneAt") as? Double
+            if let noneAt, noneAt > 0, (reported == nil || noneAt >= (readAt ?? 0)) {
+                lines.append("Strap reports: NO alarm stored · read \(relTime(Date().timeIntervalSince1970 - noneAt))")
+            } else if let reported {
                 // #1706: only judge when both halves are known to be the SAME strap, otherwise this
                 // blames a device that was never asked.
                 // #2322: and only when the readback ANSWERED this arm. A readback that failed to decode
                 // leaves the previous one standing, so without the arrival stamps this line compared two
                 // different arms and blamed the strap for the difference.
-                let readAt = d.object(forKey: "alarm.lastReportedAt") as? Double
                 let verdict = AlarmReadback.verdict(
                     sentEpoch: sent,
                     reportedEpoch: reported,

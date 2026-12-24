@@ -2,8 +2,8 @@ import Foundation
 
 // HRDownPacer.swift — the L2 "buzz-below-heart-rate" relaxation metronome. Give the heart a felt rhythm a
 // few bpm BELOW its current rate; HR tends to drift toward an external rhythmic cue (ISWC 2025). PURE +
-// unit-tested; the live controller reads smoothed HR off `AppModel.bpm`, calls `next(...)`, fires ONE
-// light buzz per returned interval, and re-asks every recompute window. No I/O / BLE here.
+// unit-tested; the live controller reads smoothed HR off `AppModel.bpm`, calls `next(...)`, fires one
+// light buzz every `beatsPerPulse` returned intervals, and re-asks every recompute window. No I/O / BLE here.
 //
 // See docs/superpowers/specs/2026-06-19-v5-haptic-biofeedback-design.md (L2).
 //
@@ -19,6 +19,9 @@ import Foundation
 // We never claim it "lowers your heart rate" as a therapeutic outcome — it offers a rhythm to relax toward.
 
 public enum HRDownPacer {
+
+    /// How many target beats separate two wrist buzzes, so each buzz stays clear.
+    public static let beatsPerPulse = 2
 
     // MARK: - Config
 
@@ -62,8 +65,8 @@ public enum HRDownPacer {
 
     // MARK: - Step output
 
-    /// The next step the metronome should take: either fire a pulse at `intervalMs` (one light buzz per
-    /// target beat), or `stop` with a reason. When `stop`, `intervalMs` is nil. `targetBpm` is the tempo
+    /// The next step the metronome should take: either fire a pulse spaced by `intervalMs` per target beat
+    /// (the controller buzzes every `beatsPerPulse` beats), or `stop` with a reason. When `stop`, `intervalMs` is nil. `targetBpm` is the tempo
     /// the controller settled on this step (for the live "78 → settling" UI / logs).
     public struct Step: Equatable, Sendable {
         /// Inter-pulse interval in ms (60000 / targetBpm), or nil when stopping.
@@ -98,8 +101,8 @@ public enum HRDownPacer {
     /// - `currentHR`: latest SMOOTHED live HR (bpm). The caller smooths; the pacer trusts it.
     /// - `elapsed`: seconds since session start (drives both the Δ ramp and the timeout).
     ///
-    /// Returns a `Step`: while running, `intervalMs` paces one light pulse per target beat at a tempo
-    /// `currentHR − Δ(elapsed)`, BOUNDED below by `hrFloorBpm` and by `currentHR − maxDeltaBpm`. Stops
+    /// Returns a `Step`: while running, `intervalMs` is one target beat at a tempo
+    /// `currentHR − Δ(elapsed)` (the controller buzzes every `beatsPerPulse` beats), BOUNDED below by `hrFloorBpm` and by `currentHR − maxDeltaBpm`. Stops
     /// (settled / timeout / invalidHR). Pure + monotone in the documented sense: for a given config a
     /// non-increasing HR trajectory yields non-increasing target tempos, so the cue only ever trails down.
     public static func next(currentHR: Double, elapsed: Double, config: Config = .default) -> Step {

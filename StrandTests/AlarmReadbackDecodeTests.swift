@@ -258,4 +258,83 @@ final class AlarmReadbackDecodeTests: XCTestCase {
         XCTAssertTrue(live.log.contains { $0.contains("SET_ALARM_TIME") && $0.contains("result=0x03") },
                       "SET_ALARM_TIME response must log the raw result byte: \(live.log)")
     }
+
+    // MARK: - WHOOP 5/MG GET_ALARM_TIME & SET_ALARM_TIME (rev 4)
+
+    /// Build a WHOOP 5/MG COMMAND_RESPONSE frame (type 36) with inner `[type, seq, cmd, origin_seq, result] + body`.
+    private func whoop5AlarmResponseFrame(cmd: UInt8 = 67, result: UInt8 = 1, body: [UInt8]) -> [UInt8] {
+        puffinCommandFrame(cmd: cmd, seq: 0x29, payload: [0x42, result] + body, type: 36)
+    }
+
+    private func whoop5AlarmBody(rev: UInt8 = 4, id: UInt8 = 1, epoch: UInt32, count: Int = 21) -> [UInt8] {
+        var b = [UInt8](repeating: 0, count: count)
+        if count > 0 { b[0] = rev }
+        if count > 1 { b[1] = id }
+        if count >= 6 {
+            b[2] = UInt8(epoch & 0xFF)
+            b[3] = UInt8((epoch >> 8) & 0xFF)
+            b[4] = UInt8((epoch >> 16) & 0xFF)
+            b[5] = UInt8((epoch >> 24) & 0xFF)
+        }
+        return b
+    }
+
+    func testWhoop5PayloadLength_matchesBodyWithPadding() {
+        let body = whoop5AlarmBody(epoch: 1_781_912_880, count: 21)
+        let frame = whoop5AlarmResponseFrame(result: 1, body: body)
+        let payload = FrameRouter.commandResponsePayload(in: frame, family: .whoop5)
+        XCTAssertNotNil(payload)
+        XCTAssertEqual(Array(payload!.prefix(21)), body)
+        XCTAssertNil(FrameRouter.commandResponsePayload(in: [0xAA, 0x01, 0x00], family: .whoop5))
+    }
+
+    func testWhoop5Decode_storedTime_21And20ByteBodies() {
+        let f21 = whoop5AlarmResponseFrame(result: 1, body: whoop5AlarmBody(epoch: 1_781_912_880, count: 21))
+        XCTAssertEqual(FrameRouter.decodeWhoop5AlarmReadback(in: f21), .epoch(1_781_912_880))
+
+        let f20 = whoop5AlarmResponseFrame(result: 1, body: whoop5AlarmBody(epoch: 1_781_912_880, count: 20))
+        XCTAssertEqual(FrameRouter.decodeWhoop5AlarmReadback(in: f20), .epoch(1_781_912_880))
+    }
+
+    func testWhoop5Decode_zeros_reportsNothingStored() {
+        let frame = whoop5AlarmResponseFrame(result: 1, body: whoop5AlarmBody(epoch: 0, count: 21))
+        XCTAssertEqual(FrameRouter.decodeWhoop5AlarmReadback(in: frame), .nothingStored)
+    }
+
+    func testWhoop5Decode_rejectsFailureShortWrongIdWrongRevAndImplausibleEpoch() {
+        let failure = whoop5AlarmResponseFrame(result: 0, body: whoop5AlarmBody(epoch: 1_781_912_880, count: 21))
+        XCTAssertNil(FrameRouter.decodeWhoop5AlarmReadback(in: failure))
+
+        let short12 = whoop5AlarmResponseFrame(result: 1, body: whoop5AlarmBody(epoch: 1_781_912_880, count: 12))
+        XCTAssertNil(FrameRouter.decodeWhoop5AlarmReadback(in: short12))
+
+        let otherId = whoop5AlarmResponseFrame(result: 1, body: whoop5AlarmBody(id: 2, epoch: 1_781_912_880, count: 21))
+        XCTAssertNil(FrameRouter.decodeWhoop5AlarmReadback(in: otherId))
+
+        let wrongRev = whoop5AlarmResponseFrame(result: 1, body: whoop5AlarmBody(rev: 2, epoch: 1_781_912_880, count: 21))
+        XCTAssertNil(FrameRouter.decodeWhoop5AlarmReadback(in: wrongRev))
+
+        let implausible = whoop5AlarmResponseFrame(result: 1, body: whoop5AlarmBody(epoch: 5, count: 21))
+        XCTAssertNil(FrameRouter.decodeWhoop5AlarmReadback(in: implausible))
+    }
+
+    func testWhoop5SetAlarmMessage_coversResultAndDetail() {
+        let ok = FrameRouter.whoop5SetAlarmMessage(result: 1, payload: [4, 1])
+        XCTAssertTrue(ok.contains("result=1"))
+        XCTAssertTrue(ok.contains("accepted"))
+
+        let validFail = FrameRouter.whoop5SetAlarmMessage(result: 0, payload: [4, 1])
+        XCTAssertTrue(validFail.contains("result=0"))
+        XCTAssertTrue(validFail.contains("time and pattern valid, but the strap reports a failure"))
+        XCTAssertFalse(validFail.contains("accepted"))
+
+        let past = FrameRouter.whoop5SetAlarmMessage(result: 0, payload: [4, 10])
+        XCTAssertTrue(past.contains("time not in the future"))
+
+        let badId = FrameRouter.whoop5SetAlarmMessage(result: 0, payload: [4, 11])
+        XCTAssertTrue(badId.contains("id out of range"))
+
+        let other = FrameRouter.whoop5SetAlarmMessage(result: 0, payload: [4, 7])
+        XCTAssertTrue(other.contains("detail=7"))
+    }
 }

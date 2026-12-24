@@ -79,4 +79,13 @@ final class HRDownPacerTests: XCTestCase {
         XCTAssertEqual(HRDownPacer.next(currentHR: 0, elapsed: 0, config: cfg).stopReason, .invalidHR)
         XCTAssertEqual(HRDownPacer.next(currentHR: -5, elapsed: 0, config: cfg).stopReason, .invalidHR)
     }
+
+    func test_beatsPerPulse_keeps120BpmAtLeastOneSecondApart() {
+        XCTAssertEqual(HRDownPacer.beatsPerPulse, 2)
+        // HR 123 at elapsed 0 → Δ 3 → target 120 bpm → 500 ms beat → 1000 ms between buzzes.
+        let step = HRDownPacer.next(currentHR: 123, elapsed: 0, config: cfg)
+        XCTAssertFalse(step.stop)
+        XCTAssertEqual(step.targetBpm!, 120, accuracy: 1e-9)
+        XCTAssertGreaterThanOrEqual(step.intervalMs! * HRDownPacer.beatsPerPulse, 1_000)
+    }
 }
