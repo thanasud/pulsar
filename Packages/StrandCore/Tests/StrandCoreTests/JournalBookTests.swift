@@ -320,4 +320,70 @@ final class JournalBookTests: XCTestCase {
         XCTAssertFalse(left.contains { $0.behaviourId == "alcohol" })
         XCTAssertEqual(left.count, 3)
     }
+
+    func testAskWhenSetDistinguishesUnsetFromExplicitMorningAndAnyTime() {
+        let unset = JournalBook.entries(settings: [], languageTag: "en").first { $0.id == "caffeine" }!
+        XCTAssertNil(unset.askWhenSet)
+        XCTAssertEqual(unset.askWhen, JournalAskWhen.morning.rawValue)
+
+        let explicit = JournalBook.entries(
+            settings: [
+                JournalBehaviourSetting(id: "caffeine", askWhen: JournalAskWhen.morning.rawValue, active: true, updatedTs: 1),
+                JournalBehaviourSetting(id: "alcohol", askWhen: JournalAskWhen.anyTime.rawValue, active: true, updatedTs: 1),
+            ],
+            languageTag: "en"
+        )
+        XCTAssertEqual(explicit.first { $0.id == "caffeine" }?.askWhenSet, JournalAskWhen.morning.rawValue)
+        XCTAssertEqual(explicit.first { $0.id == "alcohol" }?.askWhenSet, JournalAskWhen.anyTime.rawValue)
+    }
+
+    func testMinuteOfDayCountsFromJournalDayMidnightIncludingAfterMidnight() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Bangkok")!
+        let morning = cal.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 7, minute: 15))!
+        let evening = cal.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 21, minute: 0))!
+        let afterMidnight = cal.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 0, minute: 30))!
+        XCTAssertEqual(JournalBook.minuteOfDay(for: morning, journalDay: "2026-12-24", calendar: cal), 435)
+        XCTAssertEqual(JournalBook.minuteOfDay(for: evening, journalDay: "2026-12-24", calendar: cal), 1260)
+        XCTAssertEqual(JournalBook.minuteOfDay(for: afterMidnight, journalDay: "2026-12-24", calendar: cal), 1470)
+        XCTAssertNil(JournalBook.minuteOfDay(for: afterMidnight, journalDay: "bad-day", calendar: cal))
+    }
+
+    func testSetCupsReplacesOnlyMomentCoffeeKeysAndTimesOnlyLastCup() async throws {
+        let store = try await WhoopStore.inMemory()
+        let d = "2026-12-07"
+        let midnight = Int(StoreReader.localDay(fromKey: d)!.timeIntervalSince1970)
+        let now = Date(timeIntervalSince1970: TimeInterval(midnight + 13 * 3600))
+
+        // Unrelated manual row and caffeine-log row must survive.
+        try await JournalBook.logIntake(store: store, key: "caffeine-log:abc", id: "caffeine",
+                                        at: Date(timeIntervalSince1970: TimeInterval(midnight + 8 * 3600)),
+                                        amount: 60, unit: "mg", now: now)
+        try await JournalBook.add(store: store, day: d, id: "caffeine", amount: 40, unit: "mg",
+                                  minuteOfDay: 10 * 60, now: now)
+
+        try await JournalBook.setCups(store: store, day: d, count: 3, lastMinuteOfDay: 12 * 60, now: now)
+        var events = try await store.journalEvents(from: d, to: d, behaviourId: "caffeine")
+        var moment = events.filter { $0.externalId?.hasPrefix("moment-coffee:\(d):") == true }
+            .sorted { ($0.externalId ?? "") < ($1.externalId ?? "") }
+        XCTAssertEqual(moment.map(\.externalId), ["moment-coffee:\(d):1", "moment-coffee:\(d):2", "moment-coffee:\(d):3"])
+        XCTAssertNil(moment[0].ts)
+        XCTAssertNil(moment[1].ts)
+        XCTAssertEqual(moment[2].ts, midnight + 12 * 3600)
+        XCTAssertTrue(moment.allSatisfy { $0.amount == 80 && $0.unit == "mg" })
+
+        // Shrinking to 1 replaces the 3 moment-coffee rows and keeps the others.
+        try await JournalBook.setCups(store: store, day: d, count: 1, lastMinuteOfDay: 9 * 60, now: now)
+        events = try await store.journalEvents(from: d, to: d, behaviourId: "caffeine")
+        moment = events.filter { $0.externalId?.hasPrefix("moment-coffee:\(d):") == true }
+        XCTAssertEqual(moment.map(\.externalId), ["moment-coffee:\(d):1"])
+        XCTAssertEqual(moment[0].ts, midnight + 9 * 3600)
+        XCTAssertEqual(events.count, 3)
+
+        // Count 0 clears only moment-coffee rows.
+        try await JournalBook.setCups(store: store, day: d, count: 0, lastMinuteOfDay: nil, now: now)
+        events = try await store.journalEvents(from: d, to: d, behaviourId: "caffeine")
+        XCTAssertTrue(events.filter { $0.externalId?.hasPrefix("moment-coffee:\(d):") == true }.isEmpty)
+        XCTAssertEqual(events.count, 2)
+    }
 }

@@ -250,5 +250,18 @@ final class LivelyMomentsTests: XCTestCase {
         // The older rating sits on the wake day; the felt scale on the evening before it.
         let answer = await LivelyMoments.sleepAnswer(store: store, day: "2026-12-11", wakeDay: "2026-12-12")
         XCTAssertEqual(answer, 2)
+        let answered = await LivelyMoments.isSleepAnswered(store: store, day: "2026-12-11", wakeDay: "2026-12-12")
+        XCTAssertTrue(answered)
+    }
+
+    func testForgeLastNightCustomEventCountsAsSleepAnswered() async throws {
+        let store = try await WhoopStore.inMemory()
+        let notYet = await LivelyMoments.isSleepAnswered(store: store, day: "2026-12-11", wakeDay: "2026-12-12")
+        XCTAssertFalse(notYet)
+        try await JournalBook.answer(store: store, day: "2026-12-12", named: "How did you sleep?", answer: true, amount: 3)
+        let answer = await LivelyMoments.sleepAnswer(store: store, day: "2026-12-11", wakeDay: "2026-12-12")
+        XCTAssertEqual(answer, 3)
+        let answered = await LivelyMoments.isSleepAnswered(store: store, day: "2026-12-11", wakeDay: "2026-12-12")
+        XCTAssertTrue(answered)
     }
 }

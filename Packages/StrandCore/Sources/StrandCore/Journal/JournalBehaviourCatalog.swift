@@ -146,6 +146,7 @@ public enum JournalSection: String, Codable, Sendable {
 
 /// When the wearer wants to be asked about a behaviour.
 public enum JournalAskWhen: String, Codable, Sendable {
+    case anyTime
     case evening
     case morning
     case afterWorkout

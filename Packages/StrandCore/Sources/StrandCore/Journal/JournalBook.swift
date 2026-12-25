@@ -42,6 +42,8 @@ public enum JournalBook {
         public let presets: [Preset]
         public let section: String
         public let askWhen: String
+        /// The wearer's explicit `JournalAskWhen` choice, or nil when unset (`askWhen` still defaults to `"morning"`).
+        public var askWhenSet: String? = nil
         public let symbol: String
         public let name: String
         public let isFeeling: Bool
@@ -82,6 +84,7 @@ public enum JournalBook {
                     Preset(id: $0.id, amount: $0.amount, name: JournalBehaviourNames.presetName($0.id, languageTag: languageTag) ?? "")
                 },
                 section: s?.section ?? def.section.rawValue, askWhen: s?.askWhen ?? JournalAskWhen.morning.rawValue,
+                askWhenSet: s?.askWhen,
                 symbol: def.symbol,
                 name: s?.nameOverride.flatMap { $0.isEmpty ? nil : $0 }
                     ?? JournalBehaviourNames.name(def.id, languageTag: languageTag) ?? def.id,
@@ -105,6 +108,7 @@ public enum JournalBook {
                 unitName: unit.map { JournalBehaviourNames.unitName($0, languageTag: languageTag) } ?? s.unit,
                 presets: presets.map { Preset(id: $0.id, amount: $0.amount, name: $0.id) },
                 section: s.section ?? JournalSection.daily.rawValue, askWhen: s.askWhen ?? JournalAskWhen.morning.rawValue,
+                askWhenSet: s.askWhen,
                 symbol: "square.and.pencil", name: s.nameOverride ?? s.id, isFeeling: false, steps: [],
                 active: s.active, archived: s.archived,
                 coachPrivate: s.coachPrivate ?? category.isCoachPrivateByDefault, autoMissingIsNo: s.autoMissingIsNo,
@@ -334,7 +338,46 @@ public enum JournalBook {
         return m >= -360 && m < 2 * 1440 ? m : nil
     }
 
+    /// Minutes elapsed from midnight of `journalDay` to `instant`, so 00:30 after midnight of the
+    /// previous journal day returns 1470. Returns nil if `journalDay` cannot be parsed.
+    public static func minuteOfDay(for instant: Date, journalDay: String,
+                                   calendar: Calendar = .current) -> Int? {
+        let parts = journalDay.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3,
+              let midnight = calendar.gregorianForDayKeys.date(
+                  from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return nil }
+        return Int((instant.timeIntervalSince(midnight) / 60).rounded(.down))
+    }
+
     // MARK: - Writes
+
+    /// Key prefix for coffee intakes written by the moment window (`moment-coffee:<day>:<n>`).
+    public static let momentCoffeePrefix = "moment-coffee:"
+
+    /// Replaces the moment-window coffee rows for `day` (`moment-coffee:<day>:<n>`), leaving all other
+    /// manual and `caffeine-log:` rows untouched. Writes `count` intakes of `amount` mg, giving only the
+    /// last cup `lastMinuteOfDay`. `count <= 0` removes any existing moment-coffee rows for `day`.
+    public static func setCups(store: WhoopStore, day: String, count: Int, lastMinuteOfDay: Int? = nil,
+                               amount: Double = 80, unit: String = JournalUnit.mg.rawValue,
+                               now: Date = Date()) async throws {
+        let prefix = "\(momentCoffeePrefix)\(day):"
+        let existing = try await store.journalEvents(from: day, to: day, behaviourId: "caffeine")
+            .filter { $0.source == JournalEvent.Source.manual && ($0.externalId?.hasPrefix(prefix) == true) }
+        try await store.deleteJournalEvents(ids: existing.map(\.id))
+        guard count > 0 else { return }
+        let midnight = StoreReader.localDay(fromKey: day).map { Int($0.timeIntervalSince1970) }
+        let stamp = Int(now.timeIntervalSince1970)
+        let events = (1...count).map { n -> JournalEvent in
+            let isLast = n == count
+            let ts: Int?
+            if isLast, let midnight, let m = lastMinuteOfDay { ts = midnight + m * 60 } else { ts = nil }
+            let key = "\(prefix)\(n)"
+            return JournalEvent(id: intakeEventId(key), behaviourId: "caffeine", day: day, ts: ts,
+                                amount: amount, unit: unit, answer: true, source: JournalEvent.Source.manual,
+                                externalId: key, prefillOrigin: .new, createdTs: stamp, updatedTs: stamp)
+        }
+        try await store.upsertJournalEvents(events)
+    }
 
     /// An answer for one behaviour on one day, replacing the wearer's earlier answer for it. `minuteOfDay` past
     /// 1440 lands after midnight; `origin` says how it was entered (typed, confirmed from yesterday, from data).

@@ -247,16 +247,31 @@ public enum LivelyMoments {
         return Facts(morning: morning, workout: workout)
     }
 
-    /// The wearer's sleep answer for one night: the felt sleep scale on its evening (`day`), else the older morning
-    /// rating (1...3), which was kept on the wake day.
-    static func sleepAnswer(store: WhoopStore, day: String, wakeDay: String) async -> Int? {
+    /// The legacy morning sheet's question text, kept on the wake day in both the old `noop-journal` table
+    /// and as a custom `JournalEvent` written by `ForgeLastNightHeader`.
+    public static let legacySleepQuestion = "How did you sleep?"
+
+    /// The wearer's sleep answer for one night: the felt sleep scale on its evening (`day`), else the custom
+    /// event `ForgeLastNightHeader.setRating` writes on `wakeDay`, else the older morning rating (1...3) kept
+    /// in `noop-journal` on the wake day.
+    public static func sleepAnswer(store: WhoopStore, day: String, wakeDay: String) async -> Int? {
         let events = (try? await store.journalEvents(from: day, to: day, behaviourId: sleepScale)) ?? []
         if let scale = events.filter({ $0.answer }).compactMap(\.scale).last { return answer(forScale: scale) }
+        let legacyId = JournalAdoption.customId(for: legacySleepQuestion)
+        let wakeEvents = (try? await store.journalEvents(from: wakeDay, to: wakeDay, behaviourId: legacyId)) ?? []
+        if let amount = wakeEvents.filter({ $0.answer }).compactMap(\.amount).last {
+            return min(3, max(1, Int(amount.rounded())))
+        }
         let rows = (try? await store.journalEntries(deviceId: "noop-journal", from: wakeDay, to: wakeDay)) ?? []
-        if let value = rows.first(where: { $0.question == "How did you sleep?" })?.numericValue {
+        if let value = rows.first(where: { $0.question == legacySleepQuestion })?.numericValue {
             return min(3, max(1, Int(value.rounded())))
         }
         return nil
+    }
+
+    /// Whether the wearer has already rated this night through any sleep-rating path.
+    public static func isSleepAnswered(store: WhoopStore, day: String, wakeDay: String) async -> Bool {
+        await sleepAnswer(store: store, day: day, wakeDay: wakeDay) != nil
     }
 
     // MARK: - Answering
