@@ -914,6 +914,7 @@ enum DemoScreens {
             ExplainerBreathShapes(); ExplainerEnergyBars(); ExplainerClaspFingers()
         }.padding(16) })
         case "addworkout": return AnyView(ManualWorkoutSheet(onSave: { _, _, _ in true }))
+        case let route where route.hasPrefix("workout-parts-"): return AnyView(WorkoutPartsDemoHost(screen: route))
         case "onboarding": return AnyView(OnboardingWizard(onFinished: {}))
         case "longtermsetup": return AnyView(NavigationStack { LongTermGoalSetupView() })
         case "weighin": return AnyView(WeightLogSheet(draft: WeightLogDraft(seedKg: 96.4), unitSystem: .metric, onSave: { _, _, _, _ in }, onDelete: nil))

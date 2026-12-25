@@ -34,6 +34,11 @@ struct ManualWorkoutSheet: View {
     /// Where the heart rate, the stored parts and the found stretches come from. nil hides them (previews).
     let hrSource: Repository?
 
+    #if DEBUG
+    /// The part a screenshot route opens the editor with.
+    var demoOpenPart: Int?
+    #endif
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -952,6 +957,9 @@ struct ManualWorkoutSheet: View {
         editor = WorkoutPartsEditor(parts: parts, isStored: true)
         staysWhole = whole
         kcalIsTyped = typed
+        #if DEBUG
+        if let demoOpenPart, editor.parts.indices.contains(demoOpenPart) { editor.open(editor.parts[demoOpenPart].id) }
+        #endif
         isLoaded = true
     }
 
