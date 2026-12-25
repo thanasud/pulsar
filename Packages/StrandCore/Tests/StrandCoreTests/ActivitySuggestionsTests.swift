@@ -92,6 +92,72 @@ final class ActivitySuggestionsTests: XCTestCase {
         XCTAssertEqual(S.toAsk(resolve(through: nil), now: later).map(\.start), [10_000], "before the first refresh")
     }
 
+    // MARK: One evening is one question
+
+    private var bangkok: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Bangkok")!
+        return calendar
+    }
+    /// Thursday 24 December 2026, `hour`:`minute` in Bangkok.
+    private func at(_ hour: Int, _ minute: Int, day: Int = 24) -> Int {
+        Int(bangkok.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!.timeIntervalSince1970)
+    }
+    private func open(_ rows: [ActivityCandidateRow], through: Int? = nil, history: [WorkoutRow] = []) -> [S.Suggestion] {
+        S.resolve(candidates: rows, answers: [], workouts: [], settings: .init(), dataThrough: through, history: history,
+                  calendar: bangkok)
+    }
+    private var evening: [ActivityCandidateRow] {
+        [candidate(at(19, 2), minutes: 19), candidate(at(19, 38), minutes: 22, load: 60, kinds: ["walk", "strength", "other"]),
+         candidate(at(20, 21), minutes: 20)]
+    }
+
+    func testAnEveningOfMatchesIsOneQuestionAndALongRestMakesTwo() {
+        let groups = S.grouped(open(evening), calendar: bangkok)
+        XCTAssertEqual(groups.map { $0.members.map(\.start) }, [[at(19, 2), at(19, 38), at(20, 21)]], "rests of 17 and 21 minutes")
+        XCTAssertEqual(groups[0].id, "heartRate:\(at(19, 2))")
+        XCTAssertEqual(groups[0].activeMinutes, 61)
+        XCTAssertEqual(groups[0].avgBpm, 128)
+        let apart = S.grouped(open([candidate(at(18, 0)), candidate(at(19, 15))]), calendar: bangkok)
+        XCTAssertEqual(apart.map(\.start), [at(19, 15), at(18, 0)], "a rest of 45 minutes, newest first")
+    }
+
+    func testWalksOtherKindsAndTheNextDayStayTheirOwnQuestion() {
+        let run = ["run", "walk", "other"], lift = ["strength", "cycle", "other"]
+        XCTAssertEqual(S.grouped(open([candidate(at(18, 0), kinds: lift), candidate(at(18, 40), kinds: run)]), calendar: bangkok).count, 2,
+                       "lifting, then a run")
+        XCTAssertEqual(S.grouped(open([candidate(at(18, 0)), candidate(at(18, 35), track: "walk", kinds: ["walk"]),
+                                       candidate(at(18, 55))]), calendar: bangkok).map { $0.members.count }.sorted(), [1, 2],
+                       "a walk between two stretches stays a walk")
+        XCTAssertEqual(S.grouped(open([candidate(at(3, 20)), candidate(at(4, 5))]), calendar: bangkok).count, 2, "the day begins at 04:00")
+    }
+
+    func testAnEveningIsAskedAboutOnceNoOtherStretchCanFollow() {
+        let end = at(20, 41), late = at(23, 0)
+        XCTAssertTrue(S.groupsToAsk(open(evening, through: end + 20 * 60), now: late, calendar: bangkok).isEmpty,
+                      "another match could still follow")
+        let asked = S.groupsToAsk(open(evening, through: end + S.groupRestSeconds), now: late, calendar: bangkok)
+        XCTAssertEqual(asked.map { $0.members.count }, [3], "a stretch below the level comes along")
+        XCTAssertTrue(S.groupsToAsk(open([evening[1]]), now: late, calendar: bangkok).isEmpty, "alone it is not asked about")
+        XCTAssertTrue(S.groupsToAsk(open(evening), now: late, snoozed: ["heartRate:\(at(19, 38))"], calendar: bangkok).isEmpty)
+        let walk = candidate(at(21, 0), track: "walk", kinds: ["walk"])
+        XCTAssertEqual(S.groupsToAsk(open([walk], through: at(21, 30) + S.settleSeconds), now: late, calendar: bangkok).count, 1,
+                       "a walk waits as long as before")
+    }
+
+    func testTheUsualSportIsTheLastOneAtThisTimeOfTheWeek() {
+        func row(_ start: Int, _ sport: String, source: String = "manual") -> WorkoutRow {
+            WorkoutRow(startTs: start, endTs: start + 3_600, sport: sport, source: source, durationS: 3_600, energyKcal: nil,
+                       avgHr: nil, maxHr: nil, strain: nil, distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        }
+        let history = [row(at(19, 30, day: 10), "Tennis"), row(at(20, 15, day: 17), "Soccer"), row(at(19, 0, day: 23), "Running"),
+                       row(at(7, 0, day: 17), "Yoga"), row(at(18, 40, day: 17), "Walking"), row(at(19, 40, day: 17), "Workout"),
+                       row(at(19, 10, day: 17), "Boxing", source: "apple-health")]
+        XCTAssertEqual(open(evening, history: history).map(\.usualSport), ["Soccer", "Soccer", "Soccer"])
+        XCTAssertEqual(open([candidate(at(9, 30))], history: history).map(\.usualSport), [nil])
+        XCTAssertEqual(open([candidate(at(19, 2), track: "walk", kinds: ["walk"])], history: history).map(\.usualSport), [nil])
+    }
+
     func testAHeartRateSpanBelowTheLoadIsNotAskedHoweverMuchOfItWasWalked() {
         // There is no mixed way any more (rule activity-v3): a way with a stop in it is two walks on the
         // walk track, so a share of walking never lets a heart-rate span past its load.

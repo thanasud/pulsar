@@ -32125,6 +32125,14 @@
   "Workout view": {
    "th": "หน้าเวิร์กเอาต์"
   },
+  "Workout, %lld parts, %lld h %lld min": {
+   "new": true,
+   "th": "ออกกำลังกาย %1$lld ช่วง รวม %2$lld ชม. %3$lld นาที"
+  },
+  "Workout, %lld parts, %lld min": {
+   "new": true,
+   "th": "ออกกำลังกาย %1$lld ช่วง รวม %2$lld นาที"
+  },
   "Workouts": {
    "th": "เวิร์กเอาต์"
   },

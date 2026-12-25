@@ -4,7 +4,7 @@ import StrandAnalytics
 import StrandCore
 
 /// The lock-screen side of activity detection (fork decision 2026-10-31): one local notification per
-/// suggestion, inside the day's one training budget and held through the wind-down and the night
+/// suggestion (an evening of several stretches is one), inside the day's one training budget and held through the wind-down and the night
 /// (`TrainingNotificationPolicy`, phase 3), paused for a week after `pauseAfterUnanswered` went unanswered. Its
 /// buttons answer exactly as the Today prompt does, through `ActivitySuggestionCenter`.
 /// A Live Activity is not used: without a push server one can only be started with the app in front.
@@ -43,17 +43,9 @@ enum ActivitySuggestionNotifier {
 
     /// One category per kind, so the save button can name the kind; added to the registered ones.
     static func registerCategories() {
-        let notTraining = UNNotificationAction(identifier: notTrainingAction, title: String(localized: "Not training"),
-                                               options: [])
-        let other = UNNotificationAction(identifier: otherAction, title: String(localized: "Other kind…"),
-                                         options: [.foreground])
-        var ours: Set<UNNotificationCategory> = []
-        for kind in ActivityDetectionScore.Kind.allCases {
-            let save = UNNotificationAction(identifier: saveAction, title: saveTitle(kind), options: [])
-            let actions = kind == .walk ? [save, notTraining] : [save, other, notTraining]
-            ours.insert(UNNotificationCategory(identifier: categoryPrefix + kind.rawValue, actions: actions,
-                                               intentIdentifiers: [], options: []))
-        }
+        let ours = Set(ActivityDetectionScore.Kind.allCases.map {
+            category(categoryPrefix + $0.rawValue, saveTitle: saveTitle($0), offersOther: $0 != .walk)
+        })
         let ids = Set(ours.map(\.identifier))
         let center = UNUserNotificationCenter.current()
         center.getNotificationCategories { existing in
@@ -61,14 +53,25 @@ enum ActivitySuggestionNotifier {
         }
     }
 
-    static func saveTitle(_ kind: ActivityDetectionScore.Kind) -> String {
-        kind == .walk ? String(localized: "Save as walk")
-            : String(localized: "Save as \(ActivitySuggestionCenter.kindName(kind))")
+    private static func category(_ identifier: String, saveTitle: String, offersOther: Bool = true) -> UNNotificationCategory {
+        let save = UNNotificationAction(identifier: saveAction, title: saveTitle, options: [])
+        let other = UNNotificationAction(identifier: otherAction, title: String(localized: "Other kind…"),
+                                         options: [.foreground])
+        let notTraining = UNNotificationAction(identifier: notTrainingAction, title: String(localized: "Not training"),
+                                               options: [])
+        return UNNotificationCategory(identifier: identifier, actions: offersOther ? [save, other, notTraining] : [save, notTraining],
+                                      intentIdentifiers: [], options: [])
     }
+
+    static func saveTitle(_ kind: ActivityDetectionScore.Kind) -> String {
+        kind == .walk ? String(localized: "Save as walk") : saveTitle(sport: ActivitySuggestionCenter.kindName(kind))
+    }
+
+    static func saveTitle(sport name: String) -> String { String(localized: "Save as \(name)") }
 
     /// Called whenever the suggestions are re-read: notifies the newest suggestion not yet notified.
     @MainActor
-    static func update(with toAsk: [ActivitySuggestions.Suggestion], now: Int, calendar: Calendar = .current) {
+    static func update(with toAsk: [ActivitySuggestions.Group], now: Int, calendar: Calendar = .current) {
         guard isOn, let next = toAsk.first else { return }
         var state = load()
         let today = ActivitySuggestions.dayKey(now, calendar)
@@ -110,7 +113,7 @@ enum ActivitySuggestionNotifier {
     /// "Stay on it" only: one second reminder for a suggestion notified earlier today and not opened since
     /// (`TrainingNotificationPolicy.followUpCandidate`), while it is still open.
     @MainActor
-    private static func followUpIfDue(toAsk: [ActivitySuggestions.Suggestion], now: Int, calendar: Calendar) {
+    private static func followUpIfDue(toAsk: [ActivitySuggestions.Group], now: Int, calendar: Calendar) {
         let ledger = TrainingNotificationLedger.decode(UserDefaults.standard.string(forKey: TrainingNotificationLedger.key))
         guard let candidate = TrainingNotificationPolicy.followUpCandidate(ledger: ledger,
                                                                            mode: TrainingNotificationGate.mode,
@@ -138,11 +141,13 @@ enum ActivitySuggestionNotifier {
     static func identifier(_ id: String) -> String { categoryPrefix + "suggestion." + id }
 
     /// "Today from 14:05 to 14:40, about 35 minutes." The same words the Today prompt uses.
-    static func spanLine(_ s: ActivitySuggestions.Suggestion, calendar: Calendar = .current) -> String {
+    static func spanLine(_ s: ActivitySuggestions.Group, calendar: Calendar = .current) -> String {
+        // The length of several stretches is in the title.
+        guard s.members.count == 1 else { return whenLine(s, calendar: calendar) }
         let fmt = AppClock.hourMinuteFormatter()
         let start = Date(timeIntervalSince1970: TimeInterval(s.start))
         let from = fmt.string(from: start), to = fmt.string(from: Date(timeIntervalSince1970: TimeInterval(s.end)))
-        let minutes = s.durationMinutes
+        let minutes = s.activeMinutes
         if calendar.isDateInToday(start) {
             return String(localized: "Today from \(from) to \(to). About \(minutes) minutes.")
         }
@@ -154,7 +159,7 @@ enum ActivitySuggestionNotifier {
     }
 
     /// "Today, 14:05 to 14:40": the span alone, for places that show the length as a number beside it.
-    static func whenLine(_ s: ActivitySuggestions.Suggestion, calendar: Calendar = .current) -> String {
+    static func whenLine(_ s: ActivitySuggestions.Group, calendar: Calendar = .current) -> String {
         let fmt = AppClock.hourMinuteFormatter()
         let start = Date(timeIntervalSince1970: TimeInterval(s.start))
         let from = fmt.string(from: start), to = fmt.string(from: Date(timeIntervalSince1970: TimeInterval(s.end)))
@@ -164,37 +169,56 @@ enum ActivitySuggestionNotifier {
         return String(localized: "\(day), \(from) to \(to)")
     }
 
-    static func title(_ s: ActivitySuggestions.Suggestion) -> String {
-        s.track == .walk ? String(localized: "Walk detected") : String(localized: "Activity detected")
+    /// "Workout, 3 parts, 1 h 1 min" for several stretches.
+    static func title(_ s: ActivitySuggestions.Group) -> String {
+        let parts = s.members.count
+        guard parts > 1 else {
+            return s.track == .walk ? String(localized: "Walk detected") : String(localized: "Activity detected")
+        }
+        let (hours, minutes) = s.activeMinutes.quotientAndRemainder(dividingBy: 60)
+        return hours > 0 ? String(localized: "Workout, \(parts) parts, \(hours) h \(minutes) min")
+            : String(localized: "Workout, \(parts) parts, \(minutes) min")
     }
 
-    private static func post(_ s: ActivitySuggestions.Suggestion, trigger: UNNotificationTrigger?, calendar: Calendar) {
+    private static func post(_ s: ActivitySuggestions.Group, trigger: UNNotificationTrigger?, calendar: Calendar) {
         let content = UNMutableNotificationContent()
         content.title = title(s)
         content.body = spanLine(s, calendar: calendar)
         content.categoryIdentifier = categoryPrefix + s.likelyKind.rawValue
         content.userInfo = [idKey: s.id, TrainingNotificationGate.userInfoKey: s.id]
         content.threadIdentifier = "noop.activity"
-        UNUserNotificationCenter.current().add(
-            UNNotificationRequest(identifier: identifier(s.id), content: content, trigger: trigger))
+        let request = UNNotificationRequest(identifier: identifier(s.id), content: content, trigger: trigger)
+        let center = UNUserNotificationCenter.current()
+        guard let sport = s.usualSport else {
+            center.add(request)
+            return
+        }
+        // Its save button names the sport it saves, so it needs a category of its own.
+        content.categoryIdentifier = categoryPrefix + "sport." + sport
+        let named = category(content.categoryIdentifier, saveTitle: saveTitle(sport: ActivitySuggestionCenter.likelySportName(s)))
+        center.getNotificationCategories { existing in
+            center.setNotificationCategories(existing.filter { $0.identifier != named.identifier }.union([named]))
+            center.add(request)
+        }
     }
 
     /// A button or a tap on one of these notifications. Saving and "Not training" answer in place; a tap and
-    /// "Other kind…" open the logging sheet for the suggestion (`ActivitySuggestionSheetHost`).
+    /// "Other kind…" open the workout editor for the suggestion (`ActivitySuggestionSheetHost`).
     @MainActor
     static func handle(actionIdentifier: String, userInfo: [AnyHashable: Any]) {
         guard let id = userInfo[idKey] as? String else { return }
         let center = ActivitySuggestionCenter.shared
         Task { @MainActor in
             await center.reload()
-            guard let s = center.all.first(where: { $0.id == id }), s.state == .open else { return }
+            guard let group = ActivitySuggestions.grouped(center.all).first(where: { $0.members.contains { $0.id == id } })
+            else { return }
             switch actionIdentifier {
             case saveAction:
-                await center.confirm([s], parts: [ActivitySuggestionCenter.prefill(s)], origin: .notification)
+                await center.confirm(group, parts: ActivitySuggestionCenter.prefill(group), origin: .notification)
             case notTrainingAction:
-                await center.answer(s, .everyday, origin: .notification)
+                await center.answer(group, .everyday, origin: .notification)
             default:
-                center.openRequest = .init(suggestion: s, origin: .notification)
+                center.openRequest = .init(group: group, origin: .notification)
             }
         }
     }

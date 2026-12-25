@@ -51,6 +51,8 @@ public enum ActivitySuggestions {
         /// Start of the wearer's own closest confirmed session of the same kind (`ActivityLikeBefore`), when that kind
         /// was put first because of it: "like on Tuesday".
         public var likeBefore: Int? = nil
+        /// The sport the wearer last saved around this time of the week (`usualSport`); the kinds name no match sport.
+        public var usualSport: String? = nil
 
         public var id: String { "\(track.rawValue):\(start)" }
         public var durationMinutes: Int { (end - start) / 60 }
@@ -73,7 +75,7 @@ public enum ActivitySuggestions {
     public static func resolve(candidates: [ActivityCandidateRow], answers: [ActivitySuggestionAnswer],
                                workouts: [WorkoutRow], sessions: [Range<Int>] = [], legacyDismissed: [Range<Int>] = [],
                                settings: Settings, dataThrough: Int? = nil,
-                               history: [WorkoutRow] = []) -> [Suggestion] {
+                               history: [WorkoutRow] = [], calendar: Calendar = .current) -> [Suggestion] {
         let logged = workouts.filter { WorkoutSource.classify($0.source) != .detected && $0.endTs > $0.startTs }
             .map { $0.startTs..<$0.endTs } + sessions
         let first = candidates.compactMap { row -> Suggestion? in
@@ -107,7 +109,9 @@ public enum ActivitySuggestions {
                               kinds: kinds,
                               ruleVersion: row.ruleVersion, state: state, asks: candidate.asks(at: settings.level),
                               dataThrough: dataThrough, strapStepsMissing: candidate.strapStepsMissing,
-                              likeBefore: likeBefore)
+                              likeBefore: likeBefore,
+                              usualSport: state == .open && track == .heartRate
+                                ? usualSport(at: row.startTs, history: history, calendar: calendar) : nil)
         }
         // A heart-rate span right beside a walk the wearer already settled is that walk's edge, not a second
         // activity: it follows the walk instead of asking again.
@@ -164,6 +168,98 @@ public enum ActivitySuggestions {
     public static func inbox(_ all: [Suggestion], now: Int) -> [Suggestion] {
         all.filter { $0.end > now - listDays * 86_400 && $0.isSettled(now: now) && isAskable($0, now: now) }
             .sorted { $0.start > $1.start }
+    }
+
+    // MARK: - One evening is one question
+
+    /// The longest rest between two stretches of one workout. A heart-rate stretch is asked about only once the data
+    /// reaches this far past it too, so an evening of matches is not asked about after the first one.
+    public static let groupRestSeconds = 30 * 60
+
+    /// Open stretches that belong to one workout, oldest first: a walk alone, or heart-rate stretches with short
+    /// rests between them.
+    public struct Group: Equatable, Sendable, Identifiable {
+        public let members: [Suggestion]
+
+        /// The first member's, so it stays the same when a later stretch joins.
+        public var id: String { members[0].id }
+        public var start: Int { members[0].start }
+        public var end: Int { members[members.count - 1].end }
+        public var track: ActivityCandidates.Track { members[0].track }
+        public var likelyKind: ActivityDetectionScore.Kind { members[0].likelyKind }
+        public var usualSport: String? { members.lazy.compactMap(\.usualSport).first }
+        /// The minutes of the stretches, without the rests.
+        public var activeMinutes: Int { members.reduce(0) { $0 + $1.durationMinutes } }
+        /// The average over the stretches, each by its length.
+        public var avgBpm: Int? {
+            let measured = members.compactMap { m in m.avgBpm.map { (bpm: $0, seconds: m.end - m.start) } }
+            let seconds = measured.reduce(0) { $0 + $1.seconds }
+            guard seconds > 0 else { return nil }
+            return Int((Double(measured.reduce(0) { $0 + $1.bpm * $1.seconds }) / Double(seconds)).rounded())
+        }
+
+        public init(_ first: Suggestion, _ others: [Suggestion] = []) { members = [first] + others }
+
+        /// Asked about when one stretch is worth it (`isAskable`) and none can follow any more.
+        func isAskable(now: Int) -> Bool {
+            members.contains { ActivitySuggestions.isAskable($0, now: now) } && members.allSatisfy { m in
+                m.track == .walk ? m.isSettled(now: now) : m.end + groupRestSeconds <= min(now, m.dataThrough ?? now)
+            }
+        }
+    }
+
+    /// The open suggestions as the workouts they are asked about, newest first: heart-rate stretches of one day (from
+    /// 04:00) with rests of at most `groupRestSeconds` that could be the same activity.
+    public static func grouped(_ all: [Suggestion], calendar: Calendar = .current) -> [Group] {
+        var groups: [Group] = []
+        var joinable: Int?
+        for s in all.filter({ $0.state == .open }).sorted(by: { $0.start < $1.start }) {
+            guard s.track == .heartRate else {
+                groups.append(Group(s))
+                continue
+            }
+            if let i = joinable, let last = groups[i].members.last, s.start - last.end <= groupRestSeconds,
+               dayKey(last.start - 4 * 3600, calendar) == dayKey(s.start - 4 * 3600, calendar),
+               couldBeTheSame(last, s) {
+                groups[i] = Group(groups[i].members[0], Array(groups[i].members.dropFirst()) + [s])
+            } else {
+                joinable = groups.count
+                groups.append(Group(s))
+            }
+        }
+        return groups.sorted { $0.start > $1.start }
+    }
+
+    /// Whether two stretches share one of their two likeliest kinds. The kind is only a guess from the steps, and the
+    /// matches of one evening are guessed as "walk" or "strength" by chance; lifting and then a run stay two.
+    private static func couldBeTheSame(_ a: Suggestion, _ b: Suggestion) -> Bool {
+        a.likelyKind == b.likelyKind || !Set(a.kinds.prefix(2)).isDisjoint(with: b.kinds.prefix(2))
+    }
+
+    /// The groups to ask about, newest first, by the same test as `toAsk`. A stretch below the wearer's level comes
+    /// along with its neighbours. "Later" on one member put off the whole group.
+    public static func groupsToAsk(_ all: [Suggestion], now: Int, snoozed: Set<String> = [],
+                                   calendar: Calendar = .current) -> [Group] {
+        grouped(all, calendar: calendar).filter { group in
+            group.isAskable(now: now) && !group.members.contains { snoozed.contains($0.id) }
+        }
+    }
+
+    /// The sport of the wearer's own last workout on that weekday that began within two hours of that time of day:
+    /// Thursday evening is football. A walk names nothing, and neither does "Workout".
+    static func usualSport(at start: Int, history: [WorkoutRow], calendar: Calendar) -> String? {
+        func week(_ ts: Int) -> (weekday: Int, minute: Int) {
+            let c = calendar.dateComponents([.weekday, .hour, .minute], from: Date(timeIntervalSince1970: TimeInterval(ts)))
+            return (c.weekday ?? 0, (c.hour ?? 0) * 60 + (c.minute ?? 0))
+        }
+        let at = week(start)
+        return history.filter { row in
+            guard row.startTs < start, [.manual, .confirmed].contains(WorkoutSource.classify(row.source)),
+                  ActivityDetectionScore.Kind.of(sport: row.sport) != .walk,
+                  !["workout", "activity", "other", "detected"].contains(row.sport.lowercased()) else { return false }
+            let then = week(row.startTs)
+            return then.weekday == at.weekday && abs(then.minute - at.minute) <= 120
+        }.max { $0.startTs < $1.startTs }?.sport
     }
 
     /// The logging sheet's chips for a day: every open suggestion of that day, below the level too, so a
