@@ -227,4 +227,61 @@ final class TrainingSessionResolverTests: XCTestCase {
         XCTAssertEqual(result.sessions.count, 2)
         XCTAssertTrue(result.ambiguous.isEmpty)
     }
+
+    /// Three linked parts with separate Apple Health copies on parts 1 and 2 fuse into one session
+    /// of 61 minutes with no ambiguous candidates.
+    func testPartsGroupWithSeparateCopiesOnTwoPartsResolvesToOneSession() {
+        let p1 = WorkoutRow(startTs: 0, endTs: 1140, sport: "soccer", source: "manual",
+                            durationS: 1140, energyKcal: 200, avgHr: 150, maxHr: 175, strain: 30,
+                            distanceM: nil, zonesJSON: nil, notes: "evening", steps: nil)
+        let p2 = WorkoutRow(startTs: 2160, endTs: 3480, sport: "soccer", source: "manual",
+                            durationS: 1320, energyKcal: 250, avgHr: 160, maxHr: 184, strain: 35,
+                            distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let p3 = WorkoutRow(startTs: 4740, endTs: 5940, sport: "soccer", source: "manual",
+                            durationS: 1200, energyKcal: 210, avgHr: 155, maxHr: 180, strain: 32,
+                            distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let copy1 = WorkoutRow(startTs: 10, endTs: 1130, sport: "Soccer", source: "apple-health",
+                               durationS: 1120, energyKcal: 220, avgHr: 151, maxHr: 176, strain: nil,
+                               distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let copy2 = WorkoutRow(startTs: 2170, endTs: 3470, sport: "Soccer", source: "apple-health",
+                               durationS: 1300, energyKcal: 260, avgHr: 161, maxHr: 185, strain: nil,
+                               distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let links: [WorkoutKey: String] = [
+            WorkoutKey(deviceId: "my-whoop", startTs: 0, sport: "soccer"): "evening-3",
+            WorkoutKey(deviceId: "my-whoop", startTs: 2160, sport: "soccer"): "evening-3",
+            WorkoutKey(deviceId: "my-whoop", startTs: 4740, sport: "soccer"): "evening-3",
+        ]
+
+        let result = TrainingSessionResolver.resolve(rows: [p1, p2, p3, copy1, copy2], metadata: [], links: [],
+                                                     preferences: [], partLinks: links)
+        XCTAssertEqual(result.sessions.count, 1)
+        XCTAssertEqual(result.sessions[0].id, "parts|evening-3")
+        XCTAssertEqual(result.sessions[0].row.durationS, 61 * 60)
+        XCTAssertTrue(result.ambiguous.isEmpty)
+    }
+
+    /// Two external copies that overlap the same part by more than half stay ambiguous.
+    func testPartsGroupWithTwoOverlappingCopiesOnSamePartStaysAmbiguous() {
+        let p1 = WorkoutRow(startTs: 0, endTs: 1140, sport: "soccer", source: "manual",
+                            durationS: 1140, energyKcal: 200, avgHr: 150, maxHr: 175, strain: 30,
+                            distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let p2 = WorkoutRow(startTs: 2160, endTs: 3480, sport: "soccer", source: "manual",
+                            durationS: 1320, energyKcal: 250, avgHr: 160, maxHr: 184, strain: 35,
+                            distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let copyA = WorkoutRow(startTs: 10, endTs: 1130, sport: "Soccer", source: "apple-health",
+                               durationS: 1120, energyKcal: 220, avgHr: 151, maxHr: 176, strain: nil,
+                               distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let copyB = WorkoutRow(startTs: 20, endTs: 1140, sport: "Soccer", source: "oura-api",
+                               durationS: 1120, energyKcal: 230, avgHr: 152, maxHr: 177, strain: nil,
+                               distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let links: [WorkoutKey: String] = [
+            WorkoutKey(deviceId: "my-whoop", startTs: 0, sport: "soccer"): "evening-amb",
+            WorkoutKey(deviceId: "my-whoop", startTs: 2160, sport: "soccer"): "evening-amb",
+        ]
+
+        let result = TrainingSessionResolver.resolve(rows: [p1, p2, copyA, copyB], metadata: [], links: [],
+                                                     preferences: [], partLinks: links)
+        XCTAssertEqual(result.sessions.count, 3)
+        XCTAssertEqual(result.ambiguous.count, 1)
+    }
 }

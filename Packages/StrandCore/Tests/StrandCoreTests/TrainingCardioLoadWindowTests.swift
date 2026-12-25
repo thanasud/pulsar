@@ -1,5 +1,7 @@
 import XCTest
+import WhoopProtocol
 import WhoopStore
+import StrandAnalytics
 import StrandCore
 
 /// One physical bout is priced once. Two components the wearer has not ruled on yet stay separate on
@@ -52,5 +54,122 @@ final class TrainingCardioLoadWindowTests: XCTestCase {
                                                                     maxHR: 190, dataRevision: 4))
         XCTAssertNotEqual(base, CardioLoadPricing.cardioLoadMemoKey(session: session(), maxHR: 190,
                                                                     dataRevision: 4, recipeVersion: 99))
+    }
+
+    /// A walk logged in the rest between two linked matches must not mark the group as a duplicate
+    /// in either pricing or zone binning, while a whole-evening copy still does.
+    func testRestWalkDoesNotRemoveGroupLoadOrZonesAndWholeEveningCopyStillDuplicates() async throws {
+        let store = try await WhoopStore.inMemory()
+        let reader = StoreReader(store: store, activeDeviceId: "strap", registeredWhoopIds: ["strap"])
+        let base = 1_700_000_000 - (1_700_000_000 % 60)
+        // Part 1: 0..19 min, rest/walk: 19..36 min, Part 2: 36..58 min
+        let p1 = WorkoutRow(startTs: base, endTs: base + 19 * 60, sport: "soccer", source: "manual",
+                            durationS: 19 * 60, energyKcal: 200, avgHr: 155, maxHr: 175, strain: nil,
+                            distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let p2 = WorkoutRow(startTs: base + 36 * 60, endTs: base + 58 * 60, sport: "soccer", source: "manual",
+                            durationS: 22 * 60, energyKcal: 240, avgHr: 160, maxHr: 180, strain: nil,
+                            distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let walk = WorkoutRow(startTs: base + 19 * 60, endTs: base + 36 * 60, sport: "Walking", source: "manual",
+                              durationS: 17 * 60, energyKcal: 70, avgHr: 100, maxHr: 112, strain: nil,
+                              distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let groupRow = WorkoutRow(startTs: base, endTs: base + 58 * 60, sport: "soccer", source: "manual",
+                                  durationS: 41 * 60, energyKcal: 440, avgHr: 158, maxHr: 180, strain: nil,
+                                  distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let watchCopy = WorkoutRow(startTs: base + 10, endTs: base + 58 * 60 - 10, sport: "Soccer",
+                                   source: "apple-health", durationS: 58 * 60 - 20, energyKcal: 600,
+                                   avgHr: 145, maxHr: 180, strain: nil, distanceM: nil, zonesJSON: nil,
+                                   notes: nil, steps: nil)
+
+        try await store.replaceWorkoutParts(
+            upserts: [WorkoutPartWrite(deviceId: "strap", row: p1), WorkoutPartWrite(deviceId: "strap", row: p2)],
+            groupId: "g-rest",
+            groupKeys: [WorkoutKey(deviceId: "strap", startTs: p1.startTs, sport: "soccer"),
+                        WorkoutKey(deviceId: "strap", startTs: p2.startTs, sport: "soccer")],
+            removeLinkKeys: [], deleteWorkouts: [])
+
+        let hr = stride(from: base, to: base + 58 * 60, by: 2).map { ts -> HRSample in
+            let inRest = ts >= walk.startTs && ts < walk.endTs
+            return HRSample(ts: ts, bpm: inRest ? 102 : 158)
+        }
+        try await store.insert(Streams(hr: hr), deviceId: "strap")
+
+        let groupSession = UnifiedTrainingSession(id: "parts|g-rest", kind: .other, row: groupRow,
+                                                  components: [TrainingSessionComponent(id: "parts|g-rest",
+                                                                                        row: groupRow, metadata: nil)],
+                                                  fusionOrigin: "parts")
+        let walkSession = UnifiedTrainingSession(id: "walk-rest", kind: .endurance, row: walk,
+                                                 components: [TrainingSessionComponent(id: "walk-rest",
+                                                                                       row: walk, metadata: nil)],
+                                                 fusionOrigin: "automatic")
+        let priced = await CardioLoadPricing.price([groupSession, walkSession], reader: reader, maxHR: 190,
+                                                   sex: "male", dataRevision: 1, cache: CardioLoadCache(),
+                                                   budget: 100, recompute: true)
+        XCTAssertTrue(priced.resolution.duplicateSessionIds.isEmpty)
+        XCTAssertNotNil(priced.resolution.loads["parts|g-rest"])
+        XCTAssertNotNil(priced.resolution.loads["walk-rest"])
+
+        let zoneSet = HRZones.zones(maxHR: 190)
+        let zones = await CardioLoadPricing.sessionZoneMinutes(for: [groupSession, walkSession], reader: reader,
+                                                               zoneSet: zoneSet)
+        XCTAssertEqual(zones?.sessionsRead, 2)
+
+        // Whole-evening Watch copy starts slightly later so it is priced before the group; the group is marked duplicate.
+        let copySession = UnifiedTrainingSession(id: "watch-copy", kind: .other, row: watchCopy,
+                                                 components: [TrainingSessionComponent(id: "watch-copy",
+                                                                                       row: watchCopy, metadata: nil)],
+                                                 fusionOrigin: "automatic")
+        let withCopy = await CardioLoadPricing.price([groupSession, copySession], reader: reader, maxHR: 190,
+                                                     sex: "male", dataRevision: 2, cache: CardioLoadCache(),
+                                                     budget: 100, recompute: true)
+        XCTAssertTrue(withCopy.resolution.duplicateSessionIds.contains("parts|g-rest"))
+    }
+
+    /// Adding a middle part after 7 days keeps the same group id and outer bounds, so the fingerprint
+    /// must include every part span to invalidate the old final ledger row.
+    func testAddingMiddlePartInvalidatesFinalLedgerRow() async throws {
+        let store = try await WhoopStore.inMemory()
+        let reader = StoreReader(store: store, activeDeviceId: "strap", registeredWhoopIds: ["strap"])
+        let base = 1_700_000_000 - (1_700_000_000 % 60)
+        let p1 = WorkoutRow(startTs: base, endTs: base + 15 * 60, sport: "soccer", source: "manual",
+                            durationS: 15 * 60, energyKcal: 180, avgHr: 155, maxHr: 175, strain: nil,
+                            distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let p2 = WorkoutRow(startTs: base + 25 * 60, endTs: base + 40 * 60, sport: "soccer", source: "manual",
+                            durationS: 15 * 60, energyKcal: 180, avgHr: 160, maxHr: 178, strain: nil,
+                            distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let p3 = WorkoutRow(startTs: base + 50 * 60, endTs: base + 65 * 60, sport: "soccer", source: "manual",
+                            durationS: 15 * 60, energyKcal: 180, avgHr: 155, maxHr: 176, strain: nil,
+                            distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let hr = stride(from: base, to: base + 65 * 60, by: 2).map { HRSample(ts: $0, bpm: 158) }
+        try await store.insert(Streams(hr: hr), deviceId: "strap")
+
+        let k1 = WorkoutKey(deviceId: "strap", startTs: p1.startTs, sport: "soccer")
+        let k2 = WorkoutKey(deviceId: "strap", startTs: p2.startTs, sport: "soccer")
+        let k3 = WorkoutKey(deviceId: "strap", startTs: p3.startTs, sport: "soccer")
+        try await store.replaceWorkoutParts(upserts: [WorkoutPartWrite(deviceId: "strap", row: p1),
+                                                      WorkoutPartWrite(deviceId: "strap", row: p3)],
+                                            groupId: "g-mid", groupKeys: [k1, k3],
+                                            removeLinkKeys: [], deleteWorkouts: [])
+
+        let outerRow = WorkoutRow(startTs: p1.startTs, endTs: p3.endTs, sport: "soccer", source: "manual",
+                                  durationS: 30 * 60, energyKcal: 360, avgHr: 155, maxHr: 176, strain: nil,
+                                  distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let session = UnifiedTrainingSession(id: "parts|g-mid", kind: .other, row: outerRow,
+                                             components: [TrainingSessionComponent(id: "parts|g-mid",
+                                                                                   row: outerRow, metadata: nil)],
+                                             fusionOrigin: "parts")
+        let cache = CardioLoadCache()
+        let first = await CardioLoadPricing.price([session], reader: reader, maxHR: 190, sex: "male",
+                                                  dataRevision: 1, cache: cache, budget: 100, recompute: true)
+        let firstLoad = try XCTUnwrap(first.resolution.loads["parts|g-mid"])
+
+        // Now add middle part p2 under the same groupId and same outer start/end.
+        try await store.replaceWorkoutParts(upserts: [WorkoutPartWrite(deviceId: "strap", row: p2)],
+                                            groupId: "g-mid", groupKeys: [k1, k2, k3],
+                                            removeLinkKeys: [], deleteWorkouts: [])
+        let second = await CardioLoadPricing.price([session], reader: reader, maxHR: 190, sex: "male",
+                                                   dataRevision: 1, cache: cache, budget: 100, recompute: false)
+        let secondLoad = try XCTUnwrap(second.resolution.loads["parts|g-mid"])
+        XCTAssertGreaterThan(secondLoad.trimp, firstLoad.trimp * 1.3)
+        XCTAssertGreaterThan(secondLoad.coveredMinutes, firstLoad.coveredMinutes + 10)
     }
 }

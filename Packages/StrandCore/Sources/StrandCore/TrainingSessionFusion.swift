@@ -166,19 +166,50 @@ public enum TrainingSessionResolver {
             }
         }
         var ambiguous: [[TrainingSessionComponent]] = []
+        let highPartners: [Int: [Int]] = Dictionary(uniqueKeysWithValues: components.indices.map { i in
+            let high = (candidateSets[i] ?? []).filter { matchesHighConfidence(components[i], components[$0]) }
+            return (i, high)
+        })
+        var joinedToGroup: Set<Int> = []
+        var joinedPartnersByGroup: [Int: Set<Int>] = [:]
         for i in components.indices {
             guard let candidates = candidateSets[i], !candidates.isEmpty else { continue }
-            let high = candidates.filter { matchesHighConfidence(components[i], components[$0]) }
+            let high = highPartners[i] ?? []
             // Auto-link only a MUTUALLY unambiguous pair: each side's single high-confidence partner is
             // the other. Anything else — one row overlapping two candidates, or a partner that also
             // matches a third row — is the wearer's call, so it stays separate and is reported once,
             // by its lowest-indexed member, rather than once per member.
-            let mutual = high.count == 1
-                && (candidateSets[high[0]]?.filter { matchesHighConfidence(components[high[0]], components[$0]) }.count ?? 0) == 1
+            let mutual = high.count == 1 && (highPartners[high[0]]?.count ?? 0) == 1
             if mutual {
                 join(i, high[0])
-            } else if candidates.allSatisfy({ $0 > i }) {
-                ambiguous.append(([i] + candidates.sorted()).map { components[$0] })
+                continue
+            }
+            // A non-group component may join a parts group when that group is its only high-confidence
+            // partner and no other high-confidence partner of the group overlaps it by more than half.
+            if partMembersById[components[i].id] == nil,
+               high.count == 1,
+               partMembersById[components[high[0]].id] != nil {
+                let g = high[0]
+                let gHigh = highPartners[g] ?? []
+                let conflicts = gHigh.contains { other in
+                    other != i && overlapShare(components[i].row, components[other].row) > 0.5
+                }
+                if !conflicts {
+                    join(i, g)
+                    joinedToGroup.insert(i)
+                    joinedPartnersByGroup[g, default: []].insert(i)
+                }
+            }
+        }
+        for i in components.indices {
+            guard let candidates = candidateSets[i], !candidates.isEmpty else { continue }
+            if joinedToGroup.contains(i) { continue }
+            let high = highPartners[i] ?? []
+            let mutual = high.count == 1 && (highPartners[high[0]]?.count ?? 0) == 1
+            if mutual { continue }
+            let remaining = candidates.filter { joinedPartnersByGroup[i]?.contains($0) != true }
+            if !remaining.isEmpty, remaining.allSatisfy({ $0 > i }) {
+                ambiguous.append(([i] + remaining.sorted()).map { components[$0] })
             }
         }
 

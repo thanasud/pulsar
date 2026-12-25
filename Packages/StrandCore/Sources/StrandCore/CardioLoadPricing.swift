@@ -231,23 +231,36 @@ public enum CardioLoadPricing {
         for session in ordered {
             let start = session.row.startTs
             let end = session.row.endTs
-            if priced.contains(where: { Self.describesSameMinutes($0, (start, end)) }) {
+            let spans: [(start: Int, end: Int)]
+            if session.id.hasPrefix(WhoopStore.workoutPartsSessionPrefix), let store {
+                let groupId = String(session.id.dropFirst(WhoopStore.workoutPartsSessionPrefix.count))
+                let found = await Self.partSpans(groupId: groupId, store: store)
+                spans = found.count > 1 ? found : [(start, end)]
+            } else {
+                spans = [(start, end)]
+            }
+            if spans.contains(where: { span in priced.contains(where: { Self.describesSameMinutes($0, span) }) }) {
                 resolution.duplicateSessionIds.insert(session.id)
                 continue
             }
-            let fingerprint = Self.cardioLoadFingerprint(session: session)
+            var fingerprint = Self.cardioLoadFingerprint(session: session)
+            var memoKey = Self.cardioLoadMemoKey(session: session, maxHR: maxHR, sex: sex, dataRevision: dataRevision)
+            if spans.count > 1 {
+                let partsSuffix = "|parts:" + spans.map { "\($0.start)-\($0.end)" }.joined(separator: ",")
+                fingerprint += partsSuffix
+                memoKey += partsSuffix
+            }
             let stored = ledger[session.id]
             if !recompute, let stored, Self.ledgerRowIsFinal(stored, fingerprint: fingerprint, sessionEnd: end) {
                 if let load = Self.cardioLoad(from: stored) {
                     resolution.record(load)
-                    priced.append((start, end))
+                    priced.append(contentsOf: spans)
                 }
                 continue
             }
-            let memoKey = Self.cardioLoadMemoKey(session: session, maxHR: maxHR, sex: sex, dataRevision: dataRevision)
             if !recompute, let memo = await cache.load(for: memoKey) {
                 resolution.record(memo)
-                priced.append((start, end))
+                priced.append(contentsOf: spans)
                 continue
             }
             if !recompute, await cache.isUnpriceable(memoKey) { continue }
@@ -279,34 +292,30 @@ public enum CardioLoadPricing {
                                                                   fallback: resting))
                 : nil
             var load: TrainingCardioLoad?
-            if session.id.hasPrefix(WhoopStore.workoutPartsSessionPrefix), let store {
-                let groupId = String(session.id.dropFirst(WhoopStore.workoutPartsSessionPrefix.count))
-                let spans = await Self.partSpans(groupId: groupId, store: store)
-                if spans.count > 1 {
-                    var totalTrimp = 0.0
-                    var totalCovered = 0
-                    var totalPossible = 0
-                    let sourceUsed: TrainingCardioLoad.Source = .noopBand
-                    for span in spans {
-                        let partSamples = await reader?.hrSamples(from: span.start, to: span.end, limit: 20_000) ?? []
-                        if let partLoad = Self.makeCardioLoad(sessionId: session.id, samples: partSamples,
-                                                              start: span.start, end: span.end, source: .noopBand,
-                                                              maxHR: maxHR, restingHR: resting, sex: sex,
-                                                              walkingGate: gate) {
-                            totalTrimp += partLoad.trimp
-                            totalCovered += partLoad.coveredMinutes
-                            totalPossible += partLoad.possibleMinutes
-                        } else {
-                            let partCov = Self.traceCoverage(partSamples, start: span.start, end: span.end)
-                            totalPossible += partCov.possible
-                        }
+            if spans.count > 1 {
+                var totalTrimp = 0.0
+                var totalCovered = 0
+                var totalPossible = 0
+                let sourceUsed: TrainingCardioLoad.Source = .noopBand
+                for span in spans {
+                    let partSamples = await reader?.hrSamples(from: span.start, to: span.end, limit: 20_000) ?? []
+                    if let partLoad = Self.makeCardioLoad(sessionId: session.id, samples: partSamples,
+                                                          start: span.start, end: span.end, source: .noopBand,
+                                                          maxHR: maxHR, restingHR: resting, sex: sex,
+                                                          walkingGate: gate) {
+                        totalTrimp += partLoad.trimp
+                        totalCovered += partLoad.coveredMinutes
+                        totalPossible += partLoad.possibleMinutes
+                    } else {
+                        let partCov = Self.traceCoverage(partSamples, start: span.start, end: span.end)
+                        totalPossible += partCov.possible
                     }
-                    if totalCovered > 0 {
-                        load = TrainingCardioLoad(sessionId: session.id, trimp: totalTrimp,
-                                                  effort: StrainScorer.banisterLaneEffort(totalTrimp, sex: sex),
-                                                  source: sourceUsed, coveredMinutes: totalCovered,
-                                                  possibleMinutes: totalPossible)
-                    }
+                }
+                if totalCovered > 0 {
+                    load = TrainingCardioLoad(sessionId: session.id, trimp: totalTrimp,
+                                              effort: StrainScorer.banisterLaneEffort(totalTrimp, sex: sex),
+                                              source: sourceUsed, coveredMinutes: totalCovered,
+                                              possibleMinutes: totalPossible)
                 }
             }
             if load == nil {
@@ -328,7 +337,7 @@ public enum CardioLoadPricing {
                kept.source != .averageHeartRate {
                 // The raw heart rate is gone; the stored answer is the only one left. Keep it untouched.
                 resolution.record(kept)
-                priced.append((start, end))
+                priced.append(contentsOf: spans)
                 continue
             }
             if load == nil {
@@ -346,7 +355,7 @@ public enum CardioLoadPricing {
                     written.append(Self.carriedRow(older, fingerprint: fingerprint))
                     resolution.record(kept)
                     await cache.remember(kept, for: memoKey)
-                    priced.append((start, end))
+                    priced.append(contentsOf: spans)
                     continue
                 }
             }
@@ -362,7 +371,7 @@ public enum CardioLoadPricing {
             }
             resolution.record(load)
             await cache.remember(load, for: memoKey)
-            priced.append((start, end))
+            priced.append(contentsOf: spans)
         }
         if !written.isEmpty { try? await store?.upsertTrainingSessionLoads(written) }
         return (resolution, computed)
@@ -394,12 +403,7 @@ public enum CardioLoadPricing {
             let start = session.row.startTs
             let end = session.row.endTs
             guard !duplicates.contains(session.id),
-                  end - start >= Self.cardioLoadMinimumSeconds,
-                  !binned.contains(where: { Self.describesSameMinutes($0, (start, end)) }) else { continue }
-            possible += 1
-            guard budget > 0 else { continue }
-            budget -= 1
-
+                  end - start >= Self.cardioLoadMinimumSeconds else { continue }
             let partSpans: [(start: Int, end: Int)]
             if session.id.hasPrefix(WhoopStore.workoutPartsSessionPrefix), let store {
                 let groupId = String(session.id.dropFirst(WhoopStore.workoutPartsSessionPrefix.count))
@@ -408,6 +412,12 @@ public enum CardioLoadPricing {
             } else {
                 partSpans = [(start, end)]
             }
+            guard !partSpans.contains(where: { span in binned.contains(where: { Self.describesSameMinutes($0, span) }) }) else {
+                continue
+            }
+            possible += 1
+            guard budget > 0 else { continue }
+            budget -= 1
             var samples: [HRSample] = []
             var fromBuckets = false
             if partSpans.count == 1 {
@@ -432,7 +442,7 @@ public enum CardioLoadPricing {
             }
             read += 1
             if fromBuckets { usedBuckets = true }
-            binned.append((start, end))
+            binned.append(contentsOf: partSpans)
         }
 
         guard read > 0, seconds.reduce(0, +) > 0 else { return nil }
