@@ -93,9 +93,7 @@ final class JournalMomentStore: ObservableObject {
             hasHistory: recent.contains { $0.provenance == .wearer }, sleepAnswered: sleepAnswered,
             caffeineLoggedToday: coffee, nightStored: (newestNight ?? "") >= calendarDay,
             sleepQualitySwitchedOff: settings.contains { $0.id == LivelyMoments.sleepScale && !$0.active })
-        // After the rule: it asks what ended since the opening before this one. An opening that shows something else
-        // does not count, or the workout would never be asked about.
-        if !busy { update { $0.recordOpened(at: nowTs) } }
+        // `recordOpened` is stamped by the caller (`SelfOpeningWindows`) once it confirms nothing else is open.
         guard let ask else { return nil }
         return await JournalMomentWindow(ask: ask, repo: repo)
     }
@@ -119,7 +117,8 @@ final class JournalMomentStore: ObservableObject {
     }
 
     nonisolated static func logged(_ intakes: [CaffeineIntake], on day: String, now: Date) -> Bool {
-        guard let start = StoreReader.localDay(fromKey: day) else { return false }
+        guard let midnight = StoreReader.localDay(fromKey: day) else { return false }
+        let start = Calendar.current.date(byAdding: .hour, value: JournalBook.logicalDayRolloverHour, to: midnight) ?? midnight
         return intakes.contains { $0.at >= start && $0.at <= now }
     }
 

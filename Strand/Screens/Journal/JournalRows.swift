@@ -112,7 +112,7 @@ struct JournalEntryRow: View, Equatable {
         let shape = RoundedRectangle(cornerRadius: style.cardRadius - 4, style: .continuous)
         VStack(alignment: .leading, spacing: 8) {
             mainLine
-            if showsIntakes { intakeChips.transition(.opacity.combined(with: .move(edge: .top))) }
+            if showsIntakes { intakeChips.transition(.opacity) }
         }
         .padding(.leading, 12)
         .padding(.trailing, 8)

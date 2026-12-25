@@ -23,7 +23,9 @@ struct ForgeJournalDemo: View {
             case "ask": JournalCatalogSheet(model: model)
             case "tidy": JournalTidyUpSheet(model: model)
             case "edit":
-                if let row = model.page?.rows.first(where: { model.entries[$0.id]?.captures.contains("amount") == true }) {
+                if let row = model.page?.rows.first(where: { model.entries[$0.id]?.captures.contains("amount") == true })
+                    ?? model.entries["caffeine"].map(JournalBook.openRow)
+                    ?? model.page?.rows.first {
                     JournalEntryEditor(model: model, row: row)
                 }
             case "own": JournalOwnEntrySheet(model: model)

@@ -53,14 +53,20 @@ struct SelfOpeningWindows: ViewModifier {
         // Interrupted, by a call or the notification centre: the app coming back starts over.
         guard !Task.isCancelled else { return }
         mayOpen = false
+        let nowTs = Int(Date().timeIntervalSince1970)
         if let next {
             guard isNothingOpen else { return }
-            moments.update { $0.recordShown(next.ask, at: Int(Date().timeIntervalSince1970)) }
+            moments.update {
+                $0.recordOpened(at: nowTs)
+                $0.recordShown(next.ask, at: nowTs)
+            }
             moment = next
             return
         }
+        guard isNothingOpen else { return }
+        moments.update { $0.recordOpened(at: nowTs) }
         let closed = moments.memory.lastClosedTs ?? 0
-        guard Int(Date().timeIntervalSince1970) - closed >= Self.letterGap, isNothingOpen else { return }
+        guard nowTs - closed >= Self.letterGap else { return }
         letter = UpdateStore.shared.nextLetter()
     }
 

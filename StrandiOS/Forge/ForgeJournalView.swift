@@ -36,7 +36,8 @@ struct ForgeJournalView: View {
                 }
                 // They follow the day, which decides where they stand.
                 .opacity(model.page == nil ? 0 : 1)
-                .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: model.page == nil)
+                .allowsHitTesting(model.page != nil)
+                .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: model.page == nil)
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)

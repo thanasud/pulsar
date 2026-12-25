@@ -402,11 +402,11 @@ struct RootTabView: View {
         }
         // Live's "Manage devices" affordance (and any future cross-screen link to Devices) routes here:
         // present the Devices manager in its own nav stack, the same way the quick-action screens do.
-        .sheet(isPresented: $showDevices) {
+        .sheet(isPresented: $showDevices, onDismiss: runPendingAfterDismiss) {
             devicesScreen
         }
         .sheet(item: $moment, onDismiss: runPendingAfterDismiss) { momentSheet($0) }
-        .sheet(item: $editedWorkout) { ForgeWorkoutEditor(target: $0) }
+        .sheet(item: $editedWorkout, onDismiss: runPendingAfterDismiss) { ForgeWorkoutEditor(target: $0) }
         .modifier(SelfOpeningWindows(moment: $moment, letter: $poppedLetter, isReady: homeScreenQuickActionsEnabled,
                                      isClear: { nothingPresented }, repo: model.repo))
         .fullScreenCover(item: $poppedLetter, onDismiss: runPendingAfterDismiss) { letter in
@@ -467,7 +467,7 @@ struct RootTabView: View {
         .liveSessionCover(isPresented: $showLiveSession)
         // v5 pillar deep-links (Insights hub / Lab Book / fused record / Rhythm) present as a sheet in
         // their own nav stack — the same idiom the quick-action + Devices screens use on iPhone.
-        .sheet(item: $routedPillar) { dest in
+        .sheet(item: $routedPillar, onDismiss: runPendingAfterDismiss) { dest in
             pillarScreen(dest)
         }
         // Honour a router request: Devices keeps its dedicated sheet; the v5 pillars route through the
@@ -503,11 +503,11 @@ struct RootTabView: View {
         .onChange(of: router.requestedDestination) { _, dest in
             switch dest {
             case .devices:
-                showDevices = true
                 router.requestedDestination = nil
+                closeSheets { showDevices = true }
             case .insightsHub, .labBook, .fusedRecord, .rhythm, .alarms:
-                routedPillar = dest
                 router.requestedDestination = nil
+                closeSheets { routedPillar = dest }
             case .coach:
                 // The fork keeps Coach under More rather than giving it a dedicated tab. Route every
                 // launcher and notification through that one canonical destination, and drop stale
@@ -651,20 +651,25 @@ struct RootTabView: View {
         }
     }
 
-    /// Closes the quick action, "All features", the letter and the question window, and does `action` once they are
-    /// gone: iOS drops a page asked for while another one is still leaving.
+    /// Closes the quick action, "All features", Devices, pillar sheets, the letter and the question window, and
+    /// does `action` once they are gone: iOS drops a page asked for while another one is still leaving.
     private func closeSheets(then action: @escaping () -> Void) {
-        let isOpen = quickAction != nil || showAllFeatures || poppedLetter != nil || moment != nil
+        let isOpen = quickAction != nil || showAllFeatures || showDevices || routedPillar != nil
+            || poppedLetter != nil || moment != nil || editedWorkout != nil
         pendingAfterDismiss = action
         quickAction = nil
         showAllFeatures = false
+        showDevices = false
+        routedPillar = nil
         poppedLetter = nil
         moment = nil
+        editedWorkout = nil
         if !isOpen { runPendingAfterDismiss() }
     }
 
     private func runPendingAfterDismiss() {
-        guard quickAction == nil, !showAllFeatures, poppedLetter == nil, moment == nil,
+        guard quickAction == nil, !showAllFeatures, !showDevices, routedPillar == nil,
+              poppedLetter == nil, moment == nil, editedWorkout == nil,
               let action = pendingAfterDismiss else { return }
         pendingAfterDismiss = nil
         action()
@@ -686,11 +691,12 @@ struct RootTabView: View {
 
     private func momentSheet(_ window: JournalMomentWindow) -> some View {
         JournalMomentSheet(window: window) { workout in
-            // Opens once this window is gone.
-            Task {
-                guard let row = await JournalMomentStore.shared.storedWorkout(workout, repo: model.repo) else { return }
-                pendingAfterDismiss = { editedWorkout = .init(editing: row) }
-                runPendingAfterDismiss()
+            // Queue the lookup before dismissing so onDismiss runs it cleanly once this sheet is gone.
+            closeSheets {
+                Task { @MainActor in
+                    guard let row = await JournalMomentStore.shared.storedWorkout(workout, repo: model.repo) else { return }
+                    editedWorkout = .init(editing: row)
+                }
             }
         }
         .environment(\.journalStyle, ForgeJournalView.style(opacity: 1))

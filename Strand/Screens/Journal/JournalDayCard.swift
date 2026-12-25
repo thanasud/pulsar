@@ -46,7 +46,6 @@ struct JournalDayCard: View {
                     VStack(alignment: .leading, spacing: 12) { content(page) }
                         .opacity(dimmed ? 0.45 : 1)
                         .allowsHitTesting(!switching)
-                        .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: page.day)
                         .animation(NoopMotion.gated(NoopMotion.value, reduced: reduceMotion), value: dimmed)
                 }
             }

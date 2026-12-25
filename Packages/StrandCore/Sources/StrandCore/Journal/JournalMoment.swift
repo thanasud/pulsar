@@ -518,7 +518,7 @@ public enum JournalMoment {
             for (id, _) in tRows where !seen.contains(id) {
                 guard let entry = entries[id], isEligibleEntry(entry),
                       entry.askWhenSet != JournalAskWhen.evening.rawValue,
-                      id == "morning_light" || entry.askWhenSet == JournalAskWhen.morning.rawValue else { continue }
+                      id == "morning_light" || (entry.custom && entry.askWhenSet == JournalAskWhen.morning.rawValue) else { continue }
                 seen.insert(id)
                 candidates.append(Candidate(id: id, day: pageToday.day, kind: kind(for: entry),
                                             ids: [id], sortIndex: entry.sortIndex, fixedRank: nil))

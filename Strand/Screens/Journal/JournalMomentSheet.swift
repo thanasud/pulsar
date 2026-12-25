@@ -19,8 +19,9 @@ struct JournalMomentSheet: View {
     @Environment(\.journalStyle) private var style
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// Something was answered, so closing says nothing about whether the window is wanted.
-    @State private var answered = false
+    /// Which questions currently hold an answer; clearing a scale step removes it.
+    @State private var answeredIds: Set<String> = []
+    private var answered: Bool { !answeredIds.isEmpty || effort != nil }
     /// "None yet", "Skip" and "Edit times": no answer, but no plain closing either.
     @State private var setAside = false
     @State private var finished = false
@@ -159,7 +160,9 @@ struct JournalMomentSheet: View {
                 } else {
                     JournalMomentQuestion(question: question, model: model,
                                           aboutYesterday: slot == .morning && question.day != window.ask.day,
-                                          answered: { answered = true })
+                                          onAnswerChanged: { id, hasValue in
+                                              if hasValue { answeredIds.insert(id) } else { answeredIds.remove(id) }
+                                          })
                 }
             }
         }
@@ -300,7 +303,6 @@ struct JournalMomentSheet: View {
         guard rpe != effort else { return }
         let before = effort, earlier = rating
         effort = rpe
-        answered = true
         ratingFailed = false
         StrandHaptic.light.play()
         let repo = repo
@@ -389,7 +391,7 @@ private struct JournalMomentQuestion: View {
     @ObservedObject var model: JournalBookModel
     /// A question the evening left open, asked the morning after.
     let aboutYesterday: Bool
-    let answered: () -> Void
+    let onAnswerChanged: (String, Bool) -> Void
     @State private var keepsAsking: Bool?
 
     var body: some View {
@@ -399,7 +401,7 @@ private struct JournalMomentQuestion: View {
                     ForEach(question.ids, id: \.self) { id in
                         if let entry = model.entries[id] {
                             JournalScaleRow(row: shown(entry), entry: entry, canEdit: true) { step in
-                                answered()
+                                onAnswerChanged(id, step != nil)
                                 model.rate(id, step: step)
                             }
                             .equatable()
@@ -412,7 +414,7 @@ private struct JournalMomentQuestion: View {
             } else if let entry = model.entries[question.id] {
                 JournalEntryRow(row: shown(entry), entry: entry, intakes: [], tint: JournalTint.category(entry.category),
                                 canEdit: true, note: note, asksOnly: true, confirm: { answer(true) },
-                                answer: { answer($0) }, clear: { model.clear(question.id) })
+                                answer: { answer($0) }, clear: { onAnswerChanged(question.id, false); model.clear(question.id) })
                     .equatable()
             }
             if question.offerStop { offer }
@@ -428,7 +430,7 @@ private struct JournalMomentQuestion: View {
 
     /// The same answer as yesterday brings yesterday's amount and time along, as confirming it on the page does.
     private func answer(_ yes: Bool) {
-        answered()
+        onAnswerChanged(question.id, true)
         if let row = model.page?.rows.first(where: { $0.id == question.id }), row.state == "suggested", row.answer == yes {
             model.answer(row.id, yes: yes, amount: row.amount, unit: row.unit, minute: row.minuteOfDay,
                          duration: row.durationMinutes, origin: .yesterday)
@@ -456,14 +458,14 @@ private struct JournalMomentQuestion: View {
             HStack(spacing: 8) {
                 JournalMomentChip(text: String(localized: "Stop asking"), on: keepsAsking == false, tint: StrandPalette.accent) {
                     keepsAsking = false
-                    answered()
+                    onAnswerChanged("offer:\(question.id)", true)
                     model.setAskWhen(question.id, .whenItHappens)
                 }
                 JournalMomentChip(text: String(localized: "moment.question.keep", defaultValue: "Keep"),
                                   on: keepsAsking == true, tint: StrandPalette.accent) {
                     if keepsAsking == false { model.setAskWhen(question.id, .anyTime) }
                     keepsAsking = true
-                    answered()
+                    onAnswerChanged("offer:\(question.id)", true)
                     JournalMomentStore.shared.update { $0.recordKeepAsking(question.id) }
                 }
             }

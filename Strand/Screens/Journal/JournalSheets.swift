@@ -196,6 +196,7 @@ struct JournalEntryEditor: View {
     @State private var yes = true
     @State private var amountText = ""
     @State private var hasTime = false
+    @State private var loadedMinute: Int?
     @State private var time = Date()
     @State private var minutes = 0.0
     /// The intake the form below the list changes; nil while none is picked.
@@ -277,7 +278,12 @@ struct JournalEntryEditor: View {
     }
 
     private var amount: Double? { Double(amountText.replacingOccurrences(of: ",", with: ".")) }
-    private var minuteOfDay: Int? { hasTime ? JournalBookModel.minuteNow(time) : nil }
+    private var minuteOfDay: Int? {
+        guard hasTime else { return nil }
+        let wasAfterMidnight = (loadedMinute ?? 0) >= 1440
+        return JournalBook.pickedMinuteOfDay(time: time, journalDay: model.page?.day ?? JournalBookModel.today,
+                                             wasAfterMidnight: wasAfterMidnight)
+    }
 
     private var tint: Color { JournalTint.category(entry?.category ?? "") }
 
@@ -314,6 +320,7 @@ struct JournalEntryEditor: View {
 
     private func fill(amount: Double?, minute: Int?, duration: Double?) {
         amountText = amount.map(Self.text) ?? ""
+        loadedMinute = minute
         if let m = minute {
             hasTime = true
             time = Calendar.current.date(bySettingHour: ((m % 1440) + 1440) % 1440 / 60, minute: m % 60, second: 0, of: Date()) ?? Date()
@@ -605,7 +612,7 @@ struct JournalEntryEditor: View {
                 roundButton("minus", label: String(localized: "Less")) { minutes = max(0, minutes - 5) }
                 Text("\(Int(minutes)) minutes")
                     .font(.system(.title3, design: .rounded).weight(.light).monospacedDigit())
-                    .contentTransition(.numericText())
+                    .modifier(NumericTextTransitionCompat())
                     .frame(maxWidth: .infinity, minHeight: 56)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(StrandPalette.surfaceInset))
                 roundButton("plus", label: String(localized: "More")) { minutes = min(600, minutes + 5) }
@@ -859,7 +866,7 @@ struct JournalCatalogSheet: View {
 
     private func rowCard(_ rows: [JournalBook.Entry]) -> some View {
         NoopCard(padding: 12) {
-            LazyVStack(spacing: 0) {
+            VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, entry in
                     if index > 0 { Divider().overlay(StrandPalette.hairline) }
                     JournalCatalogRow(entry: entry, isOn: model.isOn(entry), model: model).equatable()
@@ -1569,6 +1576,17 @@ struct JournalStackEditor: View {
                 let entry = model.entries[id]
                 stack.items.append(.init(behaviourId: id, amount: entry?.presets.first?.amount, unit: entry?.unit))
             }
+        }
+    }
+}
+
+/// Uses `.numericText()` on iOS 17+ / macOS 14+ while keeping macOS 13 compiling cleanly.
+private struct NumericTextTransitionCompat: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 17.0, macOS 14.0, *) {
+            content.contentTransition(.numericText())
+        } else {
+            content
         }
     }
 }

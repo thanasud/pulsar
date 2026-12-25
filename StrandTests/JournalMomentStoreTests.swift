@@ -45,6 +45,7 @@ final class JournalMomentStoreTests: XCTestCase {
                                       on: "2026-12-25", now: noon)
         }
         XCTAssertTrue(logged(8))
+        XCTAssertFalse(logged(1.5), "01:30 belongs to the previous journal evening (04:00 cutoff)")
         XCTAssertFalse(logged(-2))
         XCTAssertFalse(logged(14), "a later drink has not happened yet")
     }

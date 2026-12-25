@@ -558,4 +558,21 @@ final class JournalMomentTests: XCTestCase {
         )
         XCTAssertFalse(loaded.stopped.contains(.morning))
     }
+
+    func testCatalogueMorningEntryIsNotAskedOnTodayWhenYesterdayIsAnswered() {
+        let setting = JournalBehaviourSetting(id: "alcohol", askWhen: JournalAskWhen.morning.rawValue,
+                                              active: true, updatedTs: 1)
+        let obs = [JournalObservation(day: yesterday, behaviourId: "alcohol", answer: false, scale: nil,
+                                      provenance: .wearer)]
+        let yPage = emptyPage(day: yesterday, settings: [setting], observations: obs)
+        let tPage = emptyPage(day: today, settings: [setting])
+
+        let ask = JournalMoment.due(
+            now: at(25, 8), journalDay: today, calendarDay: today,
+            pageToday: tPage, pageYesterday: yPage, unrated: nil, effects: [],
+            memory: .init(), isBusy: false, hasHistory: true, sleepAnswered: true,
+            calendar: calendar
+        )
+        XCTAssertFalse(ask?.questions.contains { $0.id == "alcohol" } ?? false)
+    }
 }

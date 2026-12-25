@@ -110,14 +110,17 @@ final class JournalBookModel: ObservableObject {
         return true
     }
 
-    /// The history part, read off the main actor and published in one step.
+    /// The history part, read off the main actor through the write queue and published in one step.
     private func loadHistory(key: HistoryKey) async {
         let seen = queue.changes
-        guard let repo, let store = await repo.storeHandle(), let page else { return }
-        let history = await Self.readHistory(store: store, reader: repo.storeReader(store), page: page,
-                                             today: key.today)
+        let history = await queue.read { [weak self] () -> LoadedHistory? in
+            guard let self, let repo = self.repo, let store = await repo.storeHandle(), let page = self.page else {
+                return nil
+            }
+            return await Self.readHistory(store: store, reader: repo.storeReader(store), page: page, today: key.today)
+        }
         // A tap in the meantime brings its own read; this one would put back what it changed.
-        guard !Task.isCancelled, seen == queue.changes else { return }
+        guard let history, !Task.isCancelled, seen == queue.changes else { return }
         applyHistory(history)
         historyKey = key
     }
@@ -341,14 +344,22 @@ final class JournalBookModel: ObservableObject {
     @discardableResult
     func restNo() -> Save { change(.restNo) }
 
-    /// Logs a set. Its rows wait for the store: a set can add to what is there, so guessing would show wrong amounts.
+    /// Logs a set. Optimistically marks non-caffeine rows answered on the local page so rapid taps
+    /// (Confirm all, Rest no, Yes/No) see them before the store write returns.
     func apply(_ stack: JournalStack) {
         guard let page, page.day == day, !applyingStacks.contains(stack.id) else { return }
         let day = page.day
-        let minute = day == Self.today ? Self.minuteNow() : nil
+        let now = Date()
+        let minute = day == Self.today ? JournalBook.minuteOfDay(for: now, journalDay: day) : nil
+        for item in stack.items where item.behaviourId != "caffeine" {
+            self.page = self.page.map {
+                JournalBook.applying(.answer(id: item.behaviourId, yes: true, amount: item.amount, unit: item.unit,
+                                             minuteOfDay: minute, origin: .stack), to: $0).page
+            }
+        }
         applyingStacks.insert(stack.id)
         StrandHaptic.light.play()
-        write { try await JournalBook.apply(stack: stack, store: $0, day: day, minuteOfDay: minute) }
+        write { try await JournalBook.apply(stack: stack, store: $0, day: day, minuteOfDay: minute, now: now) }
     }
 
     @discardableResult

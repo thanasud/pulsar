@@ -370,6 +370,19 @@ public enum JournalBook {
         return Int((instant.timeIntervalSince(midnight) / 60).rounded(.down))
     }
 
+    /// The hour at which a new journal day begins (04:00 local time).
+    public static let logicalDayRolloverHour = 4
+
+    /// Interprets a clock time picked for `journalDay`: after midnight (or when editing a time already past
+    /// midnight), hours before the 04:00 rollover belong to the end of `journalDay` (+1440).
+    public static func pickedMinuteOfDay(time: Date, journalDay: String, now: Date = Date(),
+                                         wasAfterMidnight: Bool = false, calendar: Calendar = .current) -> Int {
+        let comps = calendar.dateComponents([.hour, .minute], from: time)
+        let clockMinute = (comps.hour ?? 0) * 60 + (comps.minute ?? 0)
+        let isPastMidnight = wasAfterMidnight || (minuteOfDay(for: now, journalDay: journalDay, calendar: calendar) ?? 0) >= 1440
+        return isPastMidnight && clockMinute < logicalDayRolloverHour * 60 ? clockMinute + 1440 : clockMinute
+    }
+
     // MARK: - Writes
 
     /// Key prefix for coffee intakes written by the moment window (`moment-coffee:<day>:<n>`).
@@ -411,8 +424,9 @@ public enum JournalBook {
         let event = makeEvent(day: day, id: id, answer: answer, amount: amount, unit: unit, minuteOfDay: minuteOfDay,
                               durationMinutes: durationMinutes, scale: scale, origin: origin, now: now, note: note,
                               eventId: eventId)
-        try await store.deleteJournalEvents(ids: existing.map(\.id))
         try await store.upsertJournalEvents([event])
+        let staleIds = existing.map(\.id).filter { $0 != event.id }
+        if !staleIds.isEmpty { try await store.deleteJournalEvents(ids: staleIds) }
         try await mirrorMood(store: store, day: day, id: id, scale: answer ? scale : nil)
     }
 
@@ -617,13 +631,23 @@ public enum JournalBook {
         return events.count
     }
 
-    /// Enters every item of a stack at `minuteOfDay`.
+    /// Enters every item of a stack at `minuteOfDay`, replacing earlier manual rows for single-answer entries.
     public static func apply(stack: JournalStack, store: WhoopStore, day: String, minuteOfDay: Int?,
                              now: Date = Date()) async throws {
-        try await store.upsertJournalEvents(stack.items.map {
-            makeEvent(day: day, id: $0.behaviourId, answer: true, amount: $0.amount, unit: $0.unit,
-                      minuteOfDay: minuteOfDay, durationMinutes: nil, scale: nil, origin: .stack, now: now)
-        })
+        var events: [JournalEvent] = []
+        var staleIds: [String] = []
+        for item in stack.items {
+            let event = makeEvent(day: day, id: item.behaviourId, answer: true, amount: item.amount, unit: item.unit,
+                                  minuteOfDay: minuteOfDay, durationMinutes: nil, scale: nil, origin: .stack, now: now)
+            events.append(event)
+            if item.behaviourId != "caffeine" {
+                let existing = try await store.journalEvents(from: day, to: day, behaviourId: item.behaviourId)
+                    .filter { $0.source == JournalEvent.Source.manual && $0.id != event.id }
+                staleIds.append(contentsOf: existing.map(\.id))
+            }
+        }
+        try await store.upsertJournalEvents(events)
+        if !staleIds.isEmpty { try await store.deleteJournalEvents(ids: staleIds) }
     }
 
     static func makeEvent(day: String, id: String, answer: Bool, amount: Double?, unit: String?, minuteOfDay: Int?,
