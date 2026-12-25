@@ -13,6 +13,26 @@ final class CoachLocalQueryRouterTests: XCTestCase {
                        .init(metric: "weight", days: 1_095))
     }
 
+    func testThaiRoutingMatchesFourScopesWithoutDiacriticFolding() {
+        XCTAssertEqual(
+            CoachLocalQueryRouter.metricHistoryRequest(for: "น้ำหนักของฉันเปลี่ยนแปลงอย่างไรในช่วง 2 ปีย้อนหลัง"),
+            .init(metric: "weight", days: 730)
+        )
+        XCTAssertTrue(CoachLocalQueryRouter.requestsWorkoutHistory(
+            for: "ช่วงปีที่ผ่านมาฉันออกกำลังกายกี่ครั้ง"
+        ))
+        XCTAssertTrue(CoachLocalQueryRouter.requestsDataCatalog(
+            for: "ตอนนี้แอปมีข้อมูลอะไรบ้าง"
+        ))
+        XCTAssertTrue(CoachLocalQueryRouter.requestsPersonalLogs(
+            for: "เมื่อวานฉันบันทึกเรื่องกาแฟไว้ไหม"
+        ))
+        XCTAssertNil(CoachLocalQueryRouter.explicitHistoryDays(for: "วันนี้ควรซ้อมยังไงดี"))
+        XCTAssertFalse(CoachLocalQueryRouter.requestsWorkoutHistory(for: "วันนี้ควรซ้อมยังไงดี"))
+        XCTAssertFalse(CoachLocalQueryRouter.requestsDataCatalog(for: "วันนี้ควรซ้อมยังไงดี"))
+        XCTAssertFalse(CoachLocalQueryRouter.requestsPersonalLogs(for: "เมื่อคืนนอนเป็นยังไงบ้าง"))
+    }
+
     func testRecognisesGermanLongTermFerritinQuestion() {
         XCTAssertEqual(CoachLocalQueryRouter.metricHistoryRequest(for: "Wie war mein Ferritin Verlauf über die letzten 2 Jahre?"),
                        .init(metric: "ferritin", days: 730))

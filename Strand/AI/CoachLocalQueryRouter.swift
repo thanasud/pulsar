@@ -18,8 +18,10 @@ struct CoachLocalQueryRouter {
 
     static func metricHistoryRequest(for question: String) -> MetricHistoryRequest? {
         let folded = folded(question)
+        let raw = question.lowercased()
         let words = words(in: folded)
-        guard let days = explicitHistoryDays(words: words, text: folded), let metric = metric(in: words) else { return nil }
+        guard let days = explicitHistoryDays(words: words, text: folded, raw: raw),
+              let metric = metric(in: words) ?? thaiMetric(in: raw) else { return nil }
         return MetricHistoryRequest(metric: metric, days: days)
     }
 
@@ -28,22 +30,24 @@ struct CoachLocalQueryRouter {
     /// routing vocabulary into a second medical catalogue.
     static func explicitHistoryDays(for question: String) -> Int? {
         let text = folded(question)
-        return explicitHistoryDays(words: words(in: text), text: text)
+        return explicitHistoryDays(words: words(in: text), text: text, raw: question.lowercased())
     }
 
     /// A long-range workout question needs the workout store, not the numeric metric catalog and never
     /// the Lab Book merely because a custom journal field happens to share one of its words.
     static func requestsWorkoutHistory(for question: String) -> Bool {
         let text = folded(question)
+        let raw = question.lowercased()
         let questionWords = words(in: text)
-        guard explicitHistoryDays(words: questionWords, text: text) != nil else { return false }
+        guard explicitHistoryDays(words: questionWords, text: text, raw: raw) != nil else { return false }
         let workoutWords: Set<String> = [
             "workout", "workouts", "training", "trainings", "session", "sessions",
             "exercise", "sport", "activity", "activities", "einheit", "einheiten",
             "aktivitat", "aktivitaten", "starke", "kraft", "strength", "lifting",
             "muskel", "bankdrucken", "kniebeuge", "kreuzheben"
         ]
-        return !questionWords.isDisjoint(with: workoutWords)
+        if !questionWords.isDisjoint(with: workoutWords) { return true }
+        return thaiWorkoutTerms.contains { raw.contains($0) }
     }
 
     static func requestsStrengthHistory(for question: String) -> Bool {
@@ -62,8 +66,9 @@ struct CoachLocalQueryRouter {
     /// can be the safe first step when the requested imported metric is not one of the built-in aliases.
     static func requestsDataCatalog(for question: String) -> Bool {
         let text = folded(question)
+        let raw = question.lowercased()
         let questionWords = words(in: text)
-        if explicitHistoryDays(words: questionWords, text: text) != nil { return true }
+        if explicitHistoryDays(words: questionWords, text: text, raw: raw) != nil { return true }
         if questionWords.contains("datenkatalog") || (questionWords.contains("data") && questionWords.contains("catalog")) {
             return true
         }
@@ -72,7 +77,9 @@ struct CoachLocalQueryRouter {
             "welche daten", "welche werte", "welche metriken", "verfugbare daten", "vorhandene daten"
         ]
         // "What do you know about me?" asks for the same inventory, answered by `get_data_overview`.
-        return phrases.contains { text.contains($0) } || CoachDataInventory.asksWhatCoachKnows(question)
+        return phrases.contains { text.contains($0) }
+            || thaiCatalogTerms.contains { raw.contains($0) }
+            || CoachDataInventory.asksWhatCoachKnows(question)
     }
 
     /// Whether a provider without tools gets the data overview, saved memory included, in this turn's context:
@@ -96,6 +103,8 @@ struct CoachLocalQueryRouter {
             "hydration", "water", "wasser", "mood", "stimmung", "lab", "labor", "marker"
         ]
         if !questionWords.isDisjoint(with: logWords) { return true }
+        let raw = question.lowercased()
+        if thaiLogTerms.contains(where: { raw.contains($0) }) { return true }
 
         // "Did I take fish oil last week?" is an explicit retrospective question, unlike "Is fish oil
         // useful?". Require that recall wording AND an overlap with a configured field, so a generic
@@ -122,9 +131,29 @@ struct CoachLocalQueryRouter {
         }
     }
 
-    private static func explicitHistoryDays(words: Set<String>, text: String) -> Int? {
-        guard requestsLongHistory(words: words, text: text) else { return nil }
-        return requestedDays(in: text)
+    private static let thaiHistoryTerms: [String] = [
+        "ย้อนหลัง", "แนวโน้ม", "ประวัติ", "เปลี่ยนแปลง", "พัฒนาการ",
+        "ปีที่ผ่านมา", "ปีที่แล้ว", "เดือนที่ผ่านมา", "เดือนที่แล้ว", "ตลอดปี", "ระยะยาว"
+    ]
+
+    private static let thaiWorkoutTerms: [String] = [
+        "ออกกำลังกาย", "ฝึก", "เวท", "วิ่ง", "ซ้อม", "กีฬา", "ฟุตบอล",
+        "ปั่นจักรยาน", "ว่ายน้ำ", "ยกน้ำหนัก", "กล้ามเนื้อ", "เวิร์กเอาต์", "เซสชัน"
+    ]
+
+    private static let thaiCatalogTerms: [String] = [
+        "ข้อมูลอะไร", "มีข้อมูล", "ตัวชี้วัดอะไร", "วัดอะไรได้บ้าง",
+        "แคตตาล็อกข้อมูล", "ข้อมูลที่มี", "รู้เรื่องอะไรเกี่ยวกับฉัน", "รู้อะไรเกี่ยวกับฉัน"
+    ]
+
+    private static let thaiLogTerms: [String] = [
+        "บันทึก", "ไดอารี่", "เจอนัล", "กาแฟ", "คาเฟอีน",
+        "ดื่มน้ำ", "อารมณ์", "ผลแล็บ", "แล็บ", "ตรวจเลือด", "อาหาร"
+    ]
+
+    private static func explicitHistoryDays(words: Set<String>, text: String, raw: String) -> Int? {
+        guard requestsLongHistory(words: words, text: text, raw: raw) else { return nil }
+        return requestedDays(in: text, raw: raw)
     }
 
     private static func folded(_ question: String) -> String {
@@ -137,7 +166,7 @@ struct CoachLocalQueryRouter {
         Set(text.split { !$0.isLetter && !$0.isNumber }.map(String.init))
     }
 
-    private static func requestsLongHistory(words: Set<String>, text: String) -> Bool {
+    private static func requestsLongHistory(words: Set<String>, text: String, raw: String) -> Bool {
         let direct = ["history", "historical", "trend", "trajectory", "development", "developed",
                       "verlauf", "entwicklung", "entwickelt", "langzeit"]
         if direct.contains(where: words.contains) { return true }
@@ -145,11 +174,22 @@ struct CoachLocalQueryRouter {
             return true
         }
         if text.contains("last year") || text.contains("letztes jahr") { return true }
+        if thaiHistoryTerms.contains(where: { raw.contains($0) }) { return true }
         let historyWords: Set<String> = [
             "last", "past", "over", "previous", "uber", "letzte", "letzten", "letztes",
             "vergangene", "vergangenen"
         ]
-        return !words.isDisjoint(with: historyWords) && requestedYearCount(in: text) != nil
+        return !words.isDisjoint(with: historyWords) && requestedYearCount(in: text, raw: raw) != nil
+    }
+
+    private static func thaiMetric(in raw: String) -> String? {
+        if raw.contains("น้ำหนัก") { return "weight" }
+        if raw.contains("hrv") { return "hrv" }
+        if raw.contains("ชีพจรขณะพัก") || raw.contains("อัตราการเต้นหัวใจขณะพัก") { return "resting_hr" }
+        if raw.contains("การนอน") || raw.contains("นอนหลับ") || raw.contains("นอน") { return "sleep_total_min" }
+        if raw.contains("ก้าว") || raw.contains("เดิน") { return "steps" }
+        if raw.contains("เฟอร์ริติน") || raw.contains("ธาตุเหล็ก") { return "ferritin" }
+        return nil
     }
 
     private static func metric(in words: Set<String>) -> String? {
@@ -162,20 +202,26 @@ struct CoachLocalQueryRouter {
         return nil
     }
 
-    private static func requestedDays(in text: String) -> Int {
-        if let years = requestedYearCount(in: text) {
+    private static func requestedDays(in text: String, raw: String) -> Int {
+        if let years = requestedYearCount(in: text, raw: raw) {
             return max(7, min(years * 365, 3_650))
         }
         return 365
     }
 
-    private static func requestedYearCount(in text: String) -> Int? {
+    private static func requestedYearCount(in text: String, raw: String) -> Int? {
         let pattern = "\\b(\\d{1,2})\\s*(?:years?|jahre[n]?)\\b"
         if let range = text.range(of: pattern, options: .regularExpression) {
             let match = String(text[range])
             return match.split { !$0.isNumber }.first.flatMap { Int($0) }
         }
-        if text.contains("last year") || text.contains("letztes jahr") { return 1 }
+        let thaiPattern = "(\\d{1,2})\\s*ปี"
+        if let range = raw.range(of: thaiPattern, options: .regularExpression) {
+            let match = String(raw[range])
+            return match.split { !$0.isNumber }.first.flatMap { Int($0) }
+        }
+        if text.contains("last year") || text.contains("letztes jahr")
+            || raw.contains("ปีที่แล้ว") || raw.contains("ปีที่ผ่านมา") { return 1 }
         let words: [String: Int] = [
             "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
             "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,

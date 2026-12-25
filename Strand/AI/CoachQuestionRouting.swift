@@ -42,7 +42,7 @@ enum CoachQuestionLanguage {
     /// The languages `CoachLocalQueryRouter`'s word lists are written in. Keep this in step with them:
     /// adding vocabulary for a language without adding it here just means the cheap model keeps doing
     /// work the lexicon could now do for free.
-    static let lexiconLanguages: Set<String> = ["en", "de"]
+    static let lexiconLanguages: Set<String> = ["en", "de", "th"]
 
     /// The dominant language code ("en", "de", "it", …), or nil when there isn't enough text to tell.
     ///

@@ -12,11 +12,13 @@ final class CoachQuestionRoutingTests: XCTestCase {
 
     // MARK: - Language coverage
 
-    func testEnglishAndGermanAreCoveredByTheLexicon() {
+    func testEnglishGermanAndThaiAreCoveredByTheLexicon() {
         XCTAssertTrue(CoachQuestionLanguage.lexiconCovers(
             "how did my weight develop over the last twelve months?"))
         XCTAssertTrue(CoachQuestionLanguage.lexiconCovers(
             "wie hat sich mein Gewicht in den letzten zwölf Monaten entwickelt?"))
+        XCTAssertTrue(CoachQuestionLanguage.lexiconCovers(
+            "น้ำหนักของฉันเปลี่ยนแปลงอย่างไรในช่วง 2 ปีย้อนหลัง"))
     }
 
     func testItalianIsNotCoveredAndThereforeGoesToTheModel() {
