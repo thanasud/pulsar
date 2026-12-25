@@ -1298,15 +1298,22 @@ final class AICoachEngine: ObservableObject {
     /// `debounce`, so the same code runs where the core has no Combine (Android). The restore in `init` does not
     /// trigger it, as a property observer does not run for the initializer's own assignment.
     private var transcriptAutosave: Task<Void, Never>?
+    private var lastAutosaveWrite: Task<Void, Never>?
 
     private func scheduleTranscriptAutosave() {
         transcriptAutosave?.cancel()
+        let previousWrite = lastAutosaveWrite
         transcriptAutosave = Task { [weak self, memory] in
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             guard !Task.isCancelled, let self else { return }
-            let conversations = self.conversations
-            CoachConversationStore.save(conversations)
-            await memory.conversationsChanged(conversations.filter { !$0.isPrivate })
+            let snapshot = self.conversations
+            let writeTask = Task.detached(priority: .utility) {
+                await previousWrite?.value
+                CoachConversationStore.save(snapshot)
+            }
+            self.lastAutosaveWrite = writeTask
+            await writeTask.value
+            await memory.conversationsChanged(snapshot.filter { !$0.isPrivate })
         }
     }
 
@@ -1492,6 +1499,8 @@ final class AICoachEngine: ObservableObject {
     /// pending charts, cleared its deep flag, and showed its own failure as if the live question had
     /// failed. So each turn carries an id and touches shared state only while it still holds this one.
     private var liveTurnID = UUID()
+    private var deltaBuffer = CoachDeltaBuffer()
+    private var deltaFlushTask: Task<Void, Never>?
 
     /// Take over as the live turn, and say which one that is.
     /// Sets `sending = true`, clears any stale tool, and sets `phase = .readingData`.
@@ -1504,6 +1513,9 @@ final class AICoachEngine: ObservableObject {
         let id = UUID()
         liveTurnID = id
         liveTurnAsked = asked
+        deltaFlushTask?.cancel()
+        deltaFlushTask = nil
+        deltaBuffer.beginTurn(id: id)
         sending = true
         activeTool = nil
         phase = .readingData
@@ -1527,6 +1539,11 @@ final class AICoachEngine: ObservableObject {
     /// The single place where a coach turn ends. Does nothing for a stale turn id.
     func endTurn(_ turn: UUID, outcome: CoachTurnOutcome) {
         guard isLiveTurn(turn) else { return }
+        deltaFlushTask?.cancel()
+        deltaFlushTask = nil
+        if let flush = deltaBuffer.endTurn(id: turn) {
+            applyDeltaFlush(flush)
+        }
         let asked = liveTurnAsked
         sending = false
         activeTool = nil
@@ -1552,6 +1569,7 @@ final class AICoachEngine: ObservableObject {
     func supersedeUnaskedTurn() {
         guard sending, !liveTurnAsked else { return }
         let current = liveTurnID
+        flushPendingDeltas(for: current)
         sendTask?.cancel()
         sendTask = nil
         endTurn(current, outcome: .stopped)
@@ -1561,6 +1579,7 @@ final class AICoachEngine: ObservableObject {
     /// Stop an in-flight reply. Whatever streamed so far stays in the transcript; no error is shown.
     func stop() {
         let current = liveTurnID
+        flushPendingDeltas(for: current)
         clearQueueAndDeleteAttachments()
         pendingVersions = []
         deepTurn = false
@@ -2254,10 +2273,15 @@ final class AICoachEngine: ObservableObject {
                         runTool: { [weak self] name, input in
                             await self?.runCoachTool(name, input: input, allowedTools: Set(requestTools)) ?? ""
                         },
-                        onDelta: { [weak self] delta in self?.appendDelta(delta, to: replyId) },
+                        onDelta: { [weak self] delta in
+                            guard let self, let convoID = requestConversationID else { return }
+                            self.appendDelta(delta, to: replyId, turn: turn, conversationID: convoID)
+                        },
                         session: session
                     )
                 }
+                flushPendingDeltas(for: turn)
+                guard isLiveTurn(turn) else { return }
                 // Attach the evidence chain (P6) now that streaming is done — `appendDelta` only
                 // accumulated text as it arrived, it never carries `toolsUsed`.
                 if let idx = messages.firstIndex(where: { $0.id == replyId }), messages[idx].text.isEmpty {
@@ -2277,6 +2301,7 @@ final class AICoachEngine: ObservableObject {
                 }
                 flushPendingArtifacts(ifStillOn: requestConversationID)
             } catch let e as AICoachError {
+                flushPendingDeltas(for: turn)
                 // Its own empty bubble goes either way; the shared state only while it is still live.
                 // A superseded turn's failure is not the live question's failure, and its charts are
                 // not the live question's charts.
@@ -2293,6 +2318,7 @@ final class AICoachEngine: ObservableObject {
                     if isLiveTurn(turn) { discardPendingCharts(); setError(e) }
                 }
             } catch {
+                flushPendingDeltas(for: turn)
                 // A user-initiated Stop cancels the task; keep whatever streamed so far, show no error.
                 let hasText = messages.first(where: { $0.id == replyId }).map { !$0.text.isEmpty } ?? false
                 if Self.isCancellation(error) {
@@ -2351,17 +2377,43 @@ final class AICoachEngine: ObservableObject {
         }
     }
 
-    /// Append a streamed text delta to the in-flight assistant message (matched by id). `ChatMessage.text`
-    /// is immutable, so we replace the element keeping the same id — SwiftUI updates the row in place.
-    private func appendDelta(_ delta: String, to id: UUID) {
-        guard let idx = messages.firstIndex(where: { $0.id == id }) else { return }
-        if !delta.isEmpty, phase != .writing {
+    /// Buffer a streamed text delta for the live turn and publish in ~60 ms batches.
+    private func appendDelta(_ delta: String, to id: UUID, turn: UUID, conversationID: UUID) {
+        guard isLiveTurn(turn), !delta.isEmpty else { return }
+        if phase != .writing {
             phase = .writing
             phaseSince = Date()
         }
-        // `replacingText`, never a fresh `ChatMessage`: the placeholder carries the start time and the
-        // local-context receipt, and rebuilding it per token used to throw both away.
-        messages[idx] = messages[idx].replacingText(messages[idx].text + delta)
+        if let previous = deltaBuffer.append(delta, turnID: turn, conversationID: conversationID, replyID: id) {
+            applyDeltaFlush(previous)
+        }
+        guard deltaFlushTask == nil else { return }
+        deltaFlushTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 60_000_000)
+            guard !Task.isCancelled, let self else { return }
+            self.flushPendingDeltas(for: turn)
+        }
+    }
+
+    /// Synchronously flush any buffered deltas for the live turn (or `turn` if specified).
+    func flushPendingDeltas(for turn: UUID? = nil) {
+        deltaFlushTask?.cancel()
+        deltaFlushTask = nil
+        if let flush = deltaBuffer.flush(turnID: turn) {
+            applyDeltaFlush(flush)
+        }
+    }
+
+    /// Apply one flushed batch to a local copy of `conversations` so SwiftUI sees a single publish.
+    private func applyDeltaFlush(_ flush: CoachDeltaFlush) {
+        var updated = conversations
+        guard let cIdx = updated.firstIndex(where: { $0.id == flush.key.conversationID }),
+              let mIdx = updated[cIdx].messages.firstIndex(where: { $0.id == flush.key.replyID })
+        else { return }
+        updated[cIdx].messages[mIdx] = updated[cIdx].messages[mIdx]
+            .replacingText(updated[cIdx].messages[mIdx].text + flush.text)
+        updated[cIdx].updatedAt = Date()
+        conversations = updated
     }
 
     /// Drop the streaming placeholder if it never received any text — so a failed request leaves no empty

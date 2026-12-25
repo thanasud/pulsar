@@ -1353,6 +1353,7 @@ extension AICoachEngine {
         guard let tool = CoachTool(rawValue: name) else {
             return "Unknown tool \"\(name)\"."
         }
+        flushPendingDeltas()
         activeTool = tool
         if sending {
             phase = .using(toolKey: tool.rawValue)
