@@ -310,7 +310,8 @@ public enum WorkoutParts {
     /// Matches a `WorkoutRow` to a `workoutPart` group without letting a cross-source twin (for example an
     /// Apple Health workout on the same second and sport) claim a strap or manual part link.
     public static func groupId(for row: WorkoutRow, in links: [WorkoutKey: String]) -> String? {
-        guard !links.isEmpty else { return nil }
+        // A strength session logged in the app is no row of the workout table, so no link is ever its own.
+        guard !links.isEmpty, !row.source.hasPrefix("native-training") else { return nil }
         let isApple = WorkoutSource.isAppleHealth(row.source)
         let isHevy = row.source == "hevy"
         let isLifting = row.source == "lifting"
@@ -331,6 +332,36 @@ public enum WorkoutParts {
             }
         }
         return nil
+    }
+
+    /// An edit of the one row a workout of several parts is shown as, put onto its parts: the sport and what changed
+    /// in the note and the distance, the start on the first part and the end on the last. Moved as a whole, every
+    /// part moves. Nil when an edge does not fit its part. An average cannot be shared, so it stays measured.
+    public static func applying(_ edited: WorkoutRow, over old: WorkoutRow, to parts: [WorkoutRow]) -> [WorkoutRow]? {
+        var sorted = parts.sorted { $0.startTs < $1.startTs }
+        guard let last = sorted.indices.last else { return nil }
+        let startShift = edited.startTs - old.startTs, endShift = edited.endTs - old.endTs
+        for i in sorted.indices {
+            let part = sorted[i]
+            let start = part.startTs + (startShift == endShift || i == 0 ? startShift : 0)
+            let end = part.endTs + (startShift == endShift || i == last ? endShift : 0)
+            guard end - start >= minPartSeconds else { return nil }
+            let isMoved = start != part.startTs || end != part.endTs
+            sorted[i] = WorkoutRow(
+                startTs: start, endTs: end, sport: edited.sport, source: part.source,
+                durationS: isMoved ? Double(end - start) : part.durationS,
+                energyKcal: edited.energyKcal == nil && old.energyKcal != nil ? nil : part.energyKcal,
+                avgHr: part.avgHr, maxHr: part.maxHr, strain: part.strain, distanceM: part.distanceM,
+                zonesJSON: part.zonesJSON, notes: i == 0 && edited.notes != old.notes ? edited.notes : part.notes,
+                steps: part.steps)
+        }
+        guard edited.distanceM != old.distanceM else { return sorted }
+        let shares = edited.distanceM.map { self.shares(of: $0, over: sorted) }
+        return sorted.enumerated().map { i, row in
+            WorkoutRow(startTs: row.startTs, endTs: row.endTs, sport: row.sport, source: row.source, durationS: row.durationS,
+                       energyKcal: row.energyKcal, avgHr: row.avgHr, maxHr: row.maxHr, strain: row.strain,
+                       distanceM: shares?[i], zonesJSON: row.zonesJSON, notes: row.notes, steps: row.steps)
+        }
     }
 
     /// How one part of a saved workout is written; nil when it is stored exactly like this already.

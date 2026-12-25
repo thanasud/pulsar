@@ -227,4 +227,34 @@ final class WorkoutPartsTests: XCTestCase {
         XCTAssertEqual(saved?.energyAction, .set(kind: "computed", updatedAtTs: 99))
         XCTAssertEqual(saved?.clearHeartRateFill, false)
     }
+    // MARK: - An edit of the one shown row
+
+    func testAnEditOfTheShownRowGoesOntoTheParts() {
+        let parts = [part(0, 1140, kcal: 200), part(2160, 3480, kcal: 250), part(4740, 5940, kcal: 210, notes: "third")]
+        let shown = WorkoutParts.folded(parts)
+        func edited(start: Int = 0, end: Int = 5940, sport: String = "soccer", kcal: Double? = 660,
+                    distanceM: Double? = nil, notes: String? = nil) -> WorkoutRow {
+            part(start, end, sport: sport, source: "manual", kcal: kcal, distanceM: distanceM, notes: notes)
+        }
+        XCTAssertEqual(WorkoutParts.applying(edited(), over: shown, to: parts), parts)
+        let ends = WorkoutParts.applying(edited(start: 300, end: 6000, sport: "futsal", notes: "league"), over: shown, to: parts)
+        XCTAssertEqual(ends?.map(\.startTs), [300, 2160, 4740])
+        XCTAssertEqual(ends?.map(\.endTs), [1140, 3480, 6000])
+        XCTAssertEqual(ends?.map(\.durationS), [840, 1320, 1260])
+        XCTAssertEqual(ends?.map(\.sport), ["futsal", "futsal", "futsal"])
+        XCTAssertEqual(ends?.map(\.notes), ["league", nil, "third"])
+        // The whole evening an hour later.
+        XCTAssertEqual(WorkoutParts.applying(edited(start: 3600, end: 9540), over: shown, to: parts)?.map(\.startTs),
+                       [3600, 5760, 8340])
+        XCTAssertNil(WorkoutParts.applying(edited(start: 1100), over: shown, to: parts), "under a minute is left")
+        XCTAssertEqual(WorkoutParts.applying(edited(kcal: nil), over: shown, to: parts)?.compactMap(\.energyKcal), [])
+        XCTAssertEqual(WorkoutParts.applying(edited(distanceM: 6100), over: shown, to: parts)?.compactMap(\.distanceM),
+                       [1900, 2200, 2000])
+    }
+
+    func testAStrengthSessionLoggedInTheAppIsNeverALinkedPart() {
+        let links = [WorkoutKey(deviceId: "my-whoop", startTs: 0, sport: "Strength Training"): "g"]
+        XCTAssertEqual(WorkoutParts.groupId(for: part(0, 60, sport: "Strength Training", source: "manual"), in: links), "g")
+        XCTAssertNil(WorkoutParts.groupId(for: part(0, 60, sport: "Strength Training", source: "native-training:1"), in: links))
+    }
 }

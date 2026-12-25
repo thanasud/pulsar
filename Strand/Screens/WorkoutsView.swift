@@ -1525,7 +1525,7 @@ struct WorkoutsView: View {
     /// merge or bulk-delete.
     @ViewBuilder
     private func selectPill(rows: [WorkoutRow]) -> some View {
-        let anySelectable = rows.contains(where: WorkoutMerge.isMergeable)
+        let anySelectable = rows.contains(where: WorkoutMerge.isSelectable)
         if anySelectable {
             Button {
                 withAnimation(.easeOut(duration: 0.15)) {
@@ -1673,7 +1673,7 @@ struct WorkoutsView: View {
     }
 
     private func sessionRow(_ row: WorkoutRow) -> some View {
-        let selectable = WorkoutMerge.isMergeable(row)
+        let selectable = WorkoutMerge.isSelectable(row)
         let isSelected = selected.contains(selectionKey(row))
         // Same liquid press treatment as the compact row: the PRIMARY tap runs through a Button so the row
         // settles inward on press, and the inline ••• Menu still captures its own taps. The fixed-width
@@ -1771,7 +1771,7 @@ struct WorkoutsView: View {
     /// badge + the existing ••• actions menu. In selection mode a leading checkmark (mergeable rows) or a
     /// lock glyph (imported, read-only) replaces the tap-to-detail gesture.
     private func compactSessionRow(_ row: WorkoutRow) -> some View {
-        let selectable = WorkoutMerge.isMergeable(row)
+        let selectable = WorkoutMerge.isSelectable(row)
         let isSelected = selected.contains(selectionKey(row))
         // The row's PRIMARY tap runs through a Button so it earns the liquid settle-inward press
         // (LiquidPressStyle) like every other tappable liquid surface. The trailing ••• Menu is layered as

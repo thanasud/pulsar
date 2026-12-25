@@ -110,4 +110,105 @@ final class WorkoutPartsRepositoryTests: XCTestCase {
         let sources = try await store.workoutEnergySources(deviceId: deviceId, from: base, to: base + 86_400)
         XCTAssertEqual(Array(sources.values), [.entered])
     }
+
+    // MARK: - Merging, editing and rating linked workouts
+
+    private func rate(_ store: WhoopStore, id: String, sessionId: String?, at start: Int, rpe: Double) async throws {
+        try await store.upsertTrainingSessionRating(.init(id: id, sessionId: sessionId, workoutStartTs: base + start, ratedAtTs: nil,
+                                                          rpe: rpe, sport: "soccer", source: TrainingSessionRating.manualSource))
+    }
+
+    /// The merged row stands on the first part's key: retiring the other part must not take the group with it.
+    func testALinkedPairMergedWithAnOverlappingWorkoutLeavesOneRow() async throws {
+        let repo = Repository(deviceId: deviceId)
+        let store = try await WhoopStore.inMemory()
+        repo.setStoreForTesting(store)
+        let pair = [match(0, 1140), match(2160, 3480)], third = match(3000, 5940)
+        await repo.saveWorkoutParts(pair, replacing: [])
+        await repo.saveManualWorkout(third)
+        let first = await repo.canonicalTrainingSession(containingStartTs: base)
+        try await rate(store, id: "r", sessionId: first?.id, at: 0, rpe: 7)
+        let merged = match(0, 5940)
+        await repo.mergeWorkouts([WorkoutParts.folded(pair), third], into: merged)
+        let rows = try await store.workouts(deviceId: deviceId, from: base, to: base + 86_400, limit: 10)
+        XCTAssertEqual(rows, [merged])
+        let links = try await store.workoutParts(from: base, to: base + 86_400)
+        XCTAssertTrue(links.isEmpty)
+        let ratings = try await store.trainingSessionRatings(from: base, to: base + 86_400)
+        XCTAssertEqual(ratings.map(\.rpe), [7])
+        XCTAssertEqual(ratings.map(\.workoutStartTs), [base])
+        XCTAssertNil(ratings.first?.sessionId, "no longer the group's")
+    }
+
+    /// The lists hand over the one row they show for an evening; editing it must not write it over match 1.
+    func testEditingTheShownRowOfAnEveningEditsItsParts() async throws {
+        let (repo, store, parts) = try await evening()
+        let shownRows = await repo.workoutRows(days: 10)
+        let shown = try XCTUnwrap(shownRows.first)
+        let typed = WorkoutRow(startTs: shown.startTs, endTs: shown.endTs, sport: shown.sport, source: "manual",
+                               durationS: Double(shown.endTs - shown.startTs), energyKcal: 610, avgHr: nil, maxHr: nil, strain: nil,
+                               distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let saved = await repo.saveManualWorkout(typed, replacing: shown)
+        XCTAssertTrue(saved)
+        let stored = try await store.workouts(deviceId: deviceId, from: base, to: base + 86_400, limit: 10)
+            .sorted { $0.startTs < $1.startTs }
+        XCTAssertEqual(stored.map(\.endTs), parts.map(\.endTs))
+        XCTAssertEqual(stored.compactMap(\.energyKcal), [190, 220, 200])
+        // Another start and sport: still one workout of three parts.
+        let again = await repo.workoutRows(days: 10)
+        let before = try XCTUnwrap(again.first)
+        let moved = WorkoutRow(startTs: before.startTs + 300, endTs: before.endTs, sport: "futsal", source: "manual",
+                               durationS: nil, energyKcal: before.energyKcal, avgHr: nil, maxHr: nil, strain: nil,
+                               distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let movedSaved = await repo.saveManualWorkout(moved, replacing: before)
+        XCTAssertTrue(movedSaved)
+        let after = await repo.workoutRows(days: 10)
+        XCTAssertEqual(after.count, 1)
+        XCTAssertEqual(after.first?.durationS, 56 * 60)
+        XCTAssertEqual(after.first?.sport, "futsal")
+        // An edge that does not fit its part changes nothing.
+        let current = try XCTUnwrap(after.first)
+        let impossible = WorkoutRow(startTs: current.startTs + 3000, endTs: current.endTs, sport: "futsal", source: "manual",
+                                    durationS: nil, energyKcal: nil, avgHr: nil, maxHr: nil, strain: nil,
+                                    distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let refused = await repo.saveManualWorkout(impossible, replacing: current)
+        XCTAssertFalse(refused)
+        let unchanged = await repo.workoutRows(days: 10)
+        XCTAssertEqual(unchanged, after)
+    }
+
+    func testAStrengthSessionLoggedInTheAppIsNotMerged() async throws {
+        let repo = Repository(deviceId: deviceId)
+        let store = try await WhoopStore.inMemory()
+        repo.setStoreForTesting(store)
+        let native = [match(0, 1800, source: "native-training:a"), match(2700, 4800, source: "native-training:b")]
+        XCTAssertFalse(WorkoutMerge.canMerge(native))
+        XCTAssertTrue(native.allSatisfy(WorkoutMerge.isSelectable), "they can still be selected and deleted")
+        await repo.mergeWorkouts(native, into: match(0, 4800))
+        let rows = try await store.workouts(deviceId: deviceId, from: base, to: base + 86_400, limit: 10)
+        XCTAssertTrue(rows.isEmpty, "no copy beside the sessions")
+    }
+
+    func testARatingComesAlongWhereverTheRatedWorkoutStands() async throws {
+        let repo = Repository(deviceId: deviceId)
+        let store = try await WhoopStore.inMemory()
+        repo.setStoreForTesting(store)
+        let pair = [match(0, 1140), match(2160, 3480)], third = match(4740, 5940)
+        await repo.saveWorkoutParts(pair, replacing: [])
+        await repo.saveManualWorkout(third)
+        try await rate(store, id: "r", sessionId: "session|manual|\(base + 4740)|soccer", at: 4740, rpe: 7)
+        await repo.mergeWorkouts([WorkoutParts.folded(pair), third], into: match(0, 5940))
+        let session = await repo.canonicalTrainingSession(containingStartTs: base)
+        let ratings = try await store.trainingSessionRatings(from: base, to: base + 86_400)
+        XCTAssertEqual(ratings.map(\.sessionId), [session?.id])
+        XCTAssertEqual(ratings.map(\.workoutStartTs), [base])
+
+        // A group that has its own rating keeps it; the other one is not put on top.
+        let late = match(7000, 7900)
+        await repo.saveManualWorkout(late)
+        try await rate(store, id: "late", sessionId: "session|manual|\(base + 7000)|soccer", at: 7000, rpe: 3)
+        await repo.mergeWorkouts([WorkoutParts.folded(pair + [third]), late], into: match(0, 7900))
+        let kept = try await store.trainingSessionRatings(from: base, to: base + 86_400).filter { $0.sessionId == session?.id }
+        XCTAssertEqual(kept.map(\.rpe), [7])
+    }
 }
