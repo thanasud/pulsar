@@ -1,4 +1,5 @@
 import Foundation
+import StrandCore
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -201,9 +202,10 @@ extension AICoachEngine {
         queuedQuestions.append(trimmed)
     }
 
-    /// Send the next waiting question, unless the last one failed: then the queue waits for the wearer.
+    /// Send the next waiting question. Only an error of an asked turn holds the queue;
+    /// `CoachTurn.shouldDrain` enforces that before this is called.
     func sendNextQueuedQuestion() {
-        guard !queuedQuestions.isEmpty, errorText == nil else { return }
+        guard !queuedQuestions.isEmpty, !sending else { return }
         startSend(queuedQuestions.removeFirst())
     }
 
@@ -289,9 +291,9 @@ extension AICoachEngine {
         let file = CoachChatAttachments.save(jpeg, ext: "jpg")
         appendMessage(ChatMessage(role: .user, text: shownQuestion, photoFile: file))
         let conversationID = activeConversationID
-        let turn = beginTurn()
-        sending = true
-        defer { if isLiveTurn(turn) { sending = false } }
+        let turn = beginTurn(asked: true)
+        var outcome: CoachTurnOutcome = .completed
+        defer { endTurn(turn, outcome: outcome) }
         let context = dataConsent ? await buildFullContext() : ""
         // The last few turns ride along as plain text, so "and this one?" still means something.
         let recent = messages.suffix(7).dropLast().map { m in
@@ -302,6 +304,7 @@ extension AICoachEngine {
         if !recent.isEmpty { text += "Earlier in this chat:\n" + recent + "\n\n" }
         text += shownQuestion
         do {
+            setPhase(.thinking, for: turn)
             let reply = try await CoachUsageLog.countingAQuestion {
                 try await provider.client.sendWithImage(
                     key: key, model: requestModel, systemPrompt: systemPrompt(toolsActive: false),
@@ -313,9 +316,15 @@ extension AICoachEngine {
                 appendMessage(ChatMessage(role: .assistant, text: clean))
             }
         } catch let e as AICoachError {
+            outcome = .failed
             if isLiveTurn(turn) { setError(e) }
         } catch {
-            if isLiveTurn(turn), !(error is CancellationError) { setError(error) }
+            if Self.isCancellation(error) {
+                outcome = .stopped
+            } else {
+                outcome = .failed
+                if isLiveTurn(turn) { setError(error) }
+            }
         }
     }
 

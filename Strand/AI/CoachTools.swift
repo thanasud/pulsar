@@ -1354,6 +1354,19 @@ extension AICoachEngine {
             return "Unknown tool \"\(name)\"."
         }
         activeTool = tool
+        if sending {
+            phase = .using(toolKey: tool.rawValue)
+            phaseSince = Date()
+        }
+        defer {
+            if activeTool == tool {
+                activeTool = nil
+                if sending && phase == .using(toolKey: tool.rawValue) {
+                    phase = .thinking
+                    phaseSince = Date()
+                }
+            }
+        }
         // Belt-and-suspenders: `coachTools` already excludes anything ungranted from the offered list, so
         // this should rarely trip — but a stale wire (a round begun before a setting changed mid-chat)
         // could still name a tool the model was offered a moment ago.

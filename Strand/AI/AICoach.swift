@@ -441,6 +441,14 @@ final class AICoachEngine: ObservableObject {
     /// boundary in `send` — see `isStaleConversation`. Kotlin twin: `CoachViewModel.conversationDay`.
     private var conversationDay: Int?
     @Published var sending = false
+    /// Current visible phase of the live turn. Read by both the transcript status line and the header.
+    @Published var phase: CoachPhase = .idle
+    /// When the current phase started (drives the 10 s "still working" threshold).
+    @Published var phaseSince: Date = Date()
+    /// Whether the live turn was triggered by the user (`asked: true`) or automatically (`asked: false`).
+    private(set) var liveTurnAsked: Bool = true
+    /// How the most recently ended turn finished.
+    @Published private(set) var lastTurnOutcome: CoachTurnOutcome?
     /// Set when the chat is opened from a coach message: the half sheet then opens at full height, so the
     /// message (written above the composer) is in view instead of below the sheet's fold.
     @Published var openChatFullHeight = false
@@ -1457,22 +1465,9 @@ final class AICoachEngine: ObservableObject {
     /// directly, so `stop()` can cancel it.
     func startSend(_ text: String, voice: (file: String, onDevice: Bool)? = nil) {
         sendTask?.cancel()
-        // The superseded turn no longer owns the spinner and will not clear it (`liveTurnID`), so
-        // cancelling clears it here. The new turn turns it back on a moment later.
-        sending = false
-        let turn = beginTurn()
+        let turn = beginTurn(asked: true)
         sendTask = Task { [weak self] in
             await self?.send(text, turn: turn, voice: voice)
-            if self?.isLiveTurn(turn) == true {
-                self?.activeTool = nil
-                self?.attachPendingVersions()
-                self?.sendNextQueuedQuestion()
-            }
-            // Always clears — including on error, cancellation and Stop. A deep turn that failed must
-            // not leave the next ordinary question silently routed to the expensive model. Only while
-            // this turn is still the live one: a superseded turn finishing late would otherwise disarm
-            // the deep flag of the question that replaced it.
-            if self?.isLiveTurn(turn) == true { self?.deepTurn = false }
         }
     }
 
@@ -1486,30 +1481,80 @@ final class AICoachEngine: ObservableObject {
     private var liveTurnID = UUID()
 
     /// Take over as the live turn, and say which one that is.
+    /// Sets `sending = true`, clears any stale tool, and sets `phase = .readingData`.
     ///
     /// Internal rather than private so the rule itself is under test. Counting the gated call sites
     /// would pass while a fourth one resolved the question's identity by itself, which is exactly the
     /// weak version of this test the house rules warn about.
-    func beginTurn() -> UUID {
+    @discardableResult
+    func beginTurn(asked: Bool = true) -> UUID {
         let id = UUID()
         liveTurnID = id
+        liveTurnAsked = asked
+        sending = true
+        activeTool = nil
+        phase = .readingData
+        phaseSince = Date()
         return id
     }
 
     /// Whether `turn` is still the question the app is answering.
     func isLiveTurn(_ turn: UUID) -> Bool { liveTurnID == turn }
 
-    /// Stop an in-flight reply. Whatever streamed so far stays in the transcript; no error is shown.
-    func stop() {
-        queuedQuestions = []
+    /// Update the visible phase only while `turn` is still the live turn.
+    func setPhase(_ newPhase: CoachPhase, for turn: UUID) {
+        guard isLiveTurn(turn) else { return }
+        if phase != newPhase {
+            phase = newPhase
+            phaseSince = Date()
+        }
+    }
+
+    /// The single place where a coach turn ends. Does nothing for a stale turn id.
+    func endTurn(_ turn: UUID, outcome: CoachTurnOutcome) {
+        guard isLiveTurn(turn) else { return }
+        let asked = liveTurnAsked
+        sending = false
         activeTool = nil
+        phase = .idle
+        phaseSince = Date()
+        deepTurn = false
+        lastTurnOutcome = outcome
+        if outcome == .completed {
+            attachPendingVersions()
+        }
+        if CoachTurn.shouldDrain(asked: asked, outcome: outcome) {
+            if !queuedQuestions.isEmpty {
+                sendNextQueuedQuestion()
+            } else if pendingCardContext != nil {
+                Task { @MainActor [weak self] in
+                    await self?.runCardAnalysisIfNeeded()
+                }
+            }
+        }
+    }
+
+    /// Supersede an unasked turn (brief, check-in, note) so a user-tapped action can run immediately.
+    func supersedeUnaskedTurn() {
+        guard sending, !liveTurnAsked else { return }
+        let current = liveTurnID
         sendTask?.cancel()
         sendTask = nil
-        sending = false
-        // Disarm here as well as in `startSend`'s continuation: a stopped deep run must not leave the
-        // next ordinary question routed to the expensive model, and Stop is the one path where the user
-        // has explicitly said they don't want this request finished.
+        endTurn(current, outcome: .stopped)
+        liveTurnID = UUID()
+    }
+
+    /// Stop an in-flight reply. Whatever streamed so far stays in the transcript; no error is shown.
+    func stop() {
+        let current = liveTurnID
+        queuedQuestions = []
+        pendingVersions = []
         deepTurn = false
+        endTurn(current, outcome: .stopped)
+        // Rotate the live id so any late cleanup from the cancelled task is a no-op.
+        liveTurnID = UUID()
+        sendTask?.cancel()
+        sendTask = nil
     }
 
     /// Whether the CURRENT request should go to the deep-analysis model. Scoped to one turn and cleared
@@ -1600,7 +1645,7 @@ final class AICoachEngine: ObservableObject {
     }
 
     /// True when an error is really a task/URL cancellation (a user Stop), not a genuine failure.
-    private static func isCancellation(_ error: Error) -> Bool {
+    static func isCancellation(_ error: Error) -> Bool {
         if error is CancellationError { return true }
         if let urlError = error as? URLError, urlError.code == .cancelled { return true }
         return Task.isCancelled
@@ -1817,14 +1862,13 @@ final class AICoachEngine: ObservableObject {
     }
 
     /// Best-effort: GET the chosen provider's models endpoint with the saved key and merge the
-    /// returned ids into `availableModels`. Never crashes; failures land in `errorText` and leave
-    /// the existing list intact. Requires a saved key.
-    func refreshModels() async {
+    /// returned ids into `availableModels`. Never crashes; returns its result for the Settings button
+    /// instead of touching the chat's `errorText`. Requires a saved key.
+    @discardableResult
+    func refreshModels() async -> Result<Int, AICoachError> {
         guard let key = resolvedKey else {
-            errorText = AICoachError.noKey.errorDescription
-            return
+            return .failure(.noKey)
         }
-        clearError()
 
         // Snapshot the provider BEFORE the await. The Picker isn't disabled during a refresh, so the
         // user can switch providers mid-flight (#873). We fetch this provider's ids, then re-check on
@@ -1864,13 +1908,12 @@ final class AICoachEngine: ObservableObject {
 
             // The user switched providers while we were awaiting, so these ids belong to the old one.
             // Drop them rather than write a list for a provider that's no longer selected.
-            guard provider == capturedProvider else { return }
+            guard provider == capturedProvider else { return .success(0) }
             if let toolCapable { openRouterToolCapableModels = toolCapable }
             if let prices, !prices.isEmpty { openRouterModelPrices = prices }
 
             guard !ids.isEmpty else {
-                errorText = AICoachError.decode.errorDescription
-                return
+                return .failure(.decode)
             }
 
             // Merge: keep the captured provider's built-in options on top, append any newly-discovered
@@ -1887,11 +1930,12 @@ final class AICoachEngine: ObservableObject {
             let current = model.trimmingCharacters(in: .whitespacesAndNewlines)
             if !current.isEmpty && !merged.contains(model) { merged.insert(model, at: 0) }
             availableModels = merged
+            return .success(ids.count)
         } catch {
             // A switch mid-flight makes any error moot for the old provider, so don't surface it.
-            guard provider == capturedProvider else { return }
-            setError(error)
-            return
+            guard provider == capturedProvider else { return .success(0) }
+            let coachError = (error as? AICoachError) ?? coachTransportError(error)
+            return .failure(coachError)
         }
     }
 
@@ -1991,36 +2035,54 @@ final class AICoachEngine: ObservableObject {
     /// the live turn over itself, which is what asking a question means.
     func send(_ userText: String, turn requestedTurn: UUID? = nil,
               voice: (file: String, onDevice: Bool)? = nil) async {
-        let turn = requestedTurn ?? beginTurn()
+        let turn = requestedTurn ?? beginTurn(asked: true)
+        var outcome: CoachTurnOutcome = .completed
+        defer { endTurn(turn, outcome: outcome) }
         let trimmed = userText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { errorText = AICoachError.emptyQuestion.errorDescription; return }
+        guard !trimmed.isEmpty else {
+            outcome = .failed
+            if isLiveTurn(turn) { setError(AICoachError.emptyQuestion) }
+            return
+        }
         // The master switch, checked at the EGRESS rather than only on the routes in: a wearer can be
         // STANDING on this screen when the switch goes off, and that path passes no tab. (#2269)
-        guard CoachFeaturePrefs.isEnabled else { return }
-        guard let key = resolvedKey else { errorText = AICoachError.noKey.errorDescription; return }
+        guard CoachFeaturePrefs.isEnabled else {
+            outcome = .failed
+            return
+        }
+        guard let key = resolvedKey else {
+            outcome = .failed
+            if isLiveTurn(turn) { setError(AICoachError.noKey) }
+            return
+        }
         // Sign in with ChatGPT takes its models from the plan. When that list did not load at sign-in, load it
         // now rather than asking the wearer to pick from an empty picker.
         if provider == .chatGPT, model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             await adoptChatGPTModel()
             guard !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                // A failed refresh has said why (sign in again, offline); keep that. Only a list that loaded
-                // empty is left to say so here.
-                if errorText == nil { errorText = AICoachError.chatGPTNoModels.errorDescription }
+                outcome = .failed
+                if isLiveTurn(turn), errorText == nil { setError(AICoachError.chatGPTNoModels) }
                 return
             }
         }
         // Catch an unset model here rather than letting it reach the provider: every server answers a
         // `"model": ""` body with an opaque 400 that gives the user nothing to act on.
         guard !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            errorText = AICoachError.noModel.errorDescription; return
-        }
-
-        if let limitText = CoachChatPrefs.dailyLimitMessage(asked: CoachUsageLog.shared.dayQuestionCount) {
-            errorText = limitText
+            outcome = .failed
+            if isLiveTurn(turn) { setError(AICoachError.noModel) }
             return
         }
 
-        clearError()
+        if let limitText = CoachChatPrefs.dailyLimitMessage(asked: CoachUsageLog.shared.dayQuestionCount) {
+            outcome = .failed
+            if isLiveTurn(turn) {
+                lastError = nil
+                errorText = limitText
+            }
+            return
+        }
+
+        if isLiveTurn(turn) { clearError() }
         // A transcript from an earlier local day becomes a saved history item and a fresh conversation
         // is opened. This preserves the fork's multi-conversation feature while adopting upstream's
         // protection against yesterday's assistant replies contaminating today's context.
@@ -2039,10 +2101,6 @@ final class AICoachEngine: ObservableObject {
         // A memory write belongs to the reply that made it. Anything left over from a turn that errored
         // out before its message was built must not be attributed to this one.
         memoryWrites = []
-        sending = true
-        // Only while this turn is the live one. A superseded turn running its own cleanup here is what
-        // turned the spinner off under the question that had replaced it.
-        defer { if isLiveTurn(turn) { sending = false } }
 
         // Before deciding whether tools are live: on OpenRouter that answer is per-model and we may not
         // know it yet. Silent no-op for every other provider, and after the first successful probe.
@@ -2120,6 +2178,7 @@ final class AICoachEngine: ObservableObject {
             context = noConsentNote
         }
         let wire = wireMessages(context: Self.context(context, entryPage: entryPage))
+        setPhase(.thinking, for: turn)
 
         // Streaming path when the provider supports it (Anthropic): the reply appears token-by-token in
         // a live-growing assistant bubble. Any tool rounds run inline. Other providers keep the plain
@@ -2171,13 +2230,17 @@ final class AICoachEngine: ObservableObject {
                 // Its own empty bubble goes either way; the shared state only while it is still live.
                 // A superseded turn's failure is not the live question's failure, and its charts are
                 // not the live question's charts.
+                outcome = .failed
                 removeAssistantIfEmpty(replyId)
                 if isLiveTurn(turn) { discardPendingCharts(); setError(e) }
             } catch {
                 // A user-initiated Stop cancels the task; keep whatever streamed so far, show no error.
                 if Self.isCancellation(error) {
+                    outcome = .stopped
+                    removeAssistantIfEmpty(replyId)
                     flushPendingArtifacts(ifStillOn: requestConversationID)
                 } else {
+                    outcome = .failed
                     removeAssistantIfEmpty(replyId)
                     if isLiveTurn(turn) { discardPendingCharts(); setError(error) }
                 }
@@ -2202,9 +2265,15 @@ final class AICoachEngine: ObservableObject {
             flushPendingCharts()
             flushPendingCards()
         } catch let e as AICoachError {
+            outcome = .failed
             guard isLiveTurn(turn) else { return }
             discardPendingCharts(); setError(e)
         } catch {
+            if Self.isCancellation(error) {
+                outcome = .stopped
+            } else {
+                outcome = .failed
+            }
             guard isLiveTurn(turn) else { return }
             discardPendingCharts()
             if !Self.isCancellation(error) {
@@ -2217,6 +2286,10 @@ final class AICoachEngine: ObservableObject {
     /// is immutable, so we replace the element keeping the same id — SwiftUI updates the row in place.
     private func appendDelta(_ delta: String, to id: UUID) {
         guard let idx = messages.firstIndex(where: { $0.id == id }) else { return }
+        if !delta.isEmpty, phase != .writing {
+            phase = .writing
+            phaseSince = Date()
+        }
         // `replacingText`, never a fresh `ChatMessage`: the placeholder carries the start time and the
         // local-context receipt, and rebuilding it per token used to throw both away.
         messages[idx] = messages[idx].replacingText(messages[idx].text + delta)
@@ -3232,24 +3305,33 @@ final class AICoachEngine: ObservableObject {
         }
     }
 
-    /// Run the brief as `sendTask` so the composer's Stop button actually cancels it — previously the
-    /// button rendered during a brief but cancelled nothing. A cancelled brief doesn't stamp the day,
-    /// so it is retried on the next open.
-    @discardableResult
-    private func runBriefCancellable() async -> Bool {
-        guard !sending else { return false }
-        // `sendTask` must hold the REAL work, not a wrapper awaiting it: cancelling a task that merely
-        // awaits another does not cancel that other one, and `stop()` cancels whatever is in `sendTask`.
-        // So the outcome travels through `lastAutoTurnSpoke` rather than through the task's result type.
+    /// Single runner for unasked turns (brief, check-in, notes, nudges, reviews).
+    /// Waits for any in-flight `sendTask`, and refuses to start while a user question is queued or running.
+    private func runUnaskedTurnCancellable(_ work: @escaping @MainActor (AICoachEngine) async -> Bool) async -> Bool {
+        while let inFlight = sendTask {
+            await inFlight.value
+            if sendTask == inFlight { sendTask = nil }
+        }
+        guard !sending, queuedQuestions.isEmpty else { return false }
         lastAutoTurnSpoke = false
         let task = Task<Void, Never> { [weak self] in
             guard let self else { return }
-            self.lastAutoTurnSpoke = await self.generateBrief()
+            self.lastAutoTurnSpoke = await work(self)
         }
         sendTask = task
         await task.value
         if sendTask == task { sendTask = nil }
         return lastAutoTurnSpoke
+    }
+
+    /// Run the brief as `sendTask` so the composer's Stop button actually cancels it — previously the
+    /// button rendered during a brief but cancelled nothing. A cancelled brief doesn't stamp the day,
+    /// so it is retried on the next open.
+    @discardableResult
+    private func runBriefCancellable() async -> Bool {
+        await runUnaskedTurnCancellable { engine in
+            await engine.generateBrief()
+        }
     }
 
     /// The morning brief's instruction, split out so it's testable and so part (2) can require a
@@ -3355,11 +3437,11 @@ final class AICoachEngine: ObservableObject {
         // six of its morning notes were about a wake time that "might be wrong" instead of the day. Silent and
         // unstamped here too, so the brief is written for real once the night has landed or the wake is confirmed.
         if await unconfirmedWakeNeedingReview() != nil { return spoken }
-        clearError()
         memoryWrites = []
         noteSources = []
-        sending = true
-        defer { sending = false }
+        let turn = beginTurn(asked: false)
+        var outcome: CoachTurnOutcome = .completed
+        defer { endTurn(turn, outcome: outcome) }
 
         // Same reason as in `send()`: on OpenRouter, whether tools are live is a per-model fact we may
         // not know yet, and the brief is exactly where a missing propose_plan hurts most.
@@ -3383,7 +3465,9 @@ final class AICoachEngine: ObservableObject {
             // session and left one sentence about it ("Ich habe ein moderates Krafttraining vorgeschlagen, warte
             // deine Bestätigung ab", real data 2026-11-28) instead of the note.
             let readOnly = shortNote ? coachTools.filter(Self.isReadOnlyTool) : nil
+            setPhase(.thinking, for: turn)
             let reply = try await callProvider(key: key, messages: wire, tools: readOnly)
+            guard isLiveTurn(turn) else { return nil }
             let clean = reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
             if !clean.isEmpty {
                 var note = shortNote ? ForgeCoachNotes.splitReplies(clean) : (text: clean, replies: [])
@@ -3420,12 +3504,16 @@ final class AICoachEngine: ObservableObject {
                 spoken = note.text
             }
         } catch let e as AICoachError {
-            setError(e)
+            outcome = .failed
+            noteBackgroundFailure(model: requestModel, error: e)
         } catch {
             // A user-initiated Stop is not an error — and must not stamp the day (see above), so the
             // brief comes back on the next open instead of silently vanishing until tomorrow.
-            if !Self.isCancellation(error) {
-                setError(error)
+            if Self.isCancellation(error) {
+                outcome = .stopped
+            } else {
+                outcome = .failed
+                noteBackgroundFailure(model: requestModel, error: error)
             }
         }
         return spoken
@@ -3494,15 +3582,10 @@ final class AICoachEngine: ObservableObject {
     /// the next, so looping on it (rather than a single await) waits for the whole chain to clear, not
     /// just whichever step happened to be running first.
     private func runCheckInCancellable() async {
-        while let inFlight = sendTask { await inFlight.value }
-        guard !sending else { return }
-        let task = Task<Void, Never> { [weak self] in
-            guard let self else { return }
-            await self.generateCheckIn()
+        _ = await runUnaskedTurnCancellable { engine in
+            await engine.generateCheckIn()
+            return true
         }
-        sendTask = task
-        await task.value
-        if sendTask == task { sendTask = nil }
     }
 
     /// Shared check-in generation. Unlike `generateBrief` — which sends a single synthetic user turn with
@@ -3512,10 +3595,10 @@ final class AICoachEngine: ObservableObject {
     private func generateCheckIn() async {
         guard isConfigured, dataConsent, !sending else { return }
         guard let key = resolvedKey else { return }
-        clearError()
         memoryWrites = []
-        sending = true
-        defer { sending = false }
+        let turn = beginTurn(asked: false)
+        var outcome: CoachTurnOutcome = .completed
+        defer { endTurn(turn, outcome: outcome) }
 
         await ensureOpenRouterCapabilities()
 
@@ -3532,7 +3615,9 @@ final class AICoachEngine: ObservableObject {
         let history = Self.wirePairs(from: windowedMessages(), context: "")
         let wire = Self.appendTrailingUserTurn(history, content: trailer)
         do {
+            setPhase(.thinking, for: turn)
             let reply = try await callProvider(key: key, messages: wire)
+            guard isLiveTurn(turn) else { return }
             let clean = reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
             if !clean.isEmpty {
                 appendMessage(ChatMessage(role: .assistant, text: "Check-in\n\n" + clean,
@@ -3541,10 +3626,14 @@ final class AICoachEngine: ObservableObject {
                 UserDefaults.standard.set(LogicalDay.key(Date()), forKey: Self.lastCheckInDayKey)
             }
         } catch let e as AICoachError {
-            setError(e)
+            outcome = .failed
+            noteBackgroundFailure(model: requestModel, error: e)
         } catch {
-            if !Self.isCancellation(error) {
-                setError(error)
+            if Self.isCancellation(error) {
+                outcome = .stopped
+            } else {
+                outcome = .failed
+                noteBackgroundFailure(model: requestModel, error: error)
             }
         }
     }
@@ -3762,28 +3851,29 @@ final class AICoachEngine: ObservableObject {
     @discardableResult
     func runSeededTurnCancellable(instruction: String, prefix: String, stampKey: String,
                                           stampValue: String? = nil, workoutId: String? = nil,
-                                          origin: ChatMessage.Origin) async -> Bool {
-        while let inFlight = sendTask {
-            await inFlight.value
-            // The task is finished, but its own runner may not have cleared `sendTask` yet. Awaiting a
-            // finished task does not suspend, so without this the loop spins on the main actor and that
-            // runner never gets to run: a second auto-turn arriving at the end of the first froze the app.
-            if sendTask == inFlight { sendTask = nil }
+                                          origin: ChatMessage.Origin, asked: Bool = false) async -> Bool {
+        if asked {
+            if sending && !liveTurnAsked {
+                supersedeUnaskedTurn()
+            }
+            guard !sending else { return false }
+            lastAutoTurnSpoke = false
+            let task = Task<Void, Never> { [weak self] in
+                guard let self else { return }
+                self.lastAutoTurnSpoke = await self.generateSeededTurn(
+                    instruction: instruction, prefix: prefix, stampKey: stampKey,
+                    stampValue: stampValue, workoutId: workoutId, origin: origin, asked: true)
+            }
+            sendTask = task
+            await task.value
+            if sendTask == task { sendTask = nil }
+            return lastAutoTurnSpoke
         }
-        guard !sending else { return false }
-        // Same shape as `runBriefCancellable`: `sendTask` holds the real work so Stop can cancel it, and
-        // the "did it speak?" answer comes back through `lastAutoTurnSpoke`.
-        lastAutoTurnSpoke = false
-        let task = Task<Void, Never> { [weak self] in
-            guard let self else { return }
-            self.lastAutoTurnSpoke = await self.generateSeededTurn(
+        return await runUnaskedTurnCancellable { engine in
+            await engine.generateSeededTurn(
                 instruction: instruction, prefix: prefix, stampKey: stampKey,
-                stampValue: stampValue, workoutId: workoutId, origin: origin)
+                stampValue: stampValue, workoutId: workoutId, origin: origin, asked: false)
         }
-        sendTask = task
-        await task.value
-        if sendTask == task { sendTask = nil }
-        return lastAutoTurnSpoke
     }
 
     /// Shared generation for an unprompted, seeded coach turn (proactive nudge / weekly review): the same
@@ -3796,15 +3886,16 @@ final class AICoachEngine: ObservableObject {
     @discardableResult
     private func generateSeededTurn(instruction: String, prefix: String, stampKey: String,
                                     stampValue: String? = nil, workoutId: String? = nil,
-                                    origin: ChatMessage.Origin) async -> Bool {
+                                    origin: ChatMessage.Origin, asked: Bool = false) async -> Bool {
         var spoke = false
         guard isConfigured, dataConsent, !sending else { return spoke }
         guard let key = resolvedKey else { return spoke }
-        clearError()
+        if asked { clearError() }
         memoryWrites = []
         noteSources = []
-        sending = true
-        defer { sending = false }
+        let turn = beginTurn(asked: asked)
+        var outcome: CoachTurnOutcome = .completed
+        defer { endTurn(turn, outcome: outcome) }
 
         await ensureOpenRouterCapabilities()
 
@@ -3827,7 +3918,9 @@ final class AICoachEngine: ObservableObject {
         let history = Self.wirePairs(from: windowedMessages(), context: "")
         let wire = Self.appendTrailingUserTurn(history, content: trailer)
         do {
+            setPhase(.thinking, for: turn)
             let reply = try await callProvider(key: key, messages: wire)
+            guard isLiveTurn(turn) else { return false }
             let clean = reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
             if ForgeCoachNotes.isSkip(clean) {
                 // Decided to stay quiet: answered, so the moment is not asked again, but nothing was said.
@@ -3856,10 +3949,14 @@ final class AICoachEngine: ObservableObject {
                 }
             }
         } catch let e as AICoachError {
-            setError(e)
+            outcome = .failed
+            if asked && isLiveTurn(turn) { setError(e) } else if !asked { noteBackgroundFailure(model: requestModel, error: e) }
         } catch {
-            if !Self.isCancellation(error) {
-                setError(error)
+            if Self.isCancellation(error) {
+                outcome = .stopped
+            } else {
+                outcome = .failed
+                if asked && isLiveTurn(turn) { setError(error) } else if !asked { noteBackgroundFailure(model: requestModel, error: error) }
             }
         }
         return spoke
@@ -3970,15 +4067,17 @@ final class AICoachEngine: ObservableObject {
     /// tap — but it still respects connection + data-sharing consent like every other send.
     func runCardAnalysisIfNeeded() async {
         guard let context = pendingCardContext else { return }
+        guard !sending else { return }
         pendingCardContext = nil
-        guard isConfigured, dataConsent, !sending else { return }
+        guard isConfigured, dataConsent else { return }
         // The card buttons hide themselves when a purpose is off; this catches a stale tap and any
         // caller that opens a card context directly.
         guard context.isAllowed(by: toolConsent) else { return }
         clearError()
         memoryWrites = []
-        sending = true
-        defer { sending = false }
+        let turn = beginTurn(asked: true)
+        var outcome: CoachTurnOutcome = .completed
+        defer { endTurn(turn, outcome: outcome) }
 
         let system = Self.cardAnalysisSystem(persona: persona)
         let user = Self.cardAnalysisUserTurn(for: context)
@@ -3989,11 +4088,16 @@ final class AICoachEngine: ObservableObject {
         messages.append(question)
         // A read that does not come through takes its question back, so the chat never holds a question nobody
         // answered and the next turn is not wired as two questions in a row.
+        setPhase(.thinking, for: turn)
         guard let reply = await cheapComplete(system: system, user: user, role: .cardAnalysis) else {
-            messages.removeAll { $0.id == question.id }
-            errorText = AICoachError.network("The card read didn't come through.").errorDescription
+            outcome = .failed
+            if isLiveTurn(turn) {
+                messages.removeAll { $0.id == question.id }
+                setError(AICoachError.network("The card read didn't come through."))
+            }
             return
         }
+        guard isLiveTurn(turn) else { return }
         let clean = reply.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else {
             messages.removeAll { $0.id == question.id }
@@ -5426,22 +5530,32 @@ final class AICoachEngine: ObservableObject {
         // A photo is a question too, so it takes the live turn (after the guard above, so a refused one
         // supersedes nothing). A text question asked meanwhile replaces it, and this one must then stop
         // touching the spinner, the error row and the transcript (`liveTurnID`).
-        let turn = beginTurn()
-        sending = true
-        defer { if isLiveTurn(turn) { sending = false } }
+        let turn = beginTurn(asked: true)
+        var outcome: CoachTurnOutcome = .completed
+        defer { endTurn(turn, outcome: outcome) }
         let context = dataConsent ? await buildFullContext() : ""
         let wire = Self.wirePairs(from: windowedMessages(), context: context)
         var reply = ""
         do {
+            setPhase(.thinking, for: turn)
             try await CoachUsageLog.countingAQuestion {
-                try await streamProvider(key: key, messages: wire, inlineImage: pngBase64) { reply += $0 }
+                try await streamProvider(key: key, messages: wire, inlineImage: pngBase64) { [weak self] chunk in
+                    if !chunk.isEmpty { self?.setPhase(.writing, for: turn) }
+                    reply += chunk
+                }
             }
             let clean = reply.trimmingCharacters(in: .whitespacesAndNewlines)
             if isLiveTurn(turn), !clean.isEmpty { appendMessage(ChatMessage(role: .assistant, text: clean)) }
         } catch let e as AICoachError {
+            outcome = .failed
             if isLiveTurn(turn) { setError(e) }
         } catch {
-            if isLiveTurn(turn), !Self.isCancellation(error) { setError(error) }
+            if Self.isCancellation(error) {
+                outcome = .stopped
+            } else {
+                outcome = .failed
+                if isLiveTurn(turn) { setError(error) }
+            }
         }
     }
 

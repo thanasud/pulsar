@@ -42,4 +42,30 @@ final class CoachTurnOwnershipTests: XCTestCase {
 
         XCTAssertFalse(engine.isLiveTurn(elsewhere))
     }
+
+    func testEndTurnWithStaleIdLeavesLiveTurnAlone() {
+        let engine = makeEngine()
+        let first = engine.beginTurn(asked: true)
+        let second = engine.beginTurn(asked: true)
+        engine.setPhase(.thinking, for: second)
+
+        engine.endTurn(first, outcome: .failed)
+
+        XCTAssertTrue(engine.isLiveTurn(second))
+        XCTAssertTrue(engine.sending)
+        XCTAssertEqual(engine.phase, .thinking)
+    }
+
+    func testEndTurnClearsLiveTurnState() {
+        let engine = makeEngine()
+        let turn = engine.beginTurn(asked: true)
+        engine.setPhase(.writing, for: turn)
+
+        engine.endTurn(turn, outcome: .completed)
+
+        XCTAssertFalse(engine.sending)
+        XCTAssertNil(engine.activeTool)
+        XCTAssertEqual(engine.phase, .idle)
+        XCTAssertEqual(engine.lastTurnOutcome, .completed)
+    }
 }

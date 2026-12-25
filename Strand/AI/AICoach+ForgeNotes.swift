@@ -122,14 +122,20 @@ extension AICoachEngine {
     /// and in the chat. Figures in the answer pass the same guard as the notes.
     @discardableResult
     func answerInline(to noteId: UUID, question: String) async -> Bool {
-        guard CoachFeaturePrefs.isEnabled, isConfigured, dataConsent, !sending,
-              focusConversation(containing: noteId) else { return false }
-        appendMessage(ChatMessage(role: .user, text: question))
+        guard CoachFeaturePrefs.isEnabled, isConfigured, dataConsent else { return false }
+        if sending && !liveTurnAsked { supersedeUnaskedTurn() }
+        guard !sending, focusConversation(containing: noteId) else { return false }
+        let userMessage = ChatMessage(role: .user, text: question)
+        appendMessage(userMessage)
         noteTurn = true
         defer { noteTurn = false }
-        return await runSeededTurnCancellable(instruction: ForgeCoachNotes.inlineAnswerInstruction(question),
-                                              prefix: "", stampKey: ForgeCoachNotes.lastInlineAnswerKey,
-                                              origin: .reply)
+        let spoke = await runSeededTurnCancellable(instruction: ForgeCoachNotes.inlineAnswerInstruction(question),
+                                                   prefix: "", stampKey: ForgeCoachNotes.lastInlineAnswerKey,
+                                                   origin: .reply, asked: true)
+        if !spoke {
+            messages.removeAll { $0.id == userMessage.id }
+        }
+        return spoke
     }
 
     /// "Explain this" on a notice or a report: two sentences about exactly that entry, from the figures the
@@ -137,16 +143,23 @@ extension AICoachEngine {
     /// twice.
     @discardableResult
     func explainInline(key: String, title: String, figures: String, now: Date = Date()) async -> Bool {
-        guard CoachFeaturePrefs.isEnabled, isConfigured, dataConsent, !sending else { return false }
+        guard CoachFeaturePrefs.isEnabled, isConfigured, dataConsent else { return false }
+        if sending && !liveTurnAsked { supersedeUnaskedTurn() }
+        guard !sending else { return false }
         let storeKey = ForgeCoachNotes.explanationKey(key, day: LogicalDay.key(now))
         guard UserDefaults.standard.string(forKey: storeKey) == nil else { return false }
-        appendMessage(ChatMessage(role: .user, text: String(localized: "Explain: \(title)")))
+        let userMessage = ChatMessage(role: .user, text: String(localized: "Explain: \(title)"))
+        appendMessage(userMessage)
         noteTurn = true
         defer { noteTurn = false }
         let spoke = await runSeededTurnCancellable(
             instruction: ForgeCoachNotes.explainInstruction(title: title, figures: figures),
-            prefix: "", stampKey: ForgeCoachNotes.lastInlineAnswerKey, origin: .reply)
-        if spoke, let answer = conversations.first(where: { $0.id == activeConversationID })?.messages.last,
+            prefix: "", stampKey: ForgeCoachNotes.lastInlineAnswerKey, origin: .reply, asked: true)
+        if !spoke {
+            messages.removeAll { $0.id == userMessage.id }
+            return false
+        }
+        if let answer = conversations.first(where: { $0.id == activeConversationID })?.messages.last,
            answer.role == .assistant {
             UserDefaults.standard.set(answer.id.uuidString, forKey: storeKey)
         }
