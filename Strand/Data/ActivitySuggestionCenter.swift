@@ -124,21 +124,26 @@ final class ActivitySuggestionCenter: ObservableObject {
         await reload()
     }
 
-    /// A session logged by hand (the sheet from the menu, a live session) over an open suggestion answers
-    /// it, so learning sees the answer and the inbox shows it as logged. A confirmation records its own.
-    func noteLogged(_ row: WorkoutRow) async {
-        guard let repo, Self.isEnabled, WorkoutSource.classify(row.source) != .confirmed else { return }
-        let span = ActivityDetectionScore.Span(start: row.startTs, end: row.endTs)
-        guard let s = all.first(where: {
-            $0.state == .open
-                && ActivityDetectionScore.iou(span, .init(start: $0.start, end: $0.end)) >= ActivityDetectionScore.minimumIoU
-        }) else { return }
-        let kind = ActivityDetectionScore.Kind.of(sport: row.sport)
-        await repo.recordActivityAnswer(ActivitySuggestions.answer(
-            s, kind == .walk ? .walk : .sport, sport: kind == .walk ? nil : row.sport, origin: .sheet,
-            shownAt: shownAt[s.id], now: now,
-            workout: .init(deviceId: repo.deviceId, startTs: row.startTs, sport: row.sport)))
-        ActivitySuggestionNotifier.answered(s.id)
+    /// A session logged by hand (the sheet from the menu, a live session) over open activity suggestions answers
+    /// them, so learning sees the answer and the inbox shows them as logged. Called with every part of the saved
+    /// workout, and only once it is saved; a confirmation records its own.
+    func noteLogged(_ rows: [WorkoutRow]) async {
+        guard let repo, Self.isEnabled else { return }
+        for s in all where s.state == .open {
+            let span = ActivityDetectionScore.Span(start: s.start, end: s.end)
+            func iou(_ row: WorkoutRow) -> Double {
+                ActivityDetectionScore.iou(.init(start: row.startTs, end: row.endTs), span)
+            }
+            guard let row = rows.max(by: { iou($0) < iou($1) }), iou(row) > 0,
+                  iou(row) >= ActivityDetectionScore.minimumIoU
+                    || (rows.count > 1 && ActivitySuggestions.isCovered(s, by: rows)) else { continue }
+            let kind = ActivityDetectionScore.Kind.of(sport: row.sport)
+            await repo.recordActivityAnswer(ActivitySuggestions.answer(
+                s, kind == .walk ? .walk : .sport, sport: kind == .walk ? nil : row.sport, origin: .sheet,
+                shownAt: shownAt[s.id], now: now,
+                workout: .init(deviceId: repo.deviceId, startTs: row.startTs, sport: row.sport)))
+            ActivitySuggestionNotifier.answered(s.id)
+        }
     }
 
     /// Undo from the inbox: the suggestion is open again, and a session it saved is removed.

@@ -86,7 +86,7 @@ final class ActivitySuggestionCenterTests: XCTestCase {
             let manual = WorkoutRow(startTs: start + 7_100, endTs: start + 9_100, sport: "Walking", source: "manual",
                                     durationS: 2_000, energyKcal: nil, avgHr: nil, maxHr: nil, strain: nil,
                                     distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
-            await center.noteLogged(manual)
+            await center.noteLogged([manual])
             withExtendedLifetime(repo) {}
             let answers = try await store.activitySuggestionAnswers(from: start - 1, to: start + 86_400)
             XCTAssertEqual(answers.map(\.answer), [.walk])

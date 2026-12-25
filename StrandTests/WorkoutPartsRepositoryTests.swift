@@ -72,4 +72,42 @@ final class WorkoutPartsRepositoryTests: XCTestCase {
         let left = try await store.workouts(deviceId: deviceId, from: base, to: base + 86_400, limit: 10)
         XCTAssertEqual(left.sorted { $0.startTs < $1.startTs }.compactMap(\.energyKcal), [190, 220, 200])
     }
+
+    /// A confirmed suggestion keeps where it came from, alone or as one of several parts, and an estimate is
+    /// never stored as typed.
+    func testAConfirmedPartKeepsItsSourceAndItsEstimate() async throws {
+        let repo = Repository(deviceId: deviceId)
+        let store = try await WhoopStore.inMemory()
+        repo.setStoreForTesting(store)
+        let found = [match(0, 1140, source: "detected-confirmed", kcal: 210), match(2160, 3480, source: "detected-confirmed")]
+        let together = await repo.saveWorkoutParts(found, replacing: [])
+        let alone = await repo.saveWorkoutParts([match(9000, 9900, source: "detected-confirmed", kcal: 120)], replacing: [])
+        XCTAssertTrue(together && alone)
+        let rows = try await store.workouts(deviceId: deviceId, from: base, to: base + 86_400, limit: 10)
+        XCTAssertEqual(Set(rows.map(\.source)), ["detected-confirmed"])
+        let sources = try await store.workoutEnergySources(deviceId: deviceId, from: base, to: base + 86_400)
+        XCTAssertEqual(Set(sources.values), [.computed])
+        // Adding a part by hand and calories: the found ones keep their source, the calories are the wearer's.
+        let edited = await repo.saveWorkoutParts(found + [match(4740, 5940)], replacing: found, typedKcal: 610)
+        XCTAssertTrue(edited)
+        let after = try await store.workouts(deviceId: deviceId, from: base, to: base + 8000, limit: 10)
+        XCTAssertEqual(after.sorted { $0.startTs < $1.startTs }.map(\.source), ["detected-confirmed", "detected-confirmed", "manual"])
+        XCTAssertEqual(after.compactMap(\.energyKcal).reduce(0, +), 610)
+    }
+
+    /// One workout with other times keeps typed calories and does not get its old effort back.
+    func testOneWorkoutWithOtherTimesKeepsTypedCalories() async throws {
+        let repo = Repository(deviceId: deviceId)
+        let store = try await WhoopStore.inMemory()
+        repo.setStoreForTesting(store)
+        await repo.saveWorkoutParts([match(0, 1800)], replacing: [], typedKcal: 300)
+        let stored = try await store.workouts(deviceId: deviceId, from: base, to: base + 86_400, limit: 10)
+        let saved = await repo.saveWorkoutParts([match(600, 1800, kcal: 300)], replacing: stored)
+        XCTAssertTrue(saved)
+        let rows = try await store.workouts(deviceId: deviceId, from: base, to: base + 86_400, limit: 10)
+        XCTAssertEqual(rows.map(\.startTs), [base + 600])
+        XCTAssertEqual(rows.map(\.energyKcal), [300])
+        let sources = try await store.workoutEnergySources(deviceId: deviceId, from: base, to: base + 86_400)
+        XCTAssertEqual(Array(sources.values), [.entered])
+    }
 }
