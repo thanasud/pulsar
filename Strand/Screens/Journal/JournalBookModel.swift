@@ -77,6 +77,8 @@ final class JournalBookModel: ObservableObject {
             self.day = day
             if saveFailed { saveFailed = false }
         }
+        // Before the page offers "When to ask", so a time chosen here is not taken back.
+        if let store = await repo.storeHandle() { await JournalMomentStore.shared.releaseOwnEntries(store) }
         guard await loadDay() else { return }
         let key = HistoryKey(today: Self.today, revision: revision, refreshSeq: repo.refreshSeq)
         guard key != historyKey else { return }

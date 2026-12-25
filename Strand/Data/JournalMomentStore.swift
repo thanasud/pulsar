@@ -148,7 +148,7 @@ final class JournalMomentStore: ObservableObject {
 
     /// Until "When to ask" could be chosen, every own entry not set to the evening was stored as "morning". That was
     /// never the wearer's choice, and now it would keep the entry out of the other windows, so it is taken back once.
-    private func releaseOwnEntries(_ store: WhoopStore) async {
+    func releaseOwnEntries(_ store: WhoopStore) async {
         guard !defaults.bool(forKey: Self.ownEntriesKey),
               let settings = try? await store.journalBehaviourSettings() else { return }
         for own in settings where own.custom && own.askWhen == JournalAskWhen.morning.rawValue {
