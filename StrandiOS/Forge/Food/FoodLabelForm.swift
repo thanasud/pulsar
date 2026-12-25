@@ -7,6 +7,9 @@ import StrandImport
 /// own food with the barcode when there is one.
 struct FoodLabelForm: View {
     let barcode: String?
+    /// Why the form stands here instead of the product.
+    var note: LocalizedStringKey?
+    var lookAgain: (() -> Void)?
     let saved: (FoodItem) -> Void
 
     @EnvironmentObject private var repo: Repository
@@ -24,6 +27,12 @@ struct FoodLabelForm: View {
 
     var body: some View {
         Form {
+            if let note {
+                Section {
+                    Text(note).foregroundStyle(ForgeColor.text)
+                    if let lookAgain { Button("Look up again", action: lookAgain) }
+                }
+            }
             Section {
                 Button(action: openCamera) {
                     if reading { ProgressView() } else { Label("Photograph the nutrition label", systemImage: "camera") }

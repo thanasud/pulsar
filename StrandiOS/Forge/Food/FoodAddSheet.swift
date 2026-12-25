@@ -77,6 +77,12 @@ struct FoodAddSheet: View {
                                     favouriteIds: model.favouriteIds, onPick: pick, onFavourite: favourite, onQuickAdd: quickAdd)
                     if mode == .online {
                         Section("Open Food Facts") {
+                            if search.searchingOnline {
+                                HStack(spacing: 8) {
+                                    ProgressView().controlSize(.small)
+                                    Text("Searching online…").font(.footnote).foregroundStyle(ForgeColor.secondary)
+                                }
+                            }
                             if search.onlineFailed {
                                 Text("Online search is not reachable right now.").font(.footnote).foregroundStyle(ForgeColor.secondary)
                             }
@@ -89,7 +95,8 @@ struct FoodAddSheet: View {
                 }
             }
             .overlay {
-                if !search.query.isEmpty && search.searched && search.local.isEmpty && search.online.isEmpty {
+                if !search.query.isEmpty && search.searched && search.local.isEmpty && search.online.isEmpty
+                    && !search.searchingOnline && !search.onlineFailed {
                     ContentUnavailableView.search
                 }
             }

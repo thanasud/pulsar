@@ -9,12 +9,15 @@ import StrandImport
 struct FoodScanView: View {
     let found: (FoodItem) -> Void
 
-    enum Stage: Equatable { case scanning, looking(String), label(String?) }
+    /// Why a scanned product ends in the label form.
+    enum Missing { case unknown, offline, onlineOff }
+    enum Stage: Equatable { case scanning, looking(String), label(String?, Missing?) }
 
     @EnvironmentObject private var repo: Repository
     @Environment(\.dismiss) private var dismiss
     @State private var stage: Stage = .scanning
     @State private var manualCode = ""
+    @State private var lookup: Task<Void, Never>?
 
     var body: some View {
         NavigationStack {
@@ -37,33 +40,74 @@ struct FoodScanView: View {
                     }
                 case .looking(let code):
                     ProgressView("Looking up \(code)").frame(maxWidth: .infinity, maxHeight: .infinity)
-                case .label(let code):
-                    FoodLabelForm(barcode: code, saved: found)
+                case .label(let code, let missing):
+                    FoodLabelForm(barcode: code, note: missing.map(note),
+                                  lookAgain: missing == .offline ? { if let code { look(code) } } : nil, saved: found)
                 }
             }
             .navigationTitle("Scan")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", action: close) } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close", action: close) }
+                if stage != .scanning {
+                    ToolbarItem(placement: .primaryAction) { Button("Scan again", action: scanAgain) }
+                }
+            }
         }
     }
 
-    private func close() { dismiss() }
+    private func close() {
+        lookup?.cancel()
+        dismiss()
+    }
+
+    private func scanAgain() {
+        lookup?.cancel()
+        stage = .scanning
+    }
+
+    private func note(_ missing: Missing) -> LocalizedStringKey {
+        switch missing {
+        case .unknown: return "This product is not known yet. Fill in its label once and it is kept."
+        case .offline: return "Open Food Facts could not be reached. Look it up again, or fill in the label."
+        case .onlineOff: return "Not among your foods, and online lookup is off. Fill in the label."
+        }
+    }
+
     private func lookUpManual() { lookUp(manualCode) }
-    private func labelWithoutBarcode() { stage = .label(nil) }
+    private func labelWithoutBarcode() { stage = .label(nil, nil) }
 
     private func lookUp(_ code: String) {
         let digits = code.filter(\.isNumber)
         guard digits.count >= 6, stage == .scanning else { return }
+        look(digits)
+    }
+
+    /// Ends in the found product or in the label form with the reason, never in a spinner that stays. A lookup
+    /// left behind by "Scan again" or Close changes nothing any more.
+    private func look(_ digits: String) {
         stage = .looking(digits)
-        Task {
-            guard let store = await repo.storeHandle() else { return }
-            if let item = await FoodLibrary.item(store: store, barcode: digits) { found(item); return }
-            if FoodProductDataPrefs.looksUpOnline,
-               let online = try? await FoodOnline.product(barcode: digits, language: FoodProductDataPrefs.language) {
-                found(await FoodLibrary.preferKept(store: store, [online]).first ?? online)
-                return
+        lookup?.cancel()
+        lookup = Task {
+            var missing: Missing? = .unknown
+            if let store = await repo.storeHandle() {
+                var item = await FoodLibrary.item(store: store, barcode: digits)
+                if item == nil, !FoodProductDataPrefs.looksUpOnline {
+                    missing = .onlineOff
+                } else if item == nil {
+                    do {
+                        if let online = try await FoodOnline.product(barcode: digits, language: FoodProductDataPrefs.language) {
+                            item = await FoodLibrary.preferKept(store: store, [online]).first ?? online
+                        }
+                    } catch { missing = .offline }
+                }
+                guard !Task.isCancelled else { return }
+                if let item { found(item); return }
+            } else {
+                missing = nil
             }
-            stage = .label(digits)
+            guard !Task.isCancelled else { return }
+            stage = .label(digits, missing)
         }
     }
 }

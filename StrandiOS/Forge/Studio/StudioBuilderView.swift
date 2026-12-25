@@ -34,6 +34,9 @@ struct StudioBuilderView: View {
     @State private var editingFixed = false
     @State private var saving = false
     @State private var saveFailed = false
+    /// Runs of `solve()` under way, from before the calendar is read: a count, as going back and on again starts a
+    /// second one while the first still waits.
+    @State private var preparing = 0
 
     private var card: StudioBuilderCard { b.card }
     private var goals: StudioGoalStack { b.goals }
@@ -81,7 +84,7 @@ struct StudioBuilderView: View {
                     ToolbarItem(placement: .primaryAction) {
                         Button(String(localized: "Save draft")) { Task { await finish(activate: false) } }
                             .tint(ForgeColor.trainingAccent)
-                            .disabled(saving)
+                            .disabled(saving || checked == nil)
                     }
                 }
             }
@@ -485,19 +488,28 @@ struct StudioBuilderView: View {
 
     // MARK: Strategies
 
-    @ViewBuilder private var strategyCard: some View {
-        if studio.solving {
+    private var solving: Bool { studio.solving || preparing > 0 }
+
+    /// The plan is being built, or none came out of it.
+    @ViewBuilder private var noPlanYet: some View {
+        if solving {
             VStack(spacing: 12) {
                 ProgressView()
                 Text(String(localized: "Weighing your goals against your week…"))
                     .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
             }
             .frame(maxWidth: .infinity, minHeight: 240)
-        } else if studio.candidates.isEmpty {
+        } else {
             Text(limits.stop
                  ? String(localized: "Your health settings ask to hold off training for now, so no plan is built.")
                  : String(localized: "No plan fits yet. Add a goal or a day."))
                 .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+        }
+    }
+
+    @ViewBuilder private var strategyCard: some View {
+        if solving || studio.candidates.isEmpty {
+            noPlanYet
         } else {
             if let candidate = b.candidate(studio.candidates) {
                 StudioStrategyHero(goals: goals.goals, candidate: candidate,
@@ -628,6 +640,8 @@ struct StudioBuilderView: View {
                 Label(String(localized: "Check the whole plan"), systemImage: "checklist")
                     .font(.system(.callout, weight: .semibold))
             }
+        } else {
+            noPlanYet
         }
     }
 
@@ -657,13 +671,14 @@ struct StudioBuilderView: View {
                         if saving { ProgressView().tint(ForgeColor.onTrainingAccent) }
                     }
                     .font(.system(.headline, design: .rounded, weight: .bold))
-                    .foregroundStyle(ForgeColor.onTrainingAccent)
+                    .foregroundStyle(checked == nil ? ForgeColor.secondary : ForgeColor.onTrainingAccent)
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(Capsule().fill(ForgeColor.trainingAccent))
+                    .background(Capsule().fill(checked == nil ? ForgeColor.fill : ForgeColor.trainingAccent))
                     .contentShape(Capsule())
                 }
                 .buttonStyle(StudioPressStyle())
                 .allowsHitTesting(!saving)
+                .disabled(checked == nil)
             } else {
                 // Drawn by hand: the system's disabled prominent button faded its word to almost nothing.
                 Button { go(1) } label: {
@@ -705,6 +720,8 @@ struct StudioBuilderView: View {
     }
 
     private func solve() async {
+        preparing += 1
+        defer { preparing -= 1 }
         if availability.usesCalendar {
             b.calendarRead(await StudioCalendar.busy(from: b.startDay(today: studio.today),
                                                      days: StudioBuilderState.calendarDays))

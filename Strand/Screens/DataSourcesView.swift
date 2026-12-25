@@ -135,6 +135,11 @@ struct DataSourcesView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The import belongs to `AppModel`, so it goes on when this page is left.
+    private var importRunningNote: some View {
+        RunningNote("You can leave this page, keep Pulsar open.", since: model.importStarted)
+    }
+
     private var whoopCard: some View {
         let hasWhoop = !repo.days.isEmpty
         return card(title: String(localized: "WHOOP Export"), icon: "square.and.arrow.down.fill",
@@ -154,6 +159,7 @@ struct DataSourcesView: View {
                 .disabled(model.hasActiveImport || nutritionImporting || liftingImporting || activityFileImporting)
                 if importingWhoop { ProgressView().controlSize(.small) }
             }
+            if importingWhoop { importRunningNote }
             if let s = model.whoopImportSummary {
                 Text(s).font(StrandFont.subhead)
                     .foregroundStyle(model.whoopImportFailed ? StrandPalette.statusWarningForeground : StrandPalette.statusPositive)
@@ -170,12 +176,13 @@ struct DataSourcesView: View {
             let importingAppleHealth = model.isImporting(.appleHealth)
             HStack(spacing: NoopMetrics.space3) {
                 Button { presentImporter(.appleHealth) } label: {
-                    Label(importingAppleHealth ? "Working…" : "Choose export.zip…", systemImage: "tray.and.arrow.down")
+                    Label(importingAppleHealth ? "Importing…" : "Choose export.zip…", systemImage: "tray.and.arrow.down")
                 }
                 .buttonStyle(NoopButtonStyle(importButtonKind))
                 .disabled(model.hasActiveImport || nutritionImporting || liftingImporting || activityFileImporting || appleHealthDeleting)
                 if importingAppleHealth { ProgressView().controlSize(.small) }
             }
+            if importingAppleHealth { importRunningNote }
             if let s = model.appleHealthImportSummary {
                 Text(s).font(StrandFont.subhead)
                     .foregroundStyle(model.appleHealthImportFailed ? StrandPalette.statusWarningForeground : StrandPalette.statusPositive)
@@ -215,6 +222,7 @@ struct DataSourcesView: View {
                 .disabled(model.hasActiveImport || nutritionImporting || liftingImporting || activityFileImporting)
                 if importingXiaomi { ProgressView().controlSize(.small) }
             }
+            if importingXiaomi { importRunningNote }
             if let s = model.xiaomiImportSummary {
                 Text(s).font(StrandFont.subhead)
                     .foregroundStyle(model.xiaomiImportFailed ? StrandPalette.statusWarningForeground : StrandPalette.statusPositive)

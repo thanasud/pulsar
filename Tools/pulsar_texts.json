@@ -5647,6 +5647,10 @@
   "Backing up": {
    "th": "การสำรอง"
   },
+  "Backing up…": {
+   "new": true,
+   "th": "กำลังสำรอง…"
+  },
   "Backs up to your folder about once a day and keeps the latest %lld. On this platform it runs when you next open NOOP.": {
    "en": "Backs up about once a day when you open Pulsar and keeps the latest %lld.",
    "th": "สำรองราววันละครั้งเมื่อเปิด Pulsar และเก็บ %lld ไฟล์ล่าสุด"
@@ -14008,11 +14012,23 @@
   "Imported": {
    "th": "นำเข้าแล้ว"
   },
+  "Imported %lld days": {
+   "new": true,
+   "th": "นำเข้า %lld วัน"
+  },
   "Imported %lld days (%lld values)": {
    "th": "นำเข้า %1$lld วัน (%2$lld ค่า)"
   },
+  "Imported %lld days · %lld sleeps": {
+   "new": true,
+   "th": "นำเข้า %1$lld วัน · นอน %2$lld คืน"
+  },
   "Imported %lld readings (%lld markers)": {
    "th": "นำเข้า %1$lld ค่า (%2$lld รายการ)"
+  },
+  "Imported %lld records": {
+   "new": true,
+   "th": "นำเข้า %lld รายการ"
   },
   "Imported %lld workouts": {
    "th": "นำเข้าเวิร์กเอาต์ %lld ครั้ง"
@@ -14605,6 +14621,10 @@
   "Keep NOOP open, ideally on the charger. The screen stays on until it is done.": {
    "en": "Keep Pulsar open, best on the charger. The screen stays on.",
    "th": "เปิด Pulsar ไว้และเสียบชาร์จ จอจะเปิดจนเสร็จ"
+  },
+  "Keep Pulsar open.": {
+   "new": true,
+   "th": "เปิด Pulsar ไว้"
   },
   "Keep a backup": {
    "th": "เก็บไฟล์สำรอง"
@@ -15992,6 +16012,10 @@
   },
   "Look up": {
    "th": "ค้นหา"
+  },
+  "Look up again": {
+   "new": true,
+   "th": "ค้นอีกครั้ง"
   },
   "Look up unknown barcodes online": {
    "th": "ค้นบาร์โค้ดที่ไม่รู้จักทางออนไลน์"
@@ -18984,6 +19008,10 @@
   "Not a strength activity": {
    "th": "ไม่ใช่การเล่นเวต"
   },
+  "Not among your foods, and online lookup is off. Fill in the label.": {
+   "new": true,
+   "th": "ไม่มีในอาหารของคุณ และปิดการค้นหาออนไลน์อยู่ กรอกฉลากได้เลย"
+  },
   "Not answered": {
    "th": "ยังไม่ตอบ"
   },
@@ -19400,6 +19428,10 @@
   },
   "Nothing new": {
    "th": "ไม่มีอะไรใหม่"
+  },
+  "Nothing new to import.": {
+   "new": true,
+   "th": "ไม่มีอะไรใหม่ให้นำเข้า"
   },
   "Nothing notable": {
    "th": "ไม่มีอะไรเด่น"
@@ -20203,6 +20235,10 @@
   },
   "Open Food Facts": {
    "th": "Open Food Facts"
+  },
+  "Open Food Facts could not be reached. Look it up again, or fill in the label.": {
+   "new": true,
+   "th": "เชื่อมต่อ Open Food Facts ไม่ได้ ลองค้นอีกครั้ง หรือกรอกฉลาก"
   },
   "Open Food Facts, openfoodfacts.org, ODbL 1.0. Product values are entered by volunteers.": {
    "en": "Open Food Facts, openfoodfacts.org, ODbL 1.0. Entered by volunteers.",
@@ -23213,6 +23249,10 @@
   "Restored": {
    "th": "กู้คืนแล้ว"
   },
+  "Restoring…": {
+   "new": true,
+   "th": "กำลังกู้คืน…"
+  },
   "Result": {
    "th": "ผล"
   },
@@ -23855,6 +23895,10 @@
   "Scan & connect": {
    "th": "ค้นหาและเชื่อมต่อ"
   },
+  "Scan again": {
+   "new": true,
+   "th": "สแกนใหม่"
+  },
   "Scan connects to %@. To pair or switch bands, open Devices.": {
    "en": "Scan connects to %@. Switch bands in Devices.",
    "th": "ค้นหาจะเชื่อมต่อกับ %@ เปลี่ยนสายได้ในอุปกรณ์"
@@ -23967,6 +24011,10 @@
   },
   "Searching for your strap": {
    "th": "กำลังหาสาย"
+  },
+  "Searching online…": {
+   "new": true,
+   "th": "กำลังค้นหาออนไลน์…"
   },
   "Searching…": {
    "th": "กำลังค้นหา…"
@@ -27307,6 +27355,10 @@
   "The extracted text is too large to review locally.": {
    "th": "ข้อความยาวเกินกว่าจะอ่านในเครื่อง"
   },
+  "The file could not be imported. Try again.": {
+   "new": true,
+   "th": "นำเข้าไฟล์ไม่ได้ ลองอีกครั้ง"
+  },
   "The file is removed from this device. There is no copy anywhere else.": {
    "th": "ไฟล์จะถูกลบจากเครื่องนี้ ไม่มีสำเนาที่อื่น"
   },
@@ -27419,6 +27471,10 @@
    "new": true,
    "th": "การซิงก์ครั้งล่าสุดไม่สำเร็จ"
   },
+  "The last sync did not finish. Tap Sync now.": {
+   "new": true,
+   "th": "ซิงก์ครั้งล่าสุดไม่เสร็จ แตะซิงก์ตอนนี้"
+  },
   "The latest evaluated goal week fell below the plan.": {
    "th": "สัปดาห์ล่าสุดทำได้น้อยกว่าแผน"
   },
@@ -27518,6 +27574,10 @@
   },
   "The phase changed while editing. Reload before applying your changes.": {
    "th": "ช่วงเปลี่ยนระหว่างแก้ โหลดใหม่ก่อน"
+  },
+  "The phone was locked, so Apple Health could not be read. Tap Sync now.": {
+   "new": true,
+   "th": "โทรศัพท์ล็อกอยู่ จึงอ่าน Apple Health ไม่ได้ แตะซิงก์ตอนนี้"
   },
   "The photo is read on this iPhone. Check every value before saving.": {
    "en": "Read on this iPhone. Check the values before saving.",
@@ -28164,6 +28224,10 @@
    "en": "Not an OpenGym plan. Export it there under Plan, Export plan file.",
    "th": "ไฟล์นี้ไม่ใช่แผน OpenGym ส่งออกจาก OpenGym ใน Plan, Export plan file"
   },
+  "This file is not an export Pulsar can read. Choose the export again.": {
+   "new": true,
+   "th": "ไฟล์นี้ไม่ใช่ไฟล์ส่งออกที่ Pulsar อ่านได้ เลือกไฟล์ใหม่"
+  },
   "This fills in as you train": {
    "th": "จะเติมขึ้นเมื่อคุณฝึก"
   },
@@ -28375,6 +28439,10 @@
   },
   "This plan is in your week, on Today and in the quick start.": {
    "th": "แผนนี้อยู่ในสัปดาห์ หน้าวันนี้ และเริ่มเร็ว"
+  },
+  "This product is not known yet. Fill in its label once and it is kept.": {
+   "new": true,
+   "th": "ยังไม่รู้จักสินค้านี้ กรอกฉลากครั้งเดียวแล้วจะจำไว้ให้"
   },
   "This product states no energy. The figure comes from its protein, carbohydrate and fat, with the factors a label is calculated from.": {
    "en": "No energy stated; worked out from protein, carbs and fat.",
@@ -32354,6 +32422,10 @@
    "en": "Change this any time in Settings › Health › Data Access & Devices.",
    "th": "เปลี่ยนได้ทุกเมื่อในตั้งค่า › สุขภาพ › การเข้าถึงข้อมูลและอุปกรณ์"
   },
+  "You can leave this page, keep Pulsar open.": {
+   "new": true,
+   "th": "ออกจากหน้านี้ได้ แค่อย่าปิดแอป"
+  },
   "You can run easily for about 45 minutes.": {
    "th": "วิ่งเบาได้ราว 45 นาที"
   },
@@ -33056,6 +33128,10 @@
   },
   "Your data stays with you": {
    "th": "ข้อมูลอยู่กับคุณ"
+  },
+  "Your data was not ready yet. Tap Sync now in a moment.": {
+   "new": true,
+   "th": "ข้อมูลยังไม่พร้อม อีกสักครู่แตะซิงก์ตอนนี้"
   },
   "Your date is here. Time to look back and set the next goal.": {
    "th": "ถึงวันแล้ว ดูผลและตั้งเป้าถัดไป"

@@ -15,7 +15,17 @@ struct BackupSyncView: View {
     @State private var folderLabel = FolderBackup.folderLabel()
     @State private var lastMs = FolderBackup.lastBackupMs
     @State private var keep = FolderBackup.keepCount
-    @State private var busy = false
+    /// What runs right now, so its word stands on its own button; everything else waits.
+    private enum BusyAction: Equatable {
+        case backingUp, exporting, importing, exportingCSV
+        /// The name of the backup.
+        case restoring(String), checking(String)
+        /// A folder picker or a copy, which show themselves.
+        case folder
+    }
+    @State private var busyAction: BusyAction?
+    @State private var busySince = Date()
+    private var busy: Bool { busyAction != nil }
     @State private var placement = FolderBackup.placement()
 
     // Result alert (backup outcome / restore outcome).
@@ -34,7 +44,6 @@ struct BackupSyncView: View {
     @State private var listed: [FolderBackup.Snapshot] = []
     @State private var failing = FolderBackup.isFailing
     @State private var chosen: FolderBackup.Snapshot?
-    @State private var checkingName: String?
     // Import of a file from outside the folder that is over the size NOOP restores without asking (#1807).
     @State private var showOversizeImport = false
     @State private var oversizeImportMessage = ""
@@ -161,10 +170,11 @@ struct BackupSyncView: View {
                 VStack(alignment: .leading, spacing: NoopMetrics.space2) {
                     Text("A backup right away, for example before you change phones or try something new.")
                         .settingsCaption()
-                    NoopButton(busy ? "Working…" : "Back up now", systemImage: "icloud.and.arrow.up", kind: .primary, fullWidth: true) {
+                    NoopButton(busyAction == .backingUp ? "Backing up…" : "Back up now", systemImage: "icloud.and.arrow.up", kind: .primary, fullWidth: true) {
                         backupNow()
                     }
                     .disabled(folderLabel == nil || busy)
+                    if busyAction == .backingUp { runningNote }
                 }
                 .padding(.vertical, NoopMetrics.space1)
             }
@@ -175,9 +185,9 @@ struct BackupSyncView: View {
                 title: "Other files",
                 note: Text("Import replaces everything on \(Platform.deviceNounPhrase). The file is not encrypted.")
             ) {
-                backupActionRow("Export…", systemImage: "square.and.arrow.up") { runExport() }
-                backupActionRow("Import…", systemImage: "square.and.arrow.down") { runImport() }
-                backupActionRow("Export CSV…", systemImage: "tablecells") { runCsvExport() }
+                backupActionRow("Export…", .exporting, "Exporting…", systemImage: "square.and.arrow.up") { runExport() }
+                backupActionRow("Import…", .importing, "Importing…", systemImage: "square.and.arrow.down") { runImport() }
+                backupActionRow("Export CSV…", .exportingCSV, "Exporting…", systemImage: "tablecells") { runCsvExport() }
             }
             .disabled(busy)
         }
@@ -206,6 +216,7 @@ struct BackupSyncView: View {
 
     private func backupRow(_ snap: FolderBackup.Snapshot) -> some View {
         let look = stateLook(snap.state)
+        let checking = busyAction == .checking(snap.name), restoring = busyAction == .restoring(snap.name)
         return HStack(alignment: .center, spacing: SettingsListMetrics.gap) {
             Image(systemName: look.symbol)
                 .font(.system(size: 20, weight: .semibold))
@@ -217,12 +228,14 @@ struct BackupSyncView: View {
                     .font(SettingsRowFont.title)
                     .foregroundStyle(StrandPalette.textPrimary)
                     .monospacedDigit()
-                Text(rowDetail(snap, look: look))
+                Text(checking ? String(localized: "Checking…") : restoring ? String(localized: "Restoring…")
+                     : rowDetail(snap, look: look))
                     .settingsCaption()
                     .foregroundStyle(snap.state == .damaged ? StrandPalette.statusCritical : StrandPalette.textSecondary)
+                if checking || restoring { runningNote }
             }
             Spacer(minLength: 0)
-            if checkingName == snap.name {
+            if checking || restoring {
                 ProgressView().controlSize(.small)
             } else {
                 Image(systemName: "ellipsis.circle")
@@ -256,11 +269,22 @@ struct BackupSyncView: View {
     }
 
     /// One action row at the bottom, as Settings listed them before they moved here.
-    private func backupActionRow(_ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            SettingsLinkLabel(icon: SettingsIcon(systemImage), title: Text(title))
+    private func backupActionRow(_ title: LocalizedStringKey, _ kind: BusyAction, _ word: LocalizedStringKey,
+                                 systemImage: String, action: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+            Button(action: action) {
+                SettingsLinkLabel(icon: SettingsIcon(systemImage), title: Text(busyAction == kind ? word : title))
+            }
+            .buttonStyle(.plain)
+            if busyAction == kind { runningNote }
         }
-        .buttonStyle(.plain)
+    }
+
+    private var runningNote: some View { RunningNote("Keep Pulsar open.", since: busySince) }
+
+    private func begin(_ action: BusyAction) {
+        busySince = Date()
+        busyAction = action
     }
 
     /// The page's one readout of the backup state: when the last one ran (date and time, or none yet),
@@ -451,11 +475,17 @@ struct BackupSyncView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                NoopButton(busy ? "Working…" : "Back up now",
+                NoopButton(busyAction == .backingUp ? "Backing up…" : "Back up now",
                            systemImage: "icloud.and.arrow.up", kind: .primary, fullWidth: true) { backupNow() }
                     .disabled(folderLabel == nil || busy)
+                if busyAction == .backingUp { runningNote }
             }
         }
+    }
+
+    private var restoring: Bool {
+        if case .restoring = busyAction { return true }
+        return false
     }
 
     private var restoreCard: some View {
@@ -471,10 +501,11 @@ struct BackupSyncView: View {
                 Text("Replace this device's data with one of the backups in your folder. This overwrites current data, so back up first if you're unsure.")
                     .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                NoopButton("Restore from a backup…", systemImage: "arrow.uturn.backward", kind: .secondary) {
+                NoopButton(restoring ? "Restoring…" : "Restore from a backup…", systemImage: "arrow.uturn.backward", kind: .secondary) {
                     openRestorePicker()
                 }
                 .disabled(folderLabel == nil || busy)
+                if restoring { runningNote }
             }
         }
     }
@@ -500,9 +531,9 @@ struct BackupSyncView: View {
         // message. That reads exactly like "I can't select a backup folder", and it also disabled the
         // escape hatch we point people at. DocumentPicker now guarantees the continuation resumes,
         // but the flag must not depend on that promise holding.
-        busy = true
+        begin(.folder)
         Task {
-            defer { busy = false }
+            defer { busyAction = nil }
             let picked = await FolderBackup.pickFolder()
             if picked != nil {
                 folderLabel = FolderBackup.folderLabel()
@@ -534,9 +565,9 @@ struct BackupSyncView: View {
     /// Moves the backup folder out of NOOP's container and copies the backups already made. The alert
     /// names the outcome, never a cause: a nil from the picker is a Cancel and a refused grant alike.
     private func moveToICloud() {
-        busy = true
+        begin(.folder)
         Task {
-            defer { busy = false }
+            defer { busyAction = nil }
             let outcome = await FolderBackup.moveToPickedFolder()
             folderLabel = FolderBackup.folderLabel()
             placement = FolderBackup.placement()
@@ -564,9 +595,9 @@ struct BackupSyncView: View {
 
     /// The export sheet fallback for an iPhone whose folder picker will not open a folder (#52).
     private func saveCopy() {
-        busy = true
+        begin(.folder)
         Task {
-            defer { busy = false }
+            defer { busyAction = nil }
             switch await FolderBackup.saveNewestCopy() {
             case .some(true):
                 alertTitle = String(localized: "Copy saved")
@@ -583,9 +614,9 @@ struct BackupSyncView: View {
     #endif
 
     private func backupNow() {
-        busy = true
+        begin(.backingUp)
         Task {
-            defer { busy = false }   // any exit, incl. cancellation — see chooseFolder
+            defer { busyAction = nil }   // any exit, incl. cancellation — see chooseFolder
             let ok = await FolderBackup.backupNow(checkpoint: { await model.repo.checkpointForBackup() })
             await MainActor.run {
                 lastMs = FolderBackup.lastBackupMs
@@ -612,9 +643,9 @@ struct BackupSyncView: View {
 
     private func runRestore(_ snap: FolderBackup.Snapshot) {
         pendingRestore = nil
-        busy = true
+        begin(.restoring(snap.name))
         Task {
-            defer { busy = false }   // any exit, incl. cancellation — see chooseFolder
+            defer { busyAction = nil }   // any exit, incl. cancellation — see chooseFolder
             // The restore is synchronous file I/O; run it off the main actor so the UI stays responsive
             // for a large store, then report on the main actor.
             let result = await Task.detached(priority: .userInitiated) {
@@ -650,10 +681,9 @@ struct BackupSyncView: View {
     }
 
     private func runThoroughCheck(_ snap: FolderBackup.Snapshot) {
-        busy = true
-        checkingName = snap.name
+        begin(.checking(snap.name))
         Task {
-            defer { busy = false; checkingName = nil }
+            defer { busyAction = nil }
             let outcome = await Task.detached(priority: .userInitiated) {
                 await FolderBackup.thoroughCheck(snap)
             }.value
@@ -685,7 +715,7 @@ struct BackupSyncView: View {
     // MARK: - Export and import outside the folder (moved here from Settings, same strings)
 
     private func runExport() {
-        busy = true
+        begin(.exporting)
         Task {
             let result = await DataBackup.runExport(checkpoint: { await model.repo.checkpointForBackup() })
             handleFileResult(result)
@@ -693,7 +723,7 @@ struct BackupSyncView: View {
     }
 
     private func runImport(allowOversize: Bool = false) {
-        busy = true
+        begin(.importing)
         Task {
             let result = await DataBackup.runImport(allowOversize: allowOversize)
             handleFileResult(result)
@@ -701,10 +731,10 @@ struct BackupSyncView: View {
     }
 
     private func runCsvExport() {
-        busy = true
+        begin(.exportingCSV)
         Task {
             let result = await CsvExport.run(repo: model.repo)
-            busy = false
+            busyAction = nil
             switch result {
             case .cancelled:
                 return
@@ -721,7 +751,7 @@ struct BackupSyncView: View {
 
     @MainActor
     private func handleFileResult(_ result: DataBackup.BackupResult) {
-        busy = false
+        busyAction = nil
         switch result {
         case .cancelled:
             return
