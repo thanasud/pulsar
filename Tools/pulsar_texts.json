@@ -8617,6 +8617,9 @@
   "Custom…": {
    "th": "กำหนดเอง…"
   },
+  "Cut off": {
+   "th": "คำตอบถูกตัดกลางทาง"
+  },
   "Cutoff before bed": {
    "th": "หยุดก่อนนอน"
   },
@@ -15980,6 +15983,9 @@
   "Look up unknown barcodes online": {
    "th": "ค้นบาร์โค้ดที่ไม่รู้จักทางออนไลน์"
   },
+  "Looking at: %@": {
+   "th": "กำลังดู: %@"
+  },
   "Looking back": {
    "th": "มองย้อนกลับ"
   },
@@ -20225,6 +20231,9 @@
   "Open by itself": {
    "th": "เปิดเอง"
   },
+  "Open coach settings": {
+   "th": "เปิดการตั้งค่าโค้ช"
+  },
   "Open journal": {
    "th": "เปิด Journal"
   },
@@ -22120,6 +22129,9 @@
   "Reading your daily rhythm…": {
    "th": "กำลังอ่านจังหวะประจำวัน…"
   },
+  "Reading your data…": {
+   "th": "กำลังอ่านข้อมูลของคุณ…"
+  },
   "Reading your days…": {
    "th": "กำลังอ่านข้อมูล…"
   },
@@ -22758,6 +22770,9 @@
   },
   "Remove time": {
    "th": "เอาเวลาออก"
+  },
+  "Remove waiting question": {
+   "th": "ลบคำถามที่รอส่ง"
   },
   "Remove widget": {
    "th": "เอาวิดเจ็ตออก"
@@ -25783,6 +25798,9 @@
   "Still true?": {
    "th": "ยังตรงไหม"
   },
+  "Still working, this one takes longer…": {
+   "th": "ยังทำอยู่ คำถามนี้ใช้เวลานานกว่าปกติ…"
+  },
   "Stone": {
    "th": "หิน"
   },
@@ -25841,6 +25859,9 @@
   },
   "Stop the experiment": {
    "th": "หยุดการทดลอง"
+  },
+  "Stopped": {
+   "th": "หยุดแล้ว"
   },
   "Stopped early": {
    "th": "หยุดก่อนกำหนด"
@@ -27054,6 +27075,9 @@
   },
   "The coach did not answer. Try again or add the foods yourself.": {
    "th": "โค้ชไม่ตอบ ลองใหม่หรือเพิ่มเอง"
+  },
+  "The coach did not answer. Try again.": {
+   "th": "โค้ชไม่ได้ตอบ ลองอีกครั้ง"
   },
   "The coach filled in your answers. Check them as you go.": {
    "th": "โค้ชกรอกคำตอบให้แล้ว ตรวจไปด้วย"
@@ -32080,6 +32104,12 @@
   "Write meals to Apple Health": {
    "th": "เขียนมื้ออาหารลง Apple Health"
   },
+  "Writing your note…": {
+   "th": "กำลังเขียนโน้ตของวันนี้…"
+  },
+  "Writing…": {
+   "th": "กำลังเขียนคำตอบ…"
+  },
   "Written by the coach": {
    "th": "เขียนโดยโค้ช"
   },
@@ -32663,6 +32693,9 @@
   },
   "Your age is running backwards: %@ years per calendar year": {
    "th": "อายุย้อนกลับ: %@ ปีต่อปี"
+  },
+  "Your answer is ready": {
+   "th": "คำตอบพร้อมแล้ว"
   },
   "Your answer is saved in your journal.": {
    "th": "บันทึกคำตอบใน Journal แล้ว"

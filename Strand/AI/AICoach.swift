@@ -463,6 +463,9 @@ final class AICoachEngine: ObservableObject {
     @Published var queuedQuestions: [CoachQueuedItem] = []
     /// Replies that were cut off mid-stream (e.g. backgrounded or lost connection) after some text arrived.
     @Published private(set) var cutOffMessageIDs: Set<UUID> = []
+    #if DEBUG
+    func markCutOff(_ id: UUID) { cutOffMessageIDs.insert(id) }
+    #endif
     /// The last user message id when a reply was stopped before any text arrived.
     @Published var stoppedAfterUserMessageID: UUID?
     /// True while a voice message is being turned into text, before it is sent.

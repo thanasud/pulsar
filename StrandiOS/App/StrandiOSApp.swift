@@ -988,6 +988,9 @@ enum DemoScreens {
         case "bondrefused": return AnyView(BondRefusedDemoScreen())
         // The four card kinds side by side, so the quiet edges and the tinted state rim can be captured.
         case "cardkinds": return AnyView(CardKindsDemoScreen())
+        case let route where route.hasPrefix("coach-phase-"):
+            let state = String(route.dropFirst("coach-phase-".count))
+            return AnyView(CoachPhaseDemoHost(state: state))
         default:         return nil
         }
     }
@@ -996,6 +999,59 @@ enum DemoScreens {
 #endif
 
 #if DEBUG
+/// DEBUG-only host for `--demo-screen coach-phase-reading|thinking|tool|writing|slow|stopped|cut|queued`.
+private struct CoachPhaseDemoHost: View {
+    let state: String
+    @StateObject private var coach = AICoachEngine(repo: Repository(deviceId: "demo-coach-phase"))
+
+    var body: some View {
+        CoachView()
+            .environmentObject(coach)
+            .onAppear { seed() }
+    }
+
+    private func seed() {
+        let userMsg = ChatMessage(role: .user, text: "How did I sleep last night?")
+        coach.messages = [userMsg]
+        switch state {
+        case "reading":
+            let turn = coach.beginTurn(asked: true)
+            coach.setPhase(.readingData, for: turn)
+        case "thinking":
+            let turn = coach.beginTurn(asked: true)
+            coach.setPhase(.thinking, for: turn)
+        case "tool":
+            let turn = coach.beginTurn(asked: true)
+            coach.activeTool = .sleepDetail
+            coach.setPhase(.using(toolKey: CoachTool.sleepDetail.rawValue), for: turn)
+        case "writing":
+            let turn = coach.beginTurn(asked: true)
+            coach.messages.append(ChatMessage(role: .assistant, text: "Your sleep was steady last night with"))
+            coach.setPhase(.writing, for: turn)
+        case "slow":
+            let turn = coach.beginTurn(asked: true)
+            coach.setPhase(.thinking, for: turn)
+            coach.phaseSince = Date().addingTimeInterval(-14)
+        case "stopped":
+            let turn = coach.beginTurn(asked: true)
+            coach.stoppedAfterUserMessageID = userMsg.id
+            coach.endTurn(turn, outcome: .stopped)
+        case "cut":
+            let turn = coach.beginTurn(asked: true)
+            let reply = ChatMessage(role: .assistant, text: "Your sleep was steady last night and your HRV stayed near")
+            coach.messages.append(reply)
+            coach.markCutOff(reply.id)
+            coach.endTurn(turn, outcome: .cutOff)
+        case "queued":
+            let turn = coach.beginTurn(asked: true)
+            coach.setPhase(.thinking, for: turn)
+            coach.enqueue("Should I run easy today?")
+        default:
+            break
+        }
+    }
+}
+
 /// DEBUG-only host so `--demo-screen startworkout` can render the one start screen.
 private struct DemoStartWorkoutHost: View {
     @EnvironmentObject private var session: ActiveSessionController
