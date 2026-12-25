@@ -2265,6 +2265,7 @@ private struct CoachHalfSheet<Content: View>: View {
             }
     }
 }
+#endif
 
 /// Equatable wrapper around a settled Markdown reply so streaming deltas and composer keystrokes
 /// do not re-parse every finished reply on screen.
@@ -2316,7 +2317,6 @@ private struct CoachComposerPhotoThumb: View {
         }
     }
 }
-#endif
 
 extension View {
     /// On iOS the presented chat closes from a round button in its own header; macOS keeps its toolbar.
