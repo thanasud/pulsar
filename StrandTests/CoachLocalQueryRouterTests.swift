@@ -33,6 +33,23 @@ final class CoachLocalQueryRouterTests: XCTestCase {
         XCTAssertFalse(CoachLocalQueryRouter.requestsPersonalLogs(for: "เมื่อคืนนอนเป็นยังไงบ้าง"))
     }
 
+    func testCommonThaiWordsDoNotTurnAQuestionAboutTodayIntoHistory() {
+        XCTAssertNil(CoachLocalQueryRouter.explicitHistoryDays(for: "วันนี้ควรเปลี่ยนแปลงตารางซ้อมยังไงดี"))
+        XCTAssertNil(CoachLocalQueryRouter.explicitHistoryDays(for: "วันนี้มีแนวโน้มจะป่วยไหม"))
+        XCTAssertNil(CoachLocalQueryRouter.explicitHistoryDays(for: "ควรเปลี่ยนแปลงตารางซ้อมยังไงดี"))
+        XCTAssertNil(CoachLocalQueryRouter.explicitHistoryDays(for: "มีแนวโน้มจะป่วยไหม"))
+        XCTAssertEqual(CoachLocalQueryRouter.metricHistoryRequest(for: "แนวโน้มน้ำหนักของฉันเป็นยังไง"),
+                       .init(metric: "weight", days: 365))
+    }
+
+    func testThaiJournalQuestionsReachTheLogs() {
+        XCTAssertTrue(CoachLocalQueryRouter.requestsPersonalLogs(for: "เมื่อวานฉันดื่มเหล้าไหม"))
+        XCTAssertTrue(CoachLocalQueryRouter.requestsPersonalLogs(for: "เมื่อวานฉันทำสมาธิหรือเปล่า",
+                                                                 knownQuestions: ["meditation", "ทำสมาธิ"]))
+        XCTAssertFalse(CoachLocalQueryRouter.requestsPersonalLogs(for: "เมื่อวานฉันทำสมาธิหรือเปล่า",
+                                                                  knownQuestions: ["meditation", "ยา"]))
+    }
+
     func testRecognisesGermanLongTermFerritinQuestion() {
         XCTAssertEqual(CoachLocalQueryRouter.metricHistoryRequest(for: "Wie war mein Ferritin Verlauf über die letzten 2 Jahre?"),
                        .init(metric: "ferritin", days: 730))

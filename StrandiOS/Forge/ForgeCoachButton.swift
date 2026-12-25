@@ -26,6 +26,7 @@ struct ForgeCoachButton: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Coach"))
+            .modifier(ForgeCoachStatusValue())
             .accessibilityHint(Text("Opens the coach for this page"))
         }
     }

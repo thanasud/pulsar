@@ -114,4 +114,43 @@ final class CoachTurnOwnershipTests: XCTestCase {
         engine.endTurn(engine.beginTurn(asked: true), outcome: .completed)
         XCTAssertEqual(engine.readyConversationId, engine.activeConversationID)
     }
+
+    func testFailedOrStoppedTurnClearsPendingCardContext() {
+        let engine = makeEngine()
+        engine.pendingCardContext = CoachCardContext(title: "HRV", summary: "60 ms")
+        let stoppedTurn = engine.beginTurn(asked: true)
+        engine.endTurn(stoppedTurn, outcome: .stopped)
+        XCTAssertNil(engine.pendingCardContext)
+
+        engine.pendingCardContext = CoachCardContext(title: "Sleep", summary: "7h 30m")
+        let failedTurn = engine.beginTurn(asked: true)
+        engine.endTurn(failedTurn, outcome: .failed)
+        XCTAssertNil(engine.pendingCardContext)
+
+        engine.pendingCardContext = CoachCardContext(title: "Recovery", summary: "78%")
+        let cutTurn = engine.beginTurn(asked: true)
+        engine.endTurn(cutTurn, outcome: .cutOff)
+        XCTAssertNil(engine.pendingCardContext)
+
+        engine.pendingCardContext = CoachCardContext(title: "Strain", summary: "12.4")
+        let unaskedFailed = engine.beginTurn(asked: false)
+        engine.endTurn(unaskedFailed, outcome: .failed)
+        XCTAssertNil(engine.pendingCardContext)
+    }
+
+    func testMarkCoachMessagesSeenKeepsDifferentReadyConversation() {
+        let engine = makeEngine()
+        engine.messages = [ChatMessage(role: .user, text: "Q1"), ChatMessage(role: .assistant, text: "A1")]
+        engine.endTurn(engine.beginTurn(asked: true), outcome: .completed)
+        let readyID = engine.readyConversationId
+        XCTAssertEqual(readyID, engine.activeConversationID)
+
+        engine.newConversation()
+        engine.markCoachMessagesSeen()
+        XCTAssertEqual(engine.readyConversationId, readyID)
+
+        if let readyID { engine.switchTo(readyID) }
+        engine.markCoachMessagesSeen()
+        XCTAssertNil(engine.readyConversationId)
+    }
 }

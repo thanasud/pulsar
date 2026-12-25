@@ -46,6 +46,8 @@ struct RootTabView: View {
     /// inactive until the person has chosen to enable it in More → AI Coach.
     @AppStorage(CoachFeaturePrefs.enabledKey) private var coachFeatureEnabled = false
     @State private var showCoach = false
+    /// Whether the running workout or its "Unfinished workout" question lies over the tabs (`forgeTodayInView`).
+    @State private var sessionCovers = false
     /// The redesign preview (Settings › Lab). Off by default; `--new-design` turns it on in DEBUG runs.
     @AppStorage(ForgeDesignPrefs.previewKey) private var forgePreviewStored = ForgeDesignPrefs.defaultPreview
     private var forgeDesign: Bool { forgePreviewStored || ForgeDesignPrefs.launchOverride }
@@ -292,6 +294,7 @@ struct RootTabView: View {
             Group {
                 if forgeDesign {
                     forgeTabView
+                        .onReceive(sessionCoverChanges) { sessionCovers = $0 }
                 } else {
                     TabView(selection: nativeTabSelection) {
                         tab(TodayView().safeAreaInset(edge: .bottom, spacing: 0) { AnalysisUpdateBanner() }, "Today", "square.grid.2x2", path: $tabPaths[0], scrollSignal: scrollTop[0]).environment(\.dashboardIsActive, selectedTab == 0).tag(0)
@@ -901,9 +904,6 @@ struct RootTabView: View {
     /// bar has no coach tab since Nutrition took the fifth place (owner, 2026-11-21): an iPhone shows five.
     private func presentCoach() {
         guard coachFeatureEnabled else { return }
-        if let readyId = coach.readyConversationId {
-            coach.switchTo(readyId)
-        }
         showCoach = true
     }
 
@@ -917,6 +917,9 @@ struct RootTabView: View {
     /// A main page's header button: the coach learns the page and its day, then the same chat opens.
     private func openCoach(from page: CoachEntryPage) {
         guard coachFeatureEnabled else { return }
+        // Only this button leads to a waiting answer: every other way in has already chosen its chat. Not while a
+        // reply is being written, because leaving its chat stops it.
+        if let id = coach.readyConversationId, id != coach.activeConversationID, !coach.sending { coach.switchTo(id) }
         coach.openedFromPage(page)
         presentCoach()
     }
@@ -983,8 +986,16 @@ struct RootTabView: View {
             && !showMorningJournal
             && poppedLetter == nil
             && !showLiveSession
-            && !session.isPresented
-            && session.staleDraft == nil
+            && !sessionCovers
+    }
+
+    /// `model` is a plain reference, so a change of the session alone does not run the body again; the shell keeps it
+    /// as state. Its own property to spare the body's type check.
+    private var sessionCoverChanges: AnyPublisher<Bool, Never> {
+        session.$isPresented.combineLatest(session.$staleDraft)
+            .map { $0 || $1 != nil }
+            .removeDuplicates()
+            .eraseToAnyPublisher()
     }
 
     @ViewBuilder private var forgeTabView: some View {

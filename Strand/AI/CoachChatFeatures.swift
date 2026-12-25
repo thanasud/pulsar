@@ -262,6 +262,10 @@ extension AICoachEngine {
     /// `CoachTurn.shouldDrain` enforces that before this is called.
     func sendNextQueuedQuestion() {
         guard !queuedQuestions.isEmpty, !sending else { return }
+        if let limitText = CoachChatPrefs.dailyLimitMessage(asked: CoachUsageLog.shared.dayQuestionCount) {
+            setPlainError(limitText)
+            return
+        }
         let item = queuedQuestions.removeFirst()
         switch item.payload {
         case .text:

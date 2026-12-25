@@ -473,6 +473,7 @@ final class AICoachEngine: ObservableObject {
     #endif
     /// The last user message id when a reply was stopped before any text arrived.
     @Published var stoppedAfterUserMessageID: UUID?
+    @Published private(set) var stoppedWasCutOff = false
     /// True while a voice message is being turned into text, before it is sent.
     @Published var transcribingVoice = false
     /// The tool the coach is using right now, for the chat's status line. Nil between tools.
@@ -1420,7 +1421,7 @@ final class AICoachEngine: ObservableObject {
     /// Mark everything the coach said on its own as seen. Called when the chat is opened — the point at
     /// which the user has actually been shown it.
     func markCoachMessagesSeen() {
-        readyConversationId = nil
+        if readyConversationId == activeConversationID { readyConversationId = nil }
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastSeenCoachMessageKey)
         objectWillChange.send()   // `hasUnseenCoachMessage` is computed
     }
@@ -1498,6 +1499,8 @@ final class AICoachEngine: ObservableObject {
     /// directly, so `stop()` can cancel it.
     func startSend(_ text: String, voice: (file: String, onDevice: Bool)? = nil) {
         sendTask?.cancel()
+        sendTask = nil
+        retireStaleConversationIfNeeded()
         let turn = beginTurn(asked: true)
         sendTask = Task { [weak self] in
             await self?.send(text, turn: turn, voice: voice)
@@ -1534,7 +1537,7 @@ final class AICoachEngine: ObservableObject {
         activeTool = nil
         phase = .readingData
         phaseSince = Date()
-        if asked { stoppedAfterUserMessageID = nil }
+        if asked { stoppedAfterUserMessageID = nil; stoppedWasCutOff = false }
         return id
     }
 
@@ -1573,11 +1576,15 @@ final class AICoachEngine: ObservableObject {
         if CoachTurn.shouldDrain(asked: asked && !liveTurnInline, outcome: outcome) {
             if !queuedQuestions.isEmpty {
                 sendNextQueuedQuestion()
-            } else if pendingCardContext != nil {
+            } else if pendingCardContext != nil, outcome == .completed {
                 Task { @MainActor [weak self] in
                     await self?.runCardAnalysisIfNeeded()
                 }
+            } else {
+                pendingCardContext = nil
             }
+        } else {
+            pendingCardContext = nil
         }
     }
 
@@ -1602,6 +1609,7 @@ final class AICoachEngine: ObservableObject {
         if sending, liveTurnAsked,
            let last = messages.last(where: { $0.role == .user || !$0.text.isEmpty }), last.role == .user {
             stoppedAfterUserMessageID = last.id
+            stoppedWasCutOff = false
         }
         endTurn(current, outcome: .stopped)
         // Rotate the live id so any late cleanup from the cancelled task is a no-op.
@@ -1700,6 +1708,8 @@ final class AICoachEngine: ObservableObject {
         msgs.removeSubrange(lastUserIdx...)   // drop the user turn too; send() re-appends it
         messages = msgs
         stoppedAfterUserMessageID = nil
+        stoppedWasCutOff = false
+        conversationDay = Self.localEpochDay()
         if let photoFile, acceptsChatPhotos, let data = CoachChatAttachments.data(photoFile) {
             startSendChatPhoto(data, question: question, existingFile: photoFile)
         } else if let voiceFile {
@@ -2111,6 +2121,7 @@ final class AICoachEngine: ObservableObject {
     /// the live turn over itself, which is what asking a question means.
     func send(_ userText: String, turn requestedTurn: UUID? = nil,
               voice: (file: String, onDevice: Bool)? = nil) async {
+        if requestedTurn == nil { retireStaleConversationIfNeeded() }
         let turn = requestedTurn ?? beginTurn(asked: true)
         var outcome: CoachTurnOutcome = .completed
         defer { endTurn(turn, outcome: outcome) }
@@ -2159,10 +2170,8 @@ final class AICoachEngine: ObservableObject {
         }
 
         if isLiveTurn(turn) { clearError() }
-        // A transcript from an earlier local day becomes a saved history item and a fresh conversation
-        // is opened. This preserves the fork's multi-conversation feature while adopting upstream's
-        // protection against yesterday's assistant replies contaminating today's context.
-        retireStaleConversationIfNeeded()
+        // A transcript from an earlier local day is retired before the turn begins so stop() cannot
+        // cancel the question that triggered it; here we simply stamp today's epoch day.
         conversationDay = Self.localEpochDay()
         // The current question becomes searchable for the NEXT turn, not its own retrieval.
         let conversationsBeforeCurrentQuestion = conversations
@@ -2336,7 +2345,12 @@ final class AICoachEngine: ObservableObject {
                 // A superseded turn's failure is not the live question's failure, and its charts are
                 // not the live question's charts.
                 let hasText = messages.first(where: { $0.id == replyId }).map { !$0.text.isEmpty } ?? false
-                if hasText, e == .decode || backgroundCutTurn == turn {
+                let cut: Bool
+                switch e {
+                case .decode, .network, .offline: cut = true
+                default: cut = backgroundCutTurn == turn
+                }
+                if hasText, cut {
                     outcome = .cutOff
                     if isLiveTurn(turn) {
                         cutOffMessageIDs.insert(replyId)
@@ -2358,10 +2372,11 @@ final class AICoachEngine: ObservableObject {
                         flushPendingArtifacts(ifStillOn: requestConversationID)
                     }
                 } else if Self.isCancellation(error) {
-                    outcome = .stopped
+                    outcome = backgroundCutTurn == turn ? .cutOff : .stopped
                     removeAssistantIfEmpty(replyId)
                     if !hasText, isLiveTurn(turn) {
                         stoppedAfterUserMessageID = userMessage.id
+                        stoppedWasCutOff = backgroundCutTurn == turn
                     }
                     flushPendingArtifacts(ifStillOn: requestConversationID)
                 } else {
@@ -2395,8 +2410,11 @@ final class AICoachEngine: ObservableObject {
             discardPendingCharts(); setError(e)
         } catch {
             if Self.isCancellation(error) {
-                outcome = .stopped
-                if isLiveTurn(turn) { stoppedAfterUserMessageID = userMessage.id }
+                outcome = backgroundCutTurn == turn ? .cutOff : .stopped
+                if isLiveTurn(turn) {
+                    stoppedAfterUserMessageID = userMessage.id
+                    stoppedWasCutOff = backgroundCutTurn == turn
+                }
             } else {
                 outcome = .failed
             }
@@ -3589,6 +3607,7 @@ final class AICoachEngine: ObservableObject {
         // six of its morning notes were about a wake time that "might be wrong" instead of the day. Silent and
         // unstamped here too, so the brief is written for real once the night has landed or the wake is confirmed.
         if await unconfirmedWakeNeedingReview() != nil { return spoken }
+        guard !sending, !Task.isCancelled else { return spoken }
         memoryWrites = []
         noteSources = []
         let turn = beginTurn(asked: false)
