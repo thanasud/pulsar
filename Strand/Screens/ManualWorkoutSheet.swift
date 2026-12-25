@@ -371,18 +371,14 @@ struct ManualWorkoutSheet: View {
                     partEditor(part)
                 } else {
                     ForEach(Array(editor.parts.enumerated()), id: \.element.id) { i, part in
-                        partRow(part, title: partTitle(i))
+                        partRow(part, title: WorkoutPartLabel.title(i, sport: trimmedSport))
                         if editor.openID == part.id { partEditor(part).transition(.opacity) }
-                        if let rest = editor.restMinutes(after: part.id) { restRow(rest) }
+                        if let rest = editor.restMinutes(after: part.id) { WorkoutRestLabel(minutes: rest) }
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    private func partTitle(_ index: Int) -> String {
-        WorkoutParts.playsMatches(trimmedSport) ? String(localized: "Match \(index + 1)") : String(localized: "Part \(index + 1)")
     }
 
     private var chartTitle: String {
@@ -399,31 +395,9 @@ struct ManualWorkoutSheet: View {
             withAnimation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion)) { editor.open(part.id) }
         } label: {
             HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(StrandPalette.effortColor)
-                    .frame(width: 5, height: 34)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(StrandFont.body.weight(.semibold))
-                        .foregroundStyle(StrandPalette.textPrimary)
-                    Text("\(clock(part.row.startTs)) to \(clock(part.row.endTs))")
-                        .font(StrandFont.footnote)
-                        .foregroundStyle(StrandPalette.textSecondary)
-                }
-                Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(WorkoutParts.shownMinutes(part.row)) min")
-                        .font(StrandFont.body.weight(.semibold))
-                        .foregroundStyle(StrandPalette.textPrimary)
-                    if let average = average(of: part) {
-                        Text("avg \(average)")
-                            .font(StrandFont.footnote)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                    }
-                }
+                WorkoutPartLabel(title: title, row: part.row, average: average(of: part))
                 chevron(isOpen: editor.openID == part.id)
             }
-            .monospacedDigit()
             .contentTransition(.numericText())
             .animation(NoopMotion.gated(NoopMotion.value, reduced: reduceMotion), value: part.row)
             .frame(minHeight: 56)
@@ -431,23 +405,6 @@ struct ManualWorkoutSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-    }
-
-    private func restRow(_ minutes: Int) -> some View {
-        HStack(spacing: 12) {
-            VStack(spacing: 3) {
-                ForEach(0..<3, id: \.self) { _ in
-                    Circle().fill(StrandPalette.textTertiary).frame(width: 3, height: 3)
-                }
-            }
-            .frame(width: 5)
-            .accessibilityHidden(true)
-            Text("Rest \(minutes) min")
-                .font(StrandFont.footnote)
-                .monospacedDigit()
-                .foregroundStyle(StrandPalette.textSecondary)
-        }
-        .frame(minHeight: 26)
     }
 
     private func partEditor(_ part: WorkoutPartsEditor.Part) -> some View {
@@ -1012,6 +969,71 @@ struct ManualWorkoutSheet: View {
     private static var now: Int { Int(Date().timeIntervalSince1970) }
     private static func date(_ ts: Int) -> Date { Date(timeIntervalSince1970: TimeInterval(ts)) }
     private func clock(_ ts: Int) -> String { AppClock.hourMinuteFormatter().string(from: Self.date(ts)) }
+}
+
+/// One part of a workout as the editor and the detail page list it: name, times, minutes and average heart rate.
+struct WorkoutPartLabel: View {
+    let title: String
+    let row: WorkoutRow
+    let average: Int?
+
+    static func title(_ index: Int, sport: String) -> String {
+        WorkoutParts.playsMatches(sport) ? String(localized: "Match \(index + 1)") : String(localized: "Part \(index + 1)")
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(StrandPalette.effortColor)
+                .frame(width: 5, height: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(StrandFont.body.weight(.semibold))
+                    .foregroundStyle(StrandPalette.textPrimary)
+                Text("\(clock(row.startTs)) to \(clock(row.endTs))")
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textSecondary)
+            }
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("\(WorkoutParts.shownMinutes(row)) min")
+                    .font(StrandFont.body.weight(.semibold))
+                    .foregroundStyle(StrandPalette.textPrimary)
+                if let average {
+                    Text("avg \(average)")
+                        .font(StrandFont.footnote)
+                        .foregroundStyle(StrandPalette.textSecondary)
+                }
+            }
+        }
+        .monospacedDigit()
+    }
+
+    private func clock(_ ts: Int) -> String {
+        AppClock.hourMinuteFormatter().string(from: Date(timeIntervalSince1970: TimeInterval(ts)))
+    }
+}
+
+/// The rest between two parts, under the bar of the part before it.
+struct WorkoutRestLabel: View {
+    let minutes: Int
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(spacing: 3) {
+                ForEach(0..<3, id: \.self) { _ in
+                    Circle().fill(StrandPalette.textTertiary).frame(width: 3, height: 3)
+                }
+            }
+            .frame(width: 5)
+            .accessibilityHidden(true)
+            Text("Rest \(minutes) min")
+                .font(StrandFont.footnote)
+                .monospacedDigit()
+                .foregroundStyle(StrandPalette.textSecondary)
+        }
+        .frame(minHeight: 26)
+    }
 }
 
 private extension View {

@@ -48,6 +48,9 @@ struct WorkoutDetailView: View {
 
     /// Loaded HR curve over the session window (5-min-ish bucket means). Empty until loaded.
     @State private var hrPoints: [TrendPoint] = []
+    /// The parts of a workout with rests between them, oldest first; empty for one in one piece.
+    @State private var parts: [WorkoutRow] = []
+    @State private var partAverages: [Int?] = []
     /// The session's own readings, for an average and peak the source did not store (an Apple walk).
     @State private var rawHeartBpm: [Double] = []
     /// Per-zone MINUTES for the zones bar: imported zones (duration-weighted) when present, else the
@@ -76,7 +79,7 @@ struct WorkoutDetailView: View {
     /// strap's own counter (MG/5.0) or the phone pedometer (fallback for WHOOP 4.0 / not-yet-synced / CSV
     /// import). nil = not an on-foot sport, or no step source had data for the window.
     private struct StepReadout {
-        enum Origin { case strap, health, phone }
+        enum Origin: Int { case strap, health, phone }
         let count: Int
         let origin: Origin
     }
@@ -129,6 +132,7 @@ struct WorkoutDetailView: View {
                                              elevation: elevationSeries)
             }
             hrCurveCard
+            partsCard
             workoutExportCard
             zonesCard
             heartRateRecoveryCard
@@ -146,7 +150,7 @@ struct WorkoutDetailView: View {
                 }
             }
         }
-        .task { await load() }
+        .task(id: row) { await load() }
     }
 
     // MARK: - Load
@@ -155,7 +159,9 @@ struct WorkoutDetailView: View {
         // Cheap things first, published as soon as they are known: everything below reads the raw
         // streams, and waiting for all of it held the route, the steps and a recorded calorie figure
         // back by a second or two behind a blank tile.
-        //
+        let linked = await repo.workoutParts(of: row)
+        // What was played: figures come from here, never from the rests between.
+        let played = linked.count > 1 ? linked : [row]
         // #524: the GPS route, if this session recorded one on-device. A cheap UserDefaults read keyed
         // by the row's natural key (startTs + sport); decoded to points only when ≥2 were captured so the
         // map only ever draws a real route.
@@ -196,19 +202,26 @@ struct WorkoutDetailView: View {
 
         // Steps and the energy estimate read different streams, so they load side by side rather
         // than the estimate queueing behind the step count.
-        async let stepsDone: Void = loadSteps()
+        async let stepsDone: Void = loadSteps(played)
         async let energyDone: Void = recorded ? () : loadEstimatedEnergy(profile: analytics)
         _ = await (stepsDone, energyDone)
 
         // HR curve over the exact session window — a finer bucket than the 24h chart so a short run
         // still reads as a curve, not a handful of points.
         let buckets = await repo.workoutHrBuckets(from: row.startTs, to: row.endTs, source: row.source)
-        let points = buckets.map { TrendPoint(date: Date(timeIntervalSince1970: TimeInterval($0.ts)), value: $0.bpm) }
+        let points = buckets.map {
+            TrendPoint(date: Date(timeIntervalSince1970: TimeInterval($0.ts)), value: $0.bpm,
+                       segment: linked.count > 1 ? Self.segment(at: $0.ts, parts: linked) : "default")
+        }
         // The chart's buckets are means, so a peak read from them falls short of the real one. A source
         // without its own average or peak gets both from the readings themselves.
-        let rawBpm: [Double] = (row.avgHr == nil || row.maxHr == nil)
-            ? await repo.workoutHrSamples(from: row.startTs, to: row.endTs, source: row.source).map { Double($0.bpm) }
-            : []
+        var rawBpm: [Double] = []
+        if row.avgHr == nil || row.maxHr == nil {
+            for part in played {
+                rawBpm += await repo.workoutHrSamples(from: part.startTs, to: part.endTs, source: part.source)
+                    .map { Double($0.bpm) }
+            }
+        }
 
         // Zones: prefer the imported per-workout percentages (a WHOOP-computed split), and only fall
         // back to deriving zone-minutes from the strap's own raw HR when the row has none — so we
@@ -220,22 +233,32 @@ struct WorkoutDetailView: View {
         }.filter { $0.count == 5 }
         if !capturedZones.isEmpty {
             minutes = (0..<5).map { zone in capturedZones.reduce(0) { $0 + $1[zone] } / 60 }
-        } else if let pct = WorkoutZones.percents(row.zonesJSON) {
-            let durMin = (row.durationS ?? Double(row.endTs - row.startTs)) / 60.0
-            if durMin > 0 {
-                minutes = pct.map { durMin * $0 / 100.0 }
-                fromImport = true
+        } else {
+            for part in played {
+                let durMin = (part.durationS ?? Double(part.endTs - part.startTs)) / 60.0
+                let own: [Double]?
+                if durMin > 0, let pct = WorkoutZones.percents(part.zonesJSON) {
+                    own = pct.map { durMin * $0 / 100.0 }
+                    fromImport = true
+                } else {
+                    own = await repo.workoutZoneMinutes(from: part.startTs, to: part.endTs,
+                                                        zoneSet: profile.hrZoneSet, source: part.source)
+                }
+                guard let own else { continue }
+                minutes = minutes.map { zip($0, own).map(+) } ?? own
             }
         }
-        if minutes == nil {
-            minutes = await repo.workoutZoneMinutes(from: row.startTs, to: row.endTs,
-                                                    zoneSet: profile.hrZoneSet, source: row.source)
-        }
 
+        // The recovery after the effort is the one after the last part.
+        let last = played.last ?? row
         let hrr = await repo.workoutHeartRateRecovery(
-            from: row.startTs, to: row.endTs, maxHR: Double(profile.hrMax), source: row.source)
+            from: last.startTs, to: last.endTs, maxHR: Double(profile.hrMax), source: last.source)
 
         await MainActor.run {
+            self.parts = linked.count > 1 ? linked : []
+            self.partAverages = linked.map {
+                $0.avgHr ?? WorkoutSpanPicker.average(buckets, from: $0.startTs, to: $0.endTs)
+            }
             self.hrPoints = points
             self.rawHeartBpm = rawBpm
             self.zoneMinutes = minutes
@@ -250,28 +273,39 @@ struct WorkoutDetailView: View {
     /// else the phone pedometer (any strap, incl. WHOOP 4.0 / CSV-import). Never shown for non-foot
     /// sports (cycling/rowing/… have no footfalls). Both sources return nil for "no data", so an empty
     /// window stays "–" rather than a fabricated 0.
-    private func loadSteps() async {
-        var stepReadout: StepReadout? = nil
+    ///
+    /// Summed over the parts of a workout with rests between them, so the walking in a rest is not counted.
+    private func loadSteps(_ played: [WorkoutRow]) async {
+        var found: [StepReadout] = []
         if WorkoutCatalog.isOnFoot(row.sport) {
-            if let ticks = await repo.strapStepTicks(from: row.startTs, to: row.endTs) {
-                // Same per-user ticks-per-step calibration the daily total applies (#139), floor 0.5.
-                let scaled = Int((Double(ticks) / max(profile.stepTicksPerStep, 0.5)).rounded())
-                if scaled > 0 { stepReadout = StepReadout(count: scaled, origin: .strap) }
-            }
-            // An Apple Health workout's own count (Watch and phone, merged by Health) before the phone's
-            // pedometer alone.
-            if stepReadout == nil, WorkoutSource.isAppleHealth(row.source), let health = row.steps, health > 0 {
-                stepReadout = StepReadout(count: health, origin: .health)
-            }
-            if stepReadout == nil,
-               let ped = await WorkoutPedometer.steps(fromSec: row.startTs, toSec: row.endTs), ped > 0 {
-                stepReadout = StepReadout(count: ped, origin: .phone)
+            for part in played {
+                if let own = await stepReadout(of: part) { found.append(own) }
             }
         }
+        // Named after the least direct source that took part.
+        let origin = found.map(\.origin).max { $0.rawValue < $1.rawValue }
+        let total = origin.map { StepReadout(count: found.reduce(0) { $0 + $1.count }, origin: $0) }
         await MainActor.run {
-            self.steps = stepReadout
+            self.steps = total
             self.stepsPending = false
         }
+    }
+
+    private func stepReadout(of part: WorkoutRow) async -> StepReadout? {
+        if let ticks = await repo.strapStepTicks(from: part.startTs, to: part.endTs) {
+            // Same per-user ticks-per-step calibration the daily total applies (#139), floor 0.5.
+            let scaled = Int((Double(ticks) / max(profile.stepTicksPerStep, 0.5)).rounded())
+            if scaled > 0 { return StepReadout(count: scaled, origin: .strap) }
+        }
+        // An Apple Health workout's own count (Watch and phone, merged by Health) before the phone's
+        // pedometer alone.
+        if WorkoutSource.isAppleHealth(part.source), let health = part.steps, health > 0 {
+            return StepReadout(count: health, origin: .health)
+        }
+        if let ped = await WorkoutPedometer.steps(fromSec: part.startTs, toSec: part.endTs), ped > 0 {
+            return StepReadout(count: ped, origin: .phone)
+        }
+        return nil
     }
 
     private func loadEstimatedEnergy(profile analytics: UserProfile) async {
@@ -576,13 +610,62 @@ struct WorkoutDetailView: View {
         }
     }
 
+    // MARK: - Parts
+
+    /// The line a heart-rate point belongs to: a part, or the rest before the part with the same number.
+    private static func segment(at ts: Int, parts: [WorkoutRow]) -> String {
+        if let i = parts.firstIndex(where: { ts >= $0.startTs && ts < $0.endTs }) { return "part\(i)" }
+        return "rest\(parts.filter { $0.endTs <= ts }.count)"
+    }
+
+    /// The rests are drawn pale, so the evening reads as its matches.
+    private var restColors: [String: Color]? {
+        guard !parts.isEmpty else { return nil }
+        return Dictionary(uniqueKeysWithValues: (0...parts.count).map {
+            ("rest\($0)", StrandPalette.textTertiary.opacity(0.5))
+        })
+    }
+
+    /// The curve's values while the workout was running, without the rests.
+    private var playedValues: [Double] {
+        let played = hrPoints.filter { !$0.segment.hasPrefix("rest") }
+        return (played.isEmpty ? hrPoints : played).map(\.value)
+    }
+
+    @ViewBuilder private var partsCard: some View {
+        if parts.count > 1 {
+            let rests = zip(parts, parts.dropFirst()).map { WorkoutParts.shownMinutes(from: $0.endTs, to: $1.startTs) }
+            let rested = rests.reduce(0, +)
+            let heading: LocalizedStringKey = rested > 0
+                ? "\(parts.count) parts, rested \(rested) min" : "\(parts.count) parts"
+            NoopCard {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(heading)
+                        .font(StrandFont.headline)
+                        .monospacedDigit()
+                        .foregroundStyle(StrandPalette.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.bottom, 6)
+                    ForEach(Array(parts.enumerated()), id: \.element.startTs) { i, part in
+                        WorkoutPartLabel(title: WorkoutPartLabel.title(i, sport: part.sport), row: part,
+                                         average: partAverages.indices.contains(i) ? partAverages[i] : nil)
+                            .frame(minHeight: 56)
+                            .accessibilityElement(children: .combine)
+                        if rests.indices.contains(i), rests[i] > 0 { WorkoutRestLabel(minutes: rests[i]) }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
     // MARK: - HR curve
 
     @ViewBuilder private var hrCurveCard: some View {
         if hrPoints.count > 1 {
-            let values = hrPoints.map(\.value)
-            let lo = max(0, (values.min() ?? 60) - 8)
-            let hi = (values.max() ?? 180) + 8
+            let shown = hrPoints.map(\.value), values = playedValues
+            let lo = max(0, (shown.min() ?? 60) - 8)
+            let hi = (shown.max() ?? 180) + 8
             VStack(alignment: .leading, spacing: NoopMetrics.gap) {
                 ChartCard(
                     title: "HEART RATE",
@@ -598,6 +681,7 @@ struct WorkoutDetailView: View {
                         valueFormat: { String(localized: "\(Int($0.rounded())) bpm") },
                         dateFormat: { Self.tooltipTime.string(from: $0) },
                         accessibilityLabel: String(localized: "Heart rate during \(WorkoutSource.displaySport(row.sport))"),
+                        segmentColors: restColors,
                         workoutTimeAxis: Date(timeIntervalSince1970: TimeInterval(row.startTs))...Date(timeIntervalSince1970: TimeInterval(row.endTs))
                     )
                 } footer: {
@@ -837,6 +921,7 @@ extension WorkoutDetailView {
                                              elevation: elevationSeries)
             }
             forgeHeart
+            partsCard
             forgeRecovery
             SessionRPECard(startTs: row.startTs, sport: row.sport,
                            durationS: row.durationS ?? Double(row.endTs - row.startTs))
@@ -849,7 +934,7 @@ extension WorkoutDetailView {
                 }
             }
         }
-        .task { await load() }
+        .task(id: row) { await load() }
     }
 
     /// "Sunday, 1 November · 18:36 to 20:03" in the reader's language.
@@ -967,9 +1052,9 @@ extension WorkoutDetailView {
 
     @ViewBuilder private var forgeHeart: some View {
         if hrPoints.count > 1 {
-            let values = hrPoints.map(\.value)
-            let lo = max(0, (values.min() ?? 60) - 8)
-            let hi = (values.max() ?? 180) + 8
+            let shown = hrPoints.map(\.value), values = playedValues
+            let lo = max(0, (shown.min() ?? 60) - 8)
+            let hi = (shown.max() ?? 180) + 8
             NoopCard {
                 VStack(alignment: .leading, spacing: 12) {
                     forgeTitle("Heart rate", row.avgHr.map { String(localized: "avg \($0)") })
@@ -981,6 +1066,7 @@ extension WorkoutDetailView {
                         valueFormat: { String(localized: "\(Int($0.rounded())) bpm") },
                         dateFormat: { Self.tooltipTime.string(from: $0) },
                         accessibilityLabel: String(localized: "Heart rate during \(WorkoutSource.displaySport(row.sport))"),
+                        segmentColors: restColors,
                         workoutTimeAxis: Date(timeIntervalSince1970: TimeInterval(row.startTs))...Date(timeIntervalSince1970: TimeInterval(row.endTs))
                     )
                     .frame(height: 150)

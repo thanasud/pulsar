@@ -231,16 +231,22 @@ struct ForgeWorkoutEditor: View {
     }
 
     var target = Target()
+    /// Called with the workout's first part once it is saved and again once it is scored, so a page showing this
+    /// workout can read it anew.
+    var onSaved: (WorkoutRow) -> Void = { _ in }
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var intelligence: IntelligenceEngine
 
     var body: some View {
         ManualWorkoutSheet(editing: target.editing, isCopy: target.isCopy, hrSource: repo) { parts, replacing, typedKcal in
             guard await repo.saveWorkoutParts(parts, replacing: replacing, typedKcal: typedKcal) else { return false }
+            let first = replacing.isEmpty ? nil : parts.min { $0.startTs < $1.startTs }
             Task {
                 await repo.refresh()
+                if let first { onSaved(first) }
                 await intelligence.analyzeRecent(allowDayReuse: false)
                 await repo.refresh()
+                if let first { onSaved(first) }
             }
             return true
         }
@@ -256,6 +262,9 @@ struct ForgeWorkoutDetailHost: View {
     @State private var row: WorkoutRow?
     @State private var lift: (breakdown: StrengthSessionBreakdown, source: StrengthDataSource)?
     @State private var looked = false
+    /// The workout after an edit from this page (its start or sport may be new), and how often it was read.
+    @State private var edited: (startTs: Int, sport: String)?
+    @State private var reads = 0
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -278,11 +287,15 @@ struct ForgeWorkoutDetailHost: View {
         .toolbar {
             if let row {
                 ToolbarItem(placement: .topBarTrailing) {
-                    ForgeWorkoutActionsButton(row: row, onRemoved: { dismiss() })
+                    ForgeWorkoutActionsButton(row: row, onRemoved: { dismiss() }, onSaved: {
+                        edited = ($0.startTs, $0.sport)
+                        reads += 1
+                    })
                 }
             }
         }
-        .task {
+        .task(id: reads) {
+            let startTs = edited?.startTs ?? self.startTs, sport = edited?.sport ?? self.sport
             let age = max(1, Int(Date().timeIntervalSince1970) - startTs) / 86_400 + 2
             row = (await repo.workoutRows(days: age, reconcileHrCap: 0)).first { $0.startTs == startTs && $0.sport == sport }
             if let row {

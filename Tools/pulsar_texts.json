@@ -2027,6 +2027,14 @@
   "%lld pairs": {
    "th": "%lld คู่"
   },
+  "%lld parts": {
+   "new": true,
+   "th": "%lld ช่วง"
+  },
+  "%lld parts, rested %lld min": {
+   "new": true,
+   "th": "%lld ช่วง พักรวม %lld นาที"
+  },
   "%lld percent": {
    "th": "%lld เปอร์เซ็นต์"
   },

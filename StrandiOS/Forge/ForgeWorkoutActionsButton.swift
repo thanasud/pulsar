@@ -12,6 +12,8 @@ struct ForgeWorkoutActionsButton: View {
     let row: WorkoutRow
     /// Called after the workout was deleted or dismissed, so a page showing only this workout can close.
     var onRemoved: () -> Void = {}
+    /// Called after an edit was saved, with the workout's first part.
+    var onSaved: (WorkoutRow) -> Void = { _ in }
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var intelligence: IntelligenceEngine
     @State private var editor: ForgeWorkoutEditor.Target?
@@ -27,7 +29,7 @@ struct ForgeWorkoutActionsButton: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(Text("Workout actions"))
-        .sheet(item: $editor) { ForgeWorkoutEditor(target: $0) }
+        .sheet(item: $editor) { ForgeWorkoutEditor(target: $0, onSaved: onSaved) }
     }
 }
 
