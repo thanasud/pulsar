@@ -1,6 +1,5 @@
 #if os(iOS)
 import SwiftUI
-import StrandCore
 import StrandDesign
 
 /// The dot on the header's coach button: pulses while a reply runs, filled when an answer or an unprompted
@@ -8,6 +7,7 @@ import StrandDesign
 struct ForgeCoachUnseenDot: View {
     @EnvironmentObject private var coach: AICoachEngine
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var motion = NoopMotionState.shared
     @State private var pulse = false
 
     var body: some View {
@@ -15,30 +15,46 @@ struct ForgeCoachUnseenDot: View {
             Circle()
                 .fill(ForgeColor.accent)
                 .frame(width: 9, height: 9)
-                .opacity(reduceMotion ? 1 : (pulse ? 0.35 : 1))
+                .opacity(motion.poseStill(reduceMotion) ? 1 : (pulse ? 0.35 : 1))
                 .overlay(Circle().strokeBorder(ForgeColor.canvas, lineWidth: 1.5))
                 .offset(x: -2, y: 2)
                 .onAppear {
-                    guard !reduceMotion else { return }
+                    guard !motion.poseStill(reduceMotion) else { return }
                     withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
                 }
                 .onDisappear { pulse = false }
-                .accessibilityLabel(Text(LocalizedStringKey(CoachTurn.label(phase: coach.phase, asked: coach.liveTurnAsked, elapsed: 0))))
         } else if coach.readyConversationId != nil {
             Circle()
                 .fill(ForgeColor.accent)
                 .frame(width: 9, height: 9)
                 .overlay(Circle().strokeBorder(ForgeColor.canvas, lineWidth: 1.5))
                 .offset(x: -2, y: 2)
-                .accessibilityLabel(Text("Your answer is ready"))
         } else if coach.hasUnseenCoachMessage {
             Circle()
                 .fill(ForgeColor.accent)
                 .frame(width: 9, height: 9)
                 .overlay(Circle().strokeBorder(ForgeColor.canvas, lineWidth: 1.5))
                 .offset(x: -2, y: 2)
-                .accessibilityLabel(Text("New message from the coach"))
         }
+    }
+}
+
+/// What the dot shows, spoken as the coach button's value: the button's own label replaces the labels inside it. A
+/// modifier, so the page header does not follow `coach` itself.
+struct ForgeCoachStatusValue: ViewModifier {
+    @EnvironmentObject private var coach: AICoachEngine
+
+    func body(content: Content) -> some View {
+        content.accessibilityValue(status)
+    }
+
+    private var status: Text {
+        if coach.sending {
+            return Text(CoachThinkingLine.localizedLabel(phase: coach.phase, tool: coach.activeTool, asked: coach.liveTurnAsked))
+        }
+        if coach.readyConversationId != nil { return Text("Your answer is ready") }
+        if coach.hasUnseenCoachMessage { return Text("New message from the coach") }
+        return Text(verbatim: "")
     }
 }
 #endif

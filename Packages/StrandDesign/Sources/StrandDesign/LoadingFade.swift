@@ -2,8 +2,9 @@ import SwiftUI
 
 /// Swaps a loading placeholder for its content with a one-way opacity fade.
 ///
-/// The content fades in when `loaded` turns true; removal is instant so two
-/// states never cross-fade over each other. Respects Reduce Motion via
+/// The content fades in when `loaded` turns true; the placeholder comes and goes
+/// at once, and so does content that is removed, so two states never cross-fade
+/// over each other. Respects Reduce Motion via
 /// `NoopMotion.gated(StrandMotion.fade, reduced:)`.
 public struct LoadingFade<Placeholder: View, Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -27,7 +28,9 @@ public struct LoadingFade<Placeholder: View, Content: View>: View {
                 content()
                     .transition(.asymmetric(insertion: .opacity, removal: .identity))
             } else {
+                // Without a transition of its own it would get the default fade in both directions.
                 placeholder()
+                    .transition(.identity)
             }
         }
         .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: loaded)
