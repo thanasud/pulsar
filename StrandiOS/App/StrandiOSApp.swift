@@ -309,7 +309,9 @@ struct StrandiOSApp: App {
             })
         ForgeConnectedRefresh.shared.strap = (
             isReady: { model.live.connected && model.live.bonded },
-            ask: { model.ble.syncNow() })
+            ask: { model.ble.syncNow() },
+            note: { StrapRefreshNote.resolve(hasStrap: model.ble.strapLinkFacts.hasStrap, ready: model.live.strapReady,
+                                             syncing: model.live.backfilling) })
         // One line per pull, always on, so the next report does not need an evening of guessing: it was
         // the Android log that made the same feature provable there within seconds.
         ForgeConnectedRefresh.shared.log = { line in model.live.append(log: line, domain: nil) }

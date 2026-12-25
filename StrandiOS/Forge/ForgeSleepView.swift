@@ -98,20 +98,23 @@ struct ForgeSleepView: View {
                                 .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: waitsForNight)
                             } else {
                                 SleepFreshnessNote(latestWakeTs: model?.night.session.endTs) { words in
-                                    HStack(alignment: .top, spacing: 12) {
-                                        Image(systemName: words.symbol).font(.headline).foregroundStyle(ForgeColor.accent)
-                                            .accessibilityHidden(true)
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(words.title).font(.headline).foregroundStyle(ForgeColor.text)
-                                            if let message = words.message {
-                                                Text(message).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
-                                                    .fixedSize(horizontal: false, vertical: true)
+                                    VStack(alignment: .leading, spacing: 12) {
+                                        HStack(alignment: .top, spacing: 12) {
+                                            Image(systemName: words.symbol).font(.headline).foregroundStyle(ForgeColor.accent)
+                                                .accessibilityHidden(true)
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text(words.title).font(.headline).foregroundStyle(ForgeColor.text)
+                                                if let message = words.message {
+                                                    Text(message).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                                                        .fixedSize(horizontal: false, vertical: true)
+                                                }
                                             }
+                                            Spacer(minLength: 0)
                                         }
-                                        Spacer(minLength: 0)
+                                        .accessibilityElement(children: .combine)
+                                        if words.status != .syncing, words.status != .calculating { StrapSyncButton() }
                                     }
                                     .forgeCard()
-                                    .accessibilityElement(children: .combine)
                                 }
                                 ForgeTabHero(overline: String(localized: "Last night"),
                                              headline: String(localized: "No night recorded yet"))

@@ -14,6 +14,12 @@ struct StrapSyncWarningCard: View {
     @EnvironmentObject private var live: LiveState
     @EnvironmentObject private var router: NavRouter
     @State private var warning: StrapSyncWarning?
+    /// When "Reconnect strap" was tapped, while it is still trying.
+    @State private var tryingSince: Date?
+    @State private var couldNotConnect = false
+
+    /// How long a reconnect is given before the card says that it did not work.
+    private static let patience: Duration = .seconds(20)
 
     var body: some View {
         Group {
@@ -53,19 +59,39 @@ struct StrapSyncWarningCard: View {
                 try? await Task.sleep(for: .seconds(60))
             }
         }
+        .task(id: tryingSince) {
+            guard tryingSince != nil else { return }
+            try? await Task.sleep(for: Self.patience)
+            guard !Task.isCancelled else { return }
+            tryingSince = nil
+            couldNotConnect = !live.strapReady
+        }
+        .onChange(of: live.strapReady) { _, ready in
+            if ready { tryingSince = nil; couldNotConnect = false }
+        }
     }
 
     @ViewBuilder
     private func action(_ warning: StrapSyncWarning) -> some View {
         if warning.kind == .noHistory, warning.cause != .pairingRefused {
+            if couldNotConnect {
+                Text("Could not connect. Keep the strap close and try again.")
+                    .font(StrandFont.subhead)
+                    .foregroundStyle(StrandPalette.statusWarningForeground)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Button {
                 // An explicit Connect: one fresh handshake even while it is switched off (`BLEManager.connect`).
                 model.ble.connect()
+                couldNotConnect = false
+                tryingSince = Date()
             } label: {
-                Label(String(localized: "Reconnect strap"), systemImage: "arrow.triangle.2.circlepath")
+                Label(tryingSince == nil ? String(localized: "Reconnect strap") : String(localized: "Trying to connect…"),
+                      systemImage: "arrow.triangle.2.circlepath")
             }
             .buttonStyle(.borderedProminent)
             .tint(StrandPalette.statusWarning)
+            .disabled(tryingSince != nil)
         } else {
             Button {
                 router.openDevices()

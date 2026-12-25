@@ -8295,6 +8295,10 @@
   "Couch stretch": {
    "th": "ยืดกับโซฟา"
   },
+  "Could not connect. Keep the strap close and try again.": {
+   "new": true,
+   "th": "เชื่อมต่อไม่ได้ เอาสายมาใกล้ๆ แล้วลองใหม่"
+  },
   "Could not save the entry. Your input is still here — try again.": {
    "th": "บันทึกไม่ได้ ข้อมูลยังอยู่ ลองใหม่"
   },
@@ -19296,6 +19300,10 @@
    "en": "Nothing has moved beyond your tape scatter yet.",
    "th": "ยังไม่มีอะไรเปลี่ยนเกินความคลาดของสายวัด"
   },
+  "Nothing has synced yet.": {
+   "new": true,
+   "th": "ยังไม่เคยซิงก์"
+  },
   "Nothing here is a measurement of your metabolism. Each number names where it came from, so you can tell which one to doubt when they disagree.": {
    "en": "None of this is a measurement; each number says where it is from.",
    "th": "ไม่มีค่าไหนเป็นการวัดจริง ทุกค่าบอกที่มา"
@@ -27391,6 +27399,10 @@
   "The last set was harder than planned.": {
    "th": "เซ็ตสุดท้ายหนักกว่าที่วางแผน"
   },
+  "The last sync did not finish.": {
+   "new": true,
+   "th": "การซิงก์ครั้งล่าสุดไม่สำเร็จ"
+  },
   "The latest evaluated goal week fell below the plan.": {
    "th": "สัปดาห์ล่าสุดทำได้น้อยกว่าแผน"
   },
@@ -29423,6 +29435,10 @@
   },
   "Try saving again": {
    "th": "ลองบันทึกใหม่"
+  },
+  "Trying to connect…": {
+   "new": true,
+   "th": "กำลังเชื่อมต่อ…"
   },
   "Tue": {
    "th": "อ."

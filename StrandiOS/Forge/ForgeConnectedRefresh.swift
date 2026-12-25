@@ -58,8 +58,9 @@ final class ForgeConnectedRefresh: ObservableObject {
 
     var health: Hook?
     var hevy: Hook?
-    /// The strap is asked and not awaited: an offload runs for minutes behind its own progress.
-    var strap: (isReady: @MainActor () -> Bool, ask: @MainActor () -> Void)?
+    /// The strap is asked and not awaited: an offload runs for minutes behind its own progress. `note` is what a pull
+    /// says about it beside the verdict on the others.
+    var strap: (isReady: @MainActor () -> Bool, ask: @MainActor () -> Void, note: @MainActor () -> StrapRefreshNote?)?
 
     /// One line per pull for the strap log, always on. A pull is a handful of taps a day, so the line
     /// costs nothing, and its absence is what turned one wrong source check into an evening of guessing
@@ -122,7 +123,8 @@ final class ForgeConnectedRefresh: ObservableObject {
             log?("Pull: connected \(names(connected).isEmpty ? "none" : names(connected)) — asked none")
             // Said, not swallowed: a pull that cannot reach anything is the one case where silence
             // reads exactly like a broken gesture.
-            if connected.isEmpty { setLine(String(localized: "No source is connected.")) }
+            if let strapLine { setLine(strapLine) }
+            else if connected.isEmpty { setLine(String(localized: "No source is connected.")) }
             return
         }
         for source in askable { lastAsked[source] = now }
@@ -187,18 +189,26 @@ final class ForgeConnectedRefresh: ObservableObject {
         }
     }
 
+    /// The strap's part of the line: that it is out of reach, or that its history is arriving right now.
+    private var strapLine: String? {
+        switch strap?.note() {
+        case .away: String(localized: "Strap not connected")
+        case .syncing: String(localized: "Syncing the strap…")
+        case nil: nil
+        }
+    }
+
     private func show(_ verdict: ConnectedSourceRefresh.Verdict?) {
-        // No verdict is a pull that asked nothing but the strap: saying "up to date" would promise what
-        // the offload has not delivered yet.
-        guard let verdict else { return }
         var line: String?
         switch verdict {
+        // A pull that asked nothing but the strap: saying "up to date" would promise what the offload has not
+        // delivered yet, so only the strap's part speaks.
+        case nil, .strapAsked:
+            break
         case .upToDate:
             line = String(localized: "Everything is up to date.")
         case .refreshed:
             line = String(localized: "Refreshed.")
-        case .strapAsked:
-            line = String(localized: "Syncing the strap…")
         case .brought(let total):
             line = String(localized: "Fetched: \(total) new.")
         case .partial(let failed, let brought):
@@ -207,7 +217,8 @@ final class ForgeConnectedRefresh: ObservableObject {
                 ? String(localized: "Fetched: \(brought) new. \(who) could not be reached.")
                 : String(localized: "\(who) could not be reached, the rest is up to date.")
         }
-        if let line { setLine(line) }
+        let lines = [line, strapLine].compactMap { $0 }
+        if !lines.isEmpty { setLine(lines.joined(separator: "\n")) }
     }
 
     /// A source as the wearer knows it. Product names stay as they are; the strap never reaches this line.
@@ -246,6 +257,7 @@ struct ForgeRefreshStrips: View {
         Text(text)
             .font(StrandFont.footnote)
             .foregroundStyle(StrandPalette.textPrimary)
+            .multilineTextAlignment(.center)
             .padding(.horizontal, NoopMetrics.space3)
             .padding(.vertical, NoopMetrics.space2)
             .background(StrandPalette.surfaceRaised,
