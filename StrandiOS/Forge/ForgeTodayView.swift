@@ -254,6 +254,8 @@ struct ForgeTodayView: View {
                     dayList
                 }
                 .padding(.top, 6)
+                // A card that arrives above moves the page aside instead of making it jump.
+                .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: topCards)
                 .environment(\.forgeSurfaceOpacity, surfaceOpacity)
                 .background(alignment: .top) { ForgeScrollingMotif() }
             }
@@ -332,6 +334,12 @@ struct ForgeTodayView: View {
             .filter { $0.role == .assistant && $0.origin.isCoachInitiated }
             .max(by: { $0.date < $1.date })?.id.uuidString ?? ""
         return "\(repo.loaded)|\(foregroundReturns)|\(repo.days.count)|\(repo.today?.day ?? "")|\(repo.today?.strain ?? -1)|\(repo.today?.recovery ?? -1)|\(lastNote)|\(coachFeatureEnabled)|\(repo.refreshSeq)|\(repo.hydrationSeq)|\(repo.sleepPresentationRevision)|\(repo.workoutAnnotationRevision)"
+    }
+
+    /// Which of the cards that come on their own stand at the top: the tour's step and the day's advice. Not the
+    /// Momentum messages: those leave by a swipe, which brings its own animation.
+    private var topCards: [String] {
+        [tourActive ? tourDone : "-", repo.trainingGuidance == nil ? "-" : "advice"]
     }
 
     /// How solid every surface on this page is over the picture. The one reading of the setting here.
