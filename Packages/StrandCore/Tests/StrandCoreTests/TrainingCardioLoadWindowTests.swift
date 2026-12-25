@@ -226,4 +226,49 @@ final class TrainingCardioLoadWindowTests: XCTestCase {
                                                                zoneSet: HRZones.zones(maxHR: 190))
         XCTAssertEqual(zones?.sessionsRead, 2)
     }
+
+    /// When a copy covers part 1 and part 2 has no heart rate, the group gets no load of its own: the whole
+    /// session's trace would count part 1 a second time.
+    func testPartialOverlapWithoutHeartRateDoesNotCountTheOtherPartTwice() async throws {
+        let store = try await WhoopStore.inMemory()
+        let reader = StoreReader(store: store, activeDeviceId: "strap", registeredWhoopIds: ["strap"])
+        let base = 1_700_000_000 - (1_700_000_000 % 60)
+        let p1 = WorkoutRow(startTs: base, endTs: base + 19 * 60, sport: "soccer", source: "manual",
+                            durationS: 19 * 60, energyKcal: 200, avgHr: 155, maxHr: 175, strain: nil,
+                            distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let p2 = WorkoutRow(startTs: base + 36 * 60, endTs: base + 58 * 60, sport: "soccer", source: "manual",
+                            durationS: 22 * 60, energyKcal: 240, avgHr: 160, maxHr: 180, strain: nil,
+                            distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let copyP1 = WorkoutRow(startTs: base + 10, endTs: base + 19 * 60 - 10, sport: "Soccer",
+                                source: "apple-health", durationS: 19 * 60 - 20, energyKcal: 200,
+                                avgHr: 155, maxHr: 175, strain: nil, distanceM: nil, zonesJSON: nil,
+                                notes: nil, steps: nil)
+        let hr = stride(from: base, to: base + 19 * 60, by: 2).map { HRSample(ts: $0, bpm: 158) }
+        try await store.insert(Streams(hr: hr), deviceId: "strap")
+
+        let k1 = WorkoutKey(deviceId: "strap", startTs: p1.startTs, sport: "soccer")
+        let k2 = WorkoutKey(deviceId: "strap", startTs: p2.startTs, sport: "soccer")
+        try await store.replaceWorkoutParts(upserts: [WorkoutPartWrite(deviceId: "strap", row: p1),
+                                                      WorkoutPartWrite(deviceId: "strap", row: p2)],
+                                            groupId: "g-part-dup", groupKeys: [k1, k2],
+                                            removeLinkKeys: [], deleteWorkouts: [])
+
+        let outerRow = WorkoutRow(startTs: p1.startTs, endTs: p2.endTs, sport: "soccer", source: "manual",
+                                  durationS: 41 * 60, energyKcal: 440, avgHr: 158, maxHr: 180, strain: nil,
+                                  distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let groupSession = UnifiedTrainingSession(id: "parts|g-part-dup", kind: .other, row: outerRow,
+                                                  components: [TrainingSessionComponent(id: "parts|g-part-dup",
+                                                                                        row: outerRow, metadata: nil)],
+                                                  fusionOrigin: "parts")
+        let copySession = UnifiedTrainingSession(id: "copy-p1", kind: .other, row: copyP1,
+                                                 components: [TrainingSessionComponent(id: "copy-p1",
+                                                                                       row: copyP1, metadata: nil)],
+                                                 fusionOrigin: "automatic")
+        let priced = await CardioLoadPricing.price([groupSession, copySession], reader: reader, maxHR: 190,
+                                                   sex: "male", dataRevision: 1, cache: CardioLoadCache(),
+                                                   budget: 100, recompute: true)
+        XCTAssertNotNil(priced.resolution.loads["copy-p1"])
+        XCTAssertNil(priced.resolution.loads["parts|g-part-dup"])
+        XCTAssertNil(priced.resolution.estimates["parts|g-part-dup"])
+    }
 }

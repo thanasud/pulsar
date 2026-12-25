@@ -36593,6 +36593,13 @@
   },
   "🔥 %@ kcal today": {
    "th": "🔥 วันนี้ %@ kcal"
+  },
+  "%lld recorded sets will be removed, and so will the workout this session created. This cannot be undone.": {
+   "th": "ลบเซ็ตที่บันทึก %lld เซ็ต และเวิร์กเอาต์ที่สร้างจากรอบนี้ กู้คืนไม่ได้"
+  },
+  "%lld recorded sets will be removed, and so will all %lld linked parts of this workout. This cannot be undone.": {
+   "new": true,
+   "th": "ลบเซ็ตที่บันทึก %lld เซ็ต และเวิร์กเอาต์ทั้ง %lld ช่วงที่ผูกกัน กู้คืนไม่ได้"
   }
  },
  "StrandiOS/Resources/AppShortcuts.xcstrings": {

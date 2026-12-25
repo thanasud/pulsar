@@ -321,6 +321,8 @@ public enum CardioLoadPricing {
                                               possibleMinutes: totalPossible)
                 }
             }
+            // Everything below reads the whole session, minutes another session has already been given included.
+            if load == nil, isPartialOverlap { continue }
             if load == nil {
                 let band = await reader?.hrSamples(from: start, to: end, limit: 20_000) ?? []
                 load = Self.makeCardioLoad(sessionId: session.id, samples: band,

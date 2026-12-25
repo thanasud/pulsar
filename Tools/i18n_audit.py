@@ -813,7 +813,7 @@ CATALOGS = [
 SWIFT_CALL_START_PATTERN = re.compile(
     r"\b(?:Text|Button|Label|Toggle|Menu|Picker|ProgressView|SectionHeader"
     r"|ForgeListGroup|ForgeLinkRow|ForgeActionRow|ForgeActionLabel|ForgeToggleRow|ForgeFactRow"
-    r"|ForgeValueTile|ForgeEffectRow|ForgeFilterChip|ForgeTileRow|ForgeSectionHeading|ScreenScaffold"
+    r"|ForgeValueTile|ForgeEffectRow|ForgeFilterChip|ForgeTileRow|ForgeSectionHeading|ScreenScaffold|PageLoading"
     r"|ComingSoon|DataPendingNote|TextField|SecureField"
     r")\s*\("
     r"|"
