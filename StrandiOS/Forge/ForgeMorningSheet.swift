@@ -38,7 +38,9 @@ enum ForgeMorningSheet {
 struct ForgeLastNightHeader: View {
     @EnvironmentObject private var repo: Repository
     @State private var night: ForgeMorningSheet.Night?
+    @State private var searched = false
     @State private var rating: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static func clock(_ d: Date) -> String {
         d.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale))
@@ -51,8 +53,18 @@ struct ForgeLastNightHeader: View {
                     span(night)
                     ratingCard
                 }
+            } else if !searched {
+                // The same cards without a figure, so the questions below stay where they are.
+                VStack(alignment: .leading, spacing: 16) {
+                    span(.init(start: Date(), end: Date(), asleepMinutes: 450))
+                    ratingCard
+                }
+                .redacted(reason: .placeholder)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
         }
+        .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: searched)
         .task {
             let latest = await ForgeRecentSleep.load(repo: repo, days: 2).nights.max { $0.end < $1.end }
             let found = ForgeMorningSheet.fresh(
@@ -62,6 +74,7 @@ struct ForgeLastNightHeader: View {
                 rating = (await repo.nativeJournalNumeric(day: found.day))[ForgeMorningSheet.ratingQuestion].map { Int($0) }
             }
             night = found
+            searched = true
         }
     }
 

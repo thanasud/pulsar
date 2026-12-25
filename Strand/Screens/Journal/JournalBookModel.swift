@@ -263,7 +263,9 @@ final class JournalBookModel: ObservableObject {
         let after = JournalBook.applying(change, to: before, intakes: intakes, remembered: remembered)
         if before != after.page { page = after.page }
         if intakes != after.intakes { intakes = after.intakes }
-        StrandHaptic.light.play()
+        // The answer that completes the day feels different from the others.
+        let completes = before.answered < before.asked && after.page.answered >= after.page.asked
+        (completes ? StrandHaptic.success : .light).play()
         return write { try await JournalBook.write(change, store: $0, page: before) }
     }
 

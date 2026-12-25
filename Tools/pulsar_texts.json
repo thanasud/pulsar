@@ -15988,6 +15988,10 @@
   "Look up unknown barcodes online": {
    "th": "ค้นบาร์โค้ดที่ไม่รู้จักทางออนไลน์"
   },
+  "Looking at your answers…": {
+   "new": true,
+   "th": "กำลังดูคำตอบของคุณ…"
+  },
   "Looking at: %@": {
    "new": true,
    "th": "กำลังดู: %@"
@@ -20110,6 +20114,10 @@
   },
   "Only the captured route will be saved.": {
    "th": "บันทึกแค่เส้นทางที่จับได้"
+  },
+  "Only the feelings are left": {
+   "new": true,
+   "th": "เหลือแค่ความรู้สึก"
   },
   "Only the normalized exercises and completed sets are stored. The selected import file is not copied into NOOP.": {
    "en": "Only exercises and completed sets are stored, not the file.",

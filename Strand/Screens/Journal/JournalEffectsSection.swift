@@ -44,7 +44,7 @@ struct JournalEffectsSection: View {
             let cards = JournalInsights.cards(model.effects, feelings: side == .feelings)
             if cards.helps.isEmpty && cards.holdsBack.isEmpty {
                 NoopCard(padding: 16) {
-                    Text(side == .body
+                    Text(!model.historyLoaded ? "Looking at your answers…" : side == .body
                          ? "Nothing clear yet. Each entry needs days with it and days without it; the lines below say how many."
                          : "Nothing clear yet. The day check at the top of the journal feeds this side.")
                         .font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
