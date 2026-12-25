@@ -172,6 +172,12 @@ public enum ActivitySuggestions {
         all.filter { $0.state == .open && $0.start < dayEnd && $0.end > dayStart }.sorted { $0.start < $1.start }
     }
 
+    /// Whether the parts of one workout together hold at least `loggedCoverage` of a suggestion.
+    public static func isCovered(_ s: Suggestion, by parts: [WorkoutRow]) -> Bool {
+        let held = parts.reduce(0) { $0 + max(0, min($1.endTs, s.end) - max($1.startTs, s.start)) }
+        return Double(held) >= Double(s.end - s.start) * loggedCoverage
+    }
+
     /// What the last `refresh` of this device saw, for `resolve`.
     public static func dataThrough(store: WhoopStore, deviceId: String) async -> Int? {
         try? await store.cursor(WhoopStore.activityCandidateDataThroughCursor(deviceId))

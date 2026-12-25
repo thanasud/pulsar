@@ -333,6 +333,75 @@ public enum WorkoutParts {
         return nil
     }
 
+    /// How one part of a saved workout is written; nil when it is stored exactly like this already.
+    ///
+    /// - A part that came from a suggestion keeps `detected-confirmed`, new or edited; every other one is `manual`.
+    /// - Only `typedKcal` (this part's share of what the wearer just typed) counts as typed. Calories typed earlier
+    ///   stay typed (`energySource`, or `keepsKcal` for a new part of such a workout); an estimate never becomes one.
+    /// - Other times drop what was measured over the old ones, so it is measured again, but only when the strap has
+    ///   heart rate there (`canMeasure`): what cannot be measured again is kept.
+    public static func write(_ part: WorkoutRow, continuing old: WorkoutRow?, typedKcal: Double?, keepsKcal: Bool = false,
+                             energySource: WorkoutEnergySource? = nil, canMeasure: Bool = true,
+                             deviceId: String, nowTs: Int) -> WorkoutPartWrite? {
+        let isConfirmed = (old ?? part).source == WorkoutSource.confirmedSuggestionSource
+        let source = isConfirmed ? WorkoutSource.confirmedSuggestionSource : "manual"
+        let timesChanged = old.map { $0.startTs != part.startTs || $0.endTs != part.endTs } ?? true
+        let entered = WorkoutPartWrite.EnergyAction.set(kind: WorkoutEnergySource.entered.rawValue, updatedAtTs: nowTs)
+
+        guard let old else {
+            let kcal = typedKcal ?? (keepsKcal || isConfirmed ? part.energyKcal : nil)
+            let energy: WorkoutPartWrite.EnergyAction = kcal == nil ? .clear
+                : typedKcal != nil || !isConfirmed ? entered
+                : .set(kind: WorkoutEnergySource.computed.rawValue, updatedAtTs: nowTs)
+            return WorkoutPartWrite(
+                deviceId: deviceId,
+                row: rebuilt(part, source: source, energyKcal: kcal, avgHr: part.avgHr, keepsMeasured: true),
+                clearHeartRateFill: true, energyAction: energy)
+        }
+
+        let kcalStands = old.energyKcal == (typedKcal ?? part.energyKcal) && (typedKcal == nil || energySource == .entered)
+        if WorkoutSource.classify(old.source) != .detected, !timesChanged, kcalStands, old.sport == part.sport,
+           old.distanceM == part.distanceM, old.notes == part.notes, old.avgHr == part.avgHr {
+            return nil
+        }
+        let measuresAgain = timesChanged && canMeasure
+        // An average with neither peak nor Effort beside it was typed (the same reading `rescoreManualWorkouts` has).
+        let avgWasTyped = !isConfirmed && old.maxHr == nil && old.strain == nil
+        let kcal = typedKcal ?? (measuresAgain && energySource != .entered ? nil : part.energyKcal)
+        let energy: WorkoutPartWrite.EnergyAction
+        if typedKcal != nil {
+            energy = entered
+        } else if kcal == nil {
+            energy = .clear
+        } else if let energySource {
+            // Where the calories came from follows onto a new key.
+            energy = .set(kind: energySource.rawValue, updatedAtTs: nowTs)
+        } else {
+            energy = .keep
+        }
+        return WorkoutPartWrite(
+            deviceId: deviceId,
+            row: rebuilt(part, source: source, energyKcal: kcal,
+                         avgHr: measuresAgain && part.avgHr == old.avgHr && !avgWasTyped ? nil : part.avgHr,
+                         keepsMeasured: !measuresAgain),
+            clearHeartRateFill: timesChanged, energyAction: energy)
+    }
+
+    private static func rebuilt(_ row: WorkoutRow, source: String, energyKcal: Double?, avgHr: Int?,
+                                keepsMeasured: Bool) -> WorkoutRow {
+        WorkoutRow(startTs: row.startTs, endTs: row.endTs, sport: row.sport, source: source,
+                   durationS: row.durationS ?? Double(max(0, row.endTs - row.startTs)), energyKcal: energyKcal,
+                   avgHr: avgHr, maxHr: keepsMeasured ? row.maxHr : nil, strain: keepsMeasured ? row.strain : nil,
+                   distanceM: row.distanceM, zonesJSON: keepsMeasured ? row.zonesJSON : nil, notes: row.notes,
+                   steps: keepsMeasured ? row.steps : nil)
+    }
+
+    /// `total` (a distance, typed calories) shared over `parts` by their minutes, to two decimals.
+    public static func shares(of total: Double, over parts: [WorkoutRow]) -> [Double] {
+        let seconds = max(1.0, parts.reduce(0.0) { $0 + partDuration($1) })
+        return parts.map { (total * (partDuration($0) / seconds) * 100).rounded() / 100 }
+    }
+
     /// Stable duration of one part in seconds.
     public static func partDuration(_ row: WorkoutRow) -> Double {
         row.durationS ?? Double(max(0, row.endTs - row.startTs))

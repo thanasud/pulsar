@@ -159,4 +159,72 @@ final class WorkoutPartsTests: XCTestCase {
         XCTAssertEqual(WorkoutParts.continued(old.map { part($0.startTs, $0.endTs, sport: "running") }, from: old), [0, 1, 2])
         XCTAssertEqual(WorkoutParts.continued(old.map { part($0.startTs + 86_400, $0.endTs + 86_400) }, from: old), [0, 1, 2])
     }
+
+    // MARK: - How a part is written
+
+    private func write(_ part: WorkoutRow, from old: WorkoutRow?, typedKcal: Double? = nil, keepsKcal: Bool = false,
+                       source: WorkoutEnergySource? = nil, canMeasure: Bool = true) -> WorkoutPartWrite? {
+        WorkoutParts.write(part, continuing: old, typedKcal: typedKcal, keepsKcal: keepsKcal, energySource: source,
+                           canMeasure: canMeasure, deviceId: "strap", nowTs: 99)
+    }
+
+    func testANewSuggestedPartKeepsItsSourceAndItsEstimateIsNotTyped() {
+        let found = part(0, 1140, kcal: 210, avgHr: 150)
+        let saved = write(found, from: nil)
+        XCTAssertEqual(saved?.row.source, WorkoutSource.confirmedSuggestionSource)
+        XCTAssertEqual(saved?.row.energyKcal, 210)
+        XCTAssertEqual(saved?.energyAction, .set(kind: "computed", updatedAtTs: 99))
+        let typed = write(found, from: nil, typedKcal: 300)
+        XCTAssertEqual(typed?.row.energyKcal, 300)
+        XCTAssertEqual(typed?.energyAction, .set(kind: "entered", updatedAtTs: 99))
+        // Half of a split workout whose calories nobody typed: measured again, not taken over.
+        let half = write(part(0, 1140, source: "manual", kcal: 210), from: nil)
+        XCTAssertNil(half?.row.energyKcal)
+        XCTAssertEqual(half?.energyAction, .clear)
+        XCTAssertEqual(write(part(0, 1140, source: "manual", kcal: 210), from: nil, keepsKcal: true)?.energyAction,
+                       .set(kind: "entered", updatedAtTs: 99))
+    }
+
+    func testAnUntouchedPartIsNotWrittenAgain() {
+        let old = part(0, 1140, kcal: 210, avgHr: 150, maxHr: 170, strain: 30)
+        XCTAssertNil(write(old, from: old, source: .computed))
+        XCTAssertNil(write(old, from: old, typedKcal: 210, source: .entered))
+        XCTAssertNotNil(write(old, from: old, typedKcal: 210, source: .computed), "typing the estimate makes it typed")
+        let legacy = part(0, 1140, source: "my-whoop-noop")
+        XCTAssertEqual(write(legacy, from: legacy)?.row.source, "manual")
+    }
+
+    func testOtherTimesAreMeasuredAgainAndTypedValuesStay() {
+        let old = part(0, 1140, source: "manual", kcal: 210, avgHr: 150, maxHr: 170, strain: 30, steps: 900)
+        let moved = part(0, 1500, source: "manual", kcal: 210, avgHr: 150, maxHr: 170, strain: 30, steps: 900)
+        let measured = write(moved, from: old, source: .computed)
+        XCTAssertNil(measured?.row.energyKcal)
+        XCTAssertNil(measured?.row.avgHr)
+        XCTAssertNil(measured?.row.strain)
+        XCTAssertNil(measured?.row.zonesJSON)
+        XCTAssertEqual(measured?.clearHeartRateFill, true)
+        XCTAssertEqual(measured?.energyAction, .clear)
+        // Calories typed earlier stay, and stay typed.
+        let entered = write(moved, from: old, source: .entered)
+        XCTAssertEqual(entered?.row.energyKcal, 210)
+        XCTAssertEqual(entered?.energyAction, .set(kind: "entered", updatedAtTs: 99))
+        // An average typed now, or one that always stood alone, stays.
+        let typedNow = write(part(0, 1500, source: "manual", avgHr: 141), from: old)
+        XCTAssertEqual(typedNow?.row.avgHr, 141)
+        let alone = part(0, 1140, source: "manual", avgHr: 150, zonesJSON: nil)
+        XCTAssertEqual(write(part(0, 1500, source: "manual", avgHr: 150), from: alone)?.row.avgHr, 150)
+        // Without heart rate over the new times nothing can be measured again, so nothing is lost.
+        let kept = write(moved, from: old, source: .computed, canMeasure: false)
+        XCTAssertEqual(kept?.row, moved)
+        XCTAssertEqual(kept?.energyAction, .set(kind: "computed", updatedAtTs: 99))
+    }
+
+    func testAnotherSportKeepsMeasuredValuesAndWhereTheCaloriesCameFrom() {
+        let old = part(0, 1140, kcal: 210, avgHr: 150, maxHr: 170, strain: 30)
+        let renamed = part(0, 1140, sport: "futsal", kcal: 210, avgHr: 150, maxHr: 170, strain: 30)
+        let saved = write(renamed, from: old, source: .computed)
+        XCTAssertEqual(saved?.row, renamed)
+        XCTAssertEqual(saved?.energyAction, .set(kind: "computed", updatedAtTs: 99))
+        XCTAssertEqual(saved?.clearHeartRateFill, false)
+    }
 }
