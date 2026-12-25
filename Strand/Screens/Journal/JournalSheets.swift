@@ -1024,6 +1024,12 @@ private struct JournalCatalogRow: View, Equatable {
                     Button(entry.coachPrivate ? "Share with the coach" : "Keep from the coach") {
                         model.setCoachPrivate(entry.id, !entry.coachPrivate)
                     }
+                    if !entry.derived, !JournalMoment.neverAsked.contains(entry.id) {
+                        JournalAskWhenPicker(choice: Binding(
+                            get: { entry.askWhenSet.flatMap(JournalAskWhen.init) ?? .anyTime },
+                            set: { model.setAskWhen(entry.id, $0) }))
+                        .pickerStyle(.menu)
+                    }
                     if !entry.autoSources.isEmpty {
                         Button(entry.autoMissingIsNo ? "Ask when no data comes" : "Always recorded by a source") {
                             model.setAutoMissingIsNo(entry.id, !entry.autoMissingIsNo)
@@ -1098,6 +1104,20 @@ private struct JournalNothingFound: View {
     }
 }
 
+/// In which window an entry is asked. "Never in a window" leaves it on the journal page.
+struct JournalAskWhenPicker: View {
+    @Binding var choice: JournalAskWhen
+
+    var body: some View {
+        Picker("When to ask", selection: $choice) {
+            Text("Any time").tag(JournalAskWhen.anyTime)
+            Text("Morning").tag(JournalAskWhen.morning)
+            Text("Before bed").tag(JournalAskWhen.evening)
+            Text("Never in a window").tag(JournalAskWhen.whenItHappens)
+        }
+    }
+}
+
 // MARK: - Own entry
 
 /// The assistant for an own entry: name, category, what to record, when to ask. With the coach on, one sentence
@@ -1118,7 +1138,7 @@ struct JournalOwnEntrySheet: View {
     @State private var time = false
     @State private var duration = false
     @State private var unit = JournalUnit.mg.rawValue
-    @State private var evening = false
+    @State private var askWhen = JournalAskWhen.anyTime
     @State private var mostlySame = false
 
     var body: some View {
@@ -1157,7 +1177,7 @@ struct JournalOwnEntrySheet: View {
                     }
                     Toggle("When", isOn: $time)
                     Toggle("How long", isOn: $duration)
-                    Toggle("Ask in the evening", isOn: $evening)
+                    LabeledContent("When to ask") { JournalAskWhenPicker(choice: $askWhen).labelsHidden() }
                     Toggle("Rarely changes (Mostly the same)", isOn: $mostlySame)
                 }
             }
@@ -1167,7 +1187,7 @@ struct JournalOwnEntrySheet: View {
                     captures: [amount ? "amount" : nil, time ? "time" : nil, duration ? "duration" : nil].compactMap { $0 },
                     unit: amount ? unit : nil,
                     section: mostlySame ? JournalSection.mostlySame.rawValue : JournalSection.daily.rawValue,
-                    askWhen: evening ? JournalAskWhen.evening.rawValue : JournalAskWhen.morning.rawValue)
+                    askWhen: askWhen.rawValue)
                 guard let id = await model.create(own) else { return false }
                 onCreated(id)
                 return true
@@ -1190,7 +1210,8 @@ struct JournalOwnEntrySheet: View {
             time = own.captures.contains("time")
             duration = own.captures.contains("duration")
             unit = own.unit ?? unit
-            evening = own.askWhen == JournalAskWhen.evening.rawValue
+            // The assistant only knows evening or not.
+            askWhen = own.askWhen == JournalAskWhen.evening.rawValue ? .evening : .anyTime
             mostlySame = own.section == JournalSection.mostlySame.rawValue
             note = String(localized: "Check the fields, then add.")
         case .catalogue(let id)?:

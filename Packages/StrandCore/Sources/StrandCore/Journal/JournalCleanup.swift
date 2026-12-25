@@ -158,7 +158,7 @@ public enum JournalCleanup {
         return JournalBook.OwnEntry(name: name, category: category.rawValue, captures: captures, unit: unit,
                                     section: JournalSection.daily.rawValue,
                                     askWhen: category == .sleepEvening ? JournalAskWhen.evening.rawValue
-                                        : JournalAskWhen.morning.rawValue)
+                                        : JournalAskWhen.anyTime.rawValue)
     }
 
     static let allowedCaptures = ["amount", "time", "duration", "scale"]

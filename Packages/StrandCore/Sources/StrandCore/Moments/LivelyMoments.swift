@@ -247,12 +247,12 @@ public enum LivelyMoments {
         return Facts(morning: morning, workout: workout)
     }
 
-    /// The legacy morning sheet's question text, kept on the wake day in both the old `noop-journal` table
-    /// and as a custom `JournalEvent` written by `ForgeLastNightHeader`.
+    /// The question text of the old morning sheet, kept on the wake day in both the old `noop-journal` table
+    /// and as a custom `JournalEvent`.
     public static let legacySleepQuestion = "How did you sleep?"
 
     /// The wearer's sleep answer for one night: the felt sleep scale on its evening (`day`), else the custom
-    /// event `ForgeLastNightHeader.setRating` writes on `wakeDay`, else the older morning rating (1...3) kept
+    /// event the old morning sheet wrote on `wakeDay`, else the older morning rating (1...3) kept
     /// in `noop-journal` on the wake day.
     public static func sleepAnswer(store: WhoopStore, day: String, wakeDay: String) async -> Int? {
         let events = (try? await store.journalEvents(from: day, to: day, behaviourId: sleepScale)) ?? []

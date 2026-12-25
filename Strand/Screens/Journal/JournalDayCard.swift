@@ -14,14 +14,8 @@ struct JournalDayCard: View {
     @ObservedObject var model: JournalBookModel
     /// 0 is today, 1 yesterday, up to `JournalBookModel.daysBack`.
     @Binding var dayOffset: Int
-    /// Hide the day choice (the morning sheet always shows yesterday).
-    var fixedDay = false
     /// The host's live "today", so a page left open over midnight re-reads.
     var dayAnchor: String = JournalBookModel.today
-    /// A title in place of the day's name, for a host that asks a question ("How was yesterday?").
-    var title: String?
-    /// One short line under the title, in place of the date.
-    var subtitle: String?
 
     @State private var editing: JournalEditTarget?
     @State private var showCatalog = false
@@ -43,7 +37,7 @@ struct JournalDayCard: View {
         VStack(alignment: .leading, spacing: 12) {
             JournalCard {
                 header(day)
-                if !fixedDay { dayChoice }
+                dayChoice
             }
             LoadingFade(loaded: model.page != nil) {
                 skeleton
@@ -61,7 +55,7 @@ struct JournalDayCard: View {
             if switching { try? await Task.sleep(nanoseconds: 120_000_000) }
             if !Task.isCancelled { dimmed = switching }
         }
-        .modifier(JournalPageLoader(model: model, day: day, dayAnchor: dayAnchor, makesSuggestions: !fixedDay))
+        .modifier(JournalPageLoader(model: model, day: day, dayAnchor: dayAnchor))
         .sheet(item: $editing) { target in
             JournalEntryEditor(model: model, row: target.row, focus: target.focus)
         }
@@ -114,11 +108,11 @@ struct JournalDayCard: View {
     private func header(_ day: String) -> some View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: title ?? Self.dayTitle(dayOffset))
+                Text(verbatim: Self.dayTitle(dayOffset))
                     .font(.system(.title, design: .rounded).weight(.semibold))
                     .foregroundStyle(StrandPalette.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: subtitle ?? Self.headerLine(day))
+                Text(verbatim: Self.headerLine(day))
                     .font(StrandFont.subhead)
                     .foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -557,7 +551,6 @@ private struct JournalPageLoader: ViewModifier {
     let model: JournalBookModel
     let day: String
     let dayAnchor: String
-    let makesSuggestions: Bool
 
     private struct LoadKey: Equatable { let day: String; let anchor: String; let seq: Int }
 
@@ -571,7 +564,6 @@ private struct JournalPageLoader: ViewModifier {
     /// This week's suggestions: from the coach's cheap model when the coach is on, otherwise computed. The model
     /// makes a new set at most once a week and keeps it; the chat and goals are only gathered when a set is due.
     private func refreshSuggestions() async {
-        guard makesSuggestions else { return }
         let useCoach = CoachFeaturePrefs.isEnabled && coach.isConfigured
         let coach = coach
         await model.refreshSuggestions(
