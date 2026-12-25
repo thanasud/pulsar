@@ -450,6 +450,11 @@ final class AICoachEngine: ObservableObject {
     @Published var phaseSince: Date = Date()
     /// Whether the live turn was triggered by the user (`asked: true`) or automatically (`asked: false`).
     private(set) var liveTurnAsked: Bool = true
+    /// Whether the live turn answers on Today itself (a reply chip, "Explain this"): its answer needs no "ready"
+    /// dot, and its failure is shown there, so it never holds the chat's queue.
+    private var liveTurnInline = false
+    /// The turn whose request iOS cut because the app stayed in the background too long.
+    private var backgroundCutTurn: UUID?
     /// How the most recently ended turn finished.
     @Published private(set) var lastTurnOutcome: CoachTurnOutcome?
     /// Number of chat views currently visible on screen.
@@ -1517,10 +1522,11 @@ final class AICoachEngine: ObservableObject {
     /// would pass while a fourth one resolved the question's identity by itself, which is exactly the
     /// weak version of this test the house rules warn about.
     @discardableResult
-    func beginTurn(asked: Bool = true) -> UUID {
+    func beginTurn(asked: Bool = true, inline: Bool = false) -> UUID {
         let id = UUID()
         liveTurnID = id
         liveTurnAsked = asked
+        liveTurnInline = inline
         deltaFlushTask?.cancel()
         deltaFlushTask = nil
         deltaBuffer.beginTurn(id: id)
@@ -1559,13 +1565,12 @@ final class AICoachEngine: ObservableObject {
         phaseSince = Date()
         deepTurn = false
         lastTurnOutcome = outcome
-        if asked && outcome == .completed && visibleChatCount == 0 {
+        if asked && !liveTurnInline && outcome == .completed && visibleChatCount == 0 {
             readyConversationId = activeConversationID
         }
-        if outcome == .completed {
-            attachPendingVersions()
-        }
-        if CoachTurn.shouldDrain(asked: asked, outcome: outcome) {
+        // After every outcome: a second try that failed or was stopped brings the earlier answer back.
+        attachPendingVersions()
+        if CoachTurn.shouldDrain(asked: asked && !liveTurnInline, outcome: outcome) {
             if !queuedQuestions.isEmpty {
                 sendNextQueuedQuestion()
             } else if pendingCardContext != nil {
@@ -1592,8 +1597,12 @@ final class AICoachEngine: ObservableObject {
         let current = liveTurnID
         flushPendingDeltas(for: current)
         clearQueueAndDeleteAttachments()
-        pendingVersions = []
-        deepTurn = false
+        // Stopped before the first word: the question stays, marked as stopped. Decided here, because the
+        // cancelled task no longer owns the live turn when it comes to clean up.
+        if sending, liveTurnAsked,
+           let last = messages.last(where: { $0.role == .user || !$0.text.isEmpty }), last.role == .user {
+            stoppedAfterUserMessageID = last.id
+        }
         endTurn(current, outcome: .stopped)
         // Rotate the live id so any late cleanup from the cancelled task is a no-op.
         liveTurnID = UUID()
@@ -1661,6 +1670,12 @@ final class AICoachEngine: ObservableObject {
             deepTurn = false   // nothing to resend; don't leave the flag armed for the next question
             return
         }
+        // Checked before the old turn is dropped: a refused resend would take the question with it.
+        if let limitText = CoachChatPrefs.dailyLimitMessage(asked: CoachUsageLog.shared.dayQuestionCount) {
+            deepTurn = false
+            setPlainError(limitText)
+            return
+        }
         let userMessage = messages[lastUserIdx]
         let question = userMessage.text
         let photoFile = userMessage.photoFile
@@ -1672,6 +1687,8 @@ final class AICoachEngine: ObservableObject {
         if let old = msgs[lastUserIdx...].last(where: { $0.role == .assistant && !$0.text.isEmpty }) {
             if cutOffMessageIDs.remove(old.id) == nil {
                 pendingVersions = old.versions.isEmpty ? [old.text] : old.versions
+            } else {
+                pendingVersions = Array(old.versions.dropLast())
             }
         }
         for m in msgs[lastUserIdx...] where m.role == .assistant {
@@ -1683,7 +1700,7 @@ final class AICoachEngine: ObservableObject {
         msgs.removeSubrange(lastUserIdx...)   // drop the user turn too; send() re-appends it
         messages = msgs
         stoppedAfterUserMessageID = nil
-        if let photoFile, let data = CoachChatAttachments.data(photoFile) {
+        if let photoFile, acceptsChatPhotos, let data = CoachChatAttachments.data(photoFile) {
             startSendChatPhoto(data, question: question, existingFile: photoFile)
         } else if let voiceFile {
             startSend(question, voice: (voiceFile, voiceOnDevice))
@@ -2245,6 +2262,7 @@ final class AICoachEngine: ObservableObject {
         bgTask = UIApplication.shared.beginBackgroundTask(withName: "coach-reply") { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.isLiveTurn(turn) else { return }
+                self.backgroundCutTurn = turn
                 self.sendTask?.cancel()
             }
             if bgTask != .invalid {
@@ -2282,7 +2300,8 @@ final class AICoachEngine: ObservableObject {
                         messages: wire,
                         tools: requestTools,
                         runTool: { [weak self] name, input in
-                            await self?.runCoachTool(name, input: input, allowedTools: Set(requestTools)) ?? ""
+                            guard let self, self.isLiveTurn(turn) else { return "" }
+                            return await self.runCoachTool(name, input: input, allowedTools: Set(requestTools))
                         },
                         onDelta: { [weak self] delta in
                             guard let self, let convoID = requestConversationID else { return }
@@ -2317,7 +2336,7 @@ final class AICoachEngine: ObservableObject {
                 // A superseded turn's failure is not the live question's failure, and its charts are
                 // not the live question's charts.
                 let hasText = messages.first(where: { $0.id == replyId }).map { !$0.text.isEmpty } ?? false
-                if hasText, e == .decode {
+                if hasText, e == .decode || backgroundCutTurn == turn {
                     outcome = .cutOff
                     if isLiveTurn(turn) {
                         cutOffMessageIDs.insert(replyId)
@@ -2332,19 +2351,19 @@ final class AICoachEngine: ObservableObject {
                 flushPendingDeltas(for: turn)
                 // A user-initiated Stop cancels the task; keep whatever streamed so far, show no error.
                 let hasText = messages.first(where: { $0.id == replyId }).map { !$0.text.isEmpty } ?? false
-                if Self.isCancellation(error) {
+                if hasText, backgroundCutTurn == turn || (error as? URLError)?.code == .networkConnectionLost {
+                    outcome = .cutOff
+                    if isLiveTurn(turn) {
+                        cutOffMessageIDs.insert(replyId)
+                        flushPendingArtifacts(ifStillOn: requestConversationID)
+                    }
+                } else if Self.isCancellation(error) {
                     outcome = .stopped
                     removeAssistantIfEmpty(replyId)
                     if !hasText, isLiveTurn(turn) {
                         stoppedAfterUserMessageID = userMessage.id
                     }
                     flushPendingArtifacts(ifStillOn: requestConversationID)
-                } else if hasText, (error as? URLError)?.code == .networkConnectionLost {
-                    outcome = .cutOff
-                    if isLiveTurn(turn) {
-                        cutOffMessageIDs.insert(replyId)
-                        flushPendingArtifacts(ifStillOn: requestConversationID)
-                    }
                 } else {
                     outcome = .failed
                     removeAssistantIfEmpty(replyId)
@@ -2377,6 +2396,7 @@ final class AICoachEngine: ObservableObject {
         } catch {
             if Self.isCancellation(error) {
                 outcome = .stopped
+                if isLiveTurn(turn) { stoppedAfterUserMessageID = userMessage.id }
             } else {
                 outcome = .failed
             }
@@ -4022,10 +4042,9 @@ final class AICoachEngine: ObservableObject {
         var spoke = false
         guard isConfigured, dataConsent, !sending else { return spoke }
         guard let key = resolvedKey else { return spoke }
-        if asked { clearError() }
         memoryWrites = []
         noteSources = []
-        let turn = beginTurn(asked: asked)
+        let turn = beginTurn(asked: asked, inline: asked)
         var outcome: CoachTurnOutcome = .completed
         defer { endTurn(turn, outcome: outcome) }
 
@@ -4082,13 +4101,14 @@ final class AICoachEngine: ObservableObject {
             }
         } catch let e as AICoachError {
             outcome = .failed
-            if asked && isLiveTurn(turn) { setError(e) } else if !asked { noteBackgroundFailure(model: requestModel, error: e) }
+            // An inline answer that failed says so on Today, beside its own retry; the chat's error row stays its own.
+            noteBackgroundFailure(model: requestModel, error: e)
         } catch {
             if Self.isCancellation(error) {
                 outcome = .stopped
             } else {
                 outcome = .failed
-                if asked && isLiveTurn(turn) { setError(error) } else if !asked { noteBackgroundFailure(model: requestModel, error: error) }
+                noteBackgroundFailure(model: requestModel, error: error)
             }
         }
         return spoke
@@ -5654,6 +5674,10 @@ final class AICoachEngine: ObservableObject {
 
     /// Start `sendPhoto` inside `sendTask` so Stop cancels it.
     func startSendPhoto(_ pngBase64: String, question: String) {
+        if sending {
+            if let data = Data(base64Encoded: pngBase64) { enqueuePhoto(data, question: question) }
+            return
+        }
         sendTask?.cancel()
         sendTask = Task { [weak self] in
             await self?.sendPhoto(pngBase64, question: question)

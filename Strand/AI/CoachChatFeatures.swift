@@ -269,12 +269,19 @@ extension AICoachEngine {
         case .voice(let file, let onDevice):
             startSend(item.text, voice: (file, onDevice))
         case .photo(let file):
-            if let data = CoachChatAttachments.data(file) {
+            if acceptsChatPhotos, let data = CoachChatAttachments.data(file) {
                 startSendChatPhoto(data, question: item.text, existingFile: file)
             } else {
                 startSend(item.text)
             }
         }
+    }
+
+    /// The wearer sends the waiting questions on after an error held them back.
+    func sendQueueNow() {
+        guard !sending else { return }
+        clearError()
+        sendNextQueuedQuestion()
     }
 
     /// Take a waiting question back out of the queue and remove any saved attachment file it owned.
@@ -359,6 +366,7 @@ extension AICoachEngine {
 
     /// Start a photo question inside `sendTask` so Stop cancels it.
     func startSendChatPhoto(_ jpeg: Data, question: String, existingFile: String? = nil) {
+        if sending { enqueuePhoto(jpeg, question: question); return }
         sendTask?.cancel()
         sendTask = Task { [weak self] in
             await self?.sendChatPhoto(jpeg, question: question, existingFile: existingFile)
@@ -397,7 +405,9 @@ extension AICoachEngine {
             let reply = try await CoachUsageLog.countingAQuestion {
                 try await provider.client.sendWithImage(
                     key: key, model: requestModel, systemPrompt: systemPrompt(toolsActive: false),
-                    text: text, imageBase64: jpeg.base64EncodedString(), mimeType: "image/jpeg",
+                    text: text, imageBase64: jpeg.base64EncodedString(),
+                    // The Log sheet hands over a PNG (first byte 0x89); everything else is a JPEG.
+                    mimeType: jpeg.first == 0x89 ? "image/png" : "image/jpeg",
                     session: session)
             }
             let clean = reply.trimmingCharacters(in: .whitespacesAndNewlines)

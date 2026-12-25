@@ -107,8 +107,8 @@ struct ForgeTodayView: View {
     @State private var askLessOften: String?
     /// Entries whose "explain this" or inline answer is being written.
     @State private var asking: Set<String> = []
-    /// Entries whose inline answer or explanation did not come back.
-    @State private var inlineFailed: Set<String> = []
+    /// Entries whose inline answer or explanation did not come back, with the question to ask again.
+    @State private var inlineFailed: [String: String] = [:]
     @ObservedObject private var goalStore = CoachGoalStore.shared
     /// The nightly vitals as the Health tab and Today's tiles read them; "a calm day so far" asks it.
     @ObservedObject private var vitals = ForgeVitalsReadout.shared
@@ -1111,23 +1111,19 @@ struct ForgeTodayView: View {
         guard let id = entry.sourceId.flatMap(UUID.init(uuidString:)), coach.isConfigured, coach.dataConsent else {
             focusNote(entry); onAsk(reply); return
         }
-        inlineFailed.remove(entry.id)
+        inlineFailed[entry.id] = nil
         asking.insert(entry.id)
         Task {
             let ok = await coach.answerInline(to: id, question: reply)
             asking.remove(entry.id)
-            if ok {
-                inlineFailed.remove(entry.id)
-            } else {
-                inlineFailed.insert(entry.id)
-            }
+            if !ok { inlineFailed[entry.id] = reply }
             await load()
         }
     }
 
     /// Questions asked under a note and the coach's answers, two sentences each; the chat has the rest.
     @ViewBuilder private func followUps(_ entry: ForgeTimeline.Entry) -> some View {
-        if !entry.followUps.isEmpty || asking.contains(entry.id) || inlineFailed.contains(entry.id) {
+        if !entry.followUps.isEmpty || asking.contains(entry.id) || inlineFailed[entry.id] != nil {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(entry.followUps.suffix(2).enumerated()), id: \.offset) { _, item in
                     VStack(alignment: .leading, spacing: 3) {
@@ -1147,15 +1143,13 @@ struct ForgeTodayView: View {
                         since: coach.phaseSince,
                         avatarSize: 22
                     )
-                } else if inlineFailed.contains(entry.id) {
+                } else if let question = inlineFailed[entry.id] {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("The coach did not answer. Try again.")
                             .font(ForgeFont.body)
                             .foregroundStyle(ForgeColor.secondaryOnPicture)
-                        if let reply = entry.replies.first {
-                            ForgeChip(title: String(localized: "Try again"), systemImage: "arrow.clockwise") {
-                                answer(entry, reply)
-                            }
+                        ForgeChip(title: String(localized: "Try again"), systemImage: "arrow.clockwise") {
+                            answer(entry, question)
                         }
                     }
                 } else {
@@ -1206,19 +1200,19 @@ struct ForgeTodayView: View {
                 )
             } else {
                 VStack(alignment: .leading, spacing: 6) {
-                    if inlineFailed.contains(key) {
+                    if inlineFailed[key] != nil {
                         Text("The coach did not answer. Try again.")
                             .font(ForgeFont.body)
                             .foregroundStyle(ForgeColor.secondaryOnPicture)
                     }
-                    ForgeChip(title: String(localized: inlineFailed.contains(key) ? "Try again" : "Explain this"),
-                              systemImage: inlineFailed.contains(key) ? "arrow.clockwise" : "sparkles") {
-                        inlineFailed.remove(key)
+                    ForgeChip(title: inlineFailed[key] != nil ? String(localized: "Try again") : String(localized: "Explain this"),
+                              systemImage: inlineFailed[key] != nil ? "arrow.clockwise" : "sparkles") {
+                        inlineFailed[key] = nil
                         asking.insert(key)
                         Task {
                             let ok = await coach.explainInline(key: key, title: title, figures: figures)
                             asking.remove(key)
-                            if !ok { inlineFailed.insert(key) }
+                            if !ok { inlineFailed[key] = "" }
                             await load()
                         }
                     }

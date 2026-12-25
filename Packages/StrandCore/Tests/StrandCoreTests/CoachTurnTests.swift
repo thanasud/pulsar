@@ -60,7 +60,7 @@ final class CoachTurnTests: XCTestCase {
         XCTAssertEqual(CoachTurn.label(phase: .thinking, asked: true, elapsed: 10.0), "Still working, this one takes longer…")
         XCTAssertEqual(CoachTurn.label(phase: .readingData, asked: false, elapsed: 10.0), "Still working, this one takes longer…")
         XCTAssertEqual(CoachTurn.label(phase: .using(toolKey: "workouts"), asked: true, elapsed: 12.0), "Still working, this one takes longer…")
-        XCTAssertEqual(CoachTurn.label(phase: .writing, asked: true, elapsed: 15.0), "Still working, this one takes longer…")
+        XCTAssertEqual(CoachTurn.label(phase: .writing, asked: true, elapsed: 15.0), "Writing…")
         XCTAssertEqual(CoachTurn.label(phase: .listening, asked: true, elapsed: 15.0), "Listening…")
         XCTAssertEqual(CoachTurn.label(phase: .idle, asked: true, elapsed: 30.0), "")
     }

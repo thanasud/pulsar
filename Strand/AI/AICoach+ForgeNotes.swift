@@ -144,10 +144,10 @@ extension AICoachEngine {
     @discardableResult
     func explainInline(key: String, title: String, figures: String, now: Date = Date()) async -> Bool {
         guard CoachFeaturePrefs.isEnabled, isConfigured, dataConsent else { return false }
-        if sending && !liveTurnAsked { supersedeUnaskedTurn() }
-        guard !sending else { return false }
         let storeKey = ForgeCoachNotes.explanationKey(key, day: LogicalDay.key(now))
         guard UserDefaults.standard.string(forKey: storeKey) == nil else { return false }
+        if sending && !liveTurnAsked { supersedeUnaskedTurn() }
+        guard !sending else { return false }
         let userMessage = ChatMessage(role: .user, text: String(localized: "Explain: \(title)"))
         appendMessage(userMessage)
         noteTurn = true

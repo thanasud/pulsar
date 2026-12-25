@@ -82,9 +82,7 @@ public enum CoachTurn {
             }
             return "Looking at: %@"
         case .writing:
-            if elapsed >= slowThreshold {
-                return "Still working, this one takes longer…"
-            }
+            // The words are arriving, so a long answer is not a slow one.
             return asked ? "Writing…" : "Writing your note…"
         }
     }

@@ -458,15 +458,8 @@ struct CoachView: View {
     /// The small portrait and title show once the large one has scrolled away (or there is no chat).
     private var headerShowsPortrait: Bool { !coach.isConfigured || !heroVisible }
 
-    /// The status under the large portrait. Reads the same phase label as the transcript line and header.
+    /// The status under the large portrait while the coach is at rest.
     private var heroStatus: String {
-        if coach.transcribingVoice {
-            return CoachThinkingLine.localizedLabel(phase: .listening, asked: true, elapsed: 0)
-        }
-        if coach.sending {
-            let effective: CoachPhase = coach.activeTool.map { .using(toolKey: $0.rawValue) } ?? (coach.phase == .idle ? .thinking : coach.phase)
-            return CoachThinkingLine.localizedLabel(phase: effective, tool: coach.activeTool, asked: coach.liveTurnAsked, elapsed: max(0, Date().timeIntervalSince(coach.phaseSince)))
-        }
         if isPrivateChat { return String(localized: "Private chat: nothing is saved or remembered") }
         if let topic = coach.activeConversation?.topic {
             return String(localized: "Your coach · \(String(localized: String.LocalizationValue(topic.label)))")
@@ -541,7 +534,7 @@ struct CoachView: View {
                             .minimumScaleFactor(0.8)
                         // Under an untitled chat the title already is the coach's name; say what they
                         // are instead of repeating it. Live phase label swaps in, the height never changes.
-                        headerSubtitle
+                        liveStatus(resting: headerRestingStatus)
                             .font(StrandFont.caption)
                             .foregroundStyle(coach.sending || coach.transcribingVoice ? StrandPalette.accent : StrandPalette.textTertiary)
                             .lineLimit(1)
@@ -648,8 +641,10 @@ struct CoachView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    CoachChatHero(name: identityStore.identity.name, status: heroStatus,
-                                  isPrivate: isPrivateChat, size: coach.messages.isEmpty ? 176 : 150)
+                    CoachChatHero(name: identityStore.identity.name, isPrivate: isPrivateChat,
+                                  size: coach.messages.isEmpty ? 176 : 150) {
+                        liveStatus(resting: heroStatus)
+                    }
                         .padding(.bottom, coach.messages.isEmpty ? 16 : 18)
                         .onGeometryChange(for: Bool.self) { proxy in
                             proxy.frame(in: .named(Self.scrollSpace)).maxY > 24
@@ -752,6 +747,8 @@ struct CoachView: View {
                 .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.84),
                            value: coach.messages.count)
                 .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: coach.sending)
+                // Another chat in the same place (the day's brief opens its own) crosses over instead of jumping.
+                .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: coach.activeConversationID)
                 .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: coach.errorText)
                 .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: coach.queuedQuestions.count)
             }
@@ -1054,26 +1051,14 @@ struct CoachView: View {
                             // word-by-word settle can run (a TextRenderer can't attach to MarkdownUI).
                             // The finished reply swaps to real Markdown — same font, same insets, so the
                             // swap isn't visible. See CoachStreamingText.swift.
-                        if isStreaming(message) {
-                            HStack(alignment: .bottom, spacing: 3) {
-                                CoachStreamingText(text: shown.text, animated: !reduceMotion)
-                                CoachStreamCaret(animated: !reduceMotion)
+                            if isStreaming(message) {
+                                HStack(alignment: .bottom, spacing: 3) {
+                                    CoachStreamingText(text: shown.text, animated: !reduceMotion)
+                                    CoachStreamCaret(animated: !reduceMotion)
+                                }
+                            } else {
+                                CoachSettledMarkdown(text: shown.text).equatable()
                             }
-                        } else {
-                            CoachSettledMarkdownRow(
-                                message: message,
-                                shownText: shown.text,
-                                isLast: isLastAssistant(message),
-                                sending: coach.sending,
-                                hasDeepModel: coach.hasDeepAnalysisModel,
-                                groupStart: groupStart,
-                                coachName: identityStore.identity.name,
-                                evidenceExpanded: expandedEvidenceIds.contains(message.id),
-                                dimmed: !(searchMatches.isEmpty || searchMatches.contains(message.id)),
-                                memoryFactsCount: message.memoryWrites.count
-                            )
-                            .equatable()
-                        }
                         }
                             // NO BUBBLE. The coach's reply is content on a page, not a spoken turn in a
                             // messenger. A frosted card around six paragraphs with headings and a table
@@ -1543,23 +1528,29 @@ struct CoachView: View {
         coach.sending && (coach.messages.last.map { $0.role == .assistant && !$0.text.isEmpty } ?? false)
     }
 
+    /// The words for what the coach is doing now, from the same phase as the line in the transcript.
+    /// Only this text ticks, for the change to "still working".
     @ViewBuilder
-    private var headerSubtitle: some View {
+    private func liveStatus(resting: String) -> some View {
         if coach.transcribingVoice {
-            TimelineView(.periodic(from: coach.phaseSince, by: 1)) { _ in
-                Text(CoachThinkingLine.localizedLabel(phase: .listening, asked: true, elapsed: 0))
-            }
+            Text(CoachThinkingLine.localizedLabel(phase: .listening))
         } else if coach.sending {
-            let effective: CoachPhase = coach.activeTool.map { .using(toolKey: $0.rawValue) } ?? (coach.phase == .idle ? .thinking : coach.phase)
+            let phase: CoachPhase = coach.activeTool.map { .using(toolKey: $0.rawValue) }
+                ?? (coach.phase == .idle ? .thinking : coach.phase)
             TimelineView(.periodic(from: coach.phaseSince, by: 1)) { context in
-                let elapsed = max(0, context.date.timeIntervalSince(coach.phaseSince))
-                Text(CoachThinkingLine.localizedLabel(phase: effective, tool: coach.activeTool, asked: coach.liveTurnAsked, elapsed: elapsed))
+                Text(CoachThinkingLine.localizedLabel(phase: phase, tool: coach.activeTool, asked: coach.liveTurnAsked,
+                                                      elapsed: max(0, context.date.timeIntervalSince(coach.phaseSince))))
             }
         } else {
-            Text(isPrivateChat ? String(localized: "Private chat")
-                 : headerTitle == identityStore.identity.name ? String(localized: "Your coach")
-                 : identityStore.identity.name)
+            Text(resting)
         }
+    }
+
+    /// Under an untitled chat the title already is the coach's name; say what they are instead of repeating it.
+    private var headerRestingStatus: String {
+        isPrivateChat ? String(localized: "Private chat")
+            : headerTitle == identityStore.identity.name ? String(localized: "Your coach")
+            : identityStore.identity.name
     }
 
     private func queuedBubble(_ item: CoachQueuedItem, index: Int) -> some View {
@@ -1583,12 +1574,25 @@ struct CoachView: View {
                     Label("Waiting to be sent", systemImage: "clock")
                         .font(StrandFont.caption)
                         .foregroundStyle(StrandPalette.textTertiary)
+                    // Only an error holds the queue once the coach is free; the wearer sends it on.
+                    if index == 0, !coach.sending {
+                        Button { coach.sendQueueNow() } label: {
+                            Text("Send now")
+                                .font(StrandFont.caption.weight(.semibold))
+                                .foregroundStyle(StrandPalette.accent)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
                     Button {
                         coach.removeQueued(at: index)
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(StrandFont.caption)
                             .foregroundStyle(StrandPalette.textTertiary)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Remove waiting question")
@@ -1609,6 +1613,8 @@ struct CoachView: View {
                 Label("Try again", systemImage: "arrow.clockwise")
                     .font(StrandFont.footnote.weight(.semibold))
                     .foregroundStyle(StrandPalette.accent)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(coach.sending)
@@ -2267,22 +2273,13 @@ private struct CoachHalfSheet<Content: View>: View {
 }
 #endif
 
-/// Equatable wrapper around a settled Markdown reply so streaming deltas and composer keystrokes
-/// do not re-parse every finished reply on screen.
-private struct CoachSettledMarkdownRow: View, Equatable {
-    let message: ChatMessage
-    let shownText: String
-    let isLast: Bool
-    let sending: Bool
-    let hasDeepModel: Bool
-    let groupStart: Bool
-    let coachName: String
-    let evidenceExpanded: Bool
-    let dimmed: Bool
-    let memoryFactsCount: Int
+/// A finished reply's Markdown, compared by its text: a streamed word or a keystroke does not parse every
+/// finished reply on screen again. What else a row shows sits outside this view.
+private struct CoachSettledMarkdown: View, Equatable {
+    let text: String
 
     var body: some View {
-        Markdown(shownText)
+        Markdown(text)
             .markdownTheme(.strand)
             .textSelection(.enabled)
     }

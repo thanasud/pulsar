@@ -24046,6 +24046,9 @@
   "Send after this reply": {
    "th": "ส่งหลังคำตอบนี้"
   },
+  "Send now": {
+   "th": "ส่งเลย"
+  },
   "Send voice message": {
    "th": "ส่งข้อความเสียง"
   },

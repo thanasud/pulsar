@@ -25,29 +25,13 @@ struct CoachStreamingText: View {
     /// whole chat's motion policy.
     var animated: Bool = true
 
-    @State private var settledUTF16Length: Int = 0
-    @State private var reveal: Double = 1
-
     var body: some View {
         if #available(iOS 18.0, macOS 15.0, *), animated {
-            let total = max(1, text.utf16.count)
-            let settledShare = min(1, max(0, Double(settledUTF16Length) / Double(total)))
             Text(text)
                 .font(StrandFont.body)
                 .foregroundStyle(StrandPalette.textPrimary)
-                .textRenderer(CoachStreamRenderer(settledShare: settledShare, progress: reveal))
-                .onChange(of: text) { oldValue, newValue in
-                    if newValue.utf16.count > oldValue.utf16.count {
-                        settledUTF16Length = oldValue.utf16.count
-                        reveal = 0
-                        withAnimation(.easeOut(duration: 0.45)) {
-                            reveal = 1
-                        }
-                    } else {
-                        settledUTF16Length = newValue.utf16.count
-                        reveal = 1
-                    }
-                }
+                .textRenderer(CoachStreamRenderer(head: Double(text.count), total: Double(text.count)))
+                .animation(.easeOut(duration: 0.45), value: text.count)
         } else {
             Text(text)
                 .font(StrandFont.body)
@@ -56,41 +40,45 @@ struct CoachStreamingText: View {
     }
 }
 
-/// Draws settled runs plainly with no copy or blur filter, and fades/lifts only the newly arrived slice.
+/// Writes the reply out behind a moving head. What the head has passed is drawn plainly, with no copy and no
+/// blur; only the few glyphs in front of it fade in. The head follows the text with one continuous animation, so
+/// words that arrive every few hundredths of a second join the movement instead of restarting it.
 @available(iOS 18.0, macOS 15.0, *)
 private struct CoachStreamRenderer: TextRenderer, Animatable {
-    /// Fraction of runs (0...1) already drawn before the last update.
-    var settledShare: Double
-    /// Animation progress (0...1) for the newly arrived slice.
-    var progress: Double
+    /// How far the reply is written out, in characters. Animated towards `total`.
+    var head: Double
+    /// Characters in the text now.
+    let total: Double
+
+    /// Glyphs that are fading in at once.
+    private static let window = 12.0
 
     var animatableData: Double {
-        get { progress }
-        set { progress = newValue }
+        get { head }
+        set { head = newValue }
     }
 
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
-        let runs = Array(layout.flatMap { $0 }.flatMap { $0 })
-        guard !runs.isEmpty else { return }
-        let settledCount = Int((Double(runs.count) * settledShare).rounded(.down))
-        let newCount = max(1, runs.count - settledCount)
+        let glyphs = Array(layout.flatMap { $0 }.flatMap { $0 })
+        guard !glyphs.isEmpty else { return }
+        // Glyphs and characters are not one to one (Thai marks), so the head is a share of the text.
+        let edge = Double(glyphs.count) * min(1, head / max(1, total))
+        // The fading part shrinks to nothing at the end, so a finished text is fully drawn.
+        let window = min(Self.window, Double(glyphs.count) - edge)
 
-        for (index, run) in runs.enumerated() {
-            if index < settledCount || progress >= 1 {
-                context.draw(run)
+        for (index, glyph) in glyphs.enumerated() {
+            let ahead = Double(index) - edge
+            if ahead < 0 || window <= 0 {
+                context.draw(glyph)
                 continue
             }
-            let offsetInNew = Double(index - settledCount) / Double(newCount)
-            let localProgress = min(1, max(0, (progress - offsetInNew * 0.5) / 0.5))
-            if localProgress >= 1 {
-                context.draw(run)
-                continue
-            }
+            let progress = 1 - ahead / window
+            guard progress > 0 else { break }
             var copy = context
-            copy.opacity = localProgress
-            copy.addFilter(.blur(radius: (1 - localProgress) * 3))
-            copy.translateBy(x: 0, y: (1 - localProgress) * 4)
-            copy.draw(run)
+            copy.opacity = progress
+            copy.addFilter(.blur(radius: (1 - progress) * 3))
+            copy.translateBy(x: 0, y: (1 - progress) * 4)
+            copy.draw(glyph)
         }
     }
 }

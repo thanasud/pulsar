@@ -68,4 +68,50 @@ final class CoachTurnOwnershipTests: XCTestCase {
         XCTAssertEqual(engine.phase, .idle)
         XCTAssertEqual(engine.lastTurnOutcome, .completed)
     }
+
+    func testStopBeforeTheFirstWordMarksTheQuestion() {
+        let engine = makeEngine()
+        let question = ChatMessage(role: .user, text: "How did I sleep?")
+        engine.messages = [question, ChatMessage(role: .assistant, text: "")]
+        _ = engine.beginTurn()
+
+        engine.stop()
+
+        XCTAssertEqual(engine.stoppedAfterUserMessageID, question.id)
+        XCTAssertFalse(engine.sending)
+    }
+
+    func testStopAfterSomeWordsKeepsThemWithoutTheMark() {
+        let engine = makeEngine()
+        engine.messages = [ChatMessage(role: .user, text: "How did I sleep?"),
+                           ChatMessage(role: .assistant, text: "You slept")]
+        _ = engine.beginTurn()
+
+        engine.stop()
+
+        XCTAssertNil(engine.stoppedAfterUserMessageID)
+        XCTAssertEqual(engine.messages.last?.text, "You slept")
+    }
+
+    func testASecondTryThatFailsBringsTheEarlierAnswerBack() {
+        let engine = makeEngine()
+        engine.messages = [ChatMessage(role: .user, text: "How did I sleep?")]
+        engine.pendingVersions = ["Seven hours."]
+        let turn = engine.beginTurn()
+
+        engine.endTurn(turn, outcome: .failed)
+
+        XCTAssertEqual(engine.messages.last?.text, "Seven hours.")
+        XCTAssertTrue(engine.pendingVersions.isEmpty)
+    }
+
+    func testOnlyAChatAnswerIsReadyInTheChat() {
+        let engine = makeEngine()
+        engine.messages = [ChatMessage(role: .user, text: "Why?"), ChatMessage(role: .assistant, text: "Because.")]
+        engine.endTurn(engine.beginTurn(asked: true, inline: true), outcome: .completed)
+        XCTAssertNil(engine.readyConversationId)
+
+        engine.endTurn(engine.beginTurn(asked: true), outcome: .completed)
+        XCTAssertEqual(engine.readyConversationId, engine.activeConversationID)
+    }
 }

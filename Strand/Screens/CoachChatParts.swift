@@ -15,11 +15,11 @@ import UIKit
 /// The coach's portrait at the top of a chat: large, on a plain ground (the blurred glow behind it went in
 /// the calm-chrome round, 2026-12-14), the name and what the coach is doing. It scrolls away with the chat; the header then shows
 /// the small portrait.
-struct CoachChatHero: View {
+struct CoachChatHero<Status: View>: View {
     let name: String
-    let status: String
     let isPrivate: Bool
     var size: CGFloat = 96
+    @ViewBuilder let status: () -> Status
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -34,7 +34,7 @@ struct CoachChatHero: View {
                     if isPrivate {
                         Image(systemName: "eye.slash.fill").accessibilityHidden(true)
                     }
-                    Text(status)
+                    status()
                         .contentTransition(.opacity)
                 }
                 .font(StrandFont.footnote)
