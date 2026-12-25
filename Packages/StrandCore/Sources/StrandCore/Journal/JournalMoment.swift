@@ -473,23 +473,40 @@ public enum JournalMoment {
             }
         }
 
-        // Ordered night questions on yesterday's page (R4).
+        // Answered elsewhere (the rating on the wake day) or switched off: its row may still be open below.
+        if sleepAnswered || sleepQualitySwitchedOff { seen.insert("sleep_quality_felt") }
+
+        // Night questions on yesterday's page (R4). The one closest to a first result comes first, the list decides
+        // a tie: a fixed place for each would ask the same first two every morning and the later ones never.
         if pageYesterday.canEdit {
             for (idx, id) in morningNightOrder.enumerated() where !seen.contains(id) {
                 guard let _ = yRows[id], let entry = entries[id], isEligibleEntry(entry),
                       entry.askWhenSet != JournalAskWhen.evening.rawValue else { continue }
                 seen.insert(id)
                 candidates.append(Candidate(id: id, day: pageYesterday.day, kind: kind(for: entry),
-                                            ids: [id], sortIndex: entry.sortIndex, fixedRank: idx + 1))
+                                            ids: [id], sortIndex: idx - morningNightOrder.count, fixedRank: nil))
             }
         }
 
-        // Remaining eligible rows left open on yesterday. `morning_light` belongs to today's page (R4), and
-        // the coffee question ("today", "just now") only fits the day it is asked on.
+        // Yesterday's day check, missed last evening, is one block here too, not three single questions.
+        let openCheck = JournalBehaviourCatalog.dayCheck.compactMap { id -> JournalBook.Entry? in
+            guard yRows[id] != nil, let entry = entries[id], isEligibleEntry(entry),
+                  entry.askWhenSet != JournalAskWhen.evening.rawValue else { return nil }
+            return entry
+        }
+        if let place = openCheck.map(\.sortIndex).min() {
+            openCheck.forEach { seen.insert($0.id) }
+            candidates.append(Candidate(id: dayCheckBlockId, day: pageYesterday.day, kind: .scale,
+                                        ids: openCheck.map(\.id), sortIndex: place, fixedRank: nil))
+        }
+
+        // Remaining eligible rows left open on yesterday. `morning_light` and an own "morning" entry belong to
+        // today's page (R4), and the coffee question ("today", "just now") only fits the day it is asked on.
         if pageYesterday.canEdit {
             for (id, _) in yRows where !seen.contains(id) && id != "morning_light" && id != "caffeine" {
                 guard let entry = entries[id], isEligibleEntry(entry),
-                      entry.askWhenSet != JournalAskWhen.evening.rawValue else { continue }
+                      entry.askWhenSet != JournalAskWhen.evening.rawValue,
+                      !(entry.custom && entry.askWhenSet == JournalAskWhen.morning.rawValue) else { continue }
                 seen.insert(id)
                 candidates.append(Candidate(id: id, day: pageYesterday.day, kind: kind(for: entry),
                                             ids: [id], sortIndex: entry.sortIndex, fixedRank: nil))
