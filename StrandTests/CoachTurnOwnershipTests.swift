@@ -131,5 +131,26 @@ final class CoachTurnOwnershipTests: XCTestCase {
         let cutTurn = engine.beginTurn(asked: true)
         engine.endTurn(cutTurn, outcome: .cutOff)
         XCTAssertNil(engine.pendingCardContext)
+
+        engine.pendingCardContext = CoachCardContext(title: "Strain", summary: "12.4")
+        let unaskedFailed = engine.beginTurn(asked: false)
+        engine.endTurn(unaskedFailed, outcome: .failed)
+        XCTAssertNil(engine.pendingCardContext)
+    }
+
+    func testMarkCoachMessagesSeenKeepsDifferentReadyConversation() {
+        let engine = makeEngine()
+        engine.messages = [ChatMessage(role: .user, text: "Q1"), ChatMessage(role: .assistant, text: "A1")]
+        engine.endTurn(engine.beginTurn(asked: true), outcome: .completed)
+        let readyID = engine.readyConversationId
+        XCTAssertEqual(readyID, engine.activeConversationID)
+
+        engine.newConversation()
+        engine.markCoachMessagesSeen()
+        XCTAssertEqual(engine.readyConversationId, readyID)
+
+        if let readyID { engine.switchTo(readyID) }
+        engine.markCoachMessagesSeen()
+        XCTAssertNil(engine.readyConversationId)
     }
 }

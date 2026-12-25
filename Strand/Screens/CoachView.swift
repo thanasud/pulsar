@@ -689,7 +689,7 @@ struct CoachView: View {
                        let lastUser = coach.messages.last(where: { $0.role == .user }),
                        coach.stoppedAfterUserMessageID == lastUser.id,
                        coach.messages.last?.id == lastUser.id {
-                        stoppedOrCutRow(title: coach.lastTurnOutcome == .cutOff ? "Cut off" : "Stopped")
+                        stoppedOrCutRow(title: coach.stoppedWasCutOff ? "Cut off" : "Stopped")
                             .id("stopped")
                             .padding(.top, 8)
                             .transition(.opacity)

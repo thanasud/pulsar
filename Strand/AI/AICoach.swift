@@ -473,6 +473,7 @@ final class AICoachEngine: ObservableObject {
     #endif
     /// The last user message id when a reply was stopped before any text arrived.
     @Published var stoppedAfterUserMessageID: UUID?
+    @Published private(set) var stoppedWasCutOff = false
     /// True while a voice message is being turned into text, before it is sent.
     @Published var transcribingVoice = false
     /// The tool the coach is using right now, for the chat's status line. Nil between tools.
@@ -1420,7 +1421,7 @@ final class AICoachEngine: ObservableObject {
     /// Mark everything the coach said on its own as seen. Called when the chat is opened — the point at
     /// which the user has actually been shown it.
     func markCoachMessagesSeen() {
-        readyConversationId = nil
+        if readyConversationId == activeConversationID { readyConversationId = nil }
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastSeenCoachMessageKey)
         objectWillChange.send()   // `hasUnseenCoachMessage` is computed
     }
@@ -1536,7 +1537,7 @@ final class AICoachEngine: ObservableObject {
         activeTool = nil
         phase = .readingData
         phaseSince = Date()
-        if asked { stoppedAfterUserMessageID = nil }
+        if asked { stoppedAfterUserMessageID = nil; stoppedWasCutOff = false }
         return id
     }
 
@@ -1575,10 +1576,12 @@ final class AICoachEngine: ObservableObject {
         if CoachTurn.shouldDrain(asked: asked && !liveTurnInline, outcome: outcome) {
             if !queuedQuestions.isEmpty {
                 sendNextQueuedQuestion()
-            } else if pendingCardContext != nil {
+            } else if pendingCardContext != nil, outcome == .completed {
                 Task { @MainActor [weak self] in
                     await self?.runCardAnalysisIfNeeded()
                 }
+            } else {
+                pendingCardContext = nil
             }
         } else {
             pendingCardContext = nil
@@ -1606,6 +1609,7 @@ final class AICoachEngine: ObservableObject {
         if sending, liveTurnAsked,
            let last = messages.last(where: { $0.role == .user || !$0.text.isEmpty }), last.role == .user {
             stoppedAfterUserMessageID = last.id
+            stoppedWasCutOff = false
         }
         endTurn(current, outcome: .stopped)
         // Rotate the live id so any late cleanup from the cancelled task is a no-op.
@@ -1704,6 +1708,7 @@ final class AICoachEngine: ObservableObject {
         msgs.removeSubrange(lastUserIdx...)   // drop the user turn too; send() re-appends it
         messages = msgs
         stoppedAfterUserMessageID = nil
+        stoppedWasCutOff = false
         conversationDay = Self.localEpochDay()
         if let photoFile, acceptsChatPhotos, let data = CoachChatAttachments.data(photoFile) {
             startSendChatPhoto(data, question: question, existingFile: photoFile)
@@ -2371,6 +2376,7 @@ final class AICoachEngine: ObservableObject {
                     removeAssistantIfEmpty(replyId)
                     if !hasText, isLiveTurn(turn) {
                         stoppedAfterUserMessageID = userMessage.id
+                        stoppedWasCutOff = backgroundCutTurn == turn
                     }
                     flushPendingArtifacts(ifStillOn: requestConversationID)
                 } else {
@@ -2405,7 +2411,10 @@ final class AICoachEngine: ObservableObject {
         } catch {
             if Self.isCancellation(error) {
                 outcome = backgroundCutTurn == turn ? .cutOff : .stopped
-                if isLiveTurn(turn) { stoppedAfterUserMessageID = userMessage.id }
+                if isLiveTurn(turn) {
+                    stoppedAfterUserMessageID = userMessage.id
+                    stoppedWasCutOff = backgroundCutTurn == turn
+                }
             } else {
                 outcome = .failed
             }
