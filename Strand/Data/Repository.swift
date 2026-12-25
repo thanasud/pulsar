@@ -4322,12 +4322,8 @@ final class Repository: ObservableObject {
                     recordings.append(recording)
                 }
             }
-            // The links go first, with the merged row where that is all there is to write: the merged row can stand on
-            // the first part's key, and deleting any part that is still linked deletes the whole group with it.
-            try await store.replaceWorkoutParts(
-                upserts: recordings.isEmpty
-                    ? [WorkoutPartWrite(deviceId: deviceId, row: merged, clearHeartRateFill: true)] : [],
-                groupId: links.values.first ?? "", groupKeys: [], removeLinkKeys: rowKeys.flatMap { $0 }, deleteWorkouts: [])
+            // Write the recording before unlinking when there is one so a failed recording write leaves the old
+            // links intact. Then unlink the old parts and clear any stale heart-rate fill on the merged key.
             if !recordings.isEmpty {
                 let payload = String(decoding: try JSONEncoder().encode(recordings), as: UTF8.self)
                 try await store.saveWorkoutRecording(merged, deviceId: deviceId, payloadJSON: payload, computedEnergy: false)
@@ -4335,6 +4331,9 @@ final class Repository: ObservableObject {
                     try await store.upsertWorkoutElevations([elevation])
                 }
             }
+            try await store.replaceWorkoutParts(
+                upserts: [WorkoutPartWrite(deviceId: deviceId, row: merged, clearHeartRateFill: true)],
+                groupId: links.values.first ?? "", groupKeys: [], removeLinkKeys: rowKeys.flatMap { $0 }, deleteWorkouts: [])
             await moveRating(of: rows, keys: rowKeys, links: links, toSessionId: nil, toStartTs: merged.startTs, store: store)
         }
         catch { return }

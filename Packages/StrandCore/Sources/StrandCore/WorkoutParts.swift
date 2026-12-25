@@ -234,12 +234,20 @@ public enum WorkoutParts {
             newEnd = max(min(ts, upperBound), minEnd)
         }
         if newStart == current.startTs && newEnd == current.endTs { return result }
+        let oldSpan = current.endTs - current.startTs
+        let newSpan = newEnd - newStart
+        let nextDuration: Double
+        if let oldDuration = current.durationS, abs(oldDuration - Double(oldSpan)) >= 1 {
+            nextDuration = min(Double(newSpan), max(Double(minPartSeconds), oldDuration + Double(newSpan - oldSpan)))
+        } else {
+            nextDuration = Double(newSpan)
+        }
         result[index] = WorkoutRow(
             startTs: newStart,
             endTs: newEnd,
             sport: current.sport,
             source: current.source,
-            durationS: Double(newEnd - newStart),
+            durationS: nextDuration,
             energyKcal: current.energyKcal,
             avgHr: current.avgHr,
             maxHr: current.maxHr,
@@ -283,7 +291,7 @@ public enum WorkoutParts {
             startTs: secondStart,
             endTs: target.endTs,
             sport: target.sport,
-            source: "manual",
+            source: target.source,
             durationS: Double(target.endTs - secondStart),
             energyKcal: nil,
             avgHr: nil,
@@ -347,9 +355,21 @@ public enum WorkoutParts {
             let end = part.endTs + (startShift == endShift || i == last ? endShift : 0)
             guard end - start >= minPartSeconds else { return nil }
             let isMoved = start != part.startTs || end != part.endTs
+            let oldSpan = part.endTs - part.startTs
+            let newSpan = end - start
+            let nextDuration: Double?
+            if isMoved {
+                if let oldDuration = part.durationS, abs(oldDuration - Double(oldSpan)) >= 1 {
+                    nextDuration = min(Double(newSpan), max(Double(minPartSeconds), oldDuration + Double(newSpan - oldSpan)))
+                } else {
+                    nextDuration = Double(newSpan)
+                }
+            } else {
+                nextDuration = part.durationS
+            }
             sorted[i] = WorkoutRow(
                 startTs: start, endTs: end, sport: edited.sport, source: part.source,
-                durationS: isMoved ? Double(end - start) : part.durationS,
+                durationS: nextDuration,
                 energyKcal: edited.energyKcal == nil && old.energyKcal != nil ? nil : part.energyKcal,
                 avgHr: part.avgHr, maxHr: part.maxHr, strain: part.strain, distanceM: part.distanceM,
                 zonesJSON: part.zonesJSON, notes: i == 0 && edited.notes != old.notes ? edited.notes : part.notes,

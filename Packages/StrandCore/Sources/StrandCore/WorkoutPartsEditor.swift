@@ -210,7 +210,7 @@ public struct WorkoutPartsEditor: Equatable, Sendable {
         default:
             guess = nil
         }
-        if from.isGuess, let guess, guess.end - guess.start >= WorkoutParts.minPartSeconds, guess.end <= nowTs {
+        if from.isGuess, from.parts.count == 1, let guess, guess.end - guess.start >= WorkoutParts.minPartSeconds, guess.end <= nowTs {
             var next = from
             next.setTimes(of: i, start: guess.start, end: guess.end)
             apply(next)
@@ -311,6 +311,7 @@ public struct WorkoutPartsEditor: Equatable, Sendable {
 
     private mutating func insert(_ row: WorkoutRow, origin: WorkoutRow?, opens: Bool) {
         var next = state
+        next.isGuess = false
         let part = Part(id: nextID, row: row, origin: origin)
         nextID += 1
         next.parts.insert(part, at: next.parts.firstIndex { $0.row.startTs > row.startTs } ?? next.parts.count)
@@ -362,9 +363,17 @@ private extension WorkoutPartsEditor.State {
 
 private extension WorkoutRow {
     func with(start: Int, end: Int) -> WorkoutRow {
-        WorkoutRow(startTs: start, endTs: end, sport: sport, source: source, durationS: Double(end - start),
-                   energyKcal: energyKcal, avgHr: avgHr, maxHr: maxHr, strain: strain, distanceM: distanceM,
-                   zonesJSON: zonesJSON, notes: notes, steps: steps)
+        let oldSpan = endTs - startTs
+        let newSpan = end - start
+        let nextDuration: Double
+        if let durationS, abs(durationS - Double(oldSpan)) >= 1 {
+            nextDuration = min(Double(newSpan), max(Double(WorkoutParts.minPartSeconds), durationS + Double(newSpan - oldSpan)))
+        } else {
+            nextDuration = Double(newSpan)
+        }
+        return WorkoutRow(startTs: start, endTs: end, sport: sport, source: source, durationS: nextDuration,
+                          energyKcal: energyKcal, avgHr: avgHr, maxHr: maxHr, strain: strain, distanceM: distanceM,
+                          zonesJSON: zonesJSON, notes: notes, steps: steps)
     }
 
     func with(distanceM: Double?, energyKcal: Double?) -> WorkoutRow {

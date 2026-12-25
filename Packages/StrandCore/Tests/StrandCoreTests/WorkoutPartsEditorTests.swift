@@ -77,7 +77,7 @@ final class WorkoutPartsEditorTests: XCTestCase {
                                notes: nil, steps: nil)
         var e = WorkoutPartsEditor(parts: paused, isStored: true)
         e.nudge(.end, of: 1, by: 1, nowTs: now)
-        XCTAssertEqual(e.rows[1].durationS, 23 * 60)
+        XCTAssertEqual(e.rows[1].durationS, 21 * 60)
         e.nudge(.end, of: 1, by: -1, nowTs: now)
         XCTAssertEqual(e.rows, paused)
         XCTAssertFalse(e.canUndo)
@@ -195,6 +195,26 @@ final class WorkoutPartsEditorTests: XCTestCase {
         e.undo()
         XCTAssertTrue(e.isGuess)
         XCTAssertEqual(e.startTs, at(20, 45))
+    }
+
+    func testAddingAPartClearsGuessSoFoundStretchDoesNotReplaceExistingParts() {
+        var e = WorkoutPartsEditor.new(nowTs: at(19, 0))
+        e.addPart(nowTs: now)
+        XCTAssertFalse(e.isGuess)
+        XCTAssertEqual(e.rows.count, 2)
+        let added = row(at(16, 2), at(16, 21))
+        e.add(added)
+        XCTAssertEqual(e.rows.count, 3)
+        XCTAssertTrue(e.rows.contains { $0.startTs == added.startTs && $0.endTs == added.endTs })
+    }
+
+    func testMovingEdgeOfPausedWorkoutPreservesPauseGap() {
+        let paused = WorkoutRow(startTs: at(19, 0), endTs: at(20, 0), sport: "soccer", source: "manual",
+                                durationS: 45 * 60, energyKcal: 400, avgHr: 150, maxHr: 175, strain: 30,
+                                distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        var e = WorkoutPartsEditor(parts: [paused], isStored: true)
+        e.move(.end, of: e.parts[0].id, to: at(20, 5), nowTs: now)
+        XCTAssertEqual(e.rows[0].durationS, 50 * 60, "adds only the 5 min edge delta, not the 15 min pause")
     }
 
     func testAMorningRunIsTwoTimesOnTheWheel() {

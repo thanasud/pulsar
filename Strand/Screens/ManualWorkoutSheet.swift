@@ -115,7 +115,7 @@ struct ManualWorkoutSheet: View {
             editor = .new(nowTs: Int(Date().timeIntervalSince1970))
         }
         _editor = State(initialValue: editor)
-        _isLoaded = State(initialValue: editing == nil || isCopy || hrSource == nil)
+        _isLoaded = State(initialValue: editing == nil || hrSource == nil)
         // The LOCALE-STABLE editable form, not the localized display: it is persisted verbatim on save, and a
         // translated word would split cross-source dedup per language.
         let opened = (editing ?? prefill.first).map { WorkoutSource.editableSport($0.sport) } ?? ""
@@ -922,7 +922,8 @@ struct ManualWorkoutSheet: View {
         let parts = editor.rowsToSave(
             sport: sport, distanceM: typedDistance.map { Self.trimmed($0).flatMap(meters) },
             avgHr: typedAvgHr.map { Self.trimmed($0).flatMap { Int($0) } },
-            clearsKcal: kcal == .some(nil), notes: typedNotes.map(Self.trimmed))
+            clearsKcal: kcal == .some(nil) || (isCopy && !kcalIsTyped && kcal == nil),
+            notes: typedNotes.map(Self.trimmed))
         isSaving = true
         saveFailed = false
         Task {
@@ -951,12 +952,27 @@ struct ManualWorkoutSheet: View {
     /// written back as one long workout.
     private func loadParts() async {
         guard !isLoaded, let editing, let hrSource else { return }
-        let parts = await hrSource.workoutParts(of: editing)
-        let whole = parts.count == 1 ? await hrSource.hasWorkoutEvidence(editing) : false
-        let typed = await hrSource.hasTypedEnergy(parts)
+        var foundParts = await hrSource.workoutParts(of: editing)
+        var parts = foundParts
+        if isCopy {
+            if foundParts.count <= 1 {
+                let unshifted = WorkoutRow(startTs: editing.startTs - WorkoutsView.copyOffsetS,
+                                           endTs: editing.endTs - WorkoutsView.copyOffsetS,
+                                           sport: editing.sport, source: editing.source,
+                                           durationS: editing.durationS, energyKcal: editing.energyKcal,
+                                           avgHr: editing.avgHr, maxHr: editing.maxHr, strain: editing.strain,
+                                           distanceM: editing.distanceM, zonesJSON: editing.zonesJSON,
+                                           notes: editing.notes, steps: editing.steps)
+                let probe = await hrSource.workoutParts(of: unshifted)
+                if probe.count > 1 { foundParts = probe }
+            }
+            parts = foundParts.count > 1 ? foundParts.map { WorkoutsView.manualCopy(of: $0) } : [editing]
+        }
+        let whole = !isCopy && parts.count == 1 ? await hrSource.hasWorkoutEvidence(editing) : false
+        let typed = await hrSource.hasTypedEnergy(foundParts)
         guard !Task.isCancelled else { return }
-        replacing = parts
-        editor = WorkoutPartsEditor(parts: parts, isStored: true)
+        replacing = isCopy ? [] : parts
+        editor = WorkoutPartsEditor(parts: parts, isStored: !isCopy)
         staysWhole = whole
         kcalIsTyped = typed
         #if DEBUG
