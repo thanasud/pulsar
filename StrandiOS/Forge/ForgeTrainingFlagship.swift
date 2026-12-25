@@ -23,6 +23,7 @@ struct ForgeTrainingFlagship: View {
     var onAsk: ((String) -> Void)? = nil
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var profileStore: ProfileStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var walk: TrainingLadderState?
     @State private var run: TrainingLadderState?
     @State private var setup: LadderPlan.Kind?
@@ -65,6 +66,12 @@ struct ForgeTrainingFlagship: View {
         return nil
     }
 
+    /// The plans on the page, so one that is read later slides in instead of pushing the page at once.
+    private var plansShown: [String] {
+        [studio.active?.id, walk.map { _ in "walk" }, run.map { _ in "run" }, hasStrength ? "strength" : nil].compactMap { $0 }
+            + studio.drafts.map(\.id)
+    }
+
     /// Whether any plan still has a session open today.
     private var anythingToday: Bool {
         let today = Repository.localDayKey(Date())
@@ -92,6 +99,7 @@ struct ForgeTrainingFlagship: View {
                 StudioActiveCard(studio: studio, plan: plan, limits: limits, todayRoutines: todayRoutines,
                                  onStartRoutine: onStartRoutine, onStartRoutineFromSheet: onStartRoutineFromSheet,
                                  advice: guidance?.advice)
+                    .softCardTransition()
             }
             ForEach(studio.drafts) { draft in
                 NavigationLink {
@@ -112,7 +120,7 @@ struct ForgeTrainingFlagship: View {
                     .padding(.horizontal, 16).frame(minHeight: 56)
                     .background(ForgeCardSurface(radius: ForgeRadius.card))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LiquidPressStyle())
             }
             if hasStrength {
                 ForgeStrengthPlanCard(program: strengthProgram, todayRoutines: todayRoutines, next: nextStrength,
@@ -125,9 +133,14 @@ struct ForgeTrainingFlagship: View {
                                       }) {
                     if let id = strengthProgram?.id { openProgram = OpenedProgram(id: id) }
                 }
+                .softCardTransition()
             }
-            if let walk { ForgePlanTodayCard(state: walk, onSettings: { editingLadder = .walk }) { reload() } }
-            if let run { ForgePlanTodayCard(state: run, onSettings: { editingLadder = .run }) { reload() } }
+            if let walk {
+                ForgePlanTodayCard(state: walk, onSettings: { editingLadder = .walk }) { reload() }.softCardTransition()
+            }
+            if let run {
+                ForgePlanTodayCard(state: run, onSettings: { editingLadder = .run }) { reload() }.softCardTransition()
+            }
             newPlanButton
             // Asking the coach for today belongs to every kind of training, so it sits under the plans, and only
             // while no plan has a session left today (design check 2026-12-02: it sat inside the strength card).
@@ -138,6 +151,7 @@ struct ForgeTrainingFlagship: View {
             }
             if guidance?.offerDetailedMode == true { ForgeModeOfferLine() }
         }
+        .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: plansShown)
         .task(id: "\(repo.refreshSeq)|\(guidance?.today ?? "")|\(guidance?.safety.noProgression ?? false)") { await load() }
         .sheet(item: $setup) { kind in
             // A new walking or running plan takes over from a followed Studio plan, which rests (its done days stay).
@@ -233,7 +247,7 @@ struct ForgeTrainingFlagship: View {
             .background(ForgeCardSurface(radius: ForgeRadius.card))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LiquidPressStyle())
     }
 
     private func reload() { Task { await load() } }
@@ -437,24 +451,26 @@ struct ForgeLadderPlanPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if let state {
-                    header(state)
-                    days(state)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(TrainingFlagshipText.howItGrowsTitle).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
-                        Text(state.plan.tier == .ambitious ? TrainingFlagshipText.howItGrowsRace
-                                                           : TrainingFlagshipText.howItGrows).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+            LoadingFade(loaded: state != nil) {
+                PageLoading(what: "Loading your sessions…", title: "Reading your sessions", symbol: "figure.run")
+            } content: {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let state {
+                        header(state)
+                        days(state)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(TrainingFlagshipText.howItGrowsTitle).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
+                            Text(state.plan.tier == .ambitious ? TrainingFlagshipText.howItGrowsRace
+                                                               : TrainingFlagshipText.howItGrows).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .forgeCard(radius: ForgeRadius.card, padding: 16)
+                        Button(TrainingFlagshipText.endPlan, role: .destructive) { confirmEnd = true }
+                            .font(.system(.body, weight: .semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .padding(.top, 8)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .forgeCard(radius: ForgeRadius.card, padding: 16)
-                    Button(TrainingFlagshipText.endPlan, role: .destructive) { confirmEnd = true }
-                        .font(.system(.body, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .padding(.top, 8)
-                } else {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 200)
                 }
             }
             .padding(16)
@@ -913,6 +929,7 @@ struct ForgeWhatWorksCard: View {
     @EnvironmentObject private var repo: Repository
     @State private var findings: [WhatWorks.Finding] = []
     @State private var expanded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -920,6 +937,7 @@ struct ForgeWhatWorksCard: View {
                 Text(WhatWorksText.title).font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
                     .accessibilityAddTraits(.isHeader)
                 .padding(.leading, 4).padding(.top, 4)
+                .softCardTransition()
                 VStack(alignment: .leading, spacing: 0) {
                     // Compact until opened (critique 2026-12-01): the first ones, which `displayOrder` puts as the
                     // comparisons with an answer, then the rest on request.
@@ -944,6 +962,7 @@ struct ForgeWhatWorksCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .forgeCard(radius: ForgeRadius.card, padding: 16)
+                .softCardTransition()
             }
         }
         .task(id: "\(repo.refreshSeq)|\(history.workouts.count)") { await load() }
@@ -1054,19 +1073,26 @@ struct ForgeWhatWorksCard: View {
         let days = repo.days.map { WhatWorksFeed.Day(day: $0.day, recovery: $0.recovery, sleepMinutes: $0.totalSleepMin) }
         let journal = await repo.journalEntries(days: 365).filter(\.answeredYes)
             .map { (day: $0.day, question: $0.question, notes: $0.notes) }
-        let ids = Set(history.workouts.flatMap { $0.exercises.compactMap(\.templateId) })
         let offset = TimeZone.current.secondsFromGMT()
-        let lifts = ids.map { StrengthSession.exerciseHistory(templateId: $0, workouts: history.workouts,
-                                                              templates: history.templates, tzOffsetSeconds: offset) }
-        let cardio = CardioSession.sessions(await repo.workoutRows(days: 365), tzOffsetSeconds: offset)
-        var carbs: [WhatWorksFeed.CarbIntake] = []
+        let workouts = await repo.workoutRows(days: 365)
+        var entries: [FoodLogEntry] = []
         if let store = await repo.storeHandle() {
             let from = WeeklyDigestEngine.addDays(today, -365)
-            carbs = FoodCarbIntake.intakes((try? await store.foodLogEntries(from: from, to: today)) ?? [])
+            entries = (try? await store.foodLogEntries(from: from, to: today)) ?? []
         }
-        findings = WhatWorksFeed.displayOrder(WhatWorksFeed.findings(days: days, journal: journal, lifts: lifts,
-                                                                      cardio: cardio, carbs: carbs,
-                                                                      tzOffsetSeconds: offset, today: today))
+        // Everything above is a read. The work grows with exercises times sessions, so it runs off the main actor.
+        let history = history, food = entries
+        let found = await Task.detached(priority: .userInitiated) {
+            let ids = Set(history.workouts.flatMap { $0.exercises.compactMap(\.templateId) })
+            let lifts = ids.map { StrengthSession.exerciseHistory(templateId: $0, workouts: history.workouts,
+                                                                  templates: history.templates, tzOffsetSeconds: offset) }
+            return WhatWorksFeed.displayOrder(WhatWorksFeed.findings(
+                days: days, journal: journal, lifts: lifts,
+                cardio: CardioSession.sessions(workouts, tzOffsetSeconds: offset),
+                carbs: FoodCarbIntake.intakes(food), tzOffsetSeconds: offset, today: today))
+        }.value
+        guard !Task.isCancelled, found != findings else { return }
+        withAnimation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion)) { findings = found }
     }
 }
 

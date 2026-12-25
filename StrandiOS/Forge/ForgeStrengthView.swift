@@ -23,10 +23,16 @@ struct ForgeStrengthView: View {
             VStack(alignment: .leading, spacing: 16) {
                 ForgeDetailHeader(overline: nil, title: String(localized: "Strength"),
                                   scrolledPast: $scrolledPast, picture: PagePicture(symbol: "dumbbell.fill", accent: "flame.fill", tint: ForgeColor.trainingData))
-                nextUp
-                volume
-                recent
-                library
+                LoadingFade(loaded: hub.loaded && model.loaded) {
+                    PageLoading(what: "Loading your sessions…", title: "Reading your sessions", symbol: "dumbbell.fill")
+                } content: {
+                    VStack(alignment: .leading, spacing: 16) {
+                        nextUp
+                        volume
+                        recent
+                        library
+                    }
+                }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 32)
@@ -34,8 +40,9 @@ struct ForgeStrengthView: View {
         .background(ForgeBackground(tab: .training))
         .forgeDetailBar(title: String(localized: "Strength"), showsTitle: scrolledPast)
         .task(id: repo.refreshSeq) {
-            await hub.load(repo: repo, session: session, weekStartsOn: weekStart)
-            await model.load(repo: repo)
+            async let planner: Void = hub.load(repo: repo, session: session, weekStartsOn: weekStart)
+            async let sessions: Void = model.load(repo: repo)
+            _ = await (planner, sessions)
         }
     }
 
@@ -82,7 +89,7 @@ struct ForgeStrengthView: View {
                          subtitle: String(localized: "Pick routines for the days you train"))
                     .forgeCard(radius: ForgeRadius.card, padding: 0)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LiquidPressStyle())
         }
     }
 

@@ -26,7 +26,7 @@ public struct LoadingFade<Placeholder: View, Content: View>: View {
         ZStack(alignment: .top) {
             if loaded {
                 content()
-                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
+                    .transition(.fadeIn)
             } else {
                 // Without a transition of its own it would get the default fade in both directions.
                 placeholder()
@@ -35,4 +35,10 @@ public struct LoadingFade<Placeholder: View, Content: View>: View {
         }
         .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: loaded)
     }
+}
+
+public extension AnyTransition {
+    /// What replaces something fades in over its place, and what it replaces is gone at once. For states that
+    /// take turns in one `ZStack(alignment: .top)`, such as the pages of a segmented switch.
+    static var fadeIn: AnyTransition { .asymmetric(insertion: .opacity, removal: .identity) }
 }

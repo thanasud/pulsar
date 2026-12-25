@@ -2,7 +2,7 @@ import XCTest
 @testable import Strand
 
 /// Pins the Devices card's state-pill priority (#221): "Connected · not paired" must beat "Active · Live"
-/// but yield to a reboot's "Reconnecting…". Mirrors the Kotlin `DevicePillStateTest` exactly — a silent
+/// but yield to a reboot's "Reconnecting…". Mirrors the order of the Kotlin `DevicePillStateTest` — a silent
 /// reorder on either platform would otherwise only be caught by eyeballing a screenshot.
 final class DevicePillStateTests: XCTestCase {
 
@@ -24,8 +24,16 @@ final class DevicePillStateTests: XCTestCase {
             "Active · Live")
         XCTAssertEqual(
             DevicePillState.resolve(isArchived: false, isActive: true, isReconnecting: false,
-                                     bondRefused: false, isLiveConnected: false).label,
-            "In use")
+                                     bondRefused: false, isLiveConnected: false),
+            DevicePillState(label: "Not connected", tone: .neutral))
+    }
+
+    /// An Apple Watch is read through Apple Health and never has a link of its own to miss.
+    func testDeviceWithoutALink_staysInUse() {
+        XCTAssertEqual(
+            DevicePillState.resolve(isArchived: false, isActive: true, isReconnecting: false,
+                                     bondRefused: false, isLiveConnected: false, hasLink: false),
+            DevicePillState(label: "In use", tone: .positive))
     }
 
     func testNonActiveAndArchived() {

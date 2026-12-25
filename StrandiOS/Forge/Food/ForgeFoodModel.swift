@@ -327,6 +327,11 @@ final class ForgeFoodModel {
         if !catalogReady {
             do { try await FoodCatalog.shared.prepareBundled(); catalogReady = true } catch { catalogFailed = true }
         }
+        // What stands beside the day's meals, before the plan's long reads. Not the whole `reload`: without a goal it
+        // would hand the widget and the morning advice an empty one.
+        dayComplete = ((try? await store.foodCompleteDays(from: day, to: day)) ?? []).contains(day)
+        await findHabit(store: store)
+        await loadFavourites(store: store)
         await energy.load(repo: repo, profile: profile)
         let planned = FoodTargets.calories(measuredMeanKcal: energy.burn.measuredMeanKcal,
                                            allDaysMeanKcal: energy.burn.allDaysMeanKcal,

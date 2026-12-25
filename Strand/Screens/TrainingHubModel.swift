@@ -55,24 +55,35 @@ final class TrainingHubModel: ObservableObject {
               weekStartsOn: TrainingWeekStart = .monday, force: Bool = false) async {
         if !force, loaded, session?.hasLiveSession == true { return }
         await repo.prepareNativeTraining()
-        async let exercises = repo.nativeTrainingExercises()
-        async let plan = repo.nativeTrainingPlan(weekStartsOn: weekStartsOn)
-        async let programs = repo.nativeTrainingPrograms()
-        async let workouts = repo.nativeWorkouts()
-        async let trackers = repo.nativeTrainingTrackers()
-        async let resolved = repo.resolvedStrengthHistory(days: ResolvedStrengthHistory.allHistoryDays)
-        self.exercises = await exercises
-        self.plan = await plan
-        self.programs = await programs
-        self.workouts = await workouts
-        self.trackers = await trackers
-        self.resolvedHistory = await resolved
-        refreshPerformanceHistory()
+        async let exerciseRead = repo.nativeTrainingExercises()
+        async let planRead = repo.nativeTrainingPlan(weekStartsOn: weekStartsOn)
+        async let programRead = repo.nativeTrainingPrograms()
+        async let workoutRead = repo.nativeWorkouts()
+        async let trackerRead = repo.nativeTrainingTrackers()
+        async let resolvedRead = repo.resolvedStrengthHistory(days: ResolvedStrengthHistory.allHistoryDays)
+        let exercises = await exerciseRead, plan = await planRead, programs = await programRead
+        let workouts = await workoutRead, trackers = await trackerRead, resolved = await resolvedRead
+        var skipped = skippedToday
         if let store = await repo.storeHandle() {
-            skippedToday = await PlanSkipping.skipped(store: store, day: Repository.localDayKey(Date()))
+            skipped = await PlanSkipping.skipped(store: store, day: Repository.localDayKey(Date()))
         }
-        activityDays = TrainingActivityDay.pastYear(sessions: resolvedHistory.sessions,
-                                                    weekStart: weekStartsOn)
+        // Both walk the whole history, so they are worked out off the main actor.
+        let (performance, days) = await Task.detached(priority: .userInitiated) {
+            (TrainingPerformanceHistory(native: workouts, resolved: resolved, exercises: exercises),
+             TrainingActivityDay.pastYear(sessions: resolved.sessions, weekStart: weekStartsOn))
+        }.value
+        // A cancelled load has read nothing; the page's next one publishes instead.
+        guard !Task.isCancelled else { return }
+        // Published together, so a page never shows half of it.
+        self.exercises = exercises
+        self.plan = plan
+        self.programs = programs
+        self.workouts = workouts
+        self.trackers = trackers
+        resolvedHistory = resolved
+        performanceHistory = performance
+        skippedToday = skipped
+        activityDays = days
         loaded = true
         session?.update(context: startContext)
     }

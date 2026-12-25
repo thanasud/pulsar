@@ -312,6 +312,8 @@ final class AppModel: ObservableObject {
 
     /// Import source currently writing to the local store, if any.
     @Published private var activeImportSource: DataSourceImportKind?
+    /// When it started, for the elapsed time on its card: kept here, as the page may be left meanwhile.
+    private(set) var importStarted = Date()
     /// Last WHOOP export import result surfaced in the WHOOP card.
     @Published var whoopImportSummary: String?
     /// Last Apple Health import result surfaced in the Apple Health card.
@@ -3303,15 +3305,14 @@ final class AppModel: ObservableObject {
         TrainingGuidancePrefs.illnessRaised = result.level == .raised
         // The amber banner payload reflects the raised / already-unwell levels only (the calmer levels
         // surface in the Health hub's Heads-Up card, never as a scary banner).
-        switch result.level {
-        case .raised:
-            healthAlert = HealthAlert(message: result.message ?? .raised,
-                                      firedSignals: result.firedSignals)
-        case .alreadyUnwell:
-            healthAlert = HealthAlert(message: result.message ?? .alreadyUnwell,
-                                      firedSignals: result.firedSignals)
-        case .quiet, .mild, .suppressed:
-            healthAlert = nil
+        let alert: HealthAlert? = switch result.level {
+        case .raised: HealthAlert(message: result.message ?? .raised, firedSignals: result.firedSignals)
+        case .alreadyUnwell: HealthAlert(message: result.message ?? .alreadyUnwell, firedSignals: result.firedSignals)
+        case .quiet, .mild, .suppressed: nil
+        }
+        // The banner stands over the page's content, so what is under it moves aside instead of jumping.
+        if alert != healthAlert {
+            withAnimation(NoopMotion.gated(NoopMotion.card, reduced: LiquidMotion.quietNow)) { healthAlert = alert }
         }
         // Every evaluation is reported, raised or clear: the notifier keeps the clear-to-raised edge in
         // persisted state, so a cold start (healthAlert starts nil) can no longer fake a transition.
@@ -3747,7 +3748,7 @@ final class AppModel: ObservableObject {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 guard let store = await repo.storeHandle() else {
-                    finishImport(.whoop, summary: "Couldn't open the local store.", failed: true)
+                    finishImport(.whoop, summary: String(localized: "Couldn't open the local store."), failed: true)
                     return
                 }
                 let local = try await Self.materializeForImport(url)
@@ -3757,14 +3758,10 @@ final class AppModel: ObservableObject {
                                                                    deviceId: deviceId, trace: importTraceSink())
                 try? await store.checkpointWAL()   // reclaim the WAL a bulk import grew (#590)
                 await repo.refresh()
-                let span: String
-                if let a = summary.earliest, let b = summary.latest {
-                    let f = DateFormatter(); f.dateFormat = "MMM yyyy"
-                    span = " · \(f.string(from: a))-\(f.string(from: b))"
-                } else { span = "" }
-                finishImport(.whoop, summary: "Imported \(summary.recordCount) records\(span)")
+                let span = Self.importSpan(from: summary.earliest, to: summary.latest)
+                finishImport(.whoop, summary: String(localized: "Imported \(summary.recordCount) records") + span)
             } catch {
-                finishImport(.whoop, summary: "Import failed: \(error)", failed: true)
+                finishImport(.whoop, summary: importFailure(error, of: .whoop), failed: true)
             }
         }
     }
@@ -3778,7 +3775,7 @@ final class AppModel: ObservableObject {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 guard let store = await repo.storeHandle() else {
-                    finishImport(.xiaomi, summary: "Couldn't open the local store.", failed: true)
+                    finishImport(.xiaomi, summary: String(localized: "Couldn't open the local store."), failed: true)
                     return
                 }
                 let local = try await Self.materializeForImport(url)
@@ -3788,16 +3785,12 @@ final class AppModel: ObservableObject {
                                                                     trace: importTraceSink())
                 try? await store.checkpointWAL()   // reclaim the WAL a bulk import grew (#590)
                 await repo.refresh()
-                let span: String
-                if let a = summary.earliest, let b = summary.latest {
-                    let f = DateFormatter(); f.dateFormat = "MMM yyyy"
-                    span = " · \(f.string(from: a))-\(f.string(from: b))"
-                } else { span = "" }
+                let span = Self.importSpan(from: summary.earliest, to: summary.latest)
                 let days = summary.countsByCategory["days"] ?? 0
                 let sleeps = summary.countsByCategory["sleepSessions"] ?? 0
-                finishImport(.xiaomi, summary: "Imported \(days) days · \(sleeps) sleeps\(span)")
+                finishImport(.xiaomi, summary: String(localized: "Imported \(days) days · \(sleeps) sleeps") + span)
             } catch {
-                finishImport(.xiaomi, summary: "Import failed: \(error)", failed: true)
+                finishImport(.xiaomi, summary: importFailure(error, of: .xiaomi), failed: true)
             }
         }
     }
@@ -3812,7 +3805,7 @@ final class AppModel: ObservableObject {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 guard let store = await repo.storeHandle() else {
-                    finishImport(.appleHealth, summary: "Couldn't open the local store.", failed: true)
+                    finishImport(.appleHealth, summary: String(localized: "Couldn't open the local store."), failed: true)
                     return
                 }
                 let local = try await Self.materializeForImport(url)
@@ -3829,9 +3822,9 @@ final class AppModel: ObservableObject {
                 // the next visit re-reads the freshly imported data. (refresh() alone is insufficient here.)
                 repo.appleHealthCache = nil
                 repo.appleHealthLoadedSeq = -1
-                finishImport(.appleHealth, summary: "Imported \(summary.recordCount) records")
+                finishImport(.appleHealth, summary: String(localized: "Imported \(summary.recordCount) records"))
             } catch {
-                finishImport(.appleHealth, summary: "Import failed: \(error)", failed: true)
+                finishImport(.appleHealth, summary: importFailure(error, of: .appleHealth), failed: true)
             }
         }
     }
@@ -3934,7 +3927,7 @@ final class AppModel: ObservableObject {
         beginImport(.appleHealth)
         Task {
             guard let store = await repo.storeHandle() else {
-                finishImport(.appleHealth, summary: "Couldn't open the local store.", failed: true)
+                finishImport(.appleHealth, summary: String(localized: "Couldn't open the local store."), failed: true)
                 return
             }
             let outcome = await ShortcutHealthImport.ingest(prepared: pending, into: store)
@@ -3952,10 +3945,10 @@ final class AppModel: ObservableObject {
             // next visit re-reads. (Same reasoning as the file-import path above.)
             repo.appleHealthCache = nil
             repo.appleHealthLoadedSeq = -1
-            let w = workouts > 0 ? " · \(workouts) workouts" : ""
-            finishImport(.appleHealth, summary: "Imported \(days) days\(w)")
+            let w = workouts > 0 ? " · " + String(localized: "\(workouts) workouts") : ""
+            finishImport(.appleHealth, summary: String(localized: "Imported \(days) days") + w)
         case .nothingToImport:
-            finishImport(.appleHealth, summary: "Nothing new to import.")
+            finishImport(.appleHealth, summary: String(localized: "Nothing new to import."))
         case .rejected(let reason):
             finishImport(.appleHealth, summary: reason, failed: true)
         }
@@ -3963,6 +3956,7 @@ final class AppModel: ObservableObject {
 
     /// Marks a source as importing and clears only that source's old status text + failure flag.
     private func beginImport(_ source: DataSourceImportKind) {
+        importStarted = Date()
         activeImportSource = source
         switch source {
         case .whoop:
@@ -3975,6 +3969,24 @@ final class AppModel: ObservableObject {
             xiaomiImportSummary = nil
             xiaomiImportFailed = false
         }
+    }
+
+    /// " · Jan 2024-Dec 2026" in the app's language, or nothing without dates.
+    private static func importSpan(from: Date?, to: Date?) -> String {
+        guard let from, let to else { return "" }
+        let f = DateFormatter()
+        f.locale = AppClock.formattingLocale
+        f.setLocalizedDateFormatFromTemplate("MMMyyyy")
+        return " · \(f.string(from: from))-\(f.string(from: to))"
+    }
+
+    /// One plain sentence with the next step for the card; the kind of error goes to the log, without a file name.
+    private func importFailure(_ error: Error, of source: DataSourceImportKind) -> String {
+        let raw = error as NSError
+        live.append(log: "Import failed (\(source)): \(raw.domain) \(raw.code)", domain: .dataImport)
+        return error is ImportError
+            ? String(localized: "This file is not an export Pulsar can read. Choose the export again.")
+            : String(localized: "The file could not be imported. Try again.")
     }
 
     /// Stores the completed import summary (and typed failure flag) on the matching source card.

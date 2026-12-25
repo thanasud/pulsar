@@ -270,21 +270,23 @@ struct ForgeWorkoutDetailHost: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Group {
+        LoadingFade(loaded: looked) {
+            PageLoading(what: "Reading the session…", title: "Reading your sessions", symbol: "figure.run")
+                .padding(16)
+        } content: {
             if let lift {
                 // A logged strength session opens its own analysis: exercises, sets and volume, with the
                 // strap's heart rate when it covered the window.
                 StrengthSessionDetailView(breakdown: lift.breakdown, matchedRow: row, source: lift.source, embedded: true)
             } else if let row {
                 WorkoutDetailView(row: row, showsDone: false)
-            } else if looked {
+            } else {
                 Text("This workout is no longer stored.")
                     .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(ForgeBackground(tab: .training))
         .toolbar {
             if let row {
@@ -299,17 +301,31 @@ struct ForgeWorkoutDetailHost: View {
         .task(id: reads) {
             let startTs = edited?.startTs ?? self.startTs, sport = edited?.sport ?? self.sport
             let age = max(1, Int(Date().timeIntervalSince1970) - startTs) / 86_400 + 2
-            row = (await repo.workoutRows(days: age, reconcileHrCap: 0)).first { $0.startTs == startTs && $0.sport == sport }
-            if let row {
+            let found = (await repo.workoutRows(days: age, reconcileHrCap: 0)).first { $0.startTs == startTs && $0.sport == sport }
+            // Which page it is gets decided before either shows. The complete strength history is read only when a
+            // logged session lies in the workout's window, so every other workout opens at once.
+            if let found, await hasLoggedSession(found) {
                 await strength.load(repo: repo)
                 // The logged session this row mirrors, by the same overlap rule the Strength page uses.
-                if let summary = strength.summaries.first(where: { strength.matchedRow(for: $0)?.startTs == row.startTs }),
+                if let summary = strength.summaries.first(where: { strength.matchedRow(for: $0)?.startTs == found.startTs }),
                    let breakdown = strength.breakdown(for: summary.workoutId) {
                     lift = (breakdown, strength.source(for: summary.workoutId))
                 }
             }
+            row = found
             looked = true
         }
+    }
+
+    /// Whether a logged strength session overlaps the workout. A session counts as an hour long without an end
+    /// (`StrengthModel.matchedRow`), and none is looked for that began more than half a day earlier.
+    private func hasLoggedSession(_ row: WorkoutRow) async -> Bool {
+        guard let store = await repo.storeHandle() else { return false }
+        let from = row.startTs - 12 * 3_600, to = row.endTs
+        let imported = (try? await store.strengthWorkouts(from: from, to: to)) ?? []
+        if imported.contains(where: { max($0.endTs, $0.startTs + 3_600) > row.startTs }) { return true }
+        let own = (try? await store.nativeWorkouts(from: from, to: to)) ?? []
+        return own.contains { max($0.endedAt, $0.startedAt + 3_600) > row.startTs }
     }
 }
 #endif

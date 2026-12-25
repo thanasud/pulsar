@@ -545,27 +545,39 @@ extension WhoopStore {
     @discardableResult
     public func upsertLiftSessions(_ rows: [LiftSessionRow]) async throws -> Int {
         guard !rows.isEmpty else { return 0 }
-        return try syncWrite { db in
-            var n = 0
-            for r in rows {
-                try db.execute(sql: """
-                    INSERT INTO liftSession
-                        (id, deviceId, startTs, endTs, sport, programId, programName,
-                         sessionRpe, note)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(deviceId, startTs, sport) DO UPDATE SET
-                        endTs = excluded.endTs,
-                        programId = excluded.programId,
-                        programName = excluded.programName,
-                        sessionRpe = excluded.sessionRpe,
-                        note = excluded.note
-                    """, arguments: [
-                        r.id, r.deviceId, r.startTs, r.endTs, r.sport,
-                        r.programId, r.programName, r.sessionRpe, r.note,
-                    ])
-                n += db.changesCount
-            }
-            return n
+        return try syncWrite { try Self.write(rows, in: $0) }
+    }
+
+    private static func write(_ rows: [LiftSessionRow], in db: Database) throws -> Int {
+        var n = 0
+        for r in rows {
+            try db.execute(sql: """
+                INSERT INTO liftSession
+                    (id, deviceId, startTs, endTs, sport, programId, programName,
+                     sessionRpe, note)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(deviceId, startTs, sport) DO UPDATE SET
+                    endTs = excluded.endTs,
+                    programId = excluded.programId,
+                    programName = excluded.programName,
+                    sessionRpe = excluded.sessionRpe,
+                    note = excluded.note
+                """, arguments: [
+                    r.id, r.deviceId, r.startTs, r.endTs, r.sport,
+                    r.programId, r.programName, r.sessionRpe, r.note,
+                ])
+            n += db.changesCount
+        }
+        return n
+    }
+
+    /// Writes the correction of a finished session whole or not at all: its changed and added sets, the removed
+    /// ones and, when it changed, the session row. Three separate writes could keep the first and lose the rest.
+    public func saveLiftSessionEdit(session: LiftSessionRow?, sets: [LiftSetRow], deletedSetIds: [String]) async throws {
+        try syncWrite { db in
+            _ = try Self.write(sets, in: db)
+            _ = try Self.deleteSets(deletedSetIds, in: db)
+            if let session { _ = try Self.write([session], in: db) }
         }
     }
 
@@ -597,14 +609,16 @@ extension WhoopStore {
     @discardableResult
     public func deleteLiftSets(ids: [String]) async throws -> Int {
         guard !ids.isEmpty else { return 0 }
-        return try syncWrite { db in
-            var n = 0
-            for id in ids {
-                try db.execute(sql: "DELETE FROM liftSet WHERE id = ?", arguments: [id])
-                n += db.changesCount
-            }
-            return n
+        return try syncWrite { try Self.deleteSets(ids, in: $0) }
+    }
+
+    private static func deleteSets(_ ids: [String], in db: Database) throws -> Int {
+        var n = 0
+        for id in ids {
+            try db.execute(sql: "DELETE FROM liftSet WHERE id = ?", arguments: [id])
+            n += db.changesCount
         }
+        return n
     }
 
     // MARK: Sets
@@ -614,39 +628,41 @@ extension WhoopStore {
     @discardableResult
     public func upsertLiftSets(_ rows: [LiftSetRow]) async throws -> Int {
         guard !rows.isEmpty else { return 0 }
-        return try syncWrite { db in
-            var n = 0
-            for r in rows {
-                try db.execute(sql: """
-                    INSERT INTO liftSet
-                        (id, deviceId, sessionId, ord, exercise, primaryMuscle, secondaryMuscles,
-                         setIndex, weightKg, reps, rpe, isWarmup, startTs, endTs, restSec, note)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(id) DO UPDATE SET
-                        ord = excluded.ord,
-                        exercise = excluded.exercise,
-                        primaryMuscle = excluded.primaryMuscle,
-                        secondaryMuscles = excluded.secondaryMuscles,
-                        setIndex = excluded.setIndex,
-                        weightKg = excluded.weightKg,
-                        reps = excluded.reps,
-                        rpe = excluded.rpe,
-                        isWarmup = excluded.isWarmup,
-                        startTs = excluded.startTs,
-                        endTs = excluded.endTs,
-                        restSec = excluded.restSec,
-                        note = excluded.note
-                    """, arguments: [
-                        r.id, r.deviceId, r.sessionId, r.ord, r.exercise,
-                        r.primaryMuscle?.rawValue,
-                        LiftMuscle.encodeList(r.secondaryMuscles, excluding: r.primaryMuscle),
-                        r.setIndex, r.weightKg, r.reps, r.rpe, r.isWarmup,
-                        r.startTs, r.endTs, r.restSec, r.note,
-                    ])
-                n += db.changesCount
-            }
-            return n
+        return try syncWrite { try Self.write(rows, in: $0) }
+    }
+
+    private static func write(_ rows: [LiftSetRow], in db: Database) throws -> Int {
+        var n = 0
+        for r in rows {
+            try db.execute(sql: """
+                INSERT INTO liftSet
+                    (id, deviceId, sessionId, ord, exercise, primaryMuscle, secondaryMuscles,
+                     setIndex, weightKg, reps, rpe, isWarmup, startTs, endTs, restSec, note)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    ord = excluded.ord,
+                    exercise = excluded.exercise,
+                    primaryMuscle = excluded.primaryMuscle,
+                    secondaryMuscles = excluded.secondaryMuscles,
+                    setIndex = excluded.setIndex,
+                    weightKg = excluded.weightKg,
+                    reps = excluded.reps,
+                    rpe = excluded.rpe,
+                    isWarmup = excluded.isWarmup,
+                    startTs = excluded.startTs,
+                    endTs = excluded.endTs,
+                    restSec = excluded.restSec,
+                    note = excluded.note
+                """, arguments: [
+                    r.id, r.deviceId, r.sessionId, r.ord, r.exercise,
+                    r.primaryMuscle?.rawValue,
+                    LiftMuscle.encodeList(r.secondaryMuscles, excluding: r.primaryMuscle),
+                    r.setIndex, r.weightKg, r.reps, r.rpe, r.isWarmup,
+                    r.startTs, r.endTs, r.restSec, r.note,
+                ])
+            n += db.changesCount
         }
+        return n
     }
 
     /// Every set in a session, in the order they were performed.

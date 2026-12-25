@@ -148,7 +148,12 @@ public enum FoodOnline {
         guard let code = FoodCatalog.barcodeVariants(barcode).first else { return nil }
         var components = URLComponents(string: host + "/api/v2/product/\(code).json")!
         components.queryItems = [.init(name: "fields", value: fields(language: language)), .init(name: "lc", value: language)]
-        let object = try await get(components.url!, session: session)
+        let object: [String: Any]
+        do {
+            object = try await get(components.url!, session: session)
+        } catch let error as URLError where error.code == .fileDoesNotExist {
+            return nil
+        }
         guard (object["status"] as? NSNumber)?.intValue == 1, let product = object["product"] as? [String: Any] else { return nil }
         var withCode = product
         if withCode["code"] == nil { withCode["code"] = code }
@@ -166,6 +171,8 @@ public enum FoodOnline {
             if (200..<300).contains(http.statusCode) {
                 return (try JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
             }
+            // Not found is an answer, not a failed connection: `product` reads it as an unknown barcode.
+            if http.statusCode == 404 { throw URLError(.fileDoesNotExist) }
             guard attempt == 0, [502, 503, 504].contains(http.statusCode) else { break }
             try await Task.sleep(nanoseconds: 1_200_000_000)
         }

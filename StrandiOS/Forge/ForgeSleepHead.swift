@@ -105,6 +105,7 @@ struct ForgeSleepHead: View {
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
+            if !working { StrapSyncButton() }
             Rectangle().fill(ForgeColor.separator).frame(height: 0.5)
         }
     }

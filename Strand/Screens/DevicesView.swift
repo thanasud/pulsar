@@ -256,7 +256,7 @@ private struct DevicesContent: View {
             } else if model.whoopFoldOffered {
                 whoopFoldOffer
             }
-            DeviceSyncStatusCard()
+            DeviceSyncStatusCard(hasStrap: activeDevices.contains { $0.status == .active && SourceCoordinator.isWhoop($0) })
                 // #1300 tier 2: compute the two-strap comparison off the giant body-modifier chain (attaching
                 // .task to the whole `body` tips the iOS type-check budget on this already-heavy view).
                 .task(id: activeDevices.count) { await loadStrapCompare() }
@@ -787,9 +787,11 @@ private struct DevicesContent: View {
 
 /// The sync status formerly shown as a compact control in the Today header. Devices is the natural home
 /// for this device-level state, and the full card gives the status enough room to read without crowding
-/// Today's primary actions. This remains display-only and resolves through the existing shared state.
+/// Today's primary actions. It resolves through the existing shared state and offers the manual sync.
 private struct DeviceSyncStatusCard: View {
     @EnvironmentObject private var live: LiveState
+    /// A WHOOP strap is the device in use, so the card stands even while nothing has synced yet.
+    let hasStrap: Bool
 
     var body: some View {
         switch SyncChipState.resolve(live: live) {
@@ -817,8 +819,17 @@ private struct DeviceSyncStatusCard: View {
                 accessibility: String(localized: "Connected; strap history sync is experimental on this strap")
             )
         case .hidden:
-            EmptyView()
+            if hasStrap {
+                statusCard(systemImage: "arrow.triangle.2.circlepath", detail: notSyncedYet,
+                           tint: StrandPalette.textSecondary, accessibility: notSyncedYet)
+            }
         }
+    }
+
+    /// Why nothing has synced yet, so a failed sync or a strap out of reach no longer takes the card away.
+    private var notSyncedYet: String {
+        if live.lastSyncError != nil { return String(localized: "The last sync did not finish.") }
+        return String(localized: "Nothing has synced yet.")
     }
 
     private func statusCard(
@@ -828,36 +839,40 @@ private struct DeviceSyncStatusCard: View {
         accessibility: String
     ) -> some View {
         NoopCard(tint: NoopVisualStyle.skin == .forge ? nil : tint) {
-            HStack(alignment: .center, spacing: NoopMetrics.space3) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 24)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: NoopMetrics.space1) {
-                    Text("Strap history")
-                        .font(StrandFont.headline)
-                        .foregroundStyle(StrandPalette.textPrimary)
-                    Text(detail)
-                        .font(StrandFont.subhead)
-                        .foregroundStyle(StrandPalette.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                HStack(alignment: .center, spacing: NoopMetrics.space3) {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(tint)
+                        .frame(width: 24)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+                        Text("Strap history")
+                            .font(StrandFont.headline)
+                            .foregroundStyle(StrandPalette.textPrimary)
+                        Text(detail)
+                            .font(StrandFont.subhead)
+                            .foregroundStyle(StrandPalette.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(accessibility))
+                if hasStrap { StrapSyncButton() }
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(accessibility))
     }
 }
 
 // MARK: - Device card pill state (pure, testable)
 
 /// The device card's state-pill label/tone/pulsing, as a priority-ordered pure decision (#221): archived
-/// beats everything; on the active card, reconnecting > bond-refused > live > plain active; a non-active
-/// card is "Paired". Mirrors the Kotlin `devicePillState` in DevicesScreen.kt exactly (see
+/// beats everything; on the active card, reconnecting > bond-refused > live > not connected; a non-active
+/// card is "Paired". The order mirrors the Kotlin `devicePillState` in DevicesScreen.kt (see
 /// `DevicePillStateTests` / the Kotlin `DevicePillStateTest`), so a future edit to either side can't
-/// silently reorder "Connected · not paired" vs "Active · Live" without a test catching it.
+/// silently reorder "Connected · not paired" vs "Active · Live" without a test catching it. The last word differs:
+/// here a device without a link says so, and only one that never has a link (`hasLink`, an Apple Watch) is "In use".
 struct DevicePillState: Equatable {
     let label: String
     let tone: StrandTone
@@ -865,13 +880,14 @@ struct DevicePillState: Equatable {
     var showsDot: Bool = true
 
     static func resolve(isArchived: Bool, isActive: Bool, isReconnecting: Bool,
-                         bondRefused: Bool, isLiveConnected: Bool) -> DevicePillState {
+                         bondRefused: Bool, isLiveConnected: Bool, hasLink: Bool = true) -> DevicePillState {
         if isArchived { return DevicePillState(label: "Removed", tone: .neutral, showsDot: false) }
         guard isActive else { return DevicePillState(label: "Paired", tone: .neutral) }
         if isReconnecting { return DevicePillState(label: "Reconnecting…", tone: .warning, pulsing: true) }
         if bondRefused { return DevicePillState(label: "Connected · not paired", tone: .warning) }
         if isLiveConnected { return DevicePillState(label: "Active · Live", tone: .positive, pulsing: true) }
-        return DevicePillState(label: "In use", tone: .positive)
+        return hasLink ? DevicePillState(label: "Not connected", tone: .neutral)
+            : DevicePillState(label: "In use", tone: .positive)
     }
 }
 
@@ -1198,7 +1214,7 @@ private struct DeviceCard: View {
     private var pillState: DevicePillState {
         DevicePillState.resolve(isArchived: device.status == .archived, isActive: isActive,
                                  isReconnecting: isReconnecting, bondRefused: bondRefused,
-                                 isLiveConnected: isLiveConnected)
+                                 isLiveConnected: isLiveConnected, hasLink: device.sourceKind != .liveAppleWatch)
     }
 
     private var statePill: some View {

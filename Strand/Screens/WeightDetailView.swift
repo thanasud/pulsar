@@ -116,7 +116,15 @@ struct WeightDetailView: View {
             .tint(Self.weightTint)
     }
 
-    @ViewBuilder private var content: some View {
+    private var content: some View {
+        LoadingFade(loaded: model.snapshot != nil || model.loaded) {
+            PageLoading(what: "Loading your history…", title: "Reading your history", symbol: "scalemass.fill")
+        } content: {
+            VStack(alignment: .leading, spacing: NoopVisualStyle.skin == .forge ? 20 : NoopMetrics.sectionGap) { page }
+        }
+    }
+
+    @ViewBuilder private var page: some View {
         if let s = model.snapshot {
             hero(s)
             Picker("Section", selection: $section) {
@@ -131,11 +139,9 @@ struct WeightDetailView: View {
             case .history: history(s)
             case .reports: reports(s)
             }
-        } else if model.loaded {
+        } else {
             NoopCard { emptyState }
             logButton
-        } else {
-            ProgressView().frame(maxWidth: .infinity)
         }
     }
 

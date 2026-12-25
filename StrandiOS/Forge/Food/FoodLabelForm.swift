@@ -7,6 +7,9 @@ import StrandImport
 /// own food with the barcode when there is one.
 struct FoodLabelForm: View {
     let barcode: String?
+    /// Why the form stands here instead of the product.
+    var note: LocalizedStringKey?
+    var lookAgain: (() -> Void)?
     let saved: (FoodItem) -> Void
 
     @EnvironmentObject private var repo: Repository
@@ -17,11 +20,19 @@ struct FoodLabelForm: View {
     @State private var showCamera = false
     @State private var reading = false
     @State private var readFailed = false
+    @State private var saving = false
+    @State private var saveFailed = false
 
     private static let fields: [FoodNutrient] = [.energyKcal, .fatG, .satFatG, .carbsG, .sugarG, .fiberG, .proteinG, .saltG]
 
     var body: some View {
         Form {
+            if let note {
+                Section {
+                    Text(note).foregroundStyle(ForgeColor.text)
+                    if let lookAgain { Button("Look up again", action: lookAgain) }
+                }
+            }
             Section {
                 Button(action: openCamera) {
                     if reading { ProgressView() } else { Label("Photograph the nutrition label", systemImage: "camera") }
@@ -49,10 +60,17 @@ struct FoodLabelForm: View {
                 }
             }
             Section {
-                Button("Save food", action: save).disabled(!complete)
+                Button(action: save) {
+                    if saving { ProgressView() } else { Text("Save food") }
+                }
+                .disabled(!complete || saving)
+            } footer: {
+                if saveFailed { SaveFailedNote() }
             }
         }
-        .sheet(isPresented: $showCamera) { FoodCamera(onImage: read).ignoresSafeArea() }
+        .sheet(isPresented: $showCamera) {
+            FoodCamera(onImage: read, onCancel: { showCamera = false }).ignoresSafeArea()
+        }
     }
 
     private var complete: Bool {
@@ -72,8 +90,9 @@ struct FoodLabelForm: View {
 
     private func read(_ image: UIImage) {
         showCamera = false
-        guard let jpeg = FoodPhoto.jpeg(image, longestSide: 2_400, quality: 0.9) else { return }
+        guard let jpeg = FoodPhoto.jpeg(image, longestSide: 2_400, quality: 0.9) else { readFailed = true; return }
         reading = true
+        readFailed = false
         Task {
             let reading = await FoodLabelReader.shared.read(jpeg)
             self.reading = false
@@ -84,8 +103,13 @@ struct FoodLabelForm: View {
     }
 
     private func save() {
+        // A second tap while the first is still writing made the same food twice.
+        guard !saving else { return }
+        saving = true
+        saveFailed = false
         Task {
-            guard let store = await repo.storeHandle() else { return }
+            defer { saving = false }
+            guard let store = await repo.storeHandle() else { saveFailed = true; return }
             var amounts = NutrientAmounts(values)
             if amounts[.sodiumMg] == nil, let salt = amounts[.saltG] { amounts[.sodiumMg] = salt / 2.5 * 1_000 }
             let energy = FoodEnergy.filling(amounts)
@@ -93,7 +117,7 @@ struct FoodLabelForm: View {
             let item = FoodItem(id: "own:new", source: .online, name: name.trimmingCharacters(in: .whitespaces),
                                 brand: brand.isEmpty ? nil : brand, servingG: serving, per100g: amounts, barcode: barcode,
                                 estimatedKeys: energy.filled ? [FoodEnergy.mark] : nil)
-            if let kept = await FoodLibrary.saveOwn(store: store, item, origin: .label) { saved(kept) }
+            if let kept = await FoodLibrary.saveOwn(store: store, item, origin: .label) { saved(kept) } else { saveFailed = true }
         }
     }
 }

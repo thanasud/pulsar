@@ -369,7 +369,10 @@ struct StudioPlanView: View {
         withAnimation(.easeOut(duration: 0.2)) {
             notice = line
         }
-        Task { await studio.update(checked, repo: repo) }
+        Task {
+            guard await studio.update(checked, repo: repo) == false else { return }
+            withAnimation(.easeOut(duration: 0.2)) { notice = String(localized: "Could not save. Try again.") }
+        }
     }
 
     /// The start of a strength session from its sheet: its own routine among today's open ones, nil (no button) for any

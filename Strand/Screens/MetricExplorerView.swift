@@ -1233,6 +1233,8 @@ struct MetricDetailView: View {
     @State private var correlationCache: [CorrRow] = []
     /// The (metricID, range) the cache was built for; nil means "not yet computed".
     @State private var correlationKey: String? = nil
+    /// The scan under way; a newer range cancels it, so the newest one wins.
+    @State private var correlationTask: Task<Void, Never>?
     private var loadTaskID: String {
         MetricDetailSteps.loadIdentity(metricID: metric.id, refreshSequence: repo.refreshSeq,
                                        skinTemperatureStyle: skinTempDisplayRaw, range: range)
@@ -1244,12 +1246,7 @@ struct MetricDetailView: View {
     /// point (not "now") — `.all` returns everything.
     private func slice(for r: ExploreRange) -> [(day: String, value: Double)] {
         guard let days = r.days else { return series }
-        guard let lastDay = series.last?.day, let last = parseDay(lastDay) else { return [] }
-        let cutoff = last.addingTimeInterval(-Double(days - 1) * 86_400)
-        return series.filter { row in
-            guard let d = parseDay(row.day) else { return false }
-            return d >= cutoff
-        }
+        return MetricDetailInsights.lastDays(days, of: series)
     }
 
     private var isStepsDetail: Bool { MetricDetailSteps.isMetric(metric.key) }
@@ -1772,7 +1769,8 @@ struct MetricDetailView: View {
         }
         guard !Task.isCancelled else { return }
         others = loadedOthers
-        correlationsLoaded = true
+        // Nothing to compare with is an answer too; otherwise the scan says when it is done.
+        if loadedOthers.isEmpty { correlationsLoaded = true }
         // First correlation build, now that `series`/`others` exist.
         recomputeCorrelations()
     }
@@ -2482,28 +2480,34 @@ struct MetricDetailView: View {
         let n: Int
     }
 
-    /// The shared scan (`MetricDetailInsights.correlations`, the same one Android's core runs), mapped back onto
-    /// the catalog descriptors for their icons.
-    private func computeCorrelationRows(windowed: [(day: String, value: Double)]) -> [CorrRow] {
-        MetricDetailInsights.correlations(metricKey: metric.key, windowed: windowed, others: others).compactMap { row in
-            guard let descriptor = others.first(where: { $0.metric.key == row.key && $0.metric.source == row.source })?.metric
-            else { return nil }
-            return CorrRow(id: descriptor.id, metric: descriptor, r: row.r, n: row.n)
-        }
-    }
-
     /// Rebuild the cached correlation scan for the CURRENT effective window, but only
     /// when its key (metric id + selected range) actually changed — so re-evals that
-    /// don't alter the inputs (hover / HR ticks) are no-ops.
+    /// don't alter the inputs (hover / HR ticks) are no-ops. The scan (`MetricDetailInsights.correlations`, the same
+    /// one Android's core runs) works off the main actor; its rows are mapped back onto the catalog descriptors
+    /// for their icons, and the old rows stay until then.
     private func recomputeCorrelations() {
         // `others.count` belongs in the key, not just the metric and range. The catalog scan now lands
         // AFTER the screen (see `load()`), so a range change during the scan would otherwise compute
         // against a still-empty `others`, cache that empty result under this key, and then skip the
         // recompute the scan itself triggers — leaving the card permanently blank.
         let key = "\(metric.id)|\(range.rawValue)|\(others.count)"
-        guard correlationKey != key else { return }
+        guard !others.isEmpty, correlationKey != key else { return }
         correlationKey = key
-        correlationCache = computeCorrelationRows(windowed: slice(for: effectiveRange))
+        correlationTask?.cancel()
+        let metricKey = metric.key, windowed = slice(for: effectiveRange), others = others
+        let scan = Task.detached(priority: .userInitiated) {
+            MetricDetailInsights.correlations(metricKey: metricKey, windowed: windowed, others: others)
+        }
+        correlationTask = Task {
+            let rows = await withTaskCancellationHandler { await scan.value } onCancel: { scan.cancel() }
+            guard !Task.isCancelled else { return }
+            correlationCache = rows.compactMap { row in
+                guard let descriptor = others.first(where: { $0.metric.key == row.key && $0.metric.source == row.source })?.metric
+                else { return nil }
+                return CorrRow(id: descriptor.id, metric: descriptor, r: row.r, n: row.n)
+            }
+            correlationsLoaded = true
+        }
     }
 
     private var correlationCard: some View {

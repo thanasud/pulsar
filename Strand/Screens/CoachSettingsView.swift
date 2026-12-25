@@ -10,6 +10,12 @@ import SemanticMemory
 /// Bindings are the same `AICoachEngine` properties the old inline cards used — only relocated, not
 /// rewired. Design-system tokens only, per `docs/CONTRIBUTING.md`.
 struct CoachSettingsView: View {
+    private enum ModelRefreshStatus: Equatable {
+        case idle, working
+        case done(Int)
+        case failed(String)
+    }
+
     @EnvironmentObject var coach: AICoachEngine
     @Environment(\.dismiss) private var dismiss
 
@@ -45,6 +51,8 @@ struct CoachSettingsView: View {
     @State private var showForgetAllKeysConfirm = false
     /// Presents the "How Coach works" transparency page (#P6 6.2).
     @State private var showCoachInfo = false
+    /// What the last "Refresh models" came to.
+    @State private var modelRefresh = ModelRefreshStatus.idle
     @State private var customModel: Bool = false
     @State private var customModelDraft: String = ""
     @State private var promptExpanded: Bool = false
@@ -190,7 +198,7 @@ struct CoachSettingsView: View {
         // Single-param closure, not the two-param `{ _, _ in }` form: this view is shared with the
         // macOS `Strand` target (deploymentTarget 13.0 in project.yml), and that form needs macOS 14
         // (see ScreenScaffold.swift's `#if os(iOS)` guard around its own two-param onChange).
-        .onChange(of: coach.provider) { _ in customModel = false }
+        .onChange(of: coach.provider) { _ in customModel = false; modelRefresh = .idle }
         .onChangeCompat(of: coachFeatureEnabled) { enabled in
             // Existing chats, memory and all health data stay on device. Only future Coach surfaces
             // and automation stop; turning it back on restores the person's saved preferences.
@@ -495,17 +503,18 @@ struct CoachSettingsView: View {
                     // already updates (#R5) — repeated here too since this card is a separate visual
                     // section a user might reach without scrolling back up to it.
                     Button {
-                        Task { await coach.refreshModels() }
+                        Task { await refreshModels() }
                     } label: {
                         Image(systemName: "arrow.clockwise")
                             .font(StrandFont.footnote)
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(StrandPalette.accent)
-                    .disabled(!coach.hasKey && coach.provider != .custom)
+                    .disabled((!coach.hasKey && coach.provider != .custom) || modelRefresh == .working)
                     .help("Fetch the available models from \(coach.provider.displayName) using your saved key")
                     .accessibilityLabel("Refresh models from provider")
                 }
+                modelRefreshRow
                 roleModelField(
                     title: "Chat summaries",
                     caption: "Distils a finished chat so the coach can recall it later.",
@@ -1952,6 +1961,41 @@ struct CoachSettingsView: View {
         }
     }
 
+    /// What the last "Refresh models" came to, under each of the two buttons: both read the same list.
+    @ViewBuilder private var modelRefreshRow: some View {
+        switch modelRefresh {
+        case .idle:
+            EmptyView()
+        case .working:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Reading the model list…").font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textSecondary)
+            }
+        case .done(let count):
+            Label("\(count) models found.", systemImage: "checkmark.circle.fill")
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.statusPositive.legibleText)
+        case .failed(let message):
+            Label(message, systemImage: "exclamationmark.triangle.fill")
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.statusCritical)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func refreshModels() async {
+        let provider = coach.provider
+        modelRefresh = .working
+        let result = await coach.refreshModels()
+        // Another provider was picked meanwhile: this answer is not about it.
+        guard provider == coach.provider else { return }
+        switch result {
+        case .success(let count): modelRefresh = .done(count)
+        case .failure(let error): modelRefresh = .failed(error.errorDescription ?? "")
+        }
+    }
+
     private var disconnectRow: some View {
         VStack(alignment: .trailing, spacing: 10) {
             HStack {
@@ -3094,7 +3138,7 @@ struct CoachSettingsView: View {
                 Text("Coaching model").strandOverline()
                 Spacer()
                 Button {
-                    Task { await coach.refreshModels() }
+                    Task { await refreshModels() }
                 } label: {
                     Label("Refresh models", systemImage: "arrow.clockwise")
                         .font(StrandFont.footnote)
@@ -3104,10 +3148,11 @@ struct CoachSettingsView: View {
                 .foregroundStyle(StrandPalette.accent)
                 // Custom is deliberately keyless for local servers (Ollama, LM Studio) — a base URL is
                 // enough to list models there.
-                .disabled(!coach.hasKey && coach.provider != .custom)
+                .disabled((!coach.hasKey && coach.provider != .custom) || modelRefresh == .working)
                 .help("Fetch the available models from \(coach.provider.displayName) using your saved key")
                 .accessibilityLabel("Refresh models from provider")
             }
+            modelRefreshRow
 
             if coach.availableModels.count > Self.searchableModelThreshold {
                 searchableModelButton

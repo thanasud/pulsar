@@ -16,6 +16,8 @@ struct StudioRemindersSheet: View {
     @State private var denied = false
     @State private var times: [TrainingWeekday: Int] = [:]
     @State private var place: PlanIntent.Place?
+    @State private var saving = false
+    @State private var saveFailed = false
 
     /// The weekdays the plan's current week trains on.
     private var weekdays: [TrainingWeekday] {
@@ -71,6 +73,7 @@ struct StudioRemindersSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .forgeCard()
+                    if saveFailed { SaveFailedNote() }
                 }
                 .padding(16)
             }
@@ -79,7 +82,7 @@ struct StudioRemindersSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "Done")) { Task { await save() } }
+                    Button(String(localized: "Done")) { Task { await save() } }.disabled(saving)
                 }
             }
             .onAppear(perform: prefill)
@@ -108,8 +111,12 @@ struct StudioRemindersSheet: View {
     }
 
     private func save() async {
+        saving = true
+        saveFailed = false
+        defer { saving = false }
         if let changed = StudioRemindersLogic.saving(plan, times: times, place: place) {
-            await studio.update(changed, repo: repo)
+            guard await studio.update(changed, repo: repo) else { saveFailed = true; return }
+            StrandHaptic.commit.play()
         }
         await StudioReminderScheduler.replan(repo: repo)
         dismiss()

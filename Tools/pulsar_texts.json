@@ -1796,6 +1796,10 @@
   "%lld ml": {
    "th": "%lld มล."
   },
+  "%lld models found.": {
+   "new": true,
+   "th": "พบ %lld โมเดล"
+  },
   "%lld monthly %@ · average per observed day · %@": {
    "th": "%lld เดือน %@ · เฉลี่ยต่อวันที่มีข้อมูล · %@"
   },
@@ -5703,6 +5707,10 @@
   "Backing up": {
    "th": "การสำรอง"
   },
+  "Backing up…": {
+   "new": true,
+   "th": "กำลังสำรอง…"
+  },
   "Backs up to your folder about once a day and keeps the latest %lld. On this platform it runs when you next open NOOP.": {
    "en": "Backs up about once a day when you open Pulsar and keeps the latest %lld.",
    "th": "สำรองราววันละครั้งเมื่อเปิด Pulsar และเก็บ %lld ไฟล์ล่าสุด"
@@ -8362,6 +8370,10 @@
   },
   "Couch stretch": {
    "th": "ยืดกับโซฟา"
+  },
+  "Could not connect. Keep the strap close and try again.": {
+   "new": true,
+   "th": "เชื่อมต่อไม่ได้ เอาสายมาใกล้ๆ แล้วลองใหม่"
   },
   "Could not save the entry. Your input is still here — try again.": {
    "th": "บันทึกไม่ได้ ข้อมูลยังอยู่ ลองใหม่"
@@ -14128,11 +14140,23 @@
   "Imported": {
    "th": "นำเข้าแล้ว"
   },
+  "Imported %lld days": {
+   "new": true,
+   "th": "นำเข้า %lld วัน"
+  },
   "Imported %lld days (%lld values)": {
    "th": "นำเข้า %1$lld วัน (%2$lld ค่า)"
   },
+  "Imported %lld days · %lld sleeps": {
+   "new": true,
+   "th": "นำเข้า %1$lld วัน · นอน %2$lld คืน"
+  },
   "Imported %lld readings (%lld markers)": {
    "th": "นำเข้า %1$lld ค่า (%2$lld รายการ)"
+  },
+  "Imported %lld records": {
+   "new": true,
+   "th": "นำเข้า %lld รายการ"
   },
   "Imported %lld workouts": {
    "th": "นำเข้าเวิร์กเอาต์ %lld ครั้ง"
@@ -14729,6 +14753,10 @@
   "Keep NOOP open, ideally on the charger. The screen stays on until it is done.": {
    "en": "Keep Pulsar open, best on the charger. The screen stays on.",
    "th": "เปิด Pulsar ไว้และเสียบชาร์จ จอจะเปิดจนเสร็จ"
+  },
+  "Keep Pulsar open.": {
+   "new": true,
+   "th": "เปิด Pulsar ไว้"
   },
   "Keep a backup": {
    "th": "เก็บไฟล์สำรอง"
@@ -16124,6 +16152,10 @@
   },
   "Look up": {
    "th": "ค้นหา"
+  },
+  "Look up again": {
+   "new": true,
+   "th": "ค้นอีกครั้ง"
   },
   "Look up unknown barcodes online": {
    "th": "ค้นบาร์โค้ดที่ไม่รู้จักทางออนไลน์"
@@ -19131,6 +19163,10 @@
   "Not a strength activity": {
    "th": "ไม่ใช่การเล่นเวต"
   },
+  "Not among your foods, and online lookup is off. Fill in the label.": {
+   "new": true,
+   "th": "ไม่มีในอาหารของคุณ และปิดการค้นหาออนไลน์อยู่ กรอกฉลากได้เลย"
+  },
   "Not answered": {
    "th": "ยังไม่ตอบ"
   },
@@ -19319,6 +19355,14 @@
    "en": "Not offered while safety settings hold back max-strength goals",
    "th": "ไม่มีให้เลือกขณะที่ตั้งค่าความปลอดภัยงดเป้าหมายแรงสูงสุด"
   },
+  "Not on the strap yet. It is sent as soon as the strap connects.": {
+   "new": true,
+   "th": "ยังไม่ได้ส่งไปที่สาย จะส่งทันทีที่สายเชื่อมต่อ"
+  },
+  "Not on the strap yet. Send it now.": {
+   "new": true,
+   "th": "ยังไม่ได้ส่งไปที่สาย กดส่งได้เลย"
+  },
   "Not pregnant": {
    "th": "ไม่ได้ตั้งครรภ์"
   },
@@ -19451,6 +19495,10 @@
    "en": "Nothing has moved beyond your tape scatter yet.",
    "th": "ยังไม่มีอะไรเปลี่ยนเกินความคลาดของสายวัด"
   },
+  "Nothing has synced yet.": {
+   "new": true,
+   "th": "ยังไม่เคยซิงก์"
+  },
   "Nothing here is a measurement of your metabolism. Each number names where it came from, so you can tell which one to doubt when they disagree.": {
    "en": "None of this is a measurement; each number says where it is from.",
    "th": "ไม่มีค่าไหนเป็นการวัดจริง ทุกค่าบอกที่มา"
@@ -19539,6 +19587,10 @@
   },
   "Nothing new": {
    "th": "ไม่มีอะไรใหม่"
+  },
+  "Nothing new to import.": {
+   "new": true,
+   "th": "ไม่มีอะไรใหม่ให้นำเข้า"
   },
   "Nothing notable": {
    "th": "ไม่มีอะไรเด่น"
@@ -20351,6 +20403,10 @@
   "Open Food Facts": {
    "th": "Open Food Facts"
   },
+  "Open Food Facts could not be reached. Look it up again, or fill in the label.": {
+   "new": true,
+   "th": "เชื่อมต่อ Open Food Facts ไม่ได้ ลองค้นอีกครั้ง หรือกรอกฉลาก"
+  },
   "Open Food Facts, openfoodfacts.org, ODbL 1.0. Product values are entered by volunteers.": {
    "en": "Open Food Facts, openfoodfacts.org, ODbL 1.0. Entered by volunteers.",
    "th": "Open Food Facts, openfoodfacts.org, ODbL 1.0 ค่ากรอกโดยอาสาสมัคร"
@@ -20461,6 +20517,10 @@
   },
   "Opening Coach with your question: %@": {
    "th": "กำลังเปิดโค้ชพร้อมคำถาม: %@"
+  },
+  "Opening the photo…": {
+   "new": true,
+   "th": "กำลังเปิดรูป…"
   },
   "Opening this page sends nothing. Health data goes along only after you connect and turn on sharing under Privacy & data.": {
    "en": "Opening this sends nothing. Data goes only after you connect and turn on sharing.",
@@ -22280,6 +22340,13 @@
   "Reading incomplete": {
    "th": "วัดไม่ครบ"
   },
+  "Reading the model list…": {
+   "new": true,
+   "th": "กำลังอ่านรายชื่อโมเดล…"
+  },
+  "Reading the session…": {
+   "th": "กำลังอ่านการฝึก…"
+  },
   "Reading today's heart rate…": {
    "th": "กำลังอ่านชีพจรวันนี้…"
   },
@@ -23361,6 +23428,10 @@
   "Restored": {
    "th": "กู้คืนแล้ว"
   },
+  "Restoring…": {
+   "new": true,
+   "th": "กำลังกู้คืน…"
+  },
   "Result": {
    "th": "ผล"
   },
@@ -24007,6 +24078,10 @@
   "Scan & connect": {
    "th": "ค้นหาและเชื่อมต่อ"
   },
+  "Scan again": {
+   "new": true,
+   "th": "สแกนใหม่"
+  },
   "Scan connects to %@. To pair or switch bands, open Devices.": {
    "en": "Scan connects to %@. Switch bands in Devices.",
    "th": "ค้นหาจะเชื่อมต่อกับ %@ เปลี่ยนสายได้ในอุปกรณ์"
@@ -24119,6 +24194,10 @@
   },
   "Searching for your strap": {
    "th": "กำลังหาสาย"
+  },
+  "Searching online…": {
+   "new": true,
+   "th": "กำลังค้นหาออนไลน์…"
   },
   "Searching…": {
    "th": "กำลังค้นหา…"
@@ -24237,6 +24316,10 @@
   },
   "Send after this reply": {
    "th": "ส่งหลังคำตอบนี้"
+  },
+  "Send and check again": {
+   "new": true,
+   "th": "ส่งแล้วเช็คอีกครั้ง"
   },
   "Send now": {
    "new": true,
@@ -27487,6 +27570,10 @@
   "The extracted text is too large to review locally.": {
    "th": "ข้อความยาวเกินกว่าจะอ่านในเครื่อง"
   },
+  "The file could not be imported. Try again.": {
+   "new": true,
+   "th": "นำเข้าไฟล์ไม่ได้ ลองอีกครั้ง"
+  },
   "The file is removed from this device. There is no copy anywhere else.": {
    "th": "ไฟล์จะถูกลบจากเครื่องนี้ ไม่มีสำเนาที่อื่น"
   },
@@ -27595,6 +27682,14 @@
   "The last set was harder than planned.": {
    "th": "เซ็ตสุดท้ายหนักกว่าที่วางแผน"
   },
+  "The last sync did not finish.": {
+   "new": true,
+   "th": "การซิงก์ครั้งล่าสุดไม่สำเร็จ"
+  },
+  "The last sync did not finish. Tap Sync now.": {
+   "new": true,
+   "th": "ซิงก์ครั้งล่าสุดไม่เสร็จ แตะซิงก์ตอนนี้"
+  },
   "The latest evaluated goal week fell below the plan.": {
    "th": "สัปดาห์ล่าสุดทำได้น้อยกว่าแผน"
   },
@@ -27694,6 +27789,10 @@
   },
   "The phase changed while editing. Reload before applying your changes.": {
    "th": "ช่วงเปลี่ยนระหว่างแก้ โหลดใหม่ก่อน"
+  },
+  "The phone was locked, so Apple Health could not be read. Tap Sync now.": {
+   "new": true,
+   "th": "โทรศัพท์ล็อกอยู่ จึงอ่าน Apple Health ไม่ได้ แตะซิงก์ตอนนี้"
   },
   "The photo is read on this iPhone. Check every value before saving.": {
    "en": "Read on this iPhone. Check the values before saving.",
@@ -27886,6 +27985,10 @@
   "The strap alarm is a silent buzz, not a sound": {
    "th": "ปลุกด้วยสายเป็นการสั่น ไม่มีเสียง"
   },
+  "The strap answered that it has no alarm stored. Send it again, and keep a second alarm.": {
+   "new": true,
+   "th": "สายตอบว่าไม่มีนาฬิกาปลุกเก็บไว้ กดส่งอีกครั้ง และตั้งนาฬิกาปลุกสำรองไว้ด้วย"
+  },
   "The strap buzzes a gentle rhythm just below your current heart rate, a felt metronome to relax toward. It trails your heart down rather than yanking it, and stops on its own.": {
    "en": "The strap buzzes just below your heart rate to help you relax, then stops by itself.",
    "th": "สายสั่นเบาๆ ช้ากว่าชีพจรเล็กน้อยเพื่อพาให้ผ่อนคลาย และหยุดเอง"
@@ -27898,8 +28001,20 @@
    "en": "The strap buzzes with your phone's next alarm.",
    "th": "สายสั่นพร้อมปลุกครั้งถัดไปของโทรศัพท์"
   },
+  "The strap confirmed it: %@.": {
+   "new": true,
+   "th": "สายยืนยันแล้ว: %@"
+  },
   "The strap did not keep the time": {
    "th": "สายไม่ได้เก็บเวลาไว้"
+  },
+  "The strap has a different time stored: %@. Send it again.": {
+   "new": true,
+   "th": "สายเก็บเวลาอื่นไว้: %@ กดส่งอีกครั้ง"
+  },
+  "The strap has not confirmed this time yet.": {
+   "new": true,
+   "th": "สายยังไม่ได้ยืนยันเวลานี้"
   },
   "The strap has not reported its level on this connection yet. It usually does within a few minutes.": {
    "en": "No battery level yet. It usually comes within minutes.",
@@ -28328,6 +28443,10 @@
    "en": "Not an OpenGym plan. Export it there under Plan, Export plan file.",
    "th": "ไฟล์นี้ไม่ใช่แผน OpenGym ส่งออกจาก OpenGym ใน Plan, Export plan file"
   },
+  "This file is not an export Pulsar can read. Choose the export again.": {
+   "new": true,
+   "th": "ไฟล์นี้ไม่ใช่ไฟล์ส่งออกที่ Pulsar อ่านได้ เลือกไฟล์ใหม่"
+  },
   "This fills in as you train": {
    "th": "จะเติมขึ้นเมื่อคุณฝึก"
   },
@@ -28530,11 +28649,19 @@
    "en": "Removes the period history for good. Sensor data stays.",
    "th": "ลบประวัติวันเริ่มประจำเดือนถาวร ข้อมูลเซ็นเซอร์ไม่เปลี่ยน"
   },
+  "This photo could not be opened. Try another one.": {
+   "new": true,
+   "th": "เปิดรูปนี้ไม่ได้ ลองรูปอื่น"
+  },
   "This plan": {
    "th": "แผนนี้"
   },
   "This plan is in your week, on Today and in the quick start.": {
    "th": "แผนนี้อยู่ในสัปดาห์ หน้าวันนี้ และเริ่มเร็ว"
+  },
+  "This product is not known yet. Fill in its label once and it is kept.": {
+   "new": true,
+   "th": "ยังไม่รู้จักสินค้านี้ กรอกฉลากครั้งเดียวแล้วจะจำไว้ให้"
   },
   "This product states no energy. The figure comes from its protein, carbohydrate and fat, with the factors a label is calculated from.": {
    "en": "No energy stated; worked out from protein, carbs and fat.",
@@ -29623,6 +29750,10 @@
   },
   "Try saving again": {
    "th": "ลองบันทึกใหม่"
+  },
+  "Trying to connect…": {
+   "new": true,
+   "th": "กำลังเชื่อมต่อ…"
   },
   "Tue": {
    "th": "อ."
@@ -32542,6 +32673,10 @@
    "en": "Change this any time in Settings › Health › Data Access & Devices.",
    "th": "เปลี่ยนได้ทุกเมื่อในตั้งค่า › สุขภาพ › การเข้าถึงข้อมูลและอุปกรณ์"
   },
+  "You can leave this page, keep Pulsar open.": {
+   "new": true,
+   "th": "ออกจากหน้านี้ได้ แค่อย่าปิดแอป"
+  },
   "You can run easily for about 45 minutes.": {
    "th": "วิ่งเบาได้ราว 45 นาที"
   },
@@ -33244,6 +33379,10 @@
   },
   "Your data stays with you": {
    "th": "ข้อมูลอยู่กับคุณ"
+  },
+  "Your data was not ready yet. Tap Sync now in a moment.": {
+   "new": true,
+   "th": "ข้อมูลยังไม่พร้อม อีกสักครู่แตะซิงก์ตอนนี้"
   },
   "Your date is here. Time to look back and set the next goal.": {
    "th": "ถึงวันแล้ว ดูผลและตั้งเป้าถัดไป"

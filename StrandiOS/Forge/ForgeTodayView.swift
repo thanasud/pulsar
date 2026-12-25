@@ -31,6 +31,7 @@ struct ForgeTodayView: View {
     @EnvironmentObject private var profile: ProfileStore
     @EnvironmentObject private var router: NavRouter
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scrollToTopSignal) private var scrollToTopSignal
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.hundred.rawValue
     /// The ring style, so the pinned bar's dots take the coloured rings' colours when those are drawn.
@@ -52,6 +53,7 @@ struct ForgeTodayView: View {
 
 
     @State private var snapshot = Snapshot()
+    @State private var strapWarning: StrapSyncWarning?
     /// What the last full read gathered, so the coach's Momentum words can be laid over it without reading again.
     @State private var lastRead = LastRead()
     /// Counts returns to the foreground; part of `reloadKey`, so a return reads through the same wait as a change.
@@ -121,7 +123,10 @@ struct ForgeTodayView: View {
     }
 
     struct Snapshot: Equatable {
-        var loaded = false
+        /// The rings and the lines around them are read. Never before the store's first refresh.
+        var scoresLoaded = false
+        /// The day under them is read too. Only then may the page say that nothing was logged.
+        var timelineLoaded = false
         var charge: ChargeDisplay = .noData
         /// The first-week line (`FirstWeekLine`), or nil after the first seven days.
         var firstWeek: String?
@@ -177,10 +182,11 @@ struct ForgeTodayView: View {
                             ForgeCoachButton(page: .today, day: Repository.logicalDayKey(Date()))
                         }
                             .id("forge-today-top")
+                            .background { StrapSyncWarningWatch(warning: $strapWarning) }
                         VStack(alignment: .leading, spacing: 14) {
                             HealthAlertBanner()
                             // Says it where the wearer looks when the strap sends only live heart rate (2026-12-09).
-                            StrapSyncWarningCard()
+                            if let strapWarning { StrapSyncWarningCard(warning: strapWarning) }
                             // The wearer's status stands under the title (`ForgeStatusChip`), not again here.
                             ActiveWorkoutIndicatorSection()
                             // What NOOP is doing in the first week, so a new wearer knows why Charge is still empty.
@@ -196,12 +202,11 @@ struct ForgeTodayView: View {
                                               progress: HelpTour.progress(of: step, coachAvailable: CoachFeaturePrefs.isEnabled),
                                               onSkip: { HelpTour.skip() })
                                     .id(tourDone)
-                                    .transition(.opacity)
+                                    .softCardTransition()
                             }
-                            // `repo.loaded`, not only the page's own snapshot: the snapshot can finish before the store's
-                            // first refresh has published the days, and the card then showed "No biometric data yet"
-                            // for a few seconds on every launch of a phone full of history.
-                            if snapshot.loaded && repo.loaded && repo.days.isEmpty {
+                            // `scoresLoaded` waits for the store's first refresh: before it, the card showed "No
+                            // biometric data yet" for a few seconds on every launch of a phone full of history.
+                            if snapshot.scoresLoaded && repo.days.isEmpty {
                                 // First run: nothing recorded or imported yet. The same calm state Health and
                                 // Live show, with the one next step. The card reads the link itself (in its
                                 // own leaf, so this body does not tick with the live stream): a strap can be
@@ -280,7 +285,7 @@ struct ForgeTodayView: View {
         // A return to the foreground moves `reloadKey` too, so it waits the same way and a return that also brings
         // new data reads once (`ForgeTodayReload`).
         .task(id: reloadKey) {
-            if let wait = ForgeTodayReload.wait(before: .dataChanged, loaded: snapshot.loaded) {
+            if let wait = ForgeTodayReload.wait(before: .dataChanged, loaded: snapshot.scoresLoaded) {
                 try? await Task.sleep(for: wait)
                 guard !Task.isCancelled else { return }
             }
@@ -326,7 +331,7 @@ struct ForgeTodayView: View {
             .flatMap(\.messages)
             .filter { $0.role == .assistant && $0.origin.isCoachInitiated }
             .max(by: { $0.date < $1.date })?.id.uuidString ?? ""
-        return "\(foregroundReturns)|\(repo.days.count)|\(repo.today?.day ?? "")|\(repo.today?.strain ?? -1)|\(repo.today?.recovery ?? -1)|\(lastNote)|\(coachFeatureEnabled)|\(repo.refreshSeq)|\(repo.hydrationSeq)|\(repo.sleepPresentationRevision)|\(repo.workoutAnnotationRevision)"
+        return "\(repo.loaded)|\(foregroundReturns)|\(repo.days.count)|\(repo.today?.day ?? "")|\(repo.today?.strain ?? -1)|\(repo.today?.recovery ?? -1)|\(lastNote)|\(coachFeatureEnabled)|\(repo.refreshSeq)|\(repo.hydrationSeq)|\(repo.sleepPresentationRevision)|\(repo.workoutAnnotationRevision)"
     }
 
     /// How solid every surface on this page is over the picture. The one reading of the setting here.
@@ -349,7 +354,7 @@ struct ForgeTodayView: View {
 
     // MARK: - Hero
 
-    private var chargeScore: Double? { snapshot.loaded ? snapshot.charge.pct : nil }
+    private var chargeScore: Double? { snapshot.scoresLoaded ? snapshot.charge.pct : nil }
     private var effortScore: Double? { snapshot.effortStored.map { UnitFormatter.effortValue($0, scale: effortScale) } }
     private var effortTarget: ClosedRange<Double>? { ForgeToday.effortTargetStored(charge: chargeScore) }
 
@@ -365,11 +370,11 @@ struct ForgeTodayView: View {
         let effort = ringFace(metric: .effort, label: DomainTheme.effort.productName, score: effortScore,
                               tint: livingRingTint(.effort, score: effortScore),
                               maxValue: effortScale == .whoop ? 21 : 100, decimals: effortScale == .whoop ? 1 : 0)
-        let rest = ringFace(metric: .rest, label: DomainTheme.rest.productName, score: snapshot.loaded ? snapshot.rest : nil,
-                            tint: livingRingTint(.rest, score: snapshot.loaded ? snapshot.rest : nil))
+        let rest = ringFace(metric: .rest, label: DomainTheme.rest.productName, score: snapshot.scoresLoaded ? snapshot.rest : nil,
+                            tint: livingRingTint(.rest, score: snapshot.scoresLoaded ? snapshot.rest : nil))
         let effortRoute = ForgeRoute.effort(stored: snapshot.effortStored, charge: chargeScore)
-        let restRoute = ForgeRoute.rest(snapshot.loaded ? snapshot.rest : nil)
-        return OrganicScoreHeroClock(dataReady: snapshot.loaded || effortScore != nil) { frame in
+        let restRoute = ForgeRoute.rest(snapshot.scoresLoaded ? snapshot.rest : nil)
+        return OrganicScoreHeroClock(dataReady: snapshot.scoresLoaded || effortScore != nil) { frame in
             HStack(alignment: .top, spacing: 0) {
                 ringCell(charge, frame: frame, diameter: diameter, hit: hit, route: ForgeRoute.charge)
                 ringCell(effort, frame: frame, diameter: diameter, hit: hit, route: effortRoute)
@@ -389,7 +394,7 @@ struct ForgeTodayView: View {
     /// `ChargeDisplay` requires of every screen that draws a carried score. The day's sentence is gone; the
     /// rings and their target speak for themselves.
     @ViewBuilder private var dayAnswer: some View {
-        if let caption = snapshot.loaded ? snapshot.charge.carriedCaption : nil {
+        if let caption = snapshot.scoresLoaded ? snapshot.charge.carriedCaption : nil {
             Text(verbatim: "\(DomainTheme.charge.productName) · \(caption)").font(ForgeFont.caption)
                 .foregroundStyle(ForgeColor.secondary)
                 .multilineTextAlignment(.center)
@@ -401,7 +406,7 @@ struct ForgeTodayView: View {
     /// The three scores in one glass bar while the rings are scrolled away. Tapping returns to the top. Its dots
     /// are in the rings' colours: the page's own, or the fixed ones of the coloured rings.
     private var pinnedBar: some View {
-        let rest = snapshot.loaded ? snapshot.rest : nil
+        let rest = snapshot.scoresLoaded ? snapshot.rest : nil
         return HStack(spacing: 16) {
             pinnedValue(DomainTheme.charge.productName, chargeScore.map { "\(Int($0.rounded()))" },
                         ringDotTint(.charge, score: chargeScore))
@@ -516,7 +521,11 @@ struct ForgeTodayView: View {
                 ForgeSectionTitle(title: "Timeline", action: (label: dayOpen ? "Show less" : "Show all", run: {
                     withAnimation(.snappy) { dayOpen.toggle() }
                 }))
-                timeline
+                LoadingFade(loaded: snapshot.timelineLoaded) {
+                    PageLoading(what: "Loading the day…", title: "Timeline", symbol: "clock", minHeight: 160)
+                } content: {
+                    timeline
+                }
             }
             if tilesBelowTimeline && showsTimeline && !editingWidgets {
                 ForgeTodayWidgetArea(editing: $editingWidgets)
@@ -536,7 +545,7 @@ struct ForgeTodayView: View {
             // other empty states here. Not while the calm-day line already speaks for the day.
             let todayDay = snapshot.timeline.first(where: { $0.id == todayKey })
             let todayEmpty = !(todayDay?.entries.contains(where: { !hidden.contains($0.id) && $0.id != currentHints.first?.id }) ?? false)
-            if snapshot.loaded && todayEmpty && !(todayDay.map(calmSoFar) ?? false) {
+            if todayEmpty && !(todayDay.map(calmSoFar) ?? false) {
                 Text(snapshot.todayHasHeartRate == false
                      ? String(localized: "No heart rate from the strap yet today. The day fills in here once it syncs.")
                      : String(localized: "Nothing logged yet today. Workouts, meals and notes from the coach appear here as the day goes on."))
@@ -1594,7 +1603,7 @@ struct ForgeTodayView: View {
 
     /// Today's hint candidates, most pressing first, from the one place that chooses them.
     private var currentHints: [ForgeTodayHint] {
-        guard snapshot.loaded else { return [] }
+        guard snapshot.timelineLoaded else { return [] }
         let todayKey = Repository.logicalDayKey(Date())
         let hidden = Set(hiddenRaw.split(separator: "\n").map(String.init))
         let entries = snapshot.timeline.first { $0.id == todayKey }?.entries.filter { !hidden.contains($0.id) } ?? []
@@ -1639,7 +1648,7 @@ struct ForgeTodayView: View {
     /// usual range. Asked of the shared vitals snapshot, the one the Health tab's head counts from, so this line
     /// and that head cannot disagree about whether the values are within range.
     private func calmSoFar(_ day: ForgeTimeline.Day) -> Bool {
-        guard snapshot.loaded, !day.entries.contains(where: { $0.kind == .notice }), let v = vitals.snapshot else {
+        guard snapshot.timelineLoaded, !day.entries.contains(where: { $0.kind == .notice }), let v = vitals.snapshot else {
             return false
         }
         let measuredLastNight = ForgeVitalsReadout.Snapshot.bandedKeys.contains { v.recency($0) == .lastNight }
@@ -2129,11 +2138,14 @@ struct ForgeTodayView: View {
     }
 
     private func load() async {
+        // Before the store's first refresh there are no days to score; it moves `reloadKey` when it is done.
+        guard repo.loaded else { return }
         let now = Date()
         let allDays = repo.days
         let todayKey = Repository.logicalDayKey(now)
         let displayDay = repo.today ?? allDays.last(where: { $0.day == todayKey })
-        var next = Snapshot()
+        // The day already on screen stays while the scores are read again.
+        var next = snapshot
         next.charge = ChargeDisplay.resolve(days: allDays, displayDay: displayDay, selectedDayKey: todayKey, isToday: true)
         let firstWeek = FirstWeekLine.line(days: allDays, todayKey: todayKey)
         next.firstWeek = firstWeek?.text
@@ -2145,7 +2157,7 @@ struct ForgeTodayView: View {
                                              series: restSeries)
         next.effortDay = todayKey
         // Keeps today's ring while the live figure is worked out below: a reload never blanks it to a dash.
-        if snapshot.effortDay == todayKey { next.effortStored = snapshot.effortStored }
+        if snapshot.effortDay != todayKey { next.effortStored = nil }
         let calibrating: Bool = { if case .calibrating = next.charge { return true } else { return false } }()
         let chargeRow = TodayView.lastScoredRecoveryDay(days: allDays, selectedDayKey: todayKey, isToday: true,
                                                         todayScored: displayDay?.recovery != nil,
@@ -2153,6 +2165,7 @@ struct ForgeTodayView: View {
         next.drivers = ChargeBreakdownFormat.compute(row: chargeRow, baselines: repo.chargeBaselines(forDay: chargeRow?.day),
                                                      restScore: next.rest)?.drivers ?? []
         // Each driver's night on the usual range, through the Charge page's own function.
+        next.driverRanges = [:]
         if let chargeRow {
             for label in Set(next.drivers.map(\.label)) {
                 if let r = ForgeChargeDetailView.usualRange(label, row: chargeRow, days: allDays) {
@@ -2162,6 +2175,16 @@ struct ForgeTodayView: View {
         }
 
         next.restByDay = restByDay
+        // The rings first; the day under them needs a dozen more reads.
+        next.scoresLoaded = true
+        guard !Task.isCancelled else { return }
+        if next != snapshot { withAnimation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion)) { snapshot = next } }
+
+        next.workouts = [:]
+        next.nights = [:]
+        next.notes = [:]
+        next.explanations = [:]
+        next.todayHasHeartRate = nil
         // One read per kind, the timeline's days cut from it (`ForgeTodayReads`): four months of workouts for each
         // sport's usual Effort, two months of weigh-ins for the last weigh-in day.
         let longer = await repo.workoutRows(days: ForgeTodayReads.workoutDays, reconcileHrCap: 0)
@@ -2314,12 +2337,12 @@ struct ForgeTodayView: View {
         // The vitals snapshot every Forge screen shares, for the calm-day line; already resolved when a vital tile
         // or the Health tab asked first.
         await vitals.resolve(repo: repo, now: now)
-        next.loaded = true
+        next.timelineLoaded = true
 
         // The heaviest read last, as on the shipped Today: Effort floors at the stored row, so the live
         // refinement can only raise the ring, never pull it back. A read that changed nothing redraws nothing.
         guard !Task.isCancelled else { return }
-        if next != snapshot { snapshot = next }
+        if next != snapshot { withAnimation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion)) { snapshot = next } }
         lastRead.read = .init(input: input, context: momentumContext, nightPending: nightPending, allDays: allDays,
                               todayKey: todayKey, now: now)
         let live = await LiveEffort.today(repo: repo, profile: profile)

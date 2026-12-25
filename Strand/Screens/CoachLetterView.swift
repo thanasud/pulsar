@@ -16,6 +16,8 @@ struct CoachLetterView: View {
     @ObservedObject private var updates = UpdateStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var opened = false
+    @State private var answering = false
+    @State private var answerFailed = false
 
     /// The letter as the inbox holds it now: the coach's words written after the page opened replace the app's.
     private var live: AppMessage { updates.messageInbox.messages.first { $0.id == message.id } ?? message }
@@ -74,6 +76,8 @@ struct CoachLetterView: View {
                 answerButton(String(localized: "Yes"), yes: true, chosen: question.answer)
                 answerButton(String(localized: "No"), yes: false, chosen: question.answer)
             }
+            .disabled(answering)
+            if answerFailed { SaveFailedNote() }
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: NoopMetrics.cardRadius, style: .continuous)
@@ -94,12 +98,19 @@ struct CoachLetterView: View {
         .accessibilityAddTraits(picked ? .isSelected : [])
     }
 
-    /// Kept on the letter and written to the journal for the day the letter asked about.
+    /// Written to the journal for the day the letter asked about, and only then shown as chosen on the letter.
     private func answer(_ yes: Bool) {
-        guard let q = UpdateStore.shared.answerLetterQuestion(message.id, answer: yes) else { return }
+        guard let q = content.question, !answering else { return }
+        answering = true
+        answerFailed = false
         Task { @MainActor in
-            guard let repo = JournalReminder.repository, let store = await repo.storeHandle() else { return }
-            try? await JournalBook.answer(store: store, day: q.day, id: q.id, answer: yes)
+            defer { answering = false }
+            guard let repo = JournalReminder.repository, let store = await repo.storeHandle(),
+                  (try? await JournalBook.answer(store: store, day: q.day, id: q.id, answer: yes)) != nil else {
+                answerFailed = true
+                return
+            }
+            _ = UpdateStore.shared.answerLetterQuestion(message.id, answer: yes)
             repo.journalWritten(day: q.day)
         }
     }

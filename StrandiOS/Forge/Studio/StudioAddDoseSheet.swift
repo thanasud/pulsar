@@ -70,6 +70,7 @@ struct StudioAddDoseSheet: View {
     @EnvironmentObject private var repo: Repository
     @Environment(\.dismiss) private var dismiss
     @State private var saving = false
+    @State private var saveFailed = false
 
     /// The safety layer's limits from the stored record and the profile's age, as the coach's tools read them.
     private var limits: PlanLimits {
@@ -101,13 +102,20 @@ struct StudioAddDoseSheet: View {
                     ForEach(added.plan.week(added.week)) { session in
                         StudioSessionCard(session: session, exerciseName: studio.exerciseName, compact: true)
                     }
+                    if saveFailed { SaveFailedNote() }
                     NoopButton("Add to my plan", systemImage: "checkmark", kind: .primary,
                                fullWidth: true) {
                         guard !saving else { return }
                         saving = true
+                        saveFailed = false
                         Task {
-                            await studio.update(added.plan, repo: repo)
-                            dismiss()
+                            if await studio.update(added.plan, repo: repo) {
+                                StrandHaptic.commit.play()
+                                dismiss()
+                            } else {
+                                saveFailed = true
+                                saving = false
+                            }
                         }
                     }
                     .disabled(saving)

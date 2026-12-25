@@ -15,6 +15,16 @@ final class MetricDetailInsightsTests: XCTestCase {
         XCTAssertTrue(MetricDetailInsights.previousWindow(series: series, windowed: series, isAll: false).isEmpty)
     }
 
+    /// Calendar days, not readings: a gap shortens the window, and the days around a clock change stay whole.
+    func testLastDaysCountsCalendarDaysBackFromTheLatestReading() {
+        let series: [(day: String, value: Double)] = [("2025-12-31", 1), ("2026-03-28", 2), ("2026-03-29", 3), ("2026-04-04", 4)]
+        XCTAssertEqual(MetricDetailInsights.lastDays(7, of: series).map(\.value), [3, 4])
+        XCTAssertEqual(MetricDetailInsights.lastDays(8, of: series).map(\.value), [2, 3, 4])
+        XCTAssertEqual(MetricDetailInsights.lastDays(1, of: series).map(\.value), [4])
+        XCTAssertEqual(MetricDetailInsights.lastDays(365, of: series).count, 4)
+        XCTAssertTrue(MetricDetailInsights.lastDays(7, of: []).isEmpty)
+    }
+
     func testCorrelationsKeepStrongPairsAndDropAScoreBesideItsInput() {
         let base = (0..<14).map { Double($0) }
         let windowed = days(base)

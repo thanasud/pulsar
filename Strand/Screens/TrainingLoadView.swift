@@ -281,27 +281,31 @@ struct TrainingLoadView: View {
                        subtitle: page == .fitness ? nil
                                                   : classicOnlySubtitle("Your last seven days, compared with your own training history."),
                        onRefresh: { await model.load(repo: repo) }) {
-            if !model.loaded {
-                ProgressView().frame(maxWidth: .infinity)
-            } else if page == .fitness {
-                fitnessBody
-            } else if NoopVisualStyle.skin == .forge {
-                forgeBody
-            } else {
-                // Named sections for `--demo-scroll-to` screenshot QA (DEBUG only; ids are inert otherwise).
-                hero.id("hero")
-                statementCard.trainingCardEntrance().id("advice")
-                roomCard
-                maturityLine
-                duplicateReviewCard
-                sustainedCard
-                summaryGrid.trainingCardEntrance().id("statement")
-                TrainingHistoryLink(focus: .all) {
-                    TrainingHistoryRow(subtitle: String(localized: "Strength, cardio and session load over months and years"))
+            LoadingFade(loaded: model.loaded) {
+                PageLoading(what: "Loading your sessions…", title: "Reading your sessions", symbol: "chart.bar.fill")
+            } content: {
+                VStack(alignment: .leading, spacing: 20) {
+                    if page == .fitness {
+                        fitnessBody
+                    } else if NoopVisualStyle.skin == .forge {
+                        forgeBody
+                    } else {
+                        // Named sections for `--demo-scroll-to` screenshot QA (DEBUG only; ids are inert otherwise).
+                        hero.id("hero")
+                        statementCard.trainingCardEntrance().id("advice")
+                        roomCard
+                        maturityLine
+                        duplicateReviewCard
+                        sustainedCard
+                        summaryGrid.trainingCardEntrance().id("statement")
+                        TrainingHistoryLink(focus: .all) {
+                            TrainingHistoryRow(subtitle: String(localized: "Strength, cardio and session load over months and years"))
+                        }
+                        developmentCards.trainingCardEntrance().id("lifts")
+                        shapeCard.trainingCardEntrance().id("shape")
+                        explainers.trainingCardEntrance().id("method")
+                    }
                 }
-                developmentCards.trainingCardEntrance().id("lifts")
-                shapeCard.trainingCardEntrance().id("shape")
-                explainers.trainingCardEntrance().id("method")
             }
         }
         // Keep the Forge header quiet so the calendar is the first visual focus.

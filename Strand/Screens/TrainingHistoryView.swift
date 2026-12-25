@@ -38,10 +38,12 @@ struct TrainingHistoryView: View {
                        subtitle: "See how each kind of training changed over time. Strength and cardio stay in their own units.") {
             controls
             readingGuide
-            if model.source == nil {
-                ProgressView().frame(maxWidth: .infinity)
-            } else if let built = model.built {
-                content(built)
+            LoadingFade(loaded: model.built != nil) {
+                PageLoading(what: "Loading your history…", title: "Reading your history", symbol: "calendar")
+            } content: {
+                if let built = model.built {
+                    VStack(alignment: .leading, spacing: 20) { content(built) }
+                }
             }
         }
         .pagePicture("calendar", accent: "chart.bar.fill", tint: StrandPalette.effortColor)

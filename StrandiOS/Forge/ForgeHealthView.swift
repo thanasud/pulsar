@@ -26,6 +26,9 @@ struct ForgeHealthView: View {
     @AppStorage(UnitPrefs.skinTempDisplayKey) private var skinTempDisplayRaw = ""
     private var healthspanEnabled: Bool { HealthspanFeature.isEnabled }
     @State private var healthspan: HealthspanWeek?
+    /// Whether the week above has been looked up, so "not yet" is never shown for "still reading".
+    @State private var healthspanRead = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var restByDay: [String: Double] = [:]
     /// The vitals every Forge screen shows, resolved once per refresh and day (`ForgeVitalsReadout`).
@@ -85,18 +88,24 @@ struct ForgeHealthView: View {
                         ForgeSearchButton()
                     }
                     .id("forge-health-top")
-                    VStack(alignment: .leading, spacing: 14) {
-                        // The sections in the wearer's order, arranged by holding one (package 9). The vitals' tiles keep
-                        // their own hold, which edits the tiles; the vitals' head arranges the page.
-                        if layoutStore.arranging {
-                            ForgeArrangeBoard(store: layoutStore)
-                        } else {
-                            let sections = layoutStore.layout.visible
-                            if !sections.contains("vitals") { ForgeLiveReadingsRow() }
-                            ForEach(sections, id: \.self) { section in
-                                healthSection(section, readings: readings, scored: scored, all: all)
+                    // Everything on the page follows the vitals, so it waits for them and arrives in one piece.
+                    LoadingFade(loaded: vitals.snapshot != nil && repo.loaded) {
+                        PageLoading(what: "Reading your vitals…", title: "Your vitals",
+                                    symbol: "heart.fill", minHeight: 560)
+                    } content: {
+                        VStack(alignment: .leading, spacing: 14) {
+                            // The sections in the wearer's order, arranged by holding one (package 9). The vitals' tiles keep
+                            // their own hold, which edits the tiles; the vitals' head arranges the page.
+                            if layoutStore.arranging {
+                                ForgeArrangeBoard(store: layoutStore)
+                            } else {
+                                let sections = layoutStore.layout.visible
+                                if !sections.contains("vitals") { ForgeLiveReadingsRow() }
+                                ForEach(sections, id: \.self) { section in
+                                    healthSection(section, readings: readings, scored: scored, all: all)
+                                }
+                                ForgeArrangeFoot(store: layoutStore)
                             }
-                            ForgeArrangeFoot(store: layoutStore)
                         }
                     }
                     .padding(.horizontal, 16)
@@ -118,8 +127,15 @@ struct ForgeHealthView: View {
         .task(id: repo.days.count) { await load() }
         .task(id: vitalsKey) { await vitals.resolve(repo: repo) }
         .task(id: "\(repo.refreshSeq)|\(healthspanEnabled)") {
-            guard healthspanEnabled, let sex = HealthspanEngine.Sex(profileValue: profile.sex) else { healthspan = nil; return }
-            healthspan = await HealthspanSnapshot.latestWeek(repo: repo, age: profile.exactAge, sex: sex)
+            guard healthspanEnabled, let sex = HealthspanEngine.Sex(profileValue: profile.sex) else {
+                healthspan = nil
+                healthspanRead = true
+                return
+            }
+            let week = await HealthspanSnapshot.latestWeek(repo: repo, age: profile.exactAge, sex: sex)
+            guard !Task.isCancelled else { return }
+            healthspan = week
+            healthspanRead = true
         }
     }
 
@@ -134,11 +150,13 @@ struct ForgeHealthView: View {
             VStack(alignment: .leading, spacing: 14) {
                 vitalsHead.forgeArrangeHold(layoutStore)
                 if let off = scored.first(where: { $0.banding.band == .outOfRange }) {
-                    offRangeCard(off).forgeArrangeHold(layoutStore)
+                    offRangeCard(off).forgeArrangeHold(layoutStore).softCardTransition()
                 }
                 ForgeLiveReadingsRow()
                 vitalTiles(readings, all: all)
             }
+            .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion),
+                       value: scored.first(where: { $0.banding.band == .outOfRange })?.key)
         case "cycle":
             // The cycle at a glance, only while cycle tracking is on.
             ForgeCycleSummaryCard().forgeArrangeHold(layoutStore)
@@ -147,7 +165,14 @@ struct ForgeHealthView: View {
             // Trends), then the read-backs.
             VStack(alignment: .leading, spacing: 14) {
                 ForgeSectionTitle(title: "Long term")
-                if healthspanEnabled { ForgeAgeLessHero(week: healthspan) }
+                if healthspanEnabled {
+                    // Its own read may take longer; until it is in, the card's place is kept, not its "first nights".
+                    LoadingFade(loaded: healthspanRead) {
+                        PageLoading(what: "Reading your AgeLess age…", title: "AgeLess", symbol: "hourglass", minHeight: 190)
+                    } content: {
+                        ForgeAgeLessHero(week: healthspan)
+                    }
+                }
                 weekInRings
                 longTermLinks
             }
@@ -644,7 +669,7 @@ struct ForgeLiveReadingsRow: View {
             .background(ForgeCardSurface(radius: ForgeRadius.card))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LiquidPressStyle())
     }
 }
 #endif

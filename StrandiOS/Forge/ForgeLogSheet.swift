@@ -35,6 +35,9 @@ struct ForgeLogSheet: View {
     /// The journal's one-tap sets ("Morning": creatine, magnesium): one tap enters all of them for today, now.
     @State private var stacks: [JournalStack] = []
     @State private var appliedStack: String?
+    @State private var stackFailed = false
+    /// What is happening to the picked photo, or why nothing came of it.
+    @State private var photoNote: LocalizedStringKey?
 
     private struct Item: Identifiable {
         /// Stable across languages: the title is translated, this is what the sheet remembers.
@@ -87,6 +90,10 @@ struct ForgeLogSheet: View {
                             .frame(maxWidth: .infinity)
                         }
                     }
+                    if let photoNote {
+                        Text(photoNote).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Rectangle().fill(ForgeColor.separator).frame(height: 0.5).padding(.vertical, 2)
                 }
                 if !stacks.isEmpty {
@@ -110,6 +117,7 @@ struct ForgeLogSheet: View {
                             .disabled(appliedStack == stack.id)
                         }
                     }
+                    if stackFailed { SaveFailedNote() }
                 }
                 Text("Log yourself").font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 4),
@@ -150,11 +158,17 @@ struct ForgeLogSheet: View {
         }
     }
 
-    /// Enters the set's entries for today at the current time.
+    /// Enters the set's entries for today at the current time. Its check mark comes only once they are stored.
     private func apply(_ stack: JournalStack) async {
-        guard let store = await repo.storeHandle() else { return }
+        stackFailed = false
         let day = JournalBookModel.today
-        try? await JournalBook.apply(stack: stack, store: store, day: day, minuteOfDay: JournalBookModel.minuteNow())
+        do {
+            guard let store = await repo.storeHandle() else { stackFailed = true; return }
+            try await JournalBook.apply(stack: stack, store: store, day: day, minuteOfDay: JournalBookModel.minuteNow())
+        } catch {
+            stackFailed = true
+            return
+        }
         repo.journalWritten(day: day)
         appliedStack = stack.id
     }
@@ -249,14 +263,24 @@ struct ForgeLogSheet: View {
     /// Scales the picked photo down (long side 1024 pt) before it is encoded, so a full-resolution image
     /// is never sent.
     private func handlePhoto(_ item: PhotosPickerItem?) async {
-        guard let item, let data = try? await item.loadTransferable(type: Data.self),
-              let image = UIImage(data: data) else { return }
+        guard let item else { return }
+        photoNote = "Opening the photo…"
+        guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
+            // Cleared, so the same photo can be picked again.
+            photoItem = nil
+            photoNote = "This photo could not be opened. Try another one."
+            return
+        }
         let longSide = max(image.size.width, image.size.height)
         let scale = min(1, 1024 / max(longSide, 1))
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
         let scaled = UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
-        guard let png = scaled.pngData() else { return }
         photoItem = nil
+        guard let png = scaled.pngData() else {
+            photoNote = "This photo could not be opened. Try another one."
+            return
+        }
+        photoNote = nil
         onPick(.coachPhoto(png.base64EncodedString()))
     }
 }

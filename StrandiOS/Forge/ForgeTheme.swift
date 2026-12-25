@@ -447,6 +447,8 @@ enum ForgeOpacity {
     static let band: Double = 0.24
     /// A kind colour laid faintly over a whole surface (a session card), so a week reads by colour without shouting.
     static let veil: Double = 0.08
+    /// What still stands while its successor is read (another night, another day).
+    static let waiting: Double = 0.4
 }
 
 extension View {

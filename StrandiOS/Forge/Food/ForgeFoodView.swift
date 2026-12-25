@@ -30,6 +30,7 @@ struct ForgeFoodView: View {
     /// past midnight it would still show yesterday; a page left on today moves on with the date (`followToday`).
     @State private var knownToday = Repository.localDayKey(.now)
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showAdd = false
     /// The meal whose plus was tapped; its add sheet puts everything into that meal.
     @State private var addSlot: FoodAddSlot?
@@ -98,10 +99,31 @@ struct ForgeFoodView: View {
                     Text("History").tag(Part.history)
                 }
                 .pickerStyle(.segmented).labelsHidden()
-                switch section {
-                case .day: daySection
-                case .history: historySection
+                // The two views take turns in one place, so a switch fades in instead of cutting.
+                ZStack(alignment: .top) {
+                    switch section {
+                    case .day:
+                        LoadingFade(loaded: model.summary != nil && !showSetup) {
+                            PageLoading(what: "Loading the day…", title: "Nutrition", symbol: "fork.knife")
+                        } content: {
+                            VStack(alignment: .leading, spacing: 16) { daySection }
+                                .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: dayCards)
+                                // Another day was chosen and its meals are still being read.
+                                .opacity(waitsForDay ? ForgeOpacity.waiting : 1)
+                                .allowsHitTesting(!waitsForDay)
+                                .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: waitsForDay)
+                        }
+                        .transition(.fadeIn)
+                    case .history:
+                        LoadingFade(loaded: model.loaded) {
+                            PageLoading(what: "Loading your history…", title: "Reading your history", symbol: "calendar")
+                        } content: {
+                            VStack(alignment: .leading, spacing: 16) { historySection }
+                        }
+                        .transition(.fadeIn)
+                    }
                 }
+                .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: section)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 32)
@@ -132,6 +154,14 @@ struct ForgeFoodView: View {
         .onAppear { if CommandLine.arguments.contains("--demo-plan-page") { subpage = .plan } }
         #endif
         .onAppear {
+            #if DEBUG
+            let args = CommandLine.arguments
+            if args.contains("--demo-food-setup") { showSetup = true; return }
+            if ["--demo-tab", "--demo-route", "--demo-screen"].contains(where: args.contains) {
+                openAddOnArrival()
+                return
+            }
+            #endif
             if FoodProductDataPrefs.setupNeeded, !showSetup {
                 showSetup = true
                 return
@@ -184,6 +214,15 @@ struct ForgeFoodView: View {
                 if let week = model.nutrients, let day = model.dayNutrients { FoodNutrientsView(week: week, day: day, model: model) }
             }
         }
+    }
+
+    /// Whether the meals on screen still belong to the day shown before.
+    private var waitsForDay: Bool { model.summary.map { $0.day != model.day } ?? false }
+
+    /// The cards over the meals that follow the slower reads; one that arrives slides in.
+    private var dayCards: [Bool] {
+        [model.dayNote != nil, model.plan != nil, model.otherIntake != nil,
+         !model.savedMeals.isEmpty || !model.favouriteFoods.isEmpty]
     }
 
     /// How the day stands, then everything that is entered or changed.

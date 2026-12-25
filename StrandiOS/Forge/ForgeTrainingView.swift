@@ -17,7 +17,9 @@ struct ForgeTrainingView: View {
     /// The Training tab's several-file import: running while true, its summary once done.
     @State private var importing = false
     @State private var importSummary: ForgeWorkoutImport.Summary?
-    @EnvironmentObject private var model: AppModel
+    /// Handed to the file import, never observed: the app model publishes the pulse every second, and each time
+    /// redrew this page.
+    @Environment(\.dashboardAppModel) private var model
     /// A recent workout opened for editing from its long press.
     @State private var editing: ForgeWorkoutEditor.Target?
     var onAsk: (String) -> Void = { _ in }
@@ -27,6 +29,7 @@ struct ForgeTrainingView: View {
     @EnvironmentObject private var session: ActiveSessionController
     @StateObject private var hub = TrainingHubModel()
     @Environment(\.scrollToTopSignal) private var scrollToTopSignal
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("training.weekStartsOn") private var weekStartRaw = TrainingWeekStart.monday.rawValue
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.hundred.rawValue
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
@@ -104,32 +107,18 @@ struct ForgeTrainingView: View {
                     .padding(.horizontal, 16)
                     // Room under the page switch, so the big start button does not sit on it (owner 2026-12-09).
                     .padding(.bottom, 14)
-                    VStack(alignment: .leading, spacing: 14) {
+                    // The three pages take turns in one place, so a switch fades in instead of cutting.
+                    ZStack(alignment: .top) {
                         switch page {
                         case .workouts:
-                            // Start (with the plans and their library), the body's state, the week.
-                            startHero
-                            // The wearer's order and choice of sections (#96), arranged by holding one (package 9); the
-                            // start button stays on top.
-                            if layoutStore.arranging {
-                                ForgeArrangeBoard(store: layoutStore, tint: ForgeColor.trainingAccent)
-                            } else {
-                                ForgeArrangeHint()
-                                if !layoutStore.layout.isVisible("plans"), let guidance = repo.trainingGuidance {
-                                    // The safety notes ride with the plans; they show even when the plans are hidden.
-                                    TrainingSafetyNotes(constraints: guidance.safety)
-                                }
-                                ForEach(layoutStore.layout.visible, id: \.self) { section in
-                                    workoutsSection(section).forgeArrangeHold(layoutStore)
-                                }
-                                ForgeArrangeFoot(store: layoutStore)
-                            }
+                            workoutsPage.transition(.fadeIn)
                         case .analysis:
-                            analysis
+                            analysis.transition(.fadeIn)
                         case .history:
-                            history
+                            history.transition(.fadeIn)
                         }
                     }
+                    .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: page)
                     .padding(.horizontal, 16)
                 }
                 .padding(.top, 6)
@@ -154,6 +143,35 @@ struct ForgeTrainingView: View {
         .sheet(item: $editing) { ForgeWorkoutEditor(target: $0) }
         .onChange(of: session.hasLiveSession) { _, live in
             if !live { Task { await load(force: true) } }
+        }
+    }
+
+    /// Start (with the plans and their library), the body's state, the week. The sections wait for their reads and
+    /// arrive together; the start button is there at once.
+    private var workoutsPage: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            startHero
+            LoadingFade(loaded: hub.loaded && recentLoaded && muscleHistory != nil) {
+                PageLoading(what: "Loading your sessions…", title: "Reading your sessions", symbol: "dumbbell.fill")
+            } content: {
+                VStack(alignment: .leading, spacing: 14) {
+                    // The wearer's order and choice of sections (#96), arranged by holding one (package 9); the
+                    // start button stays on top.
+                    if layoutStore.arranging {
+                        ForgeArrangeBoard(store: layoutStore, tint: ForgeColor.trainingAccent)
+                    } else {
+                        ForgeArrangeHint()
+                        if !layoutStore.layout.isVisible("plans"), let guidance = repo.trainingGuidance {
+                            // The safety notes ride with the plans; they show even when the plans are hidden.
+                            TrainingSafetyNotes(constraints: guidance.safety)
+                        }
+                        ForEach(layoutStore.layout.visible, id: \.self) { section in
+                            workoutsSection(section).forgeArrangeHold(layoutStore)
+                        }
+                        ForgeArrangeFoot(store: layoutStore)
+                    }
+                }
+            }
         }
     }
 
@@ -265,7 +283,7 @@ struct ForgeTrainingView: View {
             // part of starting a workout.
             HStack(spacing: 10) {
                 Button {
-                    guard !importing else { return }
+                    guard !importing, let model else { return }
                     importing = true
                     Task {
                         importSummary = await ForgeWorkoutImport.run(repo: repo, model: model)
@@ -274,7 +292,7 @@ struct ForgeTrainingView: View {
                 } label: {
                     chipLabel(importing ? "Importing…" : "Import", "square.and.arrow.down")
                 }
-                .disabled(importing)
+                .disabled(importing || model == nil)
                 Button { addingWorkout = true } label: { chipLabel("Log past workout", "plus") }
             }
             .buttonStyle(.plain)
@@ -393,36 +411,44 @@ struct ForgeTrainingView: View {
                 }
             }
             .padding(.horizontal, 4).padding(.top, 12)
-            if recent.isEmpty, recentLoaded {
-                Text("Workouts you record or import appear here.")
-                    .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary).padding(.horizontal, 4)
+            LoadingFade(loaded: recentLoaded) {
+                PageLoading(what: "Loading your sessions…", title: "Reading your sessions", symbol: "calendar")
+            } content: {
+                VStack(alignment: .leading, spacing: 8) { historyList }
             }
-            ForEach(historyWeeks, id: \.start) { week in
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(weekTitle(week.start))
-                            .font(StrandFont.subhead.weight(.semibold))
-                            .foregroundStyle(ForgeColor.secondary)
-                        Spacer(minLength: 8)
-                        Text(weekSummary(week.rows))
-                            .font(StrandFont.caption).monospacedDigit()
-                            .foregroundStyle(ForgeColor.tertiary)
-                    }
-                    .padding(.horizontal, 6).padding(.top, 10)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-                    ForgeGroup {
-                        ForEach(Array(week.rows.enumerated()), id: \.offset) { index, row in
-                            if index > 0 { ForgeRowDivider() }
-                            HStack(spacing: 0) {
-                                NavigationLink(value: ForgeRoute.workout(startTs: row.startTs, sport: row.sport)) {
-                                    workoutRow(row)
-                                }
-                                .buttonStyle(.plain)
-                                // Visible, as in the shipped list: the redesign had no way to delete from here. Holding a
-                                // row opens nothing: holding is for arranging pages (package 9), the button is the menu.
-                                ForgeWorkoutActionsButton(row: row).padding(.trailing, 4)
+        }
+    }
+
+    @ViewBuilder private var historyList: some View {
+        if recent.isEmpty {
+            Text("Workouts you record or import appear here.")
+                .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary).padding(.horizontal, 4)
+        }
+        ForEach(historyWeeks, id: \.start) { week in
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(weekTitle(week.start))
+                        .font(StrandFont.subhead.weight(.semibold))
+                        .foregroundStyle(ForgeColor.secondary)
+                    Spacer(minLength: 8)
+                    Text(weekSummary(week.rows))
+                        .font(StrandFont.caption).monospacedDigit()
+                        .foregroundStyle(ForgeColor.tertiary)
+                }
+                .padding(.horizontal, 6).padding(.top, 10)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                ForgeGroup {
+                    ForEach(Array(week.rows.enumerated()), id: \.offset) { index, row in
+                        if index > 0 { ForgeRowDivider() }
+                        HStack(spacing: 0) {
+                            NavigationLink(value: ForgeRoute.workout(startTs: row.startTs, sport: row.sport)) {
+                                workoutRow(row)
                             }
+                            .buttonStyle(.plain)
+                            // Visible, as in the shipped list: the redesign had no way to delete from here. Holding a
+                            // row opens nothing: holding is for arranging pages (package 9), the button is the menu.
+                            ForgeWorkoutActionsButton(row: row).padding(.trailing, 4)
                         }
                     }
                 }
@@ -551,10 +577,19 @@ struct ForgeTrainingView: View {
     // MARK: Load
 
     private func load(force: Bool = false) async {
-        await hub.load(repo: repo, session: session, weekStartsOn: weekStart, force: force)
-        muscleHistory = await repo.resolvedStrengthHistory(days: 120)
-        recent = (await repo.workoutRows(days: 30, reconcileHrCap: 0)).sorted { $0.startTs > $1.startTs }
+        // Side by side: the recent sessions are a small read and do not wait for the planner and its whole history.
+        async let rows = repo.workoutRows(days: 30, reconcileHrCap: 0)
+        async let muscles = repo.resolvedStrengthHistory(days: 120)
+        async let planner: Void = hub.load(repo: repo, session: session, weekStartsOn: weekStart, force: force)
+        let newest = (await rows).sorted { $0.startTs > $1.startTs }
+        // A cancelled read answers with nothing; the next load, already on its way, brings the rows.
+        guard !Task.isCancelled else { return }
+        recent = newest
         recentLoaded = true
+        let history = await muscles
+        guard !Task.isCancelled else { return }
+        muscleHistory = history
+        await planner
     }
 }
 #endif

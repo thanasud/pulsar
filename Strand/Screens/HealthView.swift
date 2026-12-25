@@ -231,7 +231,7 @@ private struct SyncStatusSection: View {
     ///
     /// `historyReady`, not `bonded` alone: the live-HR path sets `bonded` for a 5/MG that has never
     /// completed a handshake, so this enabled itself and beginBackfill then declined it silently.
-    private var canSync: Bool { live.connected && live.bonded && live.historyReady && !live.backfilling }
+    private var canSync: Bool { live.strapReady && !live.backfilling }
 
     var body: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.gap) {

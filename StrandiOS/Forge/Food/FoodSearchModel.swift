@@ -13,6 +13,8 @@ final class FoodSearchModel {
     private(set) var local: [FoodItem] = []
     private(set) var online: [FoodItem] = []
     private(set) var onlineFailed = false
+    /// The online search is still to answer, so "nothing found" would be too early.
+    private(set) var searchingOnline = false
     private(set) var searched = false
     private(set) var recents: [FoodItem] = []
     private(set) var lastGrams: [String: Double] = [:]
@@ -23,18 +25,20 @@ final class FoodSearchModel {
     func run(repo: Repository, online allowOnline: Bool) async {
         let text = query
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else {
-            local = []; online = []; searched = false
+            local = []; online = []; searched = false; searchingOnline = false
             return
         }
         try? await Task.sleep(for: .milliseconds(250))
-        guard !Task.isCancelled, let store = await repo.storeHandle() else { return }
+        guard !Task.isCancelled else { return }
+        guard let store = await repo.storeHandle() else { searchingOnline = false; return }
         let found = await FoodLibrary.search(store: store, query: text)
         guard !Task.isCancelled else { return }
         local = found
         online = []
         onlineFailed = false
+        searchingOnline = allowOnline && text.count >= FoodOnline.minimumQueryLength
         searched = true
-        guard allowOnline, text.count >= FoodOnline.minimumQueryLength else { return }
+        guard searchingOnline else { return }
         try? await Task.sleep(for: .milliseconds(650))
         guard !Task.isCancelled else { return }
         do {
@@ -44,9 +48,13 @@ final class FoodSearchModel {
             // A product already kept (with its filled nutrients) shows as the kept one, and only once.
             let kept = await FoodLibrary.preferKept(store: store, results)
             let localIds = Set(found.map(\.id))
+            guard !Task.isCancelled else { return }
             online = kept.filter { !localIds.contains($0.id) }
+            searchingOnline = false
         } catch {
-            if !Task.isCancelled { onlineFailed = true }
+            guard !Task.isCancelled else { return }
+            onlineFailed = true
+            searchingOnline = false
         }
     }
 

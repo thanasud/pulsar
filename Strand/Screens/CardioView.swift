@@ -56,30 +56,34 @@ struct CardioView: View {
     var body: some View {
         ScrollViewReader { proxy in
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
+            VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
                 analysisHeader
-                if !model.loaded {
-                    ProgressView().frame(maxWidth: .infinity)
-                } else if model.sessions.isEmpty {
-                    emptyState
-                } else if NoopVisualStyle.skin == .forge {
-                    forgeBody(proxy)
-                } else {
-                    weekControl
-                    loadHero
-                    if NoopVisualStyle.skin != .forge { readingGuide }
-                    weekFigures
-                    loadChart
-                    TrainingHistoryLink(focus: .cardio) {
-                        TrainingHistoryRow(subtitle: String(localized: "See how heart-rate load and estimated fitness changed over time"))
+                LoadingFade(loaded: model.loaded) {
+                    PageLoading(what: "Loading your sessions…", title: "Reading your sessions", symbol: "figure.run")
+                } content: {
+                    LazyVStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
+                        if model.sessions.isEmpty {
+                            emptyState
+                        } else if NoopVisualStyle.skin == .forge {
+                            forgeBody(proxy)
+                        } else {
+                            weekControl
+                            loadHero
+                            if NoopVisualStyle.skin != .forge { readingGuide }
+                            weekFigures
+                            loadChart
+                            TrainingHistoryLink(focus: .cardio) {
+                                TrainingHistoryRow(subtitle: String(localized: "See how heart-rate load and estimated fitness changed over time"))
+                            }
+                            intensityCard.id("intensity")
+                            activityTiles(proxy)
+                            sportMix
+                            sportProgress.id("progress")
+                            bestsCard
+                            recentSessions
+                            explainers
+                        }
                     }
-                    intensityCard.id("intensity")
-                    activityTiles(proxy)
-                    sportMix
-                    sportProgress.id("progress")
-                    bestsCard
-                    recentSessions
-                    explainers
                 }
             }
             .padding(NoopMetrics.screenPadding)

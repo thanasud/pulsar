@@ -26,6 +26,14 @@ enum MetricDetailInsights {
         (scoreInputs[a]?.contains(b) ?? false) || (scoreInputs[b]?.contains(a) ?? false)
     }
 
+    /// The last [days] calendar days of [series] (ascending by day), counted back from its latest reading. Day keys
+    /// sort as text, so one cut-off key decides and no day has to be parsed.
+    static func lastDays(_ days: Int, of series: [(day: String, value: Double)]) -> [(day: String, value: Double)] {
+        guard let last = series.last?.day else { return [] }
+        let cutoff = WeeklyDigestEngine.addDays(last, -(days - 1))
+        return Array(series.drop { $0.day < cutoff })
+    }
+
     /// The window immediately before the visible one, as many readings long, taken from the full [series]
     /// (ascending by day). Empty for the all-history view or when nothing precedes the window.
     static func previousWindow(series: [(day: String, value: Double)], windowed: [(day: String, value: Double)],
@@ -47,6 +55,7 @@ enum MetricDetailInsights {
         guard !myDays.isEmpty else { return [] }
         var rows: [Correlation] = []
         for entry in others {
+            if Task.isCancelled { return [] }
             if isScoreAndInput(metricKey, entry.metric.key) { continue }
             let otherWindowed = entry.series.filter { myDays.contains($0.day) }
             let pairs = CorrelationEngine.alignByDay(windowed, otherWindowed)

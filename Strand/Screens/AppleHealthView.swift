@@ -542,10 +542,12 @@ struct AppleHealthView: View {
                             await load()
                         }
                     } label: {
-                        Label("Enable Apple Health", systemImage: "heart.fill")
+                        Label(health.syncing ? "Syncing…" : "Enable Apple Health", systemImage: "heart.fill")
                     }
                     .buttonStyle(.noopProminent)
                     .tint(StrandPalette.metricCyan)
+                    .disabled(health.syncing)
+                    syncProblem
                     if health.auth == .denied {
                         Text("If you don't see the prompt, enable NOOP under Settings › Health › Data Access & Devices.")
                             .font(StrandFont.footnote)
@@ -575,11 +577,12 @@ struct AppleHealthView: View {
                             await load()
                         }
                     } label: {
-                        Label("Sync now", systemImage: "arrow.triangle.2.circlepath")
+                        Label(health.syncing ? "Syncing…" : "Sync now", systemImage: "arrow.triangle.2.circlepath")
                     }
                     .buttonStyle(.bordered)
                     .tint(StrandPalette.metricCyan)
                     .disabled(health.syncing)
+                    syncProblem
 
                     if health.fullHistoryImporting {
                         VStack(alignment: .leading, spacing: 6) {
@@ -762,13 +765,30 @@ struct AppleHealthView: View {
                         }
                     }
                 }
+        }
+    }
 
-                if let err = health.lastError {
-                    Text(err)
-                        .font(StrandFont.footnote)
-                        .foregroundStyle(StrandPalette.statusCritical)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+    /// Why the last sync brought nothing, right under the button that starts one.
+    @ViewBuilder private var syncProblem: some View {
+        if !health.syncing, let text = health.lastError ?? refusalText {
+            Text(text)
+                .font(StrandFont.footnote)
+                .foregroundStyle(health.lastError == nil ? StrandPalette.statusWarningForeground : StrandPalette.statusCritical)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// A pass that was declined without an error. A pass that met another running one, or was stopped, is not a problem.
+    private var refusalText: String? {
+        switch health.lastRefusal {
+        case .deviceLocked:
+            return String(localized: "The phone was locked, so Apple Health could not be read. Tap Sync now.")
+        case .noStore:
+            return String(localized: "Your data was not ready yet. Tap Sync now in a moment.")
+        case .stepsUnreadable, .readsFailed, .workoutsUnreadable, .importFailed, .writeBackFailed:
+            return String(localized: "The last sync did not finish. Tap Sync now.")
+        case .notAuthorized, .alreadyRunning, .badWindow, .cancelled, nil:
+            return nil
         }
     }
 
