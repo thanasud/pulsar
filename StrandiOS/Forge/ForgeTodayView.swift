@@ -53,6 +53,7 @@ struct ForgeTodayView: View {
 
 
     @State private var snapshot = Snapshot()
+    @State private var strapWarning: StrapSyncWarning?
     /// What the last full read gathered, so the coach's Momentum words can be laid over it without reading again.
     @State private var lastRead = LastRead()
     /// Counts returns to the foreground; part of `reloadKey`, so a return reads through the same wait as a change.
@@ -181,10 +182,11 @@ struct ForgeTodayView: View {
                             ForgeCoachButton(page: .today, day: Repository.logicalDayKey(Date()))
                         }
                             .id("forge-today-top")
+                            .background { StrapSyncWarningWatch(warning: $strapWarning) }
                         VStack(alignment: .leading, spacing: 14) {
                             HealthAlertBanner()
                             // Says it where the wearer looks when the strap sends only live heart rate (2026-12-09).
-                            StrapSyncWarningCard()
+                            if let strapWarning { StrapSyncWarningCard(warning: strapWarning) }
                             // The wearer's status stands under the title (`ForgeStatusChip`), not again here.
                             ActiveWorkoutIndicatorSection()
                             // What NOOP is doing in the first week, so a new wearer knows why Charge is still empty.
