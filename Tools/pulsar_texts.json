@@ -19160,6 +19160,14 @@
    "en": "Not offered while safety settings hold back max-strength goals",
    "th": "ไม่มีให้เลือกขณะที่ตั้งค่าความปลอดภัยงดเป้าหมายแรงสูงสุด"
   },
+  "Not on the strap yet. It is sent as soon as the strap connects.": {
+   "new": true,
+   "th": "ยังไม่ได้ส่งไปที่สาย จะส่งทันทีที่สายเชื่อมต่อ"
+  },
+  "Not on the strap yet. Send it now.": {
+   "new": true,
+   "th": "ยังไม่ได้ส่งไปที่สาย กดส่งได้เลย"
+  },
   "Not pregnant": {
    "th": "ไม่ได้ตั้งครรภ์"
   },
@@ -24054,6 +24062,10 @@
   "Send after this reply": {
    "th": "ส่งหลังคำตอบนี้"
   },
+  "Send and check again": {
+   "new": true,
+   "th": "ส่งแล้วเช็คอีกครั้ง"
+  },
   "Send now": {
    "new": true,
    "th": "ส่งเลย"
@@ -27670,6 +27682,10 @@
   "The strap alarm is a silent buzz, not a sound": {
    "th": "ปลุกด้วยสายเป็นการสั่น ไม่มีเสียง"
   },
+  "The strap answered that it has no alarm stored. Send it again, and keep a second alarm.": {
+   "new": true,
+   "th": "สายตอบว่าไม่มีนาฬิกาปลุกเก็บไว้ กดส่งอีกครั้ง และตั้งนาฬิกาปลุกสำรองไว้ด้วย"
+  },
   "The strap buzzes a gentle rhythm just below your current heart rate, a felt metronome to relax toward. It trails your heart down rather than yanking it, and stops on its own.": {
    "en": "The strap buzzes just below your heart rate to help you relax, then stops by itself.",
    "th": "สายสั่นเบาๆ ช้ากว่าชีพจรเล็กน้อยเพื่อพาให้ผ่อนคลาย และหยุดเอง"
@@ -27682,8 +27698,20 @@
    "en": "The strap buzzes with your phone's next alarm.",
    "th": "สายสั่นพร้อมปลุกครั้งถัดไปของโทรศัพท์"
   },
+  "The strap confirmed it: %@.": {
+   "new": true,
+   "th": "สายยืนยันแล้ว: %@"
+  },
   "The strap did not keep the time": {
    "th": "สายไม่ได้เก็บเวลาไว้"
+  },
+  "The strap has a different time stored: %@. Send it again.": {
+   "new": true,
+   "th": "สายเก็บเวลาอื่นไว้: %@ กดส่งอีกครั้ง"
+  },
+  "The strap has not confirmed this time yet.": {
+   "new": true,
+   "th": "สายยังไม่ได้ยืนยันเวลานี้"
   },
   "The strap has not reported its level on this connection yet. It usually does within a few minutes.": {
    "en": "No battery level yet. It usually comes within minutes.",

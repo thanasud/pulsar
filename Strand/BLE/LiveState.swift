@@ -38,6 +38,8 @@ public final class LiveState: ObservableObject {
     /// then refused deeper down in silence. Gating on this makes them unavailable exactly when the sync
     /// would have been declined anyway — never when it would have run. Kotlin twin: `LiveState.historyReady`.
     @Published public var historyReady: Bool = false
+    /// The strap is there and takes what it is sent: what every button that needs it asks before it offers itself.
+    public var strapReady: Bool { connected && bonded && historyReady }
     /// #34: bumped by BLEManager once a WHOOP 4.0 connection has BOTH run its connect handshake (hello +
     /// SET_CLOCK, exactly once — `connectHandshakeDone`) AND had the cmd-notify characteristic confirm
     /// subscribed (`didUpdateNotificationStateFor` for it fired with `isNotifying == true`) — whichever of

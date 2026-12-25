@@ -423,18 +423,9 @@ struct SmartAlarmView: View {
                             .foregroundStyle(StrandPalette.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if let expected = nextStrapAlarm() {
-                            if let statusLine = whoop5AlarmStatusLine(expected: expected) {
-                                Text(statusLine)
-                                    .font(StrandFont.footnote)
-                                    .foregroundStyle(StrandPalette.textSecondary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            Button {
-                                rearmStrapAlarmIfOn()
-                            } label: {
-                                Text("Send and check again")
-                            }
-                            .buttonStyle(NoopButtonStyle(.secondary, fullWidth: true))
+                            Whoop5AlarmStatus(answer: whoop5AlarmAnswer(expected: expected),
+                                              answeredAt: max(alarmLastReportedAt, alarmLastReportedNoneAt),
+                                              onSend: rearmStrapAlarmIfOn)
                         }
                     } else {
                         if !Self.forge {
@@ -842,11 +833,13 @@ struct SmartAlarmView: View {
         UserDefaults.standard.set(true, forKey: doneKey)
     }
 
-    /// One-line readback status for a WHOOP 5/MG alarm, or nil when nothing was sent or the sent alarm is already past.
-    private func whoop5AlarmStatusLine(expected: Date, now: Date = Date()) -> String? {
-        if alarmLastArmSentEpoch > 0 && Double(alarmLastArmSentEpoch) < now.timeIntervalSince1970 {
-            return nil
-        }
+    /// What a WHOOP 5/MG strap said about the next alarm in one line, or nil while that time has not been sent to it:
+    /// the last one sent is past, went to another strap or was for another time.
+    private func whoop5AlarmAnswer(expected: Date, now: Date = Date()) -> String? {
+        guard Double(alarmLastArmSentEpoch) > now.timeIntervalSince1970,
+              alarmLastArmDeviceId == model.ble.deviceId,
+              abs(alarmLastArmSentEpoch - Int(expected.timeIntervalSince1970)) <= AlarmReadback.toleranceS
+        else { return nil }
         let status = AlarmReadback.stored(
             expectedEpoch: Int(expected.timeIntervalSince1970),
             sentEpoch: alarmLastArmSentEpoch > 0 ? alarmLastArmSentEpoch : nil,
@@ -861,15 +854,15 @@ struct SmartAlarmView: View {
         case .notSent:
             return nil
         case .noAnswer:
-            return "The strap has not confirmed this time yet."
+            return String(localized: "The strap has not confirmed this time yet.")
         case .kept(let epoch):
             let time = NextStrapAlarm.Style.app.format(Date(timeIntervalSince1970: TimeInterval(epoch)), skeleton: "EEE")
-            return "The strap confirmed it: \(time)."
+            return String(localized: "The strap confirmed it: \(time).")
         case .other(let epoch):
             let time = NextStrapAlarm.Style.app.format(Date(timeIntervalSince1970: TimeInterval(epoch)), skeleton: "EEE")
-            return "The strap has a different time stored: \(time). Send it again."
+            return String(localized: "The strap has a different time stored: \(time). Send it again.")
         case .nothing:
-            return "The strap answered that it has no alarm stored. Send it again, and keep a second alarm."
+            return String(localized: "The strap answered that it has no alarm stored. Send it again, and keep a second alarm.")
         }
     }
 
@@ -1064,5 +1057,51 @@ struct SmartAlarmView: View {
         case 7: return String(localized: "Sat")
         default: return "?"
         }
+    }
+}
+
+/// What a WHOOP 5/MG strap has stored for the next alarm, and the button that sends it again. Its own view, so the
+/// link's state, which moves with every heartbeat, redraws this line and not the page.
+private struct Whoop5AlarmStatus: View {
+    @EnvironmentObject private var live: LiveState
+    /// The strap's own answer, nil while the time has not been sent to it.
+    let answer: String?
+    /// When the strap last answered; a newer one ends the check.
+    let answeredAt: Double
+    let onSend: () -> Void
+    @State private var checkingSince: Date?
+
+    /// How long the strap is given to answer before the line says that it has not.
+    private static let patience: UInt64 = 10_000_000_000
+
+    private var line: String {
+        if checkingSince != nil { return String(localized: "Checking…") }
+        if let answer { return answer }
+        return live.strapReady
+            ? String(localized: "Not on the strap yet. Send it now.")
+            : String(localized: "Not on the strap yet. It is sent as soon as the strap connects.")
+    }
+
+    var body: some View {
+        Text(line)
+            .font(StrandFont.footnote)
+            .foregroundStyle(answer == nil && checkingSince == nil ? StrandPalette.statusWarningForeground
+                                                                   : StrandPalette.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onChangeCompat(of: answeredAt) { _ in checkingSince = nil }
+            .task(id: checkingSince) {
+                guard checkingSince != nil else { return }
+                try? await Task.sleep(nanoseconds: Self.patience)
+                if !Task.isCancelled { checkingSince = nil }
+            }
+        Button {
+            checkingSince = Date()
+            onSend()
+        } label: {
+            Text("Send and check again")
+        }
+        .buttonStyle(NoopButtonStyle(.secondary, fullWidth: true))
+        .disabled(!live.strapReady || checkingSince != nil)
     }
 }
