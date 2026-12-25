@@ -452,6 +452,10 @@ final class AICoachEngine: ObservableObject {
     private(set) var liveTurnAsked: Bool = true
     /// How the most recently ended turn finished.
     @Published private(set) var lastTurnOutcome: CoachTurnOutcome?
+    /// Number of chat views currently visible on screen.
+    var visibleChatCount: Int = 0
+    /// Conversation whose asked reply finished while no chat was visible.
+    @Published var readyConversationId: UUID?
     /// Set when the chat is opened from a coach message: the half sheet then opens at full height, so the
     /// message (written above the composer) is in view instead of below the sheet's fold.
     @Published var openChatFullHeight = false
@@ -1408,6 +1412,7 @@ final class AICoachEngine: ObservableObject {
     /// Mark everything the coach said on its own as seen. Called when the chat is opened — the point at
     /// which the user has actually been shown it.
     func markCoachMessagesSeen() {
+        readyConversationId = nil
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastSeenCoachMessageKey)
         objectWillChange.send()   // `hasUnseenCoachMessage` is computed
     }
@@ -1551,6 +1556,9 @@ final class AICoachEngine: ObservableObject {
         phaseSince = Date()
         deepTurn = false
         lastTurnOutcome = outcome
+        if asked && outcome == .completed && visibleChatCount == 0 {
+            readyConversationId = activeConversationID
+        }
         if outcome == .completed {
             attachPendingVersions()
         }

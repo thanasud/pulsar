@@ -901,6 +901,9 @@ struct RootTabView: View {
     /// bar has no coach tab since Nutrition took the fifth place (owner, 2026-11-21): an iPhone shows five.
     private func presentCoach() {
         guard coachFeatureEnabled else { return }
+        if let readyId = coach.readyConversationId {
+            coach.switchTo(readyId)
+        }
         showCoach = true
     }
 
@@ -968,10 +971,20 @@ struct RootTabView: View {
         ForgeHealthView(onProfile: { showAllFeatures = true }, onAsk: askCoach)
     }
 
-    /// Whether Today can be seen: its tab is open and none of this shell's sheets lies over it. A sheet leaves
-    /// the page in place underneath, so without this the rings go on drawing behind Settings.
+    /// Whether Today can be seen: its tab is open and none of this shell's sheets or covers lies over it.
+    /// A sheet leaves the page in place underneath, so without this the rings go on drawing behind the coach or Settings.
     private var forgeTodayInView: Bool {
-        selectedTab == 0 && !showAllFeatures && !showDevices && quickAction == nil && routedPillar == nil
+        selectedTab == 0
+            && !showAllFeatures
+            && !showDevices
+            && quickAction == nil
+            && routedPillar == nil
+            && !showCoach
+            && !showMorningJournal
+            && poppedLetter == nil
+            && !showLiveSession
+            && !session.isPresented
+            && session.staleDraft == nil
     }
 
     @ViewBuilder private var forgeTabView: some View {

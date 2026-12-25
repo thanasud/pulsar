@@ -622,6 +622,8 @@ struct CoachView: View {
         .padding(.bottom, 4)
         // Drive the breathing avatar off the send state, once per state change (not per token).
         .onChangeCompat(of: coach.sending) { sending in breathing = sending }
+        .onAppear { coach.visibleChatCount += 1 }
+        .onDisappear { coach.visibleChatCount = max(0, coach.visibleChatCount - 1) }
     }
 
     /// A round glass button in the header.

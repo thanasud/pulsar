@@ -107,6 +107,8 @@ struct ForgeTodayView: View {
     @State private var askLessOften: String?
     /// Entries whose "explain this" or inline answer is being written.
     @State private var asking: Set<String> = []
+    /// Entries whose inline answer or explanation did not come back.
+    @State private var inlineFailed: Set<String> = []
     @ObservedObject private var goalStore = CoachGoalStore.shared
     /// The nightly vitals as the Health tab and Today's tiles read them; "a calm day so far" asks it.
     @ObservedObject private var vitals = ForgeVitalsReadout.shared
@@ -318,9 +320,12 @@ struct ForgeTodayView: View {
         }
     }
 
-    /// Re-read when the day list, today's stored row or the coach transcript moves, or the app comes back.
+    /// Re-read when the day list, today's stored row or the newest coach-initiated note moves, or the app comes back.
     private var reloadKey: String {
-        let lastNote = coach.conversations.last?.messages.last?.id.uuidString ?? ""
+        let lastNote = coach.conversations.lazy
+            .flatMap(\.messages)
+            .filter { $0.role == .assistant && $0.origin.isCoachInitiated }
+            .max(by: { $0.date < $1.date })?.id.uuidString ?? ""
         return "\(foregroundReturns)|\(repo.days.count)|\(repo.today?.day ?? "")|\(repo.today?.strain ?? -1)|\(repo.today?.recovery ?? -1)|\(lastNote)|\(coachFeatureEnabled)|\(repo.refreshSeq)|\(repo.hydrationSeq)|\(repo.sleepPresentationRevision)|\(repo.workoutAnnotationRevision)"
     }
 
@@ -1106,17 +1111,23 @@ struct ForgeTodayView: View {
         guard let id = entry.sourceId.flatMap(UUID.init(uuidString:)), coach.isConfigured, coach.dataConsent else {
             focusNote(entry); onAsk(reply); return
         }
+        inlineFailed.remove(entry.id)
         asking.insert(entry.id)
         Task {
-            await coach.answerInline(to: id, question: reply)
+            let ok = await coach.answerInline(to: id, question: reply)
             asking.remove(entry.id)
+            if ok {
+                inlineFailed.remove(entry.id)
+            } else {
+                inlineFailed.insert(entry.id)
+            }
             await load()
         }
     }
 
     /// Questions asked under a note and the coach's answers, two sentences each; the chat has the rest.
     @ViewBuilder private func followUps(_ entry: ForgeTimeline.Entry) -> some View {
-        if !entry.followUps.isEmpty || asking.contains(entry.id) {
+        if !entry.followUps.isEmpty || asking.contains(entry.id) || inlineFailed.contains(entry.id) {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(entry.followUps.suffix(2).enumerated()), id: \.offset) { _, item in
                     VStack(alignment: .leading, spacing: 3) {
@@ -1127,7 +1138,26 @@ struct ForgeTodayView: View {
                     }
                 }
                 if asking.contains(entry.id) {
-                    ProgressView().controlSize(.small)
+                    CoachThinkingLine(
+                        name: CoachIdentityStore.shared.identity.name,
+                        tool: coach.activeTool,
+                        transcribing: coach.transcribingVoice,
+                        phase: coach.phase,
+                        asked: coach.liveTurnAsked,
+                        since: coach.phaseSince,
+                        avatarSize: 22
+                    )
+                } else if inlineFailed.contains(entry.id) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("The coach did not answer. Try again.")
+                            .font(ForgeFont.body)
+                            .foregroundStyle(ForgeColor.secondaryOnPicture)
+                        if let reply = entry.replies.first {
+                            ForgeChip(title: String(localized: "Try again"), systemImage: "arrow.clockwise") {
+                                answer(entry, reply)
+                            }
+                        }
+                    }
                 } else {
                     Button("More in the chat") { focusNote(entry); onCoach() }
                         .font(.system(.footnote, weight: .semibold)).foregroundStyle(ForgeColor.accent)
@@ -1165,14 +1195,32 @@ struct ForgeTodayView: View {
                 .background(RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous).fill(ForgeColor.fill))
         } else if coachFeatureEnabled, coach.isConfigured {
             if asking.contains(key) {
-                ProgressView().controlSize(.small)
+                CoachThinkingLine(
+                    name: CoachIdentityStore.shared.identity.name,
+                    tool: coach.activeTool,
+                    transcribing: coach.transcribingVoice,
+                    phase: coach.phase,
+                    asked: coach.liveTurnAsked,
+                    since: coach.phaseSince,
+                    avatarSize: 22
+                )
             } else {
-                ForgeChip(title: String(localized: "Explain this"), systemImage: "sparkles") {
-                    asking.insert(key)
-                    Task {
-                        await coach.explainInline(key: key, title: title, figures: figures)
-                        asking.remove(key)
-                        await load()
+                VStack(alignment: .leading, spacing: 6) {
+                    if inlineFailed.contains(key) {
+                        Text("The coach did not answer. Try again.")
+                            .font(ForgeFont.body)
+                            .foregroundStyle(ForgeColor.secondaryOnPicture)
+                    }
+                    ForgeChip(title: String(localized: inlineFailed.contains(key) ? "Try again" : "Explain this"),
+                              systemImage: inlineFailed.contains(key) ? "arrow.clockwise" : "sparkles") {
+                        inlineFailed.remove(key)
+                        asking.insert(key)
+                        Task {
+                            let ok = await coach.explainInline(key: key, title: title, figures: figures)
+                            asking.remove(key)
+                            if !ok { inlineFailed.insert(key) }
+                            await load()
+                        }
                     }
                 }
             }
