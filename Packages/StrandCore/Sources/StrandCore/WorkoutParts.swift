@@ -1,0 +1,297 @@
+import Foundation
+import WhoopStore
+import StrandAnalytics
+
+/// Pure helpers for multi-part workouts (for example, several football matches in one evening with rests
+/// between them). Each part is stored as its own `workout` row and linked in `workoutPart(groupId)`.
+///
+/// Analysis migration required: no.
+public enum WorkoutParts {
+    public static let minPartSeconds = 60
+    public static let minSplitSeconds = 7 * 60
+    public static let splitRestSeconds = 5 * 60
+    public static let defaultAddedPartSeconds = 10 * 60
+
+    public enum Edge: Sendable, Equatable {
+        case start
+        case end
+    }
+
+    public struct Rest: Equatable, Sendable {
+        public let startTs: Int
+        public let endTs: Int
+
+        public var durationS: Int { max(0, endTs - startTs) }
+
+        public init(startTs: Int, endTs: Int) {
+            self.startTs = startTs
+            self.endTs = endTs
+        }
+    }
+
+    /// Folds the member rows of one multi-part workout into a single display/summary row.
+    ///
+    /// Rules (E1 + R10):
+    /// - `startTs` from the first part, `endTs` from the last (`max`).
+    /// - `sport`, `source`, and `notes` from the first part.
+    /// - `durationS`, `energyKcal`, `distanceM`, and `steps` are summed (optional sums are nil only when
+    ///   NO part has a value).
+    /// - `avgHr` is weighted by part duration over parts with `avgHr > 0`.
+    /// - `maxHr` is the max over parts with a value.
+    /// - `strain` sums `StrainScorer.effortLoad(forEffortValue:)` over parts with a value (nil only when
+    ///   NO part has one).
+    /// - `zonesJSON` is always nil on a folded row.
+    public static func folded(_ parts: [WorkoutRow]) -> WorkoutRow {
+        let sorted = parts.sorted {
+            if $0.startTs != $1.startTs { return $0.startTs < $1.startTs }
+            return $0.endTs < $1.endTs
+        }
+        guard let first = sorted.first else {
+            preconditionFailure("WorkoutParts.folded requires at least one part")
+        }
+        if sorted.count == 1 { return first }
+
+        let endTs = sorted.map(\.endTs).max() ?? first.endTs
+        let totalDuration = sorted.reduce(0.0) { $0 + partDuration($1) }
+
+        let kcals = sorted.compactMap(\.energyKcal)
+        let energyKcal: Double? = kcals.isEmpty ? nil : kcals.reduce(0, +)
+
+        var hrWeightSum = 0.0
+        var hrWeightedSum = 0.0
+        for part in sorted {
+            guard let hr = part.avgHr, hr > 0 else { continue }
+            let weight = max(1.0, partDuration(part))
+            hrWeightedSum += Double(hr) * weight
+            hrWeightSum += weight
+        }
+        let avgHr: Int? = hrWeightSum > 0 ? Int((hrWeightedSum / hrWeightSum).rounded()) : nil
+
+        let maxHr = sorted.compactMap(\.maxHr).max()
+
+        let strains = sorted.compactMap(\.strain)
+        let strain: Double? = strains.isEmpty
+            ? nil
+            : StrainScorer.effortValue(load: strains.reduce(0.0) { $0 + StrainScorer.effortLoad(forEffortValue: $1) })
+
+        let distances = sorted.compactMap(\.distanceM)
+        let distanceM: Double? = distances.isEmpty ? nil : distances.reduce(0, +)
+
+        let stepCounts = sorted.compactMap(\.steps)
+        let steps: Int? = stepCounts.isEmpty ? nil : stepCounts.reduce(0, +)
+
+        return WorkoutRow(
+            startTs: first.startTs,
+            endTs: endTs,
+            sport: first.sport,
+            source: first.source,
+            durationS: totalDuration,
+            energyKcal: energyKcal,
+            avgHr: avgHr,
+            maxHr: maxHr,
+            strain: strain,
+            distanceM: distanceM,
+            zonesJSON: nil,
+            notes: first.notes,
+            steps: steps
+        )
+    }
+
+    /// Replaces the members of each linked group in `rows` with one `folded` row, leaving unlinked rows
+    /// untouched, ordered newest first (`startTs` descending). A group with only one remaining member
+    /// folds to that row.
+    public static func fold(
+        rows: [WorkoutRow],
+        links: [WorkoutKey: String],
+        keyForRow: ((WorkoutRow) -> WorkoutKey)? = nil
+    ) -> [WorkoutRow] {
+        guard !links.isEmpty else {
+            return rows.sorted { $0.startTs > $1.startTs }
+        }
+        let byStartSport: [StartSport: String]? = keyForRow == nil
+            ? Dictionary(links.map { (StartSport(startTs: $0.key.startTs, sport: $0.key.sport), $0.value) },
+                         uniquingKeysWith: { first, _ in first })
+            : nil
+
+        var grouped: [String: [WorkoutRow]] = [:]
+        var unlinked: [WorkoutRow] = []
+        for row in rows {
+            let groupId: String?
+            if let keyForRow {
+                groupId = links[keyForRow(row)]
+            } else {
+                groupId = byStartSport?[StartSport(startTs: row.startTs, sport: row.sport)]
+            }
+            if let groupId {
+                grouped[groupId, default: []].append(row)
+            } else {
+                unlinked.append(row)
+            }
+        }
+        let foldedGroups = grouped.values.map(folded)
+        return (unlinked + foldedGroups).sorted { $0.startTs > $1.startTs }
+    }
+
+    /// Rest gaps between consecutive parts (ordered by start time).
+    public static func rests(_ parts: [WorkoutRow]) -> [Rest] {
+        let sorted = parts.sorted { $0.startTs < $1.startTs }
+        guard sorted.count > 1 else { return [] }
+        var out: [Rest] = []
+        for i in 0..<(sorted.count - 1) {
+            let a = sorted[i], b = sorted[i + 1]
+            if b.startTs > a.endTs {
+                out.append(Rest(startTs: a.endTs, endTs: b.startTs))
+            }
+        }
+        return out
+    }
+
+    /// Appends a new part after the last part (default 10 min, clamped to `nowTs`).
+    public static func adding(
+        to parts: [WorkoutRow],
+        durationS: Int = defaultAddedPartSeconds,
+        nowTs: Int
+    ) -> [WorkoutRow] {
+        let sorted = parts.sorted { $0.startTs < $1.startTs }
+        guard let last = sorted.last else { return [] }
+        let targetDuration = max(minPartSeconds, durationS)
+        let candidateStart = last.endTs + 60
+        let startTs: Int
+        if candidateStart + minPartSeconds <= nowTs {
+            startTs = candidateStart
+        } else if last.endTs + minPartSeconds <= nowTs {
+            startTs = last.endTs
+        } else {
+            return sorted
+        }
+        let endTs = min(nowTs, startTs + targetDuration)
+        guard endTs - startTs >= minPartSeconds else { return sorted }
+        let added = WorkoutRow(
+            startTs: startTs,
+            endTs: endTs,
+            sport: last.sport,
+            source: "manual",
+            durationS: Double(endTs - startTs),
+            energyKcal: nil,
+            avgHr: nil,
+            maxHr: nil,
+            strain: nil,
+            distanceM: nil,
+            zonesJSON: nil,
+            notes: nil,
+            steps: nil
+        )
+        return sorted + [added]
+    }
+
+    /// Moves one edge of `parts[index]` to `ts`, clamped so the part stays at least 60 s long, never
+    /// crosses a neighbour, and never passes `nowTs`.
+    public static func moving(
+        edge: Edge,
+        of index: Int,
+        in parts: [WorkoutRow],
+        to ts: Int,
+        nowTs: Int
+    ) -> [WorkoutRow] {
+        var result = parts.sorted { $0.startTs < $1.startTs }
+        guard result.indices.contains(index) else { return result }
+        let current = result[index]
+        let lowerBound = index > 0 ? result[index - 1].endTs : Int.min
+        let upperBound = index + 1 < result.count ? min(result[index + 1].startTs, nowTs) : nowTs
+
+        let newStart: Int
+        let newEnd: Int
+        switch edge {
+        case .start:
+            let maxStart = current.endTs - minPartSeconds
+            newStart = min(max(ts, lowerBound), maxStart)
+            newEnd = current.endTs
+        case .end:
+            let minEnd = current.startTs + minPartSeconds
+            newStart = current.startTs
+            newEnd = max(min(ts, upperBound), minEnd)
+        }
+        if newStart == current.startTs && newEnd == current.endTs { return result }
+        result[index] = WorkoutRow(
+            startTs: newStart,
+            endTs: newEnd,
+            sport: current.sport,
+            source: current.source,
+            durationS: Double(newEnd - newStart),
+            energyKcal: current.energyKcal,
+            avgHr: current.avgHr,
+            maxHr: current.maxHr,
+            strain: current.strain,
+            distanceM: current.distanceM,
+            zonesJSON: current.zonesJSON,
+            notes: current.notes,
+            steps: current.steps
+        )
+        return result
+    }
+
+    /// Splits `parts[index]` into two parts separated by a 5-minute rest. Needs at least 7 minutes.
+    public static func splitting(_ parts: [WorkoutRow], at index: Int) -> [WorkoutRow] {
+        var result = parts.sorted { $0.startTs < $1.startTs }
+        guard result.indices.contains(index) else { return result }
+        let target = result[index]
+        let span = target.endTs - target.startTs
+        guard span >= minSplitSeconds else { return result }
+
+        let active = span - splitRestSeconds
+        let firstLen = active / 2
+        let secondStart = target.startTs + firstLen + splitRestSeconds
+
+        let first = WorkoutRow(
+            startTs: target.startTs,
+            endTs: target.startTs + firstLen,
+            sport: target.sport,
+            source: target.source,
+            durationS: Double(firstLen),
+            energyKcal: nil,
+            avgHr: nil,
+            maxHr: nil,
+            strain: nil,
+            distanceM: nil,
+            zonesJSON: nil,
+            notes: target.notes,
+            steps: nil
+        )
+        let second = WorkoutRow(
+            startTs: secondStart,
+            endTs: target.endTs,
+            sport: target.sport,
+            source: "manual",
+            durationS: Double(target.endTs - secondStart),
+            energyKcal: nil,
+            avgHr: nil,
+            maxHr: nil,
+            strain: nil,
+            distanceM: nil,
+            zonesJSON: nil,
+            notes: nil,
+            steps: nil
+        )
+        result.replaceSubrange(index...index, with: [first, second])
+        return result
+    }
+
+    /// Removes `parts[index]`, never removing the last remaining part.
+    public static func removing(at index: Int, from parts: [WorkoutRow]) -> [WorkoutRow] {
+        let sorted = parts.sorted { $0.startTs < $1.startTs }
+        guard sorted.count > 1, sorted.indices.contains(index) else { return sorted }
+        var result = sorted
+        result.remove(at: index)
+        return result
+    }
+
+    /// Stable duration of one part in seconds.
+    public static func partDuration(_ row: WorkoutRow) -> Double {
+        row.durationS ?? Double(max(0, row.endTs - row.startTs))
+    }
+
+    private struct StartSport: Hashable {
+        let startTs: Int
+        let sport: String
+    }
+}

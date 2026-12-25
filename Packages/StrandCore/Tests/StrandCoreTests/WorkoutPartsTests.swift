@@ -1,0 +1,130 @@
+import XCTest
+import WhoopStore
+import StrandAnalytics
+@testable import StrandCore
+
+final class WorkoutPartsTests: XCTestCase {
+    private func part(_ start: Int, _ end: Int, sport: String = "soccer", source: String = "detected-confirmed",
+                      kcal: Double? = nil, avgHr: Int? = nil, maxHr: Int? = nil, strain: Double? = nil,
+                      distanceM: Double? = nil, steps: Int? = nil, zonesJSON: String? = "{\"z1\":10}",
+                      notes: String? = nil) -> WorkoutRow {
+        WorkoutRow(startTs: start, endTs: end, sport: sport, source: source,
+                   durationS: Double(end - start), energyKcal: kcal,
+                   avgHr: avgHr, maxHr: maxHr, strain: strain, distanceM: distanceM,
+                   zonesJSON: zonesJSON, notes: notes, steps: steps)
+    }
+
+    func testFoldedFootballEveningMatchesSpec() {
+        // 19:02-19:21 (19 min = 1140 s), 19:38-20:00 (22 min = 1320 s), 20:21-20:41 (20 min = 1200 s)
+        let p1 = part(0, 1140, kcal: 200, avgHr: 150, maxHr: 175, strain: 30, distanceM: 2100, steps: 2400, notes: "league")
+        let p2 = part(2160, 3480, kcal: 250, avgHr: 160, maxHr: 184, strain: 35, distanceM: 2500, steps: 2800, notes: "ignored")
+        let p3 = part(4740, 5940, kcal: 210, avgHr: 155, maxHr: 180, strain: 32, distanceM: 2200, steps: 2500)
+
+        let folded = WorkoutParts.folded([p3, p1, p2])
+        XCTAssertEqual(folded.startTs, 0)
+        XCTAssertEqual(folded.endTs, 5940)
+        XCTAssertEqual(folded.sport, "soccer")
+        XCTAssertEqual(folded.source, "detected-confirmed")
+        XCTAssertEqual(folded.durationS, 61 * 60)
+        XCTAssertEqual(folded.energyKcal, 660)
+        let weightedHr = 150.0 * 1140.0 + 160.0 * 1320.0 + 155.0 * 1200.0
+        let totalSeconds = 1140.0 + 1320.0 + 1200.0
+        let expectedAvg = Int((weightedHr / totalSeconds).rounded())
+        XCTAssertEqual(folded.avgHr, expectedAvg)
+        XCTAssertEqual(folded.maxHr, 184)
+        let expectedLoad = [30.0, 35.0, 32.0].reduce(0.0) { $0 + StrainScorer.effortLoad(forEffortValue: $1) }
+        XCTAssertEqual(folded.strain, StrainScorer.effortValue(load: expectedLoad))
+        XCTAssertEqual(folded.distanceM, 6800)
+        XCTAssertEqual(folded.steps, 7700)
+        XCTAssertNil(folded.zonesJSON)
+        XCTAssertEqual(folded.notes, "league")
+    }
+
+    func testFoldedR10PartialStrainAndCaloriesSumNonNil() {
+        // Short middle part has no effort or calories: R10 says nil only when NO part has one.
+        let p1 = part(0, 1200, kcal: 220, avgHr: 150, maxHr: 170, strain: 28)
+        let p2 = part(1800, 2040, kcal: nil, avgHr: 130, maxHr: 145, strain: nil)
+        let folded = WorkoutParts.folded([p1, p2])
+        XCTAssertEqual(folded.energyKcal, 220)
+        XCTAssertEqual(folded.strain, StrainScorer.effortValue(load: StrainScorer.effortLoad(forEffortValue: 28)))
+
+        let bothNil = WorkoutParts.folded([
+            part(0, 600, kcal: nil, strain: nil),
+            part(1200, 1800, kcal: nil, strain: nil),
+        ])
+        XCTAssertNil(bothNil.energyKcal)
+        XCTAssertNil(bothNil.strain)
+    }
+
+    func testFoldReplacesGroupAndKeepsUnlinkedNewestFirst() {
+        let p1 = part(1000, 2140, kcal: 200)
+        let p2 = part(3160, 4480, kcal: 250)
+        let other = part(5000, 6800, sport: "running", kcal: 300)
+        let links: [WorkoutKey: String] = [
+            WorkoutKey(deviceId: "my-whoop", startTs: 1000, sport: "soccer"): "g1",
+            WorkoutKey(deviceId: "my-whoop", startTs: 3160, sport: "soccer"): "g1",
+        ]
+        let folded = WorkoutParts.fold(rows: [p1, other, p2], links: links)
+        XCTAssertEqual(folded.count, 2)
+        XCTAssertEqual(folded[0], other)
+        XCTAssertEqual(folded[1].startTs, 1000)
+        XCTAssertEqual(folded[1].endTs, 4480)
+        XCTAssertEqual(folded[1].durationS, 2460)
+        XCTAssertEqual(folded[1].energyKcal, 450)
+    }
+
+    func testFoldSingleRemainingMemberReturnsItUnchanged() {
+        let p1 = part(1000, 2000, zonesJSON: "{\"z2\":5}")
+        let links: [WorkoutKey: String] = [
+            WorkoutKey(deviceId: "my-whoop", startTs: 1000, sport: "soccer"): "g1",
+        ]
+        let folded = WorkoutParts.fold(rows: [p1], links: links)
+        XCTAssertEqual(folded, [p1])
+    }
+
+    func testRestsAndEditingHelpers() {
+        let p1 = part(0, 1140)
+        let p2 = part(2160, 3480)
+        let p3 = part(4740, 5940)
+        let rests = WorkoutParts.rests([p1, p2, p3])
+        XCTAssertEqual(rests, [
+            WorkoutParts.Rest(startTs: 1140, endTs: 2160),
+            WorkoutParts.Rest(startTs: 3480, endTs: 4740),
+        ])
+        XCTAssertEqual(rests.map(\.durationS), [1020, 1260])
+
+        // Moving start clamps against neighbour end and keeps >= 60 s.
+        let movedStart = WorkoutParts.moving(edge: .start, of: 1, in: [p1, p2], to: 500, nowTs: 10_000)
+        XCTAssertEqual(movedStart[1].startTs, 1140)
+        XCTAssertEqual(movedStart[1].endTs, 3480)
+        XCTAssertEqual(movedStart[0], p1)
+
+        // Moving end clamps to nowTs and >= 60 s.
+        let movedEnd = WorkoutParts.moving(edge: .end, of: 1, in: [p1, p2], to: 9999, nowTs: 4000)
+        XCTAssertEqual(movedEnd[1].endTs, 4000)
+        let clampedShort = WorkoutParts.moving(edge: .end, of: 1, in: [p1, p2], to: 2165, nowTs: 10_000)
+        XCTAssertEqual(clampedShort[1].endTs, 2220)
+
+        // Splitting needs 7 min and leaves a 5 min rest.
+        let tooShort = WorkoutParts.splitting([part(0, 419)], at: 0)
+        XCTAssertEqual(tooShort.count, 1)
+        let split = WorkoutParts.splitting([part(0, 600, notes: "keep")], at: 0)
+        XCTAssertEqual(split.count, 2)
+        XCTAssertEqual(split[0].startTs, 0)
+        XCTAssertEqual(split[0].endTs, 150)
+        XCTAssertEqual(split[0].notes, "keep")
+        XCTAssertEqual(split[1].startTs, 450)
+        XCTAssertEqual(split[1].endTs, 600)
+        XCTAssertNil(split[1].notes)
+
+        // Adding appends after last, clamped to now.
+        let added = WorkoutParts.adding(to: [p1], nowTs: 1500)
+        XCTAssertEqual(added.count, 2)
+        XCTAssertEqual(added[1].startTs, 1200)
+        XCTAssertEqual(added[1].endTs, 1500)
+
+        // Removing never removes the last part.
+        XCTAssertEqual(WorkoutParts.removing(at: 0, from: [p1, p2]).count, 1)
+        XCTAssertEqual(WorkoutParts.removing(at: 0, from: [p1]).count, 1)
+    }
+}
