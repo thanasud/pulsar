@@ -5,7 +5,8 @@ import StrandDesign
 import WhoopStore
 
 /// The journal's sheets and a run of quick taps, for screenshots (`--demo-screen journal-<part>`): `ask`, `tidy`,
-/// `edit`, and `tap`, which answers ten rows at once; with `--journal-slow-store` they show long before they are stored.
+/// `edit`, `own`, `settings`, and `tap`, which answers ten rows at once; with `--journal-slow-store` they show long
+/// before they are stored.
 ///
 /// Analysis migration required: no.
 struct ForgeJournalDemo: View {
@@ -15,7 +16,9 @@ struct ForgeJournalDemo: View {
     @State private var offset = 0
 
     var body: some View {
-        Group {
+        ZStack {
+            // Without anything on screen the load below would not start.
+            Color.clear
             switch part {
             case "ask": JournalCatalogSheet(model: model)
             case "tidy": JournalTidyUpSheet(model: model)
@@ -23,6 +26,8 @@ struct ForgeJournalDemo: View {
                 if let row = model.page?.rows.first(where: { model.entries[$0.id]?.captures.contains("amount") == true }) {
                     JournalEntryEditor(model: model, row: row)
                 }
+            case "own": JournalOwnEntrySheet(model: model)
+            case "settings": JournalCard { JournalReminderRow() }.padding(16)
             default:
                 ScrollView { JournalDayCard(model: model, dayOffset: $offset).padding(16) }
                     .defaultScrollAnchor(.bottom)
