@@ -105,6 +105,11 @@ struct CoachLocalQueryRouter {
         if !questionWords.isDisjoint(with: logWords) { return true }
         let raw = question.lowercased()
         if thaiLogTerms.contains(where: { raw.contains($0) }) { return true }
+        // Thai is written without spaces, so the word comparison below never finds the wearer's own Thai entries.
+        if knownQuestions.contains(where: { known in
+            known.count >= 3 && known.unicodeScalars.contains { (0x0E00...0x0E7F).contains($0.value) }
+                && raw.contains(known.lowercased())
+        }) { return true }
 
         // "Did I take fish oil last week?" is an explicit retrospective question, unlike "Is fish oil
         // useful?". Require that recall wording AND an overlap with a configured field, so a generic
@@ -132,7 +137,7 @@ struct CoachLocalQueryRouter {
     }
 
     private static let thaiHistoryTerms: [String] = [
-        "ย้อนหลัง", "แนวโน้ม", "ประวัติ", "เปลี่ยนแปลง", "พัฒนาการ",
+        "ย้อนหลัง", "ประวัติ", "พัฒนาการ",
         "ปีที่ผ่านมา", "ปีที่แล้ว", "เดือนที่ผ่านมา", "เดือนที่แล้ว", "ตลอดปี", "ระยะยาว"
     ]
 
@@ -148,7 +153,8 @@ struct CoachLocalQueryRouter {
 
     private static let thaiLogTerms: [String] = [
         "บันทึก", "ไดอารี่", "เจอนัล", "กาแฟ", "คาเฟอีน",
-        "ดื่มน้ำ", "อารมณ์", "ผลแล็บ", "แล็บ", "ตรวจเลือด", "อาหาร"
+        "ดื่มน้ำ", "อารมณ์", "ผลแล็บ", "แล็บ", "ตรวจเลือด", "อาหาร",
+        "เหล้า", "เบียร์", "ไวน์", "แอลกอฮอล์", "ครีเอทีน", "ซาวน่า", "วิตามิน"
     ]
 
     private static func explicitHistoryDays(words: Set<String>, text: String, raw: String) -> Int? {
@@ -174,7 +180,11 @@ struct CoachLocalQueryRouter {
             return true
         }
         if text.contains("last year") || text.contains("letztes jahr") { return true }
-        if thaiHistoryTerms.contains(where: { raw.contains($0) }) { return true }
+        // A question about today keeps the normal tools, which read history too. "แนวโน้ม" also means "likely to",
+        // so it asks for history only together with a value.
+        if !raw.contains("วันนี้"),
+           thaiHistoryTerms.contains(where: { raw.contains($0) })
+            || (raw.contains("แนวโน้ม") && thaiMetric(in: raw) != nil) { return true }
         let historyWords: Set<String> = [
             "last", "past", "over", "previous", "uber", "letzte", "letzten", "letztes",
             "vergangene", "vergangenen"
