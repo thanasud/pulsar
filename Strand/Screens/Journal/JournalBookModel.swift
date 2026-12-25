@@ -84,6 +84,16 @@ final class JournalBookModel: ObservableObject {
         await loadHistory(key: key)
     }
 
+    /// One day's own part alone, for a window that asks a few questions about it: neither now nor after its answers
+    /// is the whole history read.
+    func open(repo: Repository, day: String) async {
+        self.repo = repo
+        self.day = day
+        dayOnly = true
+        await loadDay()
+    }
+    private var dayOnly = false
+
     /// The day's own part: its rows, intakes and sets. Cheap: the core reads the last 90 days for it.
     /// Waits for the taps still being stored, and gives up when it is overtaken by a newer load or tap.
     @discardableResult
@@ -113,7 +123,7 @@ final class JournalBookModel: ObservableObject {
     /// After a write the history part follows in the background, once the taps pause: filling in a day is a run
     /// of taps, and each one used to wait for two reads of the whole journal before the page answered.
     private func scheduleHistory() {
-        guard let repo else { return }
+        guard let repo, !dayOnly else { return }
         historyTask?.cancel()
         historyTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 1_200_000_000)
@@ -358,6 +368,12 @@ final class JournalBookModel: ObservableObject {
         write { try await JournalBook.updateSetting(store: $0, id: id) {
             $0.section = mostlySame ? JournalSection.mostlySame.rawValue : JournalSection.daily.rawValue
         } }
+    }
+
+    /// When the windows ask about an entry.
+    @discardableResult
+    func setAskWhen(_ id: String, _ when: JournalAskWhen) -> Save {
+        write { try await JournalBook.updateSetting(store: $0, id: id) { $0.askWhen = when.rawValue } }
     }
 
     @discardableResult

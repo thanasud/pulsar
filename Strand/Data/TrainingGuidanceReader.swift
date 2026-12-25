@@ -68,6 +68,11 @@ enum TrainingGuidanceReader {
         let sport: String
         let startTs: Int
         let endTs: Int
+        /// The time actually trained, without the rests between the parts of one workout.
+        let durationS: Int
+        /// Whether its times can be changed in the workout editor: an import is never rewritten, and a strength
+        /// session gets its times from its sets.
+        let editable: Bool
     }
 
     struct Snapshot: Sendable {
@@ -533,7 +538,18 @@ enum TrainingGuidanceReader {
                     && !ratedIds.contains(s.id) && starts.isDisjoint(with: ratedStarts)
             }
             .max { $0.row.endTs < $1.row.endTs }
-            .map { RatingAsk(sessionId: $0.id, sport: $0.row.sport, startTs: $0.row.startTs, endTs: $0.row.endTs) }
+            .map {
+                RatingAsk(sessionId: $0.id, sport: $0.row.sport, startTs: $0.row.startTs, endTs: $0.row.endTs,
+                          durationS: Int($0.row.durationS ?? Double($0.row.endTs - $0.row.startTs)), editable: canEditTimes($0))
+            }
+    }
+
+    static func canEditTimes(_ session: UnifiedTrainingSession) -> Bool {
+        guard session.kind != .strength else { return false }
+        switch WorkoutSource.classify(session.row.source) {
+        case .manual, .confirmed, .detected: return true
+        case .whoop, .apple, .lifting, .activityFile, .hevy, .oura: return false
+        }
     }
 }
 
