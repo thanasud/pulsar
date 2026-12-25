@@ -1007,7 +1007,11 @@ private struct CoachPhaseDemoHost: View {
     var body: some View {
         CoachView()
             .environmentObject(coach)
-            .onAppear { seed() }
+            .task {
+                // The page stands first, then the turn starts, as in real use.
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                seed()
+            }
     }
 
     private func seed() {

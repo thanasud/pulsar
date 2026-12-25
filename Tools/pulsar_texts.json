@@ -8618,6 +8618,7 @@
    "th": "กำหนดเอง…"
   },
   "Cut off": {
+   "new": true,
    "th": "คำตอบถูกตัดกลางทาง"
   },
   "Cutoff before bed": {
@@ -15984,6 +15985,7 @@
    "th": "ค้นบาร์โค้ดที่ไม่รู้จักทางออนไลน์"
   },
   "Looking at: %@": {
+   "new": true,
    "th": "กำลังดู: %@"
   },
   "Looking back": {
@@ -20232,6 +20234,7 @@
    "th": "เปิดเอง"
   },
   "Open coach settings": {
+   "new": true,
    "th": "เปิดการตั้งค่าโค้ช"
   },
   "Open journal": {
@@ -22130,6 +22133,7 @@
    "th": "กำลังอ่านจังหวะประจำวัน…"
   },
   "Reading your data…": {
+   "new": true,
    "th": "กำลังอ่านข้อมูลของคุณ…"
   },
   "Reading your days…": {
@@ -22772,6 +22776,7 @@
    "th": "เอาเวลาออก"
   },
   "Remove waiting question": {
+   "new": true,
    "th": "ลบคำถามที่รอส่ง"
   },
   "Remove widget": {
@@ -24047,6 +24052,7 @@
    "th": "ส่งหลังคำตอบนี้"
   },
   "Send now": {
+   "new": true,
    "th": "ส่งเลย"
   },
   "Send voice message": {
@@ -25802,6 +25808,7 @@
    "th": "ยังตรงไหม"
   },
   "Still working, this one takes longer…": {
+   "new": true,
    "th": "ยังทำอยู่ คำถามนี้ใช้เวลานานกว่าปกติ…"
   },
   "Stone": {
@@ -25864,6 +25871,7 @@
    "th": "หยุดการทดลอง"
   },
   "Stopped": {
+   "new": true,
    "th": "หยุดแล้ว"
   },
   "Stopped early": {
@@ -27080,6 +27088,7 @@
    "th": "โค้ชไม่ตอบ ลองใหม่หรือเพิ่มเอง"
   },
   "The coach did not answer. Try again.": {
+   "new": true,
    "th": "โค้ชไม่ได้ตอบ ลองอีกครั้ง"
   },
   "The coach filled in your answers. Check them as you go.": {
@@ -32108,9 +32117,11 @@
    "th": "เขียนมื้ออาหารลง Apple Health"
   },
   "Writing your note…": {
+   "new": true,
    "th": "กำลังเขียนโน้ตของวันนี้…"
   },
   "Writing…": {
+   "new": true,
    "th": "กำลังเขียนคำตอบ…"
   },
   "Written by the coach": {
@@ -32698,6 +32709,7 @@
    "th": "อายุย้อนกลับ: %@ ปีต่อปี"
   },
   "Your answer is ready": {
+   "new": true,
    "th": "คำตอบพร้อมแล้ว"
   },
   "Your answer is saved in your journal.": {

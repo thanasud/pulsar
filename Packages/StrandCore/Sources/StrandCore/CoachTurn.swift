@@ -1,3 +1,4 @@
+// i18n: table — the status words are catalogue keys; `CoachThinkingLine` looks them up.
 import Foundation
 
 /// Visible phase of a coach turn. Read by both the transcript status line and the header.

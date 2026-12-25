@@ -1620,7 +1620,6 @@ struct CoachView: View {
             .disabled(coach.sending)
             Spacer(minLength: 0)
         }
-        .padding(.leading, Self.assistantAvatarSize + 10)
     }
 
     /// Retry, optionally gated behind the provider's own `Retry-After`. When a 429 says "wait 30
