@@ -273,15 +273,48 @@ public enum CardioLoadPricing {
             let resting = Self.cardioLoadRestingHR(day: Self.dayKey(start, offsetDays: 0),
                                                    restingByDay: restingByDay ?? [:],
                                                    appleByDay: appleRestingByDay)
-            let band = await reader?.hrSamples(from: start, to: end, limit: 20_000) ?? []
             let gate: WalkingGate? = Self.isWalking(sport: session.row.sport)
                 ? WalkingGate(restingHR: Self.walkingGateRestingHR(day: Self.dayKey(start, offsetDays: 0),
                                                                   effortRestingByDay: effortRestingByDay,
                                                                   fallback: resting))
                 : nil
-            var load = Self.makeCardioLoad(sessionId: session.id, samples: band,
+            var load: TrainingCardioLoad?
+            if session.id.hasPrefix(WhoopStore.workoutPartsSessionPrefix), let store {
+                let groupId = String(session.id.dropFirst(WhoopStore.workoutPartsSessionPrefix.count))
+                let spans = await Self.partSpans(groupId: groupId, store: store)
+                if spans.count > 1 {
+                    var totalTrimp = 0.0
+                    var totalCovered = 0
+                    var totalPossible = 0
+                    let sourceUsed: TrainingCardioLoad.Source = .noopBand
+                    for span in spans {
+                        let partSamples = await reader?.hrSamples(from: span.start, to: span.end, limit: 20_000) ?? []
+                        if let partLoad = Self.makeCardioLoad(sessionId: session.id, samples: partSamples,
+                                                              start: span.start, end: span.end, source: .noopBand,
+                                                              maxHR: maxHR, restingHR: resting, sex: sex,
+                                                              walkingGate: gate) {
+                            totalTrimp += partLoad.trimp
+                            totalCovered += partLoad.coveredMinutes
+                            totalPossible += partLoad.possibleMinutes
+                        } else {
+                            let partCov = Self.traceCoverage(partSamples, start: span.start, end: span.end)
+                            totalPossible += partCov.possible
+                        }
+                    }
+                    if totalCovered > 0 {
+                        load = TrainingCardioLoad(sessionId: session.id, trimp: totalTrimp,
+                                                  effort: StrainScorer.banisterLaneEffort(totalTrimp, sex: sex),
+                                                  source: sourceUsed, coveredMinutes: totalCovered,
+                                                  possibleMinutes: totalPossible)
+                    }
+                }
+            }
+            if load == nil {
+                let band = await reader?.hrSamples(from: start, to: end, limit: 20_000) ?? []
+                load = Self.makeCardioLoad(sessionId: session.id, samples: band,
                                            start: start, end: end, source: .noopBand,
                                            maxHR: maxHR, restingHR: resting, sex: sex, walkingGate: gate)
+            }
             if load == nil, let store {
                 let samples = await Self.healthKitMinuteTrace(for: session, store: store)
                 // HealthKit's trace is already one mean per minute (each emitted twice), so one reading is a minute.
@@ -367,16 +400,36 @@ public enum CardioLoadPricing {
             guard budget > 0 else { continue }
             budget -= 1
 
-            var samples = await reader?.hrSamples(from: start, to: end, limit: 20_000) ?? []
-            var fromBuckets = false
-            if !Self.hasUsableCoverage(samples, start: start, end: end), let store {
-                samples = await Self.healthKitMinuteTrace(for: session, store: store)
-                fromBuckets = true
+            let partSpans: [(start: Int, end: Int)]
+            if session.id.hasPrefix(WhoopStore.workoutPartsSessionPrefix), let store {
+                let groupId = String(session.id.dropFirst(WhoopStore.workoutPartsSessionPrefix.count))
+                let found = await Self.partSpans(groupId: groupId, store: store)
+                partSpans = found.isEmpty ? [(start, end)] : found
+            } else {
+                partSpans = [(start, end)]
             }
-            guard Self.hasUsableCoverage(samples, start: start, end: end) else { continue }
-
-            let split = HRZones.timeInZone(samples, zoneSet: zoneSet)
-            for index in 0..<min(seconds.count, split.seconds.count) { seconds[index] += split.seconds[index] }
+            var samples: [HRSample] = []
+            var fromBuckets = false
+            if partSpans.count == 1 {
+                samples = await reader?.hrSamples(from: start, to: end, limit: 20_000) ?? []
+                if !Self.hasUsableCoverage(samples, start: start, end: end), let store {
+                    samples = await Self.healthKitMinuteTrace(for: session, store: store)
+                    fromBuckets = true
+                }
+                guard Self.hasUsableCoverage(samples, start: start, end: end) else { continue }
+                let split = HRZones.timeInZone(samples, zoneSet: zoneSet)
+                for index in 0..<min(seconds.count, split.seconds.count) { seconds[index] += split.seconds[index] }
+            } else {
+                var binnedAny = false
+                for span in partSpans {
+                    let partSamples = await reader?.hrSamples(from: span.start, to: span.end, limit: 20_000) ?? []
+                    guard Self.hasUsableCoverage(partSamples, start: span.start, end: span.end) else { continue }
+                    let split = HRZones.timeInZone(partSamples, zoneSet: zoneSet)
+                    for index in 0..<min(seconds.count, split.seconds.count) { seconds[index] += split.seconds[index] }
+                    binnedAny = true
+                }
+                guard binnedAny else { continue }
+            }
             read += 1
             if fromBuckets { usedBuckets = true }
             binned.append((start, end))
@@ -528,6 +581,19 @@ public enum CardioLoadPricing {
         let coverage = traceCoverage(samples, start: start, end: end)
         return coverage.covered >= 10 && Double(coverage.covered) / Double(coverage.possible) >= 0.70
     }
+    /// Resolves the `(startTs, endTs)` window of each stored part in a `parts|<groupId>` group.
+    static func partSpans(groupId: String, store: WhoopStore) async -> [(start: Int, end: Int)] {
+        guard let keys = try? await store.workoutPartKeys(groupId: groupId), !keys.isEmpty else { return [] }
+        var out: [(start: Int, end: Int)] = []
+        for key in keys {
+            let rows = (try? await store.workouts(deviceId: key.deviceId, from: key.startTs, to: key.startTs, limit: 20)) ?? []
+            if let match = rows.first(where: { $0.startTs == key.startTs && $0.sport == key.sport }), match.endTs > match.startTs {
+                out.append((match.startTs, match.endTs))
+            }
+        }
+        return out.sorted { $0.start < $1.start }
+    }
+
     /// `walkingGate` is set for a walk (`isWalking`): only its moderate minutes carry load
     /// (`ActiveMinutes.moderateMinutes`). Coverage is still judged on the whole trace, so a slow walk is a measured
     /// session with a small or zero load, never an unpriced one.

@@ -4773,10 +4773,10 @@ public final class DailyAnalysis {
         // #84: on a WHOOP 4.0, a session is rescored only from HR seconds with beats behind them.
         let active = (try? DeviceRegistryStore(dbQueue: store.registryWriter).all())?.first { $0.id == deviceId }
         let family = DeviceFamily.forRegistryDevice(model: active?.model, brand: active?.brand)
-        // A manual row is eligible when it looks under-scored (negligible kcal, #137) OR it's missing
-        // strain (the merged-workout case, where kcal is the SUM of inputs so it never looks under-scored
-        // yet Effort stays blank forever). `improves` then accepts a strain-only gain for the latter.
-        for row in rows where row.source == "manual"
+        // A manual or confirmed-suggestion row is eligible when it looks under-scored (negligible kcal, #137)
+        // OR it's missing strain (the merged-workout case, where kcal is the SUM of inputs so it never looks
+        // under-scored yet Effort stays blank forever). `improves` then accepts a strain-only gain for the latter.
+        for row in rows where (row.source == "manual" || row.source == "detected-confirmed")
             && (ManualWorkoutRescore.looksUnderScored(currentKcal: row.energyKcal) || row.strain == nil) {
             guard let rawSamples = try? await store.hrSamples(deviceId: deviceId, from: row.startTs,
                                                               to: row.endTs, limit: 20_000),

@@ -102,6 +102,33 @@ extension WhoopStore {
         }
     }
 
+    /// Re-keys the rating(s) belonging to a session when its canonical id or start timestamp moves:
+    /// single moved, single becomes parts, parts become single, or first part moved (R7).
+    @discardableResult
+    public func rekeyTrainingSessionRating(
+        fromSessionId: String?, fromStartTs: Int,
+        toSessionId: String?, toStartTs: Int,
+        source: String = TrainingSessionRating.manualSource
+    ) async throws -> Int {
+        guard fromSessionId != toSessionId || fromStartTs != toStartTs else { return 0 }
+        return try syncWrite { db in
+            if let fromSessionId {
+                try db.execute(sql: """
+                    UPDATE trainingSessionRating
+                    SET sessionId = ?, workoutStartTs = ?
+                    WHERE source = ? AND (sessionId = ? OR (sessionId IS NULL AND workoutStartTs = ?))
+                    """, arguments: [toSessionId, toStartTs, source, fromSessionId, fromStartTs])
+            } else {
+                try db.execute(sql: """
+                    UPDATE trainingSessionRating
+                    SET sessionId = ?, workoutStartTs = ?
+                    WHERE source = ? AND sessionId IS NULL AND workoutStartTs = ?
+                    """, arguments: [toSessionId, toStartTs, source, fromStartTs])
+            }
+            return db.changesCount
+        }
+    }
+
     @discardableResult
     public func deleteTrainingSessionRating(id: String) async throws -> Bool {
         try syncWrite { db in

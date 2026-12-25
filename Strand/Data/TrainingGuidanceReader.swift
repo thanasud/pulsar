@@ -393,7 +393,7 @@ enum TrainingGuidanceReader {
             let measured = load != nil || resolution.deferredSessionIds.contains(s.id)
             let swim = SessionRatingPolicy.family(forSport: s.row.sport) == .swimming
             if options.pulseUnreliable || !measured || swim {
-                let minutes = max(0, (s.row.endTs - s.row.startTs) / 60)
+                let minutes = max(0, Int((s.row.durationS ?? Double(max(0, s.row.endTs - s.row.startTs))) / 60))
                 let rating = ratingById[s.id] ?? ratingByStart[s.row.startTs]
                 let rated = ActiveMinutes.ratedMinutes(durationMinutes: minutes, rating: rating)
                 ratedByDay[day, default: 0] += rated.moderate + 2 * rated.vigorous

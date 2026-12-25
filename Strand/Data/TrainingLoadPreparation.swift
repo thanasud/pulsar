@@ -95,11 +95,13 @@ enum TrainingLoadPreparation {
 
     static func sessionSeries(unified: [UnifiedTrainingSession], strengthWorkouts: [HevyWorkout],
                                           rpeEntries: [SessionRPEEntry], offset: Int) -> SessionSeries {
+        var durationBySession: [String: Double] = [:]
         var durationByStart: [Int: Double] = [:]
         var canonicalIdByStart: [Int: String] = [:]
         for session in unified {
             let seconds = session.row.durationS ?? Double(session.row.endTs - session.row.startTs)
             if seconds > 0 {
+                durationBySession[session.id] = seconds
                 durationByStart[session.row.startTs] = seconds
                 for component in session.components { durationByStart[component.row.startTs] = seconds }
             }
@@ -128,7 +130,8 @@ enum TrainingLoadPreparation {
         }
         var ratedSessionKeysByDay: [String: Set<String>] = [:]
         for entry in ratings {
-            guard let seconds = durationByStart[entry.startTs], seconds > 0 else { continue }
+            let seconds = (entry.sessionId.flatMap { durationBySession[$0] }) ?? durationByStart[entry.startTs]
+            guard let seconds, seconds > 0 else { continue }
             let day = AnalyticsEngine.dayString(entry.startTs, offsetSec: offset)
             sessionByDay[day, default: 0] += entry.rpe * seconds / 60
             let key = entry.sessionId ?? canonicalIdByStart[entry.startTs] ?? "start|\(entry.startTs)"

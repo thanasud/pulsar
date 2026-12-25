@@ -63,4 +63,57 @@ final class TrainingSessionRatingStoreTests: XCTestCase {
         XCTAssertEqual(rows, [previous])
     }
 
+    func testRekeyTrainingSessionRatingCoversAllFourMoves() async throws {
+        let store = try await WhoopStore.inMemory()
+        let other = TrainingSessionRating(id: "other", sessionId: "session|other", workoutStartTs: 500,
+                                          ratedAtTs: 900, rpe: 4, sport: "Walk",
+                                          source: TrainingSessionRating.manualSource)
+        try await store.upsertTrainingSessionRating(other)
+
+        let r1 = TrainingSessionRating(id: "r1", sessionId: "session|old", workoutStartTs: 1000,
+                                       ratedAtTs: 2000, rpe: 7, sport: "Soccer",
+                                       source: TrainingSessionRating.manualSource)
+        try await store.upsertTrainingSessionRating(r1)
+
+        // 1. Single moved
+        let moved1 = try await store.rekeyTrainingSessionRating(
+            fromSessionId: "session|old", fromStartTs: 1000,
+            toSessionId: "session|new", toStartTs: 1200)
+        XCTAssertEqual(moved1, 1)
+        var found = try await store.trainingSessionRatings(from: 0, to: 5000).first { $0.id == "r1" }
+        XCTAssertEqual(found?.sessionId, "session|new")
+        XCTAssertEqual(found?.workoutStartTs, 1200)
+
+        // 2. Single becomes parts
+        let moved2 = try await store.rekeyTrainingSessionRating(
+            fromSessionId: "session|new", fromStartTs: 1200,
+            toSessionId: "parts|g1", toStartTs: 1200)
+        XCTAssertEqual(moved2, 1)
+        found = try await store.trainingSessionRatings(from: 0, to: 5000).first { $0.id == "r1" }
+        XCTAssertEqual(found?.sessionId, "parts|g1")
+        XCTAssertEqual(found?.workoutStartTs, 1200)
+
+        // 3. First part moved
+        let moved3 = try await store.rekeyTrainingSessionRating(
+            fromSessionId: "parts|g1", fromStartTs: 1200,
+            toSessionId: "parts|g1", toStartTs: 1100)
+        XCTAssertEqual(moved3, 1)
+        found = try await store.trainingSessionRatings(from: 0, to: 5000).first { $0.id == "r1" }
+        XCTAssertEqual(found?.sessionId, "parts|g1")
+        XCTAssertEqual(found?.workoutStartTs, 1100)
+
+        // 4. Parts become single
+        let moved4 = try await store.rekeyTrainingSessionRating(
+            fromSessionId: "parts|g1", fromStartTs: 1100,
+            toSessionId: "session|single", toStartTs: 1100)
+        XCTAssertEqual(moved4, 1)
+        found = try await store.trainingSessionRatings(from: 0, to: 5000).first { $0.id == "r1" }
+        XCTAssertEqual(found?.sessionId, "session|single")
+        XCTAssertEqual(found?.workoutStartTs, 1100)
+
+        // Unrelated rating stays untouched.
+        let keptOther = try await store.trainingSessionRatings(from: 0, to: 5000).first { $0.id == "other" }
+        XCTAssertEqual(keptOther, other)
+    }
+
 }

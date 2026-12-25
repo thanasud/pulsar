@@ -60,7 +60,7 @@ enum TrainingWeekReader {
             guard day >= first, day <= last else { continue }
             sessions.append(TrainingWeek.Session(id: s.id, day: day, lane: .cardio, sport: s.row.sport,
                                                  startTs: s.row.startTs,
-                                                 minutes: max(0, (s.row.endTs - s.row.startTs) / 60),
+                                                 minutes: max(0, Int((s.row.durationS ?? Double(max(0, s.row.endTs - s.row.startTs))) / 60)),
                                                  load: resolution.loads[s.id]?.trimp))
         }
         for w in strength.workouts {

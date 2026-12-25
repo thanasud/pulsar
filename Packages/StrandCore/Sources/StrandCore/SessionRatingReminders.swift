@@ -70,7 +70,8 @@ public enum SessionRatingReminders {
 
     public static func isWorthAsking(reader: StoreReader, startTs: Int, endTs: Int, sport: String,
                                      source: String, averageHR: Double?, restingHR: Double?, maxHR: Double?,
-                                     prompt: SessionRatingPrompt) async -> Bool {
+                                     prompt: SessionRatingPrompt,
+                                     durationSeconds: Double? = nil) async -> Bool {
         switch prompt {
         case .off: return false
         case .always: return true
@@ -87,7 +88,8 @@ public enum SessionRatingReminders {
                 average = stats.avg
             }
         }
-        return SessionRatingPolicy.isWorthRating(sport: sport, durationSeconds: Double(endTs - startTs),
+        return SessionRatingPolicy.isWorthRating(sport: sport,
+            durationSeconds: durationSeconds ?? Double(endTs - startTs),
             averageHR: average, restingHR: restingHR, maxHR: maxHR)
     }
 
@@ -123,7 +125,8 @@ public enum SessionRatingReminders {
             }) else { continue }
             guard await isWorthAsking(reader: reader, startTs: row.startTs, endTs: row.endTs, sport: row.sport,
                 source: row.source, averageHR: row.avgHr.map(Double.init), restingHR: baseline, maxHR: maxHR,
-                prompt: prompt) else { continue }
+                prompt: prompt,
+                durationSeconds: row.durationS ?? Double(max(0, row.endTs - row.startTs))) else { continue }
             let id = "session-rpe-reminder-\(session.id)"
             // A late session is handed out for scheduling once; delivery still finds it while it is due.
             let late = isFoundLate(source: row.source) && fire == now && !forDelivery
