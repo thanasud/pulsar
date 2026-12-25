@@ -25,16 +25,29 @@ struct CoachStreamingText: View {
     /// whole chat's motion policy.
     var animated: Bool = true
 
+    @State private var settledUTF16Length: Int = 0
+    @State private var reveal: Double = 1
+
     var body: some View {
         if #available(iOS 18.0, macOS 15.0, *), animated {
+            let total = max(1, text.utf16.count)
+            let settledShare = min(1, max(0, Double(settledUTF16Length) / Double(total)))
             Text(text)
                 .font(StrandFont.body)
                 .foregroundStyle(StrandPalette.textPrimary)
-                // `elapsed` drives the renderer: it advances with the text length, so a word that arrives
-                // later starts its settle later. Animating on the character count (not a timer) means the
-                // effect is driven by the STREAM, and a paused stream simply holds still.
-                .textRenderer(CoachStreamRenderer(elapsed: Double(text.count)))
-                .animation(.easeOut(duration: 0.45), value: text.count)
+                .textRenderer(CoachStreamRenderer(settledShare: settledShare, progress: reveal))
+                .onChange(of: text) { oldValue, newValue in
+                    if newValue.utf16.count > oldValue.utf16.count {
+                        settledUTF16Length = oldValue.utf16.count
+                        reveal = 0
+                        withAnimation(.easeOut(duration: 0.45)) {
+                            reveal = 1
+                        }
+                    } else {
+                        settledUTF16Length = newValue.utf16.count
+                        reveal = 1
+                    }
+                }
         } else {
             Text(text)
                 .font(StrandFont.body)
@@ -43,37 +56,40 @@ struct CoachStreamingText: View {
     }
 }
 
-/// Fades and lifts each run of the reply as it arrives. Deliberately per-RUN rather than per-glyph: a glyph
-/// pass on a long reply re-runs for every token and costs far more than it looks, and the word-level settle
-/// is what actually reads as writing.
+/// Draws settled runs plainly with no copy or blur filter, and fades/lifts only the newly arrived slice.
 @available(iOS 18.0, macOS 15.0, *)
 private struct CoachStreamRenderer: TextRenderer, Animatable {
-    /// Grows with the text; `Animatable` interpolates it so each new run animates in rather than appearing.
-    var elapsed: Double
+    /// Fraction of runs (0...1) already drawn before the last update.
+    var settledShare: Double
+    /// Animation progress (0...1) for the newly arrived slice.
+    var progress: Double
 
     var animatableData: Double {
-        get { elapsed }
-        set { elapsed = newValue }
+        get { progress }
+        set { progress = newValue }
     }
 
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
         let runs = Array(layout.flatMap { $0 }.flatMap { $0 })
         guard !runs.isEmpty else { return }
-        // How many runs are fully settled: everything except the tail, which is still arriving. A short
-        // window (the last few runs) keeps the effect at the write head instead of shimmering the whole
-        // paragraph on every token.
-        let window = 6.0
-        let settledUpTo = max(0, Double(runs.count) - window)
+        let settledCount = Int((Double(runs.count) * settledShare).rounded(.down))
+        let newCount = max(1, runs.count - settledCount)
 
         for (index, run) in runs.enumerated() {
-            // 0 = just landed, 1 = fully settled.
-            let progress = min(1, max(0, (Double(index) < settledUpTo)
-                                      ? 1
-                                      : (elapsed - Double(index)) / window))
+            if index < settledCount || progress >= 1 {
+                context.draw(run)
+                continue
+            }
+            let offsetInNew = Double(index - settledCount) / Double(newCount)
+            let localProgress = min(1, max(0, (progress - offsetInNew * 0.5) / 0.5))
+            if localProgress >= 1 {
+                context.draw(run)
+                continue
+            }
             var copy = context
-            copy.opacity = progress
-            copy.addFilter(.blur(radius: (1 - progress) * 3))
-            copy.translateBy(x: 0, y: (1 - progress) * 4)
+            copy.opacity = localProgress
+            copy.addFilter(.blur(radius: (1 - localProgress) * 3))
+            copy.translateBy(x: 0, y: (1 - localProgress) * 4)
             copy.draw(run)
         }
     }

@@ -1,5 +1,6 @@
 import SwiftUI
 import AVFoundation
+import StrandCore
 import StrandDesign
 #if canImport(UIKit)
 import UIKit
@@ -141,51 +142,86 @@ struct CoachReplyActions: View {
 
 // MARK: - Status while the coach works
 
-/// What the coach is doing, in words, beside its portrait: "Svea is reading your sleep" while a tool
-/// runs, "Svea is writing" otherwise. A gentle shimmer says it is live; Reduce Motion, Low Power Mode and
-/// "Reduce motion in NOOP" hold it still (`NoopMotionState`).
+/// What the coach is doing, in words, beside its portrait. Driven by the engine's single `CoachPhase`,
+/// ticking elapsed time inside the line so the rest of the transcript does not redraw every second.
 struct CoachThinkingLine: View {
     let name: String
     let tool: CoachTool?
     let transcribing: Bool
+    var phase: CoachPhase = .thinking
+    var asked: Bool = true
+    var since: Date = Date()
     var avatarSize: CGFloat = 40
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var motion = NoopMotionState.shared
-    @State private var phase: CGFloat = -1
+    @State private var shimmerPhase: CGFloat = -1
 
     /// Read on every change, not only on appear: Low Power Mode can switch on while the coach is still working.
     private var still: Bool { motion.poseStill(reduceMotion) }
 
+    private var effectivePhase: CoachPhase {
+        if transcribing { return .listening }
+        if let tool { return .using(toolKey: tool.rawValue) }
+        return phase == .idle ? .thinking : phase
+    }
+
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            CoachAvatarView(size: avatarSize)
-            label
-                .font(StrandFont.subhead)
-                .foregroundStyle(StrandPalette.textSecondary)
-                .overlay { if !still { shimmer.mask(label.font(StrandFont.subhead)) } }
-                .contentTransition(.opacity)
-                .animation(.easeOut(duration: 0.2), value: tool)
-            Spacer(minLength: 0)
+        TimelineView(.periodic(from: since, by: 1)) { context in
+            let elapsed = max(0, context.date.timeIntervalSince(since))
+            let text = label(elapsed: elapsed)
+            HStack(alignment: .center, spacing: 10) {
+                CoachAvatarView(size: avatarSize)
+                text
+                    .font(StrandFont.subhead)
+                    .foregroundStyle(StrandPalette.textSecondary)
+                    .overlay { if !still { shimmer.mask(text.font(StrandFont.subhead)) } }
+                    .contentTransition(.opacity)
+                    .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: effectivePhase)
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.updatesFrequently)
         }
         .onAppear { setShimmer(running: !still) }
         .onChange(of: still) { nowStill in setShimmer(running: !nowStill) }
-        .accessibilityElement(children: .combine)
+        .onChange(of: effectivePhase) { newPhase in
+            #if os(iOS)
+            let announced = Self.localizedLabel(phase: newPhase, tool: tool, asked: asked, elapsed: 0)
+            if !announced.isEmpty {
+                UIAccessibility.post(notification: .announcement, argument: announced)
+            }
+            #endif
+        }
     }
 
     /// Starts the sweep, or parks it at its start with no animation so a later start begins cleanly.
     private func setShimmer(running: Bool) {
         if running {
-            phase = -1
-            withAnimation(.linear(duration: 1.6).repeatForever(autoreverses: false)) { phase = 1 }
+            shimmerPhase = -1
+            withAnimation(.linear(duration: 1.6).repeatForever(autoreverses: false)) { shimmerPhase = 1 }
         } else {
-            withTransaction(Transaction(animation: nil)) { phase = -1 }
+            withTransaction(Transaction(animation: nil)) { shimmerPhase = -1 }
         }
     }
 
-    private var label: Text {
-        if transcribing { return Text("\(name) is listening to your voice message…") }
-        if let tool { return Text("\(name) is looking at: \(Text(LocalizedStringKey(tool.evidenceTitle)))") }
-        return Text("\(name) is writing…")
+    private func label(elapsed: TimeInterval) -> Text {
+        let key = CoachTurn.label(phase: effectivePhase, asked: asked, elapsed: elapsed)
+        if case .using = effectivePhase, elapsed < CoachTurn.slowThreshold {
+            let toolTitle = tool.map { String(localized: String.LocalizationValue($0.evidenceTitle)) } ?? ""
+            return Text(String(format: String(localized: String.LocalizationValue(key)), toolTitle))
+        }
+        return Text(LocalizedStringKey(key))
+    }
+
+    static func localizedLabel(phase: CoachPhase, tool: CoachTool? = nil, asked: Bool = true, elapsed: TimeInterval = 0) -> String {
+        let key = CoachTurn.label(phase: phase, asked: asked, elapsed: elapsed)
+        guard !key.isEmpty else { return "" }
+        if case .using(let toolKey) = phase, elapsed < CoachTurn.slowThreshold {
+            let resolvedTool = tool ?? CoachTool(rawValue: toolKey)
+            let toolTitle = resolvedTool.map { String(localized: String.LocalizationValue($0.evidenceTitle)) } ?? toolKey
+            return String(format: String(localized: String.LocalizationValue(key)), toolTitle)
+        }
+        return String(localized: String.LocalizationValue(key))
     }
 
     private var shimmer: some View {
@@ -193,7 +229,7 @@ struct CoachThinkingLine: View {
             LinearGradient(colors: [.clear, StrandPalette.textPrimary.opacity(0.55), .clear],
                            startPoint: .leading, endPoint: .trailing)
                 .frame(width: geo.size.width * 0.5)
-                .offset(x: phase * geo.size.width)
+                .offset(x: shimmerPhase * geo.size.width)
         }
         .allowsHitTesting(false)
         .opacity(reduceMotion ? 0 : 1)
@@ -310,19 +346,33 @@ struct CoachWaveBars: View {
     }
 }
 
-/// A photo sent in the chat, as a rounded thumbnail.
+/// A photo sent in the chat, as a rounded thumbnail. Decodes once per file name instead of on every body pass.
 struct CoachPhotoThumb: View {
     let file: String
     var maxSide: CGFloat = 200
+    @State private var loaded: Image?
 
     var body: some View {
-        if let image = Self.image(file) {
-            image
-                .resizable()
-                .scaledToFill()
-                .frame(width: maxSide, height: maxSide * 0.75)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .accessibilityLabel(Text("Photo"))
+        Group {
+            if let loaded {
+                loaded
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: maxSide, height: maxSide * 0.75)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .accessibilityLabel(Text("Photo"))
+            } else {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(StrandPalette.surfaceOverlay)
+                    .frame(width: maxSide, height: maxSide * 0.75)
+                    .accessibilityHidden(true)
+            }
+        }
+        .task(id: file) {
+            let fileName = file
+            loaded = await Task.detached(priority: .userInitiated) {
+                Self.image(fileName)
+            }.value
         }
     }
 

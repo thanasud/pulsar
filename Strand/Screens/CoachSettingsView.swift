@@ -166,23 +166,21 @@ struct CoachSettingsView: View {
     }
 
     private var settingsContent: some View {
-        Group {
-            if coach.isConfigured {
-                hub
-            } else {
-                ScrollView {
-                    VStack(spacing: 16) {
-                        if showsPageBanner { SettingsPageBanner(page: .coach) }
-                        coachFeatureBar
-                        setupCard
-                        readPreviewCard
-                        if previewAccessMode == .expert { singleAccessBars }
-                        privacyFootnote
-                    }
-                    .padding(16)
+        LoadingFade(loaded: coach.isConfigured) {
+            ScrollView {
+                VStack(spacing: 16) {
+                    if showsPageBanner { SettingsPageBanner(page: .coach) }
+                    coachFeatureBar
+                    setupCard
+                    readPreviewCard
+                    if previewAccessMode == .expert { singleAccessBars }
+                    privacyFootnote
                 }
-                .background(StrandPalette.surfaceBase.ignoresSafeArea())
+                .padding(16)
             }
+            .background(StrandPalette.surfaceBase.ignoresSafeArea())
+        } content: {
+            hub
         }
         // Drop an explicit "Custom…" pick made on the OLD provider — otherwise `customModel` stays
         // true after switching away and forces the free-text field open even though the new

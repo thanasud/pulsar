@@ -1,6 +1,7 @@
 import SwiftUI
 import PhotosUI
 import MarkdownUI
+import StrandCore
 import StrandDesign
 import StrandTraining
 #if canImport(UIKit)
@@ -457,10 +458,15 @@ struct CoachView: View {
     /// The small portrait and title show once the large one has scrolled away (or there is no chat).
     private var headerShowsPortrait: Bool { !coach.isConfigured || !heroVisible }
 
-    /// The status under the large portrait.
+    /// The status under the large portrait. Reads the same phase label as the transcript line and header.
     private var heroStatus: String {
-        if coach.transcribingVoice { return String(localized: "Listening…") }
-        if coach.sending { return String(localized: "Thinking…") }
+        if coach.transcribingVoice {
+            return CoachThinkingLine.localizedLabel(phase: .listening, asked: true, elapsed: 0)
+        }
+        if coach.sending {
+            let effective: CoachPhase = coach.activeTool.map { .using(toolKey: $0.rawValue) } ?? (coach.phase == .idle ? .thinking : coach.phase)
+            return CoachThinkingLine.localizedLabel(phase: effective, tool: coach.activeTool, asked: coach.liveTurnAsked, elapsed: max(0, Date().timeIntervalSince(coach.phaseSince)))
+        }
         if isPrivateChat { return String(localized: "Private chat: nothing is saved or remembered") }
         if let topic = coach.activeConversation?.topic {
             return String(localized: "Your coach · \(String(localized: String.LocalizationValue(topic.label)))")
@@ -534,15 +540,13 @@ struct CoachView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                         // Under an untitled chat the title already is the coach's name; say what they
-                        // are instead of repeating it. "Thinking…" swaps in, the height never changes.
-                        Text(coach.sending ? String(localized: "Thinking…")
-                             : isPrivateChat ? String(localized: "Private chat")
-                             : headerTitle == identityStore.identity.name ? String(localized: "Your coach")
-                             : identityStore.identity.name)
+                        // are instead of repeating it. Live phase label swaps in, the height never changes.
+                        headerSubtitle
                             .font(StrandFont.caption)
-                            .foregroundStyle(coach.sending ? StrandPalette.accent : StrandPalette.textTertiary)
+                            .foregroundStyle(coach.sending || coach.transcribingVoice ? StrandPalette.accent : StrandPalette.textTertiary)
                             .lineLimit(1)
                             .contentTransition(.opacity)
+                            .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: coach.phase)
                     }
                     .opacity(headerShowsPortrait ? 1 : 0)
                 }
@@ -671,12 +675,30 @@ struct CoachView: View {
                                         ? .opacity
                                         : .move(edge: .bottom).combined(with: .opacity))
                     }
-                    if coach.sending || coach.transcribingVoice {
+                    if coach.sending || coach.transcribingVoice, !hasStreamingText {
                         typingIndicator.id("typing").padding(.top, Self.groupGap)
+                            .transition(.opacity)
+                    }
+                    if !coach.queuedQuestions.isEmpty {
+                        ForEach(Array(coach.queuedQuestions.enumerated()), id: \.element.id) { index, item in
+                            queuedBubble(item, index: index)
+                                .id("queued-\(item.id.uuidString)")
+                                .padding(.top, Self.groupGap)
+                                .transition(.opacity)
+                        }
+                    }
+                    if !coach.sending, coach.errorText == nil,
+                       let lastUser = coach.messages.last(where: { $0.role == .user }),
+                       coach.stoppedAfterUserMessageID == lastUser.id,
+                       coach.messages.last?.id == lastUser.id {
+                        stoppedOrCutRow(title: "Stopped")
+                            .id("stopped")
+                            .padding(.top, 8)
                             .transition(.opacity)
                     }
                     if let error = coach.errorText, !error.isEmpty {
                         errorBanner(error).id("error").padding(.top, Self.groupGap)
+                            .transition(.opacity)
                     }
                     // Persistent reminder that answers are generic right now — not just at the empty
                     // state, so it stays visible through an active conversation too (on-device feedback:
@@ -727,6 +749,9 @@ struct CoachView: View {
                 // declared here rather than wrapped around the scroll call.
                 .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.84),
                            value: coach.messages.count)
+                .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: coach.sending)
+                .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: coach.errorText)
+                .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: coach.queuedQuestions.count)
             }
             .coordinateSpace(name: Self.scrollSpace)
             .overlay(alignment: .bottomTrailing) {
@@ -763,8 +788,9 @@ struct CoachView: View {
                     speaker.speak(last.id, text: HelpCatalog.split(last.text).text)
                 }
                 // Announce completion (not every token) so a VoiceOver user knows a reply landed —
-                // a streamed reply otherwise gives no signal beyond the initial "Coach is thinking".
-                if !sending, coach.errorText == nil {
+                // only when a reply actually completed with text.
+                if !sending, coach.errorText == nil, coach.lastTurnOutcome == .completed,
+                   let last = coach.messages.last, last.role == .assistant, !last.text.isEmpty {
                     announceReplyComplete()
                     // The reply is the moment worth feeling: one tap when the coach finishes writing.
                     StrandHaptic.commit.play()
@@ -1026,16 +1052,26 @@ struct CoachView: View {
                             // word-by-word settle can run (a TextRenderer can't attach to MarkdownUI).
                             // The finished reply swaps to real Markdown — same font, same insets, so the
                             // swap isn't visible. See CoachStreamingText.swift.
-                            if isStreaming(message) {
-                                HStack(alignment: .bottom, spacing: 3) {
-                                    CoachStreamingText(text: shown.text, animated: !reduceMotion)
-                                    CoachStreamCaret(animated: !reduceMotion)
-                                }
-                            } else {
-                                Markdown(shown.text)
-                                    .markdownTheme(.strand)
-                                    .textSelection(.enabled)
+                        if isStreaming(message) {
+                            HStack(alignment: .bottom, spacing: 3) {
+                                CoachStreamingText(text: shown.text, animated: !reduceMotion)
+                                CoachStreamCaret(animated: !reduceMotion)
                             }
+                        } else {
+                            CoachSettledMarkdownRow(
+                                message: message,
+                                shownText: shown.text,
+                                isLast: isLastAssistant(message),
+                                sending: coach.sending,
+                                hasDeepModel: coach.hasDeepAnalysisModel,
+                                groupStart: groupStart,
+                                coachName: identityStore.identity.name,
+                                evidenceExpanded: expandedEvidenceIds.contains(message.id),
+                                dimmed: !(searchMatches.isEmpty || searchMatches.contains(message.id)),
+                                memoryFactsCount: message.memoryWrites.count
+                            )
+                            .equatable()
+                        }
                         }
                             // NO BUBBLE. The coach's reply is content on a page, not a spoken turn in a
                             // messenger. A frosted card around six paragraphs with headings and a table
@@ -1099,6 +1135,11 @@ struct CoachView: View {
                         evidenceChain(for: message)
                         memoryReceipt(for: message)
 
+                        if !isStreaming(message), coach.cutOffMessageIDs.contains(message.id) {
+                            stoppedOrCutRow(title: "Cut off")
+                                .padding(.top, 4)
+                                .transition(.opacity)
+                        }
                         // The reply's icon row, under every finished reply: copy, read aloud, rate, ask
                         // about a passage, share, and on the last one the ways to try again.
                         if !isStreaming(message) {
@@ -1110,6 +1151,7 @@ struct CoachView: View {
                                 onDeeper: { coach.regenerateDeeply() },
                                 onVersion: { coach.showVersion($0, of: message.id) },
                                 onQuote: { passageSource = message })
+                                .transition(.opacity)
                         }
                         if isLastAssistant(message) {
                             actionRow
@@ -1476,13 +1518,15 @@ struct CoachView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// What the coach is doing while a reply is on its way, in words beside its portrait: the data it is
-    /// reading right now, or that it is writing. Dots in a bubble said only "busy"; the line says what for.
+    /// What the coach is doing while a reply is on its way, in words beside its portrait.
     private var typingIndicator: some View {
         VStack(alignment: .leading, spacing: 6) {
             CoachThinkingLine(name: identityStore.identity.name, tool: coach.activeTool,
-                              transcribing: coach.transcribingVoice, avatarSize: Self.assistantAvatarSize)
-                .accessibilityLabel("Coach is thinking")
+                              transcribing: coach.transcribingVoice,
+                              phase: coach.phase,
+                              asked: coach.liveTurnAsked,
+                              since: coach.phaseSince,
+                              avatarSize: Self.assistantAvatarSize)
             // Whether this answer draws on the memory: loading (it waits up to 15 seconds) or still being built.
             if let line = semanticMemory.chatStatusLine {
                 Label(line, systemImage: "brain")
@@ -1491,6 +1535,84 @@ struct CoachView: View {
                     .padding(.leading, Self.assistantAvatarSize + 10)
             }
         }
+    }
+
+    private var hasStreamingText: Bool {
+        coach.sending && (coach.messages.last.map { $0.role == .assistant && !$0.text.isEmpty } ?? false)
+    }
+
+    @ViewBuilder
+    private var headerSubtitle: some View {
+        if coach.transcribingVoice {
+            TimelineView(.periodic(from: coach.phaseSince, by: 1)) { _ in
+                Text(CoachThinkingLine.localizedLabel(phase: .listening, asked: true, elapsed: 0))
+            }
+        } else if coach.sending {
+            let effective: CoachPhase = coach.activeTool.map { .using(toolKey: $0.rawValue) } ?? (coach.phase == .idle ? .thinking : coach.phase)
+            TimelineView(.periodic(from: coach.phaseSince, by: 1)) { context in
+                let elapsed = max(0, context.date.timeIntervalSince(coach.phaseSince))
+                Text(CoachThinkingLine.localizedLabel(phase: effective, tool: coach.activeTool, asked: coach.liveTurnAsked, elapsed: elapsed))
+            }
+        } else {
+            Text(isPrivateChat ? String(localized: "Private chat")
+                 : headerTitle == identityStore.identity.name ? String(localized: "Your coach")
+                 : identityStore.identity.name)
+        }
+    }
+
+    private func queuedBubble(_ item: CoachQueuedItem, index: Int) -> some View {
+        HStack {
+            Spacer(minLength: 32)
+            VStack(alignment: .trailing, spacing: 4) {
+                HStack(spacing: 6) {
+                    if case .photo(let file) = item.payload {
+                        CoachPhotoThumb(file: file, maxSide: 72)
+                    }
+                    Text(item.text)
+                        .font(StrandFont.body)
+                        .foregroundStyle(StrandPalette.textSecondary)
+                        .multilineTextAlignment(.leading)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(StrandPalette.accent.opacity(0.08),
+                            in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                HStack(spacing: 8) {
+                    Label("Waiting to be sent", systemImage: "clock")
+                        .font(StrandFont.caption)
+                        .foregroundStyle(StrandPalette.textTertiary)
+                    Button {
+                        coach.removeQueued(at: index)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(StrandFont.caption)
+                            .foregroundStyle(StrandPalette.textTertiary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Remove waiting question")
+                }
+            }
+            .frame(maxWidth: 620, alignment: .trailing)
+        }
+    }
+
+    private func stoppedOrCutRow(title: String) -> some View {
+        HStack(spacing: 12) {
+            Text(LocalizedStringKey(title))
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.textTertiary)
+            Button {
+                coach.regenerate()
+            } label: {
+                Label("Try again", systemImage: "arrow.clockwise")
+                    .font(StrandFont.footnote.weight(.semibold))
+                    .foregroundStyle(StrandPalette.accent)
+            }
+            .buttonStyle(.plain)
+            .disabled(coach.sending)
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, Self.assistantAvatarSize + 10)
     }
 
     /// Retry, optionally gated behind the provider's own `Retry-After`. When a 429 says "wait 30
@@ -1543,21 +1665,30 @@ struct CoachView: View {
             // text: a rejected key needs the key screen, not a Retry that will fail identically, and a
             // 4xx from the provider needs neither. Matching on the sentence would break in every
             // language but English.
-            switch coach.lastError?.recovery ?? .retry(after: nil) {
-            case .reauthenticate:
+            if coach.lastError == .noKey || coach.lastError == .noModel || coach.lastError == .chatGPTNoModels {
                 Button { activeSheet = .settings } label: {
-                    Label("Enter your key again", systemImage: "key")
+                    Label("Open coach settings", systemImage: "gearshape")
                         .font(StrandFont.footnote.weight(.semibold))
                         .foregroundStyle(StrandPalette.accent)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Open settings to enter your API key again")
+            } else {
+                switch coach.lastError?.recovery ?? .none {
+                case .reauthenticate:
+                    Button { activeSheet = .settings } label: {
+                        Label("Enter your key again", systemImage: "key")
+                            .font(StrandFont.footnote.weight(.semibold))
+                            .foregroundStyle(StrandPalette.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open settings to enter your API key again")
 
-            case .retry(let after):
-                retryButton(waitSeconds: after)
+                case .retry(let after):
+                    retryButton(waitSeconds: after)
 
-            case .none:
-                EmptyView()
+                case .none:
+                    EmptyView()
+                }
             }
         }
         .padding(14)
@@ -1751,15 +1882,10 @@ struct CoachView: View {
     }
     #endif
 
-    /// What sits above the field: questions waiting their turn, the passage being asked about, a photo.
+    /// What sits above the field: the passage being asked about or a pending photo.
+    /// Queued questions are shown as bubbles directly in the transcript.
     @ViewBuilder
     private var composerChips: some View {
-        ForEach(Array(coach.queuedQuestions.enumerated()), id: \.element.id) { index, item in
-            CoachComposerChip(text: item.text, onClear: { coach.removeQueued(at: index) }) {
-                Image(systemName: "clock").foregroundStyle(StrandPalette.textTertiary)
-                    .accessibilityLabel(Text("Waiting to be sent"))
-            }
-        }
         if let quote = quotedPassage {
             CoachComposerChip(text: quote, onClear: { quotedPassage = nil }) {
                 Image(systemName: "text.quote").foregroundStyle(StrandPalette.accent)
@@ -1768,13 +1894,7 @@ struct CoachView: View {
         }
         if let photo = pendingPhoto {
             CoachComposerChip(text: String(localized: "Photo attached"), onClear: { pendingPhoto = nil }) {
-                #if canImport(UIKit)
-                if let image = UIImage(data: photo) {
-                    Image(uiImage: image).resizable().scaledToFill()
-                        .frame(width: 36, height: 36)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                }
-                #endif
+                CoachComposerPhotoThumb(data: photo)
             }
         }
     }
@@ -2126,16 +2246,72 @@ extension View {
 private struct CoachHalfSheet<Content: View>: View {
     @ObservedObject var coach: AICoachEngine
     @ViewBuilder var content: () -> Content
-    @State private var detent: PresentationDetent = .medium
+    @State private var detent: PresentationDetent
+
+    init(coach: AICoachEngine, @ViewBuilder content: @escaping () -> Content) {
+        self.coach = coach
+        self.content = content
+        _detent = State(initialValue: coach.openChatFullHeight ? .large : .medium)
+    }
 
     var body: some View {
         content()
             .presentationDetents([.medium, .large], selection: $detent)
             .presentationDragIndicator(.visible)
             .onAppear {
-                if coach.openChatFullHeight { detent = .large }
                 coach.openChatFullHeight = false
             }
+    }
+}
+
+/// Equatable wrapper around a settled Markdown reply so streaming deltas and composer keystrokes
+/// do not re-parse every finished reply on screen.
+private struct CoachSettledMarkdownRow: View, Equatable {
+    let message: ChatMessage
+    let shownText: String
+    let isLast: Bool
+    let sending: Bool
+    let hasDeepModel: Bool
+    let groupStart: Bool
+    let coachName: String
+    let evidenceExpanded: Bool
+    let dimmed: Bool
+    let memoryFactsCount: Int
+
+    var body: some View {
+        Markdown(shownText)
+            .markdownTheme(.strand)
+            .textSelection(.enabled)
+    }
+}
+
+/// Decodes a pending composer photo once per `Data` value instead of on every keystroke.
+private struct CoachComposerPhotoThumb: View {
+    let data: Data
+    @State private var image: Image?
+
+    var body: some View {
+        Group {
+            if let image {
+                image.resizable().scaledToFill()
+            } else {
+                Color.clear
+            }
+        }
+        .frame(width: 36, height: 36)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .task(id: data) {
+            let bytes = data
+            image = await Task.detached(priority: .userInitiated) {
+                #if canImport(UIKit)
+                return UIImage(data: bytes).map { Image(uiImage: $0) }
+                #elseif canImport(AppKit)
+                return NSImage(data: bytes).map { Image(nsImage: $0) }
+                #else
+                return nil
+                #endif
+            }.value
+        }
     }
 }
 #endif
