@@ -13,16 +13,38 @@ struct JournalSheetFrame<Content: View>: View {
     let title: String
     /// Off when the sheet draws its own large header.
     var showsTitle = true
-    /// Runs before the sheet closes on Done, so an edit left open is kept rather than lost.
-    var onDone: (() async -> Void)?
+    /// The journal could not store the last change (`JournalBookModel.saveFailed`); said at the foot of the sheet.
+    var saveFailed = false
+    /// On for a list of many entries: its rows are built as they scroll in.
+    var lazy = false
+    /// Stays at the foot of the sheet while the content scrolls, without moving it.
+    var bar: AnyView?
+    /// Runs before the sheet closes on Done, so an edit left open is kept rather than lost. False keeps the sheet open.
+    var onDone: (() async -> Bool)?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) { content() }
-                    .padding(20)
+                Group {
+                    if lazy {
+                        LazyVStack(alignment: .leading, spacing: 20) { content() }
+                    } else {
+                        VStack(alignment: .leading, spacing: 20) { content() }
+                    }
+                }
+                .padding(20)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    if saveFailed {
+                        JournalSaveError().padding(12).frame(maxWidth: .infinity).background(.bar).transition(.opacity)
+                    }
+                    if let bar { bar.transition(.move(edge: .bottom).combined(with: .opacity)) }
+                }
+                .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: [saveFailed, bar == nil])
             }
             .navigationTitle(Text(verbatim: showsTitle ? title : ""))
             #if os(iOS)
@@ -32,7 +54,7 @@ struct JournalSheetFrame<Content: View>: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         if let onDone {
-                            Task { await onDone(); dismiss() }
+                            Task { if await onDone() { dismiss() } }
                         } else {
                             dismiss()
                         }
@@ -43,6 +65,47 @@ struct JournalSheetFrame<Content: View>: View {
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 560)
         #endif
+    }
+}
+
+/// Said wherever a change could not be stored; what is on screen is the stored state again.
+struct JournalSaveError: View {
+    var body: some View {
+        Label("Could not save. Try again.", systemImage: "exclamationmark.triangle.fill")
+            .font(StrandFont.footnote)
+            .foregroundStyle(StrandPalette.metricRose)
+    }
+}
+
+/// Save at the foot of a journal sheet: waits for the store and closes the sheet once it is stored. The caller sets
+/// the button's look; a wait of a moment shows beside the title.
+struct JournalSaveButton<Label: View>: View {
+    /// Stores the form; false keeps the sheet open, and its frame says why.
+    let save: () async -> Bool
+    @ViewBuilder let label: () -> Label
+    @State private var saving = false
+    @State private var slow = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Button {
+            guard !saving else { return }
+            saving = true
+            Task {
+                let watch = Task {
+                    try? await Task.sleep(nanoseconds: 400_000_000)
+                    if !Task.isCancelled { slow = true }
+                }
+                let stored = await save()
+                watch.cancel()
+                (saving, slow) = (false, false)
+                if stored { dismiss() }
+            }
+        } label: {
+            label().overlay(alignment: .trailing) {
+                if slow { ProgressView().controlSize(.small).padding(.trailing, 16) }
+            }
+        }
     }
 }
 
@@ -133,18 +196,22 @@ struct JournalEntryEditor: View {
     @State private var yes = true
     @State private var amountText = ""
     @State private var hasTime = false
+    @State private var loadedMinute: Int?
     @State private var time = Date()
     @State private var minutes = 0.0
     /// The intake the form below the list changes; nil while none is picked.
     @State private var selected: JournalEditTarget.Focus?
     @State private var history: [JournalObservation] = []
-    /// Something in the form changed since it was filled; Done then saves it like Save.
-    @State private var dirty = false
-    @State private var filling = false
+    /// The form as it was filled; Done saves what differs from it like Save.
+    @State private var filled: Form?
     @State private var mergePicking = false
     @State private var mergeWith: JournalBook.Entry?
     @State private var releasing: JournalBook.AskedAs?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private struct Form: Equatable { let yes: Bool, amount: String, hasTime: Bool, time: Date, minutes: Double }
+    private var form: Form { Form(yes: yes, amount: amountText, hasTime: hasTime, time: time, minutes: minutes) }
 
     private var entry: JournalBook.Entry? { model.entries[row.id] }
     private var captures: [String] { entry?.captures ?? [] }
@@ -157,21 +224,17 @@ struct JournalEntryEditor: View {
     var body: some View { withDialogs(entrySheet) }
 
     private var entrySheet: some View {
-        JournalSheetFrame(title: entry?.name ?? row.id, showsTitle: false, onDone: saveOpenEdit) {
+        JournalSheetFrame(title: entry?.name ?? row.id, showsTitle: false, saveFailed: model.saveFailed,
+                          onDone: saveOpenEdit) {
             header
             if model.page?.canEdit == true && !(entry?.isFeeling ?? false) {
-                if hasIntakes { intakeList } else { form }
+                if hasIntakes { intakeList } else { answerForm }
             }
             historySection
             effectSection
             askedAsSection
             mergeSection
         }
-        .onChangeCompat(of: yes) { _ in markDirty() }
-        .onChangeCompat(of: amountText) { _ in markDirty() }
-        .onChangeCompat(of: hasTime) { _ in markDirty() }
-        .onChangeCompat(of: time) { _ in markDirty() }
-        .onChangeCompat(of: minutes) { _ in markDirty() }
         .sheet(isPresented: $mergePicking) {
             JournalEntryPicker(entries: (model.page?.entries ?? []).filter {
                 $0.id != row.id && !$0.isFeeling && !$0.derived && $0.mergedInto == nil
@@ -189,8 +252,6 @@ struct JournalEntryEditor: View {
                 fill(amount: row.amount, minute: row.minuteOfDay, duration: row.durationMinutes)
             }
             history = await model.history(row.id)
-            // Filling the form is not an edit.
-            dirty = false
         }
     }
 
@@ -200,8 +261,8 @@ struct JournalEntryEditor: View {
         .confirmationDialog(Text("Which one stays?"), isPresented: Binding(get: { mergeWith != nil },
                                                                              set: { if !$0 { mergeWith = nil } }),
                             titleVisibility: .visible, presenting: mergeWith) { other in
-            Button("Keep \(entry?.name ?? row.id)") { Task { await model.merge(other.id, into: row.id) } }
-            Button("Keep \(other.name)") { Task { await model.merge(row.id, into: other.id); dismiss() } }
+            Button("Keep \(entry?.name ?? row.id)") { model.merge(other.id, into: row.id) }
+            Button("Keep \(other.name)") { Task { if await model.merge(row.id, into: other.id).value { dismiss() } } }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("The other one is archived and its answers count here. Separate undoes it at any time.")
@@ -209,7 +270,7 @@ struct JournalEntryEditor: View {
         .confirmationDialog(Text("Release this question?"), isPresented: Binding(get: { releasing != nil },
                                                                                   set: { if !$0 { releasing = nil } }),
                             titleVisibility: .visible, presenting: releasing) { item in
-            Button("Release") { Task { await model.release(item.wording) } }
+            Button("Release") { model.release(item.wording) }
             Button("Cancel", role: .cancel) {}
         } message: { item in
             Text("Its \(item.answers) answers no longer count here and wait in Tidy up until you sort it again. Nothing is deleted.")
@@ -217,35 +278,49 @@ struct JournalEntryEditor: View {
     }
 
     private var amount: Double? { Double(amountText.replacingOccurrences(of: ",", with: ".")) }
-    private var minuteOfDay: Int? { hasTime ? JournalBookModel.minuteNow(time) : nil }
+    private var minuteOfDay: Int? {
+        guard hasTime else { return nil }
+        let wasAfterMidnight = (loadedMinute ?? 0) >= 1440
+        return JournalBook.pickedMinuteOfDay(time: time, journalDay: model.page?.day ?? JournalBookModel.today,
+                                             wasAfterMidnight: wasAfterMidnight)
+    }
 
     private var tint: Color { JournalTint.category(entry?.category ?? "") }
 
-    private func markDirty() { if !filling { dirty = true } }
+    /// A change in the form, moved with the app's own motion.
+    private func animated(_ change: () -> Void) {
+        withAnimation(NoopMotion.gated(NoopMotion.value, reduced: reduceMotion), change)
+    }
 
     /// Done keeps what the form holds when it was changed and not saved: the same write as Save.
-    private func saveOpenEdit() async {
-        guard dirty, model.page?.canEdit == true, !(entry?.isFeeling ?? false) else { return }
+    private func saveOpenEdit() async -> Bool {
+        guard let filled, filled != form, model.page?.canEdit == true, !(entry?.isFeeling ?? false) else { return true }
+        if !hasIntakes { return await saveAnswer() }
+        guard let selected, selected != .entry else { return true }
+        return await saveIntake(selected)
+    }
+
+    private func saveIntake(_ target: JournalEditTarget.Focus) async -> Bool {
         let duration = minutes > 0 ? minutes : nil
-        if hasIntakes {
-            switch selected {
-            case .intake(let id)?:
-                await model.updateIntake(id, amount: amount, unit: entry?.unit, minute: minuteOfDay, duration: duration)
-            case .new?:
-                await model.addIntake(row.id, amount: amount, unit: entry?.unit, minute: minuteOfDay, duration: duration)
-            default: break
-            }
-        } else {
-            await model.answer(row.id, yes: yes, amount: yes ? amount : nil, unit: entry?.unit,
-                               minute: yes ? minuteOfDay : nil, duration: yes && minutes > 0 ? minutes : nil,
-                               origin: row.state == "suggested" ? .edited : .new)
+        switch target {
+        case .intake(let id):
+            return await model.updateIntake(id, of: row.id, amount: amount, unit: entry?.unit, minute: minuteOfDay,
+                                            duration: duration).value
+        default:
+            return await model.addIntake(row.id, amount: amount, unit: entry?.unit, minute: minuteOfDay,
+                                         duration: duration).value
         }
     }
 
+    private func saveAnswer() async -> Bool {
+        await model.answer(row.id, yes: yes, amount: yes ? amount : nil, unit: entry?.unit,
+                           minute: yes ? minuteOfDay : nil, duration: yes && minutes > 0 ? minutes : nil,
+                           origin: row.state == "suggested" ? .edited : .new).value
+    }
+
     private func fill(amount: Double?, minute: Int?, duration: Double?) {
-        filling = true
-        defer { DispatchQueue.main.async { filling = false } }
         amountText = amount.map(Self.text) ?? ""
+        loadedMinute = minute
         if let m = minute {
             hasTime = true
             time = Calendar.current.date(bySettingHour: ((m % 1440) + 1440) % 1440 / 60, minute: m % 60, second: 0, of: Date()) ?? Date()
@@ -255,6 +330,7 @@ struct JournalEntryEditor: View {
             time = Date()
         }
         minutes = duration ?? 0
+        filled = form
     }
 
     /// Puts one intake (or a new one, with the last amount) into the form.
@@ -307,7 +383,7 @@ struct JournalEntryEditor: View {
                     }
                     Divider().overlay(StrandPalette.hairline).padding(.leading, 16)
                     Button {
-                        withAnimation(.easeInOut(duration: 0.2)) { pick(.new) }
+                        animated { pick(.new) }
                     } label: {
                         HStack(spacing: 10) {
                             Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(tint)
@@ -334,7 +410,7 @@ struct JournalEntryEditor: View {
         let on = selected == .intake(intake.id)
         return Button {
             guard intake.editable else { return }
-            withAnimation(.easeInOut(duration: 0.2)) { pick(.intake(intake.id)) }
+            animated { pick(.intake(intake.id)) }
         } label: {
             HStack(spacing: 12) {
                 Text(verbatim: intake.minuteOfDay.map(JournalFormat.time) ?? String(localized: "No time"))
@@ -373,18 +449,7 @@ struct JournalEntryEditor: View {
         VStack(alignment: .leading, spacing: 20) {
             detailBlocks
             VStack(spacing: 8) {
-                Button {
-                    Task {
-                        let duration = minutes > 0 ? minutes : nil
-                        switch target {
-                        case .intake(let id):
-                            await model.updateIntake(id, amount: amount, unit: entry?.unit, minute: minuteOfDay, duration: duration)
-                        default:
-                            await model.addIntake(row.id, amount: amount, unit: entry?.unit, minute: minuteOfDay, duration: duration)
-                        }
-                        dismiss()
-                    }
-                } label: {
+                JournalSaveButton { await saveIntake(target) } label: {
                     Text("Save")
                         .font(StrandFont.headline)
                         .frame(maxWidth: .infinity, minHeight: 48)
@@ -395,7 +460,7 @@ struct JournalEntryEditor: View {
                 if case .intake(let id) = target {
                     Button(role: .destructive) {
                         Task {
-                            await model.removeIntake(id)
+                            guard await model.removeIntake(id, of: row.id).value else { return }
                             if intakes.isEmpty { dismiss() } else { selected = nil }
                         }
                     } label: {
@@ -418,21 +483,14 @@ struct JournalEntryEditor: View {
 
     // MARK: First answer
 
-    private var form: some View {
+    private var answerForm: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 8) {
                 answerTile(true)
                 answerTile(false)
             }
             if yes { detailBlocks }
-            Button {
-                Task {
-                    await model.answer(row.id, yes: yes, amount: yes ? amount : nil, unit: entry?.unit,
-                                       minute: yes ? minuteOfDay : nil, duration: yes && minutes > 0 ? minutes : nil,
-                                       origin: row.state == "suggested" ? .edited : .new)
-                    dismiss()
-                }
-            } label: {
+            JournalSaveButton { await saveAnswer() } label: {
                 Text("Save")
                     .font(StrandFont.headline)
                     .frame(maxWidth: .infinity, minHeight: 48)
@@ -446,7 +504,7 @@ struct JournalEntryEditor: View {
     private func answerTile(_ value: Bool) -> some View {
         let on = yes == value
         return Button {
-            withAnimation(.easeInOut(duration: 0.2)) { yes = value }
+            animated { yes = value }
         } label: {
             Label(value ? String(localized: "Yes") : String(localized: "No"),
                   systemImage: value ? "checkmark" : "xmark")
@@ -503,7 +561,7 @@ struct JournalEntryEditor: View {
                     ForEach(presets, id: \.id) { preset in
                         let on = amount == preset.amount
                         Button {
-                            withAnimation(.easeInOut(duration: 0.15)) { amountText = Self.text(preset.amount) }
+                            animated { amountText = Self.text(preset.amount) }
                         } label: {
                             // A plain dose (200 mg) has no name of its own: the amount is the whole label.
                             VStack(alignment: .leading, spacing: 1) {
@@ -540,7 +598,7 @@ struct JournalEntryEditor: View {
                         .labelsHidden()
                         .transition(.opacity)
                 }
-                Toggle("With time", isOn: $hasTime.animation(.easeInOut(duration: 0.2)))
+                Toggle("With time", isOn: Binding(get: { hasTime }, set: { on in animated { hasTime = on } }))
                     .labelsHidden()
                     .tint(tint)
             }
@@ -554,6 +612,7 @@ struct JournalEntryEditor: View {
                 roundButton("minus", label: String(localized: "Less")) { minutes = max(0, minutes - 5) }
                 Text("\(Int(minutes)) minutes")
                     .font(.system(.title3, design: .rounded).weight(.light).monospacedDigit())
+                    .modifier(NumericTextTransitionCompat())
                     .frame(maxWidth: .infinity, minHeight: 56)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(StrandPalette.surfaceInset))
                 roundButton("plus", label: String(localized: "More")) { minutes = min(600, minutes + 5) }
@@ -562,7 +621,10 @@ struct JournalEntryEditor: View {
     }
 
     private func roundButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            StrandHaptic.selection.play()
+            animated(action)
+        } label: {
             Image(systemName: symbol)
                 .font(.system(.title3, weight: .semibold))
                 .frame(width: 48, height: 48)
@@ -609,7 +671,7 @@ struct JournalEntryEditor: View {
                         Text("\(other.name) counts here")
                             .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
                         Spacer()
-                        Button("Separate") { Task { await model.split(other.id) } }
+                        Button("Separate") { model.split(other.id) }
                             .font(StrandFont.subhead.weight(.medium))
                     }
                 }
@@ -650,12 +712,20 @@ struct JournalEntryEditor: View {
                         .accessibilityLabel(Text(verbatim: "\(day): \(o?.answer == true ? "yes" : o?.answer == false ? "no" : "-")"))
                     }
                 }
-                let amounts = history.compactMap(\.amount)
-                if !amounts.isEmpty {
-                    let average = amounts.reduce(0, +) / Double(amounts.count)
-                    Text("On average \(JournalFormat.amount(average, entry: entry)) on days with it")
-                        .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
-                        .padding(.top, 8)
+                .animation(NoopMotion.gated(NoopMotion.value, reduced: reduceMotion), value: history)
+                // The line has its place before the history is read, so nothing below it moves.
+                if captures.contains("amount") {
+                    let amounts = history.compactMap(\.amount)
+                    let average = amounts.isEmpty ? nil : amounts.reduce(0, +) / Double(amounts.count)
+                    Group {
+                        if let average {
+                            Text("On average \(JournalFormat.amount(average, entry: entry)) on days with it")
+                        } else {
+                            Text(verbatim: " ").accessibilityHidden(true)
+                        }
+                    }
+                    .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
+                    .padding(.top, 8)
                 }
             }
         }
@@ -682,7 +752,8 @@ struct JournalEntryEditor: View {
             NoopCard(padding: 16) {
                 VStack(alignment: .leading, spacing: 12) {
                     if rows.isEmpty {
-                        Text(progress.map { JournalProgressText.line($0, name: entry?.name ?? row.id) }
+                        Text(!model.historyLoaded ? String(localized: "Looking at your answers…")
+                             : progress.map { JournalProgressText.line($0, name: entry?.name ?? row.id) }
                              ?? String(localized: "Nothing to show yet. Days both with and without it are needed."))
                             .font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -722,76 +793,86 @@ enum JournalProgressText {
 struct JournalCatalogSheet: View {
     enum Mode { case all, newInCatalogue, leastDifference }
 
-    @EnvironmentObject private var repo: Repository
-    @EnvironmentObject private var coach: AICoachEngine
+    private struct OwnStart: Identifiable { let id = UUID(); var name = "" }
+
     @ObservedObject var model: JournalBookModel
     var mode: Mode = .all
     @State private var search = ""
-    @State private var showOwn = false
+    /// The entries the search finds; nil while nothing is searched.
+    @State private var found: Set<String>?
+    @State private var own: OwnStart?
     @State private var showWordings = false
     @State private var shownMode: Mode?
+    /// What told least when the sheet opened: a row switched off stays where it was.
+    @State private var least: [String] = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var current: Mode { shownMode ?? mode }
 
     var body: some View {
-        JournalSheetFrame(title: String(localized: "What to ask")) {
+        JournalSheetFrame(title: String(localized: "What to ask"), saveFailed: model.saveFailed, lazy: true) {
             if !model.suggestions.isEmpty && current == .all { suggestionCard }
             if current != .all { modeCard }
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(StrandPalette.textTertiary)
-                TextField(String(localized: "Search"), text: $search)
-                    .textFieldStyle(.plain)
-                    .font(StrandFont.body)
+            let all = (model.page?.entries ?? []).filter { !$0.archived && !$0.derived }
+            let entries = found.map { found in all.filter { found.contains($0.id) } } ?? all
+            JournalEntrySearch(entries: all, text: $search, found: $found)
+            if entries.isEmpty && found != nil {
+                JournalNothingFound(text: search)
+                ownButton("Add it as your own", name: search)
+            } else {
+                ownButton("Own entry")
             }
-            .padding(.horizontal, 16)
-            .frame(minHeight: 48)
-            .background(Capsule().fill(StrandPalette.surfaceInset))
-            Button { showOwn = true } label: {
-                Label("Own entry", systemImage: "plus.circle.fill")
-                    .font(StrandFont.headline)
-                    .foregroundStyle(StrandPalette.textPrimary)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Capsule().fill(StrandPalette.accent.opacity(0.22)))
-            }
-            .buttonStyle(.plain)
-            let entries = (model.page?.entries ?? []).filter { !$0.archived && !$0.derived }
-                .filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
             if current == .all {
-            let categories = JournalBehaviourCategory.displayOrder.map(\.rawValue)
-            ForEach(categories, id: \.self) { category in
-                let rows = entries.filter { $0.category == category }.sorted { $0.sortIndex < $1.sortIndex }
-                if !rows.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        JournalOverline(text: rows[0].categoryName, symbol: JournalTint.symbol(category),
-                                        tint: JournalTint.category(category))
-                        NoopCard(padding: 12) {
-                            VStack(spacing: 0) {
-                                ForEach(Array(rows.enumerated()), id: \.element.id) { index, entry in
-                                    if index > 0 { Divider().overlay(StrandPalette.hairline) }
-                                    catalogRow(entry)
-                                }
-                            }
+                ForEach(JournalBehaviourCategory.displayOrder.map(\.rawValue), id: \.self) { category in
+                    let rows = entries.filter { $0.category == category }.sorted { $0.sortIndex < $1.sortIndex }
+                    if !rows.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            JournalOverline(text: rows[0].categoryName, symbol: JournalTint.symbol(category),
+                                            tint: JournalTint.category(category))
+                            rowCard(rows)
                         }
                     }
                 }
-            }
-            mergedSection
-            if !model.askedAs.isEmpty {
-                Button { showWordings = true } label: {
-                    Label("Question wordings", systemImage: "text.quote")
-                        .font(StrandFont.subhead.weight(.medium))
-                        .foregroundStyle(StrandPalette.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(Capsule().fill(StrandPalette.surfaceInset))
+                mergedSection
+                if !model.askedAs.isEmpty {
+                    Button { showWordings = true } label: {
+                        Label("Question wordings", systemImage: "text.quote")
+                            .font(StrandFont.subhead.weight(.medium))
+                            .foregroundStyle(StrandPalette.textPrimary)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .background(Capsule().fill(StrandPalette.surfaceInset))
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
-            }
             } else {
                 modeList(entries)
             }
         }
-        .sheet(isPresented: $showOwn) { JournalOwnEntrySheet(model: model).environmentObject(coach) }
+        .onAppear { if least.isEmpty { least = model.leastDifference } }
+        .sheet(item: $own) { JournalOwnEntrySheet(model: model, startName: $0.name) }
         .sheet(isPresented: $showWordings) { JournalWordingsSheet(model: model) }
+    }
+
+    private func ownButton(_ title: LocalizedStringKey, name: String = "") -> some View {
+        Button { own = OwnStart(name: name) } label: {
+            Label(title, systemImage: "plus.circle.fill")
+                .font(StrandFont.headline)
+                .foregroundStyle(StrandPalette.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(Capsule().fill(StrandPalette.accent.opacity(0.22)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func rowCard(_ rows: [JournalBook.Entry]) -> some View {
+        NoopCard(padding: 12) {
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, entry in
+                    if index > 0 { Divider().overlay(StrandPalette.hairline) }
+                    JournalCatalogRow(entry: entry, isOn: model.isOn(entry), model: model).equatable()
+                }
+            }
+        }
     }
 
     // MARK: Suggestions
@@ -810,6 +891,11 @@ struct JournalCatalogSheet: View {
                 }
             }
         }
+    }
+
+    /// The answered suggestion folds away; the card goes with the last one.
+    private func answered(_ take: () -> Void) {
+        withAnimation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), take)
     }
 
     private func suggestionRow(_ s: JournalSuggestions.Suggestion) -> some View {
@@ -836,7 +922,7 @@ struct JournalCatalogSheet: View {
                 }
             }
             HStack(spacing: 8) {
-                Button { Task { await model.accept(s) } } label: {
+                Button { answered { model.accept(s) } } label: {
                     Text(s.swapFor == nil ? "Ask about it" : "Swap")
                         .font(StrandFont.subhead.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 40)
@@ -844,7 +930,7 @@ struct JournalCatalogSheet: View {
                         .foregroundStyle(StrandPalette.textPrimary)
                 }
                 .buttonStyle(.plain)
-                Button { Task { await model.decline(s) } } label: {
+                Button { answered { model.decline(s) } } label: {
                     Text("No, thanks")
                         .font(StrandFont.subhead.weight(.medium))
                         .frame(maxWidth: .infinity, minHeight: 40)
@@ -865,7 +951,9 @@ struct JournalCatalogSheet: View {
                  : "What you are asked, the entries that tell least first. They have not changed or showed the smallest difference.")
                 .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Show everything") { shownMode = .all }
+            Button("Show everything") {
+                withAnimation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion)) { shownMode = .all }
+            }
                 .font(StrandFont.subhead.weight(.medium))
         }
     }
@@ -874,16 +962,9 @@ struct JournalCatalogSheet: View {
         let byId = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let ids = current == .newInCatalogue
             ? JournalBehaviourCatalog.newInGeneration2
-            : model.leastDifference
+            : (least.isEmpty ? model.leastDifference : least)
         let rows = ids.compactMap { byId[$0] }
-        NoopCard(padding: 12) {
-            VStack(spacing: 0) {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, entry in
-                    if index > 0 { Divider().overlay(StrandPalette.hairline) }
-                    catalogRow(entry)
-                }
-            }
-        }
+        if !rows.isEmpty { rowCard(rows) }
     }
 
     // MARK: Merged
@@ -904,7 +985,7 @@ struct JournalCatalogSheet: View {
                                         .font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
                                 }
                                 Spacer()
-                                Button("Separate") { Task { await model.split(entry.id) } }
+                                Button("Separate") { model.split(entry.id) }
                                     .font(StrandFont.subhead.weight(.medium))
                             }
                             .padding(.vertical, 8)
@@ -915,7 +996,19 @@ struct JournalCatalogSheet: View {
         }
     }
 
-    private func catalogRow(_ entry: JournalBook.Entry) -> some View {
+}
+
+/// One entry of the catalogue with its options and its switch. Equatable: the sheet follows the whole journal, and
+/// only the row whose entry or switch changed is built again.
+private struct JournalCatalogRow: View, Equatable {
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool { lhs.entry == rhs.entry && lhs.isOn == rhs.isOn }
+
+    let entry: JournalBook.Entry
+    let isOn: Bool
+    /// For the taps only, so the row does not watch it.
+    let model: JournalBookModel
+
+    var body: some View {
         HStack(spacing: 12) {
             let tint = JournalTint.category(entry.category)
             Image(systemName: entry.symbol)
@@ -933,19 +1026,25 @@ struct JournalCatalogSheet: View {
             if !entry.isFeeling {
                 Menu {
                     Button(entry.section == JournalSection.mostlySame.rawValue ? "Ask daily" : "Move to Mostly the same") {
-                        Task { await model.setSection(entry.id, mostlySame: entry.section != JournalSection.mostlySame.rawValue) }
+                        model.setSection(entry.id, mostlySame: entry.section != JournalSection.mostlySame.rawValue)
                     }
                     Button(entry.coachPrivate ? "Share with the coach" : "Keep from the coach") {
-                        Task { await model.setCoachPrivate(entry.id, !entry.coachPrivate) }
+                        model.setCoachPrivate(entry.id, !entry.coachPrivate)
+                    }
+                    if !entry.derived, !JournalMoment.neverAsked.contains(entry.id) {
+                        JournalAskWhenPicker(choice: Binding(
+                            get: { entry.askWhenSet.flatMap(JournalAskWhen.init) ?? .anyTime },
+                            set: { model.setAskWhen(entry.id, $0) }))
+                        .pickerStyle(.menu)
                     }
                     if !entry.autoSources.isEmpty {
                         Button(entry.autoMissingIsNo ? "Ask when no data comes" : "Always recorded by a source") {
-                            Task { await model.setAutoMissingIsNo(entry.id, !entry.autoMissingIsNo) }
+                            model.setAutoMissingIsNo(entry.id, !entry.autoMissingIsNo)
                         }
                     } else if !entry.derived {
                         // What the switch does, under its name: silence is a no, and only on a day the journal was kept.
                         Button {
-                            Task { await model.setAutoMissingIsNo(entry.id, !entry.autoMissingIsNo) }
+                            model.setAutoMissingIsNo(entry.id, !entry.autoMissingIsNo)
                         } label: {
                             Text(entry.autoMissingIsNo ? "Leave empty days open" : "No by default")
                             Text("An empty day counts as no on days you answer something else in the journal.")
@@ -954,12 +1053,75 @@ struct JournalCatalogSheet: View {
                 } label: { Image(systemName: "ellipsis.circle").foregroundStyle(StrandPalette.textSecondary) }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
-                Toggle("", isOn: Binding(get: { entry.active }, set: { on in Task { await model.setActive(entry.id, on) } }))
+                Toggle("", isOn: Binding(get: { isOn }, set: { model.setActive(entry.id, $0) }))
                     .labelsHidden()
                     .tint(tint)
             }
         }
         .padding(.vertical, 8)
+    }
+}
+
+/// The search over a list of entries. It hands out the ones that match shortly after typing stops, so a long list is
+/// filtered once per word instead of once per letter.
+private struct JournalEntrySearch: View {
+    private struct Key: Equatable { let text: String; let count: Int }
+
+    let entries: [JournalBook.Entry]
+    @Binding var text: String
+    /// nil while nothing is searched.
+    @Binding var found: Set<String>?
+    /// The names folded once, not on every letter.
+    @State private var names: [(id: String, name: String)] = []
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").foregroundStyle(StrandPalette.textTertiary)
+            TextField(String(localized: "Search"), text: $text)
+                .textFieldStyle(.plain)
+                .font(StrandFont.body)
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 48)
+        .background(Capsule().fill(StrandPalette.surfaceInset))
+        .task(id: Key(text: text, count: entries.count)) {
+            if names.count != entries.count { names = entries.map { ($0.id, Self.fold($0.name)) } }
+            let query = Self.fold(text.trimmingCharacters(in: .whitespaces))
+            guard !query.isEmpty else { found = nil; return }
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            guard !Task.isCancelled else { return }
+            found = Set(names.filter { $0.name.contains(query) }.map(\.id))
+        }
+    }
+
+    private static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .widthInsensitive], locale: .current)
+    }
+}
+
+private struct JournalNothingFound: View {
+    let text: String
+
+    var body: some View {
+        Text("Nothing found for “\(text)”")
+            .font(StrandFont.subhead)
+            .foregroundStyle(StrandPalette.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.vertical, 12)
+    }
+}
+
+/// In which window an entry is asked. "Never in a window" leaves it on the journal page.
+struct JournalAskWhenPicker: View {
+    @Binding var choice: JournalAskWhen
+
+    var body: some View {
+        Picker("When to ask", selection: $choice) {
+            Text("Any time").tag(JournalAskWhen.anyTime)
+            Text("Morning").tag(JournalAskWhen.morning)
+            Text("Before bed").tag(JournalAskWhen.evening)
+            Text("Never in a window").tag(JournalAskWhen.whenItHappens)
+        }
     }
 }
 
@@ -983,11 +1145,11 @@ struct JournalOwnEntrySheet: View {
     @State private var time = false
     @State private var duration = false
     @State private var unit = JournalUnit.mg.rawValue
-    @State private var evening = false
+    @State private var askWhen = JournalAskWhen.anyTime
     @State private var mostlySame = false
 
     var body: some View {
-        JournalSheetFrame(title: String(localized: "Own entry")) {
+        JournalSheetFrame(title: String(localized: "Own entry"), saveFailed: model.saveFailed) {
             if CoachFeaturePrefs.isEnabled && coach.isConfigured {
                 NoopCard(padding: 16) {
                     VStack(alignment: .leading, spacing: 12) {
@@ -1022,21 +1184,20 @@ struct JournalOwnEntrySheet: View {
                     }
                     Toggle("When", isOn: $time)
                     Toggle("How long", isOn: $duration)
-                    Toggle("Ask in the evening", isOn: $evening)
+                    LabeledContent("When to ask") { JournalAskWhenPicker(choice: $askWhen).labelsHidden() }
                     Toggle("Rarely changes (Mostly the same)", isOn: $mostlySame)
                 }
             }
-            Button {
-                Task {
-                    let own = JournalBook.OwnEntry(
-                        name: name.trimmingCharacters(in: .whitespaces), category: category,
-                        captures: [amount ? "amount" : nil, time ? "time" : nil, duration ? "duration" : nil].compactMap { $0 },
-                        unit: amount ? unit : nil,
-                        section: mostlySame ? JournalSection.mostlySame.rawValue : JournalSection.daily.rawValue,
-                        askWhen: evening ? JournalAskWhen.evening.rawValue : JournalAskWhen.morning.rawValue)
-                    if let id = await model.create(own) { onCreated(id) }
-                    dismiss()
-                }
+            JournalSaveButton {
+                let own = JournalBook.OwnEntry(
+                    name: name.trimmingCharacters(in: .whitespaces), category: category,
+                    captures: [amount ? "amount" : nil, time ? "time" : nil, duration ? "duration" : nil].compactMap { $0 },
+                    unit: amount ? unit : nil,
+                    section: mostlySame ? JournalSection.mostlySame.rawValue : JournalSection.daily.rawValue,
+                    askWhen: askWhen.rawValue)
+                guard let id = await model.create(own) else { return false }
+                onCreated(id)
+                return true
             } label: { Text("Add").frame(maxWidth: .infinity) }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
@@ -1056,11 +1217,12 @@ struct JournalOwnEntrySheet: View {
             time = own.captures.contains("time")
             duration = own.captures.contains("duration")
             unit = own.unit ?? unit
-            evening = own.askWhen == JournalAskWhen.evening.rawValue
+            // The assistant only knows evening or not.
+            askWhen = own.askWhen == JournalAskWhen.evening.rawValue ? .evening : .anyTime
             mostlySame = own.section == JournalSection.mostlySame.rawValue
             note = String(localized: "Check the fields, then add.")
         case .catalogue(let id)?:
-            await model.setActive(id, true)
+            guard await model.setActive(id, true).value else { note = nil; return }
             note = String(localized: "The journal already has this: \(JournalAnswers.label(forStored: id, languageTag: JournalLanguage.tag)). It is now asked.")
         case nil:
             note = String(localized: "The coach could not fill this in. Fill in the fields yourself.")
@@ -1087,7 +1249,8 @@ struct JournalTidyUpSheet: View {
     @State private var creatingMany = false
 
     var body: some View {
-        JournalSheetFrame(title: String(localized: "Tidy up")) {
+        JournalSheetFrame(title: String(localized: "Tidy up"), saveFailed: model.saveFailed, lazy: true,
+                          bar: selected.isEmpty ? nil : AnyView(batchBar)) {
             Text("These questions came with an import and fit no entry yet. Sort each once; every answer follows it.")
                 .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1105,7 +1268,6 @@ struct JournalTidyUpSheet: View {
                 }
             }
             if !suggestions.isEmpty { proposals }
-            if !selected.isEmpty { batchBar }
             ForEach(model.unsorted, id: \.wording) { item in
                 NoopCard(padding: 12) {
                     HStack(spacing: 12) {
@@ -1129,7 +1291,7 @@ struct JournalTidyUpSheet: View {
                         Menu {
                             Button("Assign to an entry") { picking = item }
                             Button("New entry") { creating = item }
-                            Button("Leave out", role: .destructive) { Task { await model.decide(item.wording, behaviourId: nil) } }
+                            Button("Leave out", role: .destructive) { model.decide(item.wording, behaviourId: nil) }
                         } label: { Image(systemName: "ellipsis.circle") }
                         .menuStyle(.borderlessButton)
                         .fixedSize()
@@ -1142,12 +1304,12 @@ struct JournalTidyUpSheet: View {
         }
         .sheet(item: $picking) { item in
             JournalEntryPicker(entries: model.page?.entries ?? []) { id, qualifier in
-                Task { await model.decide(item.wording, behaviourId: id, qualifier: qualifier) }
+                model.decide(item.wording, behaviourId: id, qualifier: qualifier)
             }
         }
         .sheet(item: $creating) { item in
             JournalOwnEntrySheet(model: model, startName: item.wording.trimmingCharacters(in: CharacterSet(charactersIn: "?"))) { id in
-                Task { await model.decide(item.wording, behaviourId: id) }
+                model.decide(item.wording, behaviourId: id)
             }
             .environmentObject(coach)
         }
@@ -1155,7 +1317,7 @@ struct JournalTidyUpSheet: View {
             JournalEntryPicker(entries: model.page?.entries ?? []) { id, qualifier in
                 let wordings = Array(selected)
                 selected = []
-                Task { await model.decide(wordings, behaviourId: id, qualifier: qualifier) }
+                model.decide(wordings, behaviourId: id, qualifier: qualifier)
             }
         }
         .sheet(isPresented: $creatingMany) {
@@ -1163,7 +1325,7 @@ struct JournalTidyUpSheet: View {
             JournalOwnEntrySheet(model: model, startName: first.trimmingCharacters(in: CharacterSet(charactersIn: "?"))) { id in
                 let wordings = Array(selected)
                 selected = []
-                Task { await model.decide(wordings, behaviourId: id) }
+                model.decide(wordings, behaviourId: id)
             }
             .environmentObject(coach)
         }
@@ -1171,24 +1333,25 @@ struct JournalTidyUpSheet: View {
 
     /// One action for every ticked wording.
     private var batchBar: some View {
-        NoopCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("\(selected.count) selected").font(StrandFont.subhead.weight(.semibold))
-                    Spacer()
-                    Button("Deselect") { selected = [] }.font(StrandFont.subhead)
-                }
-                JournalFlowLayout(spacing: 8) {
-                    batchButton(String(localized: "Assign to one entry"), primary: true) { pickingMany = true }
-                    batchButton(String(localized: "Make one new entry")) { creatingMany = true }
-                    batchButton(String(localized: "Leave out")) {
-                        let wordings = Array(selected)
-                        selected = []
-                        Task { await model.decide(wordings, behaviourId: nil) }
-                    }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("\(selected.count) selected").font(StrandFont.subhead.weight(.semibold))
+                Spacer()
+                Button("Deselect") { selected = [] }.font(StrandFont.subhead)
+            }
+            JournalFlowLayout(spacing: 8) {
+                batchButton(String(localized: "Assign to one entry"), primary: true) { pickingMany = true }
+                batchButton(String(localized: "Make one new entry")) { creatingMany = true }
+                batchButton(String(localized: "Leave out")) {
+                    let wordings = Array(selected)
+                    selected = []
+                    model.decide(wordings, behaviourId: nil)
                 }
             }
         }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .background(.bar)
     }
 
     private func batchButton(_ title: String, primary: Bool = false, run: @escaping () -> Void) -> some View {
@@ -1219,8 +1382,7 @@ struct JournalTidyUpSheet: View {
                     }
                     Button {
                         Task {
-                            await model.apply(suggestions.filter { accepted.contains($0.wording) })
-                            suggestions = []
+                            if await model.apply(suggestions.filter { accepted.contains($0.wording) }).value { suggestions = [] }
                         }
                     } label: { Text("Apply \(accepted.count)").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
@@ -1262,12 +1424,15 @@ struct JournalEntryPicker: View {
     let entries: [JournalBook.Entry]
     let pick: (String, String?) -> Void
     @State private var search = ""
+    @State private var found: Set<String>?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        JournalSheetFrame(title: String(localized: "Assign to an entry")) {
-            TextField(String(localized: "Search"), text: $search).textFieldStyle(.roundedBorder)
-            let shown = entries.filter { !$0.archived && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)) }
+        JournalSheetFrame(title: String(localized: "Assign to an entry"), lazy: true) {
+            let all = entries.filter { !$0.archived }
+            let shown = found.map { found in all.filter { found.contains($0.id) } } ?? all
+            JournalEntrySearch(entries: all, text: $search, found: $found)
+            if shown.isEmpty && found != nil { JournalNothingFound(text: search) }
             ForEach(shown) { entry in
                 if entry.isFeeling {
                     HStack {
@@ -1334,7 +1499,7 @@ struct JournalWordingsSheet: View {
     @State private var releasing: JournalBook.AskedAs?
 
     var body: some View {
-        JournalSheetFrame(title: String(localized: "Question wordings")) {
+        JournalSheetFrame(title: String(localized: "Question wordings"), saveFailed: model.saveFailed) {
             Text("Each question an import or the older journal asked, and the entry its answers count for. Release one to sort it again.")
                 .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1360,7 +1525,7 @@ struct JournalWordingsSheet: View {
         .confirmationDialog(Text("Release this question?"), isPresented: Binding(get: { releasing != nil },
                                                                                   set: { if !$0 { releasing = nil } }),
                             titleVisibility: .visible, presenting: releasing) { item in
-            Button("Release") { Task { await model.release(item.wording) } }
+            Button("Release") { model.release(item.wording) }
             Button("Cancel", role: .cancel) {}
         } message: { item in
             Text("Its \(item.answers) answers no longer count there and wait in Tidy up until you sort it again. Nothing is deleted.")
@@ -1378,7 +1543,7 @@ struct JournalStackEditor: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        JournalSheetFrame(title: String(localized: "Set")) {
+        JournalSheetFrame(title: String(localized: "Set"), saveFailed: model.saveFailed) {
             TextField(String(localized: "Name, for example Morning"), text: $stack.name).textFieldStyle(.roundedBorder)
             ForEach(stack.items.indices, id: \.self) { i in
                 let entry = model.entries[stack.items[i].behaviourId]
@@ -1398,12 +1563,9 @@ struct JournalStackEditor: View {
                 }
             }
             Button { picking = true } label: { Label("Add entry", systemImage: "plus") }.buttonStyle(.bordered)
-            Button {
-                Task {
-                    stack.updatedTs = Int(Date().timeIntervalSince1970)
-                    await model.save(stack)
-                    dismiss()
-                }
+            JournalSaveButton {
+                stack.updatedTs = Int(Date().timeIntervalSince1970)
+                return await model.save(stack).value
             } label: { Text("Save").frame(maxWidth: .infinity) }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
@@ -1414,6 +1576,17 @@ struct JournalStackEditor: View {
                 let entry = model.entries[id]
                 stack.items.append(.init(behaviourId: id, amount: entry?.presets.first?.amount, unit: entry?.unit))
             }
+        }
+    }
+}
+
+/// Uses `.numericText()` on iOS 17+ / macOS 14+ while keeping macOS 13 compiling cleanly.
+private struct NumericTextTransitionCompat: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 17.0, macOS 14.0, *) {
+            content.contentTransition(.numericText())
+        } else {
+            content
         }
     }
 }

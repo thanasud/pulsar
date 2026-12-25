@@ -15,6 +15,7 @@ struct ForgeJournalView: View {
     @State private var dayKey = JournalBookModel.today
     @AppStorage(CardAppearancePrefs.opacityKey) private var opacityPercent = ForgeCardModifier.defaultGlassPercent
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Today's glass card and fill, so the journal's cards are Today's cards.
     static func style(opacity: Double) -> JournalStyle {
@@ -26,11 +27,17 @@ struct ForgeJournalView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 JournalDayCard(model: model, dayOffset: $offset, dayAnchor: dayKey)
-                NavigationLink { InsightsView() } label: {
-                    JournalCard { whatWentTogether }
+                Group {
+                    NavigationLink { InsightsView(journal: model) } label: {
+                        JournalCard { whatWentTogether }
+                    }
+                    .buttonStyle(.plain)
+                    JournalCard { JournalReminderRow() }
                 }
-                .buttonStyle(.plain)
-                JournalCard { JournalReminderRow() }
+                // They follow the day, which decides where they stand.
+                .opacity(model.page == nil ? 0 : 1)
+                .allowsHitTesting(model.page != nil)
+                .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: model.page == nil)
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
@@ -91,6 +98,7 @@ struct ForgeJournalView: View {
     }
 
     private var effectsLine: String {
+        guard model.historyLoaded else { return String(localized: "Looking at your answers…") }
         let shown = Set(model.effects.filter(\.shown).map(\.behaviourId)).count
         if shown > 0 { return String(localized: "\(shown) entries went together with your days.") }
         if let next = model.progress.first {

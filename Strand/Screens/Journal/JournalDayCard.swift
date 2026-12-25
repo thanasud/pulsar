@@ -11,18 +11,11 @@ import WhoopStore
 ///
 /// Analysis migration required: no.
 struct JournalDayCard: View {
-    @EnvironmentObject private var repo: Repository
     @ObservedObject var model: JournalBookModel
     /// 0 is today, 1 yesterday, up to `JournalBookModel.daysBack`.
     @Binding var dayOffset: Int
-    /// Hide the day choice (the morning sheet always shows yesterday).
-    var fixedDay = false
     /// The host's live "today", so a page left open over midnight re-reads.
     var dayAnchor: String = JournalBookModel.today
-    /// A title in place of the day's name, for a host that asks a question ("How was yesterday?").
-    var title: String?
-    /// One short line under the title, in place of the date.
-    var subtitle: String?
 
     @State private var editing: JournalEditTarget?
     @State private var showCatalog = false
@@ -30,54 +23,101 @@ struct JournalDayCard: View {
     @State private var showTidyUp = false
     @State private var editingStack: JournalStack?
     @State private var showMostlySame = false
+    /// Another day takes long enough to load that the old one steps back.
+    @State private var dimmed = false
+    /// The day that offered both big buttons: their place is kept until it is done.
+    @State private var twoStepDay: String?
     @Environment(\.journalStyle) private var style
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let day = JournalBookModel.day(offset: dayOffset)
+        // The old day stays in view, without taking taps, until the chosen one is read.
+        let switching = model.page.map { $0.day != day } ?? false
         VStack(alignment: .leading, spacing: 12) {
-            if let page = model.page {
-                JournalCard {
-                    header(page)
-                    if !fixedDay { dayChoice }
+            JournalCard {
+                header(day)
+                dayChoice
+            }
+            LoadingFade(loaded: model.page != nil) {
+                skeleton
+            } content: {
+                if let page = model.page {
+                    VStack(alignment: .leading, spacing: 12) { content(page) }
+                        .opacity(dimmed ? 0.45 : 1)
+                        .allowsHitTesting(!switching)
+                        .animation(NoopMotion.gated(NoopMotion.value, reduced: reduceMotion), value: dimmed)
                 }
-                JournalCard { dayCheck(page) }
-                if !model.stacks.isEmpty { JournalCard { stackRow } }
-                ForEach(page.groups, id: \.category) { group in groupSection(group, page: page) }
-                if !page.mostlySame.isEmpty { mostlySame(page) }
-                // Below the questions: the morning's task comes first, and the hint sits beside the actions that
-                // act on it (what to ask about).
-                hintCard
-                actions(page)
-                footer
-            } else {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 200)
             }
         }
-        .modifier(JournalPageLoader(model: model, dayOffset: dayOffset, dayAnchor: dayAnchor, makesSuggestions: !fixedDay))
+        .task(id: switching) {
+            if switching { try? await Task.sleep(nanoseconds: 120_000_000) }
+            if !Task.isCancelled { dimmed = switching }
+        }
+        .modifier(JournalPageLoader(model: model, day: day, dayAnchor: dayAnchor))
         .sheet(item: $editing) { target in
             JournalEntryEditor(model: model, row: target.row, focus: target.focus)
-                .environmentObject(repo)
         }
-        .sheet(isPresented: $showCatalog) { JournalCatalogSheet(model: model, mode: catalogMode).environmentObject(repo) }
-        .sheet(isPresented: $showTidyUp) { JournalTidyUpSheet(model: model).environmentObject(repo) }
+        .sheet(isPresented: $showCatalog) { JournalCatalogSheet(model: model, mode: catalogMode) }
+        .sheet(isPresented: $showTidyUp) { JournalTidyUpSheet(model: model) }
         .sheet(item: $editingStack) { stack in JournalStackEditor(model: model, stack: stack) }
+    }
+
+    @ViewBuilder private func content(_ page: JournalBook.DayPage) -> some View {
+        JournalCard { dayCheck(page) }
+        if !model.stacks.isEmpty { JournalCard { stackRow } }
+        ForEach(page.groups, id: \.category) { group in groupSection(group, page: page) }
+        if !page.mostlySame.isEmpty { mostlySame(page) }
+        actions(page)
+        footer
+        // Last: it arrives after the page and changes with the answers, and must not move a button about to be tapped.
+        hintCard
+    }
+
+    /// The page's usual shape while the first day is read: the day check and a few rows.
+    private var skeleton: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            JournalCard {
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Capsule().fill(style.fill).frame(width: 96, height: 20)
+                            HStack(spacing: 6) {
+                                ForEach(0..<5, id: \.self) { _ in
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(style.fill).frame(height: 44)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            VStack(spacing: 8) {
+                ForEach(0..<6, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: style.cardRadius - 4, style: .continuous).fill(style.card)
+                        .frame(height: 52)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Reading your journal"))
     }
 
     // MARK: - Header
 
-    private func header(_ page: JournalBook.DayPage) -> some View {
+    private func header(_ day: String) -> some View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: title ?? Self.dayTitle(dayOffset))
+                Text(verbatim: Self.dayTitle(dayOffset))
                     .font(.system(.title, design: .rounded).weight(.semibold))
                     .foregroundStyle(StrandPalette.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: subtitle ?? Self.headerLine(page.day))
+                Text(verbatim: Self.headerLine(day))
                     .font(StrandFont.subhead)
                     .foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            JournalProgressRing(answered: page.answered, asked: page.asked)
+            JournalProgressRing(answered: model.page?.answered ?? 0, asked: model.page?.asked ?? 0)
         }
     }
 
@@ -120,7 +160,7 @@ struct JournalDayCard: View {
             ForEach(Array(0...JournalBookModel.daysBack), id: \.self) { offset in
                 let on = offset == dayOffset
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { dayOffset = offset }
+                    withAnimation(NoopMotion.gated(NoopMotion.value, reduced: reduceMotion)) { dayOffset = offset }
                 } label: {
                     Text(verbatim: Self.dayLabel(offset))
                         .font(StrandFont.footnote.weight(on ? .semibold : .regular))
@@ -128,11 +168,15 @@ struct JournalDayCard: View {
                         .frame(minHeight: 32)
                         .background(Capsule().fill(on ? StrandPalette.textPrimary : style.fill))
                         .foregroundStyle(on ? StrandPalette.surfaceBase : StrandPalette.textSecondary)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
+        // The pills keep their height in the card; only what takes the finger is taller.
+        .padding(.vertical, -6)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Journal day"))
     }
@@ -146,10 +190,16 @@ struct JournalDayCard: View {
         var actions: [Action] = []
     }
 
-    @ViewBuilder private var hintCard: some View {
+    private var hintCard: some View {
         let items = model.hints.compactMap(hintItem)
-        if !items.isEmpty {
-            JournalCard(wash: StrandPalette.metricAmber) {
+        return VStack(spacing: 0) {
+            if !items.isEmpty { hintList(items).transition(.opacity) }
+        }
+        .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: model.hints)
+    }
+
+    private func hintList(_ items: [HintItem]) -> some View {
+        JournalCard(wash: StrandPalette.metricAmber) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "lightbulb.fill")
                     .font(.system(.footnote, weight: .semibold))
@@ -173,7 +223,6 @@ struct JournalDayCard: View {
                 }
                 Spacer(minLength: 0)
             }
-            }
         }
     }
 
@@ -194,6 +243,11 @@ struct JournalDayCard: View {
         showCatalog = true
     }
 
+    private func seen(_ hint: JournalInsights.Hint) {
+        model.dismiss(hint)
+        model.catalogueSeen()
+    }
+
     private func hintItem(_ hint: JournalInsights.Hint) -> HintItem? {
         let name: (String) -> String = { model.entries[$0]?.name ?? JournalAnswers.label(forStored: $0, languageTag: JournalLanguage.tag) }
         switch hint {
@@ -205,8 +259,8 @@ struct JournalDayCard: View {
             return HintItem(text: String(localized: "The catalogue has \(n) new entries, each with a source behind it."),
                             actions: [.init(title: String(localized: "Show them")) {
                                 openCatalog(.newInCatalogue)
-                                Task { await model.catalogueSeen() }
-                            }, .init(title: String(localized: "Not now")) { Task { await model.catalogueSeen() } }])
+                                seen(hint)
+                            }, .init(title: String(localized: "Not now")) { seen(hint) }])
         case .manyQuestions(let n):
             return HintItem(text: String(localized: "\(n) questions a day is a lot. Turn off what you do not need to know about."),
                             actions: [.init(title: String(localized: "Show what tells least")) { openCatalog(.leastDifference) }])
@@ -217,7 +271,8 @@ struct JournalDayCard: View {
         case .unchanged(let id):
             return HintItem(text: String(localized: "\(name(id)) has not changed for 30 days, so no difference can show yet."),
                             actions: [.init(title: String(localized: "Move to Mostly the same")) {
-                                Task { await model.setSection(id, mostlySame: true) }
+                                model.dismiss(hint)
+                                model.setSection(id, mostlySame: true)
                             }])
         case .unchangedSeveral(let n):
             return HintItem(text: String(localized: "\(n) entries have not changed for 30 days, so no difference can show for them yet."),
@@ -234,50 +289,8 @@ struct JournalDayCard: View {
     }
 
     private func scaleRow(_ row: JournalBook.Row, canEdit: Bool) -> some View {
-        let entry = model.entries[row.id]
-        // The good end sits on the right on every scale: tension's calm end is its lowest step, so it runs reversed.
-        let steps = JournalTint.lowIsGood.contains(row.id) ? Array((entry?.steps ?? []).reversed()) : (entry?.steps ?? [])
-        let chosen = steps.first { $0.value == row.scale }
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: entry?.name ?? row.id)
-                    .font(StrandFont.body.weight(.semibold))
-                    .foregroundStyle(StrandPalette.textPrimary)
-                Spacer()
-                if let chosen {
-                    Text(verbatim: chosen.word)
-                        .font(StrandFont.footnote.weight(.semibold))
-                        .foregroundStyle(JournalTint.step(row.id, chosen.value))
-                        .transition(.opacity)
-                }
-            }
-            HStack(spacing: 6) {
-                ForEach(steps, id: \.value) { step in
-                    let on = row.scale == step.value
-                    let dim = row.scale != nil && !on
-                    // Colour only on the chosen step: before a choice the five steps are one quiet set, after it the
-                    // choice is the one thing in colour.
-                    let color = on ? JournalTint.step(row.id, step.value) : StrandPalette.textSecondary
-                    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    Button {
-                        Task {
-                            if on { await model.clear(row.id) } else { await model.answer(row.id, yes: true, scale: step.value) }
-                        }
-                    } label: {
-                        JournalScaleGlyph(scale: row.id, step: step.value, color: color)
-                            .opacity(dim ? 0.5 : 1)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(shape.fill(on ? color.opacity(0.24) : style.fill))
-                            .overlay { if on { shape.strokeBorder(color.opacity(0.7), lineWidth: 1) } }
-                            .animation(.easeInOut(duration: 0.18), value: on)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!canEdit)
-                    .accessibilityLabel(Text(verbatim: "\(entry?.name ?? row.id): \(step.word)"))
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                }
-            }
-        }
+        JournalScaleRow(row: row, entry: model.entries[row.id], canEdit: canEdit) { model.rate(row.id, step: $0) }
+            .equatable()
     }
 
     // MARK: - Sets
@@ -288,7 +301,8 @@ struct JournalDayCard: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(model.stacks) { stack in
-                        Button { Task { await model.apply(stack) } } label: {
+                        let logging = model.applyingStacks.contains(stack.id)
+                        Button { model.apply(stack) } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: stack.name)
                                     .font(StrandFont.body.weight(.semibold))
@@ -297,6 +311,9 @@ struct JournalDayCard: View {
                                     .font(StrandFont.footnote)
                                     .foregroundStyle(StrandPalette.textSecondary)
                             }
+                            // The chip keeps its size: its entries appear below once they are stored.
+                            .opacity(logging ? 0.35 : 1)
+                            .overlay { if logging { ProgressView().controlSize(.small) } }
                             .padding(.horizontal, 12).padding(.vertical, 8)
                             .frame(minHeight: 44)
                             .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -305,7 +322,7 @@ struct JournalDayCard: View {
                         .buttonStyle(.plain)
                         .contextMenu {
                             Button("Edit") { editingStack = stack }
-                            Button("Delete", role: .destructive) { Task { await model.deleteStack(stack.id) } }
+                            Button("Delete", role: .destructive) { model.deleteStack(stack.id) }
                         }
                         .accessibilityHint(Text("Logs every entry of this set now"))
                     }
@@ -361,7 +378,7 @@ struct JournalDayCard: View {
                                 canEdit: page.canEdit,
                                 confirm: { tap(row) },
                                 answer: { yes in answer(row, yes: yes) },
-                                clear: { Task { await model.clear(row.id) } },
+                                clear: { model.clear(row.id) },
                                 open: { focus in editing = JournalEditTarget(row: row, focus: focus) })
                     .equatable()
                 }
@@ -373,30 +390,28 @@ struct JournalDayCard: View {
     /// switch calls it only for a suggestion).
     private func tap(_ row: JournalBook.Row) {
         if row.state == "suggested" {
-            Task { await model.answer(row.id, yes: row.answer ?? true, amount: row.amount, unit: row.unit,
-                                      minute: row.minuteOfDay, duration: row.durationMinutes,
-                                      origin: row.basis == "yesterday" ? .yesterday : row.basis == "usual" ? .new : .data) }
+            model.answer(row.id, yes: row.answer ?? true, amount: row.amount, unit: row.unit,
+                         minute: row.minuteOfDay, duration: row.durationMinutes,
+                         origin: row.basis == "yesterday" ? .yesterday : row.basis == "usual" ? .new : .data)
             return
         }
         switch (row.state, row.answer) {
         case ("answered", true?): answer(row, yes: false)
-        case ("answered", false?): Task { await model.clear(row.id) }
+        case ("answered", false?): model.clear(row.id)
         default: answer(row, yes: true)
         }
     }
 
     private func answer(_ row: JournalBook.Row, yes: Bool) {
-        Task {
-            await model.answer(row.id, yes: yes, amount: yes ? row.amount : nil, unit: yes ? row.unit : nil,
-                               minute: yes ? row.minuteOfDay : nil, duration: yes ? row.durationMinutes : nil,
-                               origin: row.state == "suggested" ? .edited : .new)
-        }
+        model.answer(row.id, yes: yes, amount: yes ? row.amount : nil, unit: yes ? row.unit : nil,
+                     minute: yes ? row.minuteOfDay : nil, duration: yes ? row.durationMinutes : nil,
+                     origin: row.state == "suggested" ? .edited : .new)
     }
 
     private func mostlySame(_ page: JournalBook.DayPage) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Button {
-                withAnimation(.easeInOut(duration: 0.25)) { showMostlySame.toggle() }
+                withAnimation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion)) { showMostlySame.toggle() }
             } label: {
                 HStack(spacing: 8) {
                     JournalOverline(text: String(localized: "Mostly the same"), symbol: "equal.circle.fill",
@@ -423,55 +438,76 @@ struct JournalDayCard: View {
 
     // MARK: - Actions
 
+    /// The two taps a normal day needs. A page that offers both keeps both in place until the day is done, so the
+    /// second is where the thumb expects it; what was tapped only rests.
     private func actions(_ page: JournalBook.DayPage) -> some View {
-        let rows = page.groups.flatMap(\.rows) + page.mostlySame
-        let suggested = rows.contains { $0.state == "suggested" }
-        let open = rows.contains { $0.state == "open" }
-        return VStack(spacing: 12) {
-            if page.canEdit && suggested {
-                Button { Task { await model.confirmAll() } } label: {
-                    Label("Confirm all", systemImage: "checkmark")
-                        .font(StrandFont.headline)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(Capsule().fill(StrandPalette.accent))
-                        .foregroundStyle(StrandPalette.forgeOnAccent)
-                }
-                .buttonStyle(.plain)
-            }
-            if page.canEdit && open {
-                if suggested {
-                    Button { Task { await model.restNo() } } label: {
-                        Text("Everything else: no")
-                            .font(StrandFont.subhead.weight(.medium))
-                            .foregroundStyle(StrandPalette.textPrimary)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(Capsule().fill(style.card))
+        let feelings = Set(page.entries.filter(\.isFeeling).map(\.id))
+        let suggested = page.rows.contains { $0.state == "suggested" }
+        let open = page.rows.contains { $0.state == "open" && !feelings.contains($0.id) }
+        let both = (suggested && open) || twoStepDay == page.day
+        let done = page.answered >= page.asked
+        return VStack(spacing: 4) {
+            ZStack(alignment: .top) {
+                if !page.canEdit {
+                    Text("Days further back stay as they are.")
+                        .font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
+                } else if suggested || open {
+                    VStack(spacing: 12) {
+                        if both || suggested {
+                            Button { model.confirmAll() } label: {
+                                Label("Confirm all", systemImage: "checkmark")
+                                    .font(StrandFont.headline)
+                                    .frame(maxWidth: .infinity, minHeight: 48)
+                                    .background(Capsule().fill(StrandPalette.accent))
+                                    .foregroundStyle(StrandPalette.forgeOnAccent)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!suggested)
+                            .opacity(suggested ? 1 : 0.4)
+                        }
+                        if both || open {
+                            Button { model.restNo() } label: {
+                                Text("Everything else: no")
+                                    .font(both ? StrandFont.subhead.weight(.medium) : StrandFont.headline)
+                                    .foregroundStyle(StrandPalette.textPrimary)
+                                    .frame(maxWidth: .infinity, minHeight: both ? 44 : 48)
+                                    .background(Capsule().fill(style.card))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!open)
+                            .opacity(open ? 1 : 0.4)
+                        }
                     }
-                    .buttonStyle(.plain)
+                    .transition(.opacity)
                 } else {
-                    Button { Task { await model.restNo() } } label: {
-                        Text("Everything else: no")
-                            .font(StrandFont.headline)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .background(Capsule().fill(style.card))
-                            .foregroundStyle(StrandPalette.textPrimary)
-                    }
-                    .buttonStyle(.plain)
+                    // Only felt scales can still be open here: they have no "no" and nothing to confirm.
+                    Label(done ? String(localized: "All answered") : String(localized: "Only the feelings are left"),
+                          systemImage: done ? "checkmark.seal.fill" : "face.smiling")
+                        .font(done ? StrandFont.headline : StrandFont.subhead)
+                        .foregroundStyle(done ? StrandPalette.chargeColor : StrandPalette.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .transition(.opacity)
                 }
             }
-            if page.canEdit && !suggested && !open {
-                Label("All answered", systemImage: "checkmark.seal.fill")
-                    .font(StrandFont.headline)
-                    .foregroundStyle(StrandPalette.chargeColor)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-            }
-            if !page.canEdit {
-                Text("Days further back stay as they are.")
-                    .font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
-                    .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, minHeight: both && page.canEdit ? 104 : 48, alignment: .top)
+            .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: [suggested, open, done])
+            saveLine
+        }
+        .onAppear { if suggested && open { twoStepDay = page.day } }
+        .onChangeCompat(of: suggested && open) { if $0 { twoStepDay = page.day } }
+    }
+
+    /// Says that storing takes a moment or did not work. Its place is always kept, so it moves nothing.
+    private var saveLine: some View {
+        ZStack {
+            if model.saveFailed {
+                JournalSaveError().transition(.opacity)
+            } else if model.savingSlowly {
+                Text("Saving…").font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary).transition(.opacity)
             }
         }
-        .disabled(model.busy)
+        .frame(maxWidth: .infinity, minHeight: 20)
+        .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: [model.saveFailed, model.savingSlowly])
     }
 
     private var footer: some View {
@@ -512,15 +548,14 @@ private struct JournalPageLoader: ViewModifier {
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var coach: AICoachEngine
     let model: JournalBookModel
-    let dayOffset: Int
+    let day: String
     let dayAnchor: String
-    let makesSuggestions: Bool
 
-    private struct LoadKey: Equatable { let offset: Int; let anchor: String; let seq: Int }
+    private struct LoadKey: Equatable { let day: String; let anchor: String; let seq: Int }
 
     func body(content: Content) -> some View {
-        content.task(id: LoadKey(offset: dayOffset, anchor: dayAnchor, seq: repo.refreshSeq)) {
-            await model.load(repo: repo, day: JournalBookModel.day(offset: dayOffset))
+        content.task(id: LoadKey(day: day, anchor: dayAnchor, seq: repo.refreshSeq)) {
+            await model.load(repo: repo, day: day)
             await refreshSuggestions()
         }
     }
@@ -528,7 +563,6 @@ private struct JournalPageLoader: ViewModifier {
     /// This week's suggestions: from the coach's cheap model when the coach is on, otherwise computed. The model
     /// makes a new set at most once a week and keeps it; the chat and goals are only gathered when a set is due.
     private func refreshSuggestions() async {
-        guard makesSuggestions else { return }
         let useCoach = CoachFeaturePrefs.isEnabled && coach.isConfigured
         let coach = coach
         await model.refreshSuggestions(
@@ -569,7 +603,9 @@ struct JournalOverline: View {
 /// How much of the day is answered, as a glowing ring in the journal's colour.
 struct JournalProgressRing: View {
     let answered: Int
+    /// 0 while the day is still being read: the empty ring, without a count.
     let asked: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var fraction: Double { asked > 0 ? min(1, Double(answered) / Double(asked)) : 0 }
     private var done: Bool { asked > 0 && answered >= asked }
@@ -584,12 +620,12 @@ struct JournalProgressRing: View {
                         style: StrokeStyle(lineWidth: 5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .shadow(color: StrandPalette.effortColor.opacity(0.5), radius: 6)
-                .animation(.easeOut(duration: 0.5), value: fraction)
+                .animation(NoopMotion.gated(NoopMotion.value, reduced: reduceMotion), value: fraction)
             if done {
                 Image(systemName: "checkmark")
                     .font(.system(.headline, design: .rounded, weight: .bold))
                     .foregroundStyle(StrandPalette.effortColor)
-            } else {
+            } else if asked > 0 {
                 VStack(spacing: 0) {
                     Text(verbatim: "\(answered)")
                         .font(.system(.headline, design: .rounded, weight: .semibold).monospacedDigit())
@@ -604,226 +640,6 @@ struct JournalProgressRing: View {
         .frame(width: 52, height: 52)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(answered) of \(asked) answered"))
-    }
-}
-
-/// One entry as a row of its own: a soft round symbol in the section's colour, the name with a short line for
-/// amount, time or where a prefill came from, and a switch for no and yes, so what a tap does is always
-/// visible. An entry that takes an amount, a time or minutes opens its details from the name.
-struct JournalEntryRow: View, Equatable {
-    /// Rows compare by what they show, so a render of the page skips every row whose answer did not change. The
-    /// closures are left out on purpose: they act on this same row, so an equal row means an equal action.
-    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.row == rhs.row && lhs.entry == rhs.entry && lhs.intakes == rhs.intakes && lhs.tint == rhs.tint
-            && lhs.canEdit == rhs.canEdit
-    }
-
-    let row: JournalBook.Row
-    let entry: JournalBook.Entry?
-    /// The day's intakes of this entry, one chip each under a yes.
-    let intakes: [JournalBook.Intake]
-    let tint: Color
-    let canEdit: Bool
-    /// Confirms a suggestion as it stands.
-    let confirm: () -> Void
-    let answer: (Bool) -> Void
-    let clear: () -> Void
-    /// Opens the entry's sheet on the entry, on one intake or on a new one.
-    let open: (JournalEditTarget.Focus) -> Void
-    @Environment(\.journalStyle) private var style
-
-    private var isYes: Bool { row.state == "answered" && row.answer == true }
-    private var isNo: Bool { row.state == "answered" && row.answer == false }
-    private var isSuggested: Bool { row.state == "suggested" }
-    private var hasDetails: Bool { !(entry?.captures.isEmpty ?? true) }
-    /// Amount, time or minutes to say about each yes.
-    private var takesDetails: Bool {
-        let c = entry?.captures ?? []
-        return c.contains("amount") || c.contains("time") || c.contains("duration")
-    }
-    /// A yes with something to say about when and how much: the row unfolds into one chip per intake.
-    private var showsIntakes: Bool { isYes && takesDetails && canEdit && !intakes.isEmpty }
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: style.cardRadius - 4, style: .continuous)
-        VStack(alignment: .leading, spacing: 8) {
-            mainLine
-            if showsIntakes { intakeChips.transition(.opacity.combined(with: .move(edge: .top))) }
-        }
-        .padding(.leading, 12)
-        .padding(.trailing, 8)
-        .padding(.vertical, 8)
-        .frame(minHeight: 52)
-        .background {
-            ZStack {
-                shape.fill(style.card)
-                shape.fill(LinearGradient(colors: [tint.opacity(isYes ? 0.24 : 0.08), .clear],
-                                          startPoint: .leading, endPoint: .trailing))
-            }
-        }
-        .animation(.easeInOut(duration: 0.18), value: row.state)
-        .animation(.easeInOut(duration: 0.18), value: row.answer)
-        .animation(.easeInOut(duration: 0.2), value: intakes)
-        .contextMenu {
-            if canEdit {
-                Button { answer(true) } label: { Label("Yes", systemImage: "checkmark") }
-                Button { answer(false) } label: { Label("No", systemImage: "xmark") }
-                if row.state != "open" { Button(role: .destructive, action: clear) { Label("Clear", systemImage: "arrow.uturn.backward") } }
-            }
-            Button { open(.entry) } label: { Label("Details", systemImage: "ellipsis.circle") }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(verbatim: [entry?.name ?? row.id, stateWord, detail].compactMap { $0 }.joined(separator: ", ")))
-    }
-
-    /// One chip per intake (time, amount, minutes), tapping one changes it; a plain yes asks for its details;
-    /// the plus adds another intake.
-    private var intakeChips: some View {
-        JournalFlowLayout(spacing: 6) {
-            ForEach(intakes) { intake in
-                let figures = JournalEntryEditor.figures(intake, entry: entry)
-                let time = intake.minuteOfDay.map(JournalFormat.time)
-                let plain = figures == nil && time == nil
-                Button { if intake.editable { open(.intake(intake.id)) } } label: {
-                    // The time leads each chip on its own; a clock beside it only pushed the plus onto a second line.
-                    HStack(spacing: 4) {
-                        if plain {
-                            Image(systemName: "plus").font(.system(size: 11, weight: .bold))
-                        }
-                        Text(verbatim: plain ? Self.askFor(entry) : [time, figures].compactMap { $0 }.joined(separator: " · "))
-                            .font(StrandFont.footnote.weight(.semibold).monospacedDigit())
-                    }
-                    .foregroundStyle(plain ? StrandPalette.textSecondary : tint)
-                    .padding(.horizontal, 10)
-                    .frame(minHeight: 28)
-                    .background {
-                        let capsule = Capsule()
-                        if plain {
-                            capsule.strokeBorder(StrandPalette.textTertiary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                        } else {
-                            capsule.fill(tint.opacity(0.16))
-                        }
-                    }
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-            if intakes.contains(where: { $0.amount != nil || $0.minuteOfDay != nil || $0.durationMinutes != nil }) {
-                Button { open(.new) } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(tint)
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill(tint.opacity(0.16)))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Add another"))
-            }
-        }
-        .padding(.leading, 44)
-        .padding(.bottom, 4)
-    }
-
-    /// What a plain yes is still missing, in the entry's own terms.
-    static func askFor(_ entry: JournalBook.Entry?) -> String {
-        let c = entry?.captures ?? []
-        if c.contains("amount") { return String(localized: "Amount and time") }
-        if c.contains("duration") { return String(localized: "When and how long") }
-        return String(localized: "What time")
-    }
-
-    private var mainLine: some View {
-        HStack(spacing: 12) {
-            Button { open(.entry) } label: {
-                HStack(spacing: 12) {
-                    icon
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 4) {
-                            Text(verbatim: entry?.name ?? row.id)
-                                .font(StrandFont.body.weight(.semibold))
-                                .foregroundStyle(isNo ? StrandPalette.textSecondary : StrandPalette.textPrimary)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
-                            if hasDetails && canEdit {
-                                Image(systemName: "chevron.right")
-                                    .font(.system(.caption2, weight: .bold))
-                                    .foregroundStyle(StrandPalette.textTertiary)
-                            }
-                        }
-                        if let detail {
-                            Text(verbatim: detail)
-                                .font(StrandFont.footnote)
-                                .foregroundStyle(row.askStillTrue ? StrandPalette.accent : (isYes ? tint : StrandPalette.textSecondary))
-                                .lineLimit(2)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            // Not `disabled`: that would grey the name of every entry without details.
-            .allowsHitTesting(hasDetails && canEdit)
-            JournalAnswerSwitch(state: switchState, suggested: isSuggested, tint: tint) { choice in
-                switch choice {
-                case .no: isNo ? clear() : (isSuggested && row.answer == false ? confirm() : answer(false))
-                case .open: if row.state == "answered" { clear() }
-                case .yes: isYes ? clear() : (isSuggested && row.answer == true ? confirm() : answer(true))
-                }
-            }
-            .disabled(!canEdit)
-        }
-    }
-
-    private var switchState: JournalAnswerSwitch.Choice {
-        if row.state == "answered" || isSuggested {
-            if row.answer == true { return .yes }
-            if row.answer == false { return .no }
-        }
-        return .open
-    }
-
-    /// The entry's symbol in a soft circle of its section's colour.
-    private var icon: some View {
-        Image(systemName: entry?.symbol ?? "circle")
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(isNo ? StrandPalette.textTertiary : tint)
-            .frame(width: 32, height: 32)
-            .background(Circle().fill((isNo ? StrandPalette.textTertiary : tint).opacity(0.18)))
-            .accessibilityHidden(true)
-    }
-
-    private var stateWord: String? {
-        if isYes { return String(localized: "Yes") }
-        if isNo { return String(localized: "No") }
-        if isSuggested { return String(localized: "Suggested") }
-        return nil
-    }
-
-    /// Amount, time and where a prefill came from, in one short line.
-    private var detail: String? {
-        if row.askStillTrue { return String(localized: "Still true?") }
-        if isNo { return nil }
-        var parts: [String] = []
-        // The chips under a yes carry its amounts and times; the line does not say them a second time.
-        if showsIntakes { return nil }
-        if let amount = row.amount, row.answer != false {
-            parts.append(JournalFormat.amount(amount, entry: entry, fallbackUnit: row.unit))
-        }
-        if row.count > 1 { parts.append(String(localized: "\(row.count) times")) }
-        if let minute = row.minuteOfDay, row.answer != false { parts.append(JournalFormat.time(minute)) }
-        if let minutes = row.durationMinutes, row.answer != false { parts.append(JournalFormat.minutes(minutes)) }
-        if isSuggested {
-            switch row.basis {
-            case "yesterday": parts.append(String(localized: "like yesterday"))
-            case "usual": parts.append(String(localized: "Default"))
-            case "measured": parts.append(String(localized: "from your data"))
-            case "derived": parts.append(String(localized: "from the times"))
-            default: break
-            }
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 

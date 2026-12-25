@@ -144,7 +144,15 @@ struct InsightsView: View {
 
     /// The journal page's state (journal plan 2026-12-07): the day it shows, the entries and the stored
     /// effects. Every rule behind it lives in the core.
-    @StateObject private var journal = JournalBookModel()
+    @StateObject private var journal: JournalBookModel
+    /// Opened from the journal, which already shows the day: the page starts with what went together.
+    private let fromJournal: Bool
+
+    /// `journal` is the journal page's loaded model when that page opens this one.
+    init(journal: JournalBookModel? = nil) {
+        _journal = StateObject(wrappedValue: journal ?? JournalBookModel())
+        fromJournal = journal != nil
+    }
 
     // MARK: Loaded state
 
@@ -213,6 +221,13 @@ struct InsightsView: View {
     /// so the rhythm between sections is what it was before they were unwrapped.
     private var sectionGap: CGFloat { max(0, NoopMetrics.sectionSpacing - 20) }
 
+    @ViewBuilder private var effectsSection: some View {
+        SectionHeader("What it went with", overline: "Your journal")
+            .padding(.bottom, NoopMetrics.space2)
+        JournalEffectsSection(model: journal)
+            .padding(.bottom, sectionGap)
+    }
+
     var body: some View {
         ScreenScaffold(title: NoopVisualStyle.skin == .forge ? "What works" : "Insights",
                        subtitle: NoopVisualStyle.skin == .forge ? "Patterns in your own data: association, not cause." : "Interrogate what affects what.",
@@ -233,22 +248,26 @@ struct InsightsView: View {
                 whatMovesYouLink
                     .padding(.bottom, sectionGap)
             }
-            if NoopVisualStyle.skin == .forge {
-                ForgeSectionHeading("Journal")
-                    .padding(.bottom, NoopMetrics.space2)
+            if fromJournal {
+                if !loaded || !behaviours.isEmpty { effectsSection }
+            } else {
+                if NoopVisualStyle.skin == .forge {
+                    ForgeSectionHeading("Journal")
+                        .padding(.bottom, NoopMetrics.space2)
+                }
+                // Native logging, always reachable and deliberately OUTSIDE the `loaded` gate: the day card reads
+                // the one day it shows by itself (with the day check that used to be the separate mood card), so it
+                // is usable while the history read behind the sections below is still running.
+                JournalDayCard(model: journal, dayOffset: $journalDayOffset, dayAnchor: currentDayKey)
+                    .padding(.bottom, NoopMetrics.gap)
+                NoopCard { JournalReminderRow() }
+                    .padding(.bottom, sectionGap)
+                // Caffeine window (#526), log an intake + a rough on-device "still active" hint.
+                // Self-contained (owns its own UserDefaults-backed store); sits in the same
+                // "log today" block. Opt-in: shows nothing until the user logs an intake.
+                CaffeineLogCard(journalRevision: journal.revision)
+                    .padding(.bottom, sectionGap)
             }
-            // Native logging, always reachable and deliberately OUTSIDE the `loaded` gate: the day card reads
-            // the one day it shows by itself (with the day check that used to be the separate mood card), so it
-            // is usable while the history read behind the sections below is still running.
-            JournalDayCard(model: journal, dayOffset: $journalDayOffset, dayAnchor: currentDayKey)
-                .padding(.bottom, NoopMetrics.gap)
-            NoopCard { JournalReminderRow() }
-                .padding(.bottom, sectionGap)
-            // Caffeine window (#526), log an intake + a rough on-device "still active" hint.
-            // Self-contained (owns its own UserDefaults-backed store); sits in the same
-            // "log today" block. Opt-in: shows nothing until the user logs an intake.
-            CaffeineLogCard(journalRevision: journal.revision)
-                .padding(.bottom, sectionGap)
             if !loaded {
                 ComingSoon.loading("Reading your journal and outcomes…", title: "Reading your journal")
             } else {
@@ -263,11 +282,8 @@ struct InsightsView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.bottom, sectionGap)
-                } else {
-                    SectionHeader("What it went with", overline: "Your journal")
-                        .padding(.bottom, NoopMetrics.space2)
-                    JournalEffectsSection(model: journal)
-                        .padding(.bottom, sectionGap)
+                } else if !fromJournal {
+                    effectsSection
                 }
                 activityCostSection
                     .padding(.bottom, sectionGap)

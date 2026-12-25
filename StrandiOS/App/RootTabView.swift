@@ -62,10 +62,15 @@ struct RootTabView: View {
     @State private var quickAction: QuickAction?
     /// Presents the Devices manager (pair / switch bands) when a screen asks the shell to open it.
     @State private var showDevices = false
-    /// Yesterday's journal over Today on the first opening of the morning (`JournalMorning`).
-    @State private var showMorningJournal = false
-    /// A letter from the coach that opens by itself once (`CoachLetterMode.popup`), after the morning sheet.
+    /// The questions of this time of day, opened by themselves (`SelfOpeningWindows`).
+    @State private var moment: JournalMomentWindow?
+    private var showMorningJournal: Bool { moment != nil || editedWorkout != nil }
+    /// A letter from the coach that opens by itself once (`CoachLetterMode.popup`), when no question window did.
     @State private var poppedLetter: AppMessage?
+    /// What to do once the sheets of this shell are closed (`closeSheets`).
+    @State private var pendingAfterDismiss: (() -> Void)?
+    /// The workout whose times are changed from the window that asked how hard it was.
+    @State private var editedWorkout: ForgeWorkoutEditor.Target?
     @Environment(\.scenePhase) private var shellScenePhase
     /// Live Sessions (silent guardian). Owned by the SHELL now, not by Today: the entry moved off the Today
     /// dashboard into the quick-action menu, and the guardian wants the full screen, so it presents as a
@@ -81,7 +86,6 @@ struct RootTabView: View {
     private var forgeOpenTab: ForgeTab? {
         [0: ForgeTab.today, 1: .health, 2: .training, 3: .sleep, Self.forgeNutritionTag: .nutrition][selectedTab]
     }
-    @State private var customizeTodayAfterDismissal = false
     /// How many tab stacks the shell keeps: the four classic tabs, More, and Nutrition at tag 5.
     private static let tabPathCount = 6
     /// One `NavigationPath` per tab, indexed by tab tag. Re-tapping the already-active tab pops
@@ -153,7 +157,7 @@ struct RootTabView: View {
                 _showAllFeatures = State(initialValue: true)
             case "log": _quickAction = State(initialValue: .forgeLog)
             case "journal": _quickAction = State(initialValue: .journal)
-            case "journal-morning": _showMorningJournal = State(initialValue: true)
+            case "journal-morning": break // This and the other windows open in `SelfOpeningWindows`.
             case let key where key.hasPrefix("sub-"):
                 // A Settings subpage by its name ("sub-storage"), opened over the page that links to it.
                 let subs: [String: (SettingsPage, SettingsSubpage)] = [
@@ -369,22 +373,19 @@ struct RootTabView: View {
         // iOS cannot stack the session's cover or dialog on top of it, so close the sheet first and
         // re-issue the request once it has gone.
         .onReceive(session.$isPresented.removeDuplicates()) { presented in
-            guard presented, quickAction != nil else { return }
+            guard presented, quickAction != nil || moment != nil else { return }
             session.isPresented = false
-            quickAction = nil
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { session.present() }
+            closeSheets { session.present() }
         }
         .onReceive(session.$isChoosingStrengthStart.removeDuplicates()) { choosing in
-            guard choosing, quickAction != nil else { return }
+            guard choosing, quickAction != nil || moment != nil else { return }
             session.isChoosingStrengthStart = false
-            quickAction = nil
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { session.isChoosingStrengthStart = true }
+            closeSheets { session.isChoosingStrengthStart = true }
         }
         .onReceive(session.$pendingStart.map { $0 != nil }.removeDuplicates()) { pending in
-            guard pending, quickAction != nil, let request = session.pendingStart else { return }
+            guard pending, quickAction != nil || moment != nil, let request = session.pendingStart else { return }
             session.pendingStart = nil
-            quickAction = nil
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { session.pendingStart = request }
+            closeSheets { session.pendingStart = request }
         }
         .task(id: shellScenePhase) {
             // Backup & Sync: the daily catch-up, on every return to the foreground and never in the background,
@@ -399,52 +400,30 @@ struct RootTabView: View {
         // Quick-action sheet presents with the calm easing (~0.42s) per the README sheet spec —
         // the easing is applied where `quickAction` is set (see `presentQuickAction`), keeping the
         // animation scoped to the sheet rather than the whole shell.
-        .sheet(item: $quickAction, onDismiss: {
-            guard customizeTodayAfterDismissal else { return }
-            customizeTodayAfterDismissal = false
-            tabPaths[0] = NavigationPath()
-            selectedTab = 0
-            router.presentTodayCustomization = true
-        }) { action in
+        .sheet(item: $quickAction, onDismiss: runPendingAfterDismiss) { action in
             quickActionDestination(action)
         }
         // Live's "Manage devices" affordance (and any future cross-screen link to Devices) routes here:
         // present the Devices manager in its own nav stack, the same way the quick-action screens do.
-        .sheet(isPresented: $showDevices) {
+        .sheet(isPresented: $showDevices, onDismiss: runPendingAfterDismiss) {
             devicesScreen
         }
-        .sheet(isPresented: $showMorningJournal) {
-            JournalMorningSheet()
-                .environment(\.journalStyle, ForgeJournalView.style(opacity: 1))
-                .environmentObject(model.repo)
-                .environmentObject(coach)
-        }
-        .task(id: shellScenePhase) {
-            guard shellScenePhase == .active, quickAction == nil, !showMorningJournal else { return }
-            #if DEBUG
-            // A capture start (`--demo-tab`, `--demo-route`, `--demo-screen`) opens one page; the morning sheet would
-            // cover it. Android's capture never shows it either. `journal-morning` opens it on purpose.
-            let args = CommandLine.arguments
-            if ["--demo-tab", "--demo-route", "--demo-screen"].contains(where: args.contains) { return }
-            #endif
-            if await JournalMorning.due(repo: model.repo) { showMorningJournal = true; return }
-            if poppedLetter == nil, let letter = UpdateStore.shared.popupLetter() {
-                UpdateStore.shared.markMessageRead(letter.id)
-                poppedLetter = letter
-            }
-        }
-        .fullScreenCover(item: $poppedLetter) { letter in
+        .sheet(item: $moment, onDismiss: runPendingAfterDismiss) { momentSheet($0) }
+        .sheet(item: $editedWorkout, onDismiss: runPendingAfterDismiss) { ForgeWorkoutEditor(target: $0) }
+        .modifier(SelfOpeningWindows(moment: $moment, letter: $poppedLetter, isReady: homeScreenQuickActionsEnabled,
+                                     isClear: { nothingPresented }, repo: model.repo))
+        .fullScreenCover(item: $poppedLetter, onDismiss: runPendingAfterDismiss) { letter in
             CoachLetterView(message: letter, onTalk: !coach.canChat ? nil : {
                 let current = UpdateStore.shared.messageInbox.messages.first { $0.id == letter.id } ?? letter
                 let content = CoachLetter(message: current, coachName: CoachIdentityStore.shared.identity.name)
                 coach.openLetter(title: content.title, text: content.paragraphs.joined(separator: "\n\n"))
-                poppedLetter = nil
-                router.requestedDestination = .coach
+                closeSheets { router.requestedDestination = .coach }
             }, onClose: { poppedLetter = nil })
+            .onAppear { UpdateStore.shared.markLetterShown(letter.id) }
         }
         // The redesign's "You" page (journal, goals, records, tools, then Settings), opened from the profile
         // button; its stack is the old More stack, so every deep link into Settings still lands.
-        .sheet(isPresented: $showAllFeatures) {
+        .sheet(isPresented: $showAllFeatures, onDismiss: runPendingAfterDismiss) {
             NavigationStack(path: $tabPaths[4]) {
                 ForgeYouView()
                     .navigationDestination(for: ForgeYouRoute.self) { route in
@@ -486,13 +465,12 @@ struct RootTabView: View {
         // Activity detection: a notification tap or "Other kind…" opens the logging sheet from any tab.
         .activitySuggestionSheetHost(repo)
         .yesterdayCheckSheetHost()
-        // "Last night": the morning journal sheet, once per night on the first open after waking.
         // Live Sessions: a full-screen cover (the guardian owns the display mid-session), presented from
         // the quick-action menu or a coach deep-link. Same helper the macOS Today row uses.
         .liveSessionCover(isPresented: $showLiveSession)
         // v5 pillar deep-links (Insights hub / Lab Book / fused record / Rhythm) present as a sheet in
         // their own nav stack — the same idiom the quick-action + Devices screens use on iPhone.
-        .sheet(item: $routedPillar) { dest in
+        .sheet(item: $routedPillar, onDismiss: runPendingAfterDismiss) { dest in
             pillarScreen(dest)
         }
         // Honour a router request: Devices keeps its dedicated sheet; the v5 pillars route through the
@@ -509,10 +487,7 @@ struct RootTabView: View {
                 tabPaths[4].append(destination)
                 return
             }
-            let covered = showAllFeatures || quickAction != nil
-            showAllFeatures = false
-            quickAction = nil
-            DispatchQueue.main.asyncAfter(deadline: .now() + (covered ? 0.45 : 0)) {
+            closeSheets {
                 switch target {
                 case .today: selectedTab = 0; tabPaths[0] = NavigationPath()
                 case .todayEdit:
@@ -531,11 +506,11 @@ struct RootTabView: View {
         .onChange(of: router.requestedDestination) { _, dest in
             switch dest {
             case .devices:
-                showDevices = true
                 router.requestedDestination = nil
+                closeSheets { showDevices = true }
             case .insightsHub, .labBook, .fusedRecord, .rhythm, .alarms:
-                routedPillar = dest
                 router.requestedDestination = nil
+                closeSheets { routedPillar = dest }
             case .coach:
                 // The fork keeps Coach under More rather than giving it a dedicated tab. Route every
                 // launcher and notification through that one canonical destination, and drop stale
@@ -679,6 +654,59 @@ struct RootTabView: View {
         }
     }
 
+    /// Closes the quick action, "All features", Devices, pillar sheets, the letter and the question window, and
+    /// does `action` once they are gone: iOS drops a page asked for while another one is still leaving.
+    private func closeSheets(then action: @escaping () -> Void) {
+        let isOpen = quickAction != nil || showAllFeatures || showDevices || routedPillar != nil
+            || poppedLetter != nil || moment != nil || editedWorkout != nil
+        pendingAfterDismiss = action
+        quickAction = nil
+        showAllFeatures = false
+        showDevices = false
+        routedPillar = nil
+        poppedLetter = nil
+        moment = nil
+        editedWorkout = nil
+        if !isOpen { runPendingAfterDismiss() }
+    }
+
+    private func runPendingAfterDismiss() {
+        guard quickAction == nil, !showAllFeatures, !showDevices, routedPillar == nil,
+              poppedLetter == nil, moment == nil, editedWorkout == nil,
+              let action = pendingAfterDismiss else { return }
+        pendingAfterDismiss = nil
+        action()
+    }
+
+    /// Nothing is open and nothing waits to open, so a window may come by itself. What a page opened on its own is
+    /// `SelfOpeningWindows`' part.
+    private var nothingPresented: Bool {
+        let sheets = quickAction != nil || showAllFeatures || showDevices || routedPillar != nil || showCoach
+            || showLiveSession || pendingAsk != nil || editedWorkout != nil || pendingAfterDismiss != nil
+        // A minimized workout counts: no question comes between its sets.
+        let workout = session.hasLiveSession || session.isPresented || session.isChoosingStrengthStart
+            || session.pendingStart != nil || session.staleDraft != nil || session.completedWorkout != nil
+        let asked = homeScreenQuickActions.pendingAction != nil || router.requestedDestination != nil
+            || router.requestedHelpTarget != nil || router.quickActionsRequested
+            || ActivitySuggestionCenter.shared.openRequest != nil || model.pendingShortcutHealthImport != nil
+        return !sheets && !workout && !asked
+    }
+
+    private func momentSheet(_ window: JournalMomentWindow) -> some View {
+        JournalMomentSheet(window: window) { workout in
+            // Queue the lookup before dismissing so onDismiss runs it cleanly once this sheet is gone.
+            closeSheets {
+                Task { @MainActor in
+                    guard let row = await JournalMomentStore.shared.storedWorkout(workout, repo: model.repo) else { return }
+                    editedWorkout = .init(editing: row)
+                }
+            }
+        }
+        .environment(\.journalStyle, ForgeJournalView.style(opacity: 1))
+        .environmentObject(model.repo)
+        .presentationBackground(ForgeColor.canvas)
+    }
+
     /// Mandatory launch gates defer an external action. Once the shell is available, an explicit Home
     /// Screen choice supersedes any ordinary shell sheet; choosing the already-open destination simply
     /// consumes the request and leaves that screen in place.
@@ -689,6 +717,7 @@ struct RootTabView: View {
         if action == .goals {
             // A push on the Today stack, like the battery row, not a sheet.
             homeScreenQuickActions.consume(action)
+            moment = nil
             showDevices = false
             routedPillar = nil
             quickAction = nil
@@ -704,11 +733,14 @@ struct RootTabView: View {
         case .goals: .goals
         }
         homeScreenQuickActions.consume(action)
-        withAnimation(Self.sheetEase) {
-            showDevices = false
-            routedPillar = nil
-            quickAction = destination
+        let open = {
+            withAnimation(Self.sheetEase) {
+                showDevices = false
+                routedPillar = nil
+                quickAction = destination
+            }
         }
+        if moment == nil { open() } else { closeSheets(then: open) }
     }
 
     /// A routed v5 pillar screen wrapped in its own nav stack + Done button (mirrors `quickScreen`).
@@ -793,18 +825,16 @@ struct RootTabView: View {
         switch action {
         case .menu:
             QuickActionSheet { picked in
-                // Swap the menu for the chosen destination on the next runloop so the sheet
-                // re-presents cleanly (avoids dismiss/re-present races). Calm easing on re-present.
-                if picked == .customizeToday {
-                    customizeTodayAfterDismissal = true
-                    quickAction = nil
-                    return
-                }
-                quickAction = nil
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                // The chosen destination opens once the menu is gone. Calm easing on re-present.
+                closeSheets {
+                    if picked == .customizeToday {
+                        tabPaths[0] = NavigationPath()
+                        selectedTab = 0
+                        router.presentTodayCustomization = true
+                    }
                     // The guardian is a full-screen cover, not one of the sheet destinations — route it to
                     // its own presentation flag rather than back through `quickAction`.
-                    if picked == .liveSession { showLiveSession = true }
+                    else if picked == .liveSession { showLiveSession = true }
                     else if picked == .battery {
                         // A Today-stack screen, not a sheet destination: push it where the old header
                         // battery button used to.
@@ -815,10 +845,7 @@ struct RootTabView: View {
                         withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.24)) { selectedTab = 0 }
                         tabPaths[0].append(TabRoute.goals)
                     }
-                    else if picked == .workout, model.activeWorkout != nil {
-                        quickAction = nil
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { session.present() }
-                    }
+                    else if picked == .workout, model.activeWorkout != nil { session.present() }
                     else { withAnimation(Self.sheetEase) { quickAction = picked } }
                 }
             }
@@ -1069,14 +1096,7 @@ struct RootTabView: View {
     /// presents the chat cover from wherever the person is.
     private func openCoachArea() {
         if forgeDesign {
-            let wasShowingSheet = showAllFeatures || quickAction != nil
-            showAllFeatures = false
-            quickAction = nil
-            if wasShowingSheet {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showCoach = true }
-            } else {
-                showCoach = true
-            }
+            closeSheets { showCoach = true }
         } else {
             withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.24)) { selectedTab = 4 }
             tabPaths[4] = NavigationPath([MoreDestination.coach])
@@ -1085,8 +1105,7 @@ struct RootTabView: View {
 
     /// The Log sheet's choices, each mapped to a screen that already exists.
     private func handleForgeLog(_ choice: ForgeLogChoice) {
-        quickAction = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+        closeSheets {
             switch choice {
             case .coachWrite, .coachSpeak:
                 presentCoach()

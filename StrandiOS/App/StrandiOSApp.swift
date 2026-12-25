@@ -943,6 +943,8 @@ enum DemoScreens {
         case "energyplan": return AnyView(EnergyPlanView())
         case "health":   return AnyView(HealthView())
         case "insights": return AnyView(InsightsView())
+        case let route where route.hasPrefix("journal-"):
+            return AnyView(ForgeJournalDemo(part: String(route.dropFirst("journal-".count))))
         case "explore":  return AnyView(MetricExplorerView())
         // One metric's detail page on its own: "metric-<key>", e.g. metric-sleep_total_min. The explorer
         // reaches that page by a push, which this harness has no shell for, so the readings table and the

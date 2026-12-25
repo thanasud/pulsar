@@ -134,6 +134,56 @@ final class JournalMomentTests: XCTestCase {
         XCTAssertEqual(qs.map(\.day), [yesterday, yesterday, today])
     }
 
+    /// The questions of a morning window at 08:00.
+    private func morning(_ settings: [JournalBehaviourSetting], yesterday observations: [JournalObservation] = [],
+                         effects: [BehaviourEffectRow] = [], sleepAnswered: Bool = false) -> [JournalMoment.Question] {
+        JournalMoment.due(
+            now: at(25, 8), journalDay: today, calendarDay: today,
+            pageToday: emptyPage(day: today, settings: settings),
+            pageYesterday: emptyPage(day: yesterday, settings: settings, observations: observations),
+            unrated: nil, effects: effects, memory: .init(), isBusy: false,
+            hasHistory: true, sleepAnswered: sleepAnswered, calendar: calendar
+        )?.questions ?? []
+    }
+
+    private var dayCheckOfYesterday: [JournalObservation] {
+        JournalBehaviourCatalog.dayCheck.map {
+            JournalObservation(day: yesterday, behaviourId: $0, answer: nil, scale: 3, provenance: .wearer)
+        }
+    }
+
+    func testAnOwnMorningEntryIsAskedAboutTodayAndACatalogueOneIsNot() {
+        let settings = [
+            JournalBehaviourSetting(id: "own-1", custom: true, nameOverride: "Stretching",
+                                    askWhen: JournalAskWhen.morning.rawValue, active: true, updatedTs: 1),
+            JournalBehaviourSetting(id: "alcohol", askWhen: JournalAskWhen.morning.rawValue, active: true, updatedTs: 1),
+        ]
+        let days = Dictionary(uniqueKeysWithValues: morning(settings, yesterday: dayCheckOfYesterday).map { ($0.id, $0.day) })
+        XCTAssertEqual(days["own-1"], today)
+        XCTAssertEqual(days["alcohol"], yesterday, "the day that has just begun has no evening yet")
+    }
+
+    func testARatedNightIsNotAskedAgainWhenItsEntryIsOn() {
+        let asked = morning(on("sleep_quality_felt", "bedroom_warm"), yesterday: dayCheckOfYesterday, sleepAnswered: true)
+        XCTAssertEqual(asked.map(\.id), ["bedroom_warm"])
+    }
+
+    func testTheNightQuestionClosestToAResultComesBeforeTheListOrder() {
+        let settings = on("bedroom_warm", "screen_in_bed", "noisy_night", "sleep_mask")
+        XCTAssertEqual(morning(settings).map(\.id), ["sleep_quality_felt", "bedroom_warm", "screen_in_bed"])
+        let close = morning(settings, effects: [effect(id: "sleep_mask", daysToNext: 2), effect(id: "bedroom_warm", daysToNext: 6)])
+        XCTAssertEqual(close.map(\.id), ["sleep_quality_felt", "sleep_mask", "bedroom_warm"])
+    }
+
+    func testYesterdaysOpenDayCheckIsOneBlockInTheMorning() {
+        let asked = morning(on("morning_light"))
+        XCTAssertEqual(asked.map(\.id), ["sleep_quality_felt", "morning_light", JournalMoment.dayCheckBlockId])
+        XCTAssertEqual(asked.last?.ids, JournalBehaviourCatalog.dayCheck)
+        XCTAssertEqual(asked.last?.day, yesterday)
+        let rest = morning([], yesterday: Array(dayCheckOfYesterday.prefix(1)))
+        XCTAssertEqual(rest.last?.ids, Array(JournalBehaviourCatalog.dayCheck.dropFirst()), "only what is still open")
+    }
+
     func testUneditableYesterdayPageIsSkippedInMorning() {
         let settings = on("bedroom_warm", "morning_light")
         let ask = JournalMoment.due(
@@ -507,5 +557,22 @@ final class JournalMomentTests: XCTestCase {
             existingData: data, morningEnabled: false, morningShownOn: today, today: today
         )
         XCTAssertFalse(loaded.stopped.contains(.morning))
+    }
+
+    func testCatalogueMorningEntryIsNotAskedOnTodayWhenYesterdayIsAnswered() {
+        let setting = JournalBehaviourSetting(id: "alcohol", askWhen: JournalAskWhen.morning.rawValue,
+                                              active: true, updatedTs: 1)
+        let obs = [JournalObservation(day: yesterday, behaviourId: "alcohol", answer: false, scale: nil,
+                                      provenance: .wearer)]
+        let yPage = emptyPage(day: yesterday, settings: [setting], observations: obs)
+        let tPage = emptyPage(day: today, settings: [setting])
+
+        let ask = JournalMoment.due(
+            now: at(25, 8), journalDay: today, calendarDay: today,
+            pageToday: tPage, pageYesterday: yPage, unrated: nil, effects: [],
+            memory: .init(), isBusy: false, hasHistory: true, sleepAnswered: true,
+            calendar: calendar
+        )
+        XCTAssertFalse(ask?.questions.contains { $0.id == "alcohol" } ?? false)
     }
 }

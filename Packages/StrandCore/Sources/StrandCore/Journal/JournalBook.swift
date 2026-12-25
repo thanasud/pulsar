@@ -261,6 +261,9 @@ public enum JournalBook {
         public let answered: Int
         public let asked: Int
         public let entries: [Entry]
+
+        /// Every row, in the page's order.
+        public var rows: [Row] { dayCheck + groups.flatMap(\.rows) + mostlySame }
     }
 
     /// Whether the morning sheet opens over Today: once a day, from 4:00 until noon, for a wearer who has used the
@@ -301,10 +304,7 @@ public enum JournalBook {
         let midnight = StoreReader.localDay(fromKey: day).map { Int($0.timeIntervalSince1970) }
         func row(_ e: Entry) -> Row {
             if let o = plan.answered[e.id] {
-                return Row(id: e.id, state: "answered", answer: o.answer, amount: o.amount, unit: o.unit,
-                           minuteOfDay: minute(o.lastTs ?? o.firstTs, midnight), durationMinutes: o.durationMinutes,
-                           scale: o.scale, count: o.count, basis: o.prefillOrigin?.rawValue ?? o.provenance.rawValue,
-                           sources: o.sources, askStillTrue: plan.askStillTrue.contains(e.id))
+                return answeredRow(o, midnight: midnight, askStillTrue: plan.askStillTrue.contains(e.id))
             }
             if let s = plan.suggestions[e.id] {
                 return Row(id: e.id, state: "suggested", answer: s.answer, amount: s.amount, unit: s.unit,
@@ -312,9 +312,31 @@ public enum JournalBook {
                            basis: s.basis.rawValue, sources: byDay[day]?[e.id]?.sources ?? [],
                            askStillTrue: plan.askStillTrue.contains(e.id))
             }
-            return Row(id: e.id, state: "open", answer: nil, amount: nil, unit: e.unit, minuteOfDay: nil,
-                       durationMinutes: nil, scale: nil, count: 0, basis: nil, sources: [], askStillTrue: false)
+            return openRow(e)
         }
+        return assemble(day: day, canEdit: JournalPrefill.canFillIn(day: day, today: today),
+                        rows: Dictionary(asked.map { ($0.id, row($0)) }, uniquingKeysWith: { a, _ in a }), entries: entries)
+    }
+
+    /// An entry nobody answered yet.
+    public static func openRow(_ e: Entry) -> Row {
+        Row(id: e.id, state: "open", answer: nil, amount: nil, unit: e.unit, minuteOfDay: nil,
+            durationMinutes: nil, scale: nil, count: 0, basis: nil, sources: [], askStillTrue: false)
+    }
+
+    /// The row of an answered entry, as its observation says it.
+    static func answeredRow(_ o: JournalObservation, midnight: Int?, askStillTrue: Bool) -> Row {
+        Row(id: o.behaviourId, state: "answered", answer: o.answer, amount: o.amount, unit: o.unit,
+            minuteOfDay: minute(o.lastTs ?? o.firstTs, midnight), durationMinutes: o.durationMinutes,
+            scale: o.scale, count: o.count, basis: o.prefillOrigin?.rawValue ?? o.provenance.rawValue,
+            sources: o.sources, askStillTrue: askStillTrue)
+    }
+
+    /// Puts rows in the page's order: the day check, the categories, then "Mostly the same". Shared by the page as
+    /// read and the page as changed by a tap (`applying`), so both always order alike.
+    static func assemble(day: String, canEdit: Bool, rows: [String: Row], entries: [Entry]) -> DayPage {
+        let asked = entries.filter { rows[$0.id] != nil }
+        func row(_ e: Entry) -> Row { rows[e.id]! }
         let feelings = JournalBehaviourCatalog.dayCheck.compactMap { id in asked.first { $0.id == id } }.map(row)
         // Felt scales the wearer chose are listed in their category like any entry; only the day check stands apart.
         let daily = asked.filter { !JournalBehaviourCatalog.dayCheck.contains($0.id) && $0.section == JournalSection.daily.rawValue }
@@ -327,9 +349,8 @@ public enum JournalBook {
         let mostly = asked.filter { !JournalBehaviourCatalog.dayCheck.contains($0.id) && $0.section == JournalSection.mostlySame.rawValue }
             .sorted { ($0.sortIndex, $0.name) < ($1.sortIndex, $1.name) }.map(row)
         let all = feelings + groups.flatMap(\.rows) + mostly
-        return DayPage(day: day, canEdit: JournalPrefill.canFillIn(day: day, today: today), dayCheck: feelings,
-                       groups: groups, mostlySame: mostly, answered: all.filter { $0.state == "answered" }.count,
-                       asked: all.count, entries: entries)
+        return DayPage(day: day, canEdit: canEdit, dayCheck: feelings, groups: groups, mostlySame: mostly,
+                       answered: all.filter { $0.state == "answered" }.count, asked: all.count, entries: entries)
     }
 
     static func minute(_ ts: Int?, _ midnight: Int?) -> Int? {
@@ -347,6 +368,19 @@ public enum JournalBook {
               let midnight = calendar.gregorianForDayKeys.date(
                   from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return nil }
         return Int((instant.timeIntervalSince(midnight) / 60).rounded(.down))
+    }
+
+    /// The hour at which a new journal day begins (04:00 local time).
+    public static let logicalDayRolloverHour = 4
+
+    /// Interprets a clock time picked for `journalDay`: after midnight (or when editing a time already past
+    /// midnight), hours before the 04:00 rollover belong to the end of `journalDay` (+1440).
+    public static func pickedMinuteOfDay(time: Date, journalDay: String, now: Date = Date(),
+                                         wasAfterMidnight: Bool = false, calendar: Calendar = .current) -> Int {
+        let comps = calendar.dateComponents([.hour, .minute], from: time)
+        let clockMinute = (comps.hour ?? 0) * 60 + (comps.minute ?? 0)
+        let isPastMidnight = wasAfterMidnight || (minuteOfDay(for: now, journalDay: journalDay, calendar: calendar) ?? 0) >= 1440
+        return isPastMidnight && clockMinute < logicalDayRolloverHour * 60 ? clockMinute + 1440 : clockMinute
     }
 
     // MARK: - Writes
@@ -384,13 +418,15 @@ public enum JournalBook {
     public static func answer(store: WhoopStore, day: String, id: String, answer: Bool, amount: Double? = nil,
                               unit: String? = nil, minuteOfDay: Int? = nil, durationMinutes: Double? = nil,
                               scale: Int? = nil, origin: JournalEvent.Origin = .new, note: String? = nil,
-                              now: Date = Date()) async throws {
+                              eventId: String? = nil, now: Date = Date()) async throws {
         let existing = try await store.journalEvents(from: day, to: day, behaviourId: id)
             .filter { $0.source == JournalEvent.Source.manual }
         let event = makeEvent(day: day, id: id, answer: answer, amount: amount, unit: unit, minuteOfDay: minuteOfDay,
-                              durationMinutes: durationMinutes, scale: scale, origin: origin, now: now, note: note)
-        try await store.deleteJournalEvents(ids: existing.map(\.id))
+                              durationMinutes: durationMinutes, scale: scale, origin: origin, now: now, note: note,
+                              eventId: eventId)
         try await store.upsertJournalEvents([event])
+        let staleIds = existing.map(\.id).filter { $0 != event.id }
+        if !staleIds.isEmpty { try await store.deleteJournalEvents(ids: staleIds) }
         try await mirrorMood(store: store, day: day, id: id, scale: answer ? scale : nil)
     }
 
@@ -409,13 +445,14 @@ public enum JournalBook {
 
     /// Another intake on the same day (a second coffee), beside the ones already there.
     public static func add(store: WhoopStore, day: String, id: String, amount: Double?, unit: String?,
-                           minuteOfDay: Int?, durationMinutes: Double? = nil, now: Date = Date()) async throws {
+                           minuteOfDay: Int?, durationMinutes: Double? = nil, eventId: String? = nil,
+                           now: Date = Date()) async throws {
         let stale = try await store.journalEvents(from: day, to: day, behaviourId: id)
             .filter { $0.source == JournalEvent.Source.manual && !$0.answer }
         try await store.deleteJournalEvents(ids: stale.map(\.id))
         try await store.upsertJournalEvents([makeEvent(day: day, id: id, answer: true, amount: amount, unit: unit,
                                                        minuteOfDay: minuteOfDay, durationMinutes: durationMinutes,
-                                                       scale: nil, origin: .new, now: now)])
+                                                       scale: nil, origin: .new, now: now, eventId: eventId)])
     }
 
     /// An intake logged outside the journal page (the caffeine card, the coach's tool), under a stable id so a
@@ -548,29 +585,45 @@ public enum JournalBook {
         for event in moods { try await mirrorMood(store: store, day: event.day, id: "mood", scale: nil) }
     }
 
-    /// Confirms every suggestion on the page as it stands ("All correct"). Feelings are never suggested.
+    /// Confirms every suggestion on the page as it stands ("All correct"). Feelings are never suggested. `batch`
+    /// names the stored events (`batchEventId`), for a caller that already shows them.
     @discardableResult
-    public static func confirmSuggestions(store: WhoopStore, page: DayPage, now: Date = Date()) async throws -> Int {
+    public static func confirmSuggestions(store: WhoopStore, page: DayPage, batch: String? = nil,
+                                          now: Date = Date()) async throws -> Int {
         var events: [JournalEvent] = []
-        for row in page.dayCheck + page.groups.flatMap(\.rows) + page.mostlySame where row.state == "suggested" {
+        for row in page.rows where row.state == "suggested" {
             guard let answer = row.answer else { continue }
-            let origin: JournalEvent.Origin = switch row.basis {
-            case JournalPrefill.Basis.yesterday.rawValue: .yesterday
-            case JournalPrefill.Basis.usual.rawValue: .new
-            default: .data
-            }
             events.append(makeEvent(day: page.day, id: row.id, answer: answer, amount: row.amount, unit: row.unit,
-                                    minuteOfDay: row.minuteOfDay, durationMinutes: nil, scale: nil, origin: origin,
-                                    now: now))
+                                    minuteOfDay: row.minuteOfDay, durationMinutes: nil, scale: nil,
+                                    origin: confirmedOrigin(row), now: now,
+                                    eventId: batch.map { batchEventId($0, row.id) }))
         }
         try await store.upsertJournalEvents(events)
         return events.count
     }
 
+    /// How a confirmed suggestion is stored: taken from yesterday, the wearer's own default, or from data.
+    static func confirmedOrigin(_ row: Row) -> JournalEvent.Origin {
+        switch row.basis {
+        case JournalPrefill.Basis.yesterday.rawValue: return .yesterday
+        case JournalPrefill.Basis.usual.rawValue: return .new
+        default: return .data
+        }
+    }
+
+    static func batchEventId(_ batch: String, _ id: String) -> String { batch + ":" + id }
+
+    /// The open yes/no rows. Felt scales are left out wherever they are listed: they have no "no", and an event
+    /// without a step answered nothing and left an empty row in the store.
+    static func openYesNo(_ page: DayPage) -> [Row] {
+        let feelings = Set(page.entries.filter(\.isFeeling).map(\.id))
+        return (page.groups.flatMap(\.rows) + page.mostlySame).filter { $0.state == "open" && !feelings.contains($0.id) }
+    }
+
     /// Answers every open yes/no row with no ("The rest: no"). Feelings and rows with a suggestion stay.
     @discardableResult
     public static func restNo(store: WhoopStore, page: DayPage, now: Date = Date()) async throws -> Int {
-        let events = (page.groups.flatMap(\.rows) + page.mostlySame).filter { $0.state == "open" }.map {
+        let events = openYesNo(page).map {
             makeEvent(day: page.day, id: $0.id, answer: false, amount: nil, unit: nil, minuteOfDay: nil,
                       durationMinutes: nil, scale: nil, origin: .new, now: now)
         }
@@ -578,25 +631,36 @@ public enum JournalBook {
         return events.count
     }
 
-    /// Enters every item of a stack at `minuteOfDay`.
+    /// Enters every item of a stack at `minuteOfDay`, replacing earlier manual rows for single-answer entries.
     public static func apply(stack: JournalStack, store: WhoopStore, day: String, minuteOfDay: Int?,
                              now: Date = Date()) async throws {
-        try await store.upsertJournalEvents(stack.items.map {
-            makeEvent(day: day, id: $0.behaviourId, answer: true, amount: $0.amount, unit: $0.unit,
-                      minuteOfDay: minuteOfDay, durationMinutes: nil, scale: nil, origin: .stack, now: now)
-        })
+        var events: [JournalEvent] = []
+        var staleIds: [String] = []
+        for item in stack.items {
+            let event = makeEvent(day: day, id: item.behaviourId, answer: true, amount: item.amount, unit: item.unit,
+                                  minuteOfDay: minuteOfDay, durationMinutes: nil, scale: nil, origin: .stack, now: now)
+            events.append(event)
+            if item.behaviourId != "caffeine" {
+                let existing = try await store.journalEvents(from: day, to: day, behaviourId: item.behaviourId)
+                    .filter { $0.source == JournalEvent.Source.manual && $0.id != event.id }
+                staleIds.append(contentsOf: existing.map(\.id))
+            }
+        }
+        try await store.upsertJournalEvents(events)
+        if !staleIds.isEmpty { try await store.deleteJournalEvents(ids: staleIds) }
     }
 
     static func makeEvent(day: String, id: String, answer: Bool, amount: Double?, unit: String?, minuteOfDay: Int?,
                           durationMinutes: Double?, scale: Int?, origin: JournalEvent.Origin, now: Date,
-                          note: String? = nil) -> JournalEvent {
+                          note: String? = nil, eventId: String? = nil) -> JournalEvent {
         let midnight = StoreReader.localDay(fromKey: day).map { Int($0.timeIntervalSince1970) }
         var ts: Int?
         if let midnight, let minuteOfDay { ts = midnight + minuteOfDay * 60 }
         var endTs: Int?
         if let ts, let durationMinutes { endTs = ts + Int(durationMinutes * 60) }
         let stamp = Int(now.timeIntervalSince1970)
-        return JournalEvent(behaviourId: id, day: day, ts: ts, endTs: endTs, amount: amount, unit: unit, scale: scale,
+        return JournalEvent(id: eventId ?? UUID().uuidString, behaviourId: id, day: day, ts: ts, endTs: endTs,
+                            amount: amount, unit: unit, scale: scale,
                             answer: answer, source: JournalEvent.Source.manual, prefillOrigin: origin,
                             note: note, createdTs: stamp, updatedTs: stamp)
     }

@@ -148,20 +148,20 @@ struct ForgeFoodView: View {
         }
         .onChange(of: scenePhase) { _, phase in if phase == .active { followToday() } }
         .onChange(of: model.day) { Task { await model.reload(repo: repo) } }
-        .sheet(isPresented: $planning) { DietPlannerView(model: model).environmentObject(repo) }
-        .sheet(isPresented: $showAdd) { FoodAddSheet(model: model).environmentObject(repo) }
-        .sheet(item: $addSlot) { FoodAddSheet(model: model, slot: $0).environmentObject(repo) }
+        .sheet(isPresented: $planning, onDismiss: celebrateNewBadge) { DietPlannerView(model: model).environmentObject(repo) }
+        .sheet(isPresented: $showAdd, onDismiss: celebrateNewBadge) { FoodAddSheet(model: model).environmentObject(repo) }
+        .sheet(item: $addSlot, onDismiss: celebrateNewBadge) { FoodAddSheet(model: model, slot: $0).environmentObject(repo) }
         .sheet(isPresented: $showSettings, onDismiss: settingsClosed) { FoodDataSettingsView(openSetup: askSetup) }
         .sheet(isPresented: $showSetup, onDismiss: setupClosed) { FoodSetupSheet() }
-        .sheet(item: $editing) { FoodEntrySheet(entry: $0, model: model).environmentObject(repo) }
-        .sheet(item: $copying) { FoodCopySheet(batch: $0, model: model).environmentObject(repo) }
-        .sheet(item: $recipeFrom) { FoodRecipeSheet(batch: $0, model: model).environmentObject(repo) }
-        .sheet(item: $mealEditor) { FoodMealEditor(model: model, target: $0).environmentObject(repo) }
+        .sheet(item: $editing, onDismiss: celebrateNewBadge) { FoodEntrySheet(entry: $0, model: model).environmentObject(repo) }
+        .sheet(item: $copying, onDismiss: celebrateNewBadge) { FoodCopySheet(batch: $0, model: model).environmentObject(repo) }
+        .sheet(item: $recipeFrom, onDismiss: celebrateNewBadge) { FoodRecipeSheet(batch: $0, model: model).environmentObject(repo) }
+        .sheet(item: $mealEditor, onDismiss: celebrateNewBadge) { FoodMealEditor(model: model, target: $0).environmentObject(repo) }
         .sheet(item: $celebrating, onDismiss: model.markBadgesSeen) { earned in
             FoodBadgeCelebration(earned: earned) { celebrating = nil }
         }
         .onChange(of: model.badges) { celebrateNewBadge() }
-        .sheet(item: $favouritePick) { item in
+        .sheet(item: $favouritePick, onDismiss: celebrateNewBadge) { item in
             FoodPortionSheet(item: item, model: model, lastGrams: model.lastGrams[item.id], add: logFavourite)
         }
         .alert("Keep as favourite", isPresented: $askingKeepName) {
@@ -362,11 +362,13 @@ struct ForgeFoodView: View {
             setupAfterSettings = false
             showSetup = true
         }
+        celebrateNewBadge()
     }
     private func setupClosed() {
         UserDefaults.standard.set(true, forKey: FoodProductDataPrefs.setupDoneKey)
         reloadGoals()
         openAddOnArrival()
+        celebrateNewBadge()
     }
     private func logHabit() { Task { await model.logHabit(repo: repo) } }
     private func reloadGoals() { Task { await model.reloadGoals(repo: repo, profile: Repository.analyticsProfile(profile)) } }
@@ -391,10 +393,15 @@ struct ForgeFoodView: View {
         }
     }
     private func declineReminders() { reminderInvited = true }
+    /// Something of this page is open; a badge waits until it is closed and is asked for again then.
+    private var hasSheet: Bool {
+        planning || showAdd || addSlot != nil || showSettings || showSetup || editing != nil || copying != nil
+            || recipeFrom != nil || mealEditor != nil || favouritePick != nil || askingKeepName
+    }
     /// The newest badge not celebrated yet. The first time the page sees badges at all (a long log from before
     /// badges existed), they are taken as seen without a celebration, so nobody gets a pile of them at once.
     private func celebrateNewBadge() {
-        guard celebrating == nil, let newest = model.unseenBadges.last else { return }
+        guard celebrating == nil, !hasSheet, let newest = model.unseenBadges.last else { return }
         if UserDefaults.standard.object(forKey: ForgeFoodModel.seenBadgesKey) == nil {
             model.markBadgesSeen()
             return

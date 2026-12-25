@@ -240,14 +240,18 @@ final class UpdateStore: ObservableObject {
         return question
     }
 
-    /// The unread letter to open by itself now, marked so it opens once (`CoachLetterMode.popup`).
-    func popupLetter(defaults: UserDefaults = .standard) -> AppMessage? {
+    /// The unread letter to open by itself now (`CoachLetterMode.popup`). It stays unmarked until it is on screen
+    /// (`markLetterShown`), so a letter that something else kept from opening is not lost.
+    func nextLetter(defaults: UserDefaults = .standard) -> AppMessage? {
+        messageInbox.nextLetter(mode: CoachLetterMode.current(defaults: defaults), now: Self.nowSeconds)
+    }
+
+    /// The letter is on screen: read, and it never opens by itself again.
+    func markLetterShown(_ id: String) {
         var inbox = messageInbox
-        guard let id = inbox.popupLetter(mode: CoachLetterMode.current(defaults: defaults), now: Self.nowSeconds) else {
-            return nil
-        }
+        inbox.markPopped(id, now: Self.nowSeconds)
+        inbox.markRead(id, now: Self.nowSeconds)
         messageInbox = inbox
-        return inbox.messages.first { $0.id == id }
     }
 
     func markMessageRead(_ id: String) {

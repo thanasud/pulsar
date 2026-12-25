@@ -539,6 +539,10 @@
    "en": "%@ mostly falls on the same weekdays, which may explain it.",
    "th": "%@ มักตรงกับวันเดิมของสัปดาห์ ผลอาจมาจากวันนั้นเอง"
   },
+  "%@ finished": {
+   "new": true,
+   "th": "%@ เสร็จแล้ว"
+  },
   "%@ first": {
    "th": "%@ ก่อน"
   },
@@ -1804,6 +1808,10 @@
   "%lld more": {
    "th": "อีก %lld"
   },
+  "%lld more days until a first result": {
+   "new": true,
+   "th": "อีก %lld วันจะเริ่มเห็นผล"
+  },
   "%lld more days, then a first look.": {
    "th": "อีก %lld วันจะเห็นผลครั้งแรก"
   },
@@ -2031,6 +2039,10 @@
    "new": true,
    "th": "%lld ช่วง"
   },
+  "%lld parts, %@ active": {
+   "new": true,
+   "th": "%1$lld ช่วง เล่นจริง %2$@"
+  },
   "%lld parts, rested %lld min": {
    "new": true,
    "th": "%lld ช่วง พักรวม %lld นาที"
@@ -2107,6 +2119,10 @@
   },
   "%lld reps": {
    "th": "%lld ครั้ง"
+  },
+  "%lld rests, %@": {
+   "new": true,
+   "th": "พัก %1$lld ครั้ง รวม %2$@"
   },
   "%lld routines": {
    "th": "%lld โปรแกรม"
@@ -2508,6 +2524,10 @@
   "1 month · averages per observed day": {
    "th": "1 เดือน · เฉลี่ยต่อวันที่มีข้อมูล"
   },
+  "1 more day until a first result": {
+   "new": true,
+   "th": "อีก 1 วันจะเริ่มเห็นผล"
+  },
   "1 more night of wear and we can show your Fitness Age.": {
    "th": "ใส่สายอีก 1 คืนจะเห็น Fitness Age"
   },
@@ -2572,6 +2592,10 @@
   },
   "1 reading · your own entries": {
    "th": "1 ค่า · คุณกรอกเอง"
+  },
+  "1 rest, %@": {
+   "new": true,
+   "th": "พัก 1 ครั้ง %@"
   },
   "1 routine": {
    "th": "1 โปรแกรม"
@@ -4225,6 +4249,10 @@
   "Add it anyway": {
    "th": "เพิ่มอยู่ดี"
   },
+  "Add it as your own": {
+   "new": true,
+   "th": "เพิ่มเป็นคำถามของคุณ"
+  },
   "Add metric": {
    "th": "เพิ่มค่า"
   },
@@ -4448,6 +4476,10 @@
    "en": "After a sync Pulsar finds walks and raised heart rate, and asks what they were. Beta.",
    "th": "หลังซิงก์จะหาการเดินและช่วงชีพจรสูงแล้วถามว่าคืออะไร (เบต้า)"
   },
+  "After a workout": {
+   "new": true,
+   "th": "หลังออกกำลังกาย"
+  },
   "After easy sessions": {
    "th": "หลังวันเบา"
   },
@@ -4511,6 +4543,10 @@
   },
   "After your workout — the coach got in touch": {
    "th": "หลังออกกำลังกาย โค้ชส่งข้อความมา"
+  },
+  "Afternoon": {
+   "new": true,
+   "th": "บ่าย"
   },
   "Against a typical session": {
    "th": "เทียบกับครั้งปกติ"
@@ -4960,6 +4996,10 @@
   "Any muscle": {
    "th": "ทุกกล้ามเนื้อ"
   },
+  "Any time": {
+   "new": true,
+   "th": "ตอนไหนก็ได้"
+  },
   "Any topic": {
    "th": "ทุกเรื่อง"
   },
@@ -5214,6 +5254,10 @@
   },
   "Ask in the evening": {
    "th": "ถามตอนเย็น"
+  },
+  "Ask me when I open the app": {
+   "new": true,
+   "th": "ถามเมื่อเปิดแอป"
   },
   "Ask privately…": {
    "th": "ถามแบบส่วนตัว…"
@@ -5961,6 +6005,10 @@
   },
   "Bedtimes, sleep debt and nights that recover you.": {
    "th": "เวลานอน หนี้การนอน และคืนที่ฟื้นตัวดี"
+  },
+  "Before bed": {
+   "new": true,
+   "th": "ก่อนนอน"
   },
   "Before breakfast, after the bathroom. Day-to-day noise is normal — the trend is what moves.": {
    "en": "Before breakfast, after the bathroom. Watch the trend, not the day.",
@@ -10150,6 +10198,10 @@
   "Edit that sleep": {
    "th": "แก้การนอนนั้น"
   },
+  "Edit times": {
+   "new": true,
+   "th": "แก้เวลา"
+  },
   "Edit weigh-in": {
    "th": "แก้น้ำหนัก"
   },
@@ -11271,6 +11323,10 @@
   },
   "Few readings, so showing %@ · %lld readings": {
    "th": "ค่าน้อย จึงแสดง%@ · %lld ค่า"
+  },
+  "Fewer": {
+   "new": true,
+   "th": "น้อยลง"
   },
   "Fewer breathing pauses at night": {
    "th": "หยุดหายใจตอนหลับน้อยลง"
@@ -13463,6 +13519,10 @@
   "How is this worked out?": {
    "th": "คิดอย่างไร"
   },
+  "How is today so far?": {
+   "new": true,
+   "th": "วันนี้ถึงตอนนี้เป็นยังไง"
+  },
   "How is your recent strength work distributed?": {
    "th": "เวตช่วงนี้กระจายอย่างไร"
   },
@@ -13492,6 +13552,10 @@
   },
   "How long you have been training": {
    "th": "ฝึกมานานแค่ไหน"
+  },
+  "How many cups today?": {
+   "new": true,
+   "th": "วันนี้ดื่มกาแฟไปกี่แก้ว"
   },
   "How many goals": {
    "th": "กี่เป้าหมาย"
@@ -13693,6 +13757,10 @@
   "How today's number was calculated": {
    "th": "ตัวเลขวันนี้คิดอย่างไร"
   },
+  "How was last night?": {
+   "new": true,
+   "th": "เมื่อคืนนอนเป็นยังไง"
+  },
   "How was my nutrition this week?": {
    "th": "สัปดาห์นี้กินเป็นอย่างไร"
   },
@@ -13701,6 +13769,10 @@
   },
   "How was my training today?": {
    "th": "วันนี้ฝึกเป็นอย่างไรบ้าง"
+  },
+  "How was today?": {
+   "new": true,
+   "th": "วันนี้เป็นยังไงบ้าง"
   },
   "How was today? Tap a face or open the journal.": {
    "th": "วันนี้เป็นอย่างไร แตะหน้าหรือเปิด Journal"
@@ -14617,6 +14689,10 @@
   },
   "Just measure": {
    "th": "แค่วัดค่า"
+  },
+  "Just now": {
+   "new": true,
+   "th": "เมื่อกี้"
   },
   "Just one kind": {
    "th": "แบบเดียว"
@@ -16051,6 +16127,10 @@
   },
   "Look up unknown barcodes online": {
    "th": "ค้นบาร์โค้ดที่ไม่รู้จักทางออนไลน์"
+  },
+  "Looking at your answers…": {
+   "new": true,
+   "th": "กำลังดูคำตอบของคุณ…"
   },
   "Looking at: %@": {
    "new": true,
@@ -17838,6 +17918,10 @@
   "Never goes along": {
    "th": "ไม่ส่งไปเลย"
   },
+  "Never in a window": {
+   "new": true,
+   "th": "ไม่ต้องถาม"
+  },
   "Never plan this exercise again": {
    "th": "ไม่ใช้ท่านี้ในแผนอีก"
   },
@@ -19011,6 +19095,9 @@
   "None — silence, start to finish": {
    "th": "ไม่สั่นเลย เงียบตลอด"
   },
+  "Noon": {
+   "th": "เที่ยง"
+  },
   "Normal": {
    "th": "ปกติ"
   },
@@ -19335,6 +19422,10 @@
   },
   "Nothing for %@ this week.": {
    "th": "สัปดาห์นี้ไม่มี %@"
+  },
+  "Nothing found for “%@”": {
+   "new": true,
+   "th": "ไม่เจอ “%@”"
   },
   "Nothing found for “%@”.": {
    "th": "ไม่พบ “%@”"
@@ -20006,6 +20097,10 @@
    "en": "One model from the movement of 53,218 people. Needs only your strap.",
    "th": "โมเดลเดียวจากการขยับของ 53,218 คน ใช้แค่สาย"
   },
+  "One more": {
+   "new": true,
+   "th": "เพิ่มอีกแก้ว"
+  },
   "One more portion from this list a day closes it.": {
    "th": "เพิ่มจากรายการนี้อีกวันละส่วนก็พอ"
   },
@@ -20178,6 +20273,10 @@
   },
   "Only the captured route will be saved.": {
    "th": "บันทึกแค่เส้นทางที่จับได้"
+  },
+  "Only the feelings are left": {
+   "new": true,
+   "th": "เหลือแค่ความรู้สึก"
   },
   "Only the normalized exercises and completed sets are stored. The selected import file is not copied into NOOP.": {
    "en": "Only exercises and completed sets are stored, not the file.",
@@ -23657,6 +23756,10 @@
   "Salty food or a party": {
    "th": "อาหารเค็มหรือปาร์ตี้"
   },
+  "Same answer for 30 days.": {
+   "new": true,
+   "th": "ตอบเหมือนเดิมมา 30 วันแล้ว"
+  },
   "Same as coaching model": {
    "th": "เหมือนโมเดลที่ใช้คุย"
   },
@@ -24360,6 +24463,10 @@
   "Set this up on your iPhone": {
    "th": "ตั้งค่านี้บน iPhone"
   },
+  "Set time": {
+   "new": true,
+   "th": "ใส่เวลา"
+  },
   "Set up Apple Watch": {
    "th": "ตั้งค่า Apple Watch"
   },
@@ -24595,6 +24702,10 @@
   },
   "Should I train today?": {
    "th": "วันนี้ควรฝึกไหม"
+  },
+  "Should this window still come up?": {
+   "new": true,
+   "th": "ยังอยากให้หน้าต่างนี้เด้งขึ้นมามั้ย"
   },
   "Should you push today?": {
    "th": "วันนี้ควรฝึกหนักไหม"
@@ -25921,6 +26032,10 @@
    "en": "Stop and call your doctor or midwife with bleeding, leaking fluid, regular contractions, less movement of the baby, dizziness, chest pain, headache, breathlessness, calf pain or weakness.",
    "th": "หยุดและโทรหาหมอถ้ามีเลือด น้ำเดิน เจ็บท้องเป็นจังหวะ ลูกดิ้นน้อยลง เวียนหัว เจ็บหน้าอก หรือน่องบวม"
   },
+  "Stop asking": {
+   "new": true,
+   "th": "เลิกถามข้อนี้"
+  },
   "Stop caffeine after about %@ to keep most of it cleared by %@.": {
    "en": "Stop caffeine after about %1$@ to clear it by %2$@.",
    "th": "หยุดคาเฟอีนหลังราว %1$@ เพื่อให้หมดฤทธิ์ก่อน %2$@"
@@ -25942,6 +26057,10 @@
   },
   "Stop indexing": {
    "th": "หยุดทำดัชนี"
+  },
+  "Stop it": {
+   "new": true,
+   "th": "ไม่ต้องแล้ว"
   },
   "Stop reading": {
    "th": "หยุดอ่าน"
@@ -28145,6 +28264,10 @@
   "This activity supports none of these": {
    "th": "กิจกรรมนี้ใช้กับสิ่งเหล่านี้ไม่ได้"
   },
+  "This afternoon": {
+   "new": true,
+   "th": "บ่ายนี้"
+  },
   "This backup file is damaged and can't be restored (SQLite reports: %@). Your current data was left untouched. Try an earlier backup file.": {
    "en": "This backup is damaged (SQLite: %@). Your data is untouched. Try an earlier file.",
    "th": "ไฟล์สำรองเสีย (SQLite: %@) ข้อมูลตอนนี้ไม่เปลี่ยน ลองไฟล์ก่อนหน้า"
@@ -28927,6 +29050,10 @@
   },
   "Today's coaching brief at a glance. Tap to open Coach.": {
    "th": "สรุปจากโค้ชวันนี้ แตะเพื่อเปิดโค้ช"
+  },
+  "Today's coffee is not logged yet": {
+   "new": true,
+   "th": "ยังไม่ได้บันทึกกาแฟของวันนี้"
   },
   "Today's derived stress index.": {
    "th": "ดัชนีความเครียดวันนี้"
@@ -31552,11 +31679,19 @@
   "When time is short": {
    "th": "เมื่อมีเวลาน้อย"
   },
+  "When to ask": {
+   "new": true,
+   "th": "ถามตอนไหน"
+  },
   "When to go to bed for the sleep you need.": {
    "th": "เวลาเข้านอนที่ทำให้นอนพอ"
   },
   "When useful": {
    "th": "เมื่อมีประโยชน์"
+  },
+  "When was the last one?": {
+   "new": true,
+   "th": "แก้วล่าสุดตอนไหน"
   },
   "When you act": {
    "th": "เมื่อคุณลงมือ"
@@ -35065,6 +35200,41 @@
   },
   "moderate": {
    "th": "ปานกลาง"
+  },
+  "moment.coffee.none": {
+   "en": "None yet",
+   "new": true,
+   "th": "ยังไม่ดื่ม"
+  },
+  "moment.effort.allOut": {
+   "en": "All out",
+   "new": true,
+   "th": "สุดแรง"
+  },
+  "moment.effort.easy": {
+   "en": "Easy",
+   "new": true,
+   "th": "เบา"
+  },
+  "moment.effort.fine": {
+   "en": "Fine",
+   "new": true,
+   "th": "กำลังดี"
+  },
+  "moment.effort.title": {
+   "en": "How hard was it?",
+   "new": true,
+   "th": "เหนื่อยแค่ไหน"
+  },
+  "moment.question.keep": {
+   "en": "Keep",
+   "new": true,
+   "th": "ถามต่อ"
+  },
+  "moment.window.keep": {
+   "en": "Yes",
+   "new": true,
+   "th": "อยาก"
   },
   "monotony %@": {
    "th": "ความซ้ำ %@"

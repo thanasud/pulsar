@@ -91,7 +91,7 @@ final class JournalBookTests: XCTestCase {
 
     func testWritesCountOnlyOnceConfirmed() async throws {
         let store = try await WhoopStore.inMemory()
-        try await store.upsertJournalBehaviourSettings(on("magnesium", "caffeine"))
+        try await store.upsertJournalBehaviourSettings(on("magnesium", "caffeine", "muscle_soreness"))
         try await JournalBook.answer(store: store, day: yesterday, id: "magnesium", answer: true, amount: 300, unit: "mg",
                                      minuteOfDay: 21 * 60)
         var page = await JournalBook.dayPage(reader: reader(store), day: today, today: today, languageTag: "en")
@@ -109,7 +109,11 @@ final class JournalBookTests: XCTestCase {
         XCTAssertEqual(magnesium?.basis, "yesterday")
         XCTAssertEqual(magnesium?.minuteOfDay, 21 * 60)
         XCTAssertTrue(page.dayCheck.allSatisfy { $0.state == "open" }, "the rest-no leaves the feelings")
-        XCTAssertTrue(page.groups.flatMap(\.rows).allSatisfy { $0.state == "answered" })
+        let felt = page.groups.flatMap(\.rows).filter { $0.id == "muscle_soreness" }
+        XCTAssertEqual(felt.map(\.state), ["open"], "and a felt scale in a category")
+        let empty = try await store.journalEvents(from: today, to: today, behaviourId: "muscle_soreness")
+        XCTAssertTrue(empty.isEmpty, "a scale without a step is not stored")
+        XCTAssertTrue(page.groups.flatMap(\.rows).filter { $0.id != "muscle_soreness" }.allSatisfy { $0.state == "answered" })
 
         // A changed answer replaces the earlier one; a second intake adds to it.
         try await JournalBook.answer(store: store, day: today, id: "caffeine", answer: false)
