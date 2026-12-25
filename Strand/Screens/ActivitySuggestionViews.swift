@@ -23,9 +23,9 @@ struct ActivitySuggestionPrompt: View {
     var body: some View {
         let toAsk = center.toAsk
         VStack(spacing: 0) {
-            if let s = toAsk.first {
-                ActivitySuggestionCard(suggestion: s, more: toAsk.count - 1, onMore: { showList = true }, compact: compact)
-                    .id(s.id)
+            if let group = toAsk.first {
+                ActivitySuggestionCard(group: group, more: toAsk.count - 1, onMore: { showList = true }, compact: compact)
+                    .id(group.id)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
@@ -40,12 +40,12 @@ struct ActivitySuggestionPrompt: View {
     }
 }
 
-/// One suggestion as a card, built to the SwiftUI design rules (grid spacing of 4, 8, 12 and 16, five type
+/// One suggestion as a card, an evening of several stretches as one, built to the SwiftUI design rules (grid spacing of 4, 8, 12 and 16, five type
 /// sizes, one accent): what was detected, how long as the one large number, when and how hard in one line,
 /// the span's own heart rate as the dashboard's glowing thread, and one row of three compact answers.
 struct ActivitySuggestionCard: View {
     @EnvironmentObject var repo: Repository
-    let suggestion: ActivitySuggestions.Suggestion
+    let group: ActivitySuggestions.Group
     var more: Int = 0
     var onMore: (() -> Void)?
     /// Title, length and time in two lines instead of the large number and the heart-rate thread.
@@ -54,6 +54,7 @@ struct ActivitySuggestionCard: View {
     @State private var busy = false
 
     private var center: ActivitySuggestionCenter { .shared }
+    private var isSingle: Bool { group.members.count == 1 }
     /// Effort's colour: detected movement belongs to that domain. The only accent on the card.
     private var tint: Color { StrandPalette.effortColor }
 
@@ -82,10 +83,10 @@ struct ActivitySuggestionCard: View {
                 }
             }
         }
-        .task(id: suggestion.id) {
-            center.markShown(suggestion)
+        .task(id: group.id) {
+            center.markShown(group)
             // `to` is inclusive in the read; the span's end minute belongs to what came after it.
-            let buckets = await repo.hrBuckets(from: suggestion.start, to: suggestion.end - 1, bucketSeconds: 60)
+            let buckets = await repo.hrBuckets(from: group.start, to: group.end - 1, bucketSeconds: 60)
             curve = buckets.filter { $0.sampleSeconds > 0 }.map(\.bpm)
         }
         .accessibilityElement(children: .contain)
@@ -93,17 +94,13 @@ struct ActivitySuggestionCard: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Image(systemName: Self.symbol(suggestion.likelyKind))
-                .font(StrandFont.subhead.weight(.semibold))
-                .foregroundStyle(tint)
-                .frame(width: 28, height: 28)
-                .background(tint.opacity(0.15), in: Circle())
-                .accessibilityHidden(true)
-            Text(ActivitySuggestionNotifier.title(suggestion))
+            ActivitySuggestionIcon(group: group)
+            Text(ActivitySuggestionNotifier.title(group))
                 .font(StrandFont.headline)
                 .foregroundStyle(StrandPalette.textPrimary)
-            if compact {
-                Text(String(localized: "\(suggestion.durationMinutes) min"))
+                .fixedSize(horizontal: false, vertical: true)
+            if compact && isSingle {
+                Text(String(localized: "\(group.activeMinutes) min"))
                     .font(StrandFont.headline)
                     .monospacedDigit()
                     .foregroundStyle(tint)
@@ -111,7 +108,7 @@ struct ActivitySuggestionCard: View {
             Spacer(minLength: 0)
             Button {
                 StrandHaptic.selection.play()
-                withAnimation(StrandMotion.interactive) { center.snooze(suggestion) }
+                withAnimation(StrandMotion.interactive) { center.snooze(group) }
             } label: {
                 Image(systemName: "xmark")
                     .font(StrandFont.caption.weight(.semibold))
@@ -130,7 +127,7 @@ struct ActivitySuggestionCard: View {
         HStack(alignment: .bottom, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text("\(suggestion.durationMinutes)")
+                    Text("\(group.activeMinutes)")
                         .font(StrandFont.rounded(40, weight: .light))
                         .monospacedDigit()
                         .foregroundStyle(StrandPalette.textPrimary)
@@ -146,8 +143,8 @@ struct ActivitySuggestionCard: View {
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 // The kind came first because the wearer's own closest sessions were of it (`ActivityLikeBefore`).
-                if let like = suggestion.likeBefore {
-                    Text("Like on \(Self.likeDay(like)): \(ActivitySuggestionCenter.kindName(suggestion.likelyKind))?")
+                if isSingle, group.usualSport == nil, let like = group.members[0].likeBefore {
+                    Text("Like on \(Self.likeDay(like)): \(ActivitySuggestionCenter.kindName(group.likelyKind))?")
                         .font(StrandFont.footnote)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .lineLimit(2)
@@ -156,7 +153,7 @@ struct ActivitySuggestionCard: View {
                 // A walk the strap has no steps for: its times are the bounds of the stretch the strap
                 // missed, not of the walking inside it, and the card may not show them as if they were
                 // measured. Only ever true of a suggestion the phone's own steps spoke for.
-                if suggestion.strapStepsMissing {
+                if group.members[0].strapStepsMissing {
                     Text("No steps from the strap here, so the times are rough")
                         .font(StrandFont.caption)
                         .foregroundStyle(StrandPalette.textSecondary)
@@ -179,48 +176,53 @@ struct ActivitySuggestionCard: View {
 
     /// "Today, 18:54 to 19:30 · avg 106 bpm"
     private var detailLine: String {
-        let when = ActivitySuggestionNotifier.whenLine(suggestion)
-        guard let avg = suggestion.avgBpm else { return when }
+        let when = ActivitySuggestionNotifier.whenLine(group)
+        guard let avg = group.avgBpm else { return when }
         return when + " · " + String(localized: "avg \(avg) bpm")
     }
 
-    /// One row of three compact answers: save as the most likely kind; the next kinds, housework and the
-    /// logging sheet behind one menu; "Not training" to discard it for good.
+    /// One row of three compact answers: save as the most likely sport; "Edit" for several stretches, else the next
+    /// kinds, housework and the editor behind one menu; "Not training" to discard it for good.
     private var answers: some View {
-        let likely = suggestion.likelyKind
-        let others = (suggestion.track == .walk ? [ActivityDetectionScore.Kind.run, .strength]
-                                                : Array(suggestion.kinds.dropFirst().prefix(2)))
-            .filter { $0 != likely }
+        let likely = group.likelyKind
+        let others = group.usualSport != nil ? Array(group.members[0].kinds.prefix(2))
+            : (group.track == .walk ? [.run, .strength] : Array(group.members[0].kinds.dropFirst().prefix(2)))
+                .filter { $0 != likely }
         return HStack(spacing: 8) {
             Button {
-                confirm(likely)
+                confirm(ActivitySuggestionCenter.likelySport(group))
             } label: {
-                Label(ActivitySuggestionCenter.kindName(likely), systemImage: "checkmark")
+                Label(ActivitySuggestionCenter.likelySportName(group), systemImage: "checkmark")
                     .lineLimit(1)
             }
             .buttonStyle(.noopProminent)
-            .accessibilityLabel(ActivitySuggestionNotifier.saveTitle(likely))
-            Menu {
-                ForEach(others, id: \.self) { kind in
-                    Button {
-                        confirm(kind)
+            .accessibilityLabel(group.usualSport == nil ? ActivitySuggestionNotifier.saveTitle(likely)
+                : ActivitySuggestionNotifier.saveTitle(sport: ActivitySuggestionCenter.likelySportName(group)))
+            Group {
+                if isSingle {
+                    Menu {
+                        ForEach(others, id: \.self) { kind in
+                            Button {
+                                confirm(ActivitySuggestionCenter.sportToken(kind))
+                            } label: {
+                                Label(ActivitySuggestionCenter.kindName(kind), systemImage: Self.symbol(kind))
+                            }
+                        }
+                        Button {
+                            answer(.housework)
+                        } label: {
+                            Label("Housework", systemImage: "house")
+                        }
+                        Divider()
+                        Button(action: edit) {
+                            Label("Adjust", systemImage: "slider.horizontal.3")
+                        }
                     } label: {
-                        Label(ActivitySuggestionCenter.kindName(kind), systemImage: Self.symbol(kind))
+                        Text("Other kind…").lineLimit(1)
                     }
+                } else {
+                    Button(action: edit) { Text("Edit").lineLimit(1) }
                 }
-                Button {
-                    answer(.housework)
-                } label: {
-                    Label("Housework", systemImage: "house")
-                }
-                Divider()
-                Button {
-                    center.openRequest = .init(suggestion: suggestion, origin: .today)
-                } label: {
-                    Label("Adjust", systemImage: "slider.horizontal.3")
-                }
-            } label: {
-                Text("Other kind…").lineLimit(1)
             }
             .buttonStyle(.bordered)
             // The side answers in text colour on a neutral fill: Effort's orange on its own pale wash fell
@@ -241,11 +243,13 @@ struct ActivitySuggestionCard: View {
         .disabled(busy)
     }
 
-    private func confirm(_ kind: ActivityDetectionScore.Kind) {
+    private func edit() { center.openRequest = .init(group: group, origin: .today) }
+
+    private func confirm(_ sport: String) {
         busy = true
-        StrandHaptic.success.play()
         Task {
-            await center.confirm(suggestion, row: ActivitySuggestionCenter.prefill(suggestion, kind: kind), origin: .today)
+            let saved = await center.confirm(group, parts: ActivitySuggestionCenter.prefill(group, sport: sport), origin: .today)
+            (saved ? StrandHaptic.success : .warning).play()
             busy = false
         }
     }
@@ -254,7 +258,7 @@ struct ActivitySuggestionCard: View {
         busy = true
         StrandHaptic.selection.play()
         Task {
-            await center.answer(suggestion, a, origin: .today)
+            await center.answer(group, a, origin: .today)
             busy = false
         }
     }
@@ -278,6 +282,27 @@ struct ActivitySuggestionCard: View {
     }
 }
 
+/// What the suggestion most likely is: the wearer's usual sport at that time of the week, else its kind.
+private struct ActivitySuggestionIcon: View {
+    let group: ActivitySuggestions.Group
+
+    var body: some View {
+        let tint = StrandPalette.effortColor
+        SwiftUI.Group {
+            if let sport = group.usualSport {
+                WorkoutTypeIcon(workoutType: sport, size: 15, weight: .semibold, color: tint)
+            } else {
+                Image(systemName: ActivitySuggestionCard.symbol(group.likelyKind))
+                    .font(StrandFont.subhead.weight(.semibold))
+                    .foregroundStyle(tint)
+            }
+        }
+        .frame(width: 28, height: 28)
+        .background(tint.opacity(0.15), in: Circle())
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Inbox rows
 
 /// The suggestions of the last two weeks that still wait for an answer, for the Updates inbox. Renders nothing
@@ -285,8 +310,8 @@ struct ActivitySuggestionCard: View {
 struct ActivitySuggestionInboxSection: View {
     @EnvironmentObject var repo: Repository
     @ObservedObject private var center = ActivitySuggestionCenter.shared
-    /// The inbox is itself a sheet, so the logging sheet opens from here rather than from the app root.
-    @State private var opening: ActivitySuggestions.Suggestion?
+    /// The inbox is itself a sheet, so the workout editor opens from here rather than from the app root.
+    @State private var opening: ActivitySuggestions.Group?
 
     var body: some View {
         let rows = center.inbox
@@ -296,7 +321,7 @@ struct ActivitySuggestionInboxSection: View {
                     Text("Detected activities")
                         .font(StrandFont.headline)
                         .foregroundStyle(StrandPalette.textPrimary)
-                    ForEach(rows) { s in ActivitySuggestionRow(suggestion: s) { opening = s } }
+                    ForEach(rows) { group in ActivitySuggestionRow(group: group) { opening = group } }
                 }
             }
         }
@@ -304,87 +329,51 @@ struct ActivitySuggestionInboxSection: View {
             center.attach(repo)
             await center.reload()
         }
-        .sheet(item: $opening) { s in
-            ManualWorkoutSheet(prefill: ActivitySuggestionCenter.prefill(s), hrSource: repo) { row, _ in
-                Task { await center.confirm(s, row: row, origin: .inbox) }
+        .sheet(item: $opening) { group in
+            ManualWorkoutSheet(prefill: ActivitySuggestionCenter.prefill(group), hrSource: repo) { parts, _, typedKcal in
+                await center.confirm(group, parts: parts, typedKcal: typedKcal, origin: .inbox)
             }
         }
     }
 }
 
 struct ActivitySuggestionRow: View {
-    let suggestion: ActivitySuggestions.Suggestion
+    let group: ActivitySuggestions.Group
     let onAnswer: () -> Void
-    private var center: ActivitySuggestionCenter { .shared }
 
     var body: some View {
-        let open = suggestion.state == .open
         HStack(spacing: 12) {
-            Image(systemName: ActivitySuggestionCard.symbol(suggestion.likelyKind))
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(StrandPalette.effortColor)
-                .frame(width: 28, height: 28)
-                .background(StrandPalette.effortColor.opacity(0.14), in: Circle())
-                .accessibilityHidden(true)
+            ActivitySuggestionIcon(group: group)
             VStack(alignment: .leading, spacing: 2) {
-                Text(ActivitySuggestionNotifier.title(suggestion))
+                Text(ActivitySuggestionNotifier.title(group))
                     .font(StrandFont.subhead.weight(.semibold))
                     .foregroundStyle(StrandPalette.textPrimary)
-                Text(ActivitySuggestionNotifier.spanLine(suggestion))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(ActivitySuggestionNotifier.spanLine(group))
                     .font(StrandFont.caption)
                     .foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if !open {
-                    Text(stateLine)
-                        .font(StrandFont.caption)
-                        .foregroundStyle(StrandPalette.textTertiary)
-                }
             }
             Spacer(minLength: 8)
-            switch suggestion.state {
-            case .open:
-                // One tap clears a span that was no training (owner 2026-12-07), without opening the sheet.
-                Button {
-                    StrandHaptic.selection.play()
-                    Task { await center.answer(suggestion, .everyday, origin: .inbox) }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(StrandPalette.textSecondary)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Not training"))
-                Button("Answer", action: onAnswer)
-                    .buttonStyle(.bordered)
-                    .font(StrandFont.subhead)
-            case .answered:
-                Button("Undo") { Task { await center.undo(suggestion) } }
-                    .buttonStyle(.plain)
-                    .font(StrandFont.subhead)
-                    .foregroundStyle(StrandPalette.effortColor)
-            case .logged:
-                EmptyView()
+            // One tap clears a span that was no training (owner 2026-12-07), without opening the sheet.
+            Button {
+                StrandHaptic.selection.play()
+                Task { await ActivitySuggestionCenter.shared.answer(group, .everyday, origin: .inbox) }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(StrandPalette.textSecondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Not training"))
+            Button("Answer", action: onAnswer)
+                .buttonStyle(.bordered)
+                .font(StrandFont.subhead)
         }
-        .opacity(open ? 1 : 0.6)
         .padding(12)
         .background(StrandPalette.surfaceInset, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-
-    private var stateLine: String {
-        switch suggestion.state {
-        case .open: return ""
-        case .logged: return String(localized: "Already in your workouts")
-        case .answered(let a):
-            switch a {
-            case .walk: return String(localized: "Saved as walk")
-            case .sport: return String(localized: "Saved as training")
-            case .everyday: return String(localized: "Not training")
-            case .housework: return String(localized: "Housework")
-            }
-        }
     }
 }
 
@@ -416,8 +405,8 @@ struct ActivitySuggestionListSheet: View {
 
 // MARK: - Sheet host
 
-/// Presents the logging sheet for a suggestion from anywhere: a notification tap, "Other kind…" on the
-/// prompt, "Answer" in the inbox. Saving confirms the suggestion under its own source.
+/// Presents the workout editor for a suggestion from anywhere: a notification tap, "Edit" on the prompt.
+/// Saving confirms the suggestion under its own source.
 struct ActivitySuggestionSheetHost: ViewModifier {
     @ObservedObject private var center = ActivitySuggestionCenter.shared
     let repo: Repository
@@ -425,8 +414,8 @@ struct ActivitySuggestionSheetHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: $center.openRequest) { request in
-                ManualWorkoutSheet(prefill: ActivitySuggestionCenter.prefill(request.suggestion), hrSource: repo) { row, _ in
-                    Task { await center.confirm(request.suggestion, row: row, origin: request.origin) }
+                ManualWorkoutSheet(prefill: ActivitySuggestionCenter.prefill(request.group), hrSource: repo) { parts, _, typedKcal in
+                    await center.confirm(request.group, parts: parts, typedKcal: typedKcal, origin: request.origin)
                 }
             }
             .task { center.attach(repo) }

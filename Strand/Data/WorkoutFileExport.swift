@@ -1,5 +1,6 @@
 import Foundation
 import StrandAnalytics
+import StrandCore
 import StrandImport
 import WhoopStore
 
@@ -7,7 +8,7 @@ import WhoopStore
 /// Shortcuts action, so the two exports of one workout cannot carry different data.
 ///
 /// It reads everything itself from the row's own sources: the recorded segments or the stored polyline for
-/// the track, the measured point times and heights where they belong to every point, the recorded pauses,
+/// the track, the measured point times and heights where they belong to every point, the pauses and rests,
 /// and for a FIT the session's raw heart rate from the devices the curve card plots
 /// (`Repository.workoutHrSamples`). A workout without a route still makes a FIT from its heart rate; GPX
 /// has nothing to say without a track.
@@ -39,7 +40,10 @@ enum WorkoutFileExport {
             defer { offset += segment.count }
             return offset
         }
-        let pauses = recordings.flatMap { $0.timeline.pauses ?? [] }.map {
+        // The rests between the parts of one workout are pauses: no pulse is written there and the timer stops.
+        let rests = WorkoutParts.rests(await repo.workoutParts(of: row))
+            .map { RouteExporter.Pause(start: $0.startTs, end: $0.endTs) }
+        let pauses = rests + recordings.flatMap { $0.timeline.pauses ?? [] }.map {
             RouteExporter.Pause(start: Int($0.startUnixSeconds), end: Int($0.endUnixSeconds ?? Double(row.endTs)))
         }
         let pulse = format == .fit
@@ -53,7 +57,7 @@ enum WorkoutFileExport {
             distanceM: row.distanceM, energyKcal: row.energyKcal, avgHr: row.avgHr, maxHr: row.maxHr,
             recordedTimes: aligned ? measured.map { Int($0.tMs / 1000) } : nil,
             segmentStarts: boundaries,
-            activeDurationS: recordings.isEmpty ? nil : row.durationS,
+            activeDurationS: recordings.isEmpty && rests.isEmpty ? nil : row.durationS,
             elevations: aligned ? measured.map(\.altitudeM) : nil,
             heartRate: pulse, pauses: pauses)
         return (data, fileName(format, row: row, hasRoute: track.count >= 2))

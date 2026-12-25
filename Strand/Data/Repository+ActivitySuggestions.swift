@@ -87,35 +87,35 @@ extension Repository {
         _ = try? await store.recordActivitySuggestionAnswer(answer)
     }
 
-    /// Writes the confirmed session under `detected-confirmed` (never "manual") and the answer pointing at it.
-    func confirmActivitySuggestion(row: WorkoutRow, answer: ActivitySuggestionAnswer) async {
-        let confirmed = WorkoutRow(startTs: row.startTs, endTs: row.endTs, sport: row.sport,
-                                   source: WorkoutSource.confirmedSuggestionSource, durationS: row.durationS,
-                                   energyKcal: row.energyKcal, avgHr: row.avgHr, maxHr: row.maxHr,
-                                   strain: row.strain, distanceM: row.distanceM, zonesJSON: row.zonesJSON,
-                                   notes: row.notes, steps: row.steps)
-        await saveManualWorkout(confirmed)
-        var linked = answer
-        linked.workout = .init(deviceId: deviceId, startTs: confirmed.startTs, sport: confirmed.sport)
-        await recordActivityAnswer(linked)
-        await refresh()
-    }
-
-    /// Undo: deletes the answer and the confirmed session it saved, if it saved one.
+    /// Undo: deletes the workout the answer saved, with all its parts, and the answers of every stretch in it. A
+    /// session the wearer logged by hand over the suggestion was not saved by it and stays.
     func undoActivitySuggestion(_ s: ActivitySuggestions.Suggestion) async {
         guard let store = await storeHandle() else { return }
         let track: ActivitySuggestionAnswer.Track = s.track == .walk ? .walk : .heartRate
         let stored = (try? await store.activitySuggestionAnswers(from: s.start, to: s.end)) ?? []
-        let rows = await workoutRows(days: ActivitySuggestions.listDays + 2)
-        for answer in ActivitySuggestions.answers(stored, track: track, start: s.start, end: s.end) {
-            if let key = answer.workout,
-               let row = rows.first(where: {
-                   $0.startTs == key.startTs && $0.sport == key.sport
-                       && WorkoutSource.classify($0.source) == .confirmed
-               }) {
-                await deleteWorkout(row)
+        var answers = ActivitySuggestions.answers(stored, track: track, start: s.start, end: s.end)
+        let rows = await rawWorkoutRows(days: ActivitySuggestions.listDays + 2).filter {
+            [.manual, .confirmed].contains(WorkoutSource.classify($0.source))
+        }
+        var saved: [WorkoutRow] = []
+        for answer in answers {
+            guard let key = answer.workout else { continue }
+            let row = rows.first { $0.startTs == key.startTs && $0.sport == key.sport }
+                // Its start or sport was edited since: the confirmed row over the same stretch.
+                ?? rows.first { WorkoutSource.classify($0.source) == .confirmed
+                    && $0.startTs < answer.candidateEndTs && $0.endTs > answer.candidateStartTs }
+            guard let row, answer.origin != .sheet || WorkoutSource.classify(row.source) == .confirmed else { continue }
+            saved += await workoutParts(of: row).filter { part in !saved.contains { $0.startTs == part.startTs } }
+        }
+        if let from = saved.map(\.startTs).min(), let to = saved.map(\.endTs).max() {
+            let others = (try? await store.activitySuggestionAnswers(from: from, to: to)) ?? []
+            answers += others.filter { other in
+                !answers.contains(other) && saved.contains { $0.startTs == other.workout?.startTs && $0.sport == other.workout?.sport }
             }
-            _ = try? await store.deleteActivitySuggestionAnswer(track: track, candidateStartTs: answer.candidateStartTs)
+        }
+        for row in saved { await deleteWorkout(row) }
+        for answer in answers {
+            _ = try? await store.deleteActivitySuggestionAnswer(track: answer.track, candidateStartTs: answer.candidateStartTs)
         }
         await refresh()
     }

@@ -105,13 +105,14 @@ extension WhoopStore {
     /// Re-keys the rating(s) belonging to a session when its canonical id or start timestamp moves:
     /// single moved, single becomes parts, parts become single, or first part moved (R7). An ordinary session's id
     /// is derived from its start and sport, so the caller passes nil and its rating is found by the start alone.
+    /// Returns how many ratings now sit there, one that already did included, so a caller with several places to look
+    /// stops at the first that had one.
     @discardableResult
     public func rekeyTrainingSessionRating(
         fromSessionId: String?, fromStartTs: Int,
         toSessionId: String?, toStartTs: Int,
         source: String = TrainingSessionRating.manualSource
     ) async throws -> Int {
-        guard fromSessionId == nil || fromSessionId != toSessionId || fromStartTs != toStartTs else { return 0 }
         return try syncWrite { db in
             if let fromSessionId {
                 try db.execute(sql: """

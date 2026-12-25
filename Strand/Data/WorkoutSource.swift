@@ -105,8 +105,14 @@ struct WorkoutFilter: Equatable {
 enum WorkoutMerge {
 
     /// Only MANUAL and DETECTED rows can be merged (imported history stays read-only). A merge needs at
-    /// least two eligible rows.
+    /// least two eligible rows. A strength session logged in the app is not a row of the workout table, so a merge
+    /// would only write a copy beside it.
     static func isMergeable(_ row: WorkoutRow) -> Bool {
+        isSelectable(row) && !row.source.hasPrefix("native-training")
+    }
+
+    /// The rows the list's selection can act on: what can be merged, and strength sessions, which can be deleted.
+    static func isSelectable(_ row: WorkoutRow) -> Bool {
         switch WorkoutSource.classify(row.source) {
         case .manual, .confirmed, .detected: return true
         case .whoop, .apple, .lifting, .activityFile, .hevy, .oura: return false

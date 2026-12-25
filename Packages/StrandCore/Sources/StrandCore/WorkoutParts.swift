@@ -234,12 +234,20 @@ public enum WorkoutParts {
             newEnd = max(min(ts, upperBound), minEnd)
         }
         if newStart == current.startTs && newEnd == current.endTs { return result }
+        let oldSpan = current.endTs - current.startTs
+        let newSpan = newEnd - newStart
+        let nextDuration: Double
+        if let oldDuration = current.durationS, abs(oldDuration - Double(oldSpan)) >= 1 {
+            nextDuration = min(Double(newSpan), max(Double(minPartSeconds), oldDuration + Double(newSpan - oldSpan)))
+        } else {
+            nextDuration = Double(newSpan)
+        }
         result[index] = WorkoutRow(
             startTs: newStart,
             endTs: newEnd,
             sport: current.sport,
             source: current.source,
-            durationS: Double(newEnd - newStart),
+            durationS: nextDuration,
             energyKcal: current.energyKcal,
             avgHr: current.avgHr,
             maxHr: current.maxHr,
@@ -283,7 +291,7 @@ public enum WorkoutParts {
             startTs: secondStart,
             endTs: target.endTs,
             sport: target.sport,
-            source: "manual",
+            source: target.source,
             durationS: Double(target.endTs - secondStart),
             energyKcal: nil,
             avgHr: nil,
@@ -310,7 +318,8 @@ public enum WorkoutParts {
     /// Matches a `WorkoutRow` to a `workoutPart` group without letting a cross-source twin (for example an
     /// Apple Health workout on the same second and sport) claim a strap or manual part link.
     public static func groupId(for row: WorkoutRow, in links: [WorkoutKey: String]) -> String? {
-        guard !links.isEmpty else { return nil }
+        // A strength session logged in the app is no row of the workout table, so no link is ever its own.
+        guard !links.isEmpty, !row.source.hasPrefix("native-training") else { return nil }
         let isApple = WorkoutSource.isAppleHealth(row.source)
         let isHevy = row.source == "hevy"
         let isLifting = row.source == "lifting"
@@ -332,6 +341,138 @@ public enum WorkoutParts {
         }
         return nil
     }
+
+    /// An edit of the one row a workout of several parts is shown as, put onto its parts: the sport and what changed
+    /// in the note and the distance, the start on the first part and the end on the last. Moved as a whole, every
+    /// part moves. Nil when an edge does not fit its part. An average cannot be shared, so it stays measured.
+    public static func applying(_ edited: WorkoutRow, over old: WorkoutRow, to parts: [WorkoutRow]) -> [WorkoutRow]? {
+        var sorted = parts.sorted { $0.startTs < $1.startTs }
+        guard let last = sorted.indices.last else { return nil }
+        let startShift = edited.startTs - old.startTs, endShift = edited.endTs - old.endTs
+        for i in sorted.indices {
+            let part = sorted[i]
+            let start = part.startTs + (startShift == endShift || i == 0 ? startShift : 0)
+            let end = part.endTs + (startShift == endShift || i == last ? endShift : 0)
+            guard end - start >= minPartSeconds else { return nil }
+            let isMoved = start != part.startTs || end != part.endTs
+            let oldSpan = part.endTs - part.startTs
+            let newSpan = end - start
+            let nextDuration: Double?
+            if isMoved {
+                if let oldDuration = part.durationS, abs(oldDuration - Double(oldSpan)) >= 1 {
+                    nextDuration = min(Double(newSpan), max(Double(minPartSeconds), oldDuration + Double(newSpan - oldSpan)))
+                } else {
+                    nextDuration = Double(newSpan)
+                }
+            } else {
+                nextDuration = part.durationS
+            }
+            sorted[i] = WorkoutRow(
+                startTs: start, endTs: end, sport: edited.sport, source: part.source,
+                durationS: nextDuration,
+                energyKcal: edited.energyKcal == nil && old.energyKcal != nil ? nil : part.energyKcal,
+                avgHr: part.avgHr, maxHr: part.maxHr, strain: part.strain, distanceM: part.distanceM,
+                zonesJSON: part.zonesJSON, notes: i == 0 && edited.notes != old.notes ? edited.notes : part.notes,
+                steps: part.steps)
+        }
+        guard edited.distanceM != old.distanceM else { return sorted }
+        let shares = edited.distanceM.map { self.shares(of: $0, over: sorted) }
+        return sorted.enumerated().map { i, row in
+            WorkoutRow(startTs: row.startTs, endTs: row.endTs, sport: row.sport, source: row.source, durationS: row.durationS,
+                       energyKcal: row.energyKcal, avgHr: row.avgHr, maxHr: row.maxHr, strain: row.strain,
+                       distanceM: shares?[i], zonesJSON: row.zonesJSON, notes: row.notes, steps: row.steps)
+        }
+    }
+
+    /// How one part of a saved workout is written; nil when it is stored exactly like this already.
+    ///
+    /// - A part that came from a suggestion keeps `detected-confirmed`, new or edited; every other one is `manual`.
+    /// - Only `typedKcal` (this part's share of what the wearer just typed) counts as typed. Calories typed earlier
+    ///   stay typed (`energySource`, or `keepsKcal` for a new part of such a workout); an estimate never becomes one.
+    /// - Other times drop what was measured over the old ones, so it is measured again, but only when the strap has
+    ///   heart rate there (`canMeasure`): what cannot be measured again is kept.
+    public static func write(_ part: WorkoutRow, continuing old: WorkoutRow?, typedKcal: Double?, keepsKcal: Bool = false,
+                             energySource: WorkoutEnergySource? = nil, canMeasure: Bool = true,
+                             deviceId: String, nowTs: Int) -> WorkoutPartWrite? {
+        let isConfirmed = (old ?? part).source == WorkoutSource.confirmedSuggestionSource
+        let source = isConfirmed ? WorkoutSource.confirmedSuggestionSource : "manual"
+        let timesChanged = old.map { $0.startTs != part.startTs || $0.endTs != part.endTs } ?? true
+        let entered = WorkoutPartWrite.EnergyAction.set(kind: WorkoutEnergySource.entered.rawValue, updatedAtTs: nowTs)
+
+        guard let old else {
+            let kcal = typedKcal ?? (keepsKcal || isConfirmed ? part.energyKcal : nil)
+            let energy: WorkoutPartWrite.EnergyAction = kcal == nil ? .clear
+                : typedKcal != nil || !isConfirmed ? entered
+                : .set(kind: WorkoutEnergySource.computed.rawValue, updatedAtTs: nowTs)
+            return WorkoutPartWrite(
+                deviceId: deviceId,
+                row: rebuilt(part, source: source, energyKcal: kcal, avgHr: part.avgHr, keepsMeasured: true),
+                clearHeartRateFill: true, energyAction: energy)
+        }
+
+        let kcalStands = old.energyKcal == (typedKcal ?? part.energyKcal) && (typedKcal == nil || energySource == .entered)
+        if WorkoutSource.classify(old.source) != .detected, !timesChanged, kcalStands, old.sport == part.sport,
+           old.distanceM == part.distanceM, old.notes == part.notes, old.avgHr == part.avgHr {
+            return nil
+        }
+        let measuresAgain = timesChanged && canMeasure
+        // An average with neither peak nor Effort beside it was typed (the same reading `rescoreManualWorkouts` has).
+        let avgWasTyped = !isConfirmed && old.maxHr == nil && old.strain == nil
+        let kcal = typedKcal ?? (measuresAgain && energySource != .entered ? nil : part.energyKcal)
+        let energy: WorkoutPartWrite.EnergyAction
+        if typedKcal != nil {
+            energy = entered
+        } else if kcal == nil {
+            energy = .clear
+        } else if let energySource {
+            // Where the calories came from follows onto a new key.
+            energy = .set(kind: energySource.rawValue, updatedAtTs: nowTs)
+        } else {
+            energy = .keep
+        }
+        return WorkoutPartWrite(
+            deviceId: deviceId,
+            row: rebuilt(part, source: source, energyKcal: kcal,
+                         avgHr: measuresAgain && part.avgHr == old.avgHr && !avgWasTyped ? nil : part.avgHr,
+                         keepsMeasured: !measuresAgain),
+            clearHeartRateFill: timesChanged, energyAction: energy)
+    }
+
+    private static func rebuilt(_ row: WorkoutRow, source: String, energyKcal: Double?, avgHr: Int?,
+                                keepsMeasured: Bool) -> WorkoutRow {
+        WorkoutRow(startTs: row.startTs, endTs: row.endTs, sport: row.sport, source: source,
+                   durationS: row.durationS ?? Double(max(0, row.endTs - row.startTs)), energyKcal: energyKcal,
+                   avgHr: avgHr, maxHr: keepsMeasured ? row.maxHr : nil, strain: keepsMeasured ? row.strain : nil,
+                   distanceM: row.distanceM, zonesJSON: keepsMeasured ? row.zonesJSON : nil, notes: row.notes,
+                   steps: keepsMeasured ? row.steps : nil)
+    }
+
+    /// `total` (a distance, typed calories) shared over `parts` by their minutes, to two decimals.
+    public static func shares(of total: Double, over parts: [WorkoutRow]) -> [Double] {
+        let seconds = max(1.0, parts.reduce(0.0) { $0 + partDuration($1) })
+        return parts.map { (total * (partDuration($0) / seconds) * 100).rounded() / 100 }
+    }
+
+    /// The minutes a part is shown with: the difference of the two clock times beside it, so parts and rests add up to
+    /// the whole. A recording with pauses shows the time it really ran.
+    public static func shownMinutes(_ row: WorkoutRow) -> Int {
+        if let duration = row.durationS, abs(duration - Double(row.endTs - row.startTs)) >= 60 {
+            return Int((duration / 60).rounded())
+        }
+        return shownMinutes(from: row.startTs, to: row.endTs)
+    }
+
+    public static func shownMinutes(from start: Int, to end: Int) -> Int { max(0, end / 60 - start / 60) }
+
+    /// Sports played in matches, whose parts are called that instead of "part".
+    public static func playsMatches(_ sport: String) -> Bool { matchSports.contains(sport.lowercased()) }
+
+    private static let matchSports: Set<String> = [
+        "soccer", "football", "futsal", "american football", "australian football", "gaelic football", "rugby",
+        "basketball", "netball", "handball", "volleyball", "sand volleyball", "spikeball", "badminton", "tennis",
+        "table tennis", "padel", "pickleball", "squash", "racquetball", "baseball", "softball", "cricket",
+        "ice hockey", "field hockey", "lacrosse", "hurling/camogie", "polo", "water polo",
+    ]
 
     /// Stable duration of one part in seconds.
     public static func partDuration(_ row: WorkoutRow) -> Double {

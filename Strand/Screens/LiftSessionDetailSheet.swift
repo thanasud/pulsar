@@ -35,6 +35,7 @@ struct LiftSessionDetailSheet: View {
     /// The store refused the deletion. The sheet stays open, because closing on it would say the
     /// session is gone while the list it came from still has it.
     @State private var deleteRefused = false
+    @State private var workoutPartCount = 1
     @State private var editing = false
     /// Session RPE as stored now. The edit sheet can correct it, and the session load must follow.
     @State private var sessionRpe: Double?
@@ -122,7 +123,11 @@ struct LiftSessionDetailSheet: View {
             Button("Delete", role: .destructive) { Task { await deleteSession() } }
             Button("Cancel", role: .cancel) { }
         } message: {
-            Text("\(performed.count) recorded sets will be removed, and so will the workout this session created. This cannot be undone.")
+            if workoutPartCount > 1 {
+                Text("\(performed.count) recorded sets will be removed, and so will all \(workoutPartCount) linked parts of this workout. This cannot be undone.")
+            } else {
+                Text("\(performed.count) recorded sets will be removed, and so will the workout this session created. This cannot be undone.")
+            }
         }
     }
 
@@ -462,6 +467,11 @@ struct LiftSessionDetailSheet: View {
                                               from: session.startTs - 1,
                                               to: session.startTs + 1, limit: 10)) ?? []
         workout = rows.first { $0.startTs == session.startTs && $0.sport == session.sport }
+        if let workout {
+            workoutPartCount = max(1, (await repo.workoutParts(of: workout)).count)
+        } else {
+            workoutPartCount = 1
+        }
 
         // Previous volume per exercise, for the "vs last time" line.
         var previous: [String: Double] = [:]

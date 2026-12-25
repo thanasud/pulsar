@@ -159,4 +159,118 @@ final class WorkoutPartsTests: XCTestCase {
         XCTAssertEqual(WorkoutParts.continued(old.map { part($0.startTs, $0.endTs, sport: "running") }, from: old), [0, 1, 2])
         XCTAssertEqual(WorkoutParts.continued(old.map { part($0.startTs + 86_400, $0.endTs + 86_400) }, from: old), [0, 1, 2])
     }
+
+    // MARK: - How a part is written
+
+    private func write(_ part: WorkoutRow, from old: WorkoutRow?, typedKcal: Double? = nil, keepsKcal: Bool = false,
+                       source: WorkoutEnergySource? = nil, canMeasure: Bool = true) -> WorkoutPartWrite? {
+        WorkoutParts.write(part, continuing: old, typedKcal: typedKcal, keepsKcal: keepsKcal, energySource: source,
+                           canMeasure: canMeasure, deviceId: "strap", nowTs: 99)
+    }
+
+    func testANewSuggestedPartKeepsItsSourceAndItsEstimateIsNotTyped() {
+        let found = part(0, 1140, kcal: 210, avgHr: 150)
+        let saved = write(found, from: nil)
+        XCTAssertEqual(saved?.row.source, WorkoutSource.confirmedSuggestionSource)
+        XCTAssertEqual(saved?.row.energyKcal, 210)
+        XCTAssertEqual(saved?.energyAction, .set(kind: "computed", updatedAtTs: 99))
+        let typed = write(found, from: nil, typedKcal: 300)
+        XCTAssertEqual(typed?.row.energyKcal, 300)
+        XCTAssertEqual(typed?.energyAction, .set(kind: "entered", updatedAtTs: 99))
+        // Half of a split workout whose calories nobody typed: measured again, not taken over.
+        let half = write(part(0, 1140, source: "manual", kcal: 210), from: nil)
+        XCTAssertNil(half?.row.energyKcal)
+        XCTAssertEqual(half?.energyAction, .clear)
+        XCTAssertEqual(write(part(0, 1140, source: "manual", kcal: 210), from: nil, keepsKcal: true)?.energyAction,
+                       .set(kind: "entered", updatedAtTs: 99))
+    }
+
+    func testAnUntouchedPartIsNotWrittenAgain() {
+        let old = part(0, 1140, kcal: 210, avgHr: 150, maxHr: 170, strain: 30)
+        XCTAssertNil(write(old, from: old, source: .computed))
+        XCTAssertNil(write(old, from: old, typedKcal: 210, source: .entered))
+        XCTAssertNotNil(write(old, from: old, typedKcal: 210, source: .computed), "typing the estimate makes it typed")
+        let legacy = part(0, 1140, source: "my-whoop-noop")
+        XCTAssertEqual(write(legacy, from: legacy)?.row.source, "manual")
+    }
+
+    func testOtherTimesAreMeasuredAgainAndTypedValuesStay() {
+        let old = part(0, 1140, source: "manual", kcal: 210, avgHr: 150, maxHr: 170, strain: 30, steps: 900)
+        let moved = part(0, 1500, source: "manual", kcal: 210, avgHr: 150, maxHr: 170, strain: 30, steps: 900)
+        let measured = write(moved, from: old, source: .computed)
+        XCTAssertNil(measured?.row.energyKcal)
+        XCTAssertNil(measured?.row.avgHr)
+        XCTAssertNil(measured?.row.strain)
+        XCTAssertNil(measured?.row.zonesJSON)
+        XCTAssertEqual(measured?.clearHeartRateFill, true)
+        XCTAssertEqual(measured?.energyAction, .clear)
+        // Calories typed earlier stay, and stay typed.
+        let entered = write(moved, from: old, source: .entered)
+        XCTAssertEqual(entered?.row.energyKcal, 210)
+        XCTAssertEqual(entered?.energyAction, .set(kind: "entered", updatedAtTs: 99))
+        // An average typed now, or one that always stood alone, stays.
+        let typedNow = write(part(0, 1500, source: "manual", avgHr: 141), from: old)
+        XCTAssertEqual(typedNow?.row.avgHr, 141)
+        let alone = part(0, 1140, source: "manual", avgHr: 150, zonesJSON: nil)
+        XCTAssertEqual(write(part(0, 1500, source: "manual", avgHr: 150), from: alone)?.row.avgHr, 150)
+        // Without heart rate over the new times nothing can be measured again, so nothing is lost.
+        let kept = write(moved, from: old, source: .computed, canMeasure: false)
+        XCTAssertEqual(kept?.row, moved)
+        XCTAssertEqual(kept?.energyAction, .set(kind: "computed", updatedAtTs: 99))
+    }
+
+    func testAnotherSportKeepsMeasuredValuesAndWhereTheCaloriesCameFrom() {
+        let old = part(0, 1140, kcal: 210, avgHr: 150, maxHr: 170, strain: 30)
+        let renamed = part(0, 1140, sport: "futsal", kcal: 210, avgHr: 150, maxHr: 170, strain: 30)
+        let saved = write(renamed, from: old, source: .computed)
+        XCTAssertEqual(saved?.row, renamed)
+        XCTAssertEqual(saved?.energyAction, .set(kind: "computed", updatedAtTs: 99))
+        XCTAssertEqual(saved?.clearHeartRateFill, false)
+    }
+    // MARK: - An edit of the one shown row
+
+    func testAnEditOfTheShownRowGoesOntoTheParts() {
+        let parts = [part(0, 1140, kcal: 200), part(2160, 3480, kcal: 250), part(4740, 5940, kcal: 210, notes: "third")]
+        let shown = WorkoutParts.folded(parts)
+        func edited(start: Int = 0, end: Int = 5940, sport: String = "soccer", kcal: Double? = 660,
+                    distanceM: Double? = nil, notes: String? = nil) -> WorkoutRow {
+            part(start, end, sport: sport, source: "manual", kcal: kcal, distanceM: distanceM, notes: notes)
+        }
+        XCTAssertEqual(WorkoutParts.applying(edited(), over: shown, to: parts), parts)
+        let ends = WorkoutParts.applying(edited(start: 300, end: 6000, sport: "futsal", notes: "league"), over: shown, to: parts)
+        XCTAssertEqual(ends?.map(\.startTs), [300, 2160, 4740])
+        XCTAssertEqual(ends?.map(\.endTs), [1140, 3480, 6000])
+        XCTAssertEqual(ends?.map(\.durationS), [840, 1320, 1260])
+        XCTAssertEqual(ends?.map(\.sport), ["futsal", "futsal", "futsal"])
+        XCTAssertEqual(ends?.map(\.notes), ["league", nil, "third"])
+        // The whole evening an hour later.
+        XCTAssertEqual(WorkoutParts.applying(edited(start: 3600, end: 9540), over: shown, to: parts)?.map(\.startTs),
+                       [3600, 5760, 8340])
+        XCTAssertNil(WorkoutParts.applying(edited(start: 1100), over: shown, to: parts), "under a minute is left")
+        XCTAssertEqual(WorkoutParts.applying(edited(kcal: nil), over: shown, to: parts)?.compactMap(\.energyKcal), [])
+        XCTAssertEqual(WorkoutParts.applying(edited(distanceM: 6100), over: shown, to: parts)?.compactMap(\.distanceM),
+                       [1900, 2200, 2000])
+    }
+
+    func testAStrengthSessionLoggedInTheAppIsNeverALinkedPart() {
+        let links = [WorkoutKey(deviceId: "my-whoop", startTs: 0, sport: "Strength Training"): "g"]
+        XCTAssertEqual(WorkoutParts.groupId(for: part(0, 60, sport: "Strength Training", source: "manual"), in: links), "g")
+        XCTAssertNil(WorkoutParts.groupId(for: part(0, 60, sport: "Strength Training", source: "native-training:1"), in: links))
+    }
+
+    func testShownMinutesAddUpToTheWhole() {
+        // 19:02:40 to 19:21:10, 19:38:20 to 20:00:50: 19 and 22 minutes with 17 between, as the clock times say.
+        let a = part(160, 1270), b = part(2300, 3650)
+        XCTAssertEqual(WorkoutParts.shownMinutes(a), 19)
+        XCTAssertEqual(WorkoutParts.shownMinutes(b), 22)
+        XCTAssertEqual(WorkoutParts.shownMinutes(from: a.endTs, to: b.startTs), 17)
+        let paused = WorkoutRow(startTs: 0, endTs: 3600, sport: "soccer", source: "manual", durationS: 2700, energyKcal: nil,
+                                avgHr: nil, maxHr: nil, strain: nil, distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        XCTAssertEqual(WorkoutParts.shownMinutes(paused), 45)
+    }
+
+    func testMatchSports() {
+        XCTAssertTrue(WorkoutParts.playsMatches("Soccer"))
+        XCTAssertFalse(WorkoutParts.playsMatches("Running"))
+    }
 }

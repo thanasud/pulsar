@@ -48,6 +48,50 @@ struct ImportedWorkoutDeleteMenu: View {
     }
 }
 
+/// A delete that would take a workout with several parts along, waiting for the wearer's yes: the list shows such an
+/// evening as one row, so one tap would remove every match in it.
+struct WorkoutRemoval {
+    let workouts: Int
+    let parts: Int
+    let remove: () -> Void
+
+    /// Runs `remove` straight away, or hands it to `ask` when one of the rows has several parts.
+    @MainActor static func run(_ rows: [WorkoutRow], repo: Repository, ask: @escaping (WorkoutRemoval) -> Void,
+                               remove: @escaping () -> Void) {
+        Task {
+            var counts: [Int] = []
+            for row in rows { counts.append(await repo.workoutParts(of: row).count) }
+            if counts.contains(where: { $0 > 1 }) {
+                ask(WorkoutRemoval(workouts: rows.count, parts: counts.reduce(0, +), remove: remove))
+            } else {
+                remove()
+            }
+        }
+    }
+}
+
+extension View {
+    func workoutRemovalDialog(_ removal: Binding<WorkoutRemoval?>) -> some View {
+        let waiting = removal.wrappedValue
+        let title: LocalizedStringKey = (waiting?.workouts ?? 1) > 1
+            ? "Delete \(waiting?.workouts ?? 0) workouts?" : "Delete all \(waiting?.parts ?? 0) parts?"
+        return confirmationDialog(
+            title,
+            isPresented: Binding(get: { removal.wrappedValue != nil }, set: { if !$0 { removal.wrappedValue = nil } }),
+            titleVisibility: .visible, presenting: waiting
+        ) { asked in
+            Button("Delete", role: .destructive, action: asked.remove)
+            Button("Cancel", role: .cancel) {}
+        } message: { asked in
+            if asked.workouts > 1 {
+                Text("Some of them have several parts. Those are deleted too.")
+            } else {
+                Text("To remove only one part, choose Edit instead.")
+            }
+        }
+    }
+}
+
 struct WorkoutsView: View {
     @EnvironmentObject var repo: Repository
     /// The empty state's "Open Data Sources" button routes through the shell (`NavRouter`), because
@@ -141,6 +185,7 @@ struct WorkoutsView: View {
     /// The add/edit sheet target: `.some(nil)` = add a new workout, `.some(row)` = edit `row`,
     /// `nil` = sheet closed. Wrapped in Identifiable so `.sheet(item:)` can drive presentation.
     @State private var sheet: WorkoutSheetTarget?
+    @State private var removal: WorkoutRemoval?
 
     /// The read-only detail screen target — a tapped session. Drives a `.sheet(item:)` separate from
     /// the add/edit sheet so a primary tap (detail) and the ••• menu (edit) never collide. (#410)
@@ -195,8 +240,8 @@ struct WorkoutsView: View {
         /// True for "Duplicate as manual": the form pre-fills FROM a read-only row, but the save is a pure
         /// ADD. The pre-fill row is not a stored manual row, so it must never travel on as `replacing:` —
         /// it carries the ORIGINAL's natural key while claiming source "manual", and the repository would
-        /// take that as an edit and retire the row it was copied from. `Repository.saveManualWorkout`
-        /// documents that an imported row is never passed as `replacing`; this is what makes that true.
+        /// take that as an edit and retire the row it was copied from. An imported row is never passed as
+        /// `replacing`; this is what makes that true.
         var isCopy = false
         let id = UUID()
     }
@@ -342,12 +387,12 @@ struct WorkoutsView: View {
             await loadRecoveryTrend(rows: trendRows)
         }
         .sheet(item: $sheet) { target in
-            ManualWorkoutSheet(editing: target.editing, hrSource: repo) { row, replacing in
+            // A copy pre-fills the form but replaces nothing — see `WorkoutSheetTarget.isCopy`.
+            ManualWorkoutSheet(editing: target.editing, isCopy: target.isCopy, hrSource: repo) { parts, replacing, typedKcal in
+                guard await repo.saveWorkoutParts(parts, replacing: replacing, typedKcal: typedKcal) else { return false }
                 Task {
-                    // A copy pre-fills the form but replaces nothing — see `WorkoutSheetTarget.isCopy`.
-                    await repo.saveManualWorkout(row, replacing: target.isCopy ? nil : replacing)
                     // An existing edit must reach the list without waiting for the full scoring pass (#1488).
-                    if !target.isCopy && replacing != nil { await reload() }
+                    if !replacing.isEmpty { await reload() }
                     // #598: rescore the just-added workout from the strap's HR for its window NOW, so its
                     // average / peak HR, strain and calories appear immediately (from your own strap data)
                     // instead of waiting up to 15 minutes for the next analyze tick. No-ops when the strap
@@ -361,8 +406,9 @@ struct WorkoutsView: View {
                     await reload()
                     // Post-log note (#439): if this sport now has a solid/building recovery-cost
                     // entry, surface its personal-pattern sentence as a transient caption.
-                    await showPostLogNote(forSport: WorkoutSource.displaySport(row.sport))
+                    if let sport = parts.first?.sport { await showPostLogNote(forSport: WorkoutSource.displaySport(sport)) }
                 }
+                return true
             }
         }
         .sheet(item: $detail) { target in
@@ -379,6 +425,7 @@ struct WorkoutsView: View {
             .frame(width: 620, height: 720)
             #endif
         }
+        .workoutRemovalDialog($removal)
         // #459 / PERF: the "Start Workout" button, its active-session sheet and the sport-picker cover all
         // moved to `WorkoutStartControl`, which owns `AppModel` itself — see the comment on this screen's
         // `profile`/`intelligence` properties above for why `model` can't live here.
@@ -555,10 +602,16 @@ struct WorkoutsView: View {
     }
 
     private func dismiss(_ row: WorkoutRow) {
-        Task { await repo.dismissDetected(row); await reload() }
+        WorkoutRemoval.run([row], repo: repo, ask: { removal = $0 }) {
+            Task { await repo.deleteWorkout(row); await reload() }
+        }
     }
 
     private func delete(_ row: WorkoutRow) {
+        WorkoutRemoval.run([row], repo: repo, ask: { removal = $0 }) { deleteNow(row) }
+    }
+
+    private func deleteNow(_ row: WorkoutRow) {
         // #524: also drop any on-device GPS route stored under this session's natural key, so deleting a
         // workout doesn't leave its route orphaned in the RouteStore side-store.
         RouteStore.remove(startTs: row.startTs, sport: row.sport)
@@ -1525,7 +1578,7 @@ struct WorkoutsView: View {
     /// merge or bulk-delete.
     @ViewBuilder
     private func selectPill(rows: [WorkoutRow]) -> some View {
-        let anySelectable = rows.contains(where: WorkoutMerge.isMergeable)
+        let anySelectable = rows.contains(where: WorkoutMerge.isSelectable)
         if anySelectable {
             Button {
                 withAnimation(.easeOut(duration: 0.15)) {
@@ -1564,9 +1617,10 @@ struct WorkoutsView: View {
             .foregroundStyle(canMerge ? StrandPalette.effortColor : StrandPalette.textTertiary)
 
             Button(role: .destructive) {
-                let toDelete = chosen
-                selectionMode = false; selected.removeAll()
-                Task { await repo.bulkDeleteWorkouts(toDelete); await reload() }
+                WorkoutRemoval.run(chosen, repo: repo, ask: { removal = $0 }) {
+                    selectionMode = false; selected.removeAll()
+                    Task { await repo.bulkDeleteWorkouts(chosen); await reload() }
+                }
             } label: {
                 Label(String(localized: "Delete (\(chosen.count))"), systemImage: "trash")
                     .font(StrandFont.subhead)
@@ -1673,7 +1727,7 @@ struct WorkoutsView: View {
     }
 
     private func sessionRow(_ row: WorkoutRow) -> some View {
-        let selectable = WorkoutMerge.isMergeable(row)
+        let selectable = WorkoutMerge.isSelectable(row)
         let isSelected = selected.contains(selectionKey(row))
         // Same liquid press treatment as the compact row: the PRIMARY tap runs through a Button so the row
         // settles inward on press, and the inline ••• Menu still captures its own taps. The fixed-width
@@ -1771,7 +1825,7 @@ struct WorkoutsView: View {
     /// badge + the existing ••• actions menu. In selection mode a leading checkmark (mergeable rows) or a
     /// lock glyph (imported, read-only) replaces the tap-to-detail gesture.
     private func compactSessionRow(_ row: WorkoutRow) -> some View {
-        let selectable = WorkoutMerge.isMergeable(row)
+        let selectable = WorkoutMerge.isSelectable(row)
         let isSelected = selected.contains(selectionKey(row))
         // The row's PRIMARY tap runs through a Button so it earns the liquid settle-inward press
         // (LiquidPressStyle) like every other tappable liquid surface. The trailing ••• Menu is layered as

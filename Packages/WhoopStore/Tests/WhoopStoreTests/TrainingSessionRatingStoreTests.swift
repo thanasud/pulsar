@@ -130,5 +130,9 @@ final class TrainingSessionRatingStoreTests: XCTestCase {
         let ratings = try await store.trainingSessionRatings(from: 0, to: 5000)
         XCTAssertEqual(ratings.first { $0.id == "a" }?.sessionId, "parts|g1")
         XCTAssertEqual(ratings.first { $0.id == "b" }?.sessionId, "parts|x")
+        // A rating that already sits there counts as found, so no second one is moved onto it.
+        let stays = try await store.rekeyTrainingSessionRating(fromSessionId: "parts|g1", fromStartTs: 1000,
+                                                               toSessionId: "parts|g1", toStartTs: 1000)
+        XCTAssertEqual(stays, 1)
     }
 }

@@ -421,6 +421,11 @@ final class AppModel: ObservableObject {
         // Each emitter re-checks `TestCentre.active(.workouts)` before building a line, so these wirings are
         // inert (one UserDefaults bool read) when the mode is off. `live` is captured strongly, as above.
         self.repo.workoutsLog = { [live] line in live.append(log: line, domain: .workouts) }
+        self.repo.rescoreAfterWorkoutChange = { [weak intelligence] in
+            // Saved from a notification button: the pass waits for the app or its background task.
+            guard !RescoreBackgroundScheduler.isBackgrounded else { RescoreBackgroundScheduler.markRescoreOwed(); return }
+            await intelligence?.analyzeRecent(allowDayReuse: false)
+        }
         // Untagged: a sleep correction is rare-event evidence, not a test mode's trace, so it is in the
         // log whether or not the Test Centre is on — as on Android.
         self.repo.sleepEditLog = { [live] line in live.append(log: line, domain: nil) }

@@ -12,13 +12,16 @@ struct ForgeWorkoutActionsButton: View {
     let row: WorkoutRow
     /// Called after the workout was deleted or dismissed, so a page showing only this workout can close.
     var onRemoved: () -> Void = {}
+    /// Called after an edit was saved, with the workout's first part.
+    var onSaved: (WorkoutRow) -> Void = { _ in }
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var intelligence: IntelligenceEngine
     @State private var editor: ForgeWorkoutEditor.Target?
+    @State private var removal: WorkoutRemoval?
 
     var body: some View {
         Menu {
-            ForgeWorkoutMenuItems(row: row, edit: { editor = $0 }, removed: onRemoved)
+            ForgeWorkoutMenuItems(row: row, edit: { editor = $0 }, ask: { removal = $0 }, removed: onRemoved)
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(.body, weight: .semibold))
@@ -27,7 +30,8 @@ struct ForgeWorkoutActionsButton: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(Text("Workout actions"))
-        .sheet(item: $editor) { ForgeWorkoutEditor(target: $0) }
+        .sheet(item: $editor) { ForgeWorkoutEditor(target: $0, onSaved: onSaved) }
+        .workoutRemovalDialog($removal)
     }
 }
 
@@ -35,6 +39,8 @@ struct ForgeWorkoutActionsButton: View {
 struct ForgeWorkoutMenuItems: View {
     let row: WorkoutRow
     let edit: (ForgeWorkoutEditor.Target) -> Void
+    /// Shows the question before a workout with several parts goes; the menu itself is closed by then.
+    let ask: (WorkoutRemoval) -> Void
     var removed: () -> Void = {}
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var intelligence: IntelligenceEngine
@@ -50,7 +56,9 @@ struct ForgeWorkoutMenuItems: View {
             Button("Edit details…") { edit(.init(editing: row)) }
             Divider()
             Button("Dismiss (not a workout)", role: .destructive) {
-                Task { await repo.dismissDetected(row); await repo.refresh(); removed() }
+                WorkoutRemoval.run([row], repo: repo, ask: ask) {
+                    Task { await repo.deleteWorkout(row); await repo.refresh(); removed() }
+                }
             }
         case .manual, .confirmed:
             Button("Edit…") { edit(.init(editing: row)) }
@@ -72,6 +80,10 @@ struct ForgeWorkoutMenuItems: View {
     }
 
     private func delete() {
+        WorkoutRemoval.run([row], repo: repo, ask: ask, remove: deleteNow)
+    }
+
+    private func deleteNow() {
         RouteStore.remove(startTs: row.startTs, sport: row.sport)
         Task {
             await repo.deleteWorkout(row)

@@ -15,12 +15,12 @@ final class ActivitySuggestionCenter: ObservableObject {
     @Published private(set) var all: [ActivitySuggestions.Suggestion] = []
     /// Suggestions put off with "Later" in this launch. Writes nothing: a later launch asks again.
     @Published private(set) var snoozed: Set<String> = []
-    /// A suggestion to open on the logging sheet (a notification tap, "Other kind" on the prompt, an inbox
-    /// row). `ActivitySuggestionSheetHost` presents it wherever the app is.
+    /// A suggestion to open in the workout editor (a notification tap, "Edit" on the prompt, an inbox row).
+    /// `ActivitySuggestionSheetHost` presents it wherever the app is.
     struct OpenRequest: Identifiable {
-        let suggestion: ActivitySuggestions.Suggestion
+        let group: ActivitySuggestions.Group
         let origin: ActivitySuggestionAnswer.Origin
-        var id: String { suggestion.id }
+        var id: String { group.id }
     }
     @Published var openRequest: OpenRequest?
     /// When each suggestion was first shown, for the answer delay.
@@ -57,14 +57,14 @@ final class ActivitySuggestionCenter: ObservableObject {
 
     var now: Int { Int(Date().timeIntervalSince1970) }
 
-    /// What Today asks about, newest first.
-    var toAsk: [ActivitySuggestions.Suggestion] {
-        Self.isEnabled ? ActivitySuggestions.toAsk(all, now: now, snoozed: snoozed) : []
+    /// What Today asks about, newest first: the stretches of one evening are one question.
+    var toAsk: [ActivitySuggestions.Group] {
+        Self.isEnabled ? ActivitySuggestions.groupsToAsk(all, now: now, snoozed: snoozed) : []
     }
 
-    /// The inbox rows of the last two weeks.
-    var inbox: [ActivitySuggestions.Suggestion] {
-        Self.isEnabled ? ActivitySuggestions.inbox(all, now: now) : []
+    /// The inbox rows: the same questions, those put off with "Later" too.
+    var inbox: [ActivitySuggestions.Group] {
+        Self.isEnabled ? ActivitySuggestions.groupsToAsk(all, now: now) : []
     }
 
     func reload() async {
@@ -95,62 +95,102 @@ final class ActivitySuggestionCenter: ObservableObject {
         ActivitySuggestionNotifier.update(with: toAsk, now: now)
     }
 
-    func snooze(_ s: ActivitySuggestions.Suggestion) { snoozed.insert(s.id) }
+    func snooze(_ group: ActivitySuggestions.Group) { snoozed.formUnion(group.members.map(\.id)) }
 
-    func markShown(_ s: ActivitySuggestions.Suggestion) {
-        if shownAt[s.id] == nil { shownAt[s.id] = now }
+    func markShown(_ group: ActivitySuggestions.Group) {
+        for s in group.members where shownAt[s.id] == nil { shownAt[s.id] = now }
     }
 
-    /// "Not training" or "Housework": an answer row only, never a workout.
-    func answer(_ s: ActivitySuggestions.Suggestion, _ answer: ActivitySuggestionAnswer.Answer,
+    /// "Not training" or "Housework": an answer row for every stretch, never a workout.
+    func answer(_ group: ActivitySuggestions.Group, _ answer: ActivitySuggestionAnswer.Answer,
                 origin: ActivitySuggestionAnswer.Origin) async {
         guard let repo else { return }
-        await repo.recordActivityAnswer(ActivitySuggestions.answer(
-            s, answer, sport: nil, origin: origin, shownAt: shownAt[s.id], now: now, workout: nil))
-        ActivitySuggestionNotifier.answered(s.id)
+        for s in group.members {
+            await repo.recordActivityAnswer(ActivitySuggestions.answer(
+                s, answer, sport: nil, origin: origin, shownAt: shownAt[s.id], now: now, workout: nil))
+            ActivitySuggestionNotifier.answered(s.id)
+        }
         await reload()
     }
 
-    /// Saves the session the wearer confirmed (straight from the prompt, or from the logging sheet after
-    /// they adjusted it) under the confirmed-suggestion source, and the answer that points at it.
-    func confirm(_ s: ActivitySuggestions.Suggestion, row: WorkoutRow, origin: ActivitySuggestionAnswer.Origin) async {
-        guard let repo else { return }
-        let kind = ActivityDetectionScore.Kind.of(sport: row.sport)
-        let answer: ActivitySuggestionAnswer.Answer = kind == .walk ? .walk : .sport
-        await repo.confirmActivitySuggestion(row: row, answer: ActivitySuggestions.answer(
-            s, answer, sport: answer == .sport ? row.sport : nil, origin: origin, shownAt: shownAt[s.id],
-            now: now, workout: nil))
-        ActivitySuggestionNotifier.answered(s.id)
+    /// Saves the workout the wearer confirmed (straight from the prompt, or from the editor after they adjusted
+    /// it) and, only once it is stored, an answer pointing at it for every stretch it still holds: one the
+    /// wearer took out stays open. False when nothing was saved, and every stretch is then open as before.
+    @discardableResult
+    func confirm(_ group: ActivitySuggestions.Group, parts: [WorkoutRow], typedKcal: Double? = nil,
+                 origin: ActivitySuggestionAnswer.Origin) async -> Bool {
+        guard let repo, await repo.saveWorkoutParts(parts, replacing: [], typedKcal: typedKcal, answersSuggestions: false)
+        else { return false }
+        for s in group.members where group.members.count == 1 || ActivitySuggestions.isCovered(s, by: parts) {
+            if let row = Self.part(over: s, in: parts) { await recordSaved(s, as: row, origin: origin, repo: repo) }
+        }
+        // Another found stretch the wearer added in the editor.
+        await noteLogged(parts, except: Set(group.members.map(\.id)))
+        await repo.refresh()
         await reload()
+        Task {
+            await repo.rescoreAfterWorkoutChange?()
+            await repo.refresh()
+        }
+        return true
     }
 
-    /// A session logged by hand (the sheet from the menu, a live session) over an open suggestion answers
-    /// it, so learning sees the answer and the inbox shows it as logged. A confirmation records its own.
-    func noteLogged(_ row: WorkoutRow) async {
-        guard let repo, Self.isEnabled, WorkoutSource.classify(row.source) != .confirmed else { return }
-        let span = ActivityDetectionScore.Span(start: row.startTs, end: row.endTs)
-        guard let s = all.first(where: {
-            $0.state == .open
-                && ActivityDetectionScore.iou(span, .init(start: $0.start, end: $0.end)) >= ActivityDetectionScore.minimumIoU
-        }) else { return }
-        let kind = ActivityDetectionScore.Kind.of(sport: row.sport)
+    private nonisolated static func part(over s: ActivitySuggestions.Suggestion, in rows: [WorkoutRow]) -> WorkoutRow? {
+        func held(_ row: WorkoutRow) -> Int { min(row.endTs, s.end) - max(row.startTs, s.start) }
+        return rows.max { held($0) < held($1) }
+    }
+
+    private func recordSaved(_ s: ActivitySuggestions.Suggestion, as row: WorkoutRow,
+                             origin: ActivitySuggestionAnswer.Origin, repo: Repository) async {
+        let isWalk = ActivityDetectionScore.Kind.of(sport: row.sport) == .walk
         await repo.recordActivityAnswer(ActivitySuggestions.answer(
-            s, kind == .walk ? .walk : .sport, sport: kind == .walk ? nil : row.sport, origin: .sheet,
-            shownAt: shownAt[s.id], now: now,
-            workout: .init(deviceId: repo.deviceId, startTs: row.startTs, sport: row.sport)))
+            s, isWalk ? .walk : .sport, sport: isWalk ? nil : row.sport, origin: origin, shownAt: shownAt[s.id],
+            now: now, workout: .init(deviceId: repo.deviceId, startTs: row.startTs, sport: row.sport)))
         ActivitySuggestionNotifier.answered(s.id)
     }
 
-    /// Undo from the inbox: the suggestion is open again, and a session it saved is removed.
+    /// A session logged by hand (the sheet from the menu, a live session) over open activity suggestions answers
+    /// them, so learning sees the answer and the inbox shows them as logged. Called with every part of the saved
+    /// workout, and only once it is saved; `except` are the ones a confirmation answers itself.
+    func noteLogged(_ rows: [WorkoutRow], except: Set<String> = []) async {
+        guard let repo, Self.isEnabled else { return }
+        for s in all where s.state == .open && !except.contains(s.id) {
+            let span = ActivityDetectionScore.Span(start: s.start, end: s.end)
+            func iou(_ row: WorkoutRow) -> Double {
+                ActivityDetectionScore.iou(.init(start: row.startTs, end: row.endTs), span)
+            }
+            guard let row = rows.max(by: { iou($0) < iou($1) }), iou(row) > 0,
+                  iou(row) >= ActivityDetectionScore.minimumIoU
+                    || (rows.count > 1 && ActivitySuggestions.isCovered(s, by: rows)) else { continue }
+            await recordSaved(s, as: row, origin: .sheet, repo: repo)
+        }
+    }
+
+    /// Undo: the suggestion is open again, and the workout it saved is removed with all its parts.
     func undo(_ s: ActivitySuggestions.Suggestion) async {
         guard let repo else { return }
         await repo.undoActivitySuggestion(s)
         await reload()
     }
 
-    /// The row the logging sheet opens with for a suggestion: its span and its most likely kind.
-    nonisolated static func prefill(_ s: ActivitySuggestions.Suggestion, kind: ActivityDetectionScore.Kind? = nil) -> WorkoutRow {
-        WorkoutRow(startTs: s.start, endTs: s.end, sport: sportToken(kind ?? s.likelyKind), source: "manual",
+    /// The parts a suggestion is saved as or opens the editor with: its stretches, as `sport` or what it most likely is.
+    nonisolated static func prefill(_ group: ActivitySuggestions.Group, sport: String? = nil) -> [WorkoutRow] {
+        group.members.map { part($0, sport: sport ?? likelySport(group)) }
+    }
+
+    /// The sport a suggestion is saved as with one tap: the wearer's usual one at this time of the week, else its kind.
+    nonisolated static func likelySport(_ group: ActivitySuggestions.Group) -> String {
+        group.usualSport ?? sportToken(group.likelyKind)
+    }
+
+    /// The same in the wearer's language.
+    nonisolated static func likelySportName(_ group: ActivitySuggestions.Group) -> String {
+        group.usualSport.map(WorkoutSource.localizedDisplaySport) ?? kindName(group.likelyKind)
+    }
+
+    /// A suggestion as one part of a workout, under the confirmed-suggestion source (never "manual").
+    nonisolated static func part(_ s: ActivitySuggestions.Suggestion, sport: String) -> WorkoutRow {
+        WorkoutRow(startTs: s.start, endTs: s.end, sport: sport, source: WorkoutSource.confirmedSuggestionSource,
                    durationS: Double(s.end - s.start), energyKcal: nil, avgHr: s.avgBpm, maxHr: nil, strain: nil,
                    distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
     }
