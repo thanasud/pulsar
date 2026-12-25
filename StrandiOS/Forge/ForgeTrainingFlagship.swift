@@ -120,7 +120,7 @@ struct ForgeTrainingFlagship: View {
                     .padding(.horizontal, 16).frame(minHeight: 56)
                     .background(ForgeCardSurface(radius: ForgeRadius.card))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LiquidPressStyle())
             }
             if hasStrength {
                 ForgeStrengthPlanCard(program: strengthProgram, todayRoutines: todayRoutines, next: nextStrength,
@@ -247,7 +247,7 @@ struct ForgeTrainingFlagship: View {
             .background(ForgeCardSurface(radius: ForgeRadius.card))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LiquidPressStyle())
     }
 
     private func reload() { Task { await load() } }
@@ -929,6 +929,7 @@ struct ForgeWhatWorksCard: View {
     @EnvironmentObject private var repo: Repository
     @State private var findings: [WhatWorks.Finding] = []
     @State private var expanded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -936,6 +937,7 @@ struct ForgeWhatWorksCard: View {
                 Text(WhatWorksText.title).font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
                     .accessibilityAddTraits(.isHeader)
                 .padding(.leading, 4).padding(.top, 4)
+                .softCardTransition()
                 VStack(alignment: .leading, spacing: 0) {
                     // Compact until opened (critique 2026-12-01): the first ones, which `displayOrder` puts as the
                     // comparisons with an answer, then the rest on request.
@@ -960,6 +962,7 @@ struct ForgeWhatWorksCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .forgeCard(radius: ForgeRadius.card, padding: 16)
+                .softCardTransition()
             }
         }
         .task(id: "\(repo.refreshSeq)|\(history.workouts.count)") { await load() }
@@ -1070,19 +1073,26 @@ struct ForgeWhatWorksCard: View {
         let days = repo.days.map { WhatWorksFeed.Day(day: $0.day, recovery: $0.recovery, sleepMinutes: $0.totalSleepMin) }
         let journal = await repo.journalEntries(days: 365).filter(\.answeredYes)
             .map { (day: $0.day, question: $0.question, notes: $0.notes) }
-        let ids = Set(history.workouts.flatMap { $0.exercises.compactMap(\.templateId) })
         let offset = TimeZone.current.secondsFromGMT()
-        let lifts = ids.map { StrengthSession.exerciseHistory(templateId: $0, workouts: history.workouts,
-                                                              templates: history.templates, tzOffsetSeconds: offset) }
-        let cardio = CardioSession.sessions(await repo.workoutRows(days: 365), tzOffsetSeconds: offset)
-        var carbs: [WhatWorksFeed.CarbIntake] = []
+        let workouts = await repo.workoutRows(days: 365)
+        var entries: [FoodLogEntry] = []
         if let store = await repo.storeHandle() {
             let from = WeeklyDigestEngine.addDays(today, -365)
-            carbs = FoodCarbIntake.intakes((try? await store.foodLogEntries(from: from, to: today)) ?? [])
+            entries = (try? await store.foodLogEntries(from: from, to: today)) ?? []
         }
-        findings = WhatWorksFeed.displayOrder(WhatWorksFeed.findings(days: days, journal: journal, lifts: lifts,
-                                                                      cardio: cardio, carbs: carbs,
-                                                                      tzOffsetSeconds: offset, today: today))
+        // Everything above is a read. The work grows with exercises times sessions, so it runs off the main actor.
+        let history = history, food = entries
+        let found = await Task.detached(priority: .userInitiated) {
+            let ids = Set(history.workouts.flatMap { $0.exercises.compactMap(\.templateId) })
+            let lifts = ids.map { StrengthSession.exerciseHistory(templateId: $0, workouts: history.workouts,
+                                                                  templates: history.templates, tzOffsetSeconds: offset) }
+            return WhatWorksFeed.displayOrder(WhatWorksFeed.findings(
+                days: days, journal: journal, lifts: lifts,
+                cardio: CardioSession.sessions(workouts, tzOffsetSeconds: offset),
+                carbs: FoodCarbIntake.intakes(food), tzOffsetSeconds: offset, today: today))
+        }.value
+        guard !Task.isCancelled, found != findings else { return }
+        withAnimation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion)) { findings = found }
     }
 }
 

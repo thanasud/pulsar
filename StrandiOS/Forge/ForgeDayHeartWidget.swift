@@ -184,7 +184,7 @@ struct ForgeDayHeartWidget: View {
         let span = start...max(now, start.addingTimeInterval(1))
         let fetched = await repo.hrBuckets(from: Int(start.timeIntervalSince1970),
                                            to: Int(now.timeIntervalSince1970), bucketSeconds: 300)
-        let workouts: [OverviewHRChart.WorkoutSpan] = await repo.workoutRows(days: 2).map { w in
+        let workouts: [OverviewHRChart.WorkoutSpan] = await repo.workoutRows(days: 2, reconcileHrCap: 0).map { w in
             .init(start: Date(timeIntervalSince1970: TimeInterval(w.startTs)),
                   end: Date(timeIntervalSince1970: TimeInterval(w.endTs)),
                   symbol: sportSymbol(w.sport))

@@ -425,7 +425,8 @@ struct InsightsView: View {
         for key in outcomeKeys {
             rawSeries[key] = await repo.series(key: key, source: "my-whoop").map { (day: $0.day, value: $0.value) }
         }
-        let workouts = await repo.workoutRows()
+        // No heart rate is read from these rows, so the per-workout trace check is skipped.
+        let workouts = await repo.workoutRows(reconcileHrCap: 0)
 
         // Everything above is a read; everything below is pure shaping over the values it returned —
         // merging, bucketing, four dictionaries with their sorts, and the activity-cost inputs. It used

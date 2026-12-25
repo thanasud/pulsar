@@ -669,7 +669,7 @@ struct ForgeLiveReadingsRow: View {
             .background(ForgeCardSurface(radius: ForgeRadius.card))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LiquidPressStyle())
     }
 }
 #endif

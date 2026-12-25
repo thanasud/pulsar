@@ -89,7 +89,7 @@ struct ForgeStrengthView: View {
                          subtitle: String(localized: "Pick routines for the days you train"))
                     .forgeCard(radius: ForgeRadius.card, padding: 0)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LiquidPressStyle())
         }
     }
 
