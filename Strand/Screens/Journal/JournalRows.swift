@@ -74,7 +74,7 @@ struct JournalEntryRow: View, Equatable {
     /// closures are left out on purpose: they act on this same row, so an equal row means an equal action.
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.row == rhs.row && lhs.entry == rhs.entry && lhs.intakes == rhs.intakes && lhs.tint == rhs.tint
-            && lhs.canEdit == rhs.canEdit
+            && lhs.canEdit == rhs.canEdit && lhs.note == rhs.note && lhs.asksOnly == rhs.asksOnly
     }
 
     let row: JournalBook.Row
@@ -83,26 +83,30 @@ struct JournalEntryRow: View, Equatable {
     let intakes: [JournalBook.Intake]
     let tint: Color
     let canEdit: Bool
+    /// Said under the name instead of the amount or time, until the row is answered.
+    var note: String?
+    /// A question alone, as the windows ask it: yes or no, without a way into its amount and time.
+    var asksOnly = false
     /// Confirms a suggestion as it stands.
     let confirm: () -> Void
     let answer: (Bool) -> Void
     let clear: () -> Void
     /// Opens the entry's sheet on the entry, on one intake or on a new one.
-    let open: (JournalEditTarget.Focus) -> Void
+    var open: (JournalEditTarget.Focus) -> Void = { _ in }
     @Environment(\.journalStyle) private var style
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isYes: Bool { row.state == "answered" && row.answer == true }
     private var isNo: Bool { row.state == "answered" && row.answer == false }
     private var isSuggested: Bool { row.state == "suggested" }
-    private var hasDetails: Bool { !(entry?.captures.isEmpty ?? true) }
+    private var hasDetails: Bool { !asksOnly && !(entry?.captures.isEmpty ?? true) }
     /// Amount, time or minutes to say about each yes.
     private var takesDetails: Bool {
         let c = entry?.captures ?? []
         return c.contains("amount") || c.contains("time") || c.contains("duration")
     }
     /// A yes with something to say about when and how much: the row unfolds into one chip per intake.
-    private var showsIntakes: Bool { isYes && takesDetails && canEdit && !intakes.isEmpty }
+    private var showsIntakes: Bool { !asksOnly && isYes && takesDetails && canEdit && !intakes.isEmpty }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: style.cardRadius - 4, style: .continuous)
@@ -129,7 +133,9 @@ struct JournalEntryRow: View, Equatable {
                 Button { answer(false) } label: { Label("No", systemImage: "xmark") }
                 if row.state != "open" { Button(role: .destructive, action: clear) { Label("Clear", systemImage: "arrow.uturn.backward") } }
             }
-            Button { open(.entry) } label: { Label("Details", systemImage: "ellipsis.circle") }
+            if !asksOnly {
+                Button { open(.entry) } label: { Label("Details", systemImage: "ellipsis.circle") }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: [entry?.name ?? row.id, stateWord, detail].compactMap { $0 }.joined(separator: ", ")))
@@ -263,6 +269,7 @@ struct JournalEntryRow: View, Equatable {
     /// Amount, time and where a prefill came from, in one short line.
     private var detail: String? {
         if row.askStillTrue { return String(localized: "Still true?") }
+        if let note, row.state != "answered" { return note }
         if isNo { return nil }
         var parts: [String] = []
         // The chips under a yes carry its amounts and times; the line does not say them a second time.
