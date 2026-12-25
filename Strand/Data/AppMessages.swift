@@ -346,17 +346,25 @@ struct AppMessageInbox: Codable, Equatable, Sendable {
         return messages[i].question
     }
 
-    /// The unread letter to open by itself now, marked so it never does so twice: only in `.popup` mode and only
-    /// a letter at most two days old.
-    mutating func popupLetter(mode: CoachLetterMode, now: Int) -> String? {
+    /// The unread letter to open by itself now: only in `.popup` mode and only a letter at most two days old.
+    func nextLetter(mode: CoachLetterMode, now: Int) -> AppMessage? {
         guard mode == .popup else { return nil }
-        guard let i = messages.indices.first(where: {
-            let m = messages[$0]
-            return m.kind.isLetter && !m.isRead && m.poppedAt == nil && m.dismissedAt == nil && m.expiresAt > now
+        return messages.first { m in
+            m.kind.isLetter && !m.isRead && m.poppedAt == nil && m.dismissedAt == nil && m.expiresAt > now
                 && m.createdAt >= now - 2 * 86_400 && Self.letterIsSettled(m, now: now)
-        }) else { return nil }
-        messages[i].poppedAt = now
-        return messages[i].id
+        }
+    }
+
+    /// Marks a letter that opened by itself, so it never does so twice.
+    mutating func markPopped(_ id: String, now: Int) {
+        for i in messages.indices where messages[i].id == id && messages[i].poppedAt == nil { messages[i].poppedAt = now }
+    }
+
+    /// `nextLetter`, marked at once, for a host that opens it in the same step.
+    mutating func popupLetter(mode: CoachLetterMode, now: Int) -> String? {
+        guard let id = nextLetter(mode: mode, now: now)?.id else { return nil }
+        markPopped(id, now: now)
+        return id
     }
 
     /// How long a weekly review waits for the coach's own words before it may open by itself without them.

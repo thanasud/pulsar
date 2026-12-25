@@ -153,6 +153,16 @@ final class AppMessageInboxTests: XCTestCase {
         XCTAssertNil(inbox.popupLetter(mode: .popup, now: now + 20), "only once")
     }
 
+    func testALetterThatNeverCameOnScreenIsOfferedAgain() {
+        var inbox = AppMessageInbox()
+        weekLetter(&inbox, at: now)
+        inbox.setLetter("week-recap:2026-12-07", text: "A calm week.")
+        XCTAssertEqual(inbox.nextLetter(mode: .popup, now: now + 10)?.id, "week-recap:2026-12-07")
+        XCTAssertEqual(inbox.nextLetter(mode: .popup, now: now + 20)?.id, "week-recap:2026-12-07")
+        inbox.markPopped("week-recap:2026-12-07", now: now + 20)
+        XCTAssertNil(inbox.nextLetter(mode: .popup, now: now + 30))
+    }
+
     func testAWeekLetterWithoutTheCoachsWordsOpensOnceTheCoachHadItsTime() {
         var inbox = AppMessageInbox()
         weekLetter(&inbox, at: now)
