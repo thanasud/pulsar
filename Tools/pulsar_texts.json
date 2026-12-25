@@ -8298,6 +8298,10 @@
   "Could not save the entry. Your input is still here — try again.": {
    "th": "บันทึกไม่ได้ ข้อมูลยังอยู่ ลองใหม่"
   },
+  "Could not save. Try again.": {
+   "new": true,
+   "th": "บันทึกไม่ได้ ลองอีกครั้ง"
+  },
   "Could not save. Your input is still here — try again.": {
    "th": "บันทึกไม่ได้ ข้อมูลยังอยู่ ลองใหม่"
   },

@@ -194,6 +194,11 @@ struct JournalDayCard: View {
         showCatalog = true
     }
 
+    private func seen(_ hint: JournalInsights.Hint) {
+        model.dismiss(hint)
+        model.catalogueSeen()
+    }
+
     private func hintItem(_ hint: JournalInsights.Hint) -> HintItem? {
         let name: (String) -> String = { model.entries[$0]?.name ?? JournalAnswers.label(forStored: $0, languageTag: JournalLanguage.tag) }
         switch hint {
@@ -205,8 +210,8 @@ struct JournalDayCard: View {
             return HintItem(text: String(localized: "The catalogue has \(n) new entries, each with a source behind it."),
                             actions: [.init(title: String(localized: "Show them")) {
                                 openCatalog(.newInCatalogue)
-                                Task { await model.catalogueSeen() }
-                            }, .init(title: String(localized: "Not now")) { Task { await model.catalogueSeen() } }])
+                                seen(hint)
+                            }, .init(title: String(localized: "Not now")) { seen(hint) }])
         case .manyQuestions(let n):
             return HintItem(text: String(localized: "\(n) questions a day is a lot. Turn off what you do not need to know about."),
                             actions: [.init(title: String(localized: "Show what tells least")) { openCatalog(.leastDifference) }])
@@ -217,7 +222,8 @@ struct JournalDayCard: View {
         case .unchanged(let id):
             return HintItem(text: String(localized: "\(name(id)) has not changed for 30 days, so no difference can show yet."),
                             actions: [.init(title: String(localized: "Move to Mostly the same")) {
-                                Task { await model.setSection(id, mostlySame: true) }
+                                model.dismiss(hint)
+                                model.setSection(id, mostlySame: true)
                             }])
         case .unchangedSeveral(let n):
             return HintItem(text: String(localized: "\(n) entries have not changed for 30 days, so no difference can show for them yet."),
@@ -260,9 +266,7 @@ struct JournalDayCard: View {
                     let color = on ? JournalTint.step(row.id, step.value) : StrandPalette.textSecondary
                     let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
                     Button {
-                        Task {
-                            if on { await model.clear(row.id) } else { await model.answer(row.id, yes: true, scale: step.value) }
-                        }
+                        model.rate(row.id, step: on ? nil : step.value)
                     } label: {
                         JournalScaleGlyph(scale: row.id, step: step.value, color: color)
                             .opacity(dim ? 0.5 : 1)
@@ -288,7 +292,8 @@ struct JournalDayCard: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(model.stacks) { stack in
-                        Button { Task { await model.apply(stack) } } label: {
+                        let logging = model.applyingStacks.contains(stack.id)
+                        Button { model.apply(stack) } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: stack.name)
                                     .font(StrandFont.body.weight(.semibold))
@@ -297,6 +302,9 @@ struct JournalDayCard: View {
                                     .font(StrandFont.footnote)
                                     .foregroundStyle(StrandPalette.textSecondary)
                             }
+                            // The chip keeps its size: its entries appear below once they are stored.
+                            .opacity(logging ? 0.35 : 1)
+                            .overlay { if logging { ProgressView().controlSize(.small) } }
                             .padding(.horizontal, 12).padding(.vertical, 8)
                             .frame(minHeight: 44)
                             .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -305,7 +313,7 @@ struct JournalDayCard: View {
                         .buttonStyle(.plain)
                         .contextMenu {
                             Button("Edit") { editingStack = stack }
-                            Button("Delete", role: .destructive) { Task { await model.deleteStack(stack.id) } }
+                            Button("Delete", role: .destructive) { model.deleteStack(stack.id) }
                         }
                         .accessibilityHint(Text("Logs every entry of this set now"))
                     }
@@ -361,7 +369,7 @@ struct JournalDayCard: View {
                                 canEdit: page.canEdit,
                                 confirm: { tap(row) },
                                 answer: { yes in answer(row, yes: yes) },
-                                clear: { Task { await model.clear(row.id) } },
+                                clear: { model.clear(row.id) },
                                 open: { focus in editing = JournalEditTarget(row: row, focus: focus) })
                     .equatable()
                 }
@@ -373,24 +381,22 @@ struct JournalDayCard: View {
     /// switch calls it only for a suggestion).
     private func tap(_ row: JournalBook.Row) {
         if row.state == "suggested" {
-            Task { await model.answer(row.id, yes: row.answer ?? true, amount: row.amount, unit: row.unit,
-                                      minute: row.minuteOfDay, duration: row.durationMinutes,
-                                      origin: row.basis == "yesterday" ? .yesterday : row.basis == "usual" ? .new : .data) }
+            model.answer(row.id, yes: row.answer ?? true, amount: row.amount, unit: row.unit,
+                         minute: row.minuteOfDay, duration: row.durationMinutes,
+                         origin: row.basis == "yesterday" ? .yesterday : row.basis == "usual" ? .new : .data)
             return
         }
         switch (row.state, row.answer) {
         case ("answered", true?): answer(row, yes: false)
-        case ("answered", false?): Task { await model.clear(row.id) }
+        case ("answered", false?): model.clear(row.id)
         default: answer(row, yes: true)
         }
     }
 
     private func answer(_ row: JournalBook.Row, yes: Bool) {
-        Task {
-            await model.answer(row.id, yes: yes, amount: yes ? row.amount : nil, unit: yes ? row.unit : nil,
-                               minute: yes ? row.minuteOfDay : nil, duration: yes ? row.durationMinutes : nil,
-                               origin: row.state == "suggested" ? .edited : .new)
-        }
+        model.answer(row.id, yes: yes, amount: yes ? row.amount : nil, unit: yes ? row.unit : nil,
+                     minute: yes ? row.minuteOfDay : nil, duration: yes ? row.durationMinutes : nil,
+                     origin: row.state == "suggested" ? .edited : .new)
     }
 
     private func mostlySame(_ page: JournalBook.DayPage) -> some View {
@@ -429,7 +435,7 @@ struct JournalDayCard: View {
         let open = rows.contains { $0.state == "open" }
         return VStack(spacing: 12) {
             if page.canEdit && suggested {
-                Button { Task { await model.confirmAll() } } label: {
+                Button { model.confirmAll() } label: {
                     Label("Confirm all", systemImage: "checkmark")
                         .font(StrandFont.headline)
                         .frame(maxWidth: .infinity, minHeight: 48)
@@ -440,7 +446,7 @@ struct JournalDayCard: View {
             }
             if page.canEdit && open {
                 if suggested {
-                    Button { Task { await model.restNo() } } label: {
+                    Button { model.restNo() } label: {
                         Text("Everything else: no")
                             .font(StrandFont.subhead.weight(.medium))
                             .foregroundStyle(StrandPalette.textPrimary)
@@ -449,7 +455,7 @@ struct JournalDayCard: View {
                     }
                     .buttonStyle(.plain)
                 } else {
-                    Button { Task { await model.restNo() } } label: {
+                    Button { model.restNo() } label: {
                         Text("Everything else: no")
                             .font(StrandFont.headline)
                             .frame(maxWidth: .infinity, minHeight: 48)
@@ -471,7 +477,6 @@ struct JournalDayCard: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        .disabled(model.busy)
     }
 
     private var footer: some View {

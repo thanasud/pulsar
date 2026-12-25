@@ -1,10 +1,14 @@
 import Foundation
 import StrandCore
+import StrandDesign
 import WhoopStore
 import StrandAnalytics
 
 /// The journal page's state on Apple (journal plan 2026-12-07, section G). Every rule lives in the core
 /// (`JournalBook`, `JournalInsights`, `JournalCleanup`); this holds what the screen shows and runs the writes.
+///
+/// A tap changes the page in the same call and is stored behind it (`JournalWriteQueue`): the row never waits for the
+/// store, and the day is read again once the taps have been stored.
 ///
 /// Analysis migration required: no. Inputs only.
 @MainActor
@@ -25,7 +29,16 @@ final class JournalBookModel: ObservableObject {
     @Published private(set) var suggestions: [JournalSuggestions.Suggestion] = []
     /// The asked entries, least difference first, for "too many questions".
     @Published private(set) var leastDifference: [String] = []
-    @Published private(set) var busy = false
+    /// Writes are taking long enough to say so.
+    @Published private(set) var savingSlowly = false
+    /// The last taps could not be stored; the page shows the stored state again.
+    @Published private(set) var saveFailed = false
+    /// Questions just switched on or off in "What to ask", until the page read back says the same.
+    @Published private(set) var switched: [String: Bool] = [:]
+    /// Sets being logged: their entries appear once they are stored.
+    @Published private(set) var applyingStacks: Set<String> = []
+    /// The history part (effects, hints, progress) was read once, so an empty one means there is nothing.
+    @Published private(set) var historyLoaded = false
     /// The stored effects the cards show: the last 90 days, or all days when those hold nothing to show.
     @Published private(set) var effects: [BehaviourEffectRow] = []
     /// The last seven days in a few figures, for the weekly look on Sundays.
@@ -60,7 +73,10 @@ final class JournalBookModel: ObservableObject {
     /// history (effects, hints, wordings, the week), which a day switch reuses while nothing was written.
     func load(repo: Repository, day: String) async {
         self.repo = repo
-        self.day = day
+        if self.day != day {
+            self.day = day
+            if saveFailed { saveFailed = false }
+        }
         guard await loadDay() else { return }
         let key = HistoryKey(today: Self.today, revision: revision, refreshSeq: repo.refreshSeq)
         guard key != historyKey else { return }
@@ -69,24 +85,27 @@ final class JournalBookModel: ObservableObject {
     }
 
     /// The day's own part: its rows, intakes and sets. Cheap: the core reads the last 90 days for it.
+    /// Waits for the taps still being stored, and gives up when it is overtaken by a newer load or tap.
     @discardableResult
     private func loadDay() async -> Bool {
-        guard let repo, let store = await repo.storeHandle() else { return false }
-        let day = day
-        let loaded = await Self.readDay(store: store, reader: repo.storeReader(store), day: day, today: Self.today,
-                                        languageTag: JournalLanguage.tag, stored: Self.storedSuggestions())
-        // A later load for another day (a quick tap on the day pills) already moved the page on.
-        guard self.day == day else { return false }
+        let loaded = await queue.read { [weak self] () -> LoadedDay? in
+            guard let self, let repo = self.repo, let store = await repo.storeHandle() else { return nil }
+            return await Self.readDay(store: store, reader: repo.storeReader(store), day: self.day, today: Self.today,
+                                      languageTag: JournalLanguage.tag, stored: Self.storedSuggestions())
+        }
+        guard let loaded else { return false }
         applyDay(loaded)
         return true
     }
 
     /// The history part, read off the main actor and published in one step.
     private func loadHistory(key: HistoryKey) async {
+        let seen = queue.changes
         guard let repo, let store = await repo.storeHandle(), let page else { return }
         let history = await Self.readHistory(store: store, reader: repo.storeReader(store), page: page,
                                              today: key.today)
-        guard !Task.isCancelled else { return }
+        // A tap in the meantime brings its own read; this one would put back what it changed.
+        guard !Task.isCancelled, seen == queue.changes else { return }
         applyHistory(history)
         historyKey = key
     }
@@ -111,7 +130,7 @@ final class JournalBookModel: ObservableObject {
     private var allEffects: [BehaviourEffectRow] = []
 
     /// What one day shows of its own.
-    private struct LoadedDay: Sendable {
+    private struct LoadedDay: Sendable, Equatable {
         var page: JournalBook.DayPage
         var intakes: [String: [JournalBook.Intake]]
         var stacks: [JournalStack]
@@ -162,6 +181,10 @@ final class JournalBookModel: ObservableObject {
     /// Publishes only what changed: a refresh that brings the same page back (most data refreshes) does not
     /// re-render every row of it.
     private func applyDay(_ loaded: LoadedDay) {
+        if stored?.page.day != loaded.page.day { remembered = [:] }
+        stored = loaded
+        for row in loaded.page.rows where row.state != "answered" { remembered[row.id] = row }
+        if !switched.isEmpty { switched = [:] }
         if page != loaded.page {
             entries = Dictionary(loaded.page.entries.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             page = loaded.page
@@ -180,6 +203,7 @@ final class JournalBookModel: ObservableObject {
         if unsorted != loaded.unsorted { unsorted = loaded.unsorted }
         if askedAs != loaded.askedAs { askedAs = loaded.askedAs }
         if week != loaded.week { week = loaded.week }
+        if !historyLoaded { historyLoaded = true }
         updateLeastDifference()
     }
 
@@ -194,128 +218,221 @@ final class JournalBookModel: ObservableObject {
         await load(repo: repo, day: day)
     }
 
-    /// Runs one write against the store, then re-reads the page.
-    func write(_ body: (WhoopStore) async throws -> Void) async {
-        guard let repo, let store = await repo.storeHandle() else { return }
-        busy = true
-        try? await body(store)
-        repo.journalWritten(day: day)
-        revision += 1
-        await loadDay()
-        busy = false
+    // MARK: - Writes
+
+    /// A write under way; its value says whether it was stored.
+    typealias Save = Task<Bool, Never>
+    private struct StoreMissing: Error {}
+
+    private lazy var queue = JournalWriteQueue { [weak self] failed in await self?.settled(failed: failed) }
+    /// The shown day as last read from the store, to go back to when neither a write nor the read after it works.
+    private var stored: LoadedDay?
+    /// The day's rows as they stood unanswered, so taking an answer back shows the suggestion again at once.
+    private var remembered: [String: JournalBook.Row] = [:]
+    private var slowWatch: Task<Void, Never>?
+
+    #if DEBUG
+    /// `--journal-slow-store`: each write takes a second longer, to see that no row waits for it.
+    private static let slowStore = CommandLine.arguments.contains("--journal-slow-store")
+    #endif
+
+    /// Puts one write in line behind the earlier ones; the day is read again when the last has ended. Every write
+    /// belongs to the day on screen, also when another one is chosen meanwhile.
+    @discardableResult
+    func write(_ body: @escaping @MainActor (WhoopStore) async throws -> Void) -> Save {
+        let repo = repo
+        let day = page?.day ?? day
+        watchSlowWrites()
+        return queue.enqueue { [weak self] in
+            // Asked for here: a store that cannot be opened is a failed write, not a tap without an answer.
+            guard let repo, let store = await repo.storeHandle() else { throw StoreMissing() }
+            #if DEBUG
+            if Self.slowStore { try? await Task.sleep(nanoseconds: 1_000_000_000) }
+            #endif
+            try await body(store)
+            repo.journalWritten(day: day)
+            self?.revision += 1
+        }
+    }
+
+    /// One tap on the page: shown in this call, stored in the queue. While another day is loading the page still
+    /// shows the old one and takes no taps.
+    @discardableResult
+    private func change(_ change: JournalBook.PageChange) -> Save {
+        guard let before = page, before.day == day else { return Save { false } }
+        let after = JournalBook.applying(change, to: before, intakes: intakes, remembered: remembered)
+        if before != after.page { page = after.page }
+        if intakes != after.intakes { intakes = after.intakes }
+        StrandHaptic.light.play()
+        return write { try await JournalBook.write(change, store: $0, page: before) }
+    }
+
+    private func watchSlowWrites() {
+        guard slowWatch == nil else { return }
+        slowWatch = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard !Task.isCancelled else { return }
+            self?.savingSlowly = true
+        }
+    }
+
+    /// The last waiting write has ended: the page is read again, and the history part follows.
+    private func settled(failed: Bool) async {
+        slowWatch?.cancel()
+        slowWatch = nil
+        if queue.pending > 0 { watchSlowWrites() } else if savingSlowly { savingSlowly = false }
+        if saveFailed != failed { saveFailed = failed }
+        let read = await loadDay()
+        if !read, failed, queue.pending == 0, let stored, stored.page.day == page?.day { applyDay(stored) }
+        if !applyingStacks.isEmpty { applyingStacks = [] }
         scheduleHistory()
     }
 
-    // MARK: - Writes
-
+    @discardableResult
     func answer(_ id: String, yes: Bool, amount: Double? = nil, unit: String? = nil, minute: Int? = nil,
-                duration: Double? = nil, scale: Int? = nil, origin: JournalEvent.Origin = .new) async {
-        let day = day
-        await write { try await JournalBook.answer(store: $0, day: day, id: id, answer: yes, amount: amount, unit: unit,
-                                                   minuteOfDay: minute, durationMinutes: duration, scale: scale,
-                                                   origin: origin) }
+                duration: Double? = nil, origin: JournalEvent.Origin = .new) -> Save {
+        change(.answer(id: id, yes: yes, amount: amount, unit: unit, minuteOfDay: minute, durationMinutes: duration,
+                       origin: origin))
+    }
+
+    /// A step on a feeling scale; nil takes it back.
+    @discardableResult
+    func rate(_ id: String, step: Int?) -> Save {
+        change(step.map { .scale(id: id, step: $0) } ?? .clear(id: id))
     }
 
     /// Another intake on the same day, at `minute` (now when today).
-    func addIntake(_ id: String, amount: Double?, unit: String?, minute: Int?, duration: Double? = nil) async {
-        let day = day
-        await write { try await JournalBook.add(store: $0, day: day, id: id, amount: amount, unit: unit, minuteOfDay: minute,
-                                                durationMinutes: duration) }
+    @discardableResult
+    func addIntake(_ id: String, amount: Double?, unit: String?, minute: Int?, duration: Double? = nil) -> Save {
+        change(.addIntake(id: id, amount: amount, unit: unit, minuteOfDay: minute, durationMinutes: duration))
     }
 
-    func updateIntake(_ id: String, amount: Double?, unit: String?, minute: Int?, duration: Double?) async {
-        await write { try await JournalBook.updateIntake(store: $0, id: id, amount: amount, unit: unit, minuteOfDay: minute,
-                                                         durationMinutes: duration) }
+    /// Changes `intake` of the entry `id`.
+    @discardableResult
+    func updateIntake(_ intake: String, of id: String, amount: Double?, unit: String?, minute: Int?,
+                      duration: Double?) -> Save {
+        change(.updateIntake(id: id, event: intake, amount: amount, unit: unit, minuteOfDay: minute,
+                             durationMinutes: duration))
     }
 
-    func removeIntake(_ id: String) async {
-        await write { try await JournalBook.removeIntake(store: $0, id: id) }
-    }
+    @discardableResult
+    func removeIntake(_ intake: String, of id: String) -> Save { change(.removeIntake(id: id, event: intake)) }
 
-    func clear(_ id: String) async {
-        let day = day
-        await write { try await JournalBook.clear(store: $0, day: day, named: id) }
-    }
+    @discardableResult
+    func clear(_ id: String) -> Save { change(.clear(id: id)) }
 
-    func confirmAll() async {
-        guard let page else { return }
-        await write { _ = try await JournalBook.confirmSuggestions(store: $0, page: page) }
-    }
+    @discardableResult
+    func confirmAll() -> Save { change(.confirmAll()) }
 
-    func restNo() async {
-        guard let page else { return }
-        await write { _ = try await JournalBook.restNo(store: $0, page: page) }
-    }
+    @discardableResult
+    func restNo() -> Save { change(.restNo) }
 
-    func apply(_ stack: JournalStack) async {
-        let day = day
+    /// Logs a set. Its rows wait for the store: a set can add to what is there, so guessing would show wrong amounts.
+    func apply(_ stack: JournalStack) {
+        guard let page, page.day == day, !applyingStacks.contains(stack.id) else { return }
+        let day = page.day
         let minute = day == Self.today ? Self.minuteNow() : nil
-        await write { try await JournalBook.apply(stack: stack, store: $0, day: day, minuteOfDay: minute) }
+        applyingStacks.insert(stack.id)
+        StrandHaptic.light.play()
+        write { try await JournalBook.apply(stack: stack, store: $0, day: day, minuteOfDay: minute) }
     }
 
-    func save(_ stack: JournalStack) async { await write { try await $0.upsertJournalStack(stack) } }
-    func deleteStack(_ id: String) async { await write { try await $0.deleteJournalStack(id: id) } }
+    @discardableResult
+    func save(_ stack: JournalStack) -> Save { write { try await $0.upsertJournalStack(stack) } }
+    @discardableResult
+    func deleteStack(_ id: String) -> Save { write { try await $0.deleteJournalStack(id: id) } }
 
-    func setActive(_ id: String, _ on: Bool) async {
-        await write { try await JournalBook.updateSetting(store: $0, id: id) { $0.active = on } }
+    /// Whether an entry is asked, as the switch just moved says it.
+    func isOn(_ entry: JournalBook.Entry) -> Bool { switched[entry.id] ?? entry.active }
+
+    @discardableResult
+    func setActive(_ id: String, _ on: Bool) -> Save {
+        switched[id] = on
+        return write { try await JournalBook.updateSetting(store: $0, id: id) { $0.active = on } }
     }
 
-    func setSection(_ id: String, mostlySame: Bool) async {
-        await write { try await JournalBook.updateSetting(store: $0, id: id) {
+    @discardableResult
+    func setSection(_ id: String, mostlySame: Bool) -> Save {
+        write { try await JournalBook.updateSetting(store: $0, id: id) {
             $0.section = mostlySame ? JournalSection.mostlySame.rawValue : JournalSection.daily.rawValue
         } }
     }
 
-    func setCoachPrivate(_ id: String, _ on: Bool) async {
-        await write { try await JournalBook.updateSetting(store: $0, id: id) { $0.coachPrivate = on } }
-    }
-
-    func setAutoMissingIsNo(_ id: String, _ on: Bool) async {
-        await write { try await JournalBook.updateSetting(store: $0, id: id) { $0.autoMissingIsNo = on } }
+    @discardableResult
+    func setCoachPrivate(_ id: String, _ on: Bool) -> Save {
+        write { try await JournalBook.updateSetting(store: $0, id: id) { $0.coachPrivate = on } }
     }
 
     @discardableResult
+    func setAutoMissingIsNo(_ id: String, _ on: Bool) -> Save {
+        write { try await JournalBook.updateSetting(store: $0, id: id) { $0.autoMissingIsNo = on } }
+    }
+
+    /// Carries the new entry's id out of the queued write.
+    private final class Made { var id: String? }
+
+    /// Creates an own entry; nil when it could not be stored.
     func create(_ own: JournalBook.OwnEntry) async -> String? {
-        var id: String?
-        await write { id = try await JournalBook.create(store: $0, own: own, languageTag: JournalLanguage.tag) }
-        return id
+        let made = Made()
+        let stored = await write { made.id = try await JournalBook.create(store: $0, own: own, languageTag: JournalLanguage.tag) }.value
+        return stored ? made.id : nil
     }
 
-    func decide(_ wording: String, behaviourId: String?, qualifier: String? = nil) async {
-        await write { try await JournalBook.decide(store: $0, wording: wording, behaviourId: behaviourId, qualifier: qualifier) }
+    @discardableResult
+    func decide(_ wording: String, behaviourId: String?, qualifier: String? = nil) -> Save {
+        decide([wording], behaviourId: behaviourId, qualifier: qualifier)
     }
 
-    func apply(_ suggestions: [JournalCleanup.Suggestion]) async {
-        await write { try await JournalCleanup.apply(store: $0, suggestions: suggestions, languageTag: JournalLanguage.tag) }
+    @discardableResult
+    func apply(_ suggestions: [JournalCleanup.Suggestion]) -> Save {
+        sorted(suggestions.map(\.wording))
+        return write { try await JournalCleanup.apply(store: $0, suggestions: suggestions, languageTag: JournalLanguage.tag) }
     }
 
     /// Sorts several wordings the same way: all left out (nil) or all under one entry.
-    func decide(_ wordings: [String], behaviourId: String?, qualifier: String? = nil) async {
-        await write { try await JournalBook.decide(store: $0, wordings: wordings, behaviourId: behaviourId, qualifier: qualifier) }
+    @discardableResult
+    func decide(_ wordings: [String], behaviourId: String?, qualifier: String? = nil) -> Save {
+        sorted(wordings)
+        return write { try await JournalBook.decide(store: $0, wordings: wordings, behaviourId: behaviourId, qualifier: qualifier) }
     }
 
     /// Several wordings as one new own entry.
-    func create(_ own: JournalBook.OwnEntry, fromWordings wordings: [String]) async {
-        await write { _ = try await JournalBook.create(store: $0, own: own, fromWordings: wordings, languageTag: JournalLanguage.tag) }
+    @discardableResult
+    func create(_ own: JournalBook.OwnEntry, fromWordings wordings: [String]) -> Save {
+        sorted(wordings)
+        return write { _ = try await JournalBook.create(store: $0, own: own, fromWordings: wordings, languageTag: JournalLanguage.tag) }
+    }
+
+    /// Takes sorted wordings off the list at once; the history read after the write confirms it.
+    private func sorted(_ wordings: [String]) {
+        let gone = Set(wordings)
+        unsorted.removeAll { gone.contains($0.wording) }
     }
 
     /// Sends a wording back to the tidy-up.
-    func release(_ wording: String) async {
-        await write { try await JournalBook.release(store: $0, wording: wording) }
+    @discardableResult
+    func release(_ wording: String) -> Save {
+        write { try await JournalBook.release(store: $0, wording: wording) }
     }
 
-    func merge(_ id: String, into survivor: String) async {
-        await write { try await JournalBook.merge(store: $0, id, into: survivor) }
+    @discardableResult
+    func merge(_ id: String, into survivor: String) -> Save {
+        write { try await JournalBook.merge(store: $0, id, into: survivor) }
     }
 
-    func split(_ id: String) async {
-        await write { try await JournalBook.split(store: $0, id) }
+    @discardableResult
+    func split(_ id: String) -> Save {
+        write { try await JournalBook.split(store: $0, id) }
     }
 
     /// The "New in the catalogue" hint was seen; it does not come back.
-    func catalogueSeen() async {
-        await write { try await JournalBook.catalogueSeen(store: $0) }
+    @discardableResult
+    func catalogueSeen() -> Save {
+        write { try await JournalBook.catalogueSeen(store: $0) }
     }
+
+    /// Takes a hint the wearer acted on off the page; the next history read says whether it still holds.
+    func dismiss(_ hint: JournalInsights.Hint) { hints.removeAll { $0 == hint } }
 
     // MARK: - Suggestions
 
@@ -358,20 +475,29 @@ final class JournalBookModel: ObservableObject {
         suggestions = made
     }
 
-    func accept(_ suggestion: JournalSuggestions.Suggestion) async {
-        dropSuggestion(suggestion.behaviourId)
-        await write { try await JournalSuggestions.accept(store: $0, suggestion) }
+    /// Both take the suggestion off the card at once; the kept list follows once the answer is stored, so a failed
+    /// write brings it back.
+    @discardableResult
+    func accept(_ suggestion: JournalSuggestions.Suggestion) -> Save {
+        suggestions.removeAll { $0.behaviourId == suggestion.behaviourId }
+        return write {
+            try await JournalSuggestions.accept(store: $0, suggestion)
+            Self.dropSuggestion(suggestion.behaviourId)
+        }
     }
 
-    func decline(_ suggestion: JournalSuggestions.Suggestion) async {
-        dropSuggestion(suggestion.behaviourId)
-        await write { try await JournalSuggestions.decline(store: $0, behaviourId: suggestion.behaviourId) }
+    @discardableResult
+    func decline(_ suggestion: JournalSuggestions.Suggestion) -> Save {
+        suggestions.removeAll { $0.behaviourId == suggestion.behaviourId }
+        return write {
+            try await JournalSuggestions.decline(store: $0, behaviourId: suggestion.behaviourId)
+            Self.dropSuggestion(suggestion.behaviourId)
+        }
     }
 
-    private func dropSuggestion(_ id: String) {
-        let rest = Self.storedSuggestions().filter { $0.behaviourId != id }
-        UserDefaults.standard.set(try? JSONEncoder().encode(rest), forKey: Self.suggestionsKey)
-        suggestions.removeAll { $0.behaviourId == id }
+    private static func dropSuggestion(_ id: String) {
+        let rest = storedSuggestions().filter { $0.behaviourId != id }
+        UserDefaults.standard.set(try? JSONEncoder().encode(rest), forKey: suggestionsKey)
     }
 
     /// One entry's days over the last `days` days, for its history.

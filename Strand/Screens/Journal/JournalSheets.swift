@@ -13,8 +13,10 @@ struct JournalSheetFrame<Content: View>: View {
     let title: String
     /// Off when the sheet draws its own large header.
     var showsTitle = true
-    /// Runs before the sheet closes on Done, so an edit left open is kept rather than lost.
-    var onDone: (() async -> Void)?
+    /// The journal could not store the last change (`JournalBookModel.saveFailed`); said at the foot of the sheet.
+    var saveFailed = false
+    /// Runs before the sheet closes on Done, so an edit left open is kept rather than lost. False keeps the sheet open.
+    var onDone: (() async -> Bool)?
     @Environment(\.dismiss) private var dismiss
     @ViewBuilder let content: () -> Content
 
@@ -24,6 +26,9 @@ struct JournalSheetFrame<Content: View>: View {
                 VStack(alignment: .leading, spacing: 20) { content() }
                     .padding(20)
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if saveFailed { JournalSaveError().padding(12).frame(maxWidth: .infinity).background(.bar) }
+            }
             .navigationTitle(Text(verbatim: showsTitle ? title : ""))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -32,7 +37,7 @@ struct JournalSheetFrame<Content: View>: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         if let onDone {
-                            Task { await onDone(); dismiss() }
+                            Task { if await onDone() { dismiss() } }
                         } else {
                             dismiss()
                         }
@@ -43,6 +48,47 @@ struct JournalSheetFrame<Content: View>: View {
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 560)
         #endif
+    }
+}
+
+/// Said wherever a change could not be stored; what is on screen is the stored state again.
+struct JournalSaveError: View {
+    var body: some View {
+        Label("Could not save. Try again.", systemImage: "exclamationmark.triangle.fill")
+            .font(StrandFont.footnote)
+            .foregroundStyle(StrandPalette.metricRose)
+    }
+}
+
+/// Save at the foot of a journal sheet: waits for the store and closes the sheet once it is stored. The caller sets
+/// the button's look; a wait of a moment shows beside the title.
+struct JournalSaveButton<Label: View>: View {
+    /// Stores the form; false keeps the sheet open, and its frame says why.
+    let save: () async -> Bool
+    @ViewBuilder let label: () -> Label
+    @State private var saving = false
+    @State private var slow = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Button {
+            guard !saving else { return }
+            saving = true
+            Task {
+                let watch = Task {
+                    try? await Task.sleep(nanoseconds: 400_000_000)
+                    if !Task.isCancelled { slow = true }
+                }
+                let stored = await save()
+                watch.cancel()
+                (saving, slow) = (false, false)
+                if stored { dismiss() }
+            }
+        } label: {
+            label().overlay(alignment: .trailing) {
+                if slow { ProgressView().controlSize(.small).padding(.trailing, 16) }
+            }
+        }
     }
 }
 
@@ -157,7 +203,8 @@ struct JournalEntryEditor: View {
     var body: some View { withDialogs(entrySheet) }
 
     private var entrySheet: some View {
-        JournalSheetFrame(title: entry?.name ?? row.id, showsTitle: false, onDone: saveOpenEdit) {
+        JournalSheetFrame(title: entry?.name ?? row.id, showsTitle: false, saveFailed: model.saveFailed,
+                          onDone: saveOpenEdit) {
             header
             if model.page?.canEdit == true && !(entry?.isFeeling ?? false) {
                 if hasIntakes { intakeList } else { form }
@@ -200,8 +247,8 @@ struct JournalEntryEditor: View {
         .confirmationDialog(Text("Which one stays?"), isPresented: Binding(get: { mergeWith != nil },
                                                                              set: { if !$0 { mergeWith = nil } }),
                             titleVisibility: .visible, presenting: mergeWith) { other in
-            Button("Keep \(entry?.name ?? row.id)") { Task { await model.merge(other.id, into: row.id) } }
-            Button("Keep \(other.name)") { Task { await model.merge(row.id, into: other.id); dismiss() } }
+            Button("Keep \(entry?.name ?? row.id)") { model.merge(other.id, into: row.id) }
+            Button("Keep \(other.name)") { Task { if await model.merge(row.id, into: other.id).value { dismiss() } } }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("The other one is archived and its answers count here. Separate undoes it at any time.")
@@ -209,7 +256,7 @@ struct JournalEntryEditor: View {
         .confirmationDialog(Text("Release this question?"), isPresented: Binding(get: { releasing != nil },
                                                                                   set: { if !$0 { releasing = nil } }),
                             titleVisibility: .visible, presenting: releasing) { item in
-            Button("Release") { Task { await model.release(item.wording) } }
+            Button("Release") { model.release(item.wording) }
             Button("Cancel", role: .cancel) {}
         } message: { item in
             Text("Its \(item.answers) answers no longer count here and wait in Tidy up until you sort it again. Nothing is deleted.")
@@ -224,22 +271,29 @@ struct JournalEntryEditor: View {
     private func markDirty() { if !filling { dirty = true } }
 
     /// Done keeps what the form holds when it was changed and not saved: the same write as Save.
-    private func saveOpenEdit() async {
-        guard dirty, model.page?.canEdit == true, !(entry?.isFeeling ?? false) else { return }
+    private func saveOpenEdit() async -> Bool {
+        guard dirty, model.page?.canEdit == true, !(entry?.isFeeling ?? false) else { return true }
+        if !hasIntakes { return await saveAnswer() }
+        guard let selected, selected != .entry else { return true }
+        return await saveIntake(selected)
+    }
+
+    private func saveIntake(_ target: JournalEditTarget.Focus) async -> Bool {
         let duration = minutes > 0 ? minutes : nil
-        if hasIntakes {
-            switch selected {
-            case .intake(let id)?:
-                await model.updateIntake(id, amount: amount, unit: entry?.unit, minute: minuteOfDay, duration: duration)
-            case .new?:
-                await model.addIntake(row.id, amount: amount, unit: entry?.unit, minute: minuteOfDay, duration: duration)
-            default: break
-            }
-        } else {
-            await model.answer(row.id, yes: yes, amount: yes ? amount : nil, unit: entry?.unit,
-                               minute: yes ? minuteOfDay : nil, duration: yes && minutes > 0 ? minutes : nil,
-                               origin: row.state == "suggested" ? .edited : .new)
+        switch target {
+        case .intake(let id):
+            return await model.updateIntake(id, of: row.id, amount: amount, unit: entry?.unit, minute: minuteOfDay,
+                                            duration: duration).value
+        default:
+            return await model.addIntake(row.id, amount: amount, unit: entry?.unit, minute: minuteOfDay,
+                                         duration: duration).value
         }
+    }
+
+    private func saveAnswer() async -> Bool {
+        await model.answer(row.id, yes: yes, amount: yes ? amount : nil, unit: entry?.unit,
+                           minute: yes ? minuteOfDay : nil, duration: yes && minutes > 0 ? minutes : nil,
+                           origin: row.state == "suggested" ? .edited : .new).value
     }
 
     private func fill(amount: Double?, minute: Int?, duration: Double?) {
@@ -373,18 +427,7 @@ struct JournalEntryEditor: View {
         VStack(alignment: .leading, spacing: 20) {
             detailBlocks
             VStack(spacing: 8) {
-                Button {
-                    Task {
-                        let duration = minutes > 0 ? minutes : nil
-                        switch target {
-                        case .intake(let id):
-                            await model.updateIntake(id, amount: amount, unit: entry?.unit, minute: minuteOfDay, duration: duration)
-                        default:
-                            await model.addIntake(row.id, amount: amount, unit: entry?.unit, minute: minuteOfDay, duration: duration)
-                        }
-                        dismiss()
-                    }
-                } label: {
+                JournalSaveButton { await saveIntake(target) } label: {
                     Text("Save")
                         .font(StrandFont.headline)
                         .frame(maxWidth: .infinity, minHeight: 48)
@@ -395,7 +438,7 @@ struct JournalEntryEditor: View {
                 if case .intake(let id) = target {
                     Button(role: .destructive) {
                         Task {
-                            await model.removeIntake(id)
+                            guard await model.removeIntake(id, of: row.id).value else { return }
                             if intakes.isEmpty { dismiss() } else { selected = nil }
                         }
                     } label: {
@@ -425,14 +468,7 @@ struct JournalEntryEditor: View {
                 answerTile(false)
             }
             if yes { detailBlocks }
-            Button {
-                Task {
-                    await model.answer(row.id, yes: yes, amount: yes ? amount : nil, unit: entry?.unit,
-                                       minute: yes ? minuteOfDay : nil, duration: yes && minutes > 0 ? minutes : nil,
-                                       origin: row.state == "suggested" ? .edited : .new)
-                    dismiss()
-                }
-            } label: {
+            JournalSaveButton { await saveAnswer() } label: {
                 Text("Save")
                     .font(StrandFont.headline)
                     .frame(maxWidth: .infinity, minHeight: 48)
@@ -609,7 +645,7 @@ struct JournalEntryEditor: View {
                         Text("\(other.name) counts here")
                             .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
                         Spacer()
-                        Button("Separate") { Task { await model.split(other.id) } }
+                        Button("Separate") { model.split(other.id) }
                             .font(StrandFont.subhead.weight(.medium))
                     }
                 }
@@ -734,7 +770,7 @@ struct JournalCatalogSheet: View {
     private var current: Mode { shownMode ?? mode }
 
     var body: some View {
-        JournalSheetFrame(title: String(localized: "What to ask")) {
+        JournalSheetFrame(title: String(localized: "What to ask"), saveFailed: model.saveFailed) {
             if !model.suggestions.isEmpty && current == .all { suggestionCard }
             if current != .all { modeCard }
             HStack(spacing: 10) {
@@ -836,7 +872,7 @@ struct JournalCatalogSheet: View {
                 }
             }
             HStack(spacing: 8) {
-                Button { Task { await model.accept(s) } } label: {
+                Button { model.accept(s) } label: {
                     Text(s.swapFor == nil ? "Ask about it" : "Swap")
                         .font(StrandFont.subhead.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 40)
@@ -844,7 +880,7 @@ struct JournalCatalogSheet: View {
                         .foregroundStyle(StrandPalette.textPrimary)
                 }
                 .buttonStyle(.plain)
-                Button { Task { await model.decline(s) } } label: {
+                Button { model.decline(s) } label: {
                     Text("No, thanks")
                         .font(StrandFont.subhead.weight(.medium))
                         .frame(maxWidth: .infinity, minHeight: 40)
@@ -904,7 +940,7 @@ struct JournalCatalogSheet: View {
                                         .font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
                                 }
                                 Spacer()
-                                Button("Separate") { Task { await model.split(entry.id) } }
+                                Button("Separate") { model.split(entry.id) }
                                     .font(StrandFont.subhead.weight(.medium))
                             }
                             .padding(.vertical, 8)
@@ -933,19 +969,19 @@ struct JournalCatalogSheet: View {
             if !entry.isFeeling {
                 Menu {
                     Button(entry.section == JournalSection.mostlySame.rawValue ? "Ask daily" : "Move to Mostly the same") {
-                        Task { await model.setSection(entry.id, mostlySame: entry.section != JournalSection.mostlySame.rawValue) }
+                        model.setSection(entry.id, mostlySame: entry.section != JournalSection.mostlySame.rawValue)
                     }
                     Button(entry.coachPrivate ? "Share with the coach" : "Keep from the coach") {
-                        Task { await model.setCoachPrivate(entry.id, !entry.coachPrivate) }
+                        model.setCoachPrivate(entry.id, !entry.coachPrivate)
                     }
                     if !entry.autoSources.isEmpty {
                         Button(entry.autoMissingIsNo ? "Ask when no data comes" : "Always recorded by a source") {
-                            Task { await model.setAutoMissingIsNo(entry.id, !entry.autoMissingIsNo) }
+                            model.setAutoMissingIsNo(entry.id, !entry.autoMissingIsNo)
                         }
                     } else if !entry.derived {
                         // What the switch does, under its name: silence is a no, and only on a day the journal was kept.
                         Button {
-                            Task { await model.setAutoMissingIsNo(entry.id, !entry.autoMissingIsNo) }
+                            model.setAutoMissingIsNo(entry.id, !entry.autoMissingIsNo)
                         } label: {
                             Text(entry.autoMissingIsNo ? "Leave empty days open" : "No by default")
                             Text("An empty day counts as no on days you answer something else in the journal.")
@@ -954,7 +990,7 @@ struct JournalCatalogSheet: View {
                 } label: { Image(systemName: "ellipsis.circle").foregroundStyle(StrandPalette.textSecondary) }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
-                Toggle("", isOn: Binding(get: { entry.active }, set: { on in Task { await model.setActive(entry.id, on) } }))
+                Toggle("", isOn: Binding(get: { model.isOn(entry) }, set: { model.setActive(entry.id, $0) }))
                     .labelsHidden()
                     .tint(tint)
             }
@@ -987,7 +1023,7 @@ struct JournalOwnEntrySheet: View {
     @State private var mostlySame = false
 
     var body: some View {
-        JournalSheetFrame(title: String(localized: "Own entry")) {
+        JournalSheetFrame(title: String(localized: "Own entry"), saveFailed: model.saveFailed) {
             if CoachFeaturePrefs.isEnabled && coach.isConfigured {
                 NoopCard(padding: 16) {
                     VStack(alignment: .leading, spacing: 12) {
@@ -1026,17 +1062,16 @@ struct JournalOwnEntrySheet: View {
                     Toggle("Rarely changes (Mostly the same)", isOn: $mostlySame)
                 }
             }
-            Button {
-                Task {
-                    let own = JournalBook.OwnEntry(
-                        name: name.trimmingCharacters(in: .whitespaces), category: category,
-                        captures: [amount ? "amount" : nil, time ? "time" : nil, duration ? "duration" : nil].compactMap { $0 },
-                        unit: amount ? unit : nil,
-                        section: mostlySame ? JournalSection.mostlySame.rawValue : JournalSection.daily.rawValue,
-                        askWhen: evening ? JournalAskWhen.evening.rawValue : JournalAskWhen.morning.rawValue)
-                    if let id = await model.create(own) { onCreated(id) }
-                    dismiss()
-                }
+            JournalSaveButton {
+                let own = JournalBook.OwnEntry(
+                    name: name.trimmingCharacters(in: .whitespaces), category: category,
+                    captures: [amount ? "amount" : nil, time ? "time" : nil, duration ? "duration" : nil].compactMap { $0 },
+                    unit: amount ? unit : nil,
+                    section: mostlySame ? JournalSection.mostlySame.rawValue : JournalSection.daily.rawValue,
+                    askWhen: evening ? JournalAskWhen.evening.rawValue : JournalAskWhen.morning.rawValue)
+                guard let id = await model.create(own) else { return false }
+                onCreated(id)
+                return true
             } label: { Text("Add").frame(maxWidth: .infinity) }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
@@ -1060,7 +1095,7 @@ struct JournalOwnEntrySheet: View {
             mostlySame = own.section == JournalSection.mostlySame.rawValue
             note = String(localized: "Check the fields, then add.")
         case .catalogue(let id)?:
-            await model.setActive(id, true)
+            guard await model.setActive(id, true).value else { note = nil; return }
             note = String(localized: "The journal already has this: \(JournalAnswers.label(forStored: id, languageTag: JournalLanguage.tag)). It is now asked.")
         case nil:
             note = String(localized: "The coach could not fill this in. Fill in the fields yourself.")
@@ -1087,7 +1122,7 @@ struct JournalTidyUpSheet: View {
     @State private var creatingMany = false
 
     var body: some View {
-        JournalSheetFrame(title: String(localized: "Tidy up")) {
+        JournalSheetFrame(title: String(localized: "Tidy up"), saveFailed: model.saveFailed) {
             Text("These questions came with an import and fit no entry yet. Sort each once; every answer follows it.")
                 .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1129,7 +1164,7 @@ struct JournalTidyUpSheet: View {
                         Menu {
                             Button("Assign to an entry") { picking = item }
                             Button("New entry") { creating = item }
-                            Button("Leave out", role: .destructive) { Task { await model.decide(item.wording, behaviourId: nil) } }
+                            Button("Leave out", role: .destructive) { model.decide(item.wording, behaviourId: nil) }
                         } label: { Image(systemName: "ellipsis.circle") }
                         .menuStyle(.borderlessButton)
                         .fixedSize()
@@ -1142,12 +1177,12 @@ struct JournalTidyUpSheet: View {
         }
         .sheet(item: $picking) { item in
             JournalEntryPicker(entries: model.page?.entries ?? []) { id, qualifier in
-                Task { await model.decide(item.wording, behaviourId: id, qualifier: qualifier) }
+                model.decide(item.wording, behaviourId: id, qualifier: qualifier)
             }
         }
         .sheet(item: $creating) { item in
             JournalOwnEntrySheet(model: model, startName: item.wording.trimmingCharacters(in: CharacterSet(charactersIn: "?"))) { id in
-                Task { await model.decide(item.wording, behaviourId: id) }
+                model.decide(item.wording, behaviourId: id)
             }
             .environmentObject(coach)
         }
@@ -1155,7 +1190,7 @@ struct JournalTidyUpSheet: View {
             JournalEntryPicker(entries: model.page?.entries ?? []) { id, qualifier in
                 let wordings = Array(selected)
                 selected = []
-                Task { await model.decide(wordings, behaviourId: id, qualifier: qualifier) }
+                model.decide(wordings, behaviourId: id, qualifier: qualifier)
             }
         }
         .sheet(isPresented: $creatingMany) {
@@ -1163,7 +1198,7 @@ struct JournalTidyUpSheet: View {
             JournalOwnEntrySheet(model: model, startName: first.trimmingCharacters(in: CharacterSet(charactersIn: "?"))) { id in
                 let wordings = Array(selected)
                 selected = []
-                Task { await model.decide(wordings, behaviourId: id) }
+                model.decide(wordings, behaviourId: id)
             }
             .environmentObject(coach)
         }
@@ -1184,7 +1219,7 @@ struct JournalTidyUpSheet: View {
                     batchButton(String(localized: "Leave out")) {
                         let wordings = Array(selected)
                         selected = []
-                        Task { await model.decide(wordings, behaviourId: nil) }
+                        model.decide(wordings, behaviourId: nil)
                     }
                 }
             }
@@ -1219,8 +1254,7 @@ struct JournalTidyUpSheet: View {
                     }
                     Button {
                         Task {
-                            await model.apply(suggestions.filter { accepted.contains($0.wording) })
-                            suggestions = []
+                            if await model.apply(suggestions.filter { accepted.contains($0.wording) }).value { suggestions = [] }
                         }
                     } label: { Text("Apply \(accepted.count)").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
@@ -1334,7 +1368,7 @@ struct JournalWordingsSheet: View {
     @State private var releasing: JournalBook.AskedAs?
 
     var body: some View {
-        JournalSheetFrame(title: String(localized: "Question wordings")) {
+        JournalSheetFrame(title: String(localized: "Question wordings"), saveFailed: model.saveFailed) {
             Text("Each question an import or the older journal asked, and the entry its answers count for. Release one to sort it again.")
                 .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1360,7 +1394,7 @@ struct JournalWordingsSheet: View {
         .confirmationDialog(Text("Release this question?"), isPresented: Binding(get: { releasing != nil },
                                                                                   set: { if !$0 { releasing = nil } }),
                             titleVisibility: .visible, presenting: releasing) { item in
-            Button("Release") { Task { await model.release(item.wording) } }
+            Button("Release") { model.release(item.wording) }
             Button("Cancel", role: .cancel) {}
         } message: { item in
             Text("Its \(item.answers) answers no longer count there and wait in Tidy up until you sort it again. Nothing is deleted.")
@@ -1378,7 +1412,7 @@ struct JournalStackEditor: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        JournalSheetFrame(title: String(localized: "Set")) {
+        JournalSheetFrame(title: String(localized: "Set"), saveFailed: model.saveFailed) {
             TextField(String(localized: "Name, for example Morning"), text: $stack.name).textFieldStyle(.roundedBorder)
             ForEach(stack.items.indices, id: \.self) { i in
                 let entry = model.entries[stack.items[i].behaviourId]
@@ -1398,12 +1432,9 @@ struct JournalStackEditor: View {
                 }
             }
             Button { picking = true } label: { Label("Add entry", systemImage: "plus") }.buttonStyle(.bordered)
-            Button {
-                Task {
-                    stack.updatedTs = Int(Date().timeIntervalSince1970)
-                    await model.save(stack)
-                    dismiss()
-                }
+            JournalSaveButton {
+                stack.updatedTs = Int(Date().timeIntervalSince1970)
+                return await model.save(stack).value
             } label: { Text("Save").frame(maxWidth: .infinity) }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
