@@ -205,9 +205,9 @@ extension WhoopStore {
                 """, arguments: [deviceId, sport, from, to])
             let deleted = db.changesCount
             // v78: a workout's elevation goes with it, so a later row on the same key never inherits it. The
-            // same holds for the heart rate NOOP filled in (v73), where its energy came from (v72) and its
-            // interval laps (v121).
-            for table in ["workoutElevation", "workoutHeartRateFill", "workoutEnergySource", "workoutLap"] {
+            // same holds for the heart rate NOOP filled in (v73), where its energy came from (v72), its
+            // interval laps (v121) and its multi-part group link (v122).
+            for table in ["workoutElevation", "workoutHeartRateFill", "workoutEnergySource", "workoutLap", "workoutPart"] {
                 try db.execute(sql: """
                     DELETE FROM \(table)
                     WHERE deviceId = ? AND sport = ? AND startTs >= ? AND startTs <= ?
