@@ -17,7 +17,9 @@ struct ForgeTrainingView: View {
     /// The Training tab's several-file import: running while true, its summary once done.
     @State private var importing = false
     @State private var importSummary: ForgeWorkoutImport.Summary?
-    @EnvironmentObject private var model: AppModel
+    /// Handed to the file import, never observed: the app model publishes the pulse every second, and each time
+    /// redrew this page.
+    @Environment(\.dashboardAppModel) private var model
     /// A recent workout opened for editing from its long press.
     @State private var editing: ForgeWorkoutEditor.Target?
     var onAsk: (String) -> Void = { _ in }
@@ -281,7 +283,7 @@ struct ForgeTrainingView: View {
             // part of starting a workout.
             HStack(spacing: 10) {
                 Button {
-                    guard !importing else { return }
+                    guard !importing, let model else { return }
                     importing = true
                     Task {
                         importSummary = await ForgeWorkoutImport.run(repo: repo, model: model)
@@ -290,7 +292,7 @@ struct ForgeTrainingView: View {
                 } label: {
                     chipLabel(importing ? "Importing…" : "Import", "square.and.arrow.down")
                 }
-                .disabled(importing)
+                .disabled(importing || model == nil)
                 Button { addingWorkout = true } label: { chipLabel("Log past workout", "plus") }
             }
             .buttonStyle(.plain)
