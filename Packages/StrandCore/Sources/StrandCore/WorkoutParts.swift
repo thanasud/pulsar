@@ -102,34 +102,56 @@ public enum WorkoutParts {
     /// folds to that row.
     public static func fold(
         rows: [WorkoutRow],
-        links: [WorkoutKey: String],
-        keyForRow: ((WorkoutRow) -> WorkoutKey)? = nil
+        links: [WorkoutKey: String]
     ) -> [WorkoutRow] {
-        guard !links.isEmpty else {
-            return rows.sorted { $0.startTs > $1.startTs }
-        }
-        let byStartSport: [StartSport: String]? = keyForRow == nil
-            ? Dictionary(links.map { (StartSport(startTs: $0.key.startTs, sport: $0.key.sport), $0.value) },
-                         uniquingKeysWith: { first, _ in first })
-            : nil
+        let (others, parts) = separated(rows, links: links)
+        return (others + Dictionary(grouping: parts, by: \.groupId).values.map { folded($0.map(\.row)) })
+            .sorted { $0.startTs > $1.startTs }
+    }
 
-        var grouped: [String: [WorkoutRow]] = [:]
-        var unlinked: [WorkoutRow] = []
+    /// The linked parts of `rows` with their group, apart from every other row (input order kept).
+    public static func separated(_ rows: [WorkoutRow], links: [WorkoutKey: String])
+        -> (others: [WorkoutRow], parts: [(row: WorkoutRow, groupId: String)]) {
+        guard !links.isEmpty else { return (rows, []) }
+        var others: [WorkoutRow] = []
+        var parts: [(row: WorkoutRow, groupId: String)] = []
         for row in rows {
-            let groupId: String?
-            if let keyForRow {
-                groupId = links[keyForRow(row)]
-            } else {
-                groupId = byStartSport?[StartSport(startTs: row.startTs, sport: row.sport)]
-            }
-            if let groupId {
-                grouped[groupId, default: []].append(row)
-            } else {
-                unlinked.append(row)
+            if let groupId = groupId(for: row, in: links) { parts.append((row, groupId)) } else { others.append(row) }
+        }
+        return (others, parts)
+    }
+
+    /// Whether `row` records the same activity as one part (its Apple Health copy, or the detected bout behind it),
+    /// so the part stays and the copy goes. Judged against single parts: a workout logged inside a rest is its own.
+    public static func isTwin(_ row: WorkoutRow, of part: WorkoutRow) -> Bool {
+        WorkoutSource.sameActivity(row, part) || WorkoutSource.crossSportSameSession(row, part)
+            || (WorkoutSource.classify(row.source) == .detected && WorkoutSource.detectedShadowsReal(row, part))
+    }
+
+    /// Which old part each new part continues: the same key first, then the largest overlap among the parts left,
+    /// then the position when the count is unchanged (every part moved to another day). An old part is used once.
+    public static func continued(_ new: [WorkoutRow], from old: [WorkoutRow]) -> [Int?] {
+        var result = [Int?](repeating: nil, count: new.count)
+        var free = Set(old.indices)
+        for (i, part) in new.enumerated() {
+            guard let hit = free.first(where: { old[$0].startTs == part.startTs && old[$0].sport == part.sport }) else { continue }
+            result[i] = hit
+            free.remove(hit)
+        }
+        func overlap(_ a: WorkoutRow, _ b: WorkoutRow) -> Int { min(a.endTs, b.endTs) - max(a.startTs, b.startTs) }
+        for (i, part) in new.enumerated() where result[i] == nil {
+            guard let hit = free.sorted().max(by: { overlap(old[$0], part) < overlap(old[$1], part) }),
+                  overlap(old[hit], part) > 0 else { continue }
+            result[i] = hit
+            free.remove(hit)
+        }
+        if new.count == old.count {
+            for i in new.indices where result[i] == nil && free.contains(i) {
+                result[i] = i
+                free.remove(i)
             }
         }
-        let foldedGroups = grouped.values.map(folded)
-        return (unlinked + foldedGroups).sorted { $0.startTs > $1.startTs }
+        return result
     }
 
     /// Rest gaps between consecutive parts (ordered by start time).
@@ -314,10 +336,5 @@ public enum WorkoutParts {
     /// Stable duration of one part in seconds.
     public static func partDuration(_ row: WorkoutRow) -> Double {
         row.durationS ?? Double(max(0, row.endTs - row.startTs))
-    }
-
-    private struct StartSport: Hashable {
-        let startTs: Int
-        let sport: String
     }
 }

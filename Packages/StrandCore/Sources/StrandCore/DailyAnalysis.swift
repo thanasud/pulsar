@@ -3488,7 +3488,8 @@ public final class DailyAnalysis {
         // display-only Avg/Max-HR reconcile is skipped: it cost one HR-window query per workout, measured
         // at 17 s of a cold pass, and returns rows with the same bounds either way.
         let cycleNow = Int(Date().timeIntervalSince1970)
-        let cycleWorkouts = await repo.rawWorkoutRows(from: cycleNow - (maxDays + 2) * 86_400, to: cycleNow + 86_400)
+        let cycleWorkouts = WorkoutSource.dedupCrossSource(
+            await repo.rawWorkoutRows(from: cycleNow - (maxDays + 2) * 86_400, to: cycleNow + 86_400))
         markPostLoopPhase("cycleRows")
         let dayCycleMode = settings.dayCycleMode
         let cycleTrace = DayCycleTraceBuffer()

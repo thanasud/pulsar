@@ -127,4 +127,36 @@ final class WorkoutPartsTests: XCTestCase {
         XCTAssertEqual(WorkoutParts.removing(at: 0, from: [p1, p2]).count, 1)
         XCTAssertEqual(WorkoutParts.removing(at: 0, from: [p1]).count, 1)
     }
+
+
+    func testAppleCopyOnTheSameSecondIsNotFoldedAsAPart() {
+        let links: [WorkoutKey: String] = [
+            WorkoutKey(deviceId: "my-whoop", startTs: 1000, sport: "soccer"): "g1",
+            WorkoutKey(deviceId: "my-whoop", startTs: 3160, sport: "soccer"): "g1",
+        ]
+        let copy = part(1000, 4480, source: "apple-health", kcal: 900)
+        let folded = WorkoutParts.fold(rows: [part(1000, 2140, kcal: 200), part(3160, 4480, kcal: 250), copy], links: links)
+        XCTAssertEqual(folded.count, 2)
+        XCTAssertEqual(folded.first { $0.source != "apple-health" }?.energyKcal, 450)
+    }
+
+    func testTwinIsJudgedAgainstPartsNotRests() {
+        let first = part(0, 1140), second = part(2400, 3600)
+        XCTAssertTrue(WorkoutParts.isTwin(part(0, 3600, source: "apple-health"), of: first))
+        XCTAssertTrue(WorkoutParts.isTwin(part(2410, 3590, source: "apple-health"), of: second))
+        let inRest = part(1300, 2300, source: "manual")
+        XCTAssertFalse(WorkoutParts.isTwin(inRest, of: first) || WorkoutParts.isTwin(inRest, of: second))
+    }
+
+    func testContinuedNeverUsesAnOldPartTwice() {
+        let old = [part(0, 1000), part(2000, 3000), part(4000, 5000)]
+        // The first part was removed and another added at the end: the kept ones stay themselves.
+        XCTAssertEqual(WorkoutParts.continued([old[1], old[2], part(6000, 6600)], from: old), [1, 2, nil])
+        // A moved edge and a moved start continue the part they overlap, also when a part is added.
+        XCTAssertEqual(WorkoutParts.continued([part(0, 900), part(2100, 3000), part(4000, 5000), part(6000, 6600)], from: old),
+                       [0, 1, 2, nil])
+        // Another sport or another day for every part.
+        XCTAssertEqual(WorkoutParts.continued(old.map { part($0.startTs, $0.endTs, sport: "running") }, from: old), [0, 1, 2])
+        XCTAssertEqual(WorkoutParts.continued(old.map { part($0.startTs + 86_400, $0.endTs + 86_400) }, from: old), [0, 1, 2])
+    }
 }

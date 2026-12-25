@@ -78,8 +78,7 @@ extension Repository: GoalInputReading {
         let now = Int(Date().timeIntervalSince1970)
         let lo = now - days * 86_400
         let hi = now + 86_400
-        let r = reader(store)
-        let raw = await r.rawWorkoutRows(from: lo, to: hi, dismissedDetectedSpans: dismissedDetectedWorkoutSpans)
+        let raw = await rawWorkoutRows(from: lo, to: hi)
         let filled = await overlayWorkoutFills(raw, store: store)
         let metadata = (try? await store.workoutSourceMetadata(from: lo, to: hi)) ?? []
         let links = (try? await store.trainingSessionLinks()) ?? []

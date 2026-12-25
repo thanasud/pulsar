@@ -103,14 +103,15 @@ extension WhoopStore {
     }
 
     /// Re-keys the rating(s) belonging to a session when its canonical id or start timestamp moves:
-    /// single moved, single becomes parts, parts become single, or first part moved (R7).
+    /// single moved, single becomes parts, parts become single, or first part moved (R7). An ordinary session's id
+    /// is derived from its start and sport, so the caller passes nil and its rating is found by the start alone.
     @discardableResult
     public func rekeyTrainingSessionRating(
         fromSessionId: String?, fromStartTs: Int,
         toSessionId: String?, toStartTs: Int,
         source: String = TrainingSessionRating.manualSource
     ) async throws -> Int {
-        guard fromSessionId != toSessionId || fromStartTs != toStartTs else { return 0 }
+        guard fromSessionId == nil || fromSessionId != toSessionId || fromStartTs != toStartTs else { return 0 }
         return try syncWrite { db in
             if let fromSessionId {
                 try db.execute(sql: """
@@ -122,8 +123,8 @@ extension WhoopStore {
                 try db.execute(sql: """
                     UPDATE trainingSessionRating
                     SET sessionId = ?, workoutStartTs = ?
-                    WHERE source = ? AND sessionId IS NULL AND workoutStartTs = ?
-                    """, arguments: [toSessionId, toStartTs, source, fromStartTs])
+                    WHERE source = ? AND workoutStartTs = ? AND (sessionId IS NULL OR sessionId NOT LIKE ?)
+                    """, arguments: [toSessionId, toStartTs, source, fromStartTs, "\(Self.workoutPartsSessionPrefix)%"])
             }
             return db.changesCount
         }

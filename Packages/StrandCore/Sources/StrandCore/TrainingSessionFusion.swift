@@ -115,7 +115,14 @@ public enum TrainingSessionResolver {
         // with one that STARTS within `candidateStartWindow`, so the walk stops as soon as the sorted
         // neighbour is out of reach. For a folded multi-part group, the sweep runs through the group's
         // end so a twin covering only a later part can still pair into it (R2).
+        // Everything that pairs with a group has to cover one of its parts: a workout inside a rest is its own.
+        func coversPart(_ lhs: TrainingSessionComponent, _ rhs: TrainingSessionComponent) -> Bool {
+            let parts = partMembersById[lhs.id] ?? partMembersById[rhs.id]
+            let other = partMembersById[lhs.id] == nil ? lhs.row : rhs.row
+            return parts?.contains { overlapShare($0, other) > 0.5 } ?? true
+        }
         func matchesCandidate(_ lhs: TrainingSessionComponent, _ rhs: TrainingSessionComponent) -> Bool {
+            guard coversPart(lhs, rhs) else { return false }
             if overlapShare(lhs.row, rhs.row) > 0.5 && abs(lhs.row.startTs - rhs.row.startTs) <= candidateStartWindow {
                 return true
             }
@@ -128,6 +135,7 @@ public enum TrainingSessionResolver {
             return false
         }
         func matchesHighConfidence(_ lhs: TrainingSessionComponent, _ rhs: TrainingSessionComponent) -> Bool {
+            guard coversPart(lhs, rhs) else { return false }
             if isHighConfidence(lhs.row, rhs.row) { return true }
             if let parts = partMembersById[lhs.id] {
                 return parts.contains { isHighConfidence($0, rhs.row) }

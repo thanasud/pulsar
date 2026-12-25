@@ -212,4 +212,19 @@ final class TrainingSessionResolverTests: XCTestCase {
         XCTAssertEqual(result.sessions.count, 2)
         XCTAssertFalse(result.sessions.contains { $0.id.hasPrefix("parts|") })
     }
+
+
+    /// A workout of another source inside a rest is its own session, not a copy of the group around it.
+    func testWorkoutInsideARestStaysItsOwnSession() {
+        let links: [WorkoutKey: String] = [
+            WorkoutKey(deviceId: "my-whoop", startTs: 0, sport: "soccer"): "g",
+            WorkoutKey(deviceId: "my-whoop", startTs: 2400, sport: "soccer"): "g",
+        ]
+        let rows = [row(0, 600, sport: "soccer", source: "detected-confirmed"),
+                    row(2400, 3600, sport: "soccer", source: "detected-confirmed"),
+                    row(700, 2300, sport: "soccer", source: "manual")]
+        let result = TrainingSessionResolver.resolve(rows: rows, metadata: [], links: [], preferences: [], partLinks: links)
+        XCTAssertEqual(result.sessions.count, 2)
+        XCTAssertTrue(result.ambiguous.isEmpty)
+    }
 }

@@ -116,4 +116,19 @@ final class TrainingSessionRatingStoreTests: XCTestCase {
         XCTAssertEqual(keptOther, other)
     }
 
+
+    /// An ordinary session's id is derived from its start and sport, so its rating is found by the start alone.
+    func testRekeyFindsAnOrdinarySessionByItsStart() async throws {
+        let store = try await WhoopStore.inMemory()
+        try await store.upsertTrainingSessionRating(.init(id: "a", sessionId: "session|manual|1000|soccer", workoutStartTs: 1000,
+                                                          ratedAtTs: 1, rpe: 7, sport: nil, source: TrainingSessionRating.manualSource))
+        try await store.upsertTrainingSessionRating(.init(id: "b", sessionId: "parts|x", workoutStartTs: 1000,
+                                                          ratedAtTs: 1, rpe: 5, sport: nil, source: TrainingSessionRating.manualSource))
+        let moved = try await store.rekeyTrainingSessionRating(fromSessionId: nil, fromStartTs: 1000,
+                                                               toSessionId: "parts|g1", toStartTs: 1000)
+        XCTAssertEqual(moved, 1)
+        let ratings = try await store.trainingSessionRatings(from: 0, to: 5000)
+        XCTAssertEqual(ratings.first { $0.id == "a" }?.sessionId, "parts|g1")
+        XCTAssertEqual(ratings.first { $0.id == "b" }?.sessionId, "parts|x")
+    }
 }

@@ -3433,26 +3433,34 @@ final class Repository: ObservableObject {
         let now = Int(Date().timeIntervalSince1970)
         let lo = now - days * 86_400
         let hi = now + 86_400
-        // R2 order: raw -> heart-rate fills -> reconcile per part -> fold -> dedupCrossSource.
-        let filtered = await rawWorkoutRows(from: lo, to: hi)
-        let filled = await overlayWorkoutFills(filtered, store: store)
-        let partLinks = (try? await store.workoutParts(from: lo, to: hi)) ?? [:]
-        let reconciled: [WorkoutRow]
-        if let reconcileHrCap {
-            reconciled = await reconcileWorkoutHrWithTrace(filled, store: store, cap: reconcileHrCap, partLinks: partLinks)
-        } else {
-            reconciled = await reconcileWorkoutHrWithTrace(filled, store: store, partLinks: partLinks)
-        }
-        let folded = partLinks.isEmpty ? reconciled : WorkoutParts.fold(rows: reconciled, links: partLinks)
+        let (others, parts) = WorkoutParts.separated(await rawWorkoutRows(from: lo, to: hi),
+                                                     links: (try? await store.workoutParts(from: lo, to: hi)) ?? [:])
+        // Linked parts always stay; a copy of one from another source goes before the general de-duplication.
+        let filtered = parts.isEmpty ? others : others.filter { row in !parts.contains { WorkoutParts.isTwin(row, of: $0.row) } }
+        // #687: collapse the SAME activity tracked live under the strap AND imported from Health Connect /
+        // Apple Health into one richer entry , they sit under different sources so without this they show
+        // as two sessions. Dedup runs on the dismissed-filtered set, before the final newest-first sort.
         let deduped: [WorkoutRow]
         if TestCentre.active(.workouts), workoutsLog != nil {
-            let (kept, trace) = WorkoutSource.dedupCrossSourceTrace(folded)
+            let (kept, trace) = WorkoutSource.dedupCrossSourceTrace(filtered)
             for line in trace { emitWorkouts(line) }
             deduped = kept
         } else {
-            deduped = WorkoutSource.dedupCrossSource(folded)
+            deduped = WorkoutSource.dedupCrossSource(filtered)
         }
-        return deduped.sorted { $0.startTs > $1.startTs }
+        // The heart rate NOOP filled into Apple Health rows goes on AFTER the twins are resolved (a filled
+        // value must not make an imported row the richer twin) and BEFORE the display reconcile, which then
+        // only reaches rows neither source nor fill could describe.
+        let visible = await overlayWorkoutFills((deduped + parts.map(\.row)).sorted { $0.startTs > $1.startTs }, store: store)
+        let partLinks = Dictionary(parts.map { (WorkoutKey(deviceId: deviceId, startTs: $0.row.startTs, sport: $0.row.sport), $0.groupId) },
+                                   uniquingKeysWith: { first, _ in first })
+        let out: [WorkoutRow]
+        if let reconcileHrCap {
+            out = await reconcileWorkoutHrWithTrace(visible, store: store, cap: reconcileHrCap, partLinks: partLinks)
+        } else {
+            out = await reconcileWorkoutHrWithTrace(visible, store: store, partLinks: partLinks)
+        }
+        return partLinks.isEmpty ? out : WorkoutParts.fold(rows: out, links: partLinks)
     }
 
     /// Returns the reconciled member parts of `row` ordered by start time. An ordinary workout without
@@ -3462,19 +3470,29 @@ final class Repository: ObservableObject {
         let links = (try? await store.workoutParts(from: row.startTs - 60, to: row.endTs + 60)) ?? [:]
         guard let groupId = WorkoutParts.groupId(for: row, in: links),
               let keys = try? await store.workoutPartKeys(groupId: groupId),
-              keys.count > 1 else {
+              let first = keys.first?.startTs, let last = keys.last?.startTs, keys.count > 1 else {
             return [row]
         }
-        var parts: [WorkoutRow] = []
-        for key in keys {
-            let found = (try? await store.workouts(deviceId: key.deviceId, from: key.startTs, to: key.startTs, limit: 20)) ?? []
-            if let match = found.first(where: { $0.startTs == key.startTs && $0.sport == key.sport }) {
-                parts.append(match)
-            }
-        }
+        // Through the union reader, so a part kept under an earlier strap is found as well.
+        let groupLinks = links.filter { $0.value == groupId }
+        let parts = await rawWorkoutRows(from: first, to: last)
+            .filter { WorkoutParts.groupId(for: $0, in: groupLinks) != nil }
         guard !parts.isEmpty else { return [row] }
         let filled = await overlayWorkoutFills(parts.sorted { $0.startTs < $1.startTs }, store: store)
         return await reconcileWorkoutHrWithTrace(filled, store: store, cap: filled.count)
+    }
+
+    /// Where the row of one workout is stored, the active strap first: a part kept from an earlier strap has to be
+    /// linked and removed there.
+    private func workoutKeys(of row: WorkoutRow, store: WhoopStore) async -> [WorkoutKey] {
+        var keys: [WorkoutKey] = []
+        for id in Self.deletableWorkoutNamespaces(rawIds: rawPhysiologyReadIds(store: store)) {
+            let found = (try? await store.workouts(deviceId: id, from: row.startTs, to: row.startTs, limit: 20)) ?? []
+            if found.contains(where: { $0.sport == row.sport }) {
+                keys.append(WorkoutKey(deviceId: id, startTs: row.startTs, sport: row.sport))
+            }
+        }
+        return keys.filter { $0.deviceId == deviceId } + keys.filter { $0.deviceId != deviceId }
     }
 
     /// Saves a single- or multi-part workout edit in one atomic `WhoopStore.replaceWorkoutParts` transaction.
@@ -3488,29 +3506,23 @@ final class Repository: ObservableObject {
         let sortedOld = replacing.sorted { $0.startTs < $1.startTs }
         if sortedNew.count == 1 && sortedOld.count <= 1 {
             let old = sortedOld.first
-            await saveManualWorkout(sortedNew[0], replacing: old)
+            guard await saveManualWorkout(sortedNew[0], replacing: old) else { return false }
             if let old, let store = await ensureStore(),
                old.startTs != sortedNew[0].startTs || old.sport != sortedNew[0].sport {
-                let oldKeys = [WorkoutKey(deviceId: deviceId, startTs: old.startTs, sport: old.sport)]
-                let oldGroupId = (try? await store.workoutParts(keys: oldKeys))?[oldKeys[0]]
                 try? await store.rekeyTrainingSessionRating(
-                    fromSessionId: oldGroupId.map(WhoopStore.workoutPartsSessionId(groupId:)),
-                    fromStartTs: old.startTs,
-                    toSessionId: nil,
-                    toStartTs: sortedNew[0].startTs)
+                    fromSessionId: nil, fromStartTs: old.startTs, toSessionId: nil, toStartTs: sortedNew[0].startTs)
             }
             return true
         }
 
         guard let store = await ensureStore() else { return false }
         let now = Int(Date().timeIntervalSince1970)
-        let oldKeys = sortedOld.map { WorkoutKey(deviceId: deviceId, startTs: $0.startTs, sport: $0.sport) }
-        let existingLinks = (try? await store.workoutParts(keys: oldKeys)) ?? [:]
-        let oldGroupId = existingLinks.values.first
+        var oldKeys: [[WorkoutKey]] = []
+        for old in sortedOld { oldKeys.append(await workoutKeys(of: old, store: store)) }
+        let existingLinks = (try? await store.workoutParts(keys: oldKeys.flatMap { $0 })) ?? [:]
+        let oldGroupId = existingLinks.values.sorted().first
         let groupId = oldGroupId ?? UUID().uuidString
-
-        let oldByKey = Dictionary(uniqueKeysWithValues: sortedOld.map { ("\($0.startTs)|\($0.sport)", $0) })
-        var matchedOldKeys = Set<String>()
+        let continued = WorkoutParts.continued(sortedNew, from: sortedOld)
         var upserts: [WorkoutPartWrite] = []
         var newGroupKeys: [WorkoutKey] = []
         var removeLinkKeys: [WorkoutKey] = []
@@ -3519,27 +3531,25 @@ final class Repository: ObservableObject {
 
         // Split a typed total calories or distance proportionally by part minutes when saving multiple parts.
         let totalDuration = max(1.0, sortedNew.reduce(0.0) { $0 + WorkoutParts.partDuration($1) })
-        let newCount = sortedNew.count
 
         for (index, rawPart) in sortedNew.enumerated() {
-            let partKeyId = "\(rawPart.startTs)|\(rawPart.sport)"
-            let matchedOld = oldByKey[partKeyId] ?? (index < sortedOld.count && sortedNew.count == sortedOld.count ? sortedOld[index] : nil)
             let partKcal: Double?
-            if let typedKcal, newCount > 1 {
+            if let typedKcal {
                 partKcal = (typedKcal * (WorkoutParts.partDuration(rawPart) / totalDuration) * 100).rounded() / 100
             } else {
                 partKcal = rawPart.energyKcal
             }
 
-            if let old = matchedOld {
-                let oldKeyId = "\(old.startTs)|\(old.sport)"
-                matchedOldKeys.insert(oldKeyId)
-                let untouched = old.startTs == rawPart.startTs && old.endTs == rawPart.endTs
+            if let oldIndex = continued[index] {
+                let old = sortedOld[oldIndex]
+                // A grandfathered detected bout is stored under its computed owner and becomes a logged part.
+                let wasDetected = WorkoutSource.classify(old.source) == .detected
+                let untouched = !wasDetected && !oldKeys[oldIndex].isEmpty && old.startTs == rawPart.startTs && old.endTs == rawPart.endTs
                     && old.sport == rawPart.sport && old.energyKcal == partKcal
                     && old.distanceM == rawPart.distanceM && old.notes == rawPart.notes
                     && old.avgHr == rawPart.avgHr
                 if untouched {
-                    newGroupKeys.append(WorkoutKey(deviceId: deviceId, startTs: old.startTs, sport: old.sport))
+                    newGroupKeys.append(oldKeys[oldIndex][0])
                     continue
                 }
                 let timesChanged = old.startTs != rawPart.startTs || old.endTs != rawPart.endTs
@@ -3567,6 +3577,11 @@ final class Repository: ObservableObject {
                     energyAction = .set(kind: WorkoutEnergySource.entered.rawValue, updatedAtTs: now)
                 } else if timesChanged {
                     energyAction = .clear
+                } else if keyChanged, let key = oldKeys[oldIndex].first,
+                          let kind = (try? await store.workoutEnergySources(
+                              deviceId: key.deviceId, from: key.startTs, to: key.startTs))?[key] {
+                    // Only the sport changed: where the calories came from follows onto the new key.
+                    energyAction = .set(kind: kind.rawValue, updatedAtTs: now)
                 } else {
                     energyAction = .keep
                 }
@@ -3575,14 +3590,13 @@ final class Repository: ObservableObject {
                                                 energyAction: energyAction))
                 let newKey = WorkoutKey(deviceId: deviceId, startTs: updatedRow.startTs, sport: updatedRow.sport)
                 newGroupKeys.append(newKey)
-                if keyChanged {
-                    let oldWK = WorkoutKey(deviceId: deviceId, startTs: old.startTs, sport: old.sport)
-                    removeLinkKeys.append(oldWK)
-                    if WorkoutSource.classify(old.source) == .detected {
-                        detectedToDismiss.append(old)
-                    } else {
-                        deleteKeys.append(oldWK)
-                    }
+                if wasDetected {
+                    detectedToDismiss.append(old)
+                } else {
+                    // The old key, and copies under another strap that would otherwise come back.
+                    let gone = oldKeys[oldIndex].filter { $0 != newKey }
+                    removeLinkKeys += gone
+                    deleteKeys += gone
                 }
             } else {
                 let newRow = WorkoutRow(
@@ -3608,13 +3622,12 @@ final class Repository: ObservableObject {
             }
         }
 
-        for old in sortedOld where !matchedOldKeys.contains("\(old.startTs)|\(old.sport)") {
-            let oldWK = WorkoutKey(deviceId: deviceId, startTs: old.startTs, sport: old.sport)
-            removeLinkKeys.append(oldWK)
+        for (index, old) in sortedOld.enumerated() where !continued.contains(index) {
+            removeLinkKeys += oldKeys[index]
             if WorkoutSource.classify(old.source) == .detected {
                 detectedToDismiss.append(old)
             } else {
-                deleteKeys.append(oldWK)
+                deleteKeys += oldKeys[index]
             }
         }
 
@@ -3968,25 +3981,26 @@ final class Repository: ObservableObject {
     ///    then retires the stale strap row. A failed write therefore preserves the original;
     ///  - an IMPORTED row is never passed here as `replacing` (duplicating one is a pure add), so its
     ///    history is never touched.
-    func saveManualWorkout(_ row: WorkoutRow, replacing old: WorkoutRow? = nil) async {
+    @discardableResult
+    func saveManualWorkout(_ row: WorkoutRow, replacing old: WorkoutRow? = nil) async -> Bool {
         defer { scheduleEnergyRefresh(coveringStart: min(row.startTs, old?.startTs ?? row.startTs)) }
         // A session logged by hand over an open activity suggestion answers it (decision 2026-10-31).
         defer { Task { await ActivitySuggestionCenter.shared.noteLogged(row) } }
-        guard let store = await ensureStore() else { return }
+        guard let store = await ensureStore() else { return false }
         if let old, WorkoutSource.classify(old.source) == .detected {
             // Write the replacement first. If that insert fails, the grandfathered source row and its
             // visibility remain untouched; a failed explicit edit must not turn into data loss.
             do { _ = try await store.upsertWorkouts([row], deviceId: deviceId) }
-            catch { return }
+            catch { return false }
             await recordManualEnergySource(for: row, replacing: old, store: store)
             await dismissDetected(old)
-            return
+            return true
         } else if let old, old.startTs != row.startTs || old.sport != row.sport {
             // Write the replacement before deleting anything. If SQLite rejects the insert, leave both the
             // original row and its route untouched; if the later delete fails, the recoverable result is two
             // rows rather than lost history.
             do { _ = try await store.upsertWorkouts([row], deviceId: deviceId) }
-            catch { return }
+            catch { return false }
             await recordManualEnergySource(for: row, replacing: old, store: store)
             // #10: the GPS route lives in RouteStore keyed by the natural key (startTs + sport), NOT in the
             // DB row. Copy it only after the replacement row is durable. Keep the old copy until the old
@@ -4022,10 +4036,11 @@ final class Repository: ObservableObject {
             } catch {
                 // Replacement and both route keys remain available; retrying the edit is safe.
             }
-            return
+            return true
         }
-        guard (try? await store.upsertWorkouts([row], deviceId: deviceId)) != nil else { return }
+        guard (try? await store.upsertWorkouts([row], deviceId: deviceId)) != nil else { return false }
         await recordManualEnergySource(for: row, replacing: old, store: store)
+        return true
     }
 
     /// Original capture evidence belongs only to manually recorded rows, never their imported twins.
@@ -4113,6 +4128,13 @@ final class Repository: ObservableObject {
                     await dismissDetected(part)
                 }
                 _ = try? await store.deleteWorkoutPartGroup(groupId)
+                // Copies under another strap would otherwise come back (#2278).
+                for id in Self.deletableWorkoutNamespaces(rawIds: rawPhysiologyReadIds(store: store)) {
+                    for part in parts {
+                        _ = try? await store.deleteWorkouts(deviceId: id, sport: part.sport,
+                                                            from: part.startTs, to: part.startTs)
+                    }
+                }
                 scheduleEnergyRefresh(coveringStart: parts[0].startTs)
                 return
             }

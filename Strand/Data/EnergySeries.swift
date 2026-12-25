@@ -492,6 +492,7 @@ extension Repository {
         let calibration = await energyCalibrationState(store: store)
         let activeFactor = calibration.status == .active ? (calibration.factor ?? 1) : 1
 
+        let partLinks = (try? await store.workoutParts(from: earliest, to: latest)) ?? [:]
         var bucketsByDay: [String: [WorkoutEnergyEstimate.StrapBucket]] = [:]
         var result: [String: Double] = [:]
         for row in candidates {
@@ -511,7 +512,7 @@ extension Repository {
                 }
                 buckets += bucketsByDay[day] ?? []
             }
-            let parts = await workoutParts(of: row)
+            let parts = WorkoutParts.groupId(for: row, in: partLinks) == nil ? [row] : await workoutParts(of: row)
             var totalKcal = 0.0
             var pricedAny = false
             for part in parts where part.endTs > part.startTs {
