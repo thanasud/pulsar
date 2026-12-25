@@ -3298,15 +3298,14 @@ final class AppModel: ObservableObject {
         TrainingGuidancePrefs.illnessRaised = result.level == .raised
         // The amber banner payload reflects the raised / already-unwell levels only (the calmer levels
         // surface in the Health hub's Heads-Up card, never as a scary banner).
-        switch result.level {
-        case .raised:
-            healthAlert = HealthAlert(message: result.message ?? .raised,
-                                      firedSignals: result.firedSignals)
-        case .alreadyUnwell:
-            healthAlert = HealthAlert(message: result.message ?? .alreadyUnwell,
-                                      firedSignals: result.firedSignals)
-        case .quiet, .mild, .suppressed:
-            healthAlert = nil
+        let alert: HealthAlert? = switch result.level {
+        case .raised: HealthAlert(message: result.message ?? .raised, firedSignals: result.firedSignals)
+        case .alreadyUnwell: HealthAlert(message: result.message ?? .alreadyUnwell, firedSignals: result.firedSignals)
+        case .quiet, .mild, .suppressed: nil
+        }
+        // The banner stands over the page's content, so what is under it moves aside instead of jumping.
+        if alert != healthAlert {
+            withAnimation(NoopMotion.gated(NoopMotion.card, reduced: LiquidMotion.quietNow)) { healthAlert = alert }
         }
         // Every evaluation is reported, raised or clear: the notifier keeps the clear-to-raised edge in
         // persisted state, so a cold start (healthAlert starts nil) can no longer fake a transition.

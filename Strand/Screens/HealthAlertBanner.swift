@@ -30,6 +30,7 @@ struct HealthAlertBanner: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel(copy)
+            .softCardTransition()
         }
     }
 }
