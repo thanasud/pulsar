@@ -121,7 +121,8 @@ final class JournalPageChangeTests: XCTestCase {
         let store = try await store(asking: "magnesium")
         try await JournalBook.answer(store: store, day: yesterday, id: "magnesium", answer: true, amount: 300, unit: "mg",
                                      minuteOfDay: 21 * 60)
-        let offered = try XCTUnwrap(row(try await read(store), "magnesium"))
+        let before = try await read(store)
+        let offered = try XCTUnwrap(row(before, "magnesium"))
         XCTAssertEqual(offered.state, "suggested")
         try await check(.answer(id: "magnesium", yes: false), store)
         let shown = try await check(.clear(id: "magnesium"), store, remembered: ["magnesium": offered])
@@ -136,7 +137,8 @@ final class JournalPageChangeTests: XCTestCase {
     /// stored page does, and clearing takes it off again.
     func testAnAnswerToAnEntryNotOnThePageJoinsIt() async throws {
         let store = try await store(asking: "sauna")
-        XCTAssertNil(row(try await read(store), "sleep_quality_felt"))
+        let before = try await read(store)
+        XCTAssertNil(row(before, "sleep_quality_felt"))
         let shown = try await check(.scale(id: "sleep_quality_felt", step: 4), store)
         XCTAssertEqual(row(shown, "sleep_quality_felt")?.scale, 4)
         let cleared = try await check(.clear(id: "sleep_quality_felt"), store)
