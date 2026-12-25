@@ -128,4 +128,88 @@ final class TrainingSessionResolverTests: XCTestCase {
                                                      decisions: [decision], preferences: [])
         XCTAssertEqual(result.sessions.count, 2)
     }
+
+    /// R2: A whole-evening Apple Watch twin over a 3-part football group merges INTO the group.
+    /// The parts keep time, minutes, calories, heart rate and effort; the twin only fills missing fields.
+    func testWholeEveningWatchTwinMergesIntoPartsGroup() {
+        let p1 = WorkoutRow(startTs: 0, endTs: 1140, sport: "soccer", source: "detected-confirmed",
+                            durationS: 1140, energyKcal: 200, avgHr: 150, maxHr: 175, strain: 30,
+                            distanceM: nil, zonesJSON: nil, notes: "league", steps: nil)
+        let p2 = WorkoutRow(startTs: 2160, endTs: 3480, sport: "soccer", source: "detected-confirmed",
+                            durationS: 1320, energyKcal: 250, avgHr: 160, maxHr: 184, strain: 35,
+                            distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let p3 = WorkoutRow(startTs: 4740, endTs: 5940, sport: "soccer", source: "detected-confirmed",
+                            durationS: 1200, energyKcal: 210, avgHr: 155, maxHr: 180, strain: 32,
+                            distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let watch = WorkoutRow(startTs: 10, endTs: 5930, sport: "Soccer", source: "apple-health",
+                               durationS: 5920, energyKcal: 900, avgHr: 140, maxHr: 190, strain: 50,
+                               distanceM: 6800, zonesJSON: nil, notes: "watch", steps: 7700)
+        let links: [WorkoutKey: String] = [
+            WorkoutKey(deviceId: "my-whoop", startTs: 0, sport: "soccer"): "evening-1",
+            WorkoutKey(deviceId: "my-whoop", startTs: 2160, sport: "soccer"): "evening-1",
+            WorkoutKey(deviceId: "my-whoop", startTs: 4740, sport: "soccer"): "evening-1",
+        ]
+
+        let result = TrainingSessionResolver.resolve(rows: [p1, p2, p3, watch], metadata: [], links: [],
+                                                     preferences: [], partLinks: links)
+        XCTAssertEqual(result.sessions.count, 1)
+        let session = result.sessions[0]
+        XCTAssertEqual(session.id, "parts|evening-1")
+        XCTAssertEqual(session.fusionOrigin, "parts")
+        XCTAssertEqual(session.row.startTs, 0)
+        XCTAssertEqual(session.row.endTs, 5940)
+        XCTAssertEqual(session.row.durationS, 61 * 60)
+        XCTAssertEqual(session.row.energyKcal, 660)
+        XCTAssertEqual(session.row.maxHr, 184)
+        XCTAssertEqual(session.row.notes, "league")
+        XCTAssertEqual(session.row.distanceM, 6800)
+        XCTAssertEqual(session.row.steps, 7700)
+        XCTAssertTrue(result.generatedLinks.isEmpty)
+    }
+
+    /// R2: An Apple Watch twin covering ONLY part 2 (starting 36 min after part 1) still merges INTO
+    /// the parts group, keeping the group's totals and adding only what is missing.
+    func testSinglePartWatchTwinMergesIntoPartsGroup() {
+        let p1 = WorkoutRow(startTs: 0, endTs: 1140, sport: "soccer", source: "manual",
+                            durationS: 1140, energyKcal: 200, avgHr: 150, maxHr: 175, strain: 30,
+                            distanceM: nil, zonesJSON: nil, notes: "evening", steps: nil)
+        let p2 = WorkoutRow(startTs: 2160, endTs: 3480, sport: "soccer", source: "manual",
+                            durationS: 1320, energyKcal: 250, avgHr: 160, maxHr: 184, strain: 35,
+                            distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let p3 = WorkoutRow(startTs: 4740, endTs: 5940, sport: "soccer", source: "manual",
+                            durationS: 1200, energyKcal: 210, avgHr: 155, maxHr: 180, strain: 32,
+                            distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let watchPart2 = WorkoutRow(startTs: 2170, endTs: 3470, sport: "Soccer", source: "apple-health",
+                                    durationS: 1300, energyKcal: 310, avgHr: 162, maxHr: 188, strain: 40,
+                                    distanceM: 2500, zonesJSON: nil, notes: nil, steps: 2800)
+        let links: [WorkoutKey: String] = [
+            WorkoutKey(deviceId: "my-whoop", startTs: 0, sport: "soccer"): "evening-2",
+            WorkoutKey(deviceId: "my-whoop", startTs: 2160, sport: "soccer"): "evening-2",
+            WorkoutKey(deviceId: "my-whoop", startTs: 4740, sport: "soccer"): "evening-2",
+        ]
+
+        let result = TrainingSessionResolver.resolve(rows: [p1, p2, p3, watchPart2], metadata: [], links: [],
+                                                     preferences: [], partLinks: links)
+        XCTAssertEqual(result.sessions.count, 1)
+        let session = result.sessions[0]
+        XCTAssertEqual(session.id, "parts|evening-2")
+        XCTAssertEqual(session.row.startTs, 0)
+        XCTAssertEqual(session.row.endTs, 5940)
+        XCTAssertEqual(session.row.durationS, 61 * 60)
+        XCTAssertEqual(session.row.energyKcal, 660)
+        XCTAssertEqual(session.row.maxHr, 184)
+        XCTAssertEqual(session.row.distanceM, 2500)
+        XCTAssertEqual(session.row.steps, 2800)
+        XCTAssertTrue(result.generatedLinks.isEmpty)
+    }
+
+    /// R2: Without any `workoutPart` links, resolver output is unchanged.
+    func testNoPartLinksPreservesExistingBehavior() {
+        let p1 = row(0, 1140, sport: "soccer", source: "manual")
+        let p2 = row(2160, 3480, sport: "soccer", source: "manual")
+        let result = TrainingSessionResolver.resolve(rows: [p1, p2], metadata: [], links: [],
+                                                     preferences: [], partLinks: [:])
+        XCTAssertEqual(result.sessions.count, 2)
+        XCTAssertFalse(result.sessions.contains { $0.id.hasPrefix("parts|") })
+    }
 }

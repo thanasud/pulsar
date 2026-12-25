@@ -285,6 +285,32 @@ public enum WorkoutParts {
         return result
     }
 
+    /// Matches a `WorkoutRow` to a `workoutPart` group without letting a cross-source twin (for example an
+    /// Apple Health workout on the same second and sport) claim a strap or manual part link.
+    public static func groupId(for row: WorkoutRow, in links: [WorkoutKey: String]) -> String? {
+        guard !links.isEmpty else { return nil }
+        let isApple = WorkoutSource.isAppleHealth(row.source)
+        let isHevy = row.source == "hevy"
+        let isLifting = row.source == "lifting"
+        let isActivityFile = row.source == "activity-file"
+        for (key, groupId) in links where key.startTs == row.startTs && key.sport == row.sport {
+            if isApple {
+                if key.deviceId == "apple-health" || key.deviceId == "apple_health" { return groupId }
+            } else if isHevy {
+                if key.deviceId == "hevy" { return groupId }
+            } else if isLifting {
+                if key.deviceId == "lifting" { return groupId }
+            } else if isActivityFile {
+                if key.deviceId == "activity-file" { return groupId }
+            } else if key.deviceId != "apple-health" && key.deviceId != "apple_health"
+                        && key.deviceId != "hevy" && key.deviceId != "lifting"
+                        && key.deviceId != "activity-file" {
+                return groupId
+            }
+        }
+        return nil
+    }
+
     /// Stable duration of one part in seconds.
     public static func partDuration(_ row: WorkoutRow) -> Double {
         row.durationS ?? Double(max(0, row.endTs - row.startTs))

@@ -58,16 +58,41 @@ public enum TrainingSessionResolver {
     public static func resolve(rows: [WorkoutRow], metadata: [WorkoutSourceMetadataRow],
                         links: [TrainingSessionLinkRow], decisions: [TrainingSessionPairDecisionRow] = [],
                         preferences: [TrainingSessionPreferenceRow],
+                        partLinks: [WorkoutKey: String] = [:],
                         nowTs: Int = Int(Date().timeIntervalSince1970)) -> TrainingSessionFusionResult {
         let metadataByNatural = Dictionary(grouping: metadata) { "\($0.source)|\($0.startTs)|\(WorkoutSource.sportKey($0.sport))" }
         let linkByKey = Dictionary(uniqueKeysWithValues: links.map { ($0.componentKey, $0) })
         let preferenceBySession = Dictionary(uniqueKeysWithValues: preferences.map { ($0.sessionId, $0) })
         let decisionByPair = Dictionary(uniqueKeysWithValues: decisions.map { (pairKey($0.leftKey, $0.rightKey), $0.decision) })
-        let components = rows.map { row -> TrainingSessionComponent in
-            let natural = "\(row.source)|\(row.startTs)|\(WorkoutSource.sportKey(row.sport))"
-            let meta = metadataByNatural[natural]?.first
-            let key = meta?.componentKey ?? natural
-            return TrainingSessionComponent(id: key, row: row, metadata: meta)
+
+        var components: [TrainingSessionComponent] = []
+        var partMembersById: [String: [WorkoutRow]] = [:]
+        if partLinks.isEmpty {
+            components = rows.map { row -> TrainingSessionComponent in
+                let natural = "\(row.source)|\(row.startTs)|\(WorkoutSource.sportKey(row.sport))"
+                let meta = metadataByNatural[natural]?.first
+                let key = meta?.componentKey ?? natural
+                return TrainingSessionComponent(id: key, row: row, metadata: meta)
+            }
+        } else {
+            var grouped: [String: [WorkoutRow]] = [:]
+            for row in rows {
+                if let groupId = WorkoutParts.groupId(for: row, in: partLinks) {
+                    grouped[groupId, default: []].append(row)
+                } else {
+                    let natural = "\(row.source)|\(row.startTs)|\(WorkoutSource.sportKey(row.sport))"
+                    let meta = metadataByNatural[natural]?.first
+                    let key = meta?.componentKey ?? natural
+                    components.append(TrainingSessionComponent(id: key, row: row, metadata: meta))
+                }
+            }
+            for (groupId, groupRows) in grouped {
+                let sortedMembers = groupRows.sorted { $0.startTs < $1.startTs }
+                let folded = WorkoutParts.folded(sortedMembers)
+                let sessionId = WhoopStore.workoutPartsSessionId(groupId: groupId)
+                components.append(TrainingSessionComponent(id: sessionId, row: folded, metadata: nil))
+                partMembersById[sessionId] = sortedMembers
+            }
         }
         var parent = Array(components.indices)
         func root(_ value: Int) -> Int {
@@ -88,20 +113,45 @@ public enum TrainingSessionResolver {
 
         // Candidate pairing by a time-ordered sweep rather than every pair: a component can only pair
         // with one that STARTS within `candidateStartWindow`, so the walk stops as soon as the sorted
-        // neighbour is out of reach. All-pairs was quadratic in the window's row count, which the Cardio
-        // screen's "All" range (4000 days) and the workout detail both hand thousands of rows.
+        // neighbour is out of reach. For a folded multi-part group, the sweep runs through the group's
+        // end so a twin covering only a later part can still pair into it (R2).
+        func matchesCandidate(_ lhs: TrainingSessionComponent, _ rhs: TrainingSessionComponent) -> Bool {
+            if overlapShare(lhs.row, rhs.row) > 0.5 && abs(lhs.row.startTs - rhs.row.startTs) <= candidateStartWindow {
+                return true
+            }
+            if let parts = partMembersById[lhs.id] {
+                return parts.contains { overlapShare($0, rhs.row) > 0.5 && abs($0.startTs - rhs.row.startTs) <= candidateStartWindow }
+            }
+            if let parts = partMembersById[rhs.id] {
+                return parts.contains { overlapShare($0, lhs.row) > 0.5 && abs($0.startTs - lhs.row.startTs) <= candidateStartWindow }
+            }
+            return false
+        }
+        func matchesHighConfidence(_ lhs: TrainingSessionComponent, _ rhs: TrainingSessionComponent) -> Bool {
+            if isHighConfidence(lhs.row, rhs.row) { return true }
+            if let parts = partMembersById[lhs.id] {
+                return parts.contains { isHighConfidence($0, rhs.row) }
+            }
+            if let parts = partMembersById[rhs.id] {
+                return parts.contains { isHighConfidence($0, lhs.row) }
+            }
+            return false
+        }
         var candidateSets: [Int: [Int]] = [:]
         let byStart = components.indices.sorted { components[$0].row.startTs < components[$1].row.startTs }
         for (position, i) in byStart.enumerated() {
+            let maxStart = partMembersById[components[i].id] != nil
+                ? components[i].row.endTs + candidateStartWindow
+                : components[i].row.startTs + candidateStartWindow
             for other in byStart[(position + 1)...] {
-                guard components[other].row.startTs - components[i].row.startTs <= candidateStartWindow else { break }
+                guard components[other].row.startTs <= maxStart else { break }
                 let (a, b) = (min(i, other), max(i, other))
                 guard WorkoutSource.classify(components[a].row.source) != WorkoutSource.classify(components[b].row.source),
                       compatible(components[a].kind, components[b].kind) else { continue }
                 let decision = decisionByPair[pairKey(components[a].id, components[b].id)]
                 if decision == "separate" { continue }
                 if decision == "merge" { join(a, b); continue }
-                if overlapShare(components[a].row, components[b].row) > 0.5 {
+                if matchesCandidate(components[a], components[b]) {
                     candidateSets[a, default: []].append(b)
                     candidateSets[b, default: []].append(a)
                 }
@@ -110,13 +160,13 @@ public enum TrainingSessionResolver {
         var ambiguous: [[TrainingSessionComponent]] = []
         for i in components.indices {
             guard let candidates = candidateSets[i], !candidates.isEmpty else { continue }
-            let high = candidates.filter { isHighConfidence(components[i].row, components[$0].row) }
+            let high = candidates.filter { matchesHighConfidence(components[i], components[$0]) }
             // Auto-link only a MUTUALLY unambiguous pair: each side's single high-confidence partner is
             // the other. Anything else — one row overlapping two candidates, or a partner that also
             // matches a third row — is the wearer's call, so it stays separate and is reported once,
             // by its lowest-indexed member, rather than once per member.
             let mutual = high.count == 1
-                && (candidateSets[high[0]]?.filter { isHighConfidence(components[high[0]].row, components[$0].row) }.count ?? 0) == 1
+                && (candidateSets[high[0]]?.filter { matchesHighConfidence(components[high[0]], components[$0]) }.count ?? 0) == 1
             if mutual {
                 join(i, high[0])
             } else if candidates.allSatisfy({ $0 > i }) {
@@ -128,9 +178,10 @@ public enum TrainingSessionResolver {
         var generated: [TrainingSessionLinkRow] = []
         let sessions = groups.values.map { indices -> UnifiedTrainingSession in
             let members = indices.map { components[$0] }
+            let partsComponent = members.first { $0.id.hasPrefix(WhoopStore.workoutPartsSessionPrefix) }
             let persistedId = members.compactMap { linkByKey[$0.id]?.sessionId }.sorted().first
-            let sessionId = persistedId ?? "session|\(members.map(\.id).sorted().first ?? UUID().uuidString)"
-            if members.count > 1 {
+            let sessionId = partsComponent?.id ?? persistedId ?? "session|\(members.map(\.id).sorted().first ?? UUID().uuidString)"
+            if partsComponent == nil && members.count > 1 {
                 generated += members.filter { linkByKey[$0.id] == nil }.map {
                     TrainingSessionLinkRow(componentKey: $0.id, sessionId: sessionId,
                                            origin: "automatic", updatedAtTs: nowTs)
@@ -139,11 +190,11 @@ public enum TrainingSessionResolver {
             let preferredKind = preferenceBySession[sessionId]?.activityKind.flatMap(TrainingActivityKind.init(rawValue:))
             let preferredPrimary = preferenceBySession[sessionId]?.primaryComponentKey
                 .flatMap { key in members.first { $0.id == key } }
-            let primary = preferredPrimary ?? primaryComponent(in: members)
+            let primary = partsComponent ?? preferredPrimary ?? primaryComponent(in: members)
             return UnifiedTrainingSession(id: sessionId, kind: preferredKind ?? primary.kind,
                                           row: mergedRow(primary: primary, components: members),
                                           components: members.sorted { $0.row.startTs < $1.row.startTs },
-                                          fusionOrigin: persistedId == nil ? "automatic" : "persisted")
+                                          fusionOrigin: partsComponent != nil ? "parts" : (persistedId == nil ? "automatic" : "persisted"))
         }.sorted { $0.row.startTs > $1.row.startTs }
         return .init(sessions: sessions, ambiguous: ambiguous, generatedLinks: generated)
     }
@@ -212,8 +263,9 @@ extension TrainingSessionResolver {
         let links = (try? await store.trainingSessionLinks()) ?? []
         let decisions = (try? await store.trainingSessionPairDecisions()) ?? []
         let preferences = (try? await store.trainingSessionPreferences()) ?? []
+        let partLinks = (try? await store.workoutParts(from: lo, to: hi)) ?? [:]
         let result = resolve(rows: rows, metadata: metadata, links: links, decisions: decisions,
-                             preferences: preferences, nowTs: now)
+                             preferences: preferences, partLinks: partLinks, nowTs: now)
         if !result.generatedLinks.isEmpty { try? await store.upsertTrainingSessionLinks(result.generatedLinks) }
         return result
     }
