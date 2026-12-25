@@ -103,7 +103,7 @@ struct ForgeFoodView: View {
                 ZStack(alignment: .top) {
                     switch section {
                     case .day:
-                        LoadingFade(loaded: model.summary != nil) {
+                        LoadingFade(loaded: model.summary != nil && !showSetup) {
                             PageLoading(what: "Loading the day…", title: "Nutrition", symbol: "fork.knife")
                         } content: {
                             VStack(alignment: .leading, spacing: 16) { daySection }
@@ -154,6 +154,14 @@ struct ForgeFoodView: View {
         .onAppear { if CommandLine.arguments.contains("--demo-plan-page") { subpage = .plan } }
         #endif
         .onAppear {
+            #if DEBUG
+            let args = CommandLine.arguments
+            if args.contains("--demo-food-setup") { showSetup = true; return }
+            if ["--demo-tab", "--demo-route", "--demo-screen"].contains(where: args.contains) {
+                openAddOnArrival()
+                return
+            }
+            #endif
             if FoodProductDataPrefs.setupNeeded, !showSetup {
                 showSetup = true
                 return

@@ -199,14 +199,17 @@ struct ForgeSleepView: View {
             var next: Night?
             if offset > 0, let presentation, let key = presentationRevision {
                 next = try? await sleepStore.night(offset: offset, presentation: presentation, repo: repo, revision: key)
-                // A newer tap or newer data has its own read coming.
-                guard !Task.isCancelled, key == revision else { return }
-                // A night that could not be read leaves the arrows at the one still on screen.
-                guard next != nil else { nightOffset = shownOffset; pendingEdit = nil; return }
+                // A newer tap or newer data has its own read coming; revert arrows if the revision moved mid-read.
+                guard !Task.isCancelled else { return }
+                guard key == revision, next != nil else { nightOffset = shownOffset; pendingEdit = nil; return }
             }
-            withAnimation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion)) {
+            if offset == 0 && shownOffset == 0 {
                 shownNight = next
-                shownOffset = offset
+            } else {
+                withAnimation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion)) {
+                    shownNight = next
+                    shownOffset = offset
+                }
             }
             // The night asked for is on screen now, so the editor can open on it.
             if pendingEdit == offset, let night = next ?? model?.night {

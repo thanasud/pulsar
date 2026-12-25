@@ -53,6 +53,7 @@ struct FoodDataSettingsView: View {
                     Text("Branded products")
                 } footer: {
                     Text(modeFooter)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if mode == .online {
                     FoodCountriesSection(offered: packs.manifest?.usable.map(\.country))
@@ -60,7 +61,10 @@ struct FoodDataSettingsView: View {
                 if mode == .packs {
                     FoodPacksSection(packs: packs)
                     Section {
-                        Toggle("Look up unknown barcodes online", isOn: $unknownBarcodesOnline)
+                        Toggle(isOn: $unknownBarcodesOnline) {
+                            Text("Look up unknown barcodes online")
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     } footer: {
                         Text("Only the barcode number goes to Open Food Facts, and only for a product that is not on this iPhone.")
                     }

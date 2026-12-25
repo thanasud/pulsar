@@ -37,7 +37,10 @@ struct FoodSetupSheet: View {
                 if mode == .packs {
                     FoodPacksSection(packs: packs)
                     Section {
-                        Toggle("Look up unknown barcodes online", isOn: $unknownBarcodesOnline)
+                        Toggle(isOn: $unknownBarcodesOnline) {
+                            Text("Look up unknown barcodes online")
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     } footer: {
                         Text("Only the barcode number goes to Open Food Facts, and only for a product that is not on this iPhone.")
                     }
@@ -132,11 +135,15 @@ private struct FoodSetupHeader: View {
                     .clipShape(.rect(cornerRadius: ForgeRadius.card))
                     .accessibilityHidden(true)
                 Text(title).font(ForgeFont.rounded(24)).foregroundStyle(ForgeColor.text)
+                    .padding(.horizontal, 4)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(text).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                    .padding(.horizontal, 4)
+                    .padding(.bottom, 4)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
+            .listRowInsets(EdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6))
         }
     }
 }
