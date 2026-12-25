@@ -1639,10 +1639,8 @@ struct CoachView: View {
             if coach.acceptsChatPhotos {
                 Section {
                     Button { showPhotoLibrary = true } label: { Label("Photo library", systemImage: "photo.on.rectangle") }
-                        .disabled(coach.sending)
                     #if os(iOS)
                     Button { showCamera = true } label: { Label("Take a photo", systemImage: "camera") }
-                        .disabled(coach.sending)
                     #endif
                 }
             }
@@ -1756,8 +1754,8 @@ struct CoachView: View {
     /// What sits above the field: questions waiting their turn, the passage being asked about, a photo.
     @ViewBuilder
     private var composerChips: some View {
-        ForEach(Array(coach.queuedQuestions.enumerated()), id: \.offset) { index, question in
-            CoachComposerChip(text: question, onClear: { coach.removeQueued(at: index) }) {
+        ForEach(Array(coach.queuedQuestions.enumerated()), id: \.element.id) { index, item in
+            CoachComposerChip(text: item.text, onClear: { coach.removeQueued(at: index) }) {
                 Image(systemName: "clock").foregroundStyle(StrandPalette.textTertiary)
                     .accessibilityLabel(Text("Waiting to be sent"))
             }
@@ -2002,9 +2000,12 @@ struct CoachView: View {
         #endif
         let question = quotedPassage.map { CoachPassagePicker.quoted($0, question: trimmed) } ?? trimmed
         if let photo = pendingPhoto {
-            guard !coach.sending else { return }
             pendingPhoto = nil
-            Task { await coach.sendChatPhoto(photo, question: question) }
+            if coach.sending {
+                coach.enqueuePhoto(photo, question: question)
+            } else {
+                coach.startSendChatPhoto(photo, question: question)
+            }
         } else if coach.sending {
             // Typed while the coach is still answering: it waits its turn instead of cutting the reply off.
             coach.enqueue(question)

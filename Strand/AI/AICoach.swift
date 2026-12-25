@@ -10,6 +10,9 @@ import StrandCore
 import StrandAnalytics
 import StrandImport
 import SemanticMemory
+#if os(iOS) && !NOOP_CORE
+import UIKit
+#endif
 
 // MARK: - AI Coach (strictly opt-in, bring-your-own-key)
 //
@@ -453,7 +456,11 @@ final class AICoachEngine: ObservableObject {
     /// message (written above the composer) is in view instead of below the sheet's fold.
     @Published var openChatFullHeight = false
     /// Questions typed while a reply was still arriving, sent one after another once it is done.
-    @Published var queuedQuestions: [String] = []
+    @Published var queuedQuestions: [CoachQueuedItem] = []
+    /// Replies that were cut off mid-stream (e.g. backgrounded or lost connection) after some text arrived.
+    @Published private(set) var cutOffMessageIDs: Set<UUID> = []
+    /// The last user message id when a reply was stopped before any text arrived.
+    @Published var stoppedAfterUserMessageID: UUID?
     /// True while a voice message is being turned into text, before it is sent.
     @Published var transcribingVoice = false
     /// The tool the coach is using right now, for the chat's status line. Nil between tools.
@@ -479,6 +486,12 @@ final class AICoachEngine: ObservableObject {
     /// that has since succeeded.
     func clearError() {
         errorText = nil
+        lastError = nil
+    }
+
+    /// Record a plain localized message that has no typed retry action (e.g. daily limit or voice decode).
+    func setPlainError(_ message: String) {
+        errorText = message
         lastError = nil
     }
 
@@ -1323,7 +1336,7 @@ final class AICoachEngine: ObservableObject {
     func dropPrivateConversation(leaving id: UUID?) {
         guard let id, conversations.first(where: { $0.id == id })?.isPrivate == true else { return }
         conversations.removeAll { $0.id == id }
-        queuedQuestions = []
+        clearQueueAndDeleteAttachments()
     }
 
     /// Change one conversation in place. `conversations` has a private setter; the chat features in
@@ -1453,7 +1466,7 @@ final class AICoachEngine: ObservableObject {
     // MARK: Send control (start / stop / regenerate)
 
     /// The in-flight send, held so the UI can Stop it mid-stream.
-    private var sendTask: Task<Void, Never>?
+    var sendTask: Task<Void, Never>?
 
     /// Whether the last unprompted turn (brief, nudge, goal look-back, weekly review) actually said
     /// something. Carried as state rather than as the cancellable task's result, because `sendTask` has
@@ -1495,6 +1508,7 @@ final class AICoachEngine: ObservableObject {
         activeTool = nil
         phase = .readingData
         phaseSince = Date()
+        if asked { stoppedAfterUserMessageID = nil }
         return id
     }
 
@@ -1547,7 +1561,7 @@ final class AICoachEngine: ObservableObject {
     /// Stop an in-flight reply. Whatever streamed so far stays in the transcript; no error is shown.
     func stop() {
         let current = liveTurnID
-        queuedQuestions = []
+        clearQueueAndDeleteAttachments()
         pendingVersions = []
         deepTurn = false
         endTurn(current, outcome: .stopped)
@@ -1611,26 +1625,41 @@ final class AICoachEngine: ObservableObject {
     }
 
     /// Regenerate the last reply: drop everything back to (and including) the last user turn, purge any
-    /// charts those dropped messages hosted, then resend that same question.
+    /// charts those dropped messages hosted, then resend that same question (including its photo when present).
     func regenerate() {
         guard !sending, let lastUserIdx = messages.lastIndex(where: { $0.role == .user }) else {
             deepTurn = false   // nothing to resend; don't leave the flag armed for the next question
             return
         }
-        let question = messages[lastUserIdx].text
+        let userMessage = messages[lastUserIdx]
+        let question = userMessage.text
+        let photoFile = userMessage.photoFile
+        let voiceFile = userMessage.voiceFile
+        let voiceOnDevice = userMessage.voiceOnDevice
         var msgs = messages
-        // The reply being replaced is kept as an earlier version, so "1 of 2" can bring it back.
+        // The reply being replaced is kept as an earlier version, so "1 of 2" can bring it back —
+        // except when it was cut off mid-stream, since half an answer shouldn't become version 1.
         if let old = msgs[lastUserIdx...].last(where: { $0.role == .assistant && !$0.text.isEmpty }) {
-            pendingVersions = old.versions.isEmpty ? [old.text] : old.versions
+            if cutOffMessageIDs.remove(old.id) == nil {
+                pendingVersions = old.versions.isEmpty ? [old.text] : old.versions
+            }
         }
         for m in msgs[lastUserIdx...] where m.role == .assistant {
+            cutOffMessageIDs.remove(m.id)
             chartsByMessage[m.id] = nil
             cardsByMessage[m.id] = nil
             removeChartSnapshot(m.id)
         }
         msgs.removeSubrange(lastUserIdx...)   // drop the user turn too; send() re-appends it
         messages = msgs
-        startSend(question)
+        stoppedAfterUserMessageID = nil
+        if let photoFile, let data = CoachChatAttachments.data(photoFile) {
+            startSendChatPhoto(data, question: question, existingFile: photoFile)
+        } else if let voiceFile {
+            startSend(question, voice: (voiceFile, voiceOnDevice))
+        } else {
+            startSend(question)
+        }
     }
 
     /// Drop a chart snapshot from the active conversation (used when regenerating over it).
@@ -1680,7 +1709,7 @@ final class AICoachEngine: ObservableObject {
     /// provider. `nil` means "not configured", the caller surfaces `.noKey`. Deliberately does NOT check
     /// `explicitlyDisconnected` beyond what `isConfigured`/callers already gate on — `resolvedKey` is
     /// only ever reached once a send has been allowed to proceed.
-    private var resolvedKey: String? {
+    var resolvedKey: String? {
         guard let k = AIKeyStore.read(owner: provider.rawValue) else {
             return provider == .custom ? "" : nil
         }
@@ -2092,8 +2121,9 @@ final class AICoachEngine: ObservableObject {
         let conversationsBeforeCurrentQuestion = conversations
         // Route through `appendMessage` for upstream's `maxStoredMessages` cap (unbounded-RAM fix, #741)
         // while keeping the fork's richer clear-error + card-suggestion reset.
-        appendMessage(ChatMessage(role: .user, text: trimmed, voiceFile: voice?.file,
-                                  voiceOnDevice: voice?.onDevice ?? false))
+        let userMessage = ChatMessage(role: .user, text: trimmed, voiceFile: voice?.file,
+                                      voiceOnDevice: voice?.onDevice ?? false)
+        appendMessage(userMessage)
         // The conversation this turn belongs to. Anything arriving after the user has left it is dropped
         // instead of being written into whichever chat is open by then.
         let requestConversationID = activeConversationID
@@ -2180,6 +2210,26 @@ final class AICoachEngine: ObservableObject {
         let wire = wireMessages(context: Self.context(context, entryPage: entryPage))
         setPhase(.thinking, for: turn)
 
+        #if os(iOS) && !NOOP_CORE
+        var bgTask: UIBackgroundTaskIdentifier = .invalid
+        bgTask = UIApplication.shared.beginBackgroundTask(withName: "coach-reply") { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.isLiveTurn(turn) else { return }
+                self.sendTask?.cancel()
+            }
+            if bgTask != .invalid {
+                UIApplication.shared.endBackgroundTask(bgTask)
+                bgTask = .invalid
+            }
+        }
+        defer {
+            if bgTask != .invalid {
+                UIApplication.shared.endBackgroundTask(bgTask)
+                bgTask = .invalid
+            }
+        }
+        #endif
+
         // Streaming path when the provider supports it (Anthropic): the reply appears token-by-token in
         // a live-growing assistant bubble. Any tool rounds run inline. Other providers keep the plain
         // single-shot path below, unchanged.
@@ -2230,15 +2280,34 @@ final class AICoachEngine: ObservableObject {
                 // Its own empty bubble goes either way; the shared state only while it is still live.
                 // A superseded turn's failure is not the live question's failure, and its charts are
                 // not the live question's charts.
-                outcome = .failed
-                removeAssistantIfEmpty(replyId)
-                if isLiveTurn(turn) { discardPendingCharts(); setError(e) }
+                let hasText = messages.first(where: { $0.id == replyId }).map { !$0.text.isEmpty } ?? false
+                if hasText, e == .decode {
+                    outcome = .cutOff
+                    if isLiveTurn(turn) {
+                        cutOffMessageIDs.insert(replyId)
+                        flushPendingArtifacts(ifStillOn: requestConversationID)
+                    }
+                } else {
+                    outcome = .failed
+                    removeAssistantIfEmpty(replyId)
+                    if isLiveTurn(turn) { discardPendingCharts(); setError(e) }
+                }
             } catch {
                 // A user-initiated Stop cancels the task; keep whatever streamed so far, show no error.
+                let hasText = messages.first(where: { $0.id == replyId }).map { !$0.text.isEmpty } ?? false
                 if Self.isCancellation(error) {
                     outcome = .stopped
                     removeAssistantIfEmpty(replyId)
+                    if !hasText, isLiveTurn(turn) {
+                        stoppedAfterUserMessageID = userMessage.id
+                    }
                     flushPendingArtifacts(ifStillOn: requestConversationID)
+                } else if hasText, (error as? URLError)?.code == .networkConnectionLost {
+                    outcome = .cutOff
+                    if isLiveTurn(turn) {
+                        cutOffMessageIDs.insert(replyId)
+                        flushPendingArtifacts(ifStillOn: requestConversationID)
+                    }
                 } else {
                     outcome = .failed
                     removeAssistantIfEmpty(replyId)
@@ -5520,16 +5589,24 @@ final class AICoachEngine: ObservableObject {
     /// would silently drop it, so the redesign offers "Log by photo" only here.
     var acceptsPhotos: Bool { provider == .gemini }
 
+    /// Start `sendPhoto` inside `sendTask` so Stop cancels it.
+    func startSendPhoto(_ pngBase64: String, question: String) {
+        sendTask?.cancel()
+        sendTask = Task { [weak self] in
+            await self?.sendPhoto(pngBase64, question: question)
+        }
+    }
+
     /// Log by photo (the redesign's Log sheet): send one photo with a question and add the reply to the
-    /// chat. The photo travels with this single request only; the transcript keeps the text, never the
-    /// image. Nothing is logged automatically: the reply says what could be logged, the person decides.
+    /// chat. The photo is saved once on device so Retry can send it again.
     func sendPhoto(_ pngBase64: String, question: String) async {
         guard CoachFeaturePrefs.isEnabled, acceptsPhotos, !sending, let key = resolvedKey else { return }
         clearError()
-        appendMessage(ChatMessage(role: .user, text: question + "\n\n" + String(localized: "(photo attached)")))
-        // A photo is a question too, so it takes the live turn (after the guard above, so a refused one
-        // supersedes nothing). A text question asked meanwhile replaces it, and this one must then stop
-        // touching the spinner, the error row and the transcript (`liveTurnID`).
+        let savedFile = Data(base64Encoded: pngBase64).flatMap { CoachChatAttachments.save($0, ext: "png") }
+        let userMessage = ChatMessage(role: .user,
+                                      text: question + (savedFile == nil ? "\n\n" + String(localized: "(photo attached)") : ""),
+                                      photoFile: savedFile)
+        appendMessage(userMessage)
         let turn = beginTurn(asked: true)
         var outcome: CoachTurnOutcome = .completed
         defer { endTurn(turn, outcome: outcome) }
@@ -5545,13 +5622,23 @@ final class AICoachEngine: ObservableObject {
                 }
             }
             let clean = reply.trimmingCharacters(in: .whitespacesAndNewlines)
-            if isLiveTurn(turn), !clean.isEmpty { appendMessage(ChatMessage(role: .assistant, text: clean)) }
+            if isLiveTurn(turn) {
+                if clean.isEmpty {
+                    outcome = .failed
+                    setError(AICoachError.network("The coach returned an empty reply."))
+                } else {
+                    appendMessage(ChatMessage(role: .assistant, text: clean))
+                }
+            }
         } catch let e as AICoachError {
             outcome = .failed
             if isLiveTurn(turn) { setError(e) }
         } catch {
             if Self.isCancellation(error) {
                 outcome = .stopped
+                if isLiveTurn(turn), reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    stoppedAfterUserMessageID = userMessage.id
+                }
             } else {
                 outcome = .failed
                 if isLiveTurn(turn) { setError(error) }

@@ -1069,9 +1069,7 @@ struct RootTabView: View {
             case .coachPhoto(let png):
                 guard coachFeatureEnabled else { return }
                 presentCoach()
-                Task {
-                    await coach.sendPhoto(png, question: String(localized: "Here is a photo I want to log, such as a meal or a workout screen. Say what you see and what I could log from it. Mark any estimate as an estimate and do not log anything yourself."))
-                }
+                coach.startSendPhoto(png, question: String(localized: "Here is a photo I want to log, such as a meal or a workout screen. Say what you see and what I could log from it. Mark any estimate as an estimate and do not log anything yourself."))
             // "Add workout" is for one that already happened; "Start workout" starts a live one, or returns to it.
             case .workout: withAnimation(Self.sheetEase) { quickAction = .addWorkout }
             case .startWorkout:

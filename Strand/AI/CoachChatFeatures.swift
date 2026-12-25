@@ -143,12 +143,46 @@ enum CoachChatAttachments {
 
     static func data(_ name: String) -> Data? { try? Data(contentsOf: url(name)) }
 
-    /// Remove every file no stored message names any more (a deleted or expired chat).
-    static func prune(keeping conversations: [CoachConversation]) {
-        let used = Set(conversations.flatMap { $0.messages.flatMap { [$0.photoFile, $0.voiceFile].compactMap { $0 } } })
+    static func remove(_ name: String) {
+        try? FileManager.default.removeItem(at: url(name))
+    }
+
+    /// Remove every file no stored message or queued item names any more (a deleted or expired chat).
+    static func prune(keeping conversations: [CoachConversation], queued: [CoachQueuedItem] = []) {
+        var used = Set(conversations.flatMap { $0.messages.flatMap { [$0.photoFile, $0.voiceFile].compactMap { $0 } } })
+        for item in queued {
+            if let file = item.attachmentFile { used.insert(file) }
+        }
         let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
         for file in files where !used.contains(file) {
             try? FileManager.default.removeItem(at: url(file))
+        }
+    }
+}
+
+/// A question waiting behind the current coach turn.
+struct CoachQueuedItem: Equatable, Identifiable, Sendable {
+    enum Payload: Equatable, Sendable {
+        case text
+        case photo(file: String)
+        case voice(file: String, onDevice: Bool)
+    }
+
+    let id: UUID
+    let text: String
+    let payload: Payload
+
+    init(id: UUID = UUID(), text: String, payload: Payload = .text) {
+        self.id = id
+        self.text = text
+        self.payload = payload
+    }
+
+    var attachmentFile: String? {
+        switch payload {
+        case .text: return nil
+        case .photo(let file): return file
+        case .voice(let file, _): return file
         }
     }
 }
@@ -199,20 +233,67 @@ extension AICoachEngine {
     func enqueue(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        queuedQuestions.append(trimmed)
+        queuedQuestions.append(CoachQueuedItem(text: trimmed, payload: .text))
+    }
+
+    /// Save and queue a photo question while a reply is still running.
+    func enqueuePhoto(_ jpeg: Data, question: String) {
+        guard let file = CoachChatAttachments.save(jpeg, ext: "jpg") else {
+            setError(AICoachError.network("That photo could not be opened."))
+            return
+        }
+        let asked = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        let shownQuestion = asked.isEmpty ? String(localized: "What do you see in this photo?") : asked
+        queuedQuestions.append(CoachQueuedItem(text: shownQuestion, payload: .photo(file: file)))
+    }
+
+    /// Queue a transcribed voice message while a reply is still running.
+    func enqueueVoice(file: String?, transcript: String, onDevice: Bool) {
+        let trimmed = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if let file {
+            queuedQuestions.append(CoachQueuedItem(text: trimmed, payload: .voice(file: file, onDevice: onDevice)))
+        } else {
+            queuedQuestions.append(CoachQueuedItem(text: trimmed, payload: .text))
+        }
     }
 
     /// Send the next waiting question. Only an error of an asked turn holds the queue;
     /// `CoachTurn.shouldDrain` enforces that before this is called.
     func sendNextQueuedQuestion() {
         guard !queuedQuestions.isEmpty, !sending else { return }
-        startSend(queuedQuestions.removeFirst())
+        let item = queuedQuestions.removeFirst()
+        switch item.payload {
+        case .text:
+            startSend(item.text)
+        case .voice(let file, let onDevice):
+            startSend(item.text, voice: (file, onDevice))
+        case .photo(let file):
+            if let data = CoachChatAttachments.data(file) {
+                startSendChatPhoto(data, question: item.text, existingFile: file)
+            } else {
+                startSend(item.text)
+            }
+        }
     }
 
-    /// Take a waiting question back out of the queue.
+    /// Take a waiting question back out of the queue and remove any saved attachment file it owned.
     func removeQueued(at index: Int) {
         guard queuedQuestions.indices.contains(index) else { return }
-        queuedQuestions.remove(at: index)
+        let removed = queuedQuestions.remove(at: index)
+        if let file = removed.attachmentFile {
+            CoachChatAttachments.remove(file)
+        }
+    }
+
+    /// Drop every queued item and delete its saved attachment file.
+    func clearQueueAndDeleteAttachments() {
+        for item in queuedQuestions {
+            if let file = item.attachmentFile {
+                CoachChatAttachments.remove(file)
+            }
+        }
+        queuedQuestions = []
     }
 
     // MARK: Per-chat settings
@@ -276,20 +357,28 @@ extension AICoachEngine {
         CoachFeaturePrefs.isEnabled && isConfigured && provider.client.readsImages
     }
 
+    /// Start a photo question inside `sendTask` so Stop cancels it.
+    func startSendChatPhoto(_ jpeg: Data, question: String, existingFile: String? = nil) {
+        sendTask?.cancel()
+        sendTask = Task { [weak self] in
+            await self?.sendChatPhoto(jpeg, question: question, existingFile: existingFile)
+        }
+    }
+
     /// Send a photo with a question. The picture goes with this one request; the transcript keeps the
     /// question and the photo's file name on the device, and the reply lands as an ordinary answer.
-    func sendChatPhoto(_ jpeg: Data, question: String) async {
-        guard acceptsChatPhotos, !sending, let key = AIKeyStore.read(owner: provider.rawValue) ?? (provider == .custom ? "" : nil)
-        else { return }
+    func sendChatPhoto(_ jpeg: Data, question: String, existingFile: String? = nil) async {
+        guard acceptsChatPhotos, !sending, let key = resolvedKey else { return }
         let asked = question.trimmingCharacters(in: .whitespacesAndNewlines)
         let shownQuestion = asked.isEmpty ? String(localized: "What do you see in this photo?") : asked
         if let limitText = CoachChatPrefs.dailyLimitMessage(asked: CoachUsageLog.shared.dayQuestionCount) {
-            errorText = limitText
+            setPlainError(limitText)
             return
         }
         clearError()
-        let file = CoachChatAttachments.save(jpeg, ext: "jpg")
-        appendMessage(ChatMessage(role: .user, text: shownQuestion, photoFile: file))
+        let file = existingFile ?? CoachChatAttachments.save(jpeg, ext: "jpg")
+        let userMessage = ChatMessage(role: .user, text: shownQuestion, photoFile: file)
+        appendMessage(userMessage)
         let conversationID = activeConversationID
         let turn = beginTurn(asked: true)
         var outcome: CoachTurnOutcome = .completed
@@ -312,8 +401,13 @@ extension AICoachEngine {
                     session: session)
             }
             let clean = reply.trimmingCharacters(in: .whitespacesAndNewlines)
-            if isLiveTurn(turn), activeConversationID == conversationID, !clean.isEmpty {
-                appendMessage(ChatMessage(role: .assistant, text: clean))
+            if isLiveTurn(turn), activeConversationID == conversationID {
+                if clean.isEmpty {
+                    outcome = .failed
+                    setError(AICoachError.network("The coach returned an empty reply."))
+                } else {
+                    appendMessage(ChatMessage(role: .assistant, text: clean))
+                }
             }
         } catch let e as AICoachError {
             outcome = .failed
@@ -321,6 +415,7 @@ extension AICoachEngine {
         } catch {
             if Self.isCancellation(error) {
                 outcome = .stopped
+                if isLiveTurn(turn) { stoppedAfterUserMessageID = userMessage.id }
             } else {
                 outcome = .failed
                 if isLiveTurn(turn) { setError(error) }
@@ -345,12 +440,13 @@ extension AICoachEngine {
     /// Send a voice message. `wav` is the recording (16 kHz mono PCM); `deviceTranscript` is what the
     /// phone understood while recording, used when the provider does not transcribe or fails to.
     /// The recording is kept on the device so it can be played back from its bubble.
+    /// If a reply is already running, the transcribed message is queued instead of dropped.
     func sendVoiceMessage(wav: Data, deviceTranscript: String) async {
-        guard !sending, !transcribingVoice else { return }
+        guard !transcribingVoice else { return }
         let file = CoachChatAttachments.save(wav, ext: "wav")
         var transcript = deviceTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
         var onDevice = true
-        if voiceMessagesUseProvider, let key = AIKeyStore.read(owner: provider.rawValue) {
+        if voiceMessagesUseProvider, let key = resolvedKey {
             transcribingVoice = true
             defer { transcribingVoice = false }
             if let heard = try? await transcribe(wav: wav, key: key),
@@ -360,10 +456,15 @@ extension AICoachEngine {
             }
         }
         guard !transcript.isEmpty else {
-            errorText = String(localized: "The voice message could not be understood. Try again or type the question.")
+            if let file { CoachChatAttachments.remove(file) }
+            setPlainError(String(localized: "The voice message could not be understood. Try again or type the question."))
             return
         }
-        startSend(transcript, voice: file.map { ($0, onDevice) })
+        if sending {
+            enqueueVoice(file: file, transcript: transcript, onDevice: onDevice)
+        } else {
+            startSend(transcript, voice: file.map { ($0, onDevice) })
+        }
     }
 
     /// The provider's transcription of `wav`, in the coach's language where the provider takes a hint.

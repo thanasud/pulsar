@@ -186,7 +186,7 @@ enum CoreCoach {
             let image = args["image"] as? String ?? ""
             let question = (args["question"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !image.isEmpty, !question.isEmpty, coach.acceptsPhotos, !coach.sending else { return #"{"ok":false}"# }
-            Task { await coach.sendPhoto(image, question: question) }
+            coach.startSendPhoto(image, question: question)
             return #"{"ok":true}"#
         case "coach.state":
             return CoreRead.json(State(coach))
@@ -220,7 +220,7 @@ enum CoreCoach {
             guard let data = (args["image"] as? String).flatMap({ Data(base64Encoded: $0) }), coach.acceptsChatPhotos,
                   !coach.sending else { return #"{"ok":false}"# }
             let question = args["question"] as? String ?? ""
-            Task { await coach.sendChatPhoto(data, question: question) }
+            coach.startSendChatPhoto(data, question: question)
             return #"{"ok":true}"#
         case "coach.sendVoice":
             // A 16 kHz mono WAV (base64) and what the phone understood while recording.
@@ -781,7 +781,7 @@ enum CoreCoach {
             sending = coach.sending
             error = coach.errorText
             configured = coach.isConfigured
-            queued = coach.queuedQuestions
+            queued = coach.queuedQuestions.map(\.text)
             transcribing = coach.transcribingVoice
             let coachName = name
             if coach.transcribingVoice {
