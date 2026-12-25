@@ -11,7 +11,6 @@ import WhoopStore
 ///
 /// Analysis migration required: no.
 struct JournalDayCard: View {
-    @EnvironmentObject private var repo: Repository
     @ObservedObject var model: JournalBookModel
     /// 0 is today, 1 yesterday, up to `JournalBookModel.daysBack`.
     @Binding var dayOffset: Int
@@ -65,10 +64,9 @@ struct JournalDayCard: View {
         .modifier(JournalPageLoader(model: model, day: day, dayAnchor: dayAnchor, makesSuggestions: !fixedDay))
         .sheet(item: $editing) { target in
             JournalEntryEditor(model: model, row: target.row, focus: target.focus)
-                .environmentObject(repo)
         }
-        .sheet(isPresented: $showCatalog) { JournalCatalogSheet(model: model, mode: catalogMode).environmentObject(repo) }
-        .sheet(isPresented: $showTidyUp) { JournalTidyUpSheet(model: model).environmentObject(repo) }
+        .sheet(isPresented: $showCatalog) { JournalCatalogSheet(model: model, mode: catalogMode) }
+        .sheet(isPresented: $showTidyUp) { JournalTidyUpSheet(model: model) }
         .sheet(item: $editingStack) { stack in JournalStackEditor(model: model, stack: stack) }
     }
 

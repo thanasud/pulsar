@@ -4213,6 +4213,10 @@
   "Add it anyway": {
    "th": "เพิ่มอยู่ดี"
   },
+  "Add it as your own": {
+   "new": true,
+   "th": "เพิ่มเป็นคำถามของคุณ"
+  },
   "Add metric": {
    "th": "เพิ่มค่า"
   },
@@ -19271,6 +19275,10 @@
   },
   "Nothing for %@ this week.": {
    "th": "สัปดาห์นี้ไม่มี %@"
+  },
+  "Nothing found for “%@”": {
+   "new": true,
+   "th": "ไม่เจอ “%@”"
   },
   "Nothing found for “%@”.": {
    "th": "ไม่พบ “%@”"
