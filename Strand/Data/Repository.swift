@@ -3430,29 +3430,224 @@ final class Repository: ObservableObject {
     /// values in memory), so skipping it costs only the displayed-vs-stored HR distinction it exists for.
     func workoutRows(days: Int = 4000, reconcileHrCap: Int? = nil) async -> [WorkoutRow] {
         guard let store = await ensureStore() else { return [] }
-        let filtered = await rawWorkoutRows(days: days)
-        // #687: collapse the SAME activity tracked live under the strap AND imported from Health Connect /
-        // Apple Health into one richer entry , they sit under different sources so without this they show
-        // as two sessions. Dedup runs on the dismissed-filtered set, before the final newest-first sort.
+        let now = Int(Date().timeIntervalSince1970)
+        let lo = now - days * 86_400
+        let hi = now + 86_400
+        // R2 order: raw -> heart-rate fills -> reconcile per part -> fold -> dedupCrossSource.
+        let filtered = await rawWorkoutRows(from: lo, to: hi)
+        let filled = await overlayWorkoutFills(filtered, store: store)
+        let partLinks = (try? await store.workoutParts(from: lo, to: hi)) ?? [:]
+        let reconciled: [WorkoutRow]
+        if let reconcileHrCap {
+            reconciled = await reconcileWorkoutHrWithTrace(filled, store: store, cap: reconcileHrCap, partLinks: partLinks)
+        } else {
+            reconciled = await reconcileWorkoutHrWithTrace(filled, store: store, partLinks: partLinks)
+        }
+        let folded = partLinks.isEmpty ? reconciled : WorkoutParts.fold(rows: reconciled, links: partLinks)
         let deduped: [WorkoutRow]
         if TestCentre.active(.workouts), workoutsLog != nil {
-            let (kept, trace) = WorkoutSource.dedupCrossSourceTrace(filtered)
+            let (kept, trace) = WorkoutSource.dedupCrossSourceTrace(folded)
             for line in trace { emitWorkouts(line) }
             deduped = kept
         } else {
-            deduped = WorkoutSource.dedupCrossSource(filtered)
+            deduped = WorkoutSource.dedupCrossSource(folded)
         }
-        // The heart rate NOOP filled into Apple Health rows goes on AFTER the twins are resolved (a filled
-        // value must not make an imported row the richer twin) and BEFORE the display reconcile, which then
-        // only reaches rows neither source nor fill could describe.
-        let visible = await overlayWorkoutFills(deduped.sorted { $0.startTs > $1.startTs }, store: store)
-        let out: [WorkoutRow]
-        if let reconcileHrCap {
-            out = await reconcileWorkoutHrWithTrace(visible, store: store, cap: reconcileHrCap)
-        } else {
-            out = await reconcileWorkoutHrWithTrace(visible, store: store)
+        return deduped.sorted { $0.startTs > $1.startTs }
+    }
+
+    /// Returns the reconciled member parts of `row` ordered by start time. An ordinary workout without
+    /// `workoutPart` links returns `[row]`.
+    func workoutParts(of row: WorkoutRow) async -> [WorkoutRow] {
+        guard let store = await ensureStore() else { return [row] }
+        let links = (try? await store.workoutParts(from: row.startTs - 60, to: row.endTs + 60)) ?? [:]
+        guard let groupId = WorkoutParts.groupId(for: row, in: links),
+              let keys = try? await store.workoutPartKeys(groupId: groupId),
+              keys.count > 1 else {
+            return [row]
         }
-        return out
+        var parts: [WorkoutRow] = []
+        for key in keys {
+            let found = (try? await store.workouts(deviceId: key.deviceId, from: key.startTs, to: key.startTs, limit: 20)) ?? []
+            if let match = found.first(where: { $0.startTs == key.startTs && $0.sport == key.sport }) {
+                parts.append(match)
+            }
+        }
+        guard !parts.isEmpty else { return [row] }
+        let filled = await overlayWorkoutFills(parts.sorted { $0.startTs < $1.startTs }, store: store)
+        return await reconcileWorkoutHrWithTrace(filled, store: store, cap: filled.count)
+    }
+
+    /// Saves a single- or multi-part workout edit in one atomic `WhoopStore.replaceWorkoutParts` transaction.
+    /// Single-part edits with at most one replaced row go through `saveManualWorkout` so routes, recordings
+    /// and laps move as before. Returns `false` if the transaction fails, leaving old rows and links intact.
+    @discardableResult
+    func saveWorkoutParts(_ parts: [WorkoutRow], replacing: [WorkoutRow],
+                          typedKcal: Double? = nil) async -> Bool {
+        guard !parts.isEmpty else { return false }
+        let sortedNew = parts.sorted { $0.startTs < $1.startTs }
+        let sortedOld = replacing.sorted { $0.startTs < $1.startTs }
+        if sortedNew.count == 1 && sortedOld.count <= 1 {
+            let old = sortedOld.first
+            await saveManualWorkout(sortedNew[0], replacing: old)
+            if let old, let store = await ensureStore(),
+               old.startTs != sortedNew[0].startTs || old.sport != sortedNew[0].sport {
+                let oldKeys = [WorkoutKey(deviceId: deviceId, startTs: old.startTs, sport: old.sport)]
+                let oldGroupId = (try? await store.workoutParts(keys: oldKeys))?[oldKeys[0]]
+                try? await store.rekeyTrainingSessionRating(
+                    fromSessionId: oldGroupId.map(WhoopStore.workoutPartsSessionId(groupId:)),
+                    fromStartTs: old.startTs,
+                    toSessionId: nil,
+                    toStartTs: sortedNew[0].startTs)
+            }
+            return true
+        }
+
+        guard let store = await ensureStore() else { return false }
+        let now = Int(Date().timeIntervalSince1970)
+        let oldKeys = sortedOld.map { WorkoutKey(deviceId: deviceId, startTs: $0.startTs, sport: $0.sport) }
+        let existingLinks = (try? await store.workoutParts(keys: oldKeys)) ?? [:]
+        let oldGroupId = existingLinks.values.first
+        let groupId = oldGroupId ?? UUID().uuidString
+
+        let oldByKey = Dictionary(uniqueKeysWithValues: sortedOld.map { ("\($0.startTs)|\($0.sport)", $0) })
+        var matchedOldKeys = Set<String>()
+        var upserts: [WorkoutPartWrite] = []
+        var newGroupKeys: [WorkoutKey] = []
+        var removeLinkKeys: [WorkoutKey] = []
+        var deleteKeys: [WorkoutKey] = []
+        var detectedToDismiss: [WorkoutRow] = []
+
+        // Split a typed total calories or distance proportionally by part minutes when saving multiple parts.
+        let totalDuration = max(1.0, sortedNew.reduce(0.0) { $0 + WorkoutParts.partDuration($1) })
+        let newCount = sortedNew.count
+
+        for (index, rawPart) in sortedNew.enumerated() {
+            let partKeyId = "\(rawPart.startTs)|\(rawPart.sport)"
+            let matchedOld = oldByKey[partKeyId] ?? (index < sortedOld.count && sortedNew.count == sortedOld.count ? sortedOld[index] : nil)
+            let partKcal: Double?
+            if let typedKcal, newCount > 1 {
+                partKcal = (typedKcal * (WorkoutParts.partDuration(rawPart) / totalDuration) * 100).rounded() / 100
+            } else {
+                partKcal = rawPart.energyKcal
+            }
+
+            if let old = matchedOld {
+                let oldKeyId = "\(old.startTs)|\(old.sport)"
+                matchedOldKeys.insert(oldKeyId)
+                let untouched = old.startTs == rawPart.startTs && old.endTs == rawPart.endTs
+                    && old.sport == rawPart.sport && old.energyKcal == partKcal
+                    && old.distanceM == rawPart.distanceM && old.notes == rawPart.notes
+                    && old.avgHr == rawPart.avgHr
+                if untouched {
+                    newGroupKeys.append(WorkoutKey(deviceId: deviceId, startTs: old.startTs, sport: old.sport))
+                    continue
+                }
+                let timesChanged = old.startTs != rawPart.startTs || old.endTs != rawPart.endTs
+                let keyChanged = old.startTs != rawPart.startTs || old.sport != rawPart.sport
+                // R4: an edited confirmed part keeps `detected-confirmed`; other edited parts use `manual`.
+                let keptSource = old.source == "detected-confirmed" ? "detected-confirmed" : "manual"
+                let typedEnergy = typedKcal != nil || (partKcal != nil && partKcal != old.energyKcal)
+                let updatedRow = WorkoutRow(
+                    startTs: rawPart.startTs,
+                    endTs: rawPart.endTs,
+                    sport: rawPart.sport,
+                    source: keptSource,
+                    durationS: Double(max(0, rawPart.endTs - rawPart.startTs)),
+                    energyKcal: timesChanged && !typedEnergy ? nil : partKcal,
+                    avgHr: timesChanged ? nil : rawPart.avgHr,
+                    maxHr: timesChanged ? nil : rawPart.maxHr,
+                    strain: timesChanged ? nil : rawPart.strain,
+                    distanceM: rawPart.distanceM,
+                    zonesJSON: timesChanged ? nil : rawPart.zonesJSON,
+                    notes: index == 0 ? rawPart.notes : nil,
+                    steps: timesChanged ? nil : rawPart.steps
+                )
+                let energyAction: WorkoutPartWrite.EnergyAction
+                if typedEnergy, partKcal != nil {
+                    energyAction = .set(kind: WorkoutEnergySource.entered.rawValue, updatedAtTs: now)
+                } else if timesChanged {
+                    energyAction = .clear
+                } else {
+                    energyAction = .keep
+                }
+                upserts.append(WorkoutPartWrite(deviceId: deviceId, row: updatedRow,
+                                                clearHeartRateFill: timesChanged,
+                                                energyAction: energyAction))
+                let newKey = WorkoutKey(deviceId: deviceId, startTs: updatedRow.startTs, sport: updatedRow.sport)
+                newGroupKeys.append(newKey)
+                if keyChanged {
+                    let oldWK = WorkoutKey(deviceId: deviceId, startTs: old.startTs, sport: old.sport)
+                    removeLinkKeys.append(oldWK)
+                    if WorkoutSource.classify(old.source) == .detected {
+                        detectedToDismiss.append(old)
+                    } else {
+                        deleteKeys.append(oldWK)
+                    }
+                }
+            } else {
+                let newRow = WorkoutRow(
+                    startTs: rawPart.startTs,
+                    endTs: rawPart.endTs,
+                    sport: rawPart.sport,
+                    source: "manual",
+                    durationS: Double(max(0, rawPart.endTs - rawPart.startTs)),
+                    energyKcal: partKcal,
+                    avgHr: rawPart.avgHr,
+                    maxHr: rawPart.maxHr,
+                    strain: rawPart.strain,
+                    distanceM: rawPart.distanceM,
+                    zonesJSON: rawPart.zonesJSON,
+                    notes: index == 0 ? rawPart.notes : nil,
+                    steps: rawPart.steps
+                )
+                let hasEnteredEnergy = typedKcal != nil || partKcal != nil
+                upserts.append(WorkoutPartWrite(
+                    deviceId: deviceId, row: newRow, clearHeartRateFill: true,
+                    energyAction: hasEnteredEnergy ? .set(kind: WorkoutEnergySource.entered.rawValue, updatedAtTs: now) : .clear))
+                newGroupKeys.append(WorkoutKey(deviceId: deviceId, startTs: newRow.startTs, sport: newRow.sport))
+            }
+        }
+
+        for old in sortedOld where !matchedOldKeys.contains("\(old.startTs)|\(old.sport)") {
+            let oldWK = WorkoutKey(deviceId: deviceId, startTs: old.startTs, sport: old.sport)
+            removeLinkKeys.append(oldWK)
+            if WorkoutSource.classify(old.source) == .detected {
+                detectedToDismiss.append(old)
+            } else {
+                deleteKeys.append(oldWK)
+            }
+        }
+
+        do {
+            try await store.replaceWorkoutParts(
+                upserts: upserts,
+                groupId: groupId,
+                groupKeys: newGroupKeys,
+                removeLinkKeys: removeLinkKeys,
+                deleteWorkouts: deleteKeys
+            )
+        } catch {
+            return false
+        }
+
+        for row in detectedToDismiss {
+            await dismissDetected(row)
+        }
+
+        if let oldFirst = sortedOld.first {
+            let oldSessionId = oldGroupId.map(WhoopStore.workoutPartsSessionId(groupId:))
+            let newSessionId = newGroupKeys.count > 1 ? WhoopStore.workoutPartsSessionId(groupId: groupId) : nil
+            try? await store.rekeyTrainingSessionRating(
+                fromSessionId: oldSessionId,
+                fromStartTs: oldFirst.startTs,
+                toSessionId: newSessionId,
+                toStartTs: sortedNew[0].startTs)
+        }
+
+        let earliest = min(sortedNew[0].startTs, sortedOld.first?.startTs ?? sortedNew[0].startTs)
+        scheduleEnergyRefresh(coveringStart: earliest)
+        Task { await ActivitySuggestionCenter.shared.noteLogged(sortedNew[0]) }
+        return true
     }
 
     /// Source-preserving workout rows for the training-session fusion layer. Natural-key duplicates and
@@ -3575,7 +3770,8 @@ final class Repository: ObservableObject {
     /// trace (the workout PK upsert would wipe it anyway), recomputed on every load so display == graph
     /// == zones == effort by construction. Kotlin twin: `WhoopRepository.fillWorkoutHrFromStrap`.
     private func reconcileWorkoutHrWithTrace(_ rows: [WorkoutRow], store: WhoopStore,
-                                             minSamples: Int = 60, cap: Int = 300) async -> [WorkoutRow] {
+                                             minSamples: Int = 60, cap: Int = 300,
+                                             partLinks: [WorkoutKey: String] = [:]) async -> [WorkoutRow] {
         // `cap == 0` means "this caller never displays Avg/Max HR" — return the stored rows untouched and
         // issue no queries at all. Used by the launch-path callers that only need duration / sport / keys
         // (see `workoutRows(days:reconcileHrCap:)`); it is the difference between 578 HR-window queries at
@@ -3599,6 +3795,7 @@ final class Repository: ObservableObject {
         // (Strap-native is recomputed in Phase 3 from the same `classify`, so it isn't carried here.)
         var budget = cap
         var eligibleIndices: [Int] = []
+        var chargedGroups = Set<String>()
         for (i, row) in rows.enumerated() {
             let cls = WorkoutSource.classify(row.source)
             let strapNative = cls.isStrapNative
@@ -3607,10 +3804,23 @@ final class Repository: ObservableObject {
             // still gets its Effort backfilled once the strap trace covers the window. Needs the injected
             // profile; without it the strain fill is skipped and eligibility is unchanged from before.
             let needsStrainFill = strapNative && row.strain == nil && strainProfile != nil
-            guard row.endTs > row.startTs, budget > 0,
+            guard row.endTs > row.startTs,
                   strapNative || row.avgHr == nil || needsStrainFill else { continue }
-            budget -= 1
-            eligibleIndices.append(i)
+            // R10: `reconcileHrCap` counts a linked group as one and always finishes all of its parts.
+            if !partLinks.isEmpty, let groupId = WorkoutParts.groupId(for: row, in: partLinks) {
+                if chargedGroups.contains(groupId) {
+                    eligibleIndices.append(i)
+                    continue
+                }
+                guard budget > 0 else { continue }
+                budget -= 1
+                chargedGroups.insert(groupId)
+                eligibleIndices.append(i)
+            } else {
+                guard budget > 0 else { continue }
+                budget -= 1
+                eligibleIndices.append(i)
+            }
         }
         // Phase 2 , read each eligible window with BOUNDED concurrency (chunks of `readChunk`) and reduce it
         // OFF the main actor, then return only PLAIN Ints (index, avg, peak) from the child tasks. Keeping the
@@ -3890,6 +4100,23 @@ final class Repository: ObservableObject {
     /// gets a durable dismissal marker; everything else the screen can delete (manual) lives under the
     /// active strap id.
     func deleteWorkout(_ row: WorkoutRow) async {
+        let parts = await workoutParts(of: row)
+        if parts.count > 1 {
+            guard let store = await ensureStore() else { return }
+            let links = (try? await store.workoutParts(from: row.startTs - 60, to: row.endTs + 60)) ?? [:]
+            if let groupId = WorkoutParts.groupId(for: row, in: links) {
+                let sessionId = WhoopStore.workoutPartsSessionId(groupId: groupId)
+                _ = try? await store.deleteTrainingSessionRatings(
+                    sessionId: sessionId, startTs: parts[0].startTs,
+                    source: TrainingSessionRating.manualSource)
+                for part in parts where WorkoutSource.classify(part.source) == .detected {
+                    await dismissDetected(part)
+                }
+                _ = try? await store.deleteWorkoutPartGroup(groupId)
+                scheduleEnergyRefresh(coveringStart: parts[0].startTs)
+                return
+            }
+        }
         if WorkoutSource.classify(row.source) == .detected { await dismissDetected(row); return }
         defer { scheduleEnergyRefresh(coveringStart: row.startTs) }
         guard let store = await ensureStore() else { return }
@@ -3991,7 +4218,34 @@ final class Repository: ObservableObject {
     }
 
     func mergeWorkouts(_ rows: [WorkoutRow], into merged: WorkoutRow) async {
-        guard rows.count >= 2 else { return }
+        var expanded: [WorkoutRow] = []
+        for row in rows {
+            expanded += await workoutParts(of: row)
+        }
+        guard expanded.count >= 2 else { return }
+        let sortedExpanded = expanded.sorted { $0.startTs < $1.startTs }
+        let overlaps = zip(sortedExpanded, sortedExpanded.dropFirst()).contains { $1.startTs < $0.endTs }
+        // R8: non-overlapping rows without routes, recordings or laps link as parts under one sport.
+        if !overlaps, let store = await ensureStore() {
+            var hasEvidence = false
+            for r in sortedExpanded {
+                if RouteStore.loadWithPoints(startTs: r.startTs, sport: r.sport) != nil { hasEvidence = true; break }
+                if let recs = try? await workoutRecordings(for: r), !recs.isEmpty { hasEvidence = true; break }
+                let key = WorkoutKey(deviceId: deviceId, startTs: r.startTs, sport: r.sport)
+                if let laps = try? await store.workoutLaps(key: key), !laps.isEmpty { hasEvidence = true; break }
+            }
+            if !hasEvidence {
+                let relabeled = sortedExpanded.map { r in
+                    WorkoutRow(startTs: r.startTs, endTs: r.endTs, sport: merged.sport, source: r.source,
+                               durationS: r.durationS, energyKcal: r.energyKcal, avgHr: r.avgHr, maxHr: r.maxHr,
+                               strain: r.strain, distanceM: r.distanceM, zonesJSON: r.zonesJSON,
+                               notes: r.notes, steps: r.steps)
+                }
+                _ = await saveWorkoutParts(relabeled, replacing: sortedExpanded)
+                return
+            }
+        }
+        let rows = sortedExpanded
         // Pick the richest route to carry onto the merged key BEFORE deleting the originals (the DB write
         // below doesn't drop routes, so we read + move them explicitly). Keep the longest polyline.
         var bestRoute: (route: WorkoutRoute, startTs: Int, sport: String)?
@@ -4055,7 +4309,11 @@ final class Repository: ObservableObject {
     /// (detected → durable dismiss, manual → delete). Imported rows are never selectable, so never reach
     /// here. The caller reloads afterwards.
     func bulkDeleteWorkouts(_ rows: [WorkoutRow]) async {
-        for r in rows {
+        var expanded: [WorkoutRow] = []
+        for row in rows {
+            expanded += await workoutParts(of: row)
+        }
+        for r in expanded {
             switch WorkoutSource.classify(r.source) {
             case .detected: await dismissDetected(r)
             case .manual, .confirmed: await deleteWorkout(r)

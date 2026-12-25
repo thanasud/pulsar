@@ -74,9 +74,21 @@ extension Repository: GoalInputReading {
     /// The fused sessions Training shows (`countableRows`), so a pair the wearer merged counts once in a
     /// goal as well; the raw cross-source list kept counting both.
     func goalWorkoutRows(days: Int) async -> [WorkoutRow] {
-        let rows = await trainingSessions(days: days).countableRows
-        guard let store = await storeHandle() else { return rows }
-        return await overlayWorkoutFills(rows, store: store)
+        guard let store = await storeHandle() else { return [] }
+        let now = Int(Date().timeIntervalSince1970)
+        let lo = now - days * 86_400
+        let hi = now + 86_400
+        let r = reader(store)
+        let raw = await r.rawWorkoutRows(from: lo, to: hi, dismissedDetectedSpans: dismissedDetectedWorkoutSpans)
+        let filled = await overlayWorkoutFills(raw, store: store)
+        let metadata = (try? await store.workoutSourceMetadata(from: lo, to: hi)) ?? []
+        let links = (try? await store.trainingSessionLinks()) ?? []
+        let decisions = (try? await store.trainingSessionPairDecisions()) ?? []
+        let preferences = (try? await store.trainingSessionPreferences()) ?? []
+        let partLinks = (try? await store.workoutParts(from: lo, to: hi)) ?? [:]
+        return TrainingSessionResolver.resolve(rows: filled, metadata: metadata, links: links,
+                                               decisions: decisions, preferences: preferences,
+                                               partLinks: partLinks, nowTs: now).countableRows
     }
     func goalWeightDailyValues(days: Int) async -> [(day: String, value: Double)] { await weightDailyValues(days: days) }
     func goalSeries(key: String, source: String, days: Int) async -> [(day: String, value: Double)] {

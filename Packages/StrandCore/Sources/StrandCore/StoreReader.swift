@@ -467,7 +467,8 @@ public struct StoreReader: Sendable {
         rows += native.map(NativeTrainingProjection.workoutRow)
         rows = Self.dedupWorkoutsByNaturalKey(rows)
         let lifecycleLinks = ((try? await store.trainingSessionLinks()) ?? []).filter { $0.origin == "native-lifecycle" }
-        rows = Self.hidingLegacyStrengthRecordings(rows, links: lifecycleLinks)
+        let partLinks = (try? await store.workoutParts(from: lo, to: hi)) ?? [:]
+        rows = Self.hidingLegacyStrengthRecordings(rows, links: lifecycleLinks, partLinks: partLinks)
         let spans = WorkoutSource.parseDismissedSpans(dismissedDetectedSpans)
         let filtered = rows.filter { !WorkoutSource.isDismissed($0, spans: spans) }
         return filtered.sorted { $0.startTs > $1.startTs }
@@ -517,7 +518,8 @@ public struct StoreReader: Sendable {
     /// shows the session once. A recording is hidden only when it is that twin: a strength row that is not
     /// itself native, overlapping at least half of a native row that the lifecycle linked to a session.
     public static func hidingLegacyStrengthRecordings(_ rows: [WorkoutRow],
-                                                           links: [TrainingSessionLinkRow]) -> [WorkoutRow] {
+                                                           links: [TrainingSessionLinkRow],
+                                                           partLinks: [WorkoutKey: String] = [:]) -> [WorkoutRow] {
         guard !links.isEmpty else { return rows }
         let linkedKeys = Set(links.map(\.componentKey))
         let strength = WorkoutSource.sportKey("Strength Training")
@@ -529,6 +531,7 @@ public struct StoreReader: Sendable {
         return rows.filter { row in
             guard !row.source.hasPrefix("native-training"),
                   WorkoutSource.sportKey(row.sport) == strength else { return true }
+            if !partLinks.isEmpty, WorkoutParts.groupId(for: row, in: partLinks) != nil { return true }
             return !natives.contains { isLegacyStrengthTwin(row, of: $0) }
         }
     }

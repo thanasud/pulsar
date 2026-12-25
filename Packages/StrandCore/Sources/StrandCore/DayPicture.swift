@@ -243,8 +243,10 @@ public enum DayPicture {
         let rows = StoreReader.mergeDaily(imported: await reader.unionDailyMetrics(from: usualFrom, to: to),
                                           computed: await reader.unionComputedDailyMetrics(from: usualFrom, to: to))
         let start = Int(now.timeIntervalSince1970) - (memoryDays + 1) * 86_400
-        let workouts = await reader.rawWorkoutRows(from: start, to: Int(now.timeIntervalSince1970),
-                                                   dismissedDetectedSpans: [])
+        let nowTs = Int(now.timeIntervalSince1970)
+        let rawWorkouts = await reader.rawWorkoutRows(from: start, to: nowTs, dismissedDetectedSpans: [])
+        let partLinks = (try? await reader.store.workoutParts(from: start, to: nowTs)) ?? [:]
+        let workouts = partLinks.isEmpty ? rawWorkouts : WorkoutParts.fold(rows: rawWorkouts, links: partLinks)
         let charge = await SimilarDaysRead.resolvedCharge(reader: reader, from: from, to: to, rows: rows)
         return pictures(rows: rows, workouts: workouts, journal: journal, from: from, to: to, charge: charge,
                         calendar: calendar)

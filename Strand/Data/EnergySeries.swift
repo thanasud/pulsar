@@ -511,9 +511,18 @@ extension Repository {
                 }
                 buckets += bucketsByDay[day] ?? []
             }
-            if let kcal = WorkoutEnergyEstimate.strapWindowKcal(
-                buckets: buckets, startTs: row.startTs, endTs: row.endTs, activeFactor: activeFactor) {
-                result[WorkoutEnergyDisplay.key(row)] = kcal
+            let parts = await workoutParts(of: row)
+            var totalKcal = 0.0
+            var pricedAny = false
+            for part in parts where part.endTs > part.startTs {
+                if let kcal = WorkoutEnergyEstimate.strapWindowKcal(
+                    buckets: buckets, startTs: part.startTs, endTs: part.endTs, activeFactor: activeFactor) {
+                    totalKcal += kcal
+                    pricedAny = true
+                }
+            }
+            if pricedAny {
+                result[WorkoutEnergyDisplay.key(row)] = totalKcal
             }
         }
         return result
@@ -856,7 +865,8 @@ extension Repository {
     ///
     /// A session that straddles midnight is filed under BOTH days; the engine splits its energy by time.
     private func loggedSessionsByDay(days: Int) async -> [String: [WorkoutRow]] {
-        let rows = await workoutRows(days: max(1, days) + 1, reconcileHrCap: 0)
+        let raw = await rawWorkoutRows(days: max(1, days) + 1)
+        let rows = WorkoutSource.dedupCrossSource(raw)
         var byDay: [String: [WorkoutRow]] = [:]
         for row in rows where row.endTs > row.startTs {
             let start = Self.localDayKey(Date(timeIntervalSince1970: TimeInterval(row.startTs)))

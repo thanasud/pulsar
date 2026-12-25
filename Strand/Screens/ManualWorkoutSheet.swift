@@ -41,6 +41,8 @@ struct ManualWorkoutSheet: View {
     @State private var end: Date
     @State private var avgHrText: String
     @State private var kcalText: String
+    private let initialKcal: Double?
+    private let initialKcalText: String
     /// Distance as ENTERED, in the user's unit (km or mi) — converted to stored metres on save (#1195).
     @State private var distanceText: String
 
@@ -93,7 +95,11 @@ struct ManualWorkoutSheet: View {
         _end = State(initialValue: e.map { Date(timeIntervalSince1970: TimeInterval($0.endTs)) }
                      ?? defaultEnd)
         _avgHrText = State(initialValue: e?.avgHr.map(String.init) ?? "")
-        _kcalText = State(initialValue: e?.energyKcal.map { String(Int($0.rounded())) } ?? "")
+        let prefilledKcal = e?.energyKcal
+        let prefilledKcalText = prefilledKcal.map { String(Int($0.rounded())) } ?? ""
+        self.initialKcal = prefilledKcal
+        self.initialKcalText = prefilledKcalText
+        _kcalText = State(initialValue: prefilledKcalText)
         // Pre-fill the distance in the user's unit so an untouched edit round-trips the stored metres
         // (buildManualRow then re-stores exactly what's shown). @AppStorage isn't usable pre-init, so read
         // the same key directly.
@@ -533,7 +539,11 @@ struct ManualWorkoutSheet: View {
 
     /// Parsed avg-HR — nil for blank, an out-of-band sentinel handled by buildManualRow otherwise.
     private var avgHr: Int? { Int(avgHrText.trimmingCharacters(in: .whitespaces)) }
-    private var kcal: Double? { Double(kcalText.trimmingCharacters(in: .whitespaces)) }
+    private var kcal: Double? {
+        let trimmed = kcalText.trimmingCharacters(in: .whitespaces)
+        if !trimmed.isEmpty, trimmed == initialKcalText, let initialKcal { return initialKcal }
+        return Double(trimmed)
+    }
 
     /// Parsed distance in stored METRES — nil for blank (no distance), or when the typed value can't be a
     /// non-negative number. The user enters km/mi; convert to metres for the row. (#1195)

@@ -3487,7 +3487,8 @@ public final class DailyAnalysis {
         // The day cycle reads only each workout's startTs/endTs (window membership and overlap), so the
         // display-only Avg/Max-HR reconcile is skipped: it cost one HR-window query per workout, measured
         // at 17 s of a cold pass, and returns rows with the same bounds either way.
-        let cycleWorkouts = await repo.workoutRows(days: maxDays + 2, reconcileHrCap: 0)
+        let cycleNow = Int(Date().timeIntervalSince1970)
+        let cycleWorkouts = await repo.rawWorkoutRows(from: cycleNow - (maxDays + 2) * 86_400, to: cycleNow + 86_400)
         markPostLoopPhase("cycleRows")
         let dayCycleMode = settings.dayCycleMode
         let cycleTrace = DayCycleTraceBuffer()

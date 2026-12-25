@@ -156,7 +156,7 @@ public enum EnergySummaryPreparation {
                                                  peakMET: Double? = nil)
         -> ActivityContribution? {
         let source = contributionSource(row.source)
-        let seconds = max(0, Double(row.endTs - row.startTs))
+        let seconds = row.durationS ?? max(0, Double(row.endTs - row.startTs))
         func contribution(_ kcal: Double, estimated: Bool) -> ActivityContribution? {
             guard kcal.isFinite, kcal > 0 else { return nil }
             return ActivityContribution(startTs: row.startTs, endTs: row.endTs, kcal: kcal,
