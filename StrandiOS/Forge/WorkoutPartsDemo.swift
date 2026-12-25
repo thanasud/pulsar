@@ -88,11 +88,11 @@ struct WorkoutPartsDemoHost: View {
                    strain: 38, distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
     }
 
-    /// One reading a second from 18:45 to 21:25: up within a minute, falling slowly in the rests, each stretch at its average.
+    /// One reading a second from 18:00 to 21:40: up within a minute, falling slowly in the rests, each stretch at its average.
     private static func heartRate(_ stretches: [Stretch], day: Int) -> [HRSample] {
         var bpm = [Int: Double]()
-        var last = 98.0, lastEnd = 1125 * 60
-        for t in 1125 * 60..<1285 * 60 {
+        var last = 98.0, lastEnd = 1080 * 60
+        for t in 1080 * 60..<1300 * 60 {
             let calm = 97 + 5 * sin(Double(t) / 95)
             if stretches.contains(where: { t >= $0.from * 60 && t < $0.to * 60 }) { continue }
             if let ended = stretches.last(where: { $0.to * 60 <= t }), ended.to * 60 != lastEnd {

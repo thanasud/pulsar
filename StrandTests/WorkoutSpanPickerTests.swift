@@ -17,6 +17,18 @@ final class WorkoutSpanPickerTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(v.upperBound.timeIntervalSince(v.lowerBound), 2 * 3600)
     }
 
+    func testTheTimesUnderTheCurveAreRoundAndLeaveRoomForTheLast() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Bangkok") ?? .current
+        let midnight = calendar.startOfDay(for: t(0))
+        func at(_ minute: Int) -> Date { midnight.addingTimeInterval(TimeInterval(minute * 60)) }
+        // 18:12 to 21:30: every half hour from 18:30; 21:30 has no room for its label.
+        XCTAssertEqual(WorkoutSpanPicker.clockMarks(in: at(1092)...at(1290), calendar: calendar),
+                       stride(from: 1110, through: 1260, by: 30).map(at))
+        XCTAssertEqual(WorkoutSpanPicker.clockMarks(in: at(0)...at(1440), calendar: calendar),
+                       stride(from: 0, through: 1200, by: 240).map(at))
+    }
+
     func testAnEdgeNearTheEndOfThePictureIsCrampedUnlessThatEndIsNow() {
         let viewport = t(0)...t(120)
         XCTAssertFalse(WorkoutSpanPicker.isCramped(ts(60), in: viewport, now: t(300)))

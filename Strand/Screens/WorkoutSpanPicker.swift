@@ -109,7 +109,7 @@ struct WorkoutSpanPicker: View {
             }
         }
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 5)) { _ in
+            AxisMarks(values: Self.clockMarks(in: viewport)) { _ in
                 AxisGridLine().foregroundStyle(StrandPalette.hairline.opacity(0.4))
                 AxisValueLabel(format: .dateTime.hour().minute().locale(AppClock.formattingLocale))
                     .font(StrandFont.caption)
@@ -238,6 +238,21 @@ struct WorkoutSpanPicker: View {
         let next = cal.date(byAdding: .day, value: 1, to: lo) ?? lo.addingTimeInterval(86_400)
         let hi = max(min(next, now), lo.addingTimeInterval(3600))
         return lo...hi
+    }
+
+    /// The round clock times under the curve, at most seven. One too close to the right end has no room for its label.
+    static func clockMarks(in viewport: ClosedRange<Date>, calendar: Calendar = .current) -> [Date] {
+        let length = viewport.upperBound.timeIntervalSince(viewport.lowerBound)
+        let step = [15, 30, 60, 120, 240].map { TimeInterval($0 * 60) }.first { length / $0 <= 7 } ?? 6 * 3600
+        let last = viewport.upperBound.addingTimeInterval(-length * 0.1)
+        let midnight = calendar.startOfDay(for: viewport.lowerBound)
+        var mark = midnight.addingTimeInterval((viewport.lowerBound.timeIntervalSince(midnight) / step).rounded(.up) * step)
+        var marks: [Date] = []
+        while mark <= last {
+            marks.append(mark)
+            mark.addTimeInterval(step)
+        }
+        return marks
     }
 
     /// Whether an edge stands so close to the end of the visible range that there is little room to pull it further.

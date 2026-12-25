@@ -231,7 +231,9 @@ struct ManualWorkoutSheet: View {
 
     private var cards: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if let note = saveFailed ? String(localized: "Could not save. Try again.") : isLoaded ? reason : nil {
+            // Without a sport the card below already asks for one.
+            if let note = saveFailed ? String(localized: "Could not save. Try again.")
+                : isLoaded && !trimmedSport.isEmpty ? reason : nil {
                 noteRow(note)
             }
             headCard
