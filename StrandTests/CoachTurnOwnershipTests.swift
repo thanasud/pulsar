@@ -114,4 +114,22 @@ final class CoachTurnOwnershipTests: XCTestCase {
         engine.endTurn(engine.beginTurn(asked: true), outcome: .completed)
         XCTAssertEqual(engine.readyConversationId, engine.activeConversationID)
     }
+
+    func testFailedOrStoppedTurnClearsPendingCardContext() {
+        let engine = makeEngine()
+        engine.pendingCardContext = CoachCardContext(title: "HRV", summary: "60 ms")
+        let stoppedTurn = engine.beginTurn(asked: true)
+        engine.endTurn(stoppedTurn, outcome: .stopped)
+        XCTAssertNil(engine.pendingCardContext)
+
+        engine.pendingCardContext = CoachCardContext(title: "Sleep", summary: "7h 30m")
+        let failedTurn = engine.beginTurn(asked: true)
+        engine.endTurn(failedTurn, outcome: .failed)
+        XCTAssertNil(engine.pendingCardContext)
+
+        engine.pendingCardContext = CoachCardContext(title: "Recovery", summary: "78%")
+        let cutTurn = engine.beginTurn(asked: true)
+        engine.endTurn(cutTurn, outcome: .cutOff)
+        XCTAssertNil(engine.pendingCardContext)
+    }
 }

@@ -159,8 +159,9 @@ extension AICoachEngine {
             messages.removeAll { $0.id == userMessage.id }
             return false
         }
-        if let answer = conversations.first(where: { $0.id == activeConversationID })?.messages.last,
-           answer.role == .assistant {
+        if let thread = conversations.first(where: { $0.messages.contains { $0.id == userMessage.id } }),
+           let q = thread.messages.firstIndex(where: { $0.id == userMessage.id }),
+           let answer = thread.messages[(q + 1)...].first(where: { $0.role == .assistant }) {
             UserDefaults.standard.set(answer.id.uuidString, forKey: storeKey)
         }
         return spoke
