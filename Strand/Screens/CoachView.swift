@@ -615,7 +615,8 @@ struct CoachView: View {
         .padding(.bottom, 4)
         // Drive the breathing avatar off the send state, once per state change (not per token).
         .onChangeCompat(of: coach.sending) { sending in breathing = sending }
-        .onAppear { coach.visibleChatCount += 1 }
+        // Also here, not only in `coachCover`: the chat opened from Search is not in a cover.
+        .onAppear { coach.visibleChatCount += 1; coach.markCoachMessagesSeen() }
         .onDisappear { coach.visibleChatCount = max(0, coach.visibleChatCount - 1) }
     }
 
@@ -688,7 +689,7 @@ struct CoachView: View {
                        let lastUser = coach.messages.last(where: { $0.role == .user }),
                        coach.stoppedAfterUserMessageID == lastUser.id,
                        coach.messages.last?.id == lastUser.id {
-                        stoppedOrCutRow(title: "Stopped")
+                        stoppedOrCutRow(title: coach.lastTurnOutcome == .cutOff ? "Cut off" : "Stopped")
                             .id("stopped")
                             .padding(.top, 8)
                             .transition(.opacity)
@@ -1269,9 +1270,10 @@ struct CoachView: View {
     /// streaming client append nothing until the whole reply lands (`AICoach.send`). Keying on the last
     /// assistant would therefore re-render the PREVIOUS, finished reply as plain text with a caret for the
     /// duration of the request — losing its Markdown formatting and claiming it was being rewritten.
-    /// Once the user's question is appended, a finished older reply can never be the last message.
+    /// Once the user's question is appended, a finished older reply can never be the last message. A note the coach
+    /// writes on its own appends no question and never streams, so it does not count.
     private func isStreaming(_ message: ChatMessage) -> Bool {
-        coach.sending && message.role == .assistant && coach.messages.last?.id == message.id
+        coach.sending && coach.liveTurnAsked && message.role == .assistant && coach.messages.last?.id == message.id
     }
 
     // MARK: - Evidence chain (P6): what actually grounded this reply
@@ -1525,7 +1527,8 @@ struct CoachView: View {
     }
 
     private var hasStreamingText: Bool {
-        coach.sending && (coach.messages.last.map { $0.role == .assistant && !$0.text.isEmpty } ?? false)
+        coach.sending && coach.liveTurnAsked
+            && (coach.messages.last.map { $0.role == .assistant && !$0.text.isEmpty } ?? false)
     }
 
     /// The words for what the coach is doing now, from the same phase as the line in the transcript.
@@ -2177,7 +2180,8 @@ struct CoachView: View {
         // user above a reply that has already arrived.
         withAnimation(reduceMotion ? nil : StrandMotion.fade) {
             if coach.sending {
-                proxy.scrollTo("typing", anchor: .bottom)
+                // The status line is gone once the first words are there.
+                proxy.scrollTo(hasStreamingText ? "bottom" : "typing", anchor: .bottom)
             } else if let error = coach.errorText, !error.isEmpty {
                 proxy.scrollTo("error", anchor: .bottom)
             } else if !coach.messages.isEmpty {
