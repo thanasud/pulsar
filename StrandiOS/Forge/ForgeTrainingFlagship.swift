@@ -23,6 +23,7 @@ struct ForgeTrainingFlagship: View {
     var onAsk: ((String) -> Void)? = nil
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var profileStore: ProfileStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var walk: TrainingLadderState?
     @State private var run: TrainingLadderState?
     @State private var setup: LadderPlan.Kind?
@@ -65,6 +66,12 @@ struct ForgeTrainingFlagship: View {
         return nil
     }
 
+    /// The plans on the page, so one that is read later slides in instead of pushing the page at once.
+    private var plansShown: [String] {
+        [studio.active?.id, walk.map { _ in "walk" }, run.map { _ in "run" }, hasStrength ? "strength" : nil].compactMap { $0 }
+            + studio.drafts.map(\.id)
+    }
+
     /// Whether any plan still has a session open today.
     private var anythingToday: Bool {
         let today = Repository.localDayKey(Date())
@@ -92,6 +99,7 @@ struct ForgeTrainingFlagship: View {
                 StudioActiveCard(studio: studio, plan: plan, limits: limits, todayRoutines: todayRoutines,
                                  onStartRoutine: onStartRoutine, onStartRoutineFromSheet: onStartRoutineFromSheet,
                                  advice: guidance?.advice)
+                    .softCardTransition()
             }
             ForEach(studio.drafts) { draft in
                 NavigationLink {
@@ -125,9 +133,14 @@ struct ForgeTrainingFlagship: View {
                                       }) {
                     if let id = strengthProgram?.id { openProgram = OpenedProgram(id: id) }
                 }
+                .softCardTransition()
             }
-            if let walk { ForgePlanTodayCard(state: walk, onSettings: { editingLadder = .walk }) { reload() } }
-            if let run { ForgePlanTodayCard(state: run, onSettings: { editingLadder = .run }) { reload() } }
+            if let walk {
+                ForgePlanTodayCard(state: walk, onSettings: { editingLadder = .walk }) { reload() }.softCardTransition()
+            }
+            if let run {
+                ForgePlanTodayCard(state: run, onSettings: { editingLadder = .run }) { reload() }.softCardTransition()
+            }
             newPlanButton
             // Asking the coach for today belongs to every kind of training, so it sits under the plans, and only
             // while no plan has a session left today (design check 2026-12-02: it sat inside the strength card).
@@ -138,6 +151,7 @@ struct ForgeTrainingFlagship: View {
             }
             if guidance?.offerDetailedMode == true { ForgeModeOfferLine() }
         }
+        .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: plansShown)
         .task(id: "\(repo.refreshSeq)|\(guidance?.today ?? "")|\(guidance?.safety.noProgression ?? false)") { await load() }
         .sheet(item: $setup) { kind in
             // A new walking or running plan takes over from a followed Studio plan, which rests (its done days stay).
@@ -437,24 +451,26 @@ struct ForgeLadderPlanPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if let state {
-                    header(state)
-                    days(state)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(TrainingFlagshipText.howItGrowsTitle).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
-                        Text(state.plan.tier == .ambitious ? TrainingFlagshipText.howItGrowsRace
-                                                           : TrainingFlagshipText.howItGrows).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+            LoadingFade(loaded: state != nil) {
+                PageLoading(what: "Loading your sessions…", title: "Reading your sessions", symbol: "figure.run")
+            } content: {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let state {
+                        header(state)
+                        days(state)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(TrainingFlagshipText.howItGrowsTitle).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
+                            Text(state.plan.tier == .ambitious ? TrainingFlagshipText.howItGrowsRace
+                                                               : TrainingFlagshipText.howItGrows).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .forgeCard(radius: ForgeRadius.card, padding: 16)
+                        Button(TrainingFlagshipText.endPlan, role: .destructive) { confirmEnd = true }
+                            .font(.system(.body, weight: .semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .padding(.top, 8)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .forgeCard(radius: ForgeRadius.card, padding: 16)
-                    Button(TrainingFlagshipText.endPlan, role: .destructive) { confirmEnd = true }
-                        .font(.system(.body, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .padding(.top, 8)
-                } else {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 200)
                 }
             }
             .padding(16)

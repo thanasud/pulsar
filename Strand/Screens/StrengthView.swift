@@ -134,31 +134,35 @@ struct StrengthView: View {
     private var strengthContent: some View {
         ScrollViewReader { proxy in
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
+            VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
                 analysisHeader
-                if !loaded {
-                    ProgressView().frame(maxWidth: .infinity)
-                } else if workouts.isEmpty && model.genericSessions.isEmpty {
-                    emptyState
-                } else {
-                    weekControl
-                    loadHero
-                    if NoopVisualStyle.skin != .forge { readingGuide }
-                    weekFigures
-                    // Named for `--demo-scroll-to` screenshot QA (DEBUG only; the id is inert otherwise),
-                    // so the weekly set range in the middle of this screen can be captured too.
-                    muscleGroups.id("volume")
-                    loadChart
-                    TrainingHistoryLink(focus: .strength) {
-                        TrainingHistoryRow(subtitle: String(localized: "See how your lifting load and key exercises changed over time"))
+                LoadingFade(loaded: loaded) {
+                    PageLoading(what: "Loading your sessions…", title: "Reading your sessions", symbol: "dumbbell.fill")
+                } content: {
+                    LazyVStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
+                        if workouts.isEmpty && model.genericSessions.isEmpty {
+                            emptyState
+                        } else {
+                            weekControl
+                            loadHero
+                            if NoopVisualStyle.skin != .forge { readingGuide }
+                            weekFigures
+                            // Named for `--demo-scroll-to` screenshot QA (DEBUG only; the id is inert otherwise),
+                            // so the weekly set range in the middle of this screen can be captured too.
+                            muscleGroups.id("volume")
+                            loadChart
+                            TrainingHistoryLink(focus: .strength) {
+                                TrainingHistoryRow(subtitle: String(localized: "See how your lifting load and key exercises changed over time"))
+                            }
+                            balanceCard
+                            selectedRangeOverview
+                            exerciseProgress
+                            TrainingActivityHeatmap(days: model.activityDays)
+                            recentSessions
+                            actionRow
+                            explainers
+                        }
                     }
-                    balanceCard
-                    selectedRangeOverview
-                    exerciseProgress
-                    TrainingActivityHeatmap(days: model.activityDays)
-                    recentSessions
-                    actionRow
-                    explainers
                 }
             }
             .padding(NoopMetrics.screenPadding)

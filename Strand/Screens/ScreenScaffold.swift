@@ -476,6 +476,29 @@ struct ComingSoon: View {
     }
 }
 
+/// The placeholder of a page that is being read, for `LoadingFade`: `ComingSoon.loading` in the place of what
+/// follows, held back for a quarter of a second so a fast read never flashes a card of its own.
+struct PageLoading: View {
+    let what: LocalizedStringKey
+    let title: LocalizedStringKey
+    var symbol: String = "sparkles"
+    /// About the height of what follows, so the sections under it stay where they are.
+    var minHeight: CGFloat = 320
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ComingSoon.loading(what, title: title, symbol: symbol)
+            .opacity(shown ? 1 : 0)
+            .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: shown)
+            .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .top)
+            .task {
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                shown = true
+            }
+    }
+}
+
 /// A reusable "what shows now vs what needs an import" note. Bold title line plus a
 /// body line, with an info/sparkles SF Symbol. Used for empty/pending data states so
 /// every screen explains the live-now path and the import path with timing.

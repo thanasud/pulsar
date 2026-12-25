@@ -230,11 +230,16 @@ final class ForgeConnectedRefresh: ObservableObject {
 struct ForgeRefreshStrips: View {
     @ObservedObject private var refresher = ForgeConnectedRefresh.shared
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// One strip at a time: what is being done, then what came of it.
+    private var text: String? { refresher.fetching ? String(localized: "Fetching…") : refresher.line }
+
     var body: some View {
-        VStack(spacing: NoopMetrics.space2) {
-            if refresher.fetching { strip(String(localized: "Fetching…")) }
-            if let line = refresher.line { strip(line) }
+        ZStack(alignment: .top) {
+            if let text { strip(text).id(text).transition(.opacity) }
         }
+        .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: text)
     }
 
     private func strip(_ text: String) -> some View {
@@ -246,6 +251,5 @@ struct ForgeRefreshStrips: View {
             .background(StrandPalette.surfaceRaised,
                         in: RoundedRectangle(cornerRadius: NoopMetrics.cardRadius, style: .continuous))
             .padding(NoopMetrics.space3)
-            .transition(.opacity)
     }
 }
