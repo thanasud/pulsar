@@ -33,6 +33,7 @@ struct StudioBuilderView: View {
     @State private var editing: StudioGoal?
     @State private var editingFixed = false
     @State private var saving = false
+    @State private var saveFailed = false
 
     private var card: StudioBuilderCard { b.card }
     private var goals: StudioGoalStack { b.goals }
@@ -65,6 +66,7 @@ struct StudioBuilderView: View {
                 .id(card)
                 .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
                                                                   removal: .opacity))
+                if saveFailed, card == .review { SaveFailedNote().padding(.horizontal, 16).padding(.top, 8) }
                 footer
             }
             .background(ForgeColor.canvas.ignoresSafeArea())
@@ -718,8 +720,11 @@ struct StudioBuilderView: View {
     private func finish(activate: Bool) async {
         guard let plan = b.finishedPlan else { return }
         saving = true
+        saveFailed = false
         defer { saving = false }
-        if activate { await studio.activate(plan, repo: repo) } else { await studio.saveDraft(plan, repo: repo) }
+        let stored = activate ? await studio.activate(plan, repo: repo) : await studio.saveDraft(plan, repo: repo)
+        guard stored else { saveFailed = true; return }
+        StrandHaptic.commit.play()
         onFinished()
         dismiss()
     }

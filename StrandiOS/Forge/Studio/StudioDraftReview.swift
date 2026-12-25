@@ -19,6 +19,7 @@ struct StudioDraftReview: View {
     @Environment(\.dismiss) private var dismiss
     @State private var selected = 0
     @State private var working = false
+    @State private var saveFailed = false
 
     private var checked: (plan: StudioPlan, findings: [StudioFinding]) { studio.validated(plan, limits: limits) }
 
@@ -103,22 +104,37 @@ struct StudioDraftReview: View {
         }
     }
 
+    private func start() async {
+        working = true
+        saveFailed = false
+        if await studio.activate(checked.plan, repo: repo) {
+            StrandHaptic.commit.play()
+            dismiss()
+        } else {
+            saveFailed = true
+            working = false
+        }
+    }
+
     private var actions: some View {
-        HStack(spacing: 12) {
-            Button(role: .destructive) {
-                Task { working = true; await studio.discard(plan, repo: repo); dismiss() }
-            } label: {
-                Text(String(localized: "Discard")).frame(maxWidth: .infinity).padding(.vertical, 12)
+        VStack(spacing: 8) {
+            if saveFailed { SaveFailedNote() }
+            HStack(spacing: 12) {
+                Button(role: .destructive) {
+                    Task { working = true; await studio.discard(plan, repo: repo); dismiss() }
+                } label: {
+                    Text(String(localized: "Discard")).frame(maxWidth: .infinity).padding(.vertical, 12)
+                }
+                .buttonStyle(.bordered)
+                Button {
+                    Task { await start() }
+                } label: {
+                    Text(String(localized: "Start plan")).frame(maxWidth: .infinity).padding(.vertical, 12)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(ForgeColor.trainingAccent)
+                .modifier(StudioProminentText())
             }
-            .buttonStyle(.bordered)
-            Button {
-                Task { working = true; await studio.activate(checked.plan, repo: repo); dismiss() }
-            } label: {
-                Text(String(localized: "Start plan")).frame(maxWidth: .infinity).padding(.vertical, 12)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(ForgeColor.trainingAccent)
-            .modifier(StudioProminentText())
         }
         .disabled(working)
         .padding(.horizontal, 16).padding(.vertical, 10)

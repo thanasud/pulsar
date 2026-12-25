@@ -19,12 +19,15 @@ struct FoodAddSheet: View {
     @State private var cart: [FoodCartLine] = []
     @State private var portionFor: FoodItem?
     @State private var showQuick = false
+    /// The quick entry was stored: this sheet closes once the one over it has gone.
+    @State private var quickStored = false
     @State private var showScan = false
     @State private var showDescribe = false
     @State private var showProductData = false
     @State private var meal: FoodLog.MealKind?
     @State private var time = Date.now
     @State private var saving = false
+    @State private var saveFailed = false
     @State private var quickAdded = 0
     @State private var mealEditor: FoodMealEditor.Target?
     @State private var namingCart = false
@@ -95,10 +98,13 @@ struct FoodAddSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", action: close) } }
             .safeAreaInset(edge: .bottom) {
-                if !cart.isEmpty {
-                    FoodCartBar(cart: $cart, meal: $meal, time: $time, saving: saving, add: addCart, saveAsMeal: nameCart,
-                                overGoal: overGoal)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                VStack(spacing: 0) {
+                    if saveFailed { SaveFailedNote().padding(12).background(.regularMaterial) }
+                    if !cart.isEmpty {
+                        FoodCartBar(cart: $cart, meal: $meal, time: $time, saving: saving, add: addCart, saveAsMeal: nameCart,
+                                    overGoal: overGoal)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
                 }
             }
             .animation(.smooth, value: cart.isEmpty)
@@ -121,7 +127,7 @@ struct FoodAddSheet: View {
             .sheet(item: $portionFor) { item in
                 FoodPortionSheet(item: item, model: model, lastGrams: search.lastGrams[item.id], add: addLine)
             }
-            .sheet(isPresented: $showQuick) {
+            .sheet(isPresented: $showQuick, onDismiss: { if quickStored { dismiss() } }) {
                 FoodQuickSheet(at: startTime, save: saveQuick)
             }
             .fullScreenCover(isPresented: $showScan) {
@@ -185,8 +191,9 @@ struct FoodAddSheet: View {
 
     /// A kept meal is logged at once; the sheet closes unless the cart still holds something to add.
     private func logMeal(_ meal: FoodSavedMeal) {
+        saveFailed = false
         Task {
-            guard await model.logSavedMeal(meal, slot: slot, repo: repo) else { return }
+            guard await model.logSavedMeal(meal, slot: slot, repo: repo) else { saveFailed = true; return }
             if cart.isEmpty { dismiss() }
         }
     }
@@ -212,7 +219,8 @@ struct FoodAddSheet: View {
     private func keepCart() {
         let name = cartName
         let lines = cart
-        Task { if await model.saveMeal(name: name, cart: lines, repo: repo) { keptCart += 1 } }
+        saveFailed = false
+        Task { if await model.saveMeal(name: name, cart: lines, repo: repo) { keptCart += 1 } else { saveFailed = true } }
     }
 
     private func scanned(_ item: FoodItem) {
@@ -225,18 +233,20 @@ struct FoodAddSheet: View {
         Task { await model.setFavourite(item, on: on, repo: repo); await search.loadLists(repo: repo) }
     }
 
-    private func saveQuick(_ quick: FoodQuickEntry) {
+    private func saveQuick(_ quick: FoodQuickEntry) async -> Bool {
         var entry = quick
         entry.meal = slot?.mark
-        Task { if await model.quick(entry, repo: repo) { dismiss() } }
+        quickStored = await model.quick(entry, repo: repo)
+        return quickStored
     }
 
     private func addCart() {
         saving = true
+        saveFailed = false
         Task {
             let done = await model.log(cart, at: time, meal: meal, repo: repo, coach: coach)
             saving = false
-            if done { dismiss() }
+            if done { dismiss() } else { saveFailed = true }
         }
     }
 }

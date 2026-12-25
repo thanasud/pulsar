@@ -32,6 +32,8 @@ struct LiftSessionEditSheet: View {
     @State private var sessionRpeText = ""
     @State private var originalSessionRpe = ""
     @State private var saving = false
+    /// Nothing was written; the sheet stays open with what was typed.
+    @State private var saveFailed = false
     /// A weight or reps field whose 0 was emptied when it was focused.
     @State private var clearedZero: Field?
 
@@ -253,17 +255,20 @@ struct LiftSessionEditSheet: View {
     }
 
     private var footer: some View {
-        HStack {
-            Button("Cancel") { dismiss() }
-                .buttonStyle(.plain)
-                .font(StrandFont.body)
-                .foregroundStyle(StrandPalette.textSecondary)
-            Spacer()
-            Button("Save changes") { Task { await save() } }
-                .buttonStyle(.noopPrimary)
-                .frame(maxWidth: 180)
-                .disabled(saving || !hasChanges)
-                .opacity(saving || !hasChanges ? NoopButtonMetrics.disabledOpacity : 1)
+        VStack(alignment: .leading, spacing: NoopMetrics.gap) {
+            if saveFailed { SaveFailedNote() }
+            HStack {
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(.plain)
+                    .font(StrandFont.body)
+                    .foregroundStyle(StrandPalette.textSecondary)
+                Spacer()
+                Button("Save changes") { Task { await save() } }
+                    .buttonStyle(.noopPrimary)
+                    .frame(maxWidth: 180)
+                    .disabled(saving || !hasChanges)
+                    .opacity(saving || !hasChanges ? NoopButtonMetrics.disabledOpacity : 1)
+            }
         }
     }
 
@@ -285,18 +290,24 @@ struct LiftSessionEditSheet: View {
     }
 
     private func save() async {
-        guard !saving, let store = await repo.storeHandle() else { return }
+        guard !saving else { return }
         saving = true
+        saveFailed = false
         defer { saving = false }
 
         restoreClearedZero()
         let change = Self.changes(from: sets, to: exercises, system: unitSystem)
-        if !change.upserts.isEmpty { _ = try? await store.upsertLiftSets(change.upserts) }
-        if !change.deletedIds.isEmpty { _ = try? await store.deleteLiftSets(ids: change.deletedIds) }
+        var row: LiftSessionRow?
         if sessionRpeText != originalSessionRpe {
-            var row = session
-            row.sessionRpe = LiftFormat.number(sessionRpeText)
-            _ = try? await store.upsertLiftSessions([row])
+            row = session
+            row?.sessionRpe = LiftFormat.number(sessionRpeText)
+        }
+        do {
+            guard let store = await repo.storeHandle() else { saveFailed = true; return }
+            try await store.saveLiftSessionEdit(session: row, sets: change.upserts, deletedSetIds: change.deletedIds)
+        } catch {
+            saveFailed = true
+            return
         }
         await onSaved()
         dismiss()

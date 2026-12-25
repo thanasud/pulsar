@@ -1792,6 +1792,10 @@
   "%lld ml": {
    "th": "%lld มล."
   },
+  "%lld models found.": {
+   "new": true,
+   "th": "พบ %lld โมเดล"
+  },
   "%lld monthly %@ · average per observed day · %@": {
    "th": "%lld เดือน %@ · เฉลี่ยต่อวันที่มีข้อมูล · %@"
   },
@@ -8301,6 +8305,10 @@
   },
   "Could not save the entry. Your input is still here — try again.": {
    "th": "บันทึกไม่ได้ ข้อมูลยังอยู่ ลองใหม่"
+  },
+  "Could not save. Try again.": {
+   "new": true,
+   "th": "บันทึกไม่ได้ ลองอีกครั้ง"
   },
   "Could not save. Your input is still here — try again.": {
    "th": "บันทึกไม่ได้ ข้อมูลยังอยู่ ลองใหม่"
@@ -20307,6 +20315,10 @@
   "Opening Coach with your question: %@": {
    "th": "กำลังเปิดโค้ชพร้อมคำถาม: %@"
   },
+  "Opening the photo…": {
+   "new": true,
+   "th": "กำลังเปิดรูป…"
+  },
   "Opening this page sends nothing. Health data goes along only after you connect and turn on sharing under Privacy & data.": {
    "en": "Opening this sends nothing. Data goes only after you connect and turn on sharing.",
    "th": "เปิดหน้านี้ไม่ส่งอะไร ข้อมูลไปเมื่อเชื่อมต่อและเปิดแชร์แล้วเท่านั้น"
@@ -22120,6 +22132,10 @@
   },
   "Reading incomplete": {
    "th": "วัดไม่ครบ"
+  },
+  "Reading the model list…": {
+   "new": true,
+   "th": "กำลังอ่านรายชื่อโมเดล…"
   },
   "Reading the session…": {
    "th": "กำลังอ่านการฝึก…"
@@ -28349,6 +28365,10 @@
   "This permanently removes the on-device period-start history. Sensor history is not changed.": {
    "en": "Removes the period history for good. Sensor data stays.",
    "th": "ลบประวัติวันเริ่มประจำเดือนถาวร ข้อมูลเซ็นเซอร์ไม่เปลี่ยน"
+  },
+  "This photo could not be opened. Try another one.": {
+   "new": true,
+   "th": "เปิดรูปนี้ไม่ได้ ลองรูปอื่น"
   },
   "This plan": {
    "th": "แผนนี้"

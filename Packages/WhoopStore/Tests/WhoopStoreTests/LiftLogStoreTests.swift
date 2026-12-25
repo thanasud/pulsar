@@ -608,6 +608,47 @@ final class LiftLogStoreTests: XCTestCase {
         XCTAssertEqual(sessions.count, 1, "the session itself stays")
     }
 
+    func testSessionEditWritesSetsDeletesAndTheSessionTogether() async throws {
+        let store = try await WhoopStore.inMemory()
+        var session = mkSession(id: "s1", startTs: 1_000)
+        _ = try await store.upsertLiftSessions([session])
+        _ = try await store.upsertLiftSets([
+            mkSet(id: "x1", sessionId: "s1", ord: 0, setIndex: 1),
+            mkSet(id: "x2", sessionId: "s1", ord: 1, setIndex: 2),
+        ])
+        session.sessionRpe = 8
+        try await store.saveLiftSessionEdit(
+            session: session,
+            sets: [mkSet(id: "x1", sessionId: "s1", ord: 0, setIndex: 1, reps: 12),
+                   mkSet(id: "x3", sessionId: "s1", ord: 2, setIndex: 2)],
+            deletedSetIds: ["x2"])
+        let sets = try await store.liftSets(sessionId: "s1")
+        XCTAssertEqual(sets.map(\.id), ["x1", "x3"])
+        XCTAssertEqual(sets.first?.reps, 12)
+        let stored = try await store.liftSessions(deviceId: dev, fromTs: 0, toTs: 9_999)
+        XCTAssertEqual(stored.first?.sessionRpe, 8)
+    }
+
+    /// The last write is refused (the id belongs to another session), so the sets written before it go back too.
+    func testSessionEditThatFailsKeepsEverythingAsItWas() async throws {
+        let store = try await WhoopStore.inMemory()
+        _ = try await store.upsertLiftSessions([mkSession(id: "s1", startTs: 1_000)])
+        _ = try await store.upsertLiftSets([
+            mkSet(id: "x1", sessionId: "s1", ord: 0, setIndex: 1),
+            mkSet(id: "x2", sessionId: "s1", ord: 1, setIndex: 2),
+        ])
+        do {
+            try await store.saveLiftSessionEdit(
+                session: mkSession(id: "s1", startTs: 2_000),
+                sets: [mkSet(id: "x1", sessionId: "s1", ord: 0, setIndex: 1, reps: 12)],
+                deletedSetIds: ["x2"])
+            XCTFail("a session id taken by another start time must be refused")
+        } catch {}
+        let sets = try await store.liftSets(sessionId: "s1")
+        XCTAssertEqual(sets.map(\.id), ["x1", "x2"])
+        XCTAssertEqual(sets.first?.reps, 10)
+    }
+
     // MARK: - Helpers
 
     private let dev = "my-whoop"
