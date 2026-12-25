@@ -48,6 +48,50 @@ struct ImportedWorkoutDeleteMenu: View {
     }
 }
 
+/// A delete that would take a workout with several parts along, waiting for the wearer's yes: the list shows such an
+/// evening as one row, so one tap would remove every match in it.
+struct WorkoutRemoval {
+    let workouts: Int
+    let parts: Int
+    let remove: () -> Void
+
+    /// Runs `remove` straight away, or hands it to `ask` when one of the rows has several parts.
+    @MainActor static func run(_ rows: [WorkoutRow], repo: Repository, ask: @escaping (WorkoutRemoval) -> Void,
+                               remove: @escaping () -> Void) {
+        Task {
+            var counts: [Int] = []
+            for row in rows { counts.append(await repo.workoutParts(of: row).count) }
+            if counts.contains(where: { $0 > 1 }) {
+                ask(WorkoutRemoval(workouts: rows.count, parts: counts.reduce(0, +), remove: remove))
+            } else {
+                remove()
+            }
+        }
+    }
+}
+
+extension View {
+    func workoutRemovalDialog(_ removal: Binding<WorkoutRemoval?>) -> some View {
+        let waiting = removal.wrappedValue
+        let title: LocalizedStringKey = (waiting?.workouts ?? 1) > 1
+            ? "Delete \(waiting?.workouts ?? 0) workouts?" : "Delete all \(waiting?.parts ?? 0) parts?"
+        return confirmationDialog(
+            title,
+            isPresented: Binding(get: { removal.wrappedValue != nil }, set: { if !$0 { removal.wrappedValue = nil } }),
+            titleVisibility: .visible, presenting: waiting
+        ) { asked in
+            Button("Delete", role: .destructive, action: asked.remove)
+            Button("Cancel", role: .cancel) {}
+        } message: { asked in
+            if asked.workouts > 1 {
+                Text("Some of them have several parts. Those are deleted too.")
+            } else {
+                Text("To remove only one part, choose Edit instead.")
+            }
+        }
+    }
+}
+
 struct WorkoutsView: View {
     @EnvironmentObject var repo: Repository
     /// The empty state's "Open Data Sources" button routes through the shell (`NavRouter`), because
@@ -141,6 +185,7 @@ struct WorkoutsView: View {
     /// The add/edit sheet target: `.some(nil)` = add a new workout, `.some(row)` = edit `row`,
     /// `nil` = sheet closed. Wrapped in Identifiable so `.sheet(item:)` can drive presentation.
     @State private var sheet: WorkoutSheetTarget?
+    @State private var removal: WorkoutRemoval?
 
     /// The read-only detail screen target — a tapped session. Drives a `.sheet(item:)` separate from
     /// the add/edit sheet so a primary tap (detail) and the ••• menu (edit) never collide. (#410)
@@ -380,6 +425,7 @@ struct WorkoutsView: View {
             .frame(width: 620, height: 720)
             #endif
         }
+        .workoutRemovalDialog($removal)
         // #459 / PERF: the "Start Workout" button, its active-session sheet and the sport-picker cover all
         // moved to `WorkoutStartControl`, which owns `AppModel` itself — see the comment on this screen's
         // `profile`/`intelligence` properties above for why `model` can't live here.
@@ -556,10 +602,16 @@ struct WorkoutsView: View {
     }
 
     private func dismiss(_ row: WorkoutRow) {
-        Task { await repo.dismissDetected(row); await reload() }
+        WorkoutRemoval.run([row], repo: repo, ask: { removal = $0 }) {
+            Task { await repo.deleteWorkout(row); await reload() }
+        }
     }
 
     private func delete(_ row: WorkoutRow) {
+        WorkoutRemoval.run([row], repo: repo, ask: { removal = $0 }) { deleteNow(row) }
+    }
+
+    private func deleteNow(_ row: WorkoutRow) {
         // #524: also drop any on-device GPS route stored under this session's natural key, so deleting a
         // workout doesn't leave its route orphaned in the RouteStore side-store.
         RouteStore.remove(startTs: row.startTs, sport: row.sport)
@@ -1565,9 +1617,10 @@ struct WorkoutsView: View {
             .foregroundStyle(canMerge ? StrandPalette.effortColor : StrandPalette.textTertiary)
 
             Button(role: .destructive) {
-                let toDelete = chosen
-                selectionMode = false; selected.removeAll()
-                Task { await repo.bulkDeleteWorkouts(toDelete); await reload() }
+                WorkoutRemoval.run(chosen, repo: repo, ask: { removal = $0 }) {
+                    selectionMode = false; selected.removeAll()
+                    Task { await repo.bulkDeleteWorkouts(chosen); await reload() }
+                }
             } label: {
                 Label(String(localized: "Delete (\(chosen.count))"), systemImage: "trash")
                     .font(StrandFont.subhead)

@@ -4105,6 +4105,16 @@ final class Repository: ObservableObject {
         guard WorkoutSource.classify(row.source) == .detected else { return }
         let trimmed = sport.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
+        let parts = await workoutParts(of: row)
+        if parts.count > 1 {
+            // The row shown for several parts is none of them: each part gets the new sport.
+            await saveWorkoutParts(parts.map {
+                WorkoutRow(startTs: $0.startTs, endTs: $0.endTs, sport: trimmed, source: $0.source, durationS: $0.durationS,
+                           energyKcal: $0.energyKcal, avgHr: $0.avgHr, maxHr: $0.maxHr, strain: $0.strain,
+                           distanceM: $0.distanceM, zonesJSON: $0.zonesJSON, notes: $0.notes, steps: $0.steps)
+            }, replacing: parts)
+            return
+        }
         let manual = WorkoutRow(startTs: row.startTs, endTs: row.endTs, sport: trimmed, source: "manual",
                                 durationS: row.durationS, energyKcal: row.energyKcal,
                                 avgHr: row.avgHr, maxHr: row.maxHr, strain: row.strain,

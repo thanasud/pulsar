@@ -13,6 +13,7 @@ import WhoopStore
 struct ForgeWorkoutsView: View {
     @EnvironmentObject private var repo: Repository
     @State private var editor: ForgeWorkoutEditor.Target?
+    @State private var removal: WorkoutRemoval?
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.hundred.rawValue
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
     @AppStorage(UnitPrefs.distanceSystemKey) private var distanceSystemRaw = ""
@@ -50,7 +51,7 @@ struct ForgeWorkoutsView: View {
                                     sessionRow(row)
                                 }
                                 .buttonStyle(.plain)
-                                .contextMenu { ForgeWorkoutMenuItems(row: row, edit: { editor = $0 }) }
+                                .contextMenu { ForgeWorkoutMenuItems(row: row, edit: { editor = $0 }, ask: { removal = $0 }) }
                                 ForgeWorkoutActionsButton(row: row).padding(.trailing, 4)
                             }
                         }
@@ -70,6 +71,7 @@ struct ForgeWorkoutsView: View {
             rows = (await repo.workoutRows(days: 91, reconcileHrCap: 0)).sorted { $0.startTs > $1.startTs }
         }
         .sheet(item: $editor) { ForgeWorkoutEditor(target: $0) }
+        .workoutRemovalDialog($removal)
     }
 
     // MARK: Actions

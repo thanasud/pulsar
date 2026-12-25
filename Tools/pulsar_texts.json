@@ -9088,11 +9088,19 @@
   "Delete %@": {
    "th": "ลบ %@"
   },
+  "Delete %lld workouts?": {
+   "new": true,
+   "th": "ลบ %lld เวิร์กเอาต์เลยไหม"
+  },
   "Delete (%lld)": {
    "th": "ลบ (%lld)"
   },
   "Delete all": {
    "th": "ลบทั้งหมด"
+  },
+  "Delete all %lld parts?": {
+   "new": true,
+   "th": "ลบทั้ง %lld ช่วงเลยไหม"
   },
   "Delete all logged period starts?": {
    "th": "ลบวันเริ่มประจำเดือนทั้งหมดไหม"
@@ -25301,6 +25309,10 @@
   "Some": {
    "th": "บางส่วน"
   },
+  "Some of them have several parts. Those are deleted too.": {
+   "new": true,
+   "th": "บางรายการมีหลายช่วง ทุกช่วงจะถูกลบด้วย"
+  },
   "Some sets are incomplete. Only completed sets will be saved.": {
    "th": "บางเซ็ตไม่ครบ จะบันทึกเฉพาะเซ็ตที่เสร็จ"
   },
@@ -28834,6 +28846,10 @@
   },
   "To failure": {
    "th": "จนหมดแรง"
+  },
+  "To remove only one part, choose Edit instead.": {
+   "new": true,
+   "th": "ถ้าจะเอาออกแค่ช่วงเดียว ให้เลือกแก้ไขแทน"
   },
   "To remove something, delete it where it lives: a fact above, a conversation in the coach, an answer in the journal.": {
    "en": "Delete it where it lives: a fact, a chat or the journal.",
