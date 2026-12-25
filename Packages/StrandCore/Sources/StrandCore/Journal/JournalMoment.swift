@@ -90,7 +90,8 @@ public enum JournalMoment {
         }
 
         public let slot: Slot
-        /// Day key for `shownOn` / `notYet`: calendar day for morning, journal day otherwise (R4).
+        /// Key for `shownOn`: the calendar day for morning, the session id for a workout (two sessions on one day are
+        /// each asked once), the journal day otherwise (R4).
         public let day: String
         public let content: Content
 
@@ -269,7 +270,10 @@ public enum JournalMoment {
         "melatonin", "glycine", "l_theanine", "valerian", "cbd",
     ]
 
-    /// Morning/afternoon medications excluded or restricted (R8).
+    /// Taken when needed, so no window asks about it (R8).
+    public static let neverAsked: Set<String> = ["pain_relief"]
+
+    /// The only medication asked about in the afternoon (R8).
     public static let afternoonMedications: Set<String> = ["adhd_medication"]
 
     // MARK: - Slot
@@ -328,13 +332,13 @@ public enum JournalMoment {
         // Workout wins over every time slot and is available even when `hasHistory` is false.
         if let workout = unrated,
            !memory.stopped.contains(.workout),
-           memory.shownOn[.workout] != journalDay,
+           memory.shownOn[.workout] != workout.sessionId,
            !memory.skippedWorkouts.contains(workout.sessionId),
            isWorkoutDue(workout, nowTs: nowTs, lastOpenedTs: memory.lastOpenedTs) {
             if (memory.closedInRow[.workout] ?? 0) >= closeLimit {
-                return Ask(slot: .workout, day: journalDay, content: .keepAsking(.workout))
+                return Ask(slot: .workout, day: workout.sessionId, content: .keepAsking(.workout))
             }
-            return Ask(slot: .workout, day: journalDay, content: .workout(workout))
+            return Ask(slot: .workout, day: workout.sessionId, content: .workout(workout))
         }
 
         guard hasHistory,
@@ -418,7 +422,8 @@ public enum JournalMoment {
     }
 
     private static func isEligibleEntry(_ entry: JournalBook.Entry) -> Bool {
-        entry.active && !entry.derived && !entry.archived && entry.askWhenSet != JournalAskWhen.whenItHappens.rawValue
+        entry.active && !entry.derived && !entry.archived && !neverAsked.contains(entry.id)
+            && entry.askWhenSet != JournalAskWhen.whenItHappens.rawValue
     }
 
     private static func eligibleRows(on page: JournalBook.DayPage) -> [String: JournalBook.Row] {
@@ -479,9 +484,10 @@ public enum JournalMoment {
             }
         }
 
-        // Remaining eligible rows left open on yesterday. `morning_light` belongs to today's page (R4).
+        // Remaining eligible rows left open on yesterday. `morning_light` belongs to today's page (R4), and
+        // the coffee question ("today", "just now") only fits the day it is asked on.
         if pageYesterday.canEdit {
-            for (id, _) in yRows where !seen.contains(id) && id != "morning_light" {
+            for (id, _) in yRows where !seen.contains(id) && id != "morning_light" && id != "caffeine" {
                 guard let entry = entries[id], isEligibleEntry(entry),
                       entry.askWhenSet != JournalAskWhen.evening.rawValue else { continue }
                 seen.insert(id)
@@ -560,8 +566,10 @@ public enum JournalMoment {
         var seen = Set<String>()
         var candidates: [Candidate] = []
 
+        // Questions about the night describe the night after this journal day, which has not happened yet.
         func allowEvening(_ entry: JournalBook.Entry) -> Bool {
             isEligibleEntry(entry) && entry.askWhenSet != JournalAskWhen.morning.rawValue
+                && (!morningNightOrder.contains(entry.id) || entry.askWhenSet == JournalAskWhen.evening.rawValue)
         }
 
         // Fixed head 1: mood, tension, energy as ONE block.
@@ -607,9 +615,10 @@ public enum JournalMoment {
                                  memory: Memory) -> [Question] {
         // R10: same resolver as Journal page (`JournalInsights.progress`), only for the first result ("tendency").
         let firstResultDays: [String: Int] = Dictionary(
-            uniqueKeysWithValues: JournalInsights.progress(effects)
+            JournalInsights.progress(effects)
                 .filter { $0.nextStage == "tendency" }
-                .map { ($0.behaviourId, $0.daysNeeded) }
+                .map { ($0.behaviourId, $0.daysNeeded) },
+            uniquingKeysWith: min
         )
         let unchangedIds = Set(effects.filter { $0.kind == "occurrence" && $0.unchanged30 }.map(\.behaviourId))
 

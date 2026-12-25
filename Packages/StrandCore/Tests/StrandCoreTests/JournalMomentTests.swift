@@ -355,6 +355,38 @@ final class JournalMomentTests: XCTestCase {
         XCTAssertEqual(qs[2].id, "caffeine")
     }
 
+    private func due(_ now: Date, today settings: [JournalBehaviourSetting] = [],
+                     yesterday before: [JournalBehaviourSetting] = [], unrated: JournalMoment.WorkoutAsk? = nil,
+                     memory: JournalMoment.Memory = .init()) -> JournalMoment.Ask? {
+        JournalMoment.due(now: now, journalDay: today, calendarDay: today,
+                          pageToday: emptyPage(day: today, settings: settings),
+                          pageYesterday: emptyPage(day: yesterday, settings: before),
+                          unrated: unrated, effects: [], memory: memory, isBusy: false,
+                          hasHistory: true, sleepAnswered: true, calendar: calendar)
+    }
+
+    func testEveningNeverAsksAboutTheNightThatHasNotHappened() {
+        let ids = due(at(25, 22), today: on("bedroom_warm", "sleep_quality_felt", "pain_relief", "sauna"))?.questions.map(\.id)
+        XCTAssertEqual(ids, [JournalMoment.dayCheckBlockId, "sauna"])
+        var bedtime = on("bedroom_warm")
+        bedtime[0].askWhen = JournalAskWhen.evening.rawValue
+        XCTAssertEqual(due(at(25, 22), today: bedtime)?.questions.map(\.id), [JournalMoment.dayCheckBlockId, "bedroom_warm"])
+    }
+
+    func testMorningDoesNotAskYesterdaysCoffeeOrPainRelief() {
+        XCTAssertEqual(due(at(25, 9), yesterday: on("caffeine", "pain_relief", "bedroom_warm"))?.questions.map(\.id).first, "bedroom_warm")
+        let ids = due(at(25, 9), yesterday: on("caffeine", "pain_relief", "bedroom_warm"))?.questions.map(\.id) ?? []
+        XCTAssertFalse(ids.contains("caffeine") || ids.contains("pain_relief"))
+    }
+
+    func testTwoWorkoutsOnOneDayAreEachAskedOnce() throws {
+        var memory = JournalMoment.Memory()
+        let gym = try XCTUnwrap(due(at(25, 10), unrated: workout(id: "gym", endAt: at(25, 9))))
+        memory.recordShown(gym, at: Int(at(25, 10).timeIntervalSince1970))
+        XCTAssertNotEqual(due(at(25, 14), unrated: workout(id: "gym", endAt: at(25, 9)), memory: memory)?.slot, .workout)
+        XCTAssertEqual(due(at(25, 20, 45), unrated: workout(id: "football", endAt: at(25, 20, 41)), memory: memory)?.slot, .workout)
+    }
+
     // MARK: - R5 suggested & mostlySame
 
     func testYesterdaySuggestionsAskedMeasuredAndMostlySameSkipped() {
