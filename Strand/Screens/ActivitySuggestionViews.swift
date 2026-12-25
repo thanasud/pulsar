@@ -245,7 +245,7 @@ struct ActivitySuggestionCard: View {
         busy = true
         StrandHaptic.success.play()
         Task {
-            await center.confirm(suggestion, row: ActivitySuggestionCenter.prefill(suggestion, kind: kind), origin: .today)
+            await center.confirm([suggestion], parts: [ActivitySuggestionCenter.prefill(suggestion, kind: kind)], origin: .today)
             busy = false
         }
     }
@@ -305,8 +305,8 @@ struct ActivitySuggestionInboxSection: View {
             await center.reload()
         }
         .sheet(item: $opening) { s in
-            ManualWorkoutSheet(prefill: ActivitySuggestionCenter.prefill(s), hrSource: repo) { row, _ in
-                Task { await center.confirm(s, row: row, origin: .inbox) }
+            ManualWorkoutSheet(prefill: [ActivitySuggestionCenter.prefill(s)], hrSource: repo) { parts, _, typedKcal in
+                await center.confirm([s], parts: parts, typedKcal: typedKcal, origin: .inbox)
             }
         }
     }
@@ -425,8 +425,8 @@ struct ActivitySuggestionSheetHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: $center.openRequest) { request in
-                ManualWorkoutSheet(prefill: ActivitySuggestionCenter.prefill(request.suggestion), hrSource: repo) { row, _ in
-                    Task { await center.confirm(request.suggestion, row: row, origin: request.origin) }
+                ManualWorkoutSheet(prefill: [ActivitySuggestionCenter.prefill(request.suggestion)], hrSource: repo) { parts, _, typedKcal in
+                    await center.confirm([request.suggestion], parts: parts, typedKcal: typedKcal, origin: request.origin)
                 }
             }
             .task { center.attach(repo) }

@@ -361,6 +361,10 @@ final class Repository: ObservableObject {
     /// the workout list the query returns.
     var workoutsLog: ((String) -> Void)?
 
+    /// Scores the recent days again after a workout was saved outside the Workouts screens, which ask the engine
+    /// themselves. AppModel wires it; nil in tests.
+    var rescoreAfterWorkoutChange: (@MainActor () async -> Void)?
+
     /// One line per sleep correction, deletion or undo, ALWAYS on (no Test Centre gate): a correction is
     /// a handful of taps a week, so the line costs nothing, and it is exactly what is missing when
     /// someone reports that editing a night did nothing. Android has written it since the shared edit
@@ -3502,6 +3506,18 @@ final class Repository: ObservableObject {
         guard let recordings = try? await workoutRecordings(for: row), let store = await ensureStore() else { return true }
         let laps = try? await store.workoutLaps(key: WorkoutKey(deviceId: deviceId, startTs: row.startTs, sport: row.sport))
         return !recordings.isEmpty || !(laps ?? []).isEmpty
+    }
+
+    /// Whether the wearer typed the calories of one of these parts.
+    func hasTypedEnergy(_ parts: [WorkoutRow]) async -> Bool {
+        guard let store = await ensureStore() else { return false }
+        for part in parts {
+            for key in await workoutKeys(of: part, store: store) {
+                let sources = try? await store.workoutEnergySources(deviceId: key.deviceId, from: key.startTs, to: key.startTs)
+                if sources?[key] == .entered { return true }
+            }
+        }
+        return false
     }
 
     /// Whether the strap's own heart rate covers at least half of a part, so its average, peak and Effort can be

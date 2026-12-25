@@ -190,7 +190,7 @@ enum ActivitySuggestionNotifier {
             guard let s = center.all.first(where: { $0.id == id }), s.state == .open else { return }
             switch actionIdentifier {
             case saveAction:
-                await center.confirm(s, row: ActivitySuggestionCenter.prefill(s), origin: .notification)
+                await center.confirm([s], parts: [ActivitySuggestionCenter.prefill(s)], origin: .notification)
             case notTrainingAction:
                 await center.answer(s, .everyday, origin: .notification)
             default:

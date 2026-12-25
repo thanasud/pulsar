@@ -4138,6 +4138,10 @@
   "Add a nap": {
    "th": "เพิ่มงีบ"
   },
+  "Add a part": {
+   "new": true,
+   "th": "เพิ่มช่วงเอง"
+  },
   "Add a photo": {
    "th": "เพิ่มรูป"
   },
@@ -4917,6 +4921,10 @@
   },
   "Another device is in use right now, so there is no strap level to show here.": {
    "th": "ใช้อุปกรณ์อื่นอยู่ จึงไม่มีระดับของสาย"
+  },
+  "Another part found, %@ to %@": {
+   "new": true,
+   "th": "เจออีกช่วง %@ ถึง %@"
   },
   "Another sport": {
    "th": "กีฬาอื่น"
@@ -7451,6 +7459,10 @@
   "Choose a signal": {
    "th": "เลือกสัญญาณ"
   },
+  "Choose a sport": {
+   "new": true,
+   "th": "เลือกกีฬา"
+  },
   "Choose a target from the heart-rate zones in your profile.": {
    "th": "เลือกเป้าจากโซนชีพจรในโปรไฟล์"
   },
@@ -8297,6 +8309,10 @@
   },
   "Could not save the entry. Your input is still here — try again.": {
    "th": "บันทึกไม่ได้ ข้อมูลยังอยู่ ลองใหม่"
+  },
+  "Could not save. Try again.": {
+   "new": true,
+   "th": "บันทึกไม่ได้ ลองอีกครั้ง"
   },
   "Could not save. Your input is still here — try again.": {
    "th": "บันทึกไม่ได้ ข้อมูลยังอยู่ ลองใหม่"
@@ -9436,6 +9452,10 @@
   "Distance splits": {
    "th": "รอบตามระยะ"
   },
+  "Distance, calories and notes": {
+   "new": true,
+   "th": "ระยะทาง แคลอรี และโน้ต"
+  },
   "Distance, optional": {
    "th": "ระยะทาง (ไม่บังคับ)"
   },
@@ -9652,6 +9672,18 @@
   "Drag a card onto another to move it. The minus hides it.": {
    "en": "Drag to move. The minus hides a card.",
    "th": "ลากการ์ดเพื่อย้าย กดลบเพื่อซ่อน"
+  },
+  "Drag the edges to adjust": {
+   "new": true,
+   "th": "ลากขอบเพื่อปรับเวลา"
+  },
+  "Drag the edges to adjust match %lld": {
+   "new": true,
+   "th": "ลากขอบเพื่อปรับนัดที่ %lld"
+  },
+  "Drag the edges to adjust part %lld": {
+   "new": true,
+   "th": "ลากขอบเพื่อปรับช่วงที่ %lld"
   },
   "Drag the edges to adjust, or drag across the curve to mark a new span.": {
    "en": "Drag the edges, or across the curve for a new span.",
@@ -10274,6 +10306,14 @@
   },
   "End must be after the start.": {
    "th": "เวลาจบต้องหลังเวลาเริ่ม"
+  },
+  "End one minute earlier": {
+   "new": true,
+   "th": "จบเร็วขึ้น 1 นาที"
+  },
+  "End one minute later": {
+   "new": true,
+   "th": "จบช้าลง 1 นาที"
   },
   "End plan": {
    "th": "จบแผน"
@@ -11837,6 +11877,10 @@
   },
   "Formula predicts": {
    "th": "สูตรคาดไว้"
+  },
+  "Found %@ to %@": {
+   "new": true,
+   "th": "เจอช่วง %@ ถึง %@"
   },
   "Found %lld readings to review. Nothing has been saved yet.": {
    "th": "พบ %lld ค่าให้ตรวจ ยังไม่บันทึก"
@@ -14621,6 +14665,10 @@
   "Keep chats": {
    "th": "เก็บแชต"
   },
+  "Keep editing": {
+   "new": true,
+   "th": "แก้ต่อ"
+  },
   "Keep fish and some oil, your body needs those fats.": {
    "th": "ยังควรมีปลาและน้ำมันบ้าง ร่างกายต้องใช้"
   },
@@ -15248,6 +15296,10 @@
   "Leave this at 1.0 if your step count looks right. If NOOP shows 10,000 steps after a counted 1,000-step walk, set it to 10.0.": {
    "en": "Keep 1.0 if steps look right. If 1,000 steps show as 10,000, set 10.0.",
    "th": "ถ้าก้าวตรงแล้วใช้ 1.0 ถ้าเดิน 1,000 ก้าวแต่ขึ้น 10,000 ให้ตั้ง 10.0"
+  },
+  "Leave without saving?": {
+   "new": true,
+   "th": "ออกโดยไม่บันทึกไหม"
   },
   "Led by your heart-rate variability (HRV) measured against your own personal baseline, plus resting heart rate, last night's Rest, breathing rate, and a skin-temperature signal (an early illness or overreach flag). Higher HRV versus your baseline means more Charge. NOOP needs a few nights to learn your baseline first. Until then you'll see “Calibrating”.": {
    "en": "Led by HRV against your baseline, plus resting heart rate, Sleep, breathing and skin temperature. Needs a few nights first.",
@@ -16357,6 +16409,10 @@
   },
   "Marv": {
    "th": "Marv"
+  },
+  "Match %lld": {
+   "new": true,
+   "th": "นัดที่ %lld"
   },
   "Matched %@ to %@.": {
    "th": "จับคู่ %1$@ กับ %2$@ แล้ว"
@@ -20680,6 +20736,10 @@
   "Part": {
    "th": "ส่วน"
   },
+  "Part %lld": {
+   "new": true,
+   "th": "ช่วงที่ %lld"
+  },
   "Part measured": {
    "th": "วัดบางส่วน"
   },
@@ -22763,6 +22823,10 @@
   "Remove this one": {
    "th": "เอาอันนี้ออก"
   },
+  "Remove this part": {
+   "new": true,
+   "th": "เอาช่วงนี้ออก"
+  },
   "Remove this set": {
    "th": "ลบเซ็ตนี้"
   },
@@ -22978,6 +23042,10 @@
   },
   "Rest %@": {
    "th": "พัก %@"
+  },
+  "Rest %lld min": {
+   "new": true,
+   "th": "พัก %lld นาที"
   },
   "Rest %lld s": {
    "th": "พัก %lld วิ"
@@ -25359,6 +25427,10 @@
   "Split alerts": {
    "th": "เตือนทุกรอบ"
   },
+  "Split in two": {
+   "new": true,
+   "th": "แยกเป็น 2 ช่วง"
+  },
   "Split speed %@.": {
    "th": "ความเร็วรอบ %@"
   },
@@ -25531,6 +25603,14 @@
   },
   "Start of the week": {
    "th": "ต้นสัปดาห์"
+  },
+  "Start one minute earlier": {
+   "new": true,
+   "th": "เริ่มเร็วขึ้น 1 นาที"
+  },
+  "Start one minute later": {
+   "new": true,
+   "th": "เริ่มช้าลง 1 นาที"
   },
   "Start packs": {
    "th": "ชุดเริ่มต้น"
@@ -29522,6 +29602,10 @@
   "Two names for the same exercise were merged into one.": {
    "th": "รวมชื่อสองชื่อของท่าเดียวกันแล้ว"
   },
+  "Two parts are at the same time.": {
+   "new": true,
+   "th": "มีสองช่วงที่เวลาซ้อนกัน"
+  },
   "Two quick health questions": {
    "th": "คำถามสุขภาพสั้นๆ สองข้อ"
   },
@@ -32000,6 +32084,10 @@
   },
   "Workout notes": {
    "th": "โน้ตของเวิร์กเอาต์"
+  },
+  "Workout only": {
+   "new": true,
+   "th": "เฉพาะเวิร์กเอาต์"
   },
   "Workout options": {
    "th": "ตัวเลือกเวิร์กเอาต์"
@@ -35242,6 +35330,10 @@
   "phone": {
    "th": "โทรศัพท์"
   },
+  "played": {
+   "new": true,
+   "th": "เล่นจริง"
+  },
   "pose.back": {
    "th": "หลัง"
   },
@@ -35383,8 +35475,38 @@
   "speed": {
    "th": "ความเร็ว"
   },
+  "sport.badminton": {
+   "th": "แบดมินตัน"
+  },
+  "sport.baseball": {
+   "th": "เบสบอล"
+  },
+  "sport.basketball": {
+   "th": "บาสเกตบอล"
+  },
+  "sport.handball": {
+   "th": "แฮนด์บอล"
+  },
+  "sport.rugby": {
+   "th": "รักบี้"
+  },
   "sport.running": {
    "th": "วิ่ง"
+  },
+  "sport.soccer": {
+   "th": "ฟุตบอล"
+  },
+  "sport.squash": {
+   "th": "สควอช"
+  },
+  "sport.table tennis": {
+   "th": "ปิงปอง"
+  },
+  "sport.tennis": {
+   "th": "เทนนิส"
+  },
+  "sport.volleyball": {
+   "th": "วอลเลย์บอล"
   },
   "stages approximate (on-device)": {
    "th": "ช่วงการนอนเป็นค่าประมาณ"

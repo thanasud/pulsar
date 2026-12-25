@@ -81,15 +81,16 @@ public struct WorkoutPartsEditor: Equatable, Sendable {
     public var isGuess: Bool { state.isGuess }
     public var startTs: Int { state.parts.first?.row.startTs ?? 0 }
     public var endTs: Int { state.parts.map(\.row.endTs).max() ?? 0 }
-    public var playedSeconds: Double { rows.reduce(0) { $0 + WorkoutParts.partDuration($1) } }
+    /// The time without the rests, as the parts are shown.
+    public var playedMinutes: Int { rows.reduce(0) { $0 + WorkoutParts.shownMinutes($1) } }
     public var canUndo: Bool { !history.isEmpty || (began.map { $0.parts != state.parts } ?? false) }
     /// Whether the parts differ from the ones the editor opened with.
     public var hasChanges: Bool { rows != opened }
 
-    /// The rest after `part`, nil after the last one or when the next follows at once.
-    public func restSeconds(after id: Int) -> Int? {
+    /// The rest after a part in minutes, nil after the last one or when the next follows at once.
+    public func restMinutes(after id: Int) -> Int? {
         guard let i = index(id), i + 1 < state.parts.count else { return nil }
-        let rest = state.parts[i + 1].row.startTs - state.parts[i].row.endTs
+        let rest = WorkoutParts.shownMinutes(from: state.parts[i].row.endTs, to: state.parts[i + 1].row.startTs)
         return rest > 0 ? rest : nil
     }
 
@@ -116,10 +117,10 @@ public struct WorkoutPartsEditor: Equatable, Sendable {
 
     /// The rows to save, all under one sport. `distanceM` and `avgHr` are nil when the wearer left the field alone
     /// and `.some(nil)` when they emptied it: a typed distance is shared by minutes, an average is only ever typed
-    /// for a single part. `clearsKcal`: the wearer emptied the calories. The note stays on the first part. A part that is not in the store yet and got other
+    /// for a single part. `clearsKcal`: the wearer emptied the calories. The note belongs to the first part. A part that is not in the store yet and got other
     /// times drops what was measured over the old ones; for a stored one `WorkoutParts.write` decides.
     public func rowsToSave(sport: String, distanceM: Double?? = nil, avgHr: Int?? = nil,
-                           clearsKcal: Bool = false) -> [WorkoutRow] {
+                           clearsKcal: Bool = false, notes: String?? = nil) -> [WorkoutRow] {
         let shares = distanceM.map { $0.map { WorkoutParts.shares(of: $0, over: rows) } }
         return state.parts.enumerated().map { i, part in
             let row = part.row
@@ -130,15 +131,16 @@ public struct WorkoutPartsEditor: Equatable, Sendable {
                 energyKcal: stale || clearsKcal ? nil : row.energyKcal, avgHr: typedAvg ?? (stale ? nil : row.avgHr),
                 maxHr: stale ? nil : row.maxHr, strain: stale ? nil : row.strain,
                 distanceM: shares.map { $0?[i] } ?? row.distanceM, zonesJSON: stale ? nil : row.zonesJSON,
-                notes: i == 0 ? row.notes ?? opened.first?.notes : row.notes, steps: stale ? nil : row.steps)
+                notes: i == 0 ? notes ?? row.notes ?? opened.first?.notes : row.notes, steps: stale ? nil : row.steps)
         }
     }
 
     // MARK: - Changing
 
-    /// Opens a part for editing, or closes the open one.
+    /// Opens a part for editing, or closes the open one. A single part is always open.
     public mutating func open(_ id: Int?) {
         endChange()
+        guard state.parts.count > 1 else { return }
         state.openID = id == state.openID ? nil : id
     }
 
@@ -241,6 +243,7 @@ public struct WorkoutPartsEditor: Equatable, Sendable {
         var next = state
         next.parts.remove(at: i)
         if next.openID == id { next.openID = nil }
+        if next.parts.count == 1 { next.openID = next.parts[0].id }
         apply(next)
     }
 

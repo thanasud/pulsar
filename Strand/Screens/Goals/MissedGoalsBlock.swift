@@ -60,11 +60,13 @@ struct MissedGoalsBlock: View {
                 if inCard { NoopCard(padding: 14) { block } } else { block }
             }
             .sheet(item: $addingWorkout) { occurrence in
-                ManualWorkoutSheet(prefill: template(for: occurrence), hrSource: repo) { row, _ in
+                ManualWorkoutSheet(prefill: [template(for: occurrence)], prefillIsGuess: true, hrSource: repo) { parts, replacing, typedKcal in
+                    guard await repo.saveWorkoutParts(parts, replacing: replacing, typedKcal: typedKcal) else { return false }
                     Task {
-                        await repo.saveManualWorkout(row, replacing: nil)
                         await tracking.refresh(repo: repo)
+                        await repo.rescoreAfterWorkoutChange?()
                     }
+                    return true
                 }
             }
         }

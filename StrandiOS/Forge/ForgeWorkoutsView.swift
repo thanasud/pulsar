@@ -220,8 +220,8 @@ private struct ForgeWorkoutActionChip: View {
     }
 }
 
-/// The shipped add and edit form, saving the way the shipped list does: the session is rescored from the
-/// strap's heart rate right away, and every screen reading the list refreshes.
+/// The workout editor, saving the way the shipped list does: the session is rescored from the strap's heart
+/// rate right away, and every screen reading the list refreshes.
 struct ForgeWorkoutEditor: View {
     struct Target: Identifiable {
         var editing: WorkoutRow? = nil
@@ -235,13 +235,14 @@ struct ForgeWorkoutEditor: View {
     @EnvironmentObject private var intelligence: IntelligenceEngine
 
     var body: some View {
-        ManualWorkoutSheet(editing: target.editing, hrSource: repo) { row, replacing in
+        ManualWorkoutSheet(editing: target.editing, isCopy: target.isCopy, hrSource: repo) { parts, replacing, typedKcal in
+            guard await repo.saveWorkoutParts(parts, replacing: replacing, typedKcal: typedKcal) else { return false }
             Task {
-                await repo.saveManualWorkout(row, replacing: target.isCopy ? nil : replacing)
                 await repo.refresh()
                 await intelligence.analyzeRecent(allowDayReuse: false)
                 await repo.refresh()
             }
+            return true
         }
     }
 }

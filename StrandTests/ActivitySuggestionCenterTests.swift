@@ -51,7 +51,7 @@ final class ActivitySuggestionCenterTests: XCTestCase {
             XCTAssertEqual(center.toAsk.map(\.track), [.walk, .heartRate])
 
             let lift = try XCTUnwrap(center.toAsk.first { $0.track == .heartRate })
-            await center.confirm(lift, row: ActivitySuggestionCenter.prefill(lift), origin: .today)
+            await center.confirm([lift], parts: [ActivitySuggestionCenter.prefill(lift)], origin: .today)
             let rows = try await store.workouts(deviceId: deviceId, from: start - 1, to: start + 1, limit: 10)
             XCTAssertEqual(rows.map(\.source), [WorkoutSource.confirmedSuggestionSource])
             XCTAssertEqual(rows.first?.sport, "Strength Training")

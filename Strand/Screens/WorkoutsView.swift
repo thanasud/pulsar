@@ -195,8 +195,8 @@ struct WorkoutsView: View {
         /// True for "Duplicate as manual": the form pre-fills FROM a read-only row, but the save is a pure
         /// ADD. The pre-fill row is not a stored manual row, so it must never travel on as `replacing:` —
         /// it carries the ORIGINAL's natural key while claiming source "manual", and the repository would
-        /// take that as an edit and retire the row it was copied from. `Repository.saveManualWorkout`
-        /// documents that an imported row is never passed as `replacing`; this is what makes that true.
+        /// take that as an edit and retire the row it was copied from. An imported row is never passed as
+        /// `replacing`; this is what makes that true.
         var isCopy = false
         let id = UUID()
     }
@@ -342,12 +342,12 @@ struct WorkoutsView: View {
             await loadRecoveryTrend(rows: trendRows)
         }
         .sheet(item: $sheet) { target in
-            ManualWorkoutSheet(editing: target.editing, hrSource: repo) { row, replacing in
+            // A copy pre-fills the form but replaces nothing — see `WorkoutSheetTarget.isCopy`.
+            ManualWorkoutSheet(editing: target.editing, isCopy: target.isCopy, hrSource: repo) { parts, replacing, typedKcal in
+                guard await repo.saveWorkoutParts(parts, replacing: replacing, typedKcal: typedKcal) else { return false }
                 Task {
-                    // A copy pre-fills the form but replaces nothing — see `WorkoutSheetTarget.isCopy`.
-                    await repo.saveManualWorkout(row, replacing: target.isCopy ? nil : replacing)
                     // An existing edit must reach the list without waiting for the full scoring pass (#1488).
-                    if !target.isCopy && replacing != nil { await reload() }
+                    if !replacing.isEmpty { await reload() }
                     // #598: rescore the just-added workout from the strap's HR for its window NOW, so its
                     // average / peak HR, strain and calories appear immediately (from your own strap data)
                     // instead of waiting up to 15 minutes for the next analyze tick. No-ops when the strap
@@ -361,8 +361,9 @@ struct WorkoutsView: View {
                     await reload()
                     // Post-log note (#439): if this sport now has a solid/building recovery-cost
                     // entry, surface its personal-pattern sentence as a transient caption.
-                    await showPostLogNote(forSport: WorkoutSource.displaySport(row.sport))
+                    if let sport = parts.first?.sport { await showPostLogNote(forSport: WorkoutSource.displaySport(sport)) }
                 }
+                return true
             }
         }
         .sheet(item: $detail) { target in

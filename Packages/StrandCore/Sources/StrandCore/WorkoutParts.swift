@@ -433,6 +433,27 @@ public enum WorkoutParts {
         return parts.map { (total * (partDuration($0) / seconds) * 100).rounded() / 100 }
     }
 
+    /// The minutes a part is shown with: the difference of the two clock times beside it, so parts and rests add up to
+    /// the whole. A recording with pauses shows the time it really ran.
+    public static func shownMinutes(_ row: WorkoutRow) -> Int {
+        if let duration = row.durationS, abs(duration - Double(row.endTs - row.startTs)) >= 60 {
+            return Int((duration / 60).rounded())
+        }
+        return shownMinutes(from: row.startTs, to: row.endTs)
+    }
+
+    public static func shownMinutes(from start: Int, to end: Int) -> Int { max(0, end / 60 - start / 60) }
+
+    /// Sports played in matches, whose parts are called that instead of "part".
+    public static func playsMatches(_ sport: String) -> Bool { matchSports.contains(sport.lowercased()) }
+
+    private static let matchSports: Set<String> = [
+        "soccer", "football", "futsal", "american football", "australian football", "gaelic football", "rugby",
+        "basketball", "netball", "handball", "volleyball", "sand volleyball", "spikeball", "badminton", "tennis",
+        "table tennis", "padel", "pickleball", "squash", "racquetball", "baseball", "softball", "cricket",
+        "ice hockey", "field hockey", "lacrosse", "hurling/camogie", "polo", "water polo",
+    ]
+
     /// Stable duration of one part in seconds.
     public static func partDuration(_ row: WorkoutRow) -> Double {
         row.durationS ?? Double(max(0, row.endTs - row.startTs))

@@ -257,4 +257,20 @@ final class WorkoutPartsTests: XCTestCase {
         XCTAssertEqual(WorkoutParts.groupId(for: part(0, 60, sport: "Strength Training", source: "manual"), in: links), "g")
         XCTAssertNil(WorkoutParts.groupId(for: part(0, 60, sport: "Strength Training", source: "native-training:1"), in: links))
     }
+
+    func testShownMinutesAddUpToTheWhole() {
+        // 19:02:40 to 19:21:10, 19:38:20 to 20:00:50: 19 and 22 minutes with 17 between, as the clock times say.
+        let a = part(160, 1270), b = part(2300, 3650)
+        XCTAssertEqual(WorkoutParts.shownMinutes(a), 19)
+        XCTAssertEqual(WorkoutParts.shownMinutes(b), 22)
+        XCTAssertEqual(WorkoutParts.shownMinutes(from: a.endTs, to: b.startTs), 17)
+        let paused = WorkoutRow(startTs: 0, endTs: 3600, sport: "soccer", source: "manual", durationS: 2700, energyKcal: nil,
+                                avgHr: nil, maxHr: nil, strain: nil, distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        XCTAssertEqual(WorkoutParts.shownMinutes(paused), 45)
+    }
+
+    func testMatchSports() {
+        XCTAssertTrue(WorkoutParts.playsMatches("Soccer"))
+        XCTAssertFalse(WorkoutParts.playsMatches("Running"))
+    }
 }

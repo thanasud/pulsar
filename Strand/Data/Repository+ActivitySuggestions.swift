@@ -87,20 +87,6 @@ extension Repository {
         _ = try? await store.recordActivitySuggestionAnswer(answer)
     }
 
-    /// Writes the confirmed session under `detected-confirmed` (never "manual") and the answer pointing at it.
-    func confirmActivitySuggestion(row: WorkoutRow, answer: ActivitySuggestionAnswer) async {
-        let confirmed = WorkoutRow(startTs: row.startTs, endTs: row.endTs, sport: row.sport,
-                                   source: WorkoutSource.confirmedSuggestionSource, durationS: row.durationS,
-                                   energyKcal: row.energyKcal, avgHr: row.avgHr, maxHr: row.maxHr,
-                                   strain: row.strain, distanceM: row.distanceM, zonesJSON: row.zonesJSON,
-                                   notes: row.notes, steps: row.steps)
-        await saveManualWorkout(confirmed)
-        var linked = answer
-        linked.workout = .init(deviceId: deviceId, startTs: confirmed.startTs, sport: confirmed.sport)
-        await recordActivityAnswer(linked)
-        await refresh()
-    }
-
     /// Undo: deletes the answer and the confirmed session it saved, if it saved one.
     func undoActivitySuggestion(_ s: ActivitySuggestions.Suggestion) async {
         guard let store = await storeHandle() else { return }
