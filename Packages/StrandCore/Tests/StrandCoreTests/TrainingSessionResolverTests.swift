@@ -284,4 +284,29 @@ final class TrainingSessionResolverTests: XCTestCase {
         XCTAssertEqual(result.sessions.count, 3)
         XCTAssertEqual(result.ambiguous.count, 1)
     }
+
+    /// A low-confidence third row overlapping an already-joined copy must not put that joined copy into `ambiguous`.
+    func testAmbiguousClusterExcludesAlreadyJoinedCopy() {
+        let p1 = row(0, 1140, sport: "soccer", source: "manual")
+        let p2 = row(2160, 3480, sport: "soccer", source: "manual")
+        let apple = WorkoutRow(startTs: 10, endTs: 1130, sport: "Soccer", source: "apple-health",
+                               durationS: 1120, energyKcal: 200, avgHr: 150, maxHr: 175, strain: nil,
+                               distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        // Starts > 5 min after p1 (not high-confidence) but within candidateStartWindow (600 s) and overlaps > 50%.
+        let oura = WorkoutRow(startTs: 400, endTs: 1140, sport: "Soccer", source: "oura-api",
+                              durationS: 740, energyKcal: 150, avgHr: 148, maxHr: 172, strain: nil,
+                              distanceM: nil, zonesJSON: nil, notes: nil, steps: nil)
+        let links: [WorkoutKey: String] = [
+            WorkoutKey(deviceId: "my-whoop", startTs: 0, sport: "soccer"): "evening-excl",
+            WorkoutKey(deviceId: "my-whoop", startTs: 2160, sport: "soccer"): "evening-excl",
+        ]
+
+        let result = TrainingSessionResolver.resolve(rows: [p1, p2, apple, oura], metadata: [], links: [],
+                                                     preferences: [], partLinks: links)
+        XCTAssertEqual(result.sessions.count, 2)
+        for cluster in result.ambiguous {
+            XCTAssertFalse(cluster.contains { $0.row.source == "apple-health" },
+                           "already-joined apple-health copy must not appear in ambiguous cluster")
+        }
+    }
 }

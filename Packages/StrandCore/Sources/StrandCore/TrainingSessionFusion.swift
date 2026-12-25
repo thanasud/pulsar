@@ -207,7 +207,7 @@ public enum TrainingSessionResolver {
             let high = highPartners[i] ?? []
             let mutual = high.count == 1 && (highPartners[high[0]]?.count ?? 0) == 1
             if mutual { continue }
-            let remaining = candidates.filter { joinedPartnersByGroup[i]?.contains($0) != true }
+            let remaining = candidates.filter { !joinedToGroup.contains($0) }
             if !remaining.isEmpty, remaining.allSatisfy({ $0 > i }) {
                 ambiguous.append(([i] + remaining.sorted()).map { components[$0] })
             }

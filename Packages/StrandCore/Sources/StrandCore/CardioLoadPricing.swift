@@ -235,14 +235,17 @@ public enum CardioLoadPricing {
             if session.id.hasPrefix(WhoopStore.workoutPartsSessionPrefix), let store {
                 let groupId = String(session.id.dropFirst(WhoopStore.workoutPartsSessionPrefix.count))
                 let found = await Self.partSpans(groupId: groupId, store: store)
-                spans = found.count > 1 ? found : [(start, end)]
+                spans = !found.isEmpty ? found : [(start, end)]
             } else {
                 spans = [(start, end)]
             }
-            if spans.contains(where: { span in priced.contains(where: { Self.describesSameMinutes($0, span) }) }) {
+            let unpricedSpans = spans.filter { span in !priced.contains(where: { Self.describesSameMinutes($0, span) }) }
+            if unpricedSpans.isEmpty {
                 resolution.duplicateSessionIds.insert(session.id)
                 continue
             }
+            let isPartialOverlap = unpricedSpans.count < spans.count
+            let activeSpans = isPartialOverlap ? unpricedSpans : spans
             var fingerprint = Self.cardioLoadFingerprint(session: session)
             var memoKey = Self.cardioLoadMemoKey(session: session, maxHR: maxHR, sex: sex, dataRevision: dataRevision)
             if spans.count > 1 {
@@ -251,19 +254,19 @@ public enum CardioLoadPricing {
                 memoKey += partsSuffix
             }
             let stored = ledger[session.id]
-            if !recompute, let stored, Self.ledgerRowIsFinal(stored, fingerprint: fingerprint, sessionEnd: end) {
+            if !isPartialOverlap, !recompute, let stored, Self.ledgerRowIsFinal(stored, fingerprint: fingerprint, sessionEnd: end) {
                 if let load = Self.cardioLoad(from: stored) {
                     resolution.record(load)
                     priced.append(contentsOf: spans)
                 }
                 continue
             }
-            if !recompute, let memo = await cache.load(for: memoKey) {
+            if !isPartialOverlap, !recompute, let memo = await cache.load(for: memoKey) {
                 resolution.record(memo)
                 priced.append(contentsOf: spans)
                 continue
             }
-            if !recompute, await cache.isUnpriceable(memoKey) { continue }
+            if !isPartialOverlap, !recompute, await cache.isUnpriceable(memoKey) { continue }
             guard budget > 0 else {
                 resolution.deferredSessionIds.insert(session.id)
                 continue
@@ -292,12 +295,12 @@ public enum CardioLoadPricing {
                                                                   fallback: resting))
                 : nil
             var load: TrainingCardioLoad?
-            if spans.count > 1 {
+            if spans.count > 1 || isPartialOverlap {
                 var totalTrimp = 0.0
                 var totalCovered = 0
                 var totalPossible = 0
                 let sourceUsed: TrainingCardioLoad.Source = .noopBand
-                for span in spans {
+                for span in activeSpans {
                     let partSamples = await reader?.hrSamples(from: span.start, to: span.end, limit: 20_000) ?? []
                     if let partLoad = Self.makeCardioLoad(sessionId: session.id, samples: partSamples,
                                                           start: span.start, end: span.end, source: .noopBand,
@@ -363,15 +366,17 @@ public enum CardioLoadPricing {
                 load = Self.averageHeartRateLoad(for: session, maxHR: maxHR, restingHR: resting, sex: sex,
                                                  walkingGate: gate)
             }
-            written.append(Self.ledgerRow(for: session, load: load, fingerprint: fingerprint,
-                                          maxHR: maxHR, restingHR: resting, computedAt: now))
+            if !isPartialOverlap {
+                written.append(Self.ledgerRow(for: session, load: load, fingerprint: fingerprint,
+                                              maxHR: maxHR, restingHR: resting, computedAt: now))
+            }
             guard let load else {
-                await cache.markUnpriceable(memoKey)
+                if !isPartialOverlap { await cache.markUnpriceable(memoKey) }
                 continue
             }
             resolution.record(load)
-            await cache.remember(load, for: memoKey)
-            priced.append(contentsOf: spans)
+            if !isPartialOverlap { await cache.remember(load, for: memoKey) }
+            priced.append(contentsOf: activeSpans)
         }
         if !written.isEmpty { try? await store?.upsertTrainingSessionLoads(written) }
         return (resolution, computed)
@@ -412,7 +417,8 @@ public enum CardioLoadPricing {
             } else {
                 partSpans = [(start, end)]
             }
-            guard !partSpans.contains(where: { span in binned.contains(where: { Self.describesSameMinutes($0, span) }) }) else {
+            let unbinnedSpans = partSpans.filter { span in !binned.contains(where: { Self.describesSameMinutes($0, span) }) }
+            guard !unbinnedSpans.isEmpty else {
                 continue
             }
             possible += 1
@@ -431,7 +437,7 @@ public enum CardioLoadPricing {
                 for index in 0..<min(seconds.count, split.seconds.count) { seconds[index] += split.seconds[index] }
             } else {
                 var binnedAny = false
-                for span in partSpans {
+                for span in unbinnedSpans {
                     let partSamples = await reader?.hrSamples(from: span.start, to: span.end, limit: 20_000) ?? []
                     guard Self.hasUsableCoverage(partSamples, start: span.start, end: span.end) else { continue }
                     let split = HRZones.timeInZone(partSamples, zoneSet: zoneSet)
@@ -442,7 +448,7 @@ public enum CardioLoadPricing {
             }
             read += 1
             if fromBuckets { usedBuckets = true }
-            binned.append(contentsOf: partSpans)
+            binned.append(contentsOf: unbinnedSpans)
         }
 
         guard read > 0, seconds.reduce(0, +) > 0 else { return nil }
