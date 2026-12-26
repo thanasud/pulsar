@@ -470,16 +470,33 @@ struct ForgeSleepView: View {
     }
 
     private func napRow(_ nap: CachedSleepSession) -> some View {
-        HStack(spacing: 12) {
+        let decoded = SleepNight.segments(nap.stagesJSON, sessionStart: nap.effectiveStartTs)
+        let stageMinutes = decoded?.minutes ?? SleepNight.minutes(nap.stagesJSON)
+        let hasAsleep = (stageMinutes?.asleep ?? 0) > 0
+        let intervals = hasAsleep ? (decoded?.intervals ?? []) : []
+        return HStack(alignment: .top, spacing: 12) {
             Image(systemName: "powersleep")
                 .font(.system(.body, weight: .semibold))
                 .foregroundStyle(ForgeColor.rest)
+                .padding(.top, 2)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: "\(Night.clockString(nap.effectiveStartTs)) – \(Night.clockString(nap.endTs))")
                     .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                Text(ForgeTodayView.hoursMinutes(Double(nap.endTs - nap.effectiveStartTs) / 60))
-                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                if hasAsleep, let m = stageMinutes {
+                    Text("\(ForgeNightNeed.durationWords(Int(m.asleep.rounded()))) asleep")
+                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    if !intervals.isEmpty {
+                        napStageStrip(intervals: intervals, span: max(1, TimeInterval(nap.endTs - nap.effectiveStartTs)))
+                    }
+                    Text("Deep \(Int(m.deep.rounded())) min · REM \(Int(m.rem.rounded())) min")
+                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                } else {
+                    Text(ForgeTodayView.hoursMinutes(Double(nap.endTs - nap.effectiveStartTs) / 60))
+                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    Text("No stages for this nap")
+                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                }
             }
             Spacer(minLength: 8)
             Button { editor.napPendingDelete = nap } label: {
@@ -492,6 +509,27 @@ struct ForgeSleepView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Delete nap"))
         }
+    }
+
+    private func napStageStrip(intervals: [SleepNight.Interval], span: TimeInterval) -> some View {
+        let total = max(span, intervals.map(\.end).max() ?? 1)
+        return GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(ForgeColor.text.opacity(0.06))
+                ForEach(Array(intervals.enumerated()), id: \.offset) { _, iv in
+                    if let stage = SleepStage(rawValue: iv.stage) {
+                        Rectangle()
+                            .fill(StrandPalette.sleepStageColor(stage))
+                            .frame(width: max(1, CGFloat((iv.end - iv.start) / total) * geo.size.width),
+                                   height: geo.size.height)
+                            .offset(x: CGFloat(iv.start / total) * geo.size.width)
+                    }
+                }
+            }
+            .clipShape(Capsule())
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
     }
 
     // MARK: Sections
