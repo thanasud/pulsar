@@ -2212,11 +2212,11 @@ struct NativeWorkoutLoggerView: View {
                                 }
                             }
                         }
-                        Button { model.moveExercise(exercise.id, by: -1) } label: {
+                        Button { fieldCoordinator.commitAll(); model.moveExercise(exercise.id, by: -1) } label: {
                             Label("Move up", systemImage: "arrow.up")
                         }
                             .disabled(exerciseIndex == 0)
-                        Button { model.moveExercise(exercise.id, by: 1) } label: {
+                        Button { fieldCoordinator.commitAll(); model.moveExercise(exercise.id, by: 1) } label: {
                             Label("Move down", systemImage: "arrow.down")
                         }
                             .disabled(exerciseIndex + 1 >= model.draft.exercises.count)
@@ -2245,7 +2245,7 @@ struct NativeWorkoutLoggerView: View {
                         if let definition {
                             Button(JointPainText.action) { reportJointPain(entryId: exercise.id, definition: definition) }
                         }
-                        Button("Remove", role: .destructive) { model.removeExercise(exercise.id) }
+                        Button("Remove", role: .destructive) { fieldCoordinator.commitAll(); model.removeExercise(exercise.id) }
                     }
                          label: {
                              Image(systemName: "ellipsis").accessibilityLabel(Text("Exercise options"))
@@ -2609,6 +2609,7 @@ struct NativeWorkoutLoggerView: View {
         .opacity(set.isCompleted ? 0.72 : 1)
         .modifier(SetSwipeToDelete(enabled: model.canRemoveSet(exerciseIndex: exerciseIndex, setIndex: setIndex)) {
             withAnimation(reduceMotion ? nil : .snappy) {
+                fieldCoordinator.commitAll()
                 model.removeSet(exerciseIndex: exerciseIndex, setIndex: setIndex)
             }
         })
@@ -2930,9 +2931,11 @@ struct NativeWorkoutLoggerView: View {
             }
             .disabled(!model.canCopySetDown(exerciseIndex: exerciseIndex, setIndex: setIndex))
             Button("Duplicate set") {
+                fieldCoordinator.commitAll()
                 model.duplicateSet(exerciseIndex: exerciseIndex, setIndex: setIndex)
             }
             Button("Remove this set", role: .destructive) {
+                fieldCoordinator.commitAll()
                 model.removeSet(exerciseIndex: exerciseIndex, setIndex: setIndex)
             }
             .disabled(!model.canRemoveSet(exerciseIndex: exerciseIndex, setIndex: setIndex))
@@ -2995,6 +2998,7 @@ struct NativeWorkoutLoggerView: View {
             .accessibilityLabel(Text(title))
             .accessibilityValue(Text(value))
             .accessibilityAdjustableAction { direction in
+                fieldCoordinator.commitAll()
                 switch direction {
                 case .increment: plus()
                 case .decrement: minus()
@@ -3010,6 +3014,7 @@ struct NativeWorkoutLoggerView: View {
         let previous = previousWorkingSet(exerciseIndex: exerciseIndex, setIndex: setIndex)
         return Button {
             guard let previous else { return }
+            fieldCoordinator.commitAll()
             switch mode {
             case .weightReps, .weightedBodyweight, .assistedBodyweight:
                 if let kg = previous.weightKg {
@@ -3169,12 +3174,12 @@ struct NativeWorkoutLoggerView: View {
                                            minus: @escaping () -> Void, plus: @escaping () -> Void,
                                            @ViewBuilder editor: () -> Editor) -> some View {
         HStack(spacing: 2) {
-            Button(action: minus) {
+            Button { fieldCoordinator.commitAll(); minus() } label: {
                 Image(systemName: "minus").frame(minWidth: SetColumns.stepButton, minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             editor().frame(minWidth: 32, maxWidth: .infinity)
-            Button(action: plus) {
+            Button { fieldCoordinator.commitAll(); plus() } label: {
                 Image(systemName: "plus").frame(minWidth: SetColumns.stepButton, minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -3786,6 +3791,11 @@ private struct TrainingSetNumberField: View {
             } else {
                 coordinator.commit(field)
             }
+        }
+        // Changed from elsewhere while the field is open, as by its plus and minus. "12." stays as typed.
+        .onChangeCompat(of: stored) { value in
+            guard focusedSetField.wrappedValue == field, LiftFormat.number(text) != LiftFormat.number(value) else { return }
+            text = value
         }
         .onDisappear {
             coordinator.commit(field)
