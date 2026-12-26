@@ -1775,8 +1775,8 @@ struct MetricDetailView: View {
         recomputeCorrelations()
     }
 
-    /// Where the latest reading sits against the person's own spread over the shown window: inside one
-    /// standard deviation of the mean is "in your range". Needs a week of readings and some spread.
+    /// Where the latest reading sits: vitals use the Health tile's exact baseline rule and words
+    /// (`BodyVitalSigns.vitalVerdict`); other metrics compare against one standard deviation of the shown window.
     static func rangeVerdict(latest: Double, window: [Double]) -> (text: String, inRange: Bool)? {
         // The rule itself is the core's (`MetricDetailTrend.rangeVerdict`), shared with Android.
         switch MetricDetailTrend.rangeVerdict(latest: latest, window: window) {
@@ -1785,6 +1785,25 @@ struct MetricDetailView: View {
         case .inRange: return (String(localized: "In your range"), true)
         case nil: return nil
         }
+    }
+
+    static func rangeVerdict(
+        metricKey: String,
+        latest: (day: String, value: Double),
+        allSeries: [(day: String, value: Double)],
+        window: [Double],
+        spo2IsEstimated: Bool = false
+    ) -> (text: String, inRange: Bool)? {
+        if let verdict = BodyVitalSigns.vitalVerdict(
+            for: metricKey,
+            value: latest.value,
+            day: latest.day,
+            series: allSeries,
+            isEstimated: spo2IsEstimated
+        ) {
+            return verdict
+        }
+        return rangeVerdict(latest: latest.value, window: window)
     }
 
     // MARK: Scenic hero
@@ -1866,9 +1885,23 @@ struct MetricDetailView: View {
                                 .lineLimit(1).minimumScaleFactor(0.5)
                         }
                         Text(asOf).font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
-                        // The verdict in a word, as the Health tab's tiles say it: where the latest value sits
-                        // against the person's own spread over the shown window (needs a week of readings).
-                        if let value, let verdict = Self.rangeVerdict(latest: value, window: windowed.map(\.value)) {
+                        // The verdict in a word, matching the Health tab's tile for vitals.
+                        if let latestPoint, let verdict = Self.rangeVerdict(
+                            metricKey: metric.key,
+                            latest: latestPoint,
+                            allSeries: series,
+                            window: windowed.map(\.value),
+                            spo2IsEstimated: {
+                                #if os(iOS)
+                                guard metric.key == "spo2" else { return false }
+                                return ForgeVitalsReadout.shared.snapshot?.readings.first(where: {
+                                    $0.key == "spo2" && $0.day == latestPoint.day
+                                })?.source == .noopComputed
+                                #else
+                                return false
+                                #endif
+                            }()
+                        ) {
                             Text(verdict.text)
                                 .font(.system(.footnote, weight: .semibold))
                                 .foregroundStyle(StrandPalette.textPrimary)

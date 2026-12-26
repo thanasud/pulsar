@@ -79,19 +79,7 @@ struct BodyVitalReading: Identifiable {
     /// Which yardstick judged the value: your own baseline vs the typical adult range. String(localized:)
     /// — StatTile's caption is a plain String rendered via Text(String), which never consults the catalog.
     var stateText: String {
-        // Raw SpO₂ is a device-dependent ADC, not a clinical value — never claim an in/out-of-range
-        // judgment. Show a plain "uncalibrated" note when a value decoded, "No data" otherwise. (#93)
-        if key == "spo2raw" {
-            return banding.band == .noData ? String(localized: "No data")
-                                           : String(localized: "Uncalibrated")
-        }
-        switch (banding.band, banding.basis) {
-        case (.noData, _):               return String(localized: "No data")
-        case (.inRange, .personal):      return String(localized: "In your range")
-        case (.outOfRange, .personal):   return String(localized: "Off baseline")
-        case (.inRange, .population):    return String(localized: "Typical range")
-        case (.outOfRange, .population): return String(localized: "Outside range")
-        }
+        BodyVitalSigns.stateText(for: key, banding: banding)
     }
 
     /// Short provenance word for the caption. The local-cache fallback stays unnamed (previews/tests),
@@ -122,6 +110,127 @@ struct BodyVitalReading: Identifiable {
 /// Builds the body vital-sign readings from source-tagged daily rows. Pure + namespaced so the
 /// resolution (per-metric source precedence) and banding can be unit-tested without a Repository.
 enum BodyVitalSigns {
+    /// Maps a vital-tile key (`resp`, `skin`, `spo2raw`, etc.) to its `MetricCatalog` key.
+    static func catalogKey(for tileKey: String) -> String {
+        switch tileKey {
+        case "resp": return "resp_rate"
+        case "skin": return "skin_temp"
+        case "spo2raw": return "spo2"
+        default: return tileKey
+        }
+    }
+
+    /// Maps a `MetricCatalog` key back to the canonical tile key used by `BodyVitalSigns`.
+    static func tileKey(forCatalogKey key: String) -> String {
+        switch key {
+        case "resp_rate": return "resp"
+        case "skin_temp": return "skin"
+        default: return key
+        }
+    }
+
+    /// Which yardstick judged the value: your own baseline vs the typical adult range.
+    static func stateText(for key: String, banding: VitalBands.Result) -> String {
+        // Raw SpO₂ is a device-dependent ADC, not a clinical value — never claim an in/out-of-range
+        // judgment. Show a plain "uncalibrated" note when a value decoded, "No data" otherwise. (#93)
+        if key == "spo2raw" {
+            return banding.band == .noData ? String(localized: "No data")
+                                           : String(localized: "Uncalibrated")
+        }
+        switch (banding.band, banding.basis) {
+        case (.noData, _):               return String(localized: "No data")
+        case (.inRange, .personal):      return String(localized: "In your range")
+        case (.outOfRange, .personal):   return String(localized: "Off baseline")
+        case (.inRange, .population):    return String(localized: "Typical range")
+        case (.outOfRange, .population): return String(localized: "Outside range")
+        }
+    }
+
+    /// Banding for a single vital reading using the Health tile's exact yardstick: days strictly before
+    /// the reading, the same `Baselines` config and population fallback. Returns nil for non-vital keys.
+    static func vitalBanding(
+        for key: String,
+        value: Double?,
+        day: String?,
+        series: [(day: String, value: Double)]
+    ) -> VitalBands.Result? {
+        let canonical = tileKey(forCatalogKey: key)
+        func historyBeforeReading() -> [Double?] {
+            VitalBands.calendarSeries(series.filter { point in
+                guard let day else { return true }
+                return point.day < day
+            }.map { ($0.day, Optional($0.value)) })
+        }
+        switch canonical {
+        case "resp":
+            return VitalBands.band(
+                value: value,
+                history: historyBeforeReading(),
+                populationRange: 12...20,
+                cfg: Baselines.respCfg
+            )
+        case "rhr":
+            return VitalBands.band(
+                value: value,
+                history: historyBeforeReading(),
+                populationRange: 40...60,
+                cfg: Baselines.restingHRCfg
+            )
+        case "hrv":
+            return VitalBands.band(
+                value: value,
+                history: historyBeforeReading(),
+                populationRange: 40...120,
+                cfg: Baselines.hrvCfg
+            )
+        case "spo2":
+            return VitalBands.band(
+                value: value,
+                history: [],
+                populationRange: 95...100,
+                cfg: nil
+            )
+        case "spo2raw":
+            return VitalBands.band(
+                value: value,
+                history: [],
+                populationRange: 0...65535,
+                cfg: nil
+            )
+        case "skin":
+            guard let value else {
+                return VitalBands.Result(band: .noData, basis: .population, nights: 0)
+            }
+            let skinIsAbsolute = VitalBands.isAbsoluteSkinTemp(value)
+            return VitalBands.band(
+                value: value,
+                history: VitalBands.skinTempHistory(matching: value, in: historyBeforeReading()),
+                populationRange: skinIsAbsolute ? 33...36 : (-0.6)...0.6,
+                cfg: skinIsAbsolute ? Baselines.metricCfg["skin_temp"]! : VitalBands.skinTempDeviationCfg
+            )
+        default:
+            return nil
+        }
+    }
+
+    /// Verdict label and status matching the Health tile, including "Estimated" for computed SpO₂.
+    /// Returns nil when the key is not a vital or when there is no data.
+    static func vitalVerdict(
+        for key: String,
+        value: Double?,
+        day: String?,
+        series: [(day: String, value: Double)],
+        isEstimated: Bool = false
+    ) -> (text: String, inRange: Bool)? {
+        let canonical = tileKey(forCatalogKey: key)
+        guard let result = vitalBanding(for: canonical, value: value, day: day, series: series),
+              result.band != .noData else { return nil }
+        if canonical == "spo2", isEstimated {
+            return (String(localized: "Estimated"), result.band == .inRange)
+        }
+        return (stateText(for: canonical, banding: result), result.band == .inRange)
+    }
+
     /// Preview/test convenience: wrap plain rows (optionally a separate "today") as local-cache rows.
     static func readings(days: [DailyMetric],
                          today: DailyMetric?,
@@ -267,17 +376,12 @@ enum BodyVitalSigns {
         // The series the tile is actually showing — banding and the sparkline must both read from it, or
         // an absolute would be scored against a history of deviations (#1636).
         let skinSeries = skinAbsRow != nil ? skinAbsPoints : skinPoints
-        let skinResult: VitalBands.Result
-        if let skin {
-            skinResult = VitalBands.band(
-                value: skin,
-                history: VitalBands.skinTempHistory(matching: skin, in: history(before: skinRow?.day, skinSeries)),
-                populationRange: skinIsAbsolute ? 33...36 : (-0.6)...0.6,
-                cfg: skinIsAbsolute ? Baselines.metricCfg["skin_temp"]! : VitalBands.skinTempDeviationCfg
-            )
-        } else {
-            skinResult = VitalBands.Result(band: .noData, basis: .population, nights: 0)
-        }
+        let skinResult = Self.vitalBanding(
+            for: "skin",
+            value: skin,
+            day: skinRow?.day,
+            series: skinSeries.map { (day: $0.day, value: $0.value) }
+        ) ?? VitalBands.Result(band: .noData, basis: .population, nights: 0)
 
         // Resolve the skin-temp label + unit once (#622). Absolute → "Skin Temp" / "°C";
         // deviation → "Skin Temp Δ" / "Δ°C" so −0.1 is never read as a broken thermometer.
@@ -307,12 +411,12 @@ enum BodyVitalSigns {
                 unit: "/min",
                 value: respRow?.value,
                 format: { VitalNumber.localized(String(format: "%.1f", $0)) },
-                banding: VitalBands.band(
+                banding: Self.vitalBanding(
+                    for: "resp",
                     value: respRow?.value,
-                    history: history(before: respRow?.day, respPoints),
-                    populationRange: 12...20,
-                    cfg: Baselines.respCfg
-                ),
+                    day: respRow?.day,
+                    series: respPoints.map { (day: $0.day, value: $0.value) }
+                ) ?? VitalBands.Result(band: .noData, basis: .population, nights: 0),
                 metricColor: StrandPalette.metricCyan,
                 day: respRow?.day,
                 source: respRow?.source,
@@ -327,12 +431,12 @@ enum BodyVitalSigns {
                 format: { String(format: "%.0f", $0) },
                 // Population-only on purpose: an absolute <95% floor is meaningful regardless of
                 // personal baseline (no "spo2" MetricCfg exists).
-                banding: VitalBands.band(
+                banding: Self.vitalBanding(
+                    for: "spo2",
                     value: spo2Row?.value,
-                    history: [],
-                    populationRange: 95...100,
-                    cfg: nil
-                ),
+                    day: spo2Row?.day,
+                    series: []
+                ) ?? VitalBands.Result(band: .noData, basis: .population, nights: 0),
                 metricColor: StrandPalette.metricCyan,
                 day: spo2Row?.day,
                 source: spo2Row?.source,
@@ -367,12 +471,12 @@ enum BodyVitalSigns {
                 // with no clinical range — NOT a calibrated blood-oxygen %. Banding over the full u16 span
                 // just keeps the tile cyan (never "off range") while `stateText` labels it uncalibrated, so
                 // we never fabricate an in-range / out-of-range clinical judgment on raw sensor data. (#93)
-                banding: VitalBands.band(
+                banding: Self.vitalBanding(
+                    for: "spo2raw",
                     value: spo2rawRow?.value,
-                    history: [],
-                    populationRange: 0...65535,
-                    cfg: nil
-                ),
+                    day: spo2rawRow?.day,
+                    series: []
+                ) ?? VitalBands.Result(band: .noData, basis: .population, nights: 0),
                 metricColor: StrandPalette.metricCyan,
                 day: spo2rawRow?.day,
                 source: spo2rawRow?.source,
@@ -385,12 +489,12 @@ enum BodyVitalSigns {
                 unit: "bpm",
                 value: rhrRow?.value,
                 format: { String(Int($0.rounded())) },
-                banding: VitalBands.band(
+                banding: Self.vitalBanding(
+                    for: "rhr",
                     value: rhrRow?.value,
-                    history: history(before: rhrRow?.day, rhrPoints),
-                    populationRange: 40...60,
-                    cfg: Baselines.restingHRCfg
-                ),
+                    day: rhrRow?.day,
+                    series: rhrPoints.map { (day: $0.day, value: $0.value) }
+                ) ?? VitalBands.Result(band: .noData, basis: .population, nights: 0),
                 metricColor: StrandPalette.metricRose,
                 day: rhrRow?.day,
                 source: rhrRow?.source,
@@ -403,12 +507,12 @@ enum BodyVitalSigns {
                 unit: "ms",
                 value: hrvRow?.value,
                 format: { String(Int($0.rounded())) },
-                banding: VitalBands.band(
+                banding: Self.vitalBanding(
+                    for: "hrv",
                     value: hrvRow?.value,
-                    history: history(before: hrvRow?.day, hrvPoints),
-                    populationRange: 40...120,
-                    cfg: Baselines.hrvCfg
-                ),
+                    day: hrvRow?.day,
+                    series: hrvPoints.map { (day: $0.day, value: $0.value) }
+                ) ?? VitalBands.Result(band: .noData, basis: .population, nights: 0),
                 metricColor: StrandPalette.metricPurple,
                 day: hrvRow?.day,
                 source: hrvRow?.source,

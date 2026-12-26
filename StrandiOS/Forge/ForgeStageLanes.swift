@@ -503,7 +503,7 @@ struct ForgeSleepWeekStrip: View {
             }
         }
             // What the line across the bars is, once, in words.
-            Text("The line is what you need: \(Self.clockHours(needH))")
+            Text("The line is what you need: \(Self.clockHours(needH)) h")
                 .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
         }
         .forgeCard(radius: ForgeRadius.card, padding: 14)

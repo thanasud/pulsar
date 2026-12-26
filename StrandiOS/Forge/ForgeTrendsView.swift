@@ -638,8 +638,9 @@ struct ForgeTrendsView: View {
         Button(action: run) {
             Image(systemName: symbol).font(.system(.subheadline, weight: .bold))
                 .foregroundStyle(disabled ? ForgeColor.tertiary : ForgeColor.accent)
-                .frame(width: 36, height: 36)
+                .frame(width: 44, height: 44)
                 .background(Circle().fill(StrandPalette.surfaceRaised.opacity(disabled ? 0.4 : 0.9)))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .disabled(disabled)

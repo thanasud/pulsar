@@ -301,6 +301,7 @@ struct SleepNightEditing: ViewModifier {
                 // Two times and two buttons: a half-height sheet, pulled up only for large text.
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+                .solidSheet()
                 #endif
             }
     }

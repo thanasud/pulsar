@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import Combine
 import StrandDesign
 import StrandAnalytics
 import StrandCore
@@ -14,7 +15,7 @@ import StrandTraining
 /// never disagree about a score. The timeline is assembled by `ForgeTimeline` from stored rows and works
 /// fully with the coach off; coach notes only join it when the coach is on.
 struct ForgeTodayView: View {
-    @ObservedObject var coach: AICoachEngine
+    let coach: AICoachEngine
     /// Live inputs for the Momentum feed: the raised alert, the strap battery, the cycle phase.
     var model: AppModel?
     let onProfile: () -> Void
@@ -56,8 +57,11 @@ struct ForgeTodayView: View {
     @State private var strapWarning: StrapSyncWarning?
     /// What the last full read gathered, so the coach's Momentum words can be laid over it without reading again.
     @State private var lastRead = LastRead()
-    /// Counts returns to the foreground; part of `reloadKey`, so a return reads through the same wait as a change.
+    /// Counts returns to the foreground that are stale or on a new logical day; part of `reloadKey`, so such a
+    /// return reads through the same wait as a change.
     @State private var foregroundReturns = 0
+    /// Id of the newest coach-initiated note, updated from `coach.$conversations` rather than walked in `reloadKey`.
+    @State private var newestCoachNoteId = ""
     @State private var showPlan = false
     @State private var showCoachSheet = false
     @State private var rowWidth: CGFloat = 0
@@ -172,7 +176,9 @@ struct ForgeTodayView: View {
                                          showsStatus: true,
                                          onDate: {
                                              withAnimation(.snappy) { dayOpen = true }
-                                             withAnimation(.smooth) { proxy.scrollTo("forge-today-timeline", anchor: .top) }
+                                             withAnimation(NoopMotion.gated(StrandMotion.gentle, reduced: reduceMotion)) {
+                                                 proxy.scrollTo("forge-today-timeline", anchor: .top)
+                                             }
                                          },
                                          onProfile: onProfile) {
                             // Bell, add, coach, then the profile (owner 2026-11-28).
@@ -302,10 +308,18 @@ struct ForgeTodayView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 seenBefore = seenAt
-                foregroundReturns += 1
+                let now = Date()
+                let today = Repository.logicalDayKey(now)
+                let stale = lastRead.lastLoadAt.map { now.timeIntervalSince($0) > Self.foregroundReloadInterval } ?? true
+                if lastRead.lastLoadDay != today || stale {
+                    foregroundReturns += 1
+                }
             } else {
                 seenAt = Date().timeIntervalSince1970
             }
+        }
+        .onReceive(coach.$conversations.map { Self.newestCoachNoteID(in: $0) }.removeDuplicates()) { id in
+            newestCoachNoteId = id
         }
         .onAppear { seenBefore = seenAt }
         .onDisappear { seenAt = Date().timeIntervalSince1970 }
@@ -330,16 +344,23 @@ struct ForgeTodayView: View {
                                })
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+                .solidSheet()
         }
     }
 
-    /// Re-read when the day list, today's stored row or the newest coach-initiated note moves, or the app comes back.
-    private var reloadKey: String {
-        let lastNote = coach.conversations.lazy
+    /// Minimum age before a return to the foreground triggers a full reload on the same logical day.
+    private static let foregroundReloadInterval: TimeInterval = 15 * 60
+
+    private static func newestCoachNoteID(in conversations: [CoachConversation]) -> String {
+        conversations.lazy
             .flatMap(\.messages)
             .filter { $0.role == .assistant && $0.origin.isCoachInitiated }
             .max(by: { $0.date < $1.date })?.id.uuidString ?? ""
-        return "\(repo.loaded)|\(foregroundReturns)|\(repo.days.count)|\(repo.today?.day ?? "")|\(repo.today?.strain ?? -1)|\(repo.today?.recovery ?? -1)|\(lastNote)|\(coachFeatureEnabled)|\(repo.refreshSeq)|\(repo.hydrationSeq)|\(repo.sleepPresentationRevision)|\(repo.workoutAnnotationRevision)"
+    }
+
+    /// Re-read when the day list, today's stored row or the newest coach-initiated note moves, or a return is stale.
+    private var reloadKey: String {
+        "\(repo.loaded)|\(foregroundReturns)|\(repo.days.count)|\(repo.today?.day ?? "")|\(repo.today?.strain ?? -1)|\(repo.today?.recovery ?? -1)|\(newestCoachNoteId)|\(coachFeatureEnabled)|\(repo.refreshSeq)|\(repo.hydrationSeq)|\(repo.sleepPresentationRevision)|\(repo.workoutAnnotationRevision)"
     }
 
     /// Which of the cards that come on their own stand at the top: the tour's step and the day's advice. Not the
@@ -432,12 +453,19 @@ struct ForgeTodayView: View {
         }
         .padding(.horizontal, 16)
         .frame(height: 44)
-        // Backed, so the timeline scrolling under the bar never reads through its figures.
-        .background(Capsule().fill(ForgeColor.card.opacity(0.88)))
+        // Solid page card backing, so scrolled titles and buttons never ghost through the pill.
+        .background(Capsule().fill(ForgeColor.card))
         .liquidGlass(in: Capsule())
         .contentShape(Capsule())
         .onTapGesture { backToTop += 1 }
         .padding(.top, 4)
+        .frame(maxWidth: .infinity)
+        .background(alignment: .top) {
+            ForgeColor.canvas
+                .frame(height: 56)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(Text("Back to the rings"))
@@ -1157,15 +1185,17 @@ struct ForgeTodayView: View {
                     }
                 }
                 if asking.contains(entry.id) {
-                    CoachThinkingLine(
-                        name: CoachIdentityStore.shared.identity.name,
-                        tool: coach.activeTool,
-                        transcribing: coach.transcribingVoice,
-                        phase: coach.phase,
-                        asked: coach.liveTurnAsked,
-                        since: coach.phaseSince,
-                        avatarSize: 22
-                    )
+                    ObservedReader(coach) {
+                        CoachThinkingLine(
+                            name: CoachIdentityStore.shared.identity.name,
+                            tool: coach.activeTool,
+                            transcribing: coach.transcribingVoice,
+                            phase: coach.phase,
+                            asked: coach.liveTurnAsked,
+                            since: coach.phaseSince,
+                            avatarSize: 22
+                        )
+                    }
                 } else if let question = inlineFailed[entry.id] {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("The coach did not answer. Try again.")
@@ -1210,33 +1240,37 @@ struct ForgeTodayView: View {
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous).fill(ForgeColor.fill))
-        } else if coachFeatureEnabled, coach.isConfigured {
-            if asking.contains(key) {
-                CoachThinkingLine(
-                    name: CoachIdentityStore.shared.identity.name,
-                    tool: coach.activeTool,
-                    transcribing: coach.transcribingVoice,
-                    phase: coach.phase,
-                    asked: coach.liveTurnAsked,
-                    since: coach.phaseSince,
-                    avatarSize: 22
-                )
-            } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    if inlineFailed[key] != nil {
-                        Text("The coach did not answer. Try again.")
-                            .font(ForgeFont.body)
-                            .foregroundStyle(ForgeColor.secondaryOnPicture)
-                    }
-                    ForgeChip(title: inlineFailed[key] != nil ? String(localized: "Try again") : String(localized: "Explain this"),
-                              systemImage: inlineFailed[key] != nil ? "arrow.clockwise" : "sparkles") {
-                        inlineFailed[key] = nil
-                        asking.insert(key)
-                        Task {
-                            let ok = await coach.explainInline(key: key, title: title, figures: figures)
-                            asking.remove(key)
-                            if !ok { inlineFailed[key] = "" }
-                            await load()
+        } else if coachFeatureEnabled {
+            ObservedReader(coach) {
+                if coach.isConfigured {
+                    if asking.contains(key) {
+                        CoachThinkingLine(
+                            name: CoachIdentityStore.shared.identity.name,
+                            tool: coach.activeTool,
+                            transcribing: coach.transcribingVoice,
+                            phase: coach.phase,
+                            asked: coach.liveTurnAsked,
+                            since: coach.phaseSince,
+                            avatarSize: 22
+                        )
+                    } else {
+                        VStack(alignment: .leading, spacing: 6) {
+                            if inlineFailed[key] != nil {
+                                Text("The coach did not answer. Try again.")
+                                    .font(ForgeFont.body)
+                                    .foregroundStyle(ForgeColor.secondaryOnPicture)
+                            }
+                            ForgeChip(title: inlineFailed[key] != nil ? String(localized: "Try again") : String(localized: "Explain this"),
+                                      systemImage: inlineFailed[key] != nil ? "arrow.clockwise" : "sparkles") {
+                                inlineFailed[key] = nil
+                                asking.insert(key)
+                                Task {
+                                    let ok = await coach.explainInline(key: key, title: title, figures: figures)
+                                    asking.remove(key)
+                                    if !ok { inlineFailed[key] = "" }
+                                    await load()
+                                }
+                            }
                         }
                     }
                 }
@@ -1529,7 +1563,12 @@ struct ForgeTodayView: View {
         case .restDayNeeded: return String(localized: "Rest day")
         case .recoveryRead: return String(localized: "Recovery")
         case .trainingSuggestion, .trainingAdvice, .trainingNote, .workoutMoment: return String(localized: "Training")
-        case .morningTalk: return String(localized: "Good morning")
+        case .morningTalk:
+            switch LivelyMoments.dayPart(at: Date()) {
+            case .morning: return String(localized: "Good morning")
+            case .afternoon: return String(localized: "Good afternoon")
+            case .evening: return String(localized: "Good evening")
+            }
         case .experimentReminder: return String(localized: "Experiment")
         case .stepGoal, .stepsBelowUsual: return String(localized: "Steps")
         case .sleepCatchUp, .bedtimeTarget: return String(localized: "Sleep")
@@ -2357,6 +2396,9 @@ struct ForgeTodayView: View {
         // refinement can only raise the ring, never pull it back. A read that changed nothing redraws nothing.
         guard !Task.isCancelled else { return }
         if next != snapshot { withAnimation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion)) { snapshot = next } }
+        // Only a read that arrived counts: one cut short is made up for on the next return.
+        lastRead.lastLoadAt = now
+        lastRead.lastLoadDay = todayKey
         lastRead.read = .init(input: input, context: momentumContext, nightPending: nightPending, allDays: allDays,
                               todayKey: todayKey, now: now)
         let live = await LiveEffort.today(repo: repo, profile: profile)
@@ -2397,6 +2439,8 @@ struct ForgeTodayView: View {
             let now: Date
         }
         var read: Read?
+        var lastLoadAt: Date?
+        var lastLoadDay: String?
     }
 
     /// The Momentum feed again, now in the coach's words, over the last full read: the timeline's notices and the
@@ -2489,11 +2533,11 @@ private struct ForgeTodayEdges: View {
             .mask {
                 VStack(spacing: 0) {
                     LinearGradient(stops: heroHidden
-                                   ? [.init(color: .black, location: 0.6), .init(color: .clear, location: 1)]
+                                   ? [.init(color: .black, location: 0.78), .init(color: .clear, location: 1)]
                                    : [.init(color: .clear, location: 0), .init(color: .clear, location: 1)],
                                    startPoint: .top, endPoint: .bottom)
                         // Deep enough that the pinned score bar sits on the page's own background, not over a
-                        // card's title (design review 2026-11-28: it covered "…Einheit sein").
+                        // card's title or buttons.
                         .frame(height: 150)
                     Color.clear
                     LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.6)],
