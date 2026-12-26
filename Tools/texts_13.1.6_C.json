@@ -1,5 +1,6 @@
 {
   "%@ asleep": "หลับ %@",
   "Deep %lld min · REM %lld min": "หลับลึก %lld นาที · REM %lld นาที",
-  "No stages for this nap": "ไม่มีข้อมูลระยะการนอนสำหรับงีบนี้"
+  "No stages for this nap": "ไม่มีข้อมูลระยะการนอนสำหรับงีบนี้",
+  "The line is what you need: %@ h": "เส้นนี้คือเวลาที่ร่างกายต้องการ: %@ ชม."
 }

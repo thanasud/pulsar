@@ -89,7 +89,8 @@ struct ForgeSleepView: View {
                                                    latestWakeTs: model.night.session.endTs, showsStatus: loaded)
                                     // The week right under the night, then the night itself in lanes with its pulse.
                                     if let wakeKey {
-                                        ForgeSleepWeekStrip(wakeDay: wakeKey, days: repo.days, needMin: need)
+                                        ForgeSleepWeekStrip(wakeDay: wakeKey, days: repo.days,
+                                                            needMin: ForgeNightNeed.needMin(night, repo: repo))
                                     }
                                     if night.stages.total > 0 { ForgeStageLanes(night: night) }
                                 }
