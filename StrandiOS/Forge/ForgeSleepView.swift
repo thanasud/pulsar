@@ -759,9 +759,11 @@ struct ForgeComingNightAlarm<Content: View>: View {
             phoneAlarmEpoch: phoneAlarmEpoch,
             from: now
         ) else { return nil }
-        let startOfTomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
-        guard let tomorrowNoon = calendar.date(byAdding: .hour, value: 12, to: startOfTomorrow) else { return nil }
-        return fire < tomorrowNoon ? fire : nil
+        // Past midnight the coming morning is today's, as for someone still awake at 1 am.
+        let wakeDay = calendar.date(byAdding: .day, value: calendar.component(.hour, from: now) < 4 ? 0 : 1,
+                                    to: calendar.startOfDay(for: now)) ?? now
+        guard let noon = calendar.date(byAdding: .hour, value: 12, to: wakeDay) else { return nil }
+        return fire < noon ? fire : nil
     }
 }
 

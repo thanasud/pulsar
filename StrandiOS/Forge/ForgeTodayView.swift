@@ -2196,8 +2196,6 @@ struct ForgeTodayView: View {
         let now = Date()
         let allDays = repo.days
         let todayKey = Repository.logicalDayKey(now)
-        lastRead.lastLoadAt = now
-        lastRead.lastLoadDay = todayKey
         let displayDay = repo.today ?? allDays.last(where: { $0.day == todayKey })
         // The day already on screen stays while the scores are read again.
         var next = snapshot
@@ -2398,6 +2396,9 @@ struct ForgeTodayView: View {
         // refinement can only raise the ring, never pull it back. A read that changed nothing redraws nothing.
         guard !Task.isCancelled else { return }
         if next != snapshot { withAnimation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion)) { snapshot = next } }
+        // Only a read that arrived counts: one cut short is made up for on the next return.
+        lastRead.lastLoadAt = now
+        lastRead.lastLoadDay = todayKey
         lastRead.read = .init(input: input, context: momentumContext, nightPending: nightPending, allDays: allDays,
                               todayKey: todayKey, now: now)
         let live = await LiveEffort.today(repo: repo, profile: profile)
