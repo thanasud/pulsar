@@ -34,6 +34,7 @@ struct StudioGoalStackView: View {
         .sheet(item: $why) { conflict in
             StudioConflictSheet(conflict: conflict, goals: stack.goals)
                 .presentationDetents([.medium])
+                .solidSheet()
         }
     }
 

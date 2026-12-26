@@ -144,4 +144,17 @@ final class WorkoutCatalogTests: XCTestCase {
         }
         XCTAssertEqual(identities.count, WorkoutCatalog.all.count)
     }
+
+    func testSearchAliasesRankExactMatchesFirstAndKeepEmptyOrder() {
+        XCTAssertEqual(WorkoutCatalog.matching("").map(\.name), WorkoutCatalog.all.map(\.name))
+
+        for query in ["football", "futsal", "ฟุตบอล"] {
+            XCTAssertEqual(WorkoutCatalog.matching(query).first?.name, "Soccer", "query: \(query)")
+        }
+        XCTAssertTrue(WorkoutCatalog.matching("football").contains { $0.name == "American football" })
+
+        for query in ["gym", "weights", "เวท"] {
+            XCTAssertEqual(WorkoutCatalog.matching(query).first?.name, "Strength", "query: \(query)")
+        }
+    }
 }

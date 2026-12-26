@@ -218,6 +218,7 @@ struct StudioWhySheet: View {
         }
         .tint(ForgeColor.trainingAccent)
         .presentationDetents([.medium])
+        .solidSheet()
     }
 
     private func symbol(_ r: StudioExerciseReason) -> String { StudioWhySymbol.symbol(r) }

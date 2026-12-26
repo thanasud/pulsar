@@ -268,6 +268,7 @@ struct TrainingLoadView: View {
     @State private var adviceBounce = 0
     @State private var confirmRecompute = false
     @State private var settingsOpen = false
+    @State private var selectedWeek: TrainingWeek?
     @AppStorage(TrainingGuidancePrefs.labInstrumentsKey) private var labInstruments = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -282,7 +283,24 @@ struct TrainingLoadView: View {
                                                   : classicOnlySubtitle("Your last seven days, compared with your own training history."),
                        onRefresh: { await model.load(repo: repo) }) {
             LoadingFade(loaded: model.loaded) {
-                PageLoading(what: "Loading your sessions…", title: "Reading your sessions", symbol: "chart.bar.fill")
+                VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                    HStack(spacing: NoopMetrics.space3) {
+                        RoundedRectangle(cornerRadius: NoopMetrics.cardRadius, style: .continuous)
+                            .fill(StrandPalette.surfaceRaised)
+                            .frame(height: 116)
+                        RoundedRectangle(cornerRadius: NoopMetrics.cardRadius, style: .continuous)
+                            .fill(StrandPalette.surfaceRaised)
+                            .frame(height: 116)
+                    }
+                    RoundedRectangle(cornerRadius: NoopMetrics.cardRadius, style: .continuous)
+                        .fill(StrandPalette.surfaceRaised)
+                        .frame(height: 220)
+                    RoundedRectangle(cornerRadius: NoopMetrics.cardRadius, style: .continuous)
+                        .fill(StrandPalette.surfaceRaised)
+                        .frame(height: 100)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Loading your sessions…"))
             } content: {
                 VStack(alignment: .leading, spacing: 20) {
                     if page == .fitness {
@@ -396,7 +414,7 @@ struct TrainingLoadView: View {
     @ViewBuilder private var forgeBody: some View {
         forgeWeekSummary.id("hero")
         #if os(iOS)
-        ForgeLoadCalendar()
+        ForgeLoadCalendar(selectedWeek: $selectedWeek)
         #endif
         Text(advice.text)
             .font(StrandFont.subhead)
@@ -441,18 +459,78 @@ struct TrainingLoadView: View {
     }
 
     private var forgeWeekSummary: some View {
-        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
-            Text("Last 7 days")
+        let historicalWeek: TrainingWeek? = {
+            guard let chosen = selectedWeek, !chosen.days.contains(where: \.isToday) else { return nil }
+            return chosen
+        }()
+        let title: String = {
+            #if os(iOS)
+            if let historicalWeek, let interval = ForgeLoadCalendar.weekInterval(historicalWeek) {
+                return interval
+            }
+            #endif
+            return String(localized: "Last 7 days")
+        }()
+        return VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+            Text(title)
                 .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: NoopMetrics.space3) {
-                    forgeSummaryTile(.strength, lane: model.strength)
-                    forgeSummaryTile(.cardio, lane: model.cardio)
+                    if let historicalWeek {
+                        forgeWeekTile(.strength, week: historicalWeek)
+                        forgeWeekTile(.cardio, week: historicalWeek)
+                    } else {
+                        forgeSummaryTile(.strength, lane: model.strength)
+                        forgeSummaryTile(.cardio, lane: model.cardio)
+                    }
                 }
                 VStack(spacing: NoopMetrics.space3) {
-                    forgeSummaryTile(.strength, lane: model.strength)
-                    forgeSummaryTile(.cardio, lane: model.cardio)
+                    if let historicalWeek {
+                        forgeWeekTile(.strength, week: historicalWeek)
+                        forgeWeekTile(.cardio, week: historicalWeek)
+                    } else {
+                        forgeSummaryTile(.strength, lane: model.strength)
+                        forgeSummaryTile(.cardio, lane: model.cardio)
+                    }
                 }
+            }
+        }
+    }
+
+    private func forgeWeekTile(_ kind: TrainingLane, week: TrainingWeek) -> some View {
+        let values = kind == .strength
+            ? week.days.compactMap(\.strengthLoad)
+            : week.days.compactMap(\.cardioLoad)
+        let hasValues = !values.isEmpty
+        let total = values.reduce(0, +)
+        let amount: String = {
+            guard hasValues else { return "—" }
+            if kind == .strength { return total.formatted(.number.precision(.fractionLength(1))) }
+            return Int(total.rounded()).formatted()
+        }()
+        let usual = kind == .strength ? week.strength : week.cardio
+        let tint = kind == .strength ? StrandPalette.forgeTrainingAccent : StrandPalette.metricCyan
+        return laneLink(to: kind) {
+            NoopCard {
+                VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+                    HStack(spacing: NoopMetrics.space2) {
+                        Circle().fill(tint).frame(width: NoopMetrics.space2, height: NoopMetrics.space2)
+                        Text(kind.title).font(StrandFont.headline)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(StrandFont.caption)
+                            .foregroundStyle(StrandPalette.textTertiary)
+                    }
+                    Text(amount)
+                        .font(StrandFont.title1.monospacedDigit())
+                    Text(kind == .strength ? String(localized: "weighted sets") : String(localized: "cardio points"))
+                        .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
+                    Text(!hasValues ? String(localized: "Not measured")
+                         : usual.band?.label ?? String(localized: "No comparison yet"))
+                        .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
+                }
+                .foregroundStyle(StrandPalette.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

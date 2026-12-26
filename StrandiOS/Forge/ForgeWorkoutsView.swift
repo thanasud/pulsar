@@ -51,8 +51,14 @@ struct ForgeWorkoutsView: View {
                                     sessionRow(row)
                                 }
                                 .buttonStyle(.plain)
-                                .contextMenu { ForgeWorkoutMenuItems(row: row, edit: { editor = $0 }, ask: { removal = $0 }) }
-                                ForgeWorkoutActionsButton(row: row).padding(.trailing, 4)
+                                .contextMenu {
+                                    ForgeWorkoutMenuItems(row: row, edit: { editor = $0 }, ask: { removal = $0 }, removed: {
+                                        rows.removeAll { $0.startTs == row.startTs && $0.sport == row.sport }
+                                    })
+                                }
+                                ForgeWorkoutActionsButton(row: row, onRemoved: {
+                                    rows.removeAll { $0.startTs == row.startTs && $0.sport == row.sport }
+                                }).padding(.trailing, 4)
                             }
                         }
                     }
@@ -179,7 +185,7 @@ struct ForgeWorkoutsView: View {
         let start = Date(timeIntervalSince1970: TimeInterval(row.startTs))
         let secs = row.durationS ?? Double(max(row.endTs - row.startTs, 0))
         var parts = [start.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(AppLanguage.activeLocale)),
-                     String(localized: "\(Int(secs / 60)) min")]
+                     String(localized: "\(WorkoutDuration.displayedMinutes(seconds: secs)) min")]
         if let dm = row.distanceM, dm > 0 { parts.append(UnitFormatter.distanceFromMeters(dm, system: distanceSystem)) }
         return HStack(spacing: 12) {
             // The list rows' one mark: the sport's symbol alone in its colour (design review 2026-11-28).
@@ -271,8 +277,24 @@ struct ForgeWorkoutDetailHost: View {
 
     var body: some View {
         LoadingFade(loaded: looked) {
-            PageLoading(what: "Reading the session…", title: "Reading your sessions", symbol: "figure.run")
-                .padding(16)
+            VStack(alignment: .leading, spacing: 16) {
+                Text(WorkoutSource.localizedDisplaySport(sport))
+                    .font(ForgeFont.largeTitle)
+                    .foregroundStyle(ForgeColor.text)
+                RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
+                    .fill(ForgeColor.card)
+                    .frame(height: 112)
+                RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
+                    .fill(ForgeColor.card)
+                    .frame(height: 180)
+                RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
+                    .fill(ForgeColor.card)
+                    .frame(height: 96)
+                Spacer(minLength: 0)
+            }
+            .padding(16)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Reading the session…"))
         } content: {
             if let lift {
                 // A logged strength session opens its own analysis: exercises, sets and volume, with the

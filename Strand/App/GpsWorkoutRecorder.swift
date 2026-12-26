@@ -607,6 +607,24 @@ final class GpsWorkoutRecorder: NSObject, ObservableObject {
         }
     }
 
+    private var authorizationWaiters: [CheckedContinuation<Void, Never>] = []
+
+    var needsAuthorizationPrompt: Bool {
+        manager.authorizationStatus == .notDetermined
+    }
+
+    /// Ask for when-in-use location permission if not yet decided, and wait until the person answers.
+    /// Returns immediately once the status is already determined (authorized, denied, or restricted).
+    func requestAuthorizationIfNotDetermined() async {
+        guard manager.authorizationStatus == .notDetermined else { return }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            authorizationWaiters.append(continuation)
+            if authorizationWaiters.count == 1 {
+                manager.requestWhenInUseAuthorization()
+            }
+        }
+    }
+
     /// Re-arm a route after restoring an in-flight workout from disk. Route points themselves are not
     /// persisted mid-session, but the original clock and pause accounting must survive so subsequent
     /// live pace excludes all time the workout spent paused before and across the relaunch.
@@ -988,6 +1006,11 @@ final class GpsWorkoutRecorder: NSObject, ObservableObject {
 extension GpsWorkoutRecorder: @preconcurrency CLLocationManagerDelegate {
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        if manager.authorizationStatus != .notDetermined, !authorizationWaiters.isEmpty {
+            let waiters = authorizationWaiters
+            authorizationWaiters.removeAll()
+            waiters.forEach { $0.resume() }
+        }
         guard state != .idle, state != .paused || observesPausedMotion else { return }
         switch manager.authorizationStatus {
         case .authorizedWhenInUse, .authorizedAlways:

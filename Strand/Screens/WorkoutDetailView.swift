@@ -720,9 +720,22 @@ struct WorkoutDetailView: View {
 
     // MARK: - HR zones
 
+    private var zoneSessionSeconds: Double {
+        if parts.count > 1 {
+            return parts.reduce(0) { $0 + ($1.durationS ?? Double($1.endTs - $1.startTs)) }
+        }
+        return row.durationS ?? Double(row.endTs - row.startTs)
+    }
+
     @ViewBuilder private var zonesCard: some View {
-        if let z = zoneMinutes, z.reduce(0, +) > 0 {
+        if let z = zoneMinutes, z.count == 5, z.reduce(0, +) > 0 {
             let total = z.reduce(0, +)
+            let shares = WorkoutZoneCoverage.fiveZoneShares(z)
+            let coverage = WorkoutZoneCoverage.evaluate(
+                zoneMinutes: z,
+                sessionSeconds: zoneSessionSeconds,
+                hasHeartRate: !hrPoints.isEmpty || !rawHeartBpm.isEmpty
+            )
             let busiest = z.indices.max(by: { z[$0] < z[$1] }) ?? 0
             VStack(alignment: .leading, spacing: NoopMetrics.gap) {
                 SectionHeader("HR Zones",
@@ -735,7 +748,7 @@ struct WorkoutDetailView: View {
                                 ForEach(0..<5, id: \.self) { i in
                                     Rectangle()
                                         .fill(StrandPalette.hrZoneColor(i + 1))
-                                        .frame(width: max(0, CGFloat(z[i] / total) * geo.size.width))
+                                        .frame(width: max(0, CGFloat(shares[i]) * geo.size.width))
                                         .overlay {
                                             if i == busiest {
                                                 Rectangle()
@@ -748,12 +761,31 @@ struct WorkoutDetailView: View {
                         .frame(height: 34)
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(String(localized: "Heart-rate zone split: \((1...5).map { String(localized: "zone \($0) \(Int((z[$0 - 1] / total * 100).rounded())) percent") }.joined(separator: ", "))"))
+                        .accessibilityLabel(String(localized: "Heart-rate zone split: \((1...5).map { String(localized: "zone \($0) \(Int((shares[$0 - 1] * 100).rounded())) percent") }.joined(separator: ", "))"))
+                        if let coverage, coverage.showBelowZone1 {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(StrandPalette.textTertiary.opacity(0.45))
+                                    .frame(width: 8, height: 8)
+                                Text("Below zone 1")
+                                    .font(StrandFont.footnote)
+                                    .foregroundStyle(StrandPalette.textSecondary)
+                                Spacer(minLength: 4)
+                                Text(durationLabel(coverage.uncoveredMinutes * 60))
+                                    .font(StrandFont.footnote.weight(.semibold))
+                                    .foregroundStyle(StrandPalette.textSecondary)
+                            }
+                        }
                         Divider().overlay(StrandPalette.hairline)
                         HStack(spacing: 0) {
                             ForEach(0..<5, id: \.self) { i in
                                 zoneStat(i + 1, minutes: z[i], total: total)
                             }
+                        }
+                        if let coverage, coverage.hasUncoveredGap {
+                            Text(String(localized: "Heart rate for \(coverage.measuredDisplayMinutes) of \(coverage.sessionDisplayMinutes) min"))
+                                .font(StrandFont.footnote)
+                                .foregroundStyle(StrandPalette.textSecondary)
                         }
                         Text(!recordings.isEmpty
                              ? "Zones use the settings recorded during this workout. Gaps are not counted."
@@ -882,8 +914,8 @@ struct WorkoutDetailView: View {
     }
     private func durationLabel(_ s: Double?) -> String {
         guard let s, s > 0 else { return "–" }
-        let total = Int(s.rounded())
-        let h = total / 3600, m = (total % 3600) / 60
+        let totalMinutes = WorkoutDuration.displayedMinutes(seconds: s)
+        let h = totalMinutes / 60, m = totalMinutes % 60
         if h > 0 { return String(localized: "\(h)h \(m)m") }
         return String(localized: "\(m)m")
     }
@@ -1097,24 +1129,44 @@ extension WorkoutDetailView {
     /// The zone split as one band, each zone in its colour, minutes under it. Empty zones are left out of
     /// the legend so the band and the words agree.
     private func forgeZoneBand(_ z: [Double]) -> some View {
-        let total = z.reduce(0, +)
+        let shares = WorkoutZoneCoverage.fiveZoneShares(z)
+        let coverage = WorkoutZoneCoverage.evaluate(
+            zoneMinutes: z,
+            sessionSeconds: zoneSessionSeconds,
+            hasHeartRate: !hrPoints.isEmpty || !rawHeartBpm.isEmpty
+        )
         let shown = (0..<min(5, z.count)).filter { z[$0] > 0 }
         return VStack(alignment: .leading, spacing: 8) {
             GeometryReader { geo in
                 HStack(spacing: 2) {
                     ForEach(shown, id: \.self) { i in
                         Rectangle().fill(StrandPalette.hrZoneColor(i + 1))
-                            .frame(width: max(2, CGFloat(z[i] / total) * (geo.size.width - CGFloat(shown.count - 1) * 2)))
+                            .frame(width: max(2, CGFloat(shares[i]) * (geo.size.width - CGFloat(shown.count - 1) * 2)))
                     }
                 }
             }
             .frame(height: 12)
             .clipShape(Capsule())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(String(localized: "Heart-rate zone split: \((1...5).map { String(localized: "zone \($0) \(Int((z[$0 - 1] / total * 100).rounded())) percent") }.joined(separator: ", "))"))
+            .accessibilityLabel(String(localized: "Heart-rate zone split: \((1...5).map { String(localized: "zone \($0) \(Int((shares[$0 - 1] * 100).rounded())) percent") }.joined(separator: ", "))"))
+            if let coverage, coverage.hasUncoveredGap {
+                Text(String(localized: "Heart rate for \(coverage.measuredDisplayMinutes) of \(coverage.sessionDisplayMinutes) min"))
+                    .font(StrandFont.caption)
+                    .foregroundStyle(StrandPalette.textSecondary)
+            }
             // Two columns of whole names: five zones in one row cut every name to three letters.
             LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
                       alignment: .leading, spacing: 6) {
+                if let coverage, coverage.showBelowZone1 {
+                    HStack(spacing: 6) {
+                        Circle().fill(StrandPalette.textTertiary.opacity(0.45)).frame(width: 8, height: 8)
+                        Text("Below zone 1").font(StrandFont.caption)
+                            .foregroundStyle(StrandPalette.textSecondary).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(durationLabel(coverage.uncoveredMinutes * 60)).font(StrandFont.caption.weight(.semibold))
+                            .foregroundStyle(StrandPalette.textSecondary).lineLimit(1)
+                    }
+                }
                 ForEach(shown, id: \.self) { i in
                     HStack(spacing: 6) {
                         Circle().fill(StrandPalette.hrZoneColor(i + 1)).frame(width: 8, height: 8)

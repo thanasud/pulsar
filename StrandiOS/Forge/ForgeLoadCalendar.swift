@@ -9,11 +9,16 @@ import WhoopStore
 /// Selectable week with independent strength and cardio lanes. Values and comparison heights come from
 /// the existing training-week reader; selecting a date only reveals its recorded sessions and plan.
 struct ForgeLoadCalendar: View {
+    @Binding var selectedWeek: TrainingWeek?
     @EnvironmentObject private var repo: Repository
     @State private var week: TrainingWeek?
     @State private var offset = 0
     @State private var selectedDay: String?
     @State private var loading = true
+
+    init(selectedWeek: Binding<TrainingWeek?> = .constant(nil)) {
+        _selectedWeek = selectedWeek
+    }
 
     private static let laneHeight = NoopMetrics.space8 + NoopMetrics.space6
     private static let dateHeight = NoopMetrics.space8
@@ -82,7 +87,7 @@ struct ForgeLoadCalendar: View {
         .task(id: "\(repo.refreshSeq)|\(offset)") { await load() }
     }
 
-    private static func weekInterval(_ week: TrainingWeek) -> String? {
+    static func weekInterval(_ week: TrainingWeek) -> String? {
         guard let lastDay = week.days.last?.day,
               let start = TrainingFlagshipText.dayDate(week.start),
               let end = TrainingFlagshipText.dayDate(lastDay) else { return nil }
@@ -105,6 +110,7 @@ struct ForgeLoadCalendar: View {
                                                    weekOffset: offset)
         guard !Task.isCancelled else { return }
         week = result
+        selectedWeek = result
         if selectedDay == nil || !result.days.contains(where: { $0.day == selectedDay }) {
             selectedDay = result.days.first(where: \.isToday)?.day
                 ?? result.days.last(where: { !$0.done.isEmpty })?.day ?? result.days.first?.day

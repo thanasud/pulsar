@@ -9,14 +9,37 @@ extension WorkoutCatalog.Sport {
 }
 
 extension WorkoutCatalog {
-    /// Catalogue filtered by a search query (empty → the whole list). Names only, case-insensitive.
+    /// Search-only aliases (never stored as sport names).
+    private static let searchAliases: [String: [String]] = [
+        "Soccer": ["football", "futsal", "ฟุตบอล"],
+        "Strength": ["gym", "weights", "เวท"]
+    ]
+
+    /// Catalogue filtered by a search query (empty → the whole list).
+    /// Aliases apply only to a typed search; exact name or alias matches come first.
     static func matching(_ query: String) -> [Sport] {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return all }
-        // Matches the stored English key and the translated name, so "Laufen" finds Running.
-        return all.filter {
-            $0.name.range(of: q, options: .caseInsensitive) != nil
-                || $0.displayName.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        var exact: [Sport] = []
+        var partial: [Sport] = []
+        for sport in all {
+            let aliases = searchAliases[sport.name] ?? []
+            // Matches the stored English key, the translated name (so "Laufen" finds Running), and search aliases.
+            let isExact = sport.name.compare(q, options: options) == .orderedSame
+                || sport.displayName.compare(q, options: options) == .orderedSame
+                || aliases.contains { $0.compare(q, options: options) == .orderedSame }
+            if isExact {
+                exact.append(sport)
+                continue
+            }
+            let isPartial = sport.name.range(of: q, options: options) != nil
+                || sport.displayName.range(of: q, options: options) != nil
+                || aliases.contains { $0.range(of: q, options: options) != nil }
+            if isPartial {
+                partial.append(sport)
+            }
         }
+        return exact + partial
     }
 }

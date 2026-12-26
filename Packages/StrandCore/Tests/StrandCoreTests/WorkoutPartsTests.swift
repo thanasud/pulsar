@@ -105,17 +105,30 @@ final class WorkoutPartsTests: XCTestCase {
         let clampedShort = WorkoutParts.moving(edge: .end, of: 1, in: [p1, p2], to: 2165, nowTs: 10_000)
         XCTAssertEqual(clampedShort[1].endTs, 2220)
 
-        // Splitting needs 7 min and leaves a 5 min rest.
-        let tooShort = WorkoutParts.splitting([part(0, 419)], at: 0)
+        // Splitting needs 2 * minPartSeconds and keeps both halves touching with no rest removed.
+        let tooShort = WorkoutParts.splitting([part(0, 119)], at: 0)
         XCTAssertEqual(tooShort.count, 1)
         let split = WorkoutParts.splitting([part(0, 600, notes: "keep")], at: 0)
         XCTAssertEqual(split.count, 2)
         XCTAssertEqual(split[0].startTs, 0)
-        XCTAssertEqual(split[0].endTs, 150)
+        XCTAssertEqual(split[0].endTs, 300)
+        XCTAssertEqual(split[0].durationS, 300)
         XCTAssertEqual(split[0].notes, "keep")
-        XCTAssertEqual(split[1].startTs, 450)
+        XCTAssertEqual(split[1].startTs, 300)
         XCTAssertEqual(split[1].endTs, 600)
+        XCTAssertEqual(split[1].durationS, 300)
         XCTAssertNil(split[1].notes)
+
+        // Odd-second span loses no played second and keeps the halves touching.
+        let oddSplit = WorkoutParts.splitting([part(10, 131)], at: 0)
+        XCTAssertEqual(oddSplit.count, 2)
+        XCTAssertEqual(oddSplit[0].startTs, 10)
+        XCTAssertEqual(oddSplit[0].endTs, 70)
+        XCTAssertEqual(oddSplit[0].durationS, 60)
+        XCTAssertEqual(oddSplit[1].startTs, 70)
+        XCTAssertEqual(oddSplit[1].endTs, 131)
+        XCTAssertEqual(oddSplit[1].durationS, 61)
+        XCTAssertEqual((oddSplit[0].durationS ?? 0) + (oddSplit[1].durationS ?? 0), 121)
 
         // Adding appends after last, clamped to now.
         let added = WorkoutParts.adding(to: [p1], nowTs: 1500)

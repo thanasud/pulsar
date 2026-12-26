@@ -30,6 +30,8 @@ struct TrainingExerciseLibraryView: View {
     let exercises: [TrainingExercise]
     var performance: TrainingPerformanceHistory = .empty
     var mode: ExerciseLibraryMode = .browse
+    /// Optional explanation shown at the top of the picker (for example, how swapping keeps finished sets).
+    var note: String? = nil
     /// Present only while a workout is running, so the library can add straight into it.
     var onAddToWorkout: ((TrainingExercise) -> Void)?
     /// The quick action for `mode` other than browsing.
@@ -55,6 +57,18 @@ struct TrainingExerciseLibraryView: View {
 
     var body: some View {
         List {
+            if let note {
+                Section {
+                    Label {
+                        Text(note)
+                            .font(StrandFont.footnote)
+                            .foregroundStyle(StrandPalette.textSecondary)
+                    } icon: {
+                        Image(systemName: "info.circle")
+                            .foregroundStyle(StrandPalette.accent)
+                    }
+                }
+            }
             ExerciseMediaDownloadCard(dismissible: true)
             Section {
                 Button { showingMusclePicker = true } label: {

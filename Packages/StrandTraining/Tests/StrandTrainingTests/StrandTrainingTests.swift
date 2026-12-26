@@ -452,6 +452,22 @@ final class StrandTrainingTests: XCTestCase {
         XCTAssertEqual(summary.activeDurationS, 500)
     }
 
+    func testCompletedWorkSetCountExcludesWarmupSets() {
+        var warmup = NativeWorkoutSet(index: 0, phase: .warmup, weightKg: 40, reps: 8)
+        warmup.isCompleted = true
+        var work1 = NativeWorkoutSet(index: 1, phase: .work, weightKg: 100, reps: 5)
+        work1.isCompleted = true
+        let work2 = NativeWorkoutSet(index: 2, phase: .work, weightKg: 100, reps: 5)
+        let draft = WorkoutDraft(
+            title: "Plan check",
+            startedAt: 100,
+            plannedDay: "2026-12-26",
+            exercises: [.init(exerciseId: "squat", sets: [warmup, work1, work2])]
+        )
+        XCTAssertEqual(NativeWorkoutEngine.completionValidation(for: draft).completedSetCount, 2)
+        XCTAssertEqual(NativeWorkoutEngine.completedWorkSetCount(for: draft), 1)
+    }
+
     func testLinearAndDoubleProgression() {
         let success = ProgressionSession(weightKg: 100, completedReps: [6, 6, 6],
                                          targetReps: [6, 6, 6])

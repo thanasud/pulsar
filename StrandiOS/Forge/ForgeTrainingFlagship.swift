@@ -160,6 +160,7 @@ struct ForgeTrainingFlagship: View {
         .sheet(item: $editingLadder) { kind in
             TrainingLadderSetupSheet(kind: kind, existing: kind == .walk ? walk?.plan : run?.plan) { reload() }
                 .presentationDetents([.medium, .large])
+                .solidSheet()
         }
         .sheet(isPresented: $choosingPlan, onDismiss: openPicked) {
             // The Studio's start (four ways in, then single-kind plans) unless the safety layer has stopped training,
@@ -170,6 +171,7 @@ struct ForgeTrainingFlagship: View {
                     choosingPlan = false
                 }
                 .presentationDetents([.medium])
+                .solidSheet()
             } else {
                 StudioStartSheet(hasCoach: onAsk != nil, offerWalk: walk == nil, offerRun: run == nil) { choice in
                     picked = choice
@@ -452,7 +454,22 @@ struct ForgeLadderPlanPage: View {
     var body: some View {
         ScrollView {
             LoadingFade(loaded: state != nil) {
-                PageLoading(what: "Loading your sessions…", title: "Reading your sessions", symbol: "figure.run")
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(TrainingFlagshipText.planName(kind))
+                        .font(ForgeFont.largeTitle)
+                        .foregroundStyle(ForgeColor.text)
+                    RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
+                        .fill(ForgeColor.card)
+                        .frame(height: 116)
+                    RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
+                        .fill(ForgeColor.card)
+                        .frame(height: 200)
+                    RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
+                        .fill(ForgeColor.card)
+                        .frame(height: 96)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Loading your sessions…"))
             } content: {
                 VStack(alignment: .leading, spacing: 16) {
                     if let state {
@@ -1156,6 +1173,7 @@ struct ForgeEnoughWeekCard: View {
             .sheet(isPresented: $editing) {
                 TrainingWeeklyGoalSheet(target: week.target, focus: guidance.cardioFocus.focus)
                     .presentationDetents([.medium, .large])
+                    .solidSheet()
             }
         }
     }

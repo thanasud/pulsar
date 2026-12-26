@@ -268,6 +268,7 @@ struct StudioPlanView: View {
             NavigationStack { StudioAgeLessAnswersSheet(studio: studio) }
             .tint(ForgeColor.trainingAccent)
                 .presentationDetents([.medium, .large])
+                .solidSheet()
         }
     }
 

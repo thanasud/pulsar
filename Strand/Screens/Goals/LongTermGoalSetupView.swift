@@ -858,6 +858,7 @@ private struct GoalDateField: View {
             .padding(20)
             #if os(iOS)
             .presentationDetents([.medium, .large])
+            .solidSheet()
             .presentationDragIndicator(.visible)
             #else
             .frame(minWidth: 340, minHeight: 420)
@@ -908,6 +909,7 @@ private struct ReplaceGoalSheet: View {
         .padding(24)
         #if os(iOS)
         .presentationDetents([.height(320)])
+        .solidSheet()
         .presentationDragIndicator(.visible)
         #else
         .frame(minWidth: 380)

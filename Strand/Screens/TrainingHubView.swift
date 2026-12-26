@@ -1,6 +1,7 @@
 import SwiftUI
 import StrandDesign
 import StrandAnalytics
+import StrandCore
 import StrandTraining
 import WhoopStore
 import UniformTypeIdentifiers
@@ -1011,7 +1012,7 @@ struct StrengthWorkoutSummaryView: View {
                     titleCard
                     sessionNote
                     SessionRPECard(startTs: workout.startedAt, sport: workout.title,
-                                   durationS: canonicalRow?.durationS ?? Double(summary.elapsedDurationS))
+                                   durationS: canonicalRow?.durationS ?? Double(summary.activeDurationS))
                     provenance
                 }
                 .padding(NoopMetrics.screenPadding)
@@ -1342,7 +1343,8 @@ struct StrengthWorkoutSummaryView: View {
 
     /// "3 min" or "1 hr, 5 min" in the reader's language. "0:03" read as three seconds as easily as minutes.
     private func duration(_ seconds: Int) -> String {
-        Duration.seconds(max(60, seconds)).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+        let minutes = WorkoutDuration.displayedMinutes(seconds: Double(seconds))
+        return Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
     }
 
     private func volume(_ kilograms: Double) -> String {
@@ -1457,9 +1459,19 @@ struct NativeWorkoutLoggerView: View {
     @ObservedObject private var media = ExerciseMediaStore.shared
     let exercises: [TrainingExercise]
     let performance: TrainingPerformanceHistory
-    @State private var showingExercises = false
+    private enum ExercisePickerSheet: Identifiable {
+        case add
+        case replace(entryId: UUID, hasFinishedSets: Bool)
+
+        var id: String {
+            switch self {
+            case .add: return "add"
+            case .replace(let entryId, _): return "replace:\(entryId.uuidString)"
+            }
+        }
+    }
+    @State private var exercisePickerSheet: ExercisePickerSheet?
     @State private var plateRequest: TrainingPlateRequest?
-    @State private var replacementExerciseId: UUID?
     /// "This joint hurts" (Q24): the entry it was said for and the swaps the core suggests for it.
     @State private var painSwap: PainSwap?
     @State private var confirmingPartialFinish = false
@@ -1472,8 +1484,8 @@ struct NativeWorkoutLoggerView: View {
     @State private var sessionRpe: Double?
     @State private var confirmingDiscard = false
     @FocusState private var focusedSetField: TrainingSetField?
-    /// What is typed into the focused decimal field, kept as typed until focus moves on.
-    @State private var typedDecimals: [TrainingSetField: String] = [:]
+    /// Buffers typed numbers per field so typing does not redraw the logger or spam the Live Activity.
+    @State private var fieldCoordinator = TrainingSetFieldCoordinator()
     @State private var historyRequest: TrainingHistoryRequest?
     @State private var effortRequest: EffortPickerRequest?
     @State private var restRequest: TrainingRestRequest?
@@ -1533,7 +1545,7 @@ struct NativeWorkoutLoggerView: View {
                     }
                     if let offer = model.loadOffer { loadOfferCard(offer) }
                     workoutContent
-                    Button { showingExercises = true } label: {
+                    Button { exercisePickerSheet = .add } label: {
                         Label("Add exercise", systemImage: "plus.circle.fill")
                             .frame(maxWidth: .infinity).padding(.vertical, 10)
                     }.buttonStyle(.bordered).tint(StrandPalette.accent)
@@ -1549,8 +1561,7 @@ struct NativeWorkoutLoggerView: View {
                 // their exercises every set and stay put, which would otherwise jump on every check.
                 // The pad covers the lower half; the row being typed moves to the middle.
                 .onChangeCompat(of: focusedSetField) { field in
-                    // A field starts from its stored value each time it gains focus.
-                    typedDecimals.removeAll()
+                    fieldCoordinator.commitAll()
                     guard let field else { return }
                     withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(field.setId, anchor: .center) }
                 }
@@ -1616,7 +1627,7 @@ struct NativeWorkoutLoggerView: View {
                     }
                 }
             }
-            .sheet(isPresented: $showingExercises) { exercisePicker }
+            .sheet(item: $exercisePickerSheet) { sheet in exercisePicker(for: sheet) }
             .confirmationDialog(painSwap?.recurring == true
                                 ? JointPainText.recurring
                                 : JointPainText.offer,
@@ -1627,7 +1638,9 @@ struct NativeWorkoutLoggerView: View {
                         Button(ExerciseNameText.title(other)) { model.replaceExercise(swap.entryId, with: other); painSwap = nil }
                     }
                     Button(JointPainText.library) {
-                        replacementExerciseId = swap.entryId; painSwap = nil; showingExercises = true
+                        let finished = model.draft.exercises.first { $0.id == swap.entryId }?.sets.contains(where: \.isCompleted) ?? false
+                        painSwap = nil
+                        exercisePickerSheet = .replace(entryId: swap.entryId, hasFinishedSets: finished)
                     }
                     Button(JointPainText.keep, role: .cancel) { painSwap = nil }
                 }
@@ -1638,13 +1651,21 @@ struct NativeWorkoutLoggerView: View {
             .sheet(item: $noteRequest) { request in
                 TrainingExerciseNoteSheet(request: request) { model.setExerciseNote(request.exerciseId, $0) }
                     .presentationDetents([.medium])
+                    .solidSheet()
             }
             .sheet(item: $detailExercise) { exercise in
                 TrainingExerciseDetailSheet(exercise: exercise, performance: performance)
             }
             .sheet(item: $restRequest) { request in
-                TrainingRestPickerSheet(request: request) { model.setRestSeconds(request.exerciseId, $0) }
-                    .presentationDetents([.height(340)])
+                TrainingRestPickerSheet(request: request) { seconds in
+                    if request.isWarmup {
+                        model.setWarmupRestSeconds(request.exerciseId, seconds)
+                    } else {
+                        model.setRestSeconds(request.exerciseId, seconds)
+                    }
+                }
+                .presentationDetents([.height(340)])
+                .solidSheet()
             }
             .sheet(item: $effortRequest) { request in
                 EffortPickerSheet(request: request) { value in
@@ -1656,6 +1677,7 @@ struct NativeWorkoutLoggerView: View {
                     }
                 }
                 .presentationDetents([.medium, .large])
+                .solidSheet()
             }
             .sheet(isPresented: $showingRoutinePicker) { routinePicker }
             .sheet(item: $historyRequest) { request in
@@ -1697,6 +1719,7 @@ struct NativeWorkoutLoggerView: View {
                 finishNow()
             }
             .onChange(of: scenePhase) { phase in
+                if phase != .active { fieldCoordinator.commitAll() }
                 if phase == .active { model.appReturnedToForeground() }
                 else if phase == .background { model.appMovedToBackground() }
             }
@@ -2082,7 +2105,7 @@ struct NativeWorkoutLoggerView: View {
                 Button { requestFinish() } label: { Label("Finish workout", systemImage: "checkmark") }
                 Divider()
             }
-            Button { showingExercises = true } label: { Label("Add exercise", systemImage: "plus") }
+            Button { exercisePickerSheet = .add } label: { Label("Add exercise", systemImage: "plus") }
             if !session.context.plan.routines.isEmpty {
                 Button { showingRoutinePicker = true } label: {
                     Label("Add routine", systemImage: "list.bullet.rectangle")
@@ -2189,11 +2212,11 @@ struct NativeWorkoutLoggerView: View {
                                 }
                             }
                         }
-                        Button { model.moveExercise(exercise.id, by: -1) } label: {
+                        Button { fieldCoordinator.commitAll(); model.moveExercise(exercise.id, by: -1) } label: {
                             Label("Move up", systemImage: "arrow.up")
                         }
                             .disabled(exerciseIndex == 0)
-                        Button { model.moveExercise(exercise.id, by: 1) } label: {
+                        Button { fieldCoordinator.commitAll(); model.moveExercise(exercise.id, by: 1) } label: {
                             Label("Move down", systemImage: "arrow.down")
                         }
                             .disabled(exerciseIndex + 1 >= model.draft.exercises.count)
@@ -2215,11 +2238,14 @@ struct NativeWorkoutLoggerView: View {
                                 model.setRecordsAddedWeight(exerciseIndex: exerciseIndex, !on)
                             }
                         }
-                        Button("Change") { replacementExerciseId = exercise.id; showingExercises = true }
+                        Button("Change") {
+                            let finished = exercise.sets.contains(where: \.isCompleted)
+                            exercisePickerSheet = .replace(entryId: exercise.id, hasFinishedSets: finished)
+                        }
                         if let definition {
                             Button(JointPainText.action) { reportJointPain(entryId: exercise.id, definition: definition) }
                         }
-                        Button("Remove", role: .destructive) { model.removeExercise(exercise.id) }
+                        Button("Remove", role: .destructive) { fieldCoordinator.commitAll(); model.removeExercise(exercise.id) }
                     }
                          label: {
                              Image(systemName: "ellipsis").accessibilityLabel(Text("Exercise options"))
@@ -2583,6 +2609,7 @@ struct NativeWorkoutLoggerView: View {
         .opacity(set.isCompleted ? 0.72 : 1)
         .modifier(SetSwipeToDelete(enabled: model.canRemoveSet(exerciseIndex: exerciseIndex, setIndex: setIndex)) {
             withAnimation(reduceMotion ? nil : .snappy) {
+                fieldCoordinator.commitAll()
                 model.removeSet(exerciseIndex: exerciseIndex, setIndex: setIndex)
             }
         })
@@ -2619,6 +2646,7 @@ struct NativeWorkoutLoggerView: View {
                                      ?? String(localized: "Not rated")))
         }
         Button {
+            fieldCoordinator.commitAll()
             model.toggleSet(exerciseIndex: exerciseIndex, setIndex: setIndex)
             setCompletionHaptic()
         } label: {
@@ -2820,46 +2848,50 @@ struct NativeWorkoutLoggerView: View {
         return TrainingPreferences.weightStep(for: equipment)
     }
 
-    /// While the field has focus it shows exactly what was typed, so "12." stays on the screen on the way
-    /// to "12.5". A field bound to the number re-rendered "12." as "12" after each keystroke and "12.5"
-    /// became 125 (tester report 2026-11-28). Every keystroke that reads as a number is stored at once,
-    /// with "," and "." both taken as the decimal separator, whichever the keypad offers. Without focus
-    /// the field shows the stored value in the reader's locale, without grouping, so an edit cannot read
-    /// a thousands separator as a decimal one.
+    /// Buffers text inside a child view while focused and commits via `fieldCoordinator` on blur,
+    /// Done, set check, plate calculator, Finish, backgrounding, or after 0.6 s of idle typing.
     private func decimalField(_ value: Double?, field: TrainingSetField, suggested: Bool = false,
                               onCommit: @escaping (Double?) -> Void) -> some View {
         let stored = value.map { $0.formatted(.number.grouping(.never).precision(.fractionLength(0...2))) } ?? ""
-        return TextField("—", text: Binding(
-            get: { focusedSetField == field ? (typedDecimals[field] ?? stored) : stored },
-            set: { typed in
-                typedDecimals[field] = typed
-                if typed.trimmingCharacters(in: .whitespaces).isEmpty {
+        return TrainingSetNumberField(
+            stored: stored,
+            field: field,
+            decimal: true,
+            suggested: suggested,
+            differentiateWithoutColor: differentiateWithoutColor,
+            focusedSetField: $focusedSetField,
+            coordinator: fieldCoordinator,
+            onCommitText: { typed in
+                let trimmed = typed.trimmingCharacters(in: .whitespaces)
+                if trimmed.isEmpty {
                     onCommit(nil)
-                } else if let number = LiftFormat.number(typed) {
+                } else if let number = LiftFormat.number(trimmed) {
                     onCommit(number)
                 }
-            }))
-            .trainingNumberKeyboard(decimal: true)
-            .focused($focusedSetField, equals: field)
-
-            .multilineTextAlignment(.center)
-            .font(StrandFont.subhead.monospacedDigit())
-            .foregroundStyle(suggested ? StrandPalette.textTertiary : StrandPalette.textPrimary)
-            // Grey alone tells a suggestion from a typed value; without colour cues it also slants.
-            .italic(suggested && differentiateWithoutColor)
+            }
+        )
     }
 
     private func integerField(_ value: Int?, field: TrainingSetField, suggested: Bool = false,
                               onCommit: @escaping (Int?) -> Void) -> some View {
-        TextField("—", value: Binding(get: { value }, set: { onCommit($0) }), format: .number)
-            .trainingNumberKeyboard(decimal: false)
-            .focused($focusedSetField, equals: field)
-
-            .multilineTextAlignment(.center)
-            .font(StrandFont.subhead.monospacedDigit())
-            .foregroundStyle(suggested ? StrandPalette.textTertiary : StrandPalette.textPrimary)
-            // Grey alone tells a suggestion from a typed value; without colour cues it also slants.
-            .italic(suggested && differentiateWithoutColor)
+        let stored = value.map(String.init) ?? ""
+        return TrainingSetNumberField(
+            stored: stored,
+            field: field,
+            decimal: false,
+            suggested: suggested,
+            differentiateWithoutColor: differentiateWithoutColor,
+            focusedSetField: $focusedSetField,
+            coordinator: fieldCoordinator,
+            onCommitText: { typed in
+                let trimmed = typed.trimmingCharacters(in: .whitespaces)
+                if trimmed.isEmpty {
+                    onCommit(nil)
+                } else if let number = Int(trimmed) {
+                    onCommit(number)
+                }
+            }
+        )
     }
 
     /// A prefilled value nobody has typed, copied or completed yet: grey, like a suggestion.
@@ -2899,9 +2931,11 @@ struct NativeWorkoutLoggerView: View {
             }
             .disabled(!model.canCopySetDown(exerciseIndex: exerciseIndex, setIndex: setIndex))
             Button("Duplicate set") {
+                fieldCoordinator.commitAll()
                 model.duplicateSet(exerciseIndex: exerciseIndex, setIndex: setIndex)
             }
             Button("Remove this set", role: .destructive) {
+                fieldCoordinator.commitAll()
                 model.removeSet(exerciseIndex: exerciseIndex, setIndex: setIndex)
             }
             .disabled(!model.canRemoveSet(exerciseIndex: exerciseIndex, setIndex: setIndex))
@@ -2964,6 +2998,7 @@ struct NativeWorkoutLoggerView: View {
             .accessibilityLabel(Text(title))
             .accessibilityValue(Text(value))
             .accessibilityAdjustableAction { direction in
+                fieldCoordinator.commitAll()
                 switch direction {
                 case .increment: plus()
                 case .decrement: minus()
@@ -2979,6 +3014,7 @@ struct NativeWorkoutLoggerView: View {
         let previous = previousWorkingSet(exerciseIndex: exerciseIndex, setIndex: setIndex)
         return Button {
             guard let previous else { return }
+            fieldCoordinator.commitAll()
             switch mode {
             case .weightReps, .weightedBodyweight, .assistedBodyweight:
                 if let kg = previous.weightKg {
@@ -3033,12 +3069,18 @@ struct NativeWorkoutLoggerView: View {
 
     /// Rest, note and progression as one row of small buttons above the sets.
     private func exerciseChips(_ exercise: NativeWorkoutExercise, title: String) -> some View {
-        ScrollView(.horizontal) {
+        let nextIsWarmup = exercise.sets.first(where: { !$0.isCompleted })?.phase == .warmup
+        let shownRest = nextIsWarmup ? (exercise.warmupRestSeconds ?? exercise.restSeconds) : exercise.restSeconds
+        return ScrollView(.horizontal) {
             HStack(spacing: NoopMetrics.space2) {
                 Button {
-                    restRequest = TrainingRestRequest(exerciseId: exercise.id, title: title, seconds: exercise.restSeconds)
+                    restRequest = TrainingRestRequest(exerciseId: exercise.id, title: title,
+                                                      seconds: shownRest, isWarmup: nextIsWarmup)
                 } label: {
-                    chipLabel(String(localized: "Rest: \(TrainingRestText.text(exercise.restSeconds))"), symbol: "timer")
+                    let restText = nextIsWarmup
+                        ? String(localized: "Warm-up rest: \(TrainingRestText.text(shownRest))")
+                        : String(localized: "Rest: \(TrainingRestText.text(shownRest))")
+                    chipLabel(restText, symbol: "timer")
                 }
                 .buttonStyle(.plain)
                 Button {
@@ -3103,7 +3145,10 @@ struct NativeWorkoutLoggerView: View {
                 }
             }
             Spacer()
-            Button("Done") { focusedSetField = nil }.fontWeight(.semibold)
+            Button("Done") {
+                fieldCoordinator.commitAll()
+                focusedSetField = nil
+            }.fontWeight(.semibold)
         }
         .font(StrandFont.subhead)
         .padding(.horizontal, NoopMetrics.screenPadding)
@@ -3114,6 +3159,7 @@ struct NativeWorkoutLoggerView: View {
     /// Committing the typed weight first, so the calculator starts from the number on the pad.
     private func openPlateCalculatorForFocusedField() {
         guard let field = focusedSetField else { return }
+        fieldCoordinator.commitAll()
         focusedSetField = nil
         Task { @MainActor in
             await Task.yield()
@@ -3128,12 +3174,12 @@ struct NativeWorkoutLoggerView: View {
                                            minus: @escaping () -> Void, plus: @escaping () -> Void,
                                            @ViewBuilder editor: () -> Editor) -> some View {
         HStack(spacing: 2) {
-            Button(action: minus) {
+            Button { fieldCoordinator.commitAll(); minus() } label: {
                 Image(systemName: "minus").frame(minWidth: SetColumns.stepButton, minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             editor().frame(minWidth: 32, maxWidth: .infinity)
-            Button(action: plus) {
+            Button { fieldCoordinator.commitAll(); plus() } label: {
                 Image(systemName: "plus").frame(minWidth: SetColumns.stepButton, minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -3198,6 +3244,7 @@ struct NativeWorkoutLoggerView: View {
     }
 
     private func requestFinish() {
+        fieldCoordinator.commitAll()
         let validation = NativeWorkoutEngine.completionValidation(for: model.draft)
         if validation.state == .partial {
             confirmingPartialFinish = true
@@ -3235,7 +3282,7 @@ struct NativeWorkoutLoggerView: View {
                                     durationS: Date().timeIntervalSince1970 - Double(model.draft.startedAt),
                                     energyKcal: nil, avgHr: nil, maxHr: nil, strain: nil, distanceM: nil,
                                     zonesJSON: nil, notes: nil, steps: nil),
-                    workingSets: NativeWorkoutEngine.completionValidation(for: model.draft).completedSetCount)
+                    workingSets: NativeWorkoutEngine.completedWorkSetCount(for: model.draft))
                 Button("Save session") {
                     model.sessionRPE = sessionRpe
                     finishing = false
@@ -3283,20 +3330,33 @@ struct NativeWorkoutLoggerView: View {
 
     /// The one exercise library, in the mode this sheet was opened for: adding to the session or swapping
     /// an exercise that is already in it.
-    private var exercisePicker: some View {
-        NavigationStack {
+    private func exercisePicker(for sheet: ExercisePickerSheet) -> some View {
+        let mode: ExerciseLibraryMode
+        let note: String?
+        switch sheet {
+        case .add:
+            mode = .addToWorkout
+            note = nil
+        case .replace(_, let hasFinishedSets):
+            mode = .replace
+            note = hasFinishedSets
+                ? String(localized: "Finished sets stay. The new exercise goes right after them.")
+                : nil
+        }
+        return NavigationStack {
             TrainingExerciseLibraryView(
                 exercises: session.context.exercises.isEmpty ? exercises : session.context.exercises,
                 performance: performance,
-                mode: replacementExerciseId == nil ? .addToWorkout : .replace,
+                mode: mode,
+                note: note,
                 onPick: { exercise in
-                    if let replacementExerciseId {
-                        model.replaceExercise(replacementExerciseId, with: exercise)
-                        self.replacementExerciseId = nil
-                    } else {
+                    switch sheet {
+                    case .add:
                         model.addExercise(exercise)
+                    case .replace(let entryId, _):
+                        model.replaceExercise(entryId, with: exercise)
                     }
-                    showingExercises = false
+                    exercisePickerSheet = nil
                 },
                 onSave: { exercise in Task { await session.saveExercise(exercise) } })
         }
@@ -3581,6 +3641,7 @@ private struct TrainingRestRequest: Identifiable {
     let exerciseId: UUID
     let title: String
     let seconds: Int
+    var isWarmup = false
     var id: UUID { exerciseId }
 }
 
@@ -3651,6 +3712,95 @@ private struct TrainingSetField: Hashable {
     enum Metric: Hashable { case weight, reps, leftReps, rightReps, distance }
     let setId: UUID
     let metric: Metric
+}
+
+/// Plain (non-observable) coordinator holding dirty typed numbers for the active workout logger.
+/// Commits synchronously on blur, Done, set check, plate calculator, Finish, backgrounding, or
+/// after 0.6 s of idle typing so the logger never redraws on every keystroke and never loses input.
+@MainActor
+private final class TrainingSetFieldCoordinator {
+    private var draftText: [TrainingSetField: String] = [:]
+    private var committers: [TrainingSetField: (String) -> Void] = [:]
+    private var debounceTasks: [TrainingSetField: Task<Void, Never>] = [:]
+    private var dirty: Set<TrainingSetField> = []
+
+    func textChanged(_ field: TrainingSetField, text: String, commit: @escaping (String) -> Void) {
+        draftText[field] = text
+        committers[field] = commit
+        dirty.insert(field)
+        debounceTasks[field]?.cancel()
+        debounceTasks[field] = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            guard !Task.isCancelled else { return }
+            self?.commit(field)
+        }
+    }
+
+    func commit(_ field: TrainingSetField) {
+        debounceTasks.removeValue(forKey: field)?.cancel()
+        guard dirty.remove(field) != nil,
+              let text = draftText.removeValue(forKey: field),
+              let action = committers.removeValue(forKey: field) else {
+            draftText.removeValue(forKey: field)
+            committers.removeValue(forKey: field)
+            return
+        }
+        action(text)
+    }
+
+    func commitAll() {
+        let fields = Array(dirty)
+        for field in fields {
+            commit(field)
+        }
+    }
+}
+
+/// Child editor for decimal and integer set fields that owns its text while focused so typing does
+/// not invalidate the parent logger view.
+private struct TrainingSetNumberField: View {
+    let stored: String
+    let field: TrainingSetField
+    let decimal: Bool
+    let suggested: Bool
+    let differentiateWithoutColor: Bool
+    var focusedSetField: FocusState<TrainingSetField?>.Binding
+    let coordinator: TrainingSetFieldCoordinator
+    let onCommitText: (String) -> Void
+
+    @State private var text: String = ""
+
+    var body: some View {
+        TextField("—", text: Binding(
+            get: { focusedSetField.wrappedValue == field ? text : stored },
+            set: { typed in
+                text = typed
+                coordinator.textChanged(field, text: typed, commit: onCommitText)
+            }
+        ))
+        .trainingNumberKeyboard(decimal: decimal)
+        .focused(focusedSetField, equals: field)
+        .multilineTextAlignment(.center)
+        .font(StrandFont.subhead.monospacedDigit())
+        .foregroundStyle(suggested ? StrandPalette.textTertiary : StrandPalette.textPrimary)
+        // Grey alone tells a suggestion from a typed value; without colour cues it also slants.
+        .italic(suggested && differentiateWithoutColor)
+        .onChangeCompat(of: focusedSetField.wrappedValue == field) { isFocused in
+            if isFocused {
+                text = stored
+            } else {
+                coordinator.commit(field)
+            }
+        }
+        // Changed from elsewhere while the field is open, as by its plus and minus. "12." stays as typed.
+        .onChangeCompat(of: stored) { value in
+            guard focusedSetField.wrappedValue == field, LiftFormat.number(text) != LiftFormat.number(value) else { return }
+            text = value
+        }
+        .onDisappear {
+            coordinator.commit(field)
+        }
+    }
 }
 
 private extension View {

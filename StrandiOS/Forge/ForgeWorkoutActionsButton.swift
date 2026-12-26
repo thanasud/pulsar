@@ -73,9 +73,10 @@ struct ForgeWorkoutMenuItems: View {
     private func removeImport() {
         Task {
             guard await repo.removeImportedWorkout(row) else { return }
-            await intelligence.analyzeRecent(allowDayReuse: false)
             await repo.refresh()
             removed()
+            await intelligence.analyzeRecent(allowDayReuse: false)
+            await repo.refresh()
         }
     }
 
@@ -87,10 +88,11 @@ struct ForgeWorkoutMenuItems: View {
         RouteStore.remove(startTs: row.startTs, sport: row.sport)
         Task {
             await repo.deleteWorkout(row)
+            await repo.refresh()
+            removed()
             // A workout mutation is invisible to the per-day fingerprint, so the day is re-derived by saying so.
             await intelligence.analyzeRecent(allowDayReuse: false)
             await repo.refresh()
-            removed()
         }
     }
 }
