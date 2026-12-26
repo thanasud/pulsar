@@ -3262,7 +3262,7 @@ struct NativeWorkoutLoggerView: View {
                                     durationS: Date().timeIntervalSince1970 - Double(model.draft.startedAt),
                                     energyKcal: nil, avgHr: nil, maxHr: nil, strain: nil, distanceM: nil,
                                     zonesJSON: nil, notes: nil, steps: nil),
-                    workingSets: NativeWorkoutEngine.completionValidation(for: model.draft).completedSetCount)
+                    workingSets: NativeWorkoutEngine.completedWorkSetCount(for: model.draft))
                 Button("Save session") {
                     model.sessionRPE = sessionRpe
                     finishing = false

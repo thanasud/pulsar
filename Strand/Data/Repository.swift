@@ -3663,6 +3663,7 @@ final class Repository: ObservableObject {
 
         let earliest = min(sortedNew[0].startTs, sortedOld.first?.startTs ?? sortedNew[0].startTs)
         scheduleEnergyRefresh(coveringStart: earliest)
+        Task { await GoalTrackingStore.shared.refresh(repo: self) }
         if answersSuggestions { Task { await ActivitySuggestionCenter.shared.noteLogged(sortedNew) } }
         return true
     }
@@ -4165,11 +4166,19 @@ final class Repository: ObservableObject {
                     }
                 }
                 scheduleEnergyRefresh(coveringStart: parts[0].startTs)
+                Task { await GoalTrackingStore.shared.refresh(repo: self) }
                 return
             }
         }
-        if WorkoutSource.classify(row.source) == .detected { await dismissDetected(row); return }
-        defer { scheduleEnergyRefresh(coveringStart: row.startTs) }
+        if WorkoutSource.classify(row.source) == .detected {
+            await dismissDetected(row)
+            Task { await GoalTrackingStore.shared.refresh(repo: self) }
+            return
+        }
+        defer {
+            scheduleEnergyRefresh(coveringStart: row.startTs)
+            Task { await GoalTrackingStore.shared.refresh(repo: self) }
+        }
         guard let store = await ensureStore() else { return }
         if row.source.hasPrefix("native-training") {
             await deleteNativeWorkoutRow(row, store: store)
@@ -4199,7 +4208,10 @@ final class Repository: ObservableObject {
     @discardableResult
     func removeImportedWorkout(_ row: WorkoutRow) async -> Bool {
         guard let source = WorkoutSource.removableImport(row.source), let store = await ensureStore() else { return false }
-        defer { scheduleEnergyRefresh(coveringStart: row.startTs) }
+        defer {
+            scheduleEnergyRefresh(coveringStart: row.startTs)
+            Task { await GoalTrackingStore.shared.refresh(repo: self) }
+        }
         guard (try? await store.removeImportedWorkout(deviceId: source, startTs: row.startTs)) == true else { return false }
         RouteStore.remove(startTs: row.startTs, sport: row.sport)
         return true

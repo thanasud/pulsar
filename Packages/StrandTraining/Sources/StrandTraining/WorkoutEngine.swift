@@ -396,6 +396,11 @@ public enum NativeWorkoutEngine {
                      }.count)
     }
 
+    /// Finished work sets only, excluding warm-up sets so previews match what plans count.
+    public static func completedWorkSetCount(for draft: WorkoutDraft) -> Int {
+        draft.exercises.flatMap(\.sets).filter { $0.isCompleted && $0.phase == .work }.count
+    }
+
     /// A compact, source-of-truth session recap. `loadedVolumeKg` deliberately counts only external
     /// load with recorded repetitions; bodyweight and assisted movements need a dated body mass and
     /// therefore stay out of this specific statistic instead of being guessed.
