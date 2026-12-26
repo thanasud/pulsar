@@ -327,6 +327,8 @@ public enum CoachReplyText {
         guard line.contains("**") else { return String(line) }
         var result = ""
         result.reserveCapacity(line.count)
+        // Which mark this is decides the side that needs air: "(**8 min**)" is fine as it stands.
+        var isOpen = false
 
         var idx = line.startIndex
         while idx < line.endIndex {
@@ -363,13 +365,14 @@ public enum CoachReplyText {
                     let prevIsWordLike = prevChar.map { !isCommonMarkWhitespace($0) && !isCommonMarkPunctuation($0) } ?? false
                     let nextIsWordLike = nextChar.map { !isCommonMarkWhitespace($0) && !isCommonMarkPunctuation($0) } ?? false
 
-                    if prevIsWordLike && nextIsPunct {
+                    if !isOpen && prevIsWordLike && nextIsPunct {
                         result.append(hairSpace)
                     }
                     result.append("**")
-                    if prevIsPunct && nextIsWordLike {
+                    if isOpen && prevIsPunct && nextIsWordLike {
                         result.append(hairSpace)
                     }
+                    isOpen.toggle()
                     idx = after
                     continue
                 }

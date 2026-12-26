@@ -72,7 +72,10 @@ struct CoachStreamingText: View {
         var combined = Text("")
         for (lineIdx, line) in lines.enumerated() {
             if lineIdx > 0 {
-                combined = combined + Text("\n")
+                // An empty line is only as high as the finished reply's gap between paragraphs, so nothing moves
+                // when the last word is in.
+                let size: CGFloat = lines[lineIdx - 1].runs.isEmpty ? 4 : bodySize
+                combined = combined + Text("\n").font(.system(size: size))
             }
             for run in line.runs {
                 let font = (run.style == .bold || run.style == .heading) ? boldFont : baseFont
@@ -93,6 +96,8 @@ private struct CoachStreamRenderer: TextRenderer, Animatable {
     /// Shown characters in the text now.
     let total: Double
 
+    /// The most glyphs that may still wait for the head.
+    private static let longestTrail: Double = 90
     /// Glyphs that are fading in at once.
     private static let window = 12.0
 
@@ -110,7 +115,8 @@ private struct CoachStreamRenderer: TextRenderer, Animatable {
         }
         guard glyphCount > 0 else { return }
         // Glyphs and characters are not one to one (Thai marks), so the head is a share of the text.
-        let edge = Double(glyphCount) * min(1, head / max(1, total))
+        // A fast reply outruns the head; it never trails by more than about two lines, or the page would stand empty.
+        let edge = max(Double(glyphCount) * min(1, head / max(1, total)), Double(glyphCount) - Self.longestTrail)
         // The fading part shrinks to nothing at the end, so a finished text is fully drawn.
         let window = min(Self.window, Double(glyphCount) - edge)
 
@@ -128,7 +134,6 @@ private struct CoachStreamRenderer: TextRenderer, Animatable {
                     guard progress > 0 else { return }
                     var copy = context
                     copy.opacity = progress
-                    copy.addFilter(.blur(radius: (1 - progress) * 3))
                     copy.translateBy(x: 0, y: (1 - progress) * 4)
                     copy.draw(glyph)
                 }

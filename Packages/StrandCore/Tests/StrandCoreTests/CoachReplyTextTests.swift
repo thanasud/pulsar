@@ -112,6 +112,11 @@ final class CoachReplyTextTests: XCTestCase {
         XCTAssertEqual(CoachReplyText.finished(input), "เฉลี่ย\u{200A}**(8 ชม.)**")
     }
 
+    func testFinishedLeavesBoldInsideBracketsAlone() {
+        let input = "ต้องการ (**8 ชม. 38 นาที**) และเฉลี่ย (**7 ชม.**) ทำให้มี **sleep debt 0.6 ชม.** ค้าง"
+        XCTAssertEqual(CoachReplyText.finished(input), input)
+    }
+
     func testFinishedLeavesCodeSpansFencedBlocksAndPlainTextUntouched() {
         let codeSpan = "Use `**8 ชม.**ขึ้นไป` as shown."
         XCTAssertEqual(CoachReplyText.finished(codeSpan), codeSpan)

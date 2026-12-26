@@ -35,7 +35,7 @@ struct CoachView: View {
     /// Whether the large portrait at the top of the chat is on screen; the header shows the small one
     /// only once it has scrolled away.
     @State private var heroVisible = true
-    /// Whether the end of the chat is on screen and whether the active reply's top edge is still visible.
+    /// Whether the chat follows the answer being written: not after a drag, and only while its top is still visible.
     /// Plain object (not observed) so scrolling never redraws the transcript.
     @State private var scrollState = CoachScrollState()
     /// Observed by the jump-to-latest button alone.
@@ -740,7 +740,7 @@ struct CoachView: View {
                             guard scrollState.viewportHeight > 0 else { return true }
                             return marker.frame(in: .named(Self.scrollSpace)).maxY <= scrollState.viewportHeight + 24
                         } action: { isBottom in
-                            scrollState.atBottom = isBottom
+                            if isBottom { scrollState.draggedAway = false }
                             jumpButtonState.setVisible(!isBottom)
                         }
                 }
@@ -783,6 +783,12 @@ struct CoachView: View {
             .modifier(CoachInitialBottomAnchor(hasMessages: !coach.messages.isEmpty) {
                 proxy.scrollTo("bottom", anchor: .bottom)
             })
+            .modifier(CoachDragWatch { scrollState.draggedAway = true })
+            .onAppear {
+                scrollState.showTop = { id in
+                    withAnimation(reduceMotion ? nil : StrandMotion.fade) { proxy.scrollTo(id, anchor: .top) }
+                }
+            }
             .liquidInteractiveKeyboardDismiss()
             .liquidCrispChatEdges()
             .onChangeCompat(of: coach.messages.count) { _ in
@@ -1099,9 +1105,13 @@ struct CoachView: View {
                                     CoachStreamCaret(animated: !reduceMotion)
                                 }
                                 .onGeometryChange(for: Bool.self) { geo in
-                                    geo.frame(in: .named(Self.scrollSpace)).minY >= 0
+                                    // Stops a line early, so the first line stays clear of the header.
+                                    geo.frame(in: .named(Self.scrollSpace)).minY >= 40
                                 } action: { topVisible in
-                                    scrollState.streamingTopVisible = topVisible
+                                    // Once per answer: from here on it stays where reading starts.
+                                    guard !topVisible, scrollState.shouldFollow else { return }
+                                    scrollState.streamingTopVisible = false
+                                    scrollState.showTop(message.id)
                                 }
                             } else {
                                 CoachSettledMarkdown(text: shown.text).equatable()
@@ -2193,7 +2203,7 @@ struct CoachView: View {
         composerFocused = false
         scrollState.pendingForcedScroll = true
         scrollState.streamingTopVisible = true
-        scrollState.atBottom = true
+        scrollState.draggedAway = false
         jumpButtonState.setVisible(false)
         // The house haptic vocabulary, not SwiftUI's `.sensoryFeedback` — that one is macOS 14+ and this
         // screen ships to macOS 13, where `StrandHaptic` is simply a no-op.
@@ -2364,12 +2374,16 @@ final class CoachDraft: ObservableObject {
 
 /// Plain scroll tracking state that no view observes, so scrolling never redraws the transcript.
 private final class CoachScrollState {
-    var atBottom = true
+    /// The person dragged the chat away from its end. Not read from the end marker: a new line pushes that out of
+    /// view for a moment, which would stop the chat from following in the middle of an answer.
+    var draggedAway = false
     var streamingTopVisible = true
     var viewportHeight: CGFloat = 0
     var pendingForcedScroll = false
+    /// Brings the start of a reply to the top of the chat.
+    var showTop: (UUID) -> Void = { _ in }
 
-    var shouldFollow: Bool { atBottom && streamingTopVisible }
+    var shouldFollow: Bool { !draggedAway && streamingTopVisible }
 }
 
 /// Observed only by the jump-to-latest button so visibility flips do not redraw the transcript.
@@ -2406,6 +2420,21 @@ private struct CoachJumpToLatestButton: View {
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: state.showsButton)
+    }
+}
+
+/// Calls back when a finger moves the chat. Before iOS 18 there is no such signal and the chat simply follows.
+private struct CoachDragWatch: ViewModifier {
+    let onDrag: () -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, macOS 15.0, *) {
+            content.onScrollPhaseChange { _, phase in
+                if phase == .interacting { onDrag() }
+            }
+        } else {
+            content
+        }
     }
 }
 
