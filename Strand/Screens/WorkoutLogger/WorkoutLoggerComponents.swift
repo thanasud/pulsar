@@ -254,12 +254,18 @@ final class StrengthLiveEffort: ObservableObject {
                 let current = draft()
                 let now = Int(Date().timeIntervalSince1970)
                 let pauses = (current.pauseIntervals ?? []).map { ($0.startedAtTs, $0.endedAtTs ?? now) }
-                let samples = StrengthSessionHeartRate.activeSamples(
-                    await repo.hrSamples(from: current.startedAt, to: now, limit: 20_000), pauses: pauses)
-                let value = StrainScorer.strain(samples, maxHR: Double(profile.hrMax), lowIntensity: .counted)
-                self?.strain = value
-                let stride = max(1, samples.count / 240)
-                self?.trace = samples.enumerated().filter { $0.offset % stride == 0 }.map(\.element)
+                let maxHR = Double(profile.hrMax)
+                let rawSamples = await repo.hrSamples(from: current.startedAt, to: now, limit: 20_000)
+                let scored = await Task.detached(priority: .utility) { () -> (Double?, [HRSample]) in
+                    let samples = StrengthSessionHeartRate.activeSamples(rawSamples, pauses: pauses)
+                    let value = StrainScorer.strain(samples, maxHR: maxHR, lowIntensity: .counted)
+                    let stride = max(1, samples.count / 240)
+                    let thinned = samples.enumerated().filter { $0.offset % stride == 0 }.map(\.element)
+                    return (value, thinned)
+                }.value
+                guard !Task.isCancelled else { return }
+                self?.strain = scored.0
+                self?.trace = scored.1
                 try? await Task.sleep(nanoseconds: 30_000_000_000)
             }
         }
