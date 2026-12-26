@@ -47,6 +47,40 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         }
     }
 
+    /// `en_TH@calendar=gregorian` when the app language is not Thai and the region's calendar is not
+    /// Gregorian. Thai keeps its year. A Gregorian region needs no override. Nil means remove `AppleLocale`.
+    static func overriddenLocaleIdentifier(language: String, region: String, calendar: Calendar.Identifier) -> String? {
+        guard language != "th", calendar != .gregorian, !region.isEmpty else { return nil }
+        return "\(language)_\(region)@calendar=gregorian"
+    }
+
+    /// The global domain's `AppleLocale`, read fresh each launch.
+    static func globalAppleLocale() -> String? {
+        UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLocale"] as? String
+    }
+
+    /// Writes that identifier into the app's own defaults before anything reads a locale. `Calendar.current`
+    /// and `Date.FormatStyle` follow this key; `.locale(...)` does not change their calendar. Removed for Thai
+    /// and for a Gregorian region. Derived again every launch, so a restored copy is not a wearer setting.
+    static func applyProcessLocale(defaults: UserDefaults = .standard, globalIdentifier: String? = nil) {
+        let global = globalIdentifier ?? globalAppleLocale()
+        let override: String?
+        if let global {
+            let locale = Locale(identifier: global)
+            override = overriddenLocaleIdentifier(
+                language: locale.language.languageCode?.identifier ?? "",
+                region: locale.region?.identifier ?? "",
+                calendar: locale.calendar.identifier)
+        } else {
+            override = nil
+        }
+        if let override {
+            defaults.set(override, forKey: "AppleLocale")
+        } else {
+            defaults.removeObject(forKey: "AppleLocale")
+        }
+    }
+
     /// Locale used by SwiftUI format styles for the language that the currently-running bundles chose.
     /// This deliberately follows `Bundle`, not the pending picker value, so changing the setting cannot
     /// produce a half-new/half-old UI before the requested reopen.
@@ -69,6 +103,10 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         // Preserve the device's regional conventions (24-hour clock, date order, decimal separator) while
         // taking month/weekday words from the app language: English on a German device becomes `en_DE`.
         if let region = Locale.autoupdatingCurrent.region?.identifier {
+            let calendar = Locale.autoupdatingCurrent.calendar.identifier
+            if let override = overriddenLocaleIdentifier(language: language, region: region, calendar: calendar) {
+                return Locale(identifier: override)
+            }
             return Locale(identifier: "\(language)_\(region)")
         }
         return Locale(identifier: language)

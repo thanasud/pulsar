@@ -471,9 +471,12 @@ struct HydrationView: View {
 
     /// The single-letter weekday for a yyyy-MM-dd key in the app's language ("M D M D F S S" in German), or "·" when
     /// unparseable. It was pinned to English, which a German page showed as "W T F S S M T" (photo round 2026-12-08).
-    private static let dayKeyParser: DateFormatter = {
+    static let dayKeyParser: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
+        // Day keys are Gregorian yyyy-MM-dd. The formatter otherwise takes the wearer's calendar, so a
+        // Buddhist device reads "2026-12-26" as a year in the 15th century.
+        f.calendar = Calendar(identifier: .gregorian)
         f.dateFormat = "yyyy-MM-dd"
         return f
     }()

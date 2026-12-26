@@ -57,7 +57,10 @@ public enum ClockFormat {
     /// the base locale - a no-op that looks like a working setting - so `ClockFormatLocaleTests` asserts
     /// against a real `DateFormatter` on macOS rather than trusting the string.
     public static func hourCycleLocaleIdentifier(base: String, uses24Hour: Bool) -> String {
-        "\(base)@hours=\(uses24Hour ? "h23" : "h12")"
+        let hours = "hours=\(uses24Hour ? "h23" : "h12")"
+        // A base that already carries `@calendar=gregorian` joins the next keyword with ";".
+        if base.contains("@") { return "\(base);\(hours)" }
+        return "\(base)@\(hours)"
     }
 
     /// SKELETON template for the same time, for `setLocalizedDateFormatFromTemplate`. Apple uses this

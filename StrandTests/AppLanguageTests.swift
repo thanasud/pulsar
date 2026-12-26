@@ -30,4 +30,44 @@ final class AppLanguageTests: XCTestCase {
         // language — so the app-override removal must be checked against this suite alone.
         XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["AppleLanguages"])
     }
+
+    func testGregorianOverrideForEnglishInThailandOnly() {
+        XCTAssertEqual(AppLanguage.overriddenLocaleIdentifier(language: "en", region: "TH", calendar: .buddhist),
+                       "en_TH@calendar=gregorian")
+        XCTAssertNil(AppLanguage.overriddenLocaleIdentifier(language: "th", region: "TH", calendar: .buddhist))
+        XCTAssertNil(AppLanguage.overriddenLocaleIdentifier(language: "en", region: "US", calendar: .gregorian))
+    }
+
+    func testProcessLocaleFollowsTheGlobalIdentifier() throws {
+        let suiteName = "AppLanguageTests.locale.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        AppLanguage.applyProcessLocale(defaults: defaults, globalIdentifier: "en_TH@calendar=buddhist")
+        XCTAssertEqual(defaults.persistentDomain(forName: suiteName)?["AppleLocale"] as? String,
+                       "en_TH@calendar=gregorian")
+
+        AppLanguage.applyProcessLocale(defaults: defaults, globalIdentifier: "th_TH@calendar=buddhist")
+        XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["AppleLocale"])
+
+        AppLanguage.applyProcessLocale(defaults: defaults, globalIdentifier: "en_US")
+        XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["AppleLocale"])
+    }
+
+    func testHydrationDayKeyStaysGregorianUnderABuddhistCalendar() throws {
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = TimeZone(secondsFromGMT: 0)!
+        let wearing = DateFormatter()
+        wearing.calendar = buddhist
+        wearing.locale = Locale(identifier: "en_US_POSIX")
+        wearing.timeZone = TimeZone(secondsFromGMT: 0)
+        wearing.dateFormat = "yyyy-MM-dd"
+        let asBuddhist = wearing.date(from: "2026-12-26")
+        let parsed = try XCTUnwrap(HydrationView.dayKeyParser.date(from: "2026-12-26"))
+        XCTAssertNotEqual(parsed, asBuddhist)
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = TimeZone.current
+        let parts = gregorian.dateComponents([.year, .month, .day], from: parsed)
+        XCTAssertEqual([parts.year, parts.month, parts.day], [2026, 12, 26])
+    }
 }
