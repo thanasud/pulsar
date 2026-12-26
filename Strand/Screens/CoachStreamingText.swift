@@ -15,28 +15,74 @@
 //    simply renders the text, no effect. Nothing is load-bearing: the words are all there either way.
 
 import SwiftUI
+import StrandCore
 import StrandDesign
 
-/// The in-flight assistant text. Applies the per-word settle where the OS supports it and the user hasn't
-/// asked for less motion; otherwise it is a plain `Text` with the same typography.
+/// Tracks the running head's character count so hiding half-arrived Markdown marks never moves the head backwards.
+private final class CoachStreamHeadTracker {
+    var head: Int = 0
+    var lastRawLength: Int = 0
+
+    func next(rawLength: Int, shownCount: Int) -> Int {
+        if rawLength < lastRawLength {
+            head = shownCount
+        } else {
+            head = max(head, shownCount)
+        }
+        lastRawLength = rawLength
+        return head
+    }
+}
+
+/// The in-flight assistant text. Parses streaming Markdown into plain styled runs and applies the per-word
+/// settle where the OS supports it and the user hasn't asked for less motion.
 struct CoachStreamingText: View {
     let text: String
     /// Reduce Motion is passed in rather than read here so the parent's single environment read governs the
     /// whole chat's motion policy.
     var animated: Bool = true
 
+    @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 17
+    @State private var headTracker = CoachStreamHeadTracker()
+
     var body: some View {
+        let lines = CoachReplyText.live(text)
+        let rendered = buildText(from: lines)
+        let shownCount = lines.reduce(0) { sum, line in
+            sum + line.runs.reduce(0) { $0 + $1.string.count }
+        } + max(0, lines.count - 1)
+        let headCount = headTracker.next(rawLength: text.count, shownCount: shownCount)
+
         if #available(iOS 18.0, macOS 15.0, *), animated {
-            Text(text)
-                .font(StrandFont.body)
+            rendered
+                .lineSpacing(bodySize * 0.35)
                 .foregroundStyle(StrandPalette.textPrimary)
-                .textRenderer(CoachStreamRenderer(head: Double(text.count), total: Double(text.count)))
-                .animation(.easeOut(duration: 0.45), value: text.count)
+                .textRenderer(CoachStreamRenderer(head: Double(headCount), total: Double(max(1, shownCount))))
+                .animation(.easeOut(duration: 0.45), value: headCount)
         } else {
-            Text(text)
-                .font(StrandFont.body)
+            rendered
+                .lineSpacing(bodySize * 0.35)
                 .foregroundStyle(StrandPalette.textPrimary)
         }
+    }
+
+    private func buildText(from lines: [CoachReplyText.Line]) -> Text {
+        let baseFont = Font.system(size: bodySize, weight: .regular)
+        let boldFont = Font.system(size: bodySize, weight: .semibold)
+        var combined = Text("")
+        for (lineIdx, line) in lines.enumerated() {
+            if lineIdx > 0 {
+                // An empty line is only as high as the finished reply's gap between paragraphs, so nothing moves
+                // when the last word is in.
+                let size: CGFloat = lines[lineIdx - 1].runs.isEmpty ? 4 : bodySize
+                combined = combined + Text("\n").font(.system(size: size))
+            }
+            for run in line.runs {
+                let font = (run.style == .bold || run.style == .heading) ? boldFont : baseFont
+                combined = combined + Text(run.string).font(font)
+            }
+        }
+        return combined
     }
 }
 
@@ -45,11 +91,13 @@ struct CoachStreamingText: View {
 /// words that arrive every few hundredths of a second join the movement instead of restarting it.
 @available(iOS 18.0, macOS 15.0, *)
 private struct CoachStreamRenderer: TextRenderer, Animatable {
-    /// How far the reply is written out, in characters. Animated towards `total`.
+    /// How far the reply is written out, in shown characters. Animated towards `total`.
     var head: Double
-    /// Characters in the text now.
+    /// Shown characters in the text now.
     let total: Double
 
+    /// The most glyphs that may still wait for the head.
+    private static let longestTrail: Double = 90
     /// Glyphs that are fading in at once.
     private static let window = 12.0
 
@@ -59,26 +107,37 @@ private struct CoachStreamRenderer: TextRenderer, Animatable {
     }
 
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
-        let glyphs = Array(layout.flatMap { $0 }.flatMap { $0 })
-        guard !glyphs.isEmpty else { return }
-        // Glyphs and characters are not one to one (Thai marks), so the head is a share of the text.
-        let edge = Double(glyphs.count) * min(1, head / max(1, total))
-        // The fading part shrinks to nothing at the end, so a finished text is fully drawn.
-        let window = min(Self.window, Double(glyphs.count) - edge)
-
-        for (index, glyph) in glyphs.enumerated() {
-            let ahead = Double(index) - edge
-            if ahead < 0 || window <= 0 {
-                context.draw(glyph)
-                continue
+        var glyphCount = 0
+        for line in layout {
+            for run in line {
+                glyphCount += run.count
             }
-            let progress = 1 - ahead / window
-            guard progress > 0 else { break }
-            var copy = context
-            copy.opacity = progress
-            copy.addFilter(.blur(radius: (1 - progress) * 3))
-            copy.translateBy(x: 0, y: (1 - progress) * 4)
-            copy.draw(glyph)
+        }
+        guard glyphCount > 0 else { return }
+        // Glyphs and characters are not one to one (Thai marks), so the head is a share of the text.
+        // A fast reply outruns the head; it never trails by more than about two lines, or the page would stand empty.
+        let edge = max(Double(glyphCount) * min(1, head / max(1, total)), Double(glyphCount) - Self.longestTrail)
+        // The fading part shrinks to nothing at the end, so a finished text is fully drawn.
+        let window = min(Self.window, Double(glyphCount) - edge)
+
+        var index = 0
+        for line in layout {
+            for run in line {
+                for glyph in run {
+                    let ahead = Double(index) - edge
+                    index += 1
+                    if ahead < 0 || window <= 0 {
+                        context.draw(glyph)
+                        continue
+                    }
+                    let progress = 1 - ahead / window
+                    guard progress > 0 else { return }
+                    var copy = context
+                    copy.opacity = progress
+                    copy.translateBy(x: 0, y: (1 - progress) * 4)
+                    copy.draw(glyph)
+                }
+            }
         }
     }
 }

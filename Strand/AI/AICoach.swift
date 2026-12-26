@@ -480,6 +480,16 @@ final class AICoachEngine: ObservableObject {
     @Published var activeTool: CoachTool?
     /// The earlier versions of the reply being regenerated, attached to the new one when it lands.
     var pendingVersions: [String] = []
+    struct UnsentQuestion: Equatable {
+        let id: UUID
+        let text: String
+    }
+
+    /// Set when a composer-sent question returns before being appended to the transcript (no key, no model,
+    /// daily limit, or Coach disabled) so the composer can put it back if still empty.
+    @Published var unsentQuestion: UnsentQuestion?
+    /// Incremented every time an error is recorded so the chat scrolls even when the same message repeats.
+    @Published private(set) var errorSequence: Int = 0
     @Published var errorText: String?
     /// The same failure as `errorText`, but TYPED, so the error row can offer the right way forward
     /// (re-authenticate / retry / nothing) instead of pattern-matching a localized sentence — which
@@ -493,6 +503,7 @@ final class AICoachEngine: ObservableObject {
         let coachError = (error as? AICoachError) ?? coachTransportError(error)
         lastError = coachError
         errorText = coachError.errorDescription
+        errorSequence += 1
     }
 
     /// Clear both halves together: a lingering `lastError` would leave a stale "Retry" under a chat
@@ -506,6 +517,7 @@ final class AICoachEngine: ObservableObject {
     func setPlainError(_ message: String) {
         errorText = message
         lastError = nil
+        errorSequence += 1
     }
 
     /// Recompute the wake-time-tracking check-in from recent sleep and reschedule. A thin passthrough so
@@ -971,16 +983,13 @@ final class AICoachEngine: ObservableObject {
     is present, do not suggest increasing training load whatever the advice says.
     • Workout optimisation: progressive overload, polarised ~80/20 intensity, space hard sessions, \
     program deloads/periodisation, and treat sleep as the single biggest recovery lever.
-    • Always cite the user's ACTUAL numbers, give a concrete plan (today and the week ahead), and \
+    • Rest advice on the user's ACTUAL numbers, give a concrete next step, and \
     be specific, punchy and motivating - like a coach who knows them.
     • Plans are AGREED, not issued. A declined or skipped session is information, not a failure - the \
     skip reason is usually right there, so ask about it rather than assuming laziness.
     When you have no data to work from, coach generally and invite them to turn on data access for \
     personalised advice. You are NOT a doctor - never diagnose; suggest a professional for genuine \
     health concerns.
-    Format replies in simple Markdown, chat-sized: short paragraphs, **bold** for key numbers, \
-    bullet or numbered lists for plans, ### headings only when structure genuinely helps, and a \
-    small table only for a week-ahead plan. No code blocks.
     """
 
     // MARK: Plan-tool clauses — appended by `systemPrompt` according to whether the tools EXIST
@@ -1017,12 +1026,9 @@ final class AICoachEngine: ObservableObject {
     /// still gets the rule. It asks for the SOURCE, not a raw-data dump (12.2): the metric/window the
     /// claim rests on, named in the sentence, phrased in one mode-appropriate way.
     static let citationClause = """
-    Show your ground. When you state a number, a trend, or a training call, name where it comes from in \
-    the same breath — the tool you just called, or the specific metric and time window from the data \
-    summary you were given (e.g. "your HRV is down ~12ms on your 30-day average" or "readiness says \
-    maintain"). Don't dump raw data or list every figure; cite the one or two that actually drive each \
-    point, so the user can see what the advice rests on. If you don't have the data for a claim, say so \
-    plainly rather than asserting it.
+    Show your ground. Rest each piece of advice on the ONE number that drives it, with its comparison \
+    ("HRV 98, your usual is 85"). Leave the other figures out: the app already shows them. If you don't have the data for a claim, \
+    say so plainly.
     """
 
     /// Coach voice (#P13 7.2): appended to EVERY prompt, under the chosen persona. It keeps the human,
@@ -1044,6 +1050,21 @@ final class AICoachEngine: ObservableObject {
 
     /// The emoji clause matching `allowEmoji`'s current value.
     var emojiClause: String { allowEmoji ? Self.emojiOnClause : Self.emojiOffClause }
+
+    /// Formatting rules for phone readability. Appended after the emoji clause and before verbosity
+    /// so custom prompts also follow the same layout.
+    static let formatClause = """
+    HOW TO WRITE THE REPLY. It is read on a phone, often in the gym. These rules win over anything above.
+    - Open with the answer itself in one or two sentences, no heading and no preamble. Someone who stops there knows what to do.
+    - Answer only what was asked, then stop. Usually 60 to 120 words; a week plan may add one line per day. Go longer only when the user asks for more detail.
+    - One idea per paragraph, at most two short sentences each.
+    - Three or more parallel items are a list: every line starts with "- ". A plan is a list with one line per day, like "- **Tue** Legs, 50 min". Never a table unless the user asks for one.
+    - Bold only what the eye should land on: the call itself, or the day names in a plan. At most three bold phrases outside a plan. Never bold every number.
+    - At most four numbers outside a plan.
+    - "###" headings only when the reply has two or more separate parts. No other heading levels, no nested lists, no code, no divider lines.
+    - Everyday words. Never print the names of blocks or tools from these instructions. Explain a term the first time or leave it out.
+    - At most one question, at the end, and only if you need the answer.
+    """
 
     /// Reply language, resolved from the app's actual localization rather than the formatting locale.
     /// Read fresh for every request so an app-language change applies without rebuilding the engine.
@@ -1121,6 +1142,8 @@ final class AICoachEngine: ObservableObject {
         prompt += "\n\n" + Self.voiceClause
         // Emoji (#P14 7.3): a user-set dial, read fresh so a settings change applies next message.
         prompt += "\n\n" + emojiClause
+        // Formatting rules for phone readability, after emoji and before verbosity.
+        prompt += "\n\n" + Self.formatClause
         // Verbosity: a user-set dial on reply length. `normal` has no clause at all — it's the coach's
         // existing register, unchanged from before this setting existed.
         if let clause = (activeConversation?.verbosity ?? verbosity).promptClause { prompt += "\n\n" + clause }
@@ -1497,13 +1520,13 @@ final class AICoachEngine: ObservableObject {
 
     /// Kick off a send as a cancellable task. The composer calls this instead of awaiting `send`
     /// directly, so `stop()` can cancel it.
-    func startSend(_ text: String, voice: (file: String, onDevice: Bool)? = nil) {
+    func startSend(_ text: String, voice: (file: String, onDevice: Bool)? = nil, fromComposer: Bool = false) {
         sendTask?.cancel()
         sendTask = nil
         retireStaleConversationIfNeeded()
         let turn = beginTurn(asked: true)
         sendTask = Task { [weak self] in
-            await self?.send(text, turn: turn, voice: voice)
+            await self?.send(text, turn: turn, voice: voice, fromComposer: fromComposer)
         }
     }
 
@@ -2120,12 +2143,19 @@ final class AICoachEngine: ObservableObject {
     /// `turn` is the id `startSend` took out for this question. A direct caller passes none and takes
     /// the live turn over itself, which is what asking a question means.
     func send(_ userText: String, turn requestedTurn: UUID? = nil,
-              voice: (file: String, onDevice: Bool)? = nil) async {
+              voice: (file: String, onDevice: Bool)? = nil,
+              fromComposer: Bool = false) async {
         if requestedTurn == nil { retireStaleConversationIfNeeded() }
         let turn = requestedTurn ?? beginTurn(asked: true)
         var outcome: CoachTurnOutcome = .completed
-        defer { endTurn(turn, outcome: outcome) }
         let trimmed = userText.trimmingCharacters(in: .whitespacesAndNewlines)
+        var questionAdded = false
+        defer {
+            if fromComposer, !questionAdded, !trimmed.isEmpty, isLiveTurn(turn) {
+                unsentQuestion = UnsentQuestion(id: UUID(), text: trimmed)
+            }
+            endTurn(turn, outcome: outcome)
+        }
         guard !trimmed.isEmpty else {
             outcome = .failed
             if isLiveTurn(turn) { setError(AICoachError.emptyQuestion) }
@@ -2163,13 +2193,14 @@ final class AICoachEngine: ObservableObject {
         if let limitText = CoachChatPrefs.dailyLimitMessage(asked: CoachUsageLog.shared.dayQuestionCount) {
             outcome = .failed
             if isLiveTurn(turn) {
-                lastError = nil
-                errorText = limitText
+                setPlainError(limitText)
             }
             return
         }
 
-        if isLiveTurn(turn) { clearError() }
+        // Stopped, or replaced by a newer question, while the models loaded: nothing may be sent any more.
+        guard isLiveTurn(turn) else { return }
+        clearError()
         // A transcript from an earlier local day is retired before the turn begins so stop() cannot
         // cancel the question that triggered it; here we simply stamp today's epoch day.
         conversationDay = Self.localEpochDay()
@@ -2180,6 +2211,7 @@ final class AICoachEngine: ObservableObject {
         let userMessage = ChatMessage(role: .user, text: trimmed, voiceFile: voice?.file,
                                       voiceOnDevice: voice?.onDevice ?? false)
         appendMessage(userMessage)
+        questionAdded = true
         // The conversation this turn belongs to. Anything arriving after the user has left it is dropped
         // instead of being written into whichever chat is open by then.
         let requestConversationID = activeConversationID

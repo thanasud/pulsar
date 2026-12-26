@@ -226,9 +226,12 @@ struct CoachChatSettingsCards: View {
             } label: {
                 Label("Hear a sample", systemImage: "play.circle")
                     .font(StrandFont.footnote.weight(.semibold))
+                    .frame(minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(StrandPalette.accent)
+            .padding(.vertical, -6)
         }
         .task { voices = CoachSpeaker.voicesForCoachLanguage() }
 

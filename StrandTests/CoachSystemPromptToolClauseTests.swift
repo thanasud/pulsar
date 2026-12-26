@@ -243,4 +243,19 @@ final class CoachSystemPromptToolClauseTests: XCTestCase {
         engine.customSystemPrompt = "Be brief."
         XCTAssertTrue(engine.systemPrompt.contains(AICoachEngine.emojiOffClause))
     }
+
+    // MARK: - Formatting rules (A1)
+
+    func testFormatClauseIsPresentInBothToolModesAndSurvivesCustomPrompt() {
+        let withTools = makeEngine()
+        withTools.provider = .anthropic; withTools.dataConsent = true
+        XCTAssertTrue(withTools.systemPrompt.contains(AICoachEngine.formatClause))
+
+        let withoutTools = makeEngine()
+        withoutTools.provider = .custom; withoutTools.dataConsent = true
+        XCTAssertTrue(withoutTools.systemPrompt.contains(AICoachEngine.formatClause))
+
+        withoutTools.customSystemPrompt = "Be brief."
+        XCTAssertTrue(withoutTools.systemPrompt.contains(AICoachEngine.formatClause))
+    }
 }
