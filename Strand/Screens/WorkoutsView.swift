@@ -617,6 +617,7 @@ struct WorkoutsView: View {
         RouteStore.remove(startTs: row.startTs, sport: row.sport)
         Task {
             await repo.deleteWorkout(row)
+            await reload()
             // Re-derive the day the deletion touched. This path used to rescore only by accident: it did
             // not ask for one, and the next `analyzeRecent` from anywhere happened to re-derive every day
             // because reuse was off by default. With reuse ON (`IntelligenceEngine.dayReuseDefault`) that
@@ -631,6 +632,7 @@ struct WorkoutsView: View {
     private func removeImport(_ row: WorkoutRow) {
         Task {
             guard await repo.removeImportedWorkout(row) else { return }
+            await reload()
             await intelligence.analyzeRecent(allowDayReuse: false)
             await reload()
         }

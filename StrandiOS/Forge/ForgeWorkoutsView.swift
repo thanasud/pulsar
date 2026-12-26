@@ -51,8 +51,14 @@ struct ForgeWorkoutsView: View {
                                     sessionRow(row)
                                 }
                                 .buttonStyle(.plain)
-                                .contextMenu { ForgeWorkoutMenuItems(row: row, edit: { editor = $0 }, ask: { removal = $0 }) }
-                                ForgeWorkoutActionsButton(row: row).padding(.trailing, 4)
+                                .contextMenu {
+                                    ForgeWorkoutMenuItems(row: row, edit: { editor = $0 }, ask: { removal = $0 }, removed: {
+                                        rows.removeAll { $0.startTs == row.startTs && $0.sport == row.sport }
+                                    })
+                                }
+                                ForgeWorkoutActionsButton(row: row, onRemoved: {
+                                    rows.removeAll { $0.startTs == row.startTs && $0.sport == row.sport }
+                                }).padding(.trailing, 4)
                             }
                         }
                     }
