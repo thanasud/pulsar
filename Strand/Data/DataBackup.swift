@@ -65,9 +65,7 @@ enum DataBackup {
     /// ZIP) to a user-chosen file.
     ///
     /// - Parameter checkpoint: invoked first to flush the WAL into the main file. Pass
-    ///   `repo.checkpointForBackup`. Must succeed — a failed checkpoint means committed pages still
-    ///   live in the WAL and would be silently absent from the ZIP; we fail loudly rather than ship
-    ///   a partial backup.
+    ///   `repo.checkpointForBackup`. False means the store could not be opened, and nothing is exported.
     @MainActor
     static func runExport(checkpoint: @escaping () async -> Bool) async -> BackupResult {
         let dbPath: String
@@ -79,11 +77,8 @@ enum DataBackup {
             return .failure(String(localized: "There's no NOOP data to export yet. Import or record some first."))
         }
 
-        // Flush the WAL so the single .sqlite carries everything. Required for ZIP (no sidecar
-        // fallback in a single-file archive).
-        guard await checkpoint() else {
-            return .failure(String(localized: "Couldn't safely export right now. Recent changes are still in the database's write-ahead log. Close any in-flight sync, then try again."))
-        }
+        guard await checkpoint() else { return .failure(String(localized: "Couldn't open the local store.")) }
+        if let shortage = await Task.detached(operation: { spaceShortage(dbPath: dbPath) }).value { return .failure(shortage) }
 
         #if os(macOS)
         let panel = NSSavePanel()
@@ -116,8 +111,13 @@ enum DataBackup {
         #else
         let fm = FileManager.default
 
-        // Stage the compressed backup in temp, then hand it to the share sheet.
-        let staged = fm.temporaryDirectory.appendingPathComponent(defaultBackupName())
+        // Writing a large store takes minutes; a short switch to another app does not stop it (see `FolderBackup`).
+        let backgroundTime = BackupBackgroundTime.begin()
+        defer { backgroundTime.end() }
+
+        // Stage the compressed backup in the scratch folder, then hand a copy to the share sheet.
+        let staged = NoopScratch.file(defaultBackupName())
+        defer { try? fm.removeItem(at: staged) }
         do {
             if fm.fileExists(atPath: staged.path) { try fm.removeItem(at: staged) }
             // Off the main actor: same reason as the macOS branch (heavy read + DEFLATE). Only paths hop.
@@ -269,6 +269,16 @@ enum DataBackup {
         return BackupSettings.encode(values)
     }
 
+    /// What to tell the wearer when there is not enough room for a backup, or nil when there is or nobody can say.
+    /// Asked before the copy starts: it would otherwise fill the phone for minutes and then fail anyway.
+    private static func spaceShortage(dbPath: String) -> String? {
+        let free = FolderBackup.freeBytes(at: NoopScratch.directory())
+        guard free > 0, let needed = BackupArchive.spaceNeeded(toBackUpDatabaseAt: dbPath), needed > free else { return nil }
+        let neededText = ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)
+        let freeText = ByteCountFormatter.string(fromByteCount: free, countStyle: .file)
+        return String(localized: "A backup needs about \(neededText) free. \(freeText) is free now. Free some space, then try again.")
+    }
+
     /// (Backup & Sync) Write a `.noopbak` to a SPECIFIC `dest` URL with NO save panel: the folder /
     /// auto-backup path. Checkpoints the WAL (so the single `.sqlite` is whole) then writes the same
     /// deflate ZIP via the same `writeBackupZip` the interactive export uses, so folder / auto backups
@@ -283,11 +293,8 @@ enum DataBackup {
         guard FileManager.default.fileExists(atPath: dbPath) else {
             return .failure(String(localized: "There's no NOOP data to export yet."))
         }
-        // Flush the WAL into the single file (same requirement as the interactive export: a single-file
-        // ZIP has no sidecar fallback, so committed pages still in the WAL would otherwise be absent).
-        guard await checkpoint() else {
-            return .failure(String(localized: "Couldn't safely back up right now. Recent changes are still in the write-ahead log."))
-        }
+        guard await checkpoint() else { return .failure(String(localized: "Couldn't open the local store.")) }
+        if let shortage = spaceShortage(dbPath: dbPath) { return .failure(shortage) }
         do {
             let fm = FileManager.default
             if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }

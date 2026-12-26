@@ -1278,19 +1278,16 @@ final class Repository: ObservableObject {
                           workouts: workouts.count, lastRenderRows: renderDays.count)
     }
 
-    /// Checkpoint the WAL into the main DB file if the store is already open, so a file-level
-    /// backup captures everything. Returns false when no handle exists yet, or when the checkpoint
-    /// failed.
+    /// Makes the store ready to be backed up: open, and its write-ahead log folded in when nothing holds it.
     ///
-    /// False means the export must not proceed, and both callers treat it that way
-    /// (`DataBackup.runExport`, `DataBackup.writeBackup`): a `.noopbak` is a SINGLE zip entry, so
-    /// there is no `-wal` sidecar travelling beside the database the way a folder copy would have
-    /// one, and committed pages still in the WAL would simply be absent. The sentence that used to
-    /// stand here said the caller copies the files as they lie, sidecar included. No caller has done
-    /// that since the archive became one entry.
+    /// False means only that the store could not be opened, and then a backup must not go on: a read-only copy of a
+    /// store nobody holds open can fail, and one still being migrated is not the wearer's data yet. A checkpoint
+    /// that cannot run (a strap sync writing at that moment) does not matter: the archive is made from
+    /// `LiveDatabaseCopy`, which reads what is still in the log as well.
     func checkpointForBackup() async -> Bool {
-        guard let store else { return false }
-        do { try await store.checkpointWAL(); return true } catch { return false }
+        guard let store = await ensureStore() else { return false }
+        try? await store.checkpointWAL()
+        return true
     }
 
     /// One refresh's fully-merged dashboard caches, computed OFF the main actor (FIX 3) and applied to the

@@ -37,6 +37,8 @@ public enum LiveDatabaseCopy {
         // Read-only on the source: a backup must never be the thing that writes to the live store.
         var sourceConfig = Configuration()
         sourceConfig.readonly = true
+        // The app's own connections can hold a lock for a moment; a busy store is not a failed copy.
+        sourceConfig.busyMode = .timeout(5)
         let source = try DatabaseQueue(path: sourcePath, configuration: sourceConfig)
         defer { try? source.close() }
         try copy(from: source, toPath: destinationPath)

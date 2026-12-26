@@ -317,7 +317,8 @@ struct BackupSyncView: View {
                 }
                 if failing {
                     Label {
-                        Text("The last backups failed. Check that the backup folder is still there, then tap Back up now.")
+                        Text(verbatim: FolderBackup.lastFailureMessage
+                            ?? String(localized: "The last backups failed. Check that the backup folder is still there, then tap Back up now."))
                             .settingsCaption()
                             .foregroundStyle(StrandPalette.statusCritical)
                     } icon: {
@@ -616,15 +617,15 @@ struct BackupSyncView: View {
     private func backupNow() {
         begin(.backingUp)
         Task {
-            defer { busyAction = nil }   // any exit, incl. cancellation — see chooseFolder
-            let ok = await FolderBackup.backupNow(checkpoint: { await model.repo.checkpointForBackup() })
+            ScreenIdle.hold(.backup, true)
+            defer { busyAction = nil; ScreenIdle.hold(.backup, false) }   // any exit, incl. cancellation — see chooseFolder
+            let result = await FolderBackup.backupNow(checkpoint: { await model.repo.checkpointForBackup() })
             await MainActor.run {
                 lastMs = FolderBackup.lastBackupMs
                 reloadList()
-                alertTitle = ok ? String(localized: "Backed up") : String(localized: "Backup problem")
-                alertMessage = ok
-                    ? String(localized: "Saved a backup to your folder and read it back in full: it is whole.")
-                    : String(localized: "Backup failed - re-pick the folder and try again.")
+                alertTitle = result == .saved ? String(localized: "Backed up") : String(localized: "Backup problem")
+                alertMessage = result.message
+                    ?? String(localized: "Saved a backup to your folder and read it back in full: it is whole.")
                 showAlert = true
             }
         }
@@ -717,6 +718,8 @@ struct BackupSyncView: View {
     private func runExport() {
         begin(.exporting)
         Task {
+            ScreenIdle.hold(.backup, true)
+            defer { ScreenIdle.hold(.backup, false) }
             let result = await DataBackup.runExport(checkpoint: { await model.repo.checkpointForBackup() })
             handleFileResult(result)
         }
