@@ -692,18 +692,24 @@ struct ForgeBeatingHeart: View {
     let bpm: Int?
     var size: CGFloat = 26
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     /// The gate every never-settling loop consults: when it says still, the heart stands still.
     @ObservedObject private var motion = NoopMotionState.shared
+    @State private var visible = false
 
     var body: some View {
-        if let bpm, bpm > 0, !motion.poseStill(reduceMotion) {
-            TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
-                heart(tint: StrandPalette.metricRose)
-                    .scaleEffect(Self.scale(at: context.date.timeIntervalSinceReferenceDate, bpm: bpm))
+        Group {
+            if let bpm, bpm > 0, visible, scenePhase == .active, !motion.poseStill(reduceMotion) {
+                TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+                    heart(tint: StrandPalette.metricRose)
+                        .scaleEffect(Self.scale(at: context.date.timeIntervalSinceReferenceDate, bpm: bpm))
+                }
+            } else {
+                heart(tint: bpm == nil ? ForgeColor.tertiary : StrandPalette.metricRose)
             }
-        } else {
-            heart(tint: bpm == nil ? ForgeColor.tertiary : StrandPalette.metricRose)
         }
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
     }
 
     private func heart(tint: Color) -> some View {
@@ -783,13 +789,17 @@ struct ForgeLiveHeartWidget: View {
 struct ForgeLiveHeartWideWidget: View {
     @EnvironmentObject private var repo: Repository
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var visible = false
     @State private var banked: [HRBucket] = []
 
     var body: some View {
         LiquidLiveHR(tint: StrandPalette.metricRose, fallback: banked.map(\.bpm),
                      fallbackTimes: banked.map { Date(timeIntervalSince1970: TimeInterval($0.ts)) },
-                     animated: !reduceMotion, headerRoute: .fullDayChart)
+                     animated: !reduceMotion && visible && scenePhase == .active, headerRoute: .fullDayChart)
             .forgeCard(radius: ForgeRadius.card, padding: 16)
+            .onAppear { visible = true }
+            .onDisappear { visible = false }
             .task(id: repo.derivedReload) {
                 let now = Date()
                 banked = await repo.hrBuckets(from: Int(Calendar.current.startOfDay(for: now).timeIntervalSince1970),
