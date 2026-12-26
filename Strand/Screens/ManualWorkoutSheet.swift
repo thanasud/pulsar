@@ -46,6 +46,8 @@ struct ManualWorkoutSheet: View {
     /// The stored parts `editor` was opened with.
     @State private var replacing: [WorkoutRow] = []
     @State private var isLoaded: Bool
+    /// Set once the wearer picks another day, so a late `loadParts()` never resets their choice.
+    @State private var userChangedDay = false
     /// A route, a recording or laps describe the workout as one piece: it is not split or added to.
     @State private var staysWhole = false
     /// Calories the wearer typed stay when the times change; an estimate is worked out again.
@@ -365,7 +367,11 @@ struct ManualWorkoutSheet: View {
     /// Another day moves every part, and closes the calendar: a day is one tap.
     private var dayBinding: Binding<Date> {
         Binding(get: { Self.date(editor.startTs) },
-                set: { day in change { $0.moveToDay(of: day) }; toggle($picksDate) })
+                set: { day in
+                    userChangedDay = true
+                    change { $0.moveToDay(of: day) }
+                    toggle($picksDate)
+                })
     }
 
     // MARK: - Parts
@@ -972,7 +978,11 @@ struct ManualWorkoutSheet: View {
         let typed = await hrSource.hasTypedEnergy(foundParts)
         guard !Task.isCancelled else { return }
         replacing = isCopy ? [] : parts
-        editor = WorkoutPartsEditor(parts: parts, isStored: !isCopy)
+        var nextEditor = WorkoutPartsEditor(parts: parts, isStored: !isCopy)
+        if userChangedDay {
+            nextEditor.moveToDay(of: Self.date(editor.startTs))
+        }
+        editor = nextEditor
         staysWhole = whole
         kcalIsTyped = typed
         #if DEBUG
