@@ -176,7 +176,9 @@ struct ForgeTodayView: View {
                                          showsStatus: true,
                                          onDate: {
                                              withAnimation(.snappy) { dayOpen = true }
-                                             withAnimation(.smooth) { proxy.scrollTo("forge-today-timeline", anchor: .top) }
+                                             withAnimation(NoopMotion.gated(StrandMotion.gentle, reduced: reduceMotion)) {
+                                                 proxy.scrollTo("forge-today-timeline", anchor: .top)
+                                             }
                                          },
                                          onProfile: onProfile) {
                             // Bell, add, coach, then the profile (owner 2026-11-28).
@@ -451,12 +453,19 @@ struct ForgeTodayView: View {
         }
         .padding(.horizontal, 16)
         .frame(height: 44)
-        // Backed, so the timeline scrolling under the bar never reads through its figures.
-        .background(Capsule().fill(ForgeColor.card.opacity(0.88)))
+        // Solid page card backing, so scrolled titles and buttons never ghost through the pill.
+        .background(Capsule().fill(ForgeColor.card))
         .liquidGlass(in: Capsule())
         .contentShape(Capsule())
         .onTapGesture { backToTop += 1 }
         .padding(.top, 4)
+        .frame(maxWidth: .infinity)
+        .background(alignment: .top) {
+            ForgeColor.canvas
+                .frame(height: 56)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(Text("Back to the rings"))
@@ -2523,11 +2532,11 @@ private struct ForgeTodayEdges: View {
             .mask {
                 VStack(spacing: 0) {
                     LinearGradient(stops: heroHidden
-                                   ? [.init(color: .black, location: 0.6), .init(color: .clear, location: 1)]
+                                   ? [.init(color: .black, location: 0.78), .init(color: .clear, location: 1)]
                                    : [.init(color: .clear, location: 0), .init(color: .clear, location: 1)],
                                    startPoint: .top, endPoint: .bottom)
                         // Deep enough that the pinned score bar sits on the page's own background, not over a
-                        // card's title (design review 2026-11-28: it covered "…Einheit sein").
+                        // card's title or buttons.
                         .frame(height: 150)
                     Color.clear
                     LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.6)],
