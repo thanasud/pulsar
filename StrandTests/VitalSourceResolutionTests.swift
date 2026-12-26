@@ -261,6 +261,19 @@ final class VitalSourceResolutionTests: XCTestCase {
         XCTAssertEqual(resp?.day, "2026-08-12")
     }
 
+    func testEveryVitalTileKeyMapsToMetricCatalog() {
+        let readings = BodyVitalSigns.readings(sourceRows: [], temperatureUnit: .celsius)
+        let catalogKeys = Set(MetricCatalog.all.map(\.key))
+        XCTAssertFalse(readings.isEmpty)
+        for reading in readings {
+            let mapped = BodyVitalSigns.catalogKey(for: reading.key)
+            XCTAssertTrue(catalogKeys.contains(mapped), "Tile key '\(reading.key)' mapped to '\(mapped)', missing from MetricCatalog")
+        }
+        XCTAssertEqual(BodyVitalSigns.catalogKey(for: "resp"), "resp_rate")
+        XCTAssertEqual(BodyVitalSigns.catalogKey(for: "skin"), "skin_temp")
+        XCTAssertEqual(BodyVitalSigns.catalogKey(for: "spo2raw"), "spo2")
+    }
+
     // MARK: - Fixtures
 
     private func daily(

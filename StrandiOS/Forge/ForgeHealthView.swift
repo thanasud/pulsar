@@ -63,7 +63,7 @@ struct ForgeHealthView: View {
         let line = (r.value == nil && r.lastKnownText == nil) ? nil : vitals.snapshot.flatMap { s in
             ForgeVitalsReadout.recencyLine(s.recency(r.key), todayKey: s.todayKey, lastKnown: r.lastKnownText)
         }
-        return NavigationLink(value: TabRoute.metric(r.key == "spo2raw" ? "spo2" : r.key)) {
+        return NavigationLink(value: TabRoute.metric(BodyVitalSigns.catalogKey(for: r.key))) {
             // Three to a row leave no room for the state words; the hero above still names what is out.
             ForgeMetricTile(label: name, value: r.value.map(r.format), unit: r.unit,
                             trend: r.sparkline, tint: r.metricColor,

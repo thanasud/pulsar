@@ -122,6 +122,16 @@ struct BodyVitalReading: Identifiable {
 /// Builds the body vital-sign readings from source-tagged daily rows. Pure + namespaced so the
 /// resolution (per-metric source precedence) and banding can be unit-tested without a Repository.
 enum BodyVitalSigns {
+    /// Maps a vital-tile key (`resp`, `skin`, `spo2raw`, etc.) to its `MetricCatalog` key.
+    static func catalogKey(for tileKey: String) -> String {
+        switch tileKey {
+        case "resp": return "resp_rate"
+        case "skin": return "skin_temp"
+        case "spo2raw": return "spo2"
+        default: return tileKey
+        }
+    }
+
     /// Preview/test convenience: wrap plain rows (optionally a separate "today") as local-cache rows.
     static func readings(days: [DailyMetric],
                          today: DailyMetric?,
