@@ -35,8 +35,11 @@ struct CoachView: View {
     /// Whether the large portrait at the top of the chat is on screen; the header shows the small one
     /// only once it has scrolled away.
     @State private var heroVisible = true
-    /// Whether the end of the chat is on screen; otherwise a button jumps back to it.
-    @State private var atBottom = true
+    /// Whether the end of the chat is on screen and whether the active reply's top edge is still visible.
+    /// Plain object (not observed) so scrolling never redraws the transcript.
+    @State private var scrollState = CoachScrollState()
+    /// Observed by the jump-to-latest button alone.
+    @State private var jumpButtonState = CoachJumpButtonState()
     @State private var searching = false
     @State private var searchText = ""
     @State private var searchIndex = 0
@@ -733,8 +736,13 @@ struct CoachView: View {
                     }
                     // The end of the chat: while it is on screen there is no "jump to latest" button.
                     Color.clear.frame(height: 1).id("bottom")
-                        .onAppear { atBottom = true }
-                        .onDisappear { atBottom = false }
+                        .onGeometryChange(for: Bool.self) { marker in
+                            guard scrollState.viewportHeight > 0 else { return true }
+                            return marker.frame(in: .named(Self.scrollSpace)).maxY <= scrollState.viewportHeight + 24
+                        } action: { isBottom in
+                            scrollState.atBottom = isBottom
+                            jumpButtonState.setVisible(!isBottom)
+                        }
                 }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 20)
@@ -756,34 +764,45 @@ struct CoachView: View {
                 .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: coach.queuedQuestions.count)
             }
             .coordinateSpace(name: Self.scrollSpace)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                scrollState.viewportHeight = height
+            }
             .overlay(alignment: .bottomTrailing) {
-                if !atBottom && !coach.messages.isEmpty {
-                    Button { scrollToEnd(proxy) } label: {
-                        Image(systemName: "arrow.down")
-                            .font(StrandFont.headline)
-                            .foregroundStyle(StrandPalette.textPrimary)
-                            .frame(width: 40, height: 40)
-                            .liquidGlass(in: Circle(), interactive: true)
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.trailing, 18)
-                    .padding(.bottom, 10)
-                    .transition(.scale.combined(with: .opacity))
-                    .accessibilityLabel("Jump to the latest message")
+                CoachJumpToLatestButton(
+                    state: jumpButtonState,
+                    hasMessages: !coach.messages.isEmpty,
+                    reduceMotion: reduceMotion
+                ) {
+                    scrollToEnd(proxy, force: true)
                 }
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: atBottom)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if searching { searchBar(proxy).transition(.move(edge: .top).combined(with: .opacity)) }
             }
-            // A transcript belongs at its bottom edge, and a downward drag should put the keyboard away —
-            // both are what every messenger does, and both were missing.
-            .liquidBottomAnchored()
+            // A transcript opens at its bottom edge, and a downward drag puts the keyboard away.
+            .modifier(CoachInitialBottomAnchor(hasMessages: !coach.messages.isEmpty) {
+                proxy.scrollTo("bottom", anchor: .bottom)
+            })
             .liquidInteractiveKeyboardDismiss()
             .liquidCrispChatEdges()
-            .onChangeCompat(of: coach.messages.count) { _ in scrollToEnd(proxy) }
+            .onChangeCompat(of: coach.messages.count) { _ in
+                if scrollState.pendingForcedScroll {
+                    scrollState.pendingForcedScroll = false
+                    scrollToEnd(proxy, force: true)
+                } else if scrollState.shouldFollow {
+                    scrollToEnd(proxy)
+                }
+            }
             .onChangeCompat(of: coach.sending) { sending in
-                scrollToEnd(proxy)
+                if sending {
+                    scrollState.streamingTopVisible = true
+                }
+                if scrollState.pendingForcedScroll {
+                    scrollState.pendingForcedScroll = false
+                    scrollToEnd(proxy, force: true)
+                } else if scrollState.shouldFollow {
+                    scrollToEnd(proxy)
+                }
                 // Read the finished reply aloud when the wearer asked for that in settings.
                 if !sending, coach.errorText == nil, CoachChatPrefs.autoReadAloud,
                    let last = coach.messages.last, last.role == .assistant, !last.text.isEmpty {
@@ -798,14 +817,20 @@ struct CoachView: View {
                     StrandHaptic.commit.play()
                 }
             }
-            // Keep pinned to the bottom as a streamed reply grows token-by-token.
-            .onChangeCompat(of: coach.messages.last?.text.count ?? 0) { _ in scrollToEnd(proxy) }
+            // Keep pinned to the bottom as a streamed reply grows only while its top is still visible.
+            .onChangeCompat(of: coach.messages.last?.text.count ?? 0) { _ in
+                if scrollState.shouldFollow {
+                    scrollToEnd(proxy)
+                }
+            }
             // A failed send must scroll into view even if the transcript's message COUNT didn't change
             // (the failed turn's placeholder is removed, not appended) — otherwise the error can sit
             // scrolled off-screen after a long prior reply.
             .onChangeCompat(of: coach.errorText) { text in
-                scrollToEnd(proxy)
-                if let text, !text.isEmpty { StrandHaptic.warning.play() }
+                if let text, !text.isEmpty {
+                    scrollToEnd(proxy, force: true)
+                    StrandHaptic.warning.play()
+                }
             }
         }
     }
@@ -1058,6 +1083,11 @@ struct CoachView: View {
                                 HStack(alignment: .bottom, spacing: 3) {
                                     CoachStreamingText(text: shown.text, animated: !reduceMotion)
                                     CoachStreamCaret(animated: !reduceMotion)
+                                }
+                                .onGeometryChange(for: Bool.self) { geo in
+                                    geo.frame(in: .named(Self.scrollSpace)).minY >= 0
+                                } action: { topVisible in
+                                    scrollState.streamingTopVisible = topVisible
                                 }
                             } else {
                                 CoachSettledMarkdown(text: shown.text).equatable()
@@ -2147,6 +2177,10 @@ struct CoachView: View {
         draft.save()
         quotedPassage = nil
         composerFocused = false
+        scrollState.pendingForcedScroll = true
+        scrollState.streamingTopVisible = true
+        scrollState.atBottom = true
+        jumpButtonState.setVisible(false)
         // The house haptic vocabulary, not SwiftUI's `.sensoryFeedback` — that one is macOS 14+ and this
         // screen ships to macOS 13, where `StrandHaptic` is simply a no-op.
         StrandHaptic.light.play()
@@ -2176,7 +2210,8 @@ struct CoachView: View {
         return quoted.joined(separator: " ")
     }
 
-    private func scrollToEnd(_ proxy: ScrollViewProxy) {
+    private func scrollToEnd(_ proxy: ScrollViewProxy, force: Bool = false) {
+        if !force && !scrollState.shouldFollow { return }
         // Still scrolls with Reduce Motion on — it just jumps. Not scrolling at all would strand the
         // user above a reply that has already arrived.
         withAnimation(reduceMotion ? nil : StrandMotion.fade) {
@@ -2310,6 +2345,68 @@ final class CoachDraft: ObservableObject {
         pendingSave = nil
         guard defaults.string(forKey: Self.storageKey) ?? "" != text else { return }
         defaults.set(text, forKey: Self.storageKey)
+    }
+}
+
+/// Plain scroll tracking state that no view observes, so scrolling never redraws the transcript.
+private final class CoachScrollState {
+    var atBottom = true
+    var streamingTopVisible = true
+    var viewportHeight: CGFloat = 0
+    var pendingForcedScroll = false
+
+    var shouldFollow: Bool { atBottom && streamingTopVisible }
+}
+
+/// Observed only by the jump-to-latest button so visibility flips do not redraw the transcript.
+private final class CoachJumpButtonState: ObservableObject {
+    @Published private(set) var showsButton = false
+
+    func setVisible(_ visible: Bool) {
+        guard showsButton != visible else { return }
+        showsButton = visible
+    }
+}
+
+private struct CoachJumpToLatestButton: View {
+    @ObservedObject var state: CoachJumpButtonState
+    let hasMessages: Bool
+    let reduceMotion: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Group {
+            if state.showsButton && hasMessages {
+                Button(action: action) {
+                    Image(systemName: "arrow.down")
+                        .font(StrandFont.headline)
+                        .foregroundStyle(StrandPalette.textPrimary)
+                        .frame(width: 40, height: 40)
+                        .liquidGlass(in: Circle(), interactive: true)
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, 18)
+                .padding(.bottom, 10)
+                .transition(.scale.combined(with: .opacity))
+                .accessibilityLabel("Jump to the latest message")
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: state.showsButton)
+    }
+}
+
+private struct CoachInitialBottomAnchor: ViewModifier {
+    let hasMessages: Bool
+    let scrollOnAppear: () -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, macOS 15.0, *) {
+            content.defaultScrollAnchor(.bottom, for: .initialOffset)
+        } else {
+            content.onAppear {
+                if hasMessages { scrollOnAppear() }
+            }
+        }
     }
 }
 
