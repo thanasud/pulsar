@@ -1457,9 +1457,19 @@ struct NativeWorkoutLoggerView: View {
     @ObservedObject private var media = ExerciseMediaStore.shared
     let exercises: [TrainingExercise]
     let performance: TrainingPerformanceHistory
-    @State private var showingExercises = false
+    private enum ExercisePickerSheet: Identifiable {
+        case add
+        case replace(entryId: UUID, hasFinishedSets: Bool)
+
+        var id: String {
+            switch self {
+            case .add: return "add"
+            case .replace(let entryId, _): return "replace:\(entryId.uuidString)"
+            }
+        }
+    }
+    @State private var exercisePickerSheet: ExercisePickerSheet?
     @State private var plateRequest: TrainingPlateRequest?
-    @State private var replacementExerciseId: UUID?
     /// "This joint hurts" (Q24): the entry it was said for and the swaps the core suggests for it.
     @State private var painSwap: PainSwap?
     @State private var confirmingPartialFinish = false
@@ -1533,7 +1543,7 @@ struct NativeWorkoutLoggerView: View {
                     }
                     if let offer = model.loadOffer { loadOfferCard(offer) }
                     workoutContent
-                    Button { showingExercises = true } label: {
+                    Button { exercisePickerSheet = .add } label: {
                         Label("Add exercise", systemImage: "plus.circle.fill")
                             .frame(maxWidth: .infinity).padding(.vertical, 10)
                     }.buttonStyle(.bordered).tint(StrandPalette.accent)
@@ -1615,7 +1625,7 @@ struct NativeWorkoutLoggerView: View {
                     }
                 }
             }
-            .sheet(isPresented: $showingExercises) { exercisePicker }
+            .sheet(item: $exercisePickerSheet) { sheet in exercisePicker(for: sheet) }
             .confirmationDialog(painSwap?.recurring == true
                                 ? JointPainText.recurring
                                 : JointPainText.offer,
@@ -1626,7 +1636,9 @@ struct NativeWorkoutLoggerView: View {
                         Button(ExerciseNameText.title(other)) { model.replaceExercise(swap.entryId, with: other); painSwap = nil }
                     }
                     Button(JointPainText.library) {
-                        replacementExerciseId = swap.entryId; painSwap = nil; showingExercises = true
+                        let finished = model.draft.exercises.first { $0.id == swap.entryId }?.sets.contains(where: \.isCompleted) ?? false
+                        painSwap = nil
+                        exercisePickerSheet = .replace(entryId: swap.entryId, hasFinishedSets: finished)
                     }
                     Button(JointPainText.keep, role: .cancel) { painSwap = nil }
                 }
@@ -2082,7 +2094,7 @@ struct NativeWorkoutLoggerView: View {
                 Button { requestFinish() } label: { Label("Finish workout", systemImage: "checkmark") }
                 Divider()
             }
-            Button { showingExercises = true } label: { Label("Add exercise", systemImage: "plus") }
+            Button { exercisePickerSheet = .add } label: { Label("Add exercise", systemImage: "plus") }
             if !session.context.plan.routines.isEmpty {
                 Button { showingRoutinePicker = true } label: {
                     Label("Add routine", systemImage: "list.bullet.rectangle")
@@ -2215,7 +2227,10 @@ struct NativeWorkoutLoggerView: View {
                                 model.setRecordsAddedWeight(exerciseIndex: exerciseIndex, !on)
                             }
                         }
-                        Button("Change") { replacementExerciseId = exercise.id; showingExercises = true }
+                        Button("Change") {
+                            let finished = exercise.sets.contains(where: \.isCompleted)
+                            exercisePickerSheet = .replace(entryId: exercise.id, hasFinishedSets: finished)
+                        }
                         if let definition {
                             Button(JointPainText.action) { reportJointPain(entryId: exercise.id, definition: definition) }
                         }
@@ -3293,20 +3308,33 @@ struct NativeWorkoutLoggerView: View {
 
     /// The one exercise library, in the mode this sheet was opened for: adding to the session or swapping
     /// an exercise that is already in it.
-    private var exercisePicker: some View {
-        NavigationStack {
+    private func exercisePicker(for sheet: ExercisePickerSheet) -> some View {
+        let mode: ExerciseLibraryMode
+        let note: String?
+        switch sheet {
+        case .add:
+            mode = .addToWorkout
+            note = nil
+        case .replace(_, let hasFinishedSets):
+            mode = .replace
+            note = hasFinishedSets
+                ? String(localized: "Finished sets stay. The new exercise goes right after them.")
+                : nil
+        }
+        return NavigationStack {
             TrainingExerciseLibraryView(
                 exercises: session.context.exercises.isEmpty ? exercises : session.context.exercises,
                 performance: performance,
-                mode: replacementExerciseId == nil ? .addToWorkout : .replace,
+                mode: mode,
+                note: note,
                 onPick: { exercise in
-                    if let replacementExerciseId {
-                        model.replaceExercise(replacementExerciseId, with: exercise)
-                        self.replacementExerciseId = nil
-                    } else {
+                    switch sheet {
+                    case .add:
                         model.addExercise(exercise)
+                    case .replace(let entryId, _):
+                        model.replaceExercise(entryId, with: exercise)
                     }
-                    showingExercises = false
+                    exercisePickerSheet = nil
                 },
                 onSave: { exercise in Task { await session.saveExercise(exercise) } })
         }
