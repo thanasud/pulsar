@@ -143,6 +143,39 @@ final class FoodCatalogTests: XCTestCase {
         XCTAssertEqual(before, after)
     }
 
+    /// "egg" lists a boiled egg before egg nog and before eggplant. The bundled table has no eggplant, so the
+    /// prefix case is a small catalogue beside the real one.
+    func testSearchListsABoiledEggBeforeEggNogAndEggplant() async throws {
+        let catalog = FoodCatalog(directory: directory)
+        try await catalog.prepareBundled()
+        let egg = await catalog.search("egg", limit: 1_000)
+        let boiled = try XCTUnwrap(egg.firstIndex { $0.id == "bls:E111132" })
+        let nog = try XCTUnwrap(egg.firstIndex { $0.id == "bls:P8A3000" })
+        XCTAssertLessThan(boiled, nog, "a boiled egg comes before egg nog")
+        let oats = await catalog.search("haferflocken")
+        XCTAssertEqual(oats.first?.name, "Hafer Flocken")
+
+        let eggDirectory = directory.appendingPathComponent("egg-catalog", isDirectory: true)
+        try FileManager.default.createDirectory(at: eggDirectory, withIntermediateDirectories: true)
+        let source = eggDirectory.appendingPathComponent("egg.tsv")
+        try table([
+            ["bls:E111132", "bls", "Hühnerei gekocht", "Chicken egg boiled", "", "E"],
+            ["bls:P8A3000", "bls", "Eierpunsch", "Egg nog", "", "P"],
+            ["bls:G900000", "bls", "Aubergine", "Eggplant", "", "G"],
+            ["bls:C133000", "bls", "Hafer Flocken", "Oat flakes", "", "C"],
+            ["bls:C133032", "bls", "Hafer Flocken, gekocht", "Oat flakes, boiled", "", "C"],
+        ]).write(to: source, atomically: true, encoding: .utf8)
+        try FoodCatalogImporter.build(table: source, into: eggDirectory.appendingPathComponent("bls.sqlite"),
+                                      meta: [:], indexSuffixes: false)
+        let small = FoodCatalog(directory: eggDirectory)
+        let listed = await small.search("egg", limit: 10).map(\.id)
+        let boiledEgg = try XCTUnwrap(listed.firstIndex(of: "bls:E111132"))
+        XCTAssertLessThan(boiledEgg, try XCTUnwrap(listed.firstIndex(of: "bls:P8A3000")))
+        XCTAssertLessThan(boiledEgg, try XCTUnwrap(listed.firstIndex(of: "bls:G900000")))
+        let flakes = await small.search("haferflocken")
+        XCTAssertEqual(flakes.first?.name, "Hafer Flocken")
+    }
+
     // MARK: Packs
 
     func testPackInstallsSearchesAndLooksUpBarcodes() async throws {

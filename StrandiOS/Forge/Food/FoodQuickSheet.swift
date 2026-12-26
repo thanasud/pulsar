@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 
 /// Calories without a food: a canteen plate, a restaurant meal.
 struct FoodQuickSheet: View {
@@ -43,6 +44,7 @@ struct FoodQuickSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .solidSheet()
     }
 
     private var valid: Bool { (kcal ?? -1) >= 0 && (kcal ?? 0) < 20_000 }

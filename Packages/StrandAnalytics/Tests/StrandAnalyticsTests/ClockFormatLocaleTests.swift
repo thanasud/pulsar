@@ -48,5 +48,7 @@ final class ClockFormatLocaleTests: XCTestCase {
     func testIdentifierShape() {
         XCTAssertEqual(ClockFormat.hourCycleLocaleIdentifier(base: "en_GB", uses24Hour: true), "en_GB@hours=h23")
         XCTAssertEqual(ClockFormat.hourCycleLocaleIdentifier(base: "fr_FR", uses24Hour: false), "fr_FR@hours=h12")
+        XCTAssertEqual(ClockFormat.hourCycleLocaleIdentifier(base: "en_TH@calendar=gregorian", uses24Hour: true),
+                       "en_TH@calendar=gregorian;hours=h23")
     }
 }

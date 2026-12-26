@@ -11,8 +11,8 @@ struct FoodOtherIntakeNote: View {
     var body: some View {
         Label {
             Text(source == .manual
-                 ? "Your energy plan counts \(FoodText.kcal(kcal)) kcal for this day from \(sourceName). A typed day value wins over meals logged here."
-                 : "Your energy plan counts \(FoodText.kcal(kcal)) kcal for this day from \(sourceName). Once you log meals here, they count instead.")
+                 ? String(format: String(localized: "You typed %@ kcal for this day. That wins over meals logged here."), FoodText.kcal(kcal))
+                 : String(format: String(localized: "%@ logged %@ kcal of food for this day. Once you log meals here, they count instead."), sourceName, FoodText.kcal(kcal)))
                 .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
         } icon: {
             Image(systemName: "info.circle").foregroundStyle(ForgeColor.secondary)

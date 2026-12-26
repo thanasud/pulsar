@@ -60,6 +60,8 @@ struct StrandiOSApp: App {
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.hundred.rawValue
 
     init() {
+        // Before any locale read: English in a Buddhist region gets Gregorian. Thai keeps its year.
+        AppLanguage.applyProcessLocale()
         // The scores' translated names, when the wearer chose them, before anything reads a string (`ScoreNaming`).
         ScoreNamesBundle.installIfChosen()
         #if os(iOS)

@@ -380,39 +380,113 @@ public actor FoodCatalog {
 
     // MARK: Query
 
-    /// Candidates per word, intersected; ranked by whole-word matches, a name that starts with the first word,
-    /// and shorter names (a plain "Apfel roh" before "Apfelstrudel mit Vanillesoße").
-    static func search(db: Database, words: [String], limit: Int) throws -> [(item: FoodItem, score: Double)] {
-        var matches: [Int64: Int]?
-        for word in words {
-            let rows = try Row.fetchAll(db, sql: """
-                SELECT food, MAX(whole) AS whole FROM token WHERE token >= ? AND token < ? GROUP BY food LIMIT 20000
-                """, arguments: [word, word + "\u{10FFFF}"])
-            var next: [Int64: Int] = [:]
-            for row in rows {
-                let food: Int64 = row["food"], whole: Int = row["whole"]
-                if let previous = matches { if let count = previous[food] { next[food] = count + whole } }
-                else { next[food] = whole }
-            }
-            matches = next
-            if next.isEmpty { return [] }
+    /// BLS groups that are a dish or a food made from other foods (cakes, drinks, sweets, sausages, composed
+    /// dishes). Any other one-letter group is a plain food. A pack's group is a word, not a letter, and stays plain.
+    private static let madeFoodGroups: Set<String> = ["D", "P", "S", "W", "X", "Y"]
+
+    /// True when `raw`, or the text before its first comma, is the query. Spaces may be absent, so
+    /// "Hafer Flocken" equals "haferflocken".
+    private static func nameOrHeadEqualsQuery(_ raw: String, phrase: String, compactQuery: String) -> Bool {
+        func equals(_ text: String) -> Bool {
+            let normalised = FoodSearchText.normalised(text)
+            if normalised == phrase { return true }
+            return normalised.replacingOccurrences(of: " ", with: "") == compactQuery
         }
-        guard let matches else { return [] }
-        let best = matches.sorted { $0.value > $1.value }.prefix(max(limit * 8, 200))
-        let ids = best.map(\.key)
-        let placeholders = Array(repeating: "?", count: ids.count).joined(separator: ",")
-        let rows = try Row.fetchAll(db, sql: "SELECT rowid AS rid, * FROM food WHERE rowid IN (\(placeholders))",
-                                    arguments: StatementArguments(ids))
-        let first = words[0], query = words.joined()
-        return rows.compactMap { row -> (FoodItem, Double)? in
-            guard let item = item(row) else { return nil }
+        if equals(raw) { return true }
+        guard let comma = raw.firstIndex(of: ",") else { return false }
+        return equals(String(raw[..<comma]))
+    }
+
+    private static func plainFoodGroup(_ group: String?) -> Bool {
+        guard let group, group.count == 1 else { return true }
+        return !madeFoodGroups.contains(group)
+    }
+
+    /// Exact matches are unbounded, so the id list is read in batches.
+    private static func foodRows(db: Database, ids: [Int64]) throws -> [Row] {
+        var rows: [Row] = []
+        var start = 0
+        while start < ids.count {
+            let end = min(start + 400, ids.count)
+            let slice = Array(ids[start..<end])
+            let placeholders = Array(repeating: "?", count: slice.count).joined(separator: ",")
+            rows += try Row.fetchAll(db, sql: "SELECT rowid AS rid, * FROM food WHERE rowid IN (\(placeholders))",
+                                     arguments: StatementArguments(slice))
+            start = end
+        }
+        return rows
+    }
+
+    /// Candidates per word, intersected. Exact tokens are read apart from prefixes, so the prefix limit cannot
+    /// drop a whole word. Rank, with a gap no name bonus can cross: the stored name or the part before a comma
+    /// equals the query, then a plain food that has every word whole ("Apfel roh" before a dish), then prefixes
+    /// and foods made from other foods. The old bonuses still order names inside one rank.
+    static func search(db: Database, words: [String], limit: Int) throws -> [(item: FoodItem, score: Double)] {
+        struct Hit {
+            var exactWords = 0
+            var wholeWords = 0
+            var matchedWhole = 0
+        }
+        var hits: [Int64: Hit]?
+        for word in words {
+            let exactRows = try Row.fetchAll(db, sql: """
+                SELECT food, MAX(whole) AS whole FROM token WHERE token = ? GROUP BY food
+                """, arguments: [word])
+            var next: [Int64: Hit] = [:]
+            var exactFoods = Set<Int64>()
+            for row in exactRows {
+                let food: Int64 = row["food"]
+                if let hits, hits[food] == nil { continue }
+                let whole: Int = row["whole"]
+                var hit = hits?[food] ?? Hit()
+                hit.exactWords += 1
+                if whole > 0 { hit.wholeWords += 1 }
+                hit.matchedWhole += whole
+                next[food] = hit
+                exactFoods.insert(food)
+            }
+            let prefixRows = try Row.fetchAll(db, sql: """
+                SELECT food, MAX(whole) AS whole FROM token WHERE token > ? AND token < ? GROUP BY food LIMIT 20000
+                """, arguments: [word, word + "\u{10FFFF}"])
+            for row in prefixRows {
+                let food: Int64 = row["food"]
+                if exactFoods.contains(food) { continue }
+                if let hits, hits[food] == nil { continue }
+                let whole: Int = row["whole"]
+                var hit = hits?[food] ?? Hit()
+                hit.matchedWhole += whole
+                next[food] = hit
+            }
+            if next.isEmpty { return [] }
+            hits = next
+        }
+        guard let hits else { return [] }
+        var ids: [Int64] = []
+        var prefixes: [(Int64, Int)] = []
+        for (food, hit) in hits {
+            if hit.exactWords == words.count { ids.append(food) }
+            else { prefixes.append((food, hit.matchedWhole)) }
+        }
+        prefixes.sort { $0.1 > $1.1 }
+        ids += prefixes.prefix(max(limit * 8, 200)).map(\.0)
+        guard !ids.isEmpty else { return [] }
+        let phrase = words.joined(separator: " "), compactQuery = words.joined(), first = words[0]
+        return try foodRows(db: db, ids: ids).compactMap { row -> (FoodItem, Double)? in
             let rid: Int64 = row["rid"]
+            guard let item = item(row), let hit = hits[rid] else { return nil }
             let normalised = FoodSearchText.normalised(item.name)
             let compact = normalised.replacingOccurrences(of: " ", with: "")
-            var score = Double(matches[rid] ?? 0) * 3
+            let german: String = row["name"]
+            let english = row["name_en"] as String?
+            var identity = nameOrHeadEqualsQuery(german, phrase: phrase, compactQuery: compactQuery)
+            if let english, nameOrHeadEqualsQuery(english, phrase: phrase, compactQuery: compactQuery) { identity = true }
+            let rank = identity ? 300.0 : (hit.wholeWords == words.count && plainFoodGroup(item.group) ? 200.0 : 100.0)
+            var score = rank + Double(hit.matchedWhole) * 3
             if normalised.hasPrefix(first) || compact.hasPrefix(first) { score += 4 }
             // The whole name typed: "haferflocken" for "Hafer Flocken", "hafer flocken roh" for its raw form.
-            if compact == query || compact.hasPrefix(query) && compact.count - query.count <= 4 { score += 6 }
+            if compact == compactQuery || compact.hasPrefix(compactQuery) && compact.count - compactQuery.count <= 4 {
+                score += 6
+            }
             if let brand = item.brand, FoodSearchText.normalised(brand).hasPrefix(first) { score += 1 }
             score -= Double(item.name.count) / 25
             return (item, score)

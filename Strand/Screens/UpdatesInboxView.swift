@@ -23,6 +23,8 @@ struct UpdatesInboxView: View {
     @State private var planChecks = PlanChecks()
     /// The letter open as a page (`CoachLetterView`), over the inbox.
     @State private var openLetter: AppMessage?
+    /// Waiting items are loaded before the inbox chooses empty or the list, so it does not open empty and then grow.
+    @State private var inboxReady = false
 
     private var unread: [UpdateItem] { updateStore.sortedItems.filter { !$0.read } }
     private var read: [UpdateItem] { updateStore.sortedItems.filter { $0.read } }
@@ -105,13 +107,17 @@ struct UpdatesInboxView: View {
     // MARK: Content
 
     @ViewBuilder private var content: some View {
-        if updateStore.items.isEmpty, updateStore.messages.isEmpty, activity.inbox.isEmpty, planChecks.isEmpty,
-           !YesterdayCheckInboxSection.isShown(repo.trainingGuidance) {
-            emptyState
+        if !inboxReady {
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .task {
                     await activity.reload()
                     planChecks = await PlanChecks.load(repo: repo)
+                    inboxReady = true
                 }
+        } else if updateStore.items.isEmpty, updateStore.messages.isEmpty, activity.inbox.isEmpty, planChecks.isEmpty,
+           !YesterdayCheckInboxSection.isShown(repo.trainingGuidance) {
+            emptyState
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
@@ -140,7 +146,6 @@ struct UpdatesInboxView: View {
                 }
                 .padding(20)
             }
-            .task { planChecks = await PlanChecks.load(repo: repo) }
             #if os(iOS)
             // #697/#horizontal-swipe parity, see ScreenScaffold.
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)

@@ -204,6 +204,21 @@ enum MoreCatalog {
                   keywords: ["running", "cycling", "swimming", "pace", "distance", "endurance", "km", "speed", "rowing"]),
         MoreEntry("Training Load", "chart.bar.xaxis", .trainingLoad,
                   keywords: ["strength load", "cardio load", "session RPE", "sRPE", "acute", "chronic", "training stress"]),
+        // Metric pages. Search-only: they are not rows of the More index, and each opens that metric.
+        MoreEntry("Heart rate variability", "waveform.path.ecg", .metric("hrv"),
+                  keywords: ["hrv", "heart rate variability"]),
+        MoreEntry("Resting heart rate", "heart", .metric("rhr"),
+                  keywords: ["resting heart rate", "rhr", "resting hr"]),
+        MoreEntry("Respiratory rate", "lungs", .metric("resp_rate"),
+                  keywords: ["breathing", "respiratory rate", "breaths"]),
+        MoreEntry("Skin temperature", "thermometer", .metric("skin_temp"),
+                  keywords: ["skin temperature", "skin temp"]),
+        MoreEntry("Blood oxygen", "drop", .metric("spo2"),
+                  keywords: ["spo2", "blood oxygen", "oxygen"]),
+        MoreEntry("Steps", "figure.walk", .metric("steps"),
+                  keywords: ["steps"]),
+        MoreEntry("Weight", "scalemass", .metric("weight"),
+                  keywords: ["weight", "weigh-in", "scale"]),
     ]
 
     /// Every final destination searchable from the More root. Category pages themselves are excluded:
