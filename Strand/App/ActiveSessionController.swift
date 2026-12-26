@@ -1,5 +1,8 @@
 import Foundation
 import Combine
+#if os(iOS)
+import UIKit
+#endif
 import StrandAnalytics
 import StrandDesign
 import StrandTraining
@@ -285,6 +288,12 @@ final class ActiveSessionController: ObservableObject {
             Task { @MainActor in
                 defer { isStartingCardio = false }
                 await app.gpsRecorder.requestAuthorizationIfNotDetermined()
+                #if os(iOS)
+                // The answer arrives while iOS's question still covers the app, and a screen opened then never shows.
+                for _ in 0..<30 where UIApplication.shared.applicationState != .active {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                #endif
                 guard app.workoutCompletion == nil, !hasLiveSession else { return }
                 startCardioNow(sport: sport, targetZone: targetZone, gpsEnabled: gpsEnabled, closingSheet: closingSheet)
             }

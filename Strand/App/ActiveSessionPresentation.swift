@@ -324,6 +324,7 @@ private struct CardioMiniBarContent: View {
             }
             .padding(.horizontal, NoopMetrics.space3)
             .padding(.vertical, NoopMetrics.space2)
+            .contentShape(Rectangle())
         }
     }
 }
