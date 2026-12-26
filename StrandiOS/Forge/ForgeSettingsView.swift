@@ -31,10 +31,8 @@ struct ForgeSettingsView<DeviceRow: View>: View {
     @ViewBuilder var deviceRow: () -> DeviceRow
 
     @EnvironmentObject private var profile: ProfileStore
-    @EnvironmentObject private var watch: WatchSessionBridge
     @Environment(\.dismiss) private var dismiss
     @AppStorage(CoachFeaturePrefs.enabledKey) private var coachEnabled = false
-    @AppStorage(AppLanguage.storageKey) private var languageRaw = AppLanguage.system.rawValue
 
     var body: some View {
         ScrollView {
@@ -67,44 +65,19 @@ struct ForgeSettingsView<DeviceRow: View>: View {
                     .buttonStyle(.plain)
                 }
                 // Goals live on the "You" page since 2026-12-05; one home, not two.
-                group("Plan and coach") {
+                SettingsList {
                     pageRow(.training)
                     pageRow(.coach, value: coachEnabled ? String(localized: "On") : String(localized: "Off"))
+                    hubRow(.alerts, icon: SettingsPage.notifications.icon, tint: SettingsPage.notifications.forgeTint,
+                           title: "Alerts and shortcuts", subtitle: "Alerts, reminders and Siri")
                 }
-                group("Strap and devices") {
-                    pageRow(.strapActions)
-                    NavigationLink(value: ForgeSettingsRoute.devicesSources) {
-                        ForgeHubRowLabel(icon: SettingsIcon("arrow.triangle.branch", tint: .teal),
-                                         title: Text("Devices and data sources"),
-                                         subtitle: Text("Devices, imports and where steps come from"))
-                    }
-                    .buttonStyle(.plain)
-                    if watch.hasPairedWatch {
-                        NavigationLink(value: ForgeSettingsRoute.appleWatch) {
-                            ForgeHubRowLabel(icon: SettingsIcon("applewatch", tint: .orange),
-                                             title: Text("Apple Watch"),
-                                             subtitle: Text("Start page, zones, splits, animations"))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                group("Look and language") {
-                    pageRow(.appearance, value: profileValue)
-                    pageRow(.todayTrends)
-                    pageRow(.languageUnits, value: languageValue)
-                }
-                group("Reminders and shortcuts") {
-                    pageRow(.notifications, title: "Alerts and reminders")
-                    pageRow(.siri)
-                }
-                group("Data and calculation") {
-                    pageRow(.dataBackup)
-                    pageRow(.calculations)
-                }
-                group("Help and more") {
-                    pageRow(.help)
-                    pageRow(.lab)
-                    pageRow(.about)
+                SettingsList {
+                    hubRow(.look, icon: SettingsPage.appearance.icon, tint: SettingsPage.appearance.forgeTint,
+                           title: "Look and language", subtitle: "Theme, Today cards, language and units")
+                    hubRow(.data, icon: SettingsPage.dataBackup.icon, tint: SettingsPage.dataBackup.forgeTint,
+                           title: "Data and scores", subtitle: "Backup, Apple Health, storage and calculations")
+                    hubRow(.help, icon: SettingsPage.help.icon, tint: SettingsPage.help.forgeTint,
+                           title: "Help and about", subtitle: "Guides, diagnostics and version")
                 }
             }
             .padding(.horizontal, NoopMetrics.screenPadding)
@@ -137,24 +110,6 @@ struct ForgeSettingsView<DeviceRow: View>: View {
         .buttonStyle(.plain)
     }
 
-    @AppStorage(NoopVisualStyle.ForgeColorProfile.storageKey) private var profileRaw = NoopVisualStyle.ForgeColorProfile.colorful.rawValue
-
-    private var profileValue: String {
-        switch NoopVisualStyle.ForgeColorProfile.resolve(profileRaw) {
-        case .colorful: return String(localized: "Colorful")
-        case .stone: return String(localized: "Stone")
-        case .slate: return String(localized: "Slate")
-        case .sage: return String(localized: "Sage")
-        case .ember: return String(localized: "Ember")
-        }
-    }
-
-    /// The language the wearer picked, in its own name; nothing while the app follows the system.
-    private var languageValue: String? {
-        let language = AppLanguage.resolve(languageRaw)
-        return language == .system ? nil : language.autonym
-    }
-
     /// A page's row: its name and, in grey under it, what the page holds (`SettingsPage.subtitle`, the same
     /// line the Settings search shows, so the two never describe a page differently).
     private func pageRow(_ page: SettingsPage, title: LocalizedStringKey? = nil, value: String? = nil) -> some View {
@@ -166,8 +121,14 @@ struct ForgeSettingsView<DeviceRow: View>: View {
         .buttonStyle(.plain)
     }
 
-    private func group<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
-        SettingsListGroup(title: title) { content() }
+    private func hubRow(_ route: ForgeSettingsRoute, icon: String, tint: Color,
+                        title: LocalizedStringKey, subtitle: LocalizedStringKey) -> some View {
+        NavigationLink(value: route) {
+            ForgeHubRowLabel(icon: SettingsIcon(icon, tint: tint),
+                             title: Text(title),
+                             subtitle: Text(subtitle))
+        }
+        .buttonStyle(.plain)
     }
 }
 
