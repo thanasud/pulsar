@@ -480,6 +480,16 @@ final class AICoachEngine: ObservableObject {
     @Published var activeTool: CoachTool?
     /// The earlier versions of the reply being regenerated, attached to the new one when it lands.
     var pendingVersions: [String] = []
+    struct UnsentQuestion: Equatable {
+        let id: UUID
+        let text: String
+    }
+
+    /// Set when a composer-sent question returns before being appended to the transcript (no key, no model,
+    /// daily limit, or Coach disabled) so the composer can put it back if still empty.
+    @Published var unsentQuestion: UnsentQuestion?
+    /// Incremented every time an error is recorded so the chat scrolls even when the same message repeats.
+    @Published private(set) var errorSequence: Int = 0
     @Published var errorText: String?
     /// The same failure as `errorText`, but TYPED, so the error row can offer the right way forward
     /// (re-authenticate / retry / nothing) instead of pattern-matching a localized sentence — which
@@ -493,6 +503,7 @@ final class AICoachEngine: ObservableObject {
         let coachError = (error as? AICoachError) ?? coachTransportError(error)
         lastError = coachError
         errorText = coachError.errorDescription
+        errorSequence += 1
     }
 
     /// Clear both halves together: a lingering `lastError` would leave a stale "Retry" under a chat
@@ -506,6 +517,7 @@ final class AICoachEngine: ObservableObject {
     func setPlainError(_ message: String) {
         errorText = message
         lastError = nil
+        errorSequence += 1
     }
 
     /// Recompute the wake-time-tracking check-in from recent sleep and reschedule. A thin passthrough so
@@ -1508,13 +1520,13 @@ final class AICoachEngine: ObservableObject {
 
     /// Kick off a send as a cancellable task. The composer calls this instead of awaiting `send`
     /// directly, so `stop()` can cancel it.
-    func startSend(_ text: String, voice: (file: String, onDevice: Bool)? = nil) {
+    func startSend(_ text: String, voice: (file: String, onDevice: Bool)? = nil, fromComposer: Bool = false) {
         sendTask?.cancel()
         sendTask = nil
         retireStaleConversationIfNeeded()
         let turn = beginTurn(asked: true)
         sendTask = Task { [weak self] in
-            await self?.send(text, turn: turn, voice: voice)
+            await self?.send(text, turn: turn, voice: voice, fromComposer: fromComposer)
         }
     }
 
@@ -2131,12 +2143,19 @@ final class AICoachEngine: ObservableObject {
     /// `turn` is the id `startSend` took out for this question. A direct caller passes none and takes
     /// the live turn over itself, which is what asking a question means.
     func send(_ userText: String, turn requestedTurn: UUID? = nil,
-              voice: (file: String, onDevice: Bool)? = nil) async {
+              voice: (file: String, onDevice: Bool)? = nil,
+              fromComposer: Bool = false) async {
         if requestedTurn == nil { retireStaleConversationIfNeeded() }
         let turn = requestedTurn ?? beginTurn(asked: true)
         var outcome: CoachTurnOutcome = .completed
-        defer { endTurn(turn, outcome: outcome) }
         let trimmed = userText.trimmingCharacters(in: .whitespacesAndNewlines)
+        var questionAdded = false
+        defer {
+            if fromComposer, !questionAdded, !trimmed.isEmpty, isLiveTurn(turn) {
+                unsentQuestion = UnsentQuestion(id: UUID(), text: trimmed)
+            }
+            endTurn(turn, outcome: outcome)
+        }
         guard !trimmed.isEmpty else {
             outcome = .failed
             if isLiveTurn(turn) { setError(AICoachError.emptyQuestion) }
@@ -2174,8 +2193,7 @@ final class AICoachEngine: ObservableObject {
         if let limitText = CoachChatPrefs.dailyLimitMessage(asked: CoachUsageLog.shared.dayQuestionCount) {
             outcome = .failed
             if isLiveTurn(turn) {
-                lastError = nil
-                errorText = limitText
+                setPlainError(limitText)
             }
             return
         }
@@ -2191,6 +2209,7 @@ final class AICoachEngine: ObservableObject {
         let userMessage = ChatMessage(role: .user, text: trimmed, voiceFile: voice?.file,
                                       voiceOnDevice: voice?.onDevice ?? false)
         appendMessage(userMessage)
+        questionAdded = true
         // The conversation this turn belongs to. Anything arriving after the user has left it is dropped
         // instead of being written into whichever chat is open by then.
         let requestConversationID = activeConversationID

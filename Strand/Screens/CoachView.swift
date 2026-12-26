@@ -824,13 +824,27 @@ struct CoachView: View {
                 }
             }
             // A failed send must scroll into view even if the transcript's message COUNT didn't change
-            // (the failed turn's placeholder is removed, not appended) — otherwise the error can sit
-            // scrolled off-screen after a long prior reply.
-            .onChangeCompat(of: coach.errorText) { text in
-                if let text, !text.isEmpty {
+            // or the error text matches the previous failure.
+            .onChangeCompat(of: coach.errorSequence) { _ in
+                guard let text = coach.errorText, !text.isEmpty else { return }
+                Task { @MainActor in
+                    await Task.yield()
                     scrollToEnd(proxy, force: true)
-                    StrandHaptic.warning.play()
                 }
+                StrandHaptic.warning.play()
+            }
+            .onChangeCompat(of: coach.unsentQuestion?.id) { _ in
+                guard let unsent = coach.unsentQuestion else { return }
+                if Self.isBlank(draft.text) {
+                    if let passage = Self.quotedPassage(in: unsent.text) {
+                        quotedPassage = passage
+                        draft.text = Self.shownQuestion(unsent.text)
+                    } else {
+                        draft.text = unsent.text
+                    }
+                    draft.save()
+                }
+                coach.unsentQuestion = nil
             }
         }
     }
@@ -2014,7 +2028,7 @@ struct CoachView: View {
             // Tap-to-focus covers the whole visible field, not just its glyph rect (#R1).
             .contentShape(Rectangle())
             .focused($composerFocused)
-            .onSubmit { send(draft.text) }
+            .onSubmit { send(draft.text, fromComposer: true) }
             // Apple Intelligence rewriting of a question before it is sent (iOS 18+); inert elsewhere.
             .liquidWritingTools()
             .accessibilityLabel("Question")
@@ -2038,7 +2052,7 @@ struct CoachView: View {
     private var sendOrStopButton: some View {
         let stops = coach.sending && Self.isBlank(draft.text) && pendingPhoto == nil
         return Button {
-            if stops { coach.stop() } else { send(draft.text) }
+            if stops { coach.stop() } else { send(draft.text, fromComposer: true) }
         } label: {
             sendGlyph(stops: stops)
                 .font(StrandFont.headline)
@@ -2150,7 +2164,7 @@ struct CoachView: View {
         coach.messages.last(where: { $0.role == .user })?.id == message.id
     }
 
-    private func send(_ text: String) {
+    private func send(_ text: String, fromComposer: Bool = false) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         // The engine refuses a send while the Coach is switched off; keep the draft rather than
         // clearing it for a question that will never be sent.
@@ -2171,7 +2185,7 @@ struct CoachView: View {
             // Typed while the coach is still answering: it waits its turn instead of cutting the reply off.
             coach.enqueue(question)
         } else {
-            coach.startSend(question)
+            coach.startSend(question, fromComposer: fromComposer)
         }
         draft.text = ""
         draft.save()
