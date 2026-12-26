@@ -90,7 +90,7 @@ struct CoachReplyActions: View {
             icon("text.quote", Text("Ask about a passage")) { onQuote() }
             ShareLink(item: text) {
                 Image(systemName: "square.and.arrow.up")
-                    .frame(width: 30, height: 30)
+                    .frame(width: 30, height: 44)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(Text("Share"))
@@ -104,6 +104,7 @@ struct CoachReplyActions: View {
             }
             Spacer(minLength: 0)
         }
+        .padding(.vertical, -7)
         .font(StrandFont.footnote)
         .foregroundStyle(StrandPalette.textTertiary)
         .buttonStyle(.plain)
@@ -112,7 +113,7 @@ struct CoachReplyActions: View {
     private func versionStepper(_ shown: Int) -> some View {
         HStack(spacing: 0) {
             Button { onVersion(shown - 1) } label: {
-                Image(systemName: "chevron.left").frame(width: 24, height: 30).contentShape(Rectangle())
+                Image(systemName: "chevron.left").frame(width: 28, height: 44).contentShape(Rectangle())
             }
             .disabled(shown == 0 || sending)
             .accessibilityLabel(Text("Earlier version"))
@@ -120,7 +121,7 @@ struct CoachReplyActions: View {
                 .font(StrandFont.captionNumber)
                 .monospacedDigit()
             Button { onVersion(shown + 1) } label: {
-                Image(systemName: "chevron.right").frame(width: 24, height: 30).contentShape(Rectangle())
+                Image(systemName: "chevron.right").frame(width: 28, height: 44).contentShape(Rectangle())
             }
             .disabled(shown >= message.versions.count - 1 || sending)
             .accessibilityLabel(Text("Later version"))
@@ -133,7 +134,7 @@ struct CoachReplyActions: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .foregroundStyle(tint ?? StrandPalette.textTertiary)
-                .frame(width: 30, height: 30)
+                .frame(width: 30, height: 44)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
