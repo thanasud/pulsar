@@ -2184,6 +2184,7 @@ struct ForgeWidgetGallery: View {
             .task { foodLogged = await ForgeNutritionReading.load(repo: repo, profile: profile)?.logged ?? false }
         }
         .presentationDetents([.medium, .large])
+        .solidSheet()
     }
 
     private func row(symbol: String, title: String, subtitle: String, add: @escaping () -> Void) -> some View {

@@ -263,6 +263,7 @@ struct ForgeSleepView: View {
             Button { showNight(nightOffset + 1) } label: {
                 Image(systemName: "chevron.left").font(.system(.body, weight: .semibold))
                     .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .disabled(nightOffset >= (presentation?.groups.count ?? 0) - 1)
             .accessibilityLabel(Text("Previous night"))
@@ -275,6 +276,7 @@ struct ForgeSleepView: View {
             Button { showNight(nightOffset - 1) } label: {
                 Image(systemName: "chevron.right").font(.system(.body, weight: .semibold))
                     .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .disabled(nightOffset == 0)
             .accessibilityLabel(Text("Next night"))

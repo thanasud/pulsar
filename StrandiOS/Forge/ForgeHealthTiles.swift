@@ -203,6 +203,7 @@ struct ForgeVitalTilePicker: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+        .solidSheet()
     }
 
     private var pickTitle: String {

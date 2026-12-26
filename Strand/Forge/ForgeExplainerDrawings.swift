@@ -56,6 +56,7 @@ struct ExplainerSheet<Picture: View>: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .solidSheet()
     }
 }
 

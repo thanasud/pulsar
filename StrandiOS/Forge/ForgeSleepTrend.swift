@@ -320,8 +320,9 @@ struct SleepTrendChart: View {
             Image(systemName: symbol)
                 .font(.system(.subheadline, weight: .semibold))
                 .foregroundStyle(ForgeColor.text)
-                .frame(width: 34, height: 34)
+                .frame(width: 44, height: 44)
                 .background(Circle().fill(ForgeColor.fill))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label))

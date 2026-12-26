@@ -26,6 +26,7 @@ struct YesterdayCheckSheet: View {
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(String(localized: "Done")) { dismiss() } } }
         }
         .presentationDetents([.height(min(max(contentHeight + 64, 240), 640))])
+        .solidSheet()
     }
 }
 

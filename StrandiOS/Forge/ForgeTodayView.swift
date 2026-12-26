@@ -342,6 +342,7 @@ struct ForgeTodayView: View {
                                })
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+                .solidSheet()
         }
     }
 
