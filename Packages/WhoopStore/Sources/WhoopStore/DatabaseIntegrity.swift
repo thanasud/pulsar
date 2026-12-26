@@ -35,6 +35,8 @@ public enum DatabaseIntegrity {
         func quickCheckRows(readonly: Bool) throws -> [String] {
             var config = Configuration()
             config.readonly = readonly
+            // A lock held for a moment must not read as a damaged file.
+            config.busyMode = .timeout(5)
             let dbQueue = try DatabaseQueue(path: path, configuration: config)
             return try dbQueue.read { db in try String.fetchAll(db, sql: "PRAGMA quick_check(1)") }
         }

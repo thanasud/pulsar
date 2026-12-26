@@ -219,6 +219,26 @@ public enum BackupArchive {
         try promote(partial, to: dest)
     }
 
+    /// The free space a backup of the database at `path` takes while it runs: the compacted copy (`LiveDatabaseCopy`),
+    /// the archive written beside it (deflate leaves a tenth to a fifth of a store, and the pages counted here are
+    /// not all full, so an eighth on top covers both) and a fixed margin. Nil when the database does not open.
+    public static func spaceNeeded(toBackUpDatabaseAt path: String) -> Int64? {
+        guard FileManager.default.fileExists(atPath: path) else { return nil }
+        var config = Configuration()
+        config.readonly = true
+        config.busyMode = .timeout(5)
+        guard let database = try? DatabaseQueue(path: path, configuration: config) else { return nil }
+        defer { try? database.close() }
+        let pages = try? database.read { db -> Int64 in
+            let count = try Int64.fetchOne(db, sql: "PRAGMA page_count") ?? 0
+            let free = try Int64.fetchOne(db, sql: "PRAGMA freelist_count") ?? 0
+            let size = try Int64.fetchOne(db, sql: "PRAGMA page_size") ?? 0
+            return max(0, count - free) * size
+        }
+        guard let data = pages else { return nil }
+        return data + data / 8 + 64 * 1024 * 1024
+    }
+
     /// The suffix a backup carries while it is being written. Never listed as a backup (`.noopbak` is not its
     /// ending), so a file a stopped app left behind cannot be offered for a restore.
     public static let partialSuffix = ".partial"

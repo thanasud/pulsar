@@ -188,7 +188,7 @@ enum BackupSync {
 #if os(iOS)
 /// The extra run time iOS grants an app that leaves the foreground while a backup is being written.
 @MainActor
-private final class BackupBackgroundTime {
+final class BackupBackgroundTime {
     private var id: UIBackgroundTaskIdentifier = .invalid
 
     static func begin() -> BackupBackgroundTime {
@@ -217,6 +217,7 @@ enum FolderBackup {
     private static let autoKey = "backupSync.auto"
     private static let lastKey = "backupSync.lastMs"
     private static let keepKey = "backupSync.keepCount"
+    private static let lastFailureKey = "backupSync.lastFailure"
     private static let internalKey = "backupSync.useInternalFolder"   // #52 picker-free fallback
 
     /// Default snapshots kept by prune: 7, i.e. a week of daily rollback points. (Mirrors the Android
@@ -375,23 +376,43 @@ enum FolderBackup {
 
     // MARK: - Backup / prune
 
+    /// How a run ended, with what to tell the wearer when it did not save a backup.
+    enum RunResult: Equatable {
+        case saved
+        /// Another run is writing, usually the daily catch-up that starts when the app opens. Not a failure.
+        case alreadyRunning
+        case folderUnavailable
+        case failed(String)
+
+        var message: String? {
+            switch self {
+            case .saved: return nil
+            case .alreadyRunning: return String(localized: "A backup is already being made. Wait for it to finish.")
+            case .folderUnavailable: return String(localized: "The backup folder can't be reached. Choose the folder again.")
+            case .failed(let reason): return reason
+            }
+        }
+    }
+
+    /// Why the last run failed, until one succeeds.
+    static var lastFailureMessage: String? { UserDefaults.standard.string(forKey: lastFailureKey) }
+
     /// Write one snapshot into the bookmarked folder, stamp the last-backup time, then prune to keepN.
-    /// Returns true on success. Runs the whole-DB ZIP off the caller's thread; never touches UI.
+    /// Runs the whole-DB ZIP off the caller's thread; never touches UI.
     /// `automatic` is the daily catch-up: only it rings the bell when backups keep failing, since a person
     /// who pressed Back up now is told on the spot.
     @discardableResult
-    static func backupNow(automatic: Bool = false, checkpoint: @escaping () async -> Bool) async -> Bool {
+    static func backupNow(automatic: Bool = false, checkpoint: @escaping () async -> Bool) async -> RunResult {
         // One run at a time: the catch-up fires on every return to the foreground and Back up now can be pressed
         // meanwhile, and a second run would remove the first one's partial file as a leftover.
         guard running.withLock({ busy in
             if busy { return false }
             busy = true
             return true
-        }) else { return false }
+        }) else { return .alreadyRunning }
         defer { running.withLock { $0 = false } }
         guard let folder = resolveFolder() else {
-            noteRun(.folderUnavailable, automatic: automatic)
-            return false
+            return ended(.folderUnavailable, automatic: automatic)
         }
         let scoped = folder.startAccessingSecurityScopedResource()
         defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
@@ -409,7 +430,8 @@ enum FolderBackup {
         // #1807: an oversize write still WROTE the file, so it is a success here. The folder sync has
         // nowhere to surface a warning and must not report failure for a backup that exists — the
         // interactive export is where the user is told, because that is where they can act on it.
-        switch await DataBackup.writeBackup(checkpoint: checkpoint, to: dest) {
+        let result = await DataBackup.writeBackup(checkpoint: checkpoint, to: dest)
+        switch result {
         case .exported, .exportedOversize: break
         default:
             // Remove whatever this run left behind, and note that this is the OPPOSITE of what the
@@ -421,8 +443,8 @@ enum FolderBackup {
             // run writes another. (A torn file already deleted itself; this covers the rest.)
             // Twin of the Android FolderBackup delete.
             try? FileManager.default.removeItem(at: dest)
-            noteRun(.writeFailed, automatic: automatic)
-            return false
+            if case .failure(let reason) = result { return ended(.failed(reason), automatic: automatic) }
+            return ended(.failed(String(localized: "Backup failed.")), automatic: automatic)
         }
 
         UserDefaults.standard.set(nowMs, forKey: lastKey)
@@ -433,8 +455,19 @@ enum FolderBackup {
         }
         prune(in: folder)
         BackupChecks.keepOnly(listSnapshots().map(\.file))
-        noteRun(.succeeded, automatic: automatic)
-        return true
+        return ended(.saved, automatic: automatic)
+    }
+
+    /// Keeps the reason for the page, counts the run and hands the result on.
+    private static func ended(_ result: RunResult, automatic: Bool) -> RunResult {
+        UserDefaults.standard.set(result.message, forKey: lastFailureKey)
+        switch result {
+        case .saved: noteRun(.succeeded, automatic: automatic)
+        case .folderUnavailable: noteRun(.folderUnavailable, automatic: automatic)
+        case .failed: noteRun(.writeFailed, automatic: automatic)
+        case .alreadyRunning: break
+        }
+        return result
     }
 
     /// Counts the run and, for the daily catch-up, rings the bell once backups have failed twice.
