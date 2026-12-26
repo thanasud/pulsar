@@ -15,7 +15,7 @@ import StrandTraining
 /// never disagree about a score. The timeline is assembled by `ForgeTimeline` from stored rows and works
 /// fully with the coach off; coach notes only join it when the coach is on.
 struct ForgeTodayView: View {
-    @ObservedObject var coach: AICoachEngine
+    let coach: AICoachEngine
     /// Live inputs for the Momentum feed: the raised alert, the strap battery, the cycle phase.
     var model: AppModel?
     let onProfile: () -> Void
@@ -1175,15 +1175,17 @@ struct ForgeTodayView: View {
                     }
                 }
                 if asking.contains(entry.id) {
-                    CoachThinkingLine(
-                        name: CoachIdentityStore.shared.identity.name,
-                        tool: coach.activeTool,
-                        transcribing: coach.transcribingVoice,
-                        phase: coach.phase,
-                        asked: coach.liveTurnAsked,
-                        since: coach.phaseSince,
-                        avatarSize: 22
-                    )
+                    ObservedReader(coach) {
+                        CoachThinkingLine(
+                            name: CoachIdentityStore.shared.identity.name,
+                            tool: coach.activeTool,
+                            transcribing: coach.transcribingVoice,
+                            phase: coach.phase,
+                            asked: coach.liveTurnAsked,
+                            since: coach.phaseSince,
+                            avatarSize: 22
+                        )
+                    }
                 } else if let question = inlineFailed[entry.id] {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("The coach did not answer. Try again.")
@@ -1228,33 +1230,37 @@ struct ForgeTodayView: View {
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous).fill(ForgeColor.fill))
-        } else if coachFeatureEnabled, coach.isConfigured {
-            if asking.contains(key) {
-                CoachThinkingLine(
-                    name: CoachIdentityStore.shared.identity.name,
-                    tool: coach.activeTool,
-                    transcribing: coach.transcribingVoice,
-                    phase: coach.phase,
-                    asked: coach.liveTurnAsked,
-                    since: coach.phaseSince,
-                    avatarSize: 22
-                )
-            } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    if inlineFailed[key] != nil {
-                        Text("The coach did not answer. Try again.")
-                            .font(ForgeFont.body)
-                            .foregroundStyle(ForgeColor.secondaryOnPicture)
-                    }
-                    ForgeChip(title: inlineFailed[key] != nil ? String(localized: "Try again") : String(localized: "Explain this"),
-                              systemImage: inlineFailed[key] != nil ? "arrow.clockwise" : "sparkles") {
-                        inlineFailed[key] = nil
-                        asking.insert(key)
-                        Task {
-                            let ok = await coach.explainInline(key: key, title: title, figures: figures)
-                            asking.remove(key)
-                            if !ok { inlineFailed[key] = "" }
-                            await load()
+        } else if coachFeatureEnabled {
+            ObservedReader(coach) {
+                if coach.isConfigured {
+                    if asking.contains(key) {
+                        CoachThinkingLine(
+                            name: CoachIdentityStore.shared.identity.name,
+                            tool: coach.activeTool,
+                            transcribing: coach.transcribingVoice,
+                            phase: coach.phase,
+                            asked: coach.liveTurnAsked,
+                            since: coach.phaseSince,
+                            avatarSize: 22
+                        )
+                    } else {
+                        VStack(alignment: .leading, spacing: 6) {
+                            if inlineFailed[key] != nil {
+                                Text("The coach did not answer. Try again.")
+                                    .font(ForgeFont.body)
+                                    .foregroundStyle(ForgeColor.secondaryOnPicture)
+                            }
+                            ForgeChip(title: inlineFailed[key] != nil ? String(localized: "Try again") : String(localized: "Explain this"),
+                                      systemImage: inlineFailed[key] != nil ? "arrow.clockwise" : "sparkles") {
+                                inlineFailed[key] = nil
+                                asking.insert(key)
+                                Task {
+                                    let ok = await coach.explainInline(key: key, title: title, figures: figures)
+                                    asking.remove(key)
+                                    if !ok { inlineFailed[key] = "" }
+                                    await load()
+                                }
+                            }
                         }
                     }
                 }
