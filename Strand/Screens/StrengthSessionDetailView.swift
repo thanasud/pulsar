@@ -396,6 +396,12 @@ struct StrengthSessionDetailView: View {
     private var zonesCard: some View {
         if let zones = zoneMinutes, zones.count == 5, zones.reduce(0, +) > 0 {
             let total = zones.reduce(0, +)
+            let shares = WorkoutZoneCoverage.fiveZoneShares(zones)
+            let coverage = WorkoutZoneCoverage.evaluate(
+                zoneMinutes: zones,
+                sessionSeconds: Double(max(0, breakdown.endTs - breakdown.startTs)),
+                hasHeartRate: !hrPoints.isEmpty
+            )
             VStack(alignment: .leading, spacing: NoopMetrics.gap) {
                 SectionHeader("HR Zones", overline: "From strap HR",
                               trailing: String(localized: "\(Int(total.rounded()))m in zone"))
@@ -406,14 +412,28 @@ struct StrengthSessionDetailView: View {
                                 ForEach(0..<5, id: \.self) { index in
                                     Rectangle()
                                         .fill(StrandPalette.hrZoneColor(index + 1))
-                                        .frame(width: max(0, CGFloat(zones[index] / total) * geo.size.width))
+                                        .frame(width: max(0, CGFloat(shares[index]) * geo.size.width))
                                 }
                             }
                         }
                         .frame(height: 28)
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(String(localized: "Heart-rate zone split: \((1...5).map { String(localized: "zone \($0) \(Int((zones[$0 - 1] / total * 100).rounded())) percent") }.joined(separator: ", "))"))
+                        .accessibilityLabel(String(localized: "Heart-rate zone split: \((1...5).map { String(localized: "zone \($0) \(Int((shares[$0 - 1] * 100).rounded())) percent") }.joined(separator: ", "))"))
+                        if let coverage, coverage.showBelowZone1 {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(StrandPalette.textTertiary.opacity(0.45))
+                                    .frame(width: 8, height: 8)
+                                Text("Below zone 1")
+                                    .font(StrandFont.footnote)
+                                    .foregroundStyle(StrandPalette.textSecondary)
+                                Spacer(minLength: 4)
+                                Text(String(localized: "\(WorkoutDuration.displayedMinutes(seconds: coverage.uncoveredMinutes * 60)) min"))
+                                    .font(StrandFont.footnote.weight(.semibold))
+                                    .foregroundStyle(StrandPalette.textSecondary)
+                            }
+                        }
                         HStack(spacing: 0) {
                             ForEach(0..<5, id: \.self) { index in
                                 VStack(alignment: .leading, spacing: 3) {
@@ -423,13 +443,18 @@ struct StrengthSessionDetailView: View {
                                             .frame(width: 9, height: 9)
                                         Text("Z\(index + 1)" as String).strandOverline()
                                     }
-                                    Text("\(Int((zones[index] / total * 100).rounded()))%")
+                                    Text("\(Int((shares[index] * 100).rounded()))%")
                                         .font(StrandFont.number(15))
                                         .foregroundStyle(StrandPalette.textPrimary)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .accessibilityElement(children: .combine)
                             }
+                        }
+                        if let coverage, coverage.hasUncoveredGap {
+                            Text(String(localized: "Heart rate for \(coverage.measuredDisplayMinutes) of \(coverage.sessionDisplayMinutes) min"))
+                                .font(StrandFont.footnote)
+                                .foregroundStyle(StrandPalette.textSecondary)
                         }
                         Text("Time in each %HRmax zone over this session, from your strap's own samples (approximate). It is not scored into anything — a lifting session's Effort already comes from that same heart rate.")
                             .font(StrandFont.footnote)
