@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Numeric app version already committed to source (for example 13.1.5)"
+        description: "Numeric app version already committed to source (for example 13.1.6)"
         required: true
-        default: "13.1.5"
+        default: "13.1.6"
 
 permissions:
   contents: write
