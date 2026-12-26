@@ -67,10 +67,10 @@ struct LiveWorkoutView: View {
             Button("Cancel", role: .cancel) { }
             if isShortRecording {
                 Button("Save short recording", action: endWorkout)
-                Button("Discard workout", role: .destructive, action: discardWorkout)
             } else {
                 Button("End workout", action: endWorkout)
             }
+            Button("Discard workout", role: .destructive, action: requestDiscardAfterEndAlert)
         } message: {
             if isShortRecording {
                 Text("Less than one minute recorded. Save it if this was intentional, or discard it.")
@@ -121,6 +121,13 @@ struct LiveWorkoutView: View {
 
     private func requestDiscard() {
         showDiscardConfirm = true
+    }
+
+    private func requestDiscardAfterEndAlert() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            showDiscardConfirm = true
+        }
     }
 
     private func endWorkout() {

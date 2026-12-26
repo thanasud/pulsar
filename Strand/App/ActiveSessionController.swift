@@ -57,6 +57,7 @@ final class ActiveSessionController: ObservableObject {
     @Published var endConfirmationRequested = false
     @Published var pendingStart: PendingStart?
     private var startAfterCompletion: PendingStart.Request?
+    private var isStartingCardio = false
     /// A strength draft found at launch whose last change is older than `staleAfterSeconds`.
     @Published var staleDraft: WorkoutDraft?
     /// The strength workout that just finished, for its summary.
@@ -269,12 +270,30 @@ final class ActiveSessionController: ObservableObject {
             chooseStrengthStart()
             return
         }
+        guard !isStartingCardio else { return }
         guard !hasLiveSession else {
             pendingStart = .init(request: .cardio(sport: sport, targetZone: targetZone,
                                                   gpsEnabled: gpsEnabled),
                                  runningTitle: runningTitle)
             return
         }
+        let catalogueSport = WorkoutCatalog.sport(named: sport)
+        let usesGPS = catalogueSport?.supportsRoute == true
+            && (gpsEnabled ?? catalogueSport?.defaultGpsEnabled ?? false)
+        if usesGPS && app.gpsRecorder.needsAuthorizationPrompt {
+            isStartingCardio = true
+            Task { @MainActor in
+                defer { isStartingCardio = false }
+                await app.gpsRecorder.requestAuthorizationIfNotDetermined()
+                guard app.workoutCompletion == nil, !hasLiveSession else { return }
+                startCardioNow(sport: sport, targetZone: targetZone, gpsEnabled: gpsEnabled, closingSheet: closingSheet)
+            }
+            return
+        }
+        startCardioNow(sport: sport, targetZone: targetZone, gpsEnabled: gpsEnabled, closingSheet: closingSheet)
+    }
+
+    private func startCardioNow(sport: String, targetZone: Int?, gpsEnabled: Bool?, closingSheet: Bool) {
         app.startWorkout(sport: sport, targetZone: targetZone, gpsEnabled: gpsEnabled)
         guard closingSheet else { isPresented = true; return }
         Task { @MainActor in
