@@ -36600,6 +36600,46 @@
   "%lld recorded sets will be removed, and so will all %lld linked parts of this workout. This cannot be undone.": {
    "new": true,
    "th": "ลบเซ็ตที่บันทึก %lld เซ็ต และเวิร์กเอาต์ทั้ง %lld ช่วงที่ผูกกัน กู้คืนไม่ได้"
+  },
+  "A backup is already being made. Wait for it to finish.": {
+   "new": true,
+   "th": "กำลังสำรองอยู่แล้ว รอให้เสร็จก่อน"
+  },
+  "The backup folder can't be reached. Choose the folder again.": {
+   "new": true,
+   "th": "เข้าโฟลเดอร์สำรองไม่ได้ เลือกโฟลเดอร์ใหม่"
+  },
+  "A backup needs about %@ free. %@ is free now. Free some space, then try again.": {
+   "new": true,
+   "th": "ต้องมีที่ว่างราว %1$@ ตอนนี้ว่าง %2$@ ลบของที่ไม่ใช้ แล้วลองใหม่"
+  },
+  "Alerts and shortcuts": {
+   "new": true,
+   "th": "แจ้งเตือนและคำสั่งลัด"
+  },
+  "Alerts, reminders and Siri": {
+   "new": true,
+   "th": "แจ้งเตือน เตือนความจำ และ Siri"
+  },
+  "Theme, Today cards, language and units": {
+   "new": true,
+   "th": "ธีม การ์ดหน้าวันนี้ ภาษา และหน่วย"
+  },
+  "Data and scores": {
+   "new": true,
+   "th": "ข้อมูลและคะแนน"
+  },
+  "Backup, Apple Health, storage and calculations": {
+   "new": true,
+   "th": "สำรองข้อมูล Apple Health พื้นที่ และการคำนวณ"
+  },
+  "Help and about": {
+   "new": true,
+   "th": "ช่วยเหลือและเกี่ยวกับแอป"
+  },
+  "Guides, diagnostics and version": {
+   "new": true,
+   "th": "คู่มือ วินิจฉัย และเวอร์ชัน"
   }
  },
  "StrandiOS/Resources/AppShortcuts.xcstrings": {
