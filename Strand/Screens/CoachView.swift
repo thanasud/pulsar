@@ -641,7 +641,9 @@ struct CoachView: View {
     private var chatBody: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
+                // Not lazy: anchored to its end, a lazy stack could go round in layout for ever after a send and
+                // freeze the app. Settled replies are compared by their text, so a full chat stays cheap.
+                VStack(alignment: .leading, spacing: 0) {
                     CoachChatHero(name: identityStore.identity.name, isPrivate: isPrivateChat,
                                   size: coach.messages.isEmpty ? 176 : 150) {
                         liveStatus(resting: heroStatus)
@@ -2268,6 +2270,7 @@ private struct CoachHalfSheet<Content: View>: View {
         content()
             .presentationDetents([.medium, .large], selection: $detent)
             .presentationDragIndicator(.visible)
+            .solidSheet()
             .onAppear {
                 coach.openChatFullHeight = false
             }
