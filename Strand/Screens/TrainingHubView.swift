@@ -1472,8 +1472,8 @@ struct NativeWorkoutLoggerView: View {
     @State private var sessionRpe: Double?
     @State private var confirmingDiscard = false
     @FocusState private var focusedSetField: TrainingSetField?
-    /// What is typed into the focused decimal field, kept as typed until focus moves on.
-    @State private var typedDecimals: [TrainingSetField: String] = [:]
+    /// Buffers typed numbers per field so typing does not redraw the logger or spam the Live Activity.
+    @State private var fieldCoordinator = TrainingSetFieldCoordinator()
     @State private var historyRequest: TrainingHistoryRequest?
     @State private var effortRequest: EffortPickerRequest?
     @State private var restRequest: TrainingRestRequest?
@@ -1549,8 +1549,7 @@ struct NativeWorkoutLoggerView: View {
                 // their exercises every set and stay put, which would otherwise jump on every check.
                 // The pad covers the lower half; the row being typed moves to the middle.
                 .onChangeCompat(of: focusedSetField) { field in
-                    // A field starts from its stored value each time it gains focus.
-                    typedDecimals.removeAll()
+                    fieldCoordinator.commitAll()
                     guard let field else { return }
                     withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(field.setId, anchor: .center) }
                 }
@@ -1697,6 +1696,7 @@ struct NativeWorkoutLoggerView: View {
                 finishNow()
             }
             .onChange(of: scenePhase) { phase in
+                if phase != .active { fieldCoordinator.commitAll() }
                 if phase == .active { model.appReturnedToForeground() }
                 else if phase == .background { model.appMovedToBackground() }
             }
@@ -2619,6 +2619,7 @@ struct NativeWorkoutLoggerView: View {
                                      ?? String(localized: "Not rated")))
         }
         Button {
+            fieldCoordinator.commitAll()
             model.toggleSet(exerciseIndex: exerciseIndex, setIndex: setIndex)
             setCompletionHaptic()
         } label: {
@@ -2820,46 +2821,50 @@ struct NativeWorkoutLoggerView: View {
         return TrainingPreferences.weightStep(for: equipment)
     }
 
-    /// While the field has focus it shows exactly what was typed, so "12." stays on the screen on the way
-    /// to "12.5". A field bound to the number re-rendered "12." as "12" after each keystroke and "12.5"
-    /// became 125 (tester report 2026-11-28). Every keystroke that reads as a number is stored at once,
-    /// with "," and "." both taken as the decimal separator, whichever the keypad offers. Without focus
-    /// the field shows the stored value in the reader's locale, without grouping, so an edit cannot read
-    /// a thousands separator as a decimal one.
+    /// Buffers text inside a child view while focused and commits via `fieldCoordinator` on blur,
+    /// Done, set check, plate calculator, Finish, backgrounding, or after 0.6 s of idle typing.
     private func decimalField(_ value: Double?, field: TrainingSetField, suggested: Bool = false,
                               onCommit: @escaping (Double?) -> Void) -> some View {
         let stored = value.map { $0.formatted(.number.grouping(.never).precision(.fractionLength(0...2))) } ?? ""
-        return TextField("—", text: Binding(
-            get: { focusedSetField == field ? (typedDecimals[field] ?? stored) : stored },
-            set: { typed in
-                typedDecimals[field] = typed
-                if typed.trimmingCharacters(in: .whitespaces).isEmpty {
+        return TrainingSetNumberField(
+            stored: stored,
+            field: field,
+            decimal: true,
+            suggested: suggested,
+            differentiateWithoutColor: differentiateWithoutColor,
+            focusedSetField: $focusedSetField,
+            coordinator: fieldCoordinator,
+            onCommitText: { typed in
+                let trimmed = typed.trimmingCharacters(in: .whitespaces)
+                if trimmed.isEmpty {
                     onCommit(nil)
-                } else if let number = LiftFormat.number(typed) {
+                } else if let number = LiftFormat.number(trimmed) {
                     onCommit(number)
                 }
-            }))
-            .trainingNumberKeyboard(decimal: true)
-            .focused($focusedSetField, equals: field)
-
-            .multilineTextAlignment(.center)
-            .font(StrandFont.subhead.monospacedDigit())
-            .foregroundStyle(suggested ? StrandPalette.textTertiary : StrandPalette.textPrimary)
-            // Grey alone tells a suggestion from a typed value; without colour cues it also slants.
-            .italic(suggested && differentiateWithoutColor)
+            }
+        )
     }
 
     private func integerField(_ value: Int?, field: TrainingSetField, suggested: Bool = false,
                               onCommit: @escaping (Int?) -> Void) -> some View {
-        TextField("—", value: Binding(get: { value }, set: { onCommit($0) }), format: .number)
-            .trainingNumberKeyboard(decimal: false)
-            .focused($focusedSetField, equals: field)
-
-            .multilineTextAlignment(.center)
-            .font(StrandFont.subhead.monospacedDigit())
-            .foregroundStyle(suggested ? StrandPalette.textTertiary : StrandPalette.textPrimary)
-            // Grey alone tells a suggestion from a typed value; without colour cues it also slants.
-            .italic(suggested && differentiateWithoutColor)
+        let stored = value.map(String.init) ?? ""
+        return TrainingSetNumberField(
+            stored: stored,
+            field: field,
+            decimal: false,
+            suggested: suggested,
+            differentiateWithoutColor: differentiateWithoutColor,
+            focusedSetField: $focusedSetField,
+            coordinator: fieldCoordinator,
+            onCommitText: { typed in
+                let trimmed = typed.trimmingCharacters(in: .whitespaces)
+                if trimmed.isEmpty {
+                    onCommit(nil)
+                } else if let number = Int(trimmed) {
+                    onCommit(number)
+                }
+            }
+        )
     }
 
     /// A prefilled value nobody has typed, copied or completed yet: grey, like a suggestion.
@@ -3103,7 +3108,10 @@ struct NativeWorkoutLoggerView: View {
                 }
             }
             Spacer()
-            Button("Done") { focusedSetField = nil }.fontWeight(.semibold)
+            Button("Done") {
+                fieldCoordinator.commitAll()
+                focusedSetField = nil
+            }.fontWeight(.semibold)
         }
         .font(StrandFont.subhead)
         .padding(.horizontal, NoopMetrics.screenPadding)
@@ -3114,6 +3122,7 @@ struct NativeWorkoutLoggerView: View {
     /// Committing the typed weight first, so the calculator starts from the number on the pad.
     private func openPlateCalculatorForFocusedField() {
         guard let field = focusedSetField else { return }
+        fieldCoordinator.commitAll()
         focusedSetField = nil
         Task { @MainActor in
             await Task.yield()
@@ -3198,6 +3207,7 @@ struct NativeWorkoutLoggerView: View {
     }
 
     private func requestFinish() {
+        fieldCoordinator.commitAll()
         let validation = NativeWorkoutEngine.completionValidation(for: model.draft)
         if validation.state == .partial {
             confirmingPartialFinish = true
@@ -3651,6 +3661,90 @@ private struct TrainingSetField: Hashable {
     enum Metric: Hashable { case weight, reps, leftReps, rightReps, distance }
     let setId: UUID
     let metric: Metric
+}
+
+/// Plain (non-observable) coordinator holding dirty typed numbers for the active workout logger.
+/// Commits synchronously on blur, Done, set check, plate calculator, Finish, backgrounding, or
+/// after 0.6 s of idle typing so the logger never redraws on every keystroke and never loses input.
+@MainActor
+private final class TrainingSetFieldCoordinator {
+    private var draftText: [TrainingSetField: String] = [:]
+    private var committers: [TrainingSetField: (String) -> Void] = [:]
+    private var debounceTasks: [TrainingSetField: Task<Void, Never>] = [:]
+    private var dirty: Set<TrainingSetField> = []
+
+    func textChanged(_ field: TrainingSetField, text: String, commit: @escaping (String) -> Void) {
+        draftText[field] = text
+        committers[field] = commit
+        dirty.insert(field)
+        debounceTasks[field]?.cancel()
+        debounceTasks[field] = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            guard !Task.isCancelled else { return }
+            self?.commit(field)
+        }
+    }
+
+    func commit(_ field: TrainingSetField) {
+        debounceTasks.removeValue(forKey: field)?.cancel()
+        guard dirty.remove(field) != nil,
+              let text = draftText.removeValue(forKey: field),
+              let action = committers.removeValue(forKey: field) else {
+            draftText.removeValue(forKey: field)
+            committers.removeValue(forKey: field)
+            return
+        }
+        action(text)
+    }
+
+    func commitAll() {
+        let fields = Array(dirty)
+        for field in fields {
+            commit(field)
+        }
+    }
+}
+
+/// Child editor for decimal and integer set fields that owns its text while focused so typing does
+/// not invalidate the parent logger view.
+private struct TrainingSetNumberField: View {
+    let stored: String
+    let field: TrainingSetField
+    let decimal: Bool
+    let suggested: Bool
+    let differentiateWithoutColor: Bool
+    var focusedSetField: FocusState<TrainingSetField?>.Binding
+    let coordinator: TrainingSetFieldCoordinator
+    let onCommitText: (String) -> Void
+
+    @State private var text: String = ""
+
+    var body: some View {
+        TextField("—", text: Binding(
+            get: { focusedSetField.wrappedValue == field ? text : stored },
+            set: { typed in
+                text = typed
+                coordinator.textChanged(field, text: typed, commit: onCommitText)
+            }
+        ))
+        .trainingNumberKeyboard(decimal: decimal)
+        .focused(focusedSetField, equals: field)
+        .multilineTextAlignment(.center)
+        .font(StrandFont.subhead.monospacedDigit())
+        .foregroundStyle(suggested ? StrandPalette.textTertiary : StrandPalette.textPrimary)
+        // Grey alone tells a suggestion from a typed value; without colour cues it also slants.
+        .italic(suggested && differentiateWithoutColor)
+        .onChangeCompat(of: focusedSetField.wrappedValue == field) { isFocused in
+            if isFocused {
+                text = stored
+            } else {
+                coordinator.commit(field)
+            }
+        }
+        .onDisappear {
+            coordinator.commit(field)
+        }
+    }
 }
 
 private extension View {

@@ -247,16 +247,21 @@ final class LiveActivityController {
     /// and advances the generation, preventing an old request from recreating a finished banner.
     private var workoutStartTask: Task<Void, Never>?
     private var workoutGeneration = 0
+    /// Throttles non-structural workout updates to at most 1 Hz without dropping the latest state.
+    private var pendingWorkoutUpdate: Task<Void, Never>?
+    private var deferredWorkout: NOOPActivityAttributes.Workout?
+    private var deferredWorkoutContent: ActivityContent<NOOPActivityAttributes.ContentState>?
     /// A workout start iOS refused because NOOP was not yet active, retried once it is. A restored, paused
     /// workout with no strap publishes nothing else, so without this its banner never appeared.
     private var deferredWorkoutStart: NSObjectProtocol?
 
     /// Shows the running workout, or ends the workout activity when `snapshot` is nil. A workout activity
     /// lives as long as the session, not as long as the strap connection. Structural changes (pause, a rest
-    /// starting or ending, a set completed) are pushed at once; heart rate and distance at most every 2 s.
+    /// starting or ending, a set completed) are pushed at once; other updates at most every 1 s, keeping the last.
     func updateWorkout(_ snapshot: LiveWorkoutActivitySnapshot?, now: Date = Date()) {
         guard let snapshot else {
             workoutSkipLogged = nil
+            clearDeferredWorkoutUpdate()
             invalidateWorkoutStart()
             guard currentWorkout != nil || activity?.attributes.title == Self.workoutTitle
                     || Self.hasListedWorkoutActivity else { return }
@@ -319,10 +324,34 @@ final class LiveActivityController {
         let showsWorkout = currentWorkout != nil && activity?.attributes.title == Self.workoutTitle
         if let activity, showsWorkout {
             let structural = Self.isStructuralChange(from: currentWorkout, to: workout)
-            guard structural || now.timeIntervalSince(lastPush) > 2 else { return }
-            currentWorkout = workout
-            lastPush = now
-            Task { await activity.update(content) }
+            let elapsed = now.timeIntervalSince(lastPush)
+            if structural || elapsed >= 1 {
+                clearDeferredWorkoutUpdate()
+                currentWorkout = workout
+                lastPush = now
+                Task { await activity.update(content) }
+            } else {
+                deferredWorkout = workout
+                deferredWorkoutContent = content
+                if pendingWorkoutUpdate == nil {
+                    let waitSeconds = max(0, 1 - elapsed)
+                    pendingWorkoutUpdate = Task { @MainActor [weak self] in
+                        try? await Task.sleep(nanoseconds: UInt64(waitSeconds * 1_000_000_000))
+                        guard !Task.isCancelled, let self else { return }
+                        self.pendingWorkoutUpdate = nil
+                        guard let activity = self.activity,
+                              activity.attributes.title == Self.workoutTitle,
+                              self.currentWorkout != nil,
+                              let pendingState = self.deferredWorkout,
+                              let pendingContent = self.deferredWorkoutContent else { return }
+                        self.deferredWorkout = nil
+                        self.deferredWorkoutContent = nil
+                        self.currentWorkout = pendingState
+                        self.lastPush = Date()
+                        Task { await activity.update(pendingContent) }
+                    }
+                }
+            }
             return
         }
         // ActivityKit only accepts a new activity from the foreground app. Leave `currentWorkout` unset so the
@@ -366,10 +395,18 @@ final class LiveActivityController {
     }
 
     private func invalidateWorkoutStart() {
+        clearDeferredWorkoutUpdate()
         workoutGeneration += 1
         workoutStartTask?.cancel()
         workoutStartTask = nil
         isStarting = false
+    }
+
+    private func clearDeferredWorkoutUpdate() {
+        pendingWorkoutUpdate?.cancel()
+        pendingWorkoutUpdate = nil
+        deferredWorkout = nil
+        deferredWorkoutContent = nil
     }
 
     /// The last reason a workout banner was not shown, logged once rather than on every publish. Cleared when one
@@ -440,7 +477,8 @@ final class LiveActivityController {
             || old.notice != new.notice
             || old.setsDone != new.setsDone
             || old.setsTotal != new.setsTotal
-            || old.nextSet != new.nextSet
+            || old.nextSet?.id != new.nextSet?.id
+            || old.nextSet?.canComplete != new.nextSet?.canComplete
             || old.title != new.title
             || old.elapsedAnchor != new.elapsedAnchor
     }
