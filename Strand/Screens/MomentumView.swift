@@ -551,18 +551,36 @@ enum MomentumSymbol {
 struct MomentumScreen: View {
     @ObservedObject private var store = MomentumStore.shared
     @EnvironmentObject private var repo: Repository
+    #if os(iOS)
+    @EnvironmentObject private var router: NavRouter
+    @AppStorage(LiveSessionPrefs.betaKey) private var liveSessionsBeta = true
+    #endif
     @State private var showGoalJourney = false
 
-    /// What this surface can honour on its own. Charge-breakdown and live-session are Today's sheets and
-    /// its state; offering them here would draw buttons that do nothing, so they are simply not drawn.
-    private static let servable: Set<MomentumDestination> = [.goalJourney]
+    /// What this surface can honour on its own. On iPhone the shell also opens Live Sessions through
+    /// `NavRouter.openLiveSession()` while its toggle is on; Charge breakdown remains Today's sheet.
+    private var servable: Set<MomentumDestination> {
+        #if os(iOS)
+        return liveSessionsBeta ? [.goalJourney, .liveSession] : [.goalJourney]
+        #else
+        return [.goalJourney]
+        #endif
+    }
 
     var body: some View {
         MomentumView(messages: store.messages,
                      isResolved: store.updatedAt != nil,
                      recentDays: store.recentDays.isEmpty ? repo.days : store.recentDays,
-                     onAction: { if $0 == .goalJourney { showGoalJourney = true } },
-                     availableDestinations: Self.servable)
+                     onAction: { destination in
+                         switch destination {
+                         case .goalJourney: showGoalJourney = true
+                         #if os(iOS)
+                         case .liveSession: if liveSessionsBeta { router.openLiveSession() }
+                         #endif
+                         default: break
+                         }
+                     },
+                     availableDestinations: servable)
             .sheet(isPresented: $showGoalJourney) {
                 NavigationStack {
                     CoachGoalJourneyScreen()

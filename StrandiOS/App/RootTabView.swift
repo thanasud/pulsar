@@ -592,9 +592,11 @@ struct RootTabView: View {
             case .liveSession:
                 // The Start entry no longer lives on Today (it moved into the quick-action menu), so a
                 // deep-link presents the session cover straight from the shell instead of switching tabs
-                // and hoping the user finds a card. Mirrors how `.breathe` skips the menu step below.
-                showLiveSession = true
+                // and hoping the user finds a card. Close open sheets first because Momentum can also be
+                // open inside the "You" sheet, and iOS drops a cover asked for while a sheet is up.
+                router.presentLiveSession = false
                 router.requestedDestination = nil
+                closeSheets { showLiveSession = true }
             case .breathe:
                 // Reuses the SAME quick-action sheet machinery `.activeWorkout` does for `.live` — the
                 // coach chat's action row asks for Breathe directly, skipping the quick-action MENU step.
