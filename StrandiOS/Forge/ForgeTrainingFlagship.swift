@@ -454,7 +454,22 @@ struct ForgeLadderPlanPage: View {
     var body: some View {
         ScrollView {
             LoadingFade(loaded: state != nil) {
-                PageLoading(what: "Loading your sessions…", title: "Reading your sessions", symbol: "figure.run")
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(TrainingFlagshipText.planName(kind))
+                        .font(ForgeFont.largeTitle)
+                        .foregroundStyle(ForgeColor.text)
+                    RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
+                        .fill(ForgeColor.card)
+                        .frame(height: 116)
+                    RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
+                        .fill(ForgeColor.card)
+                        .frame(height: 200)
+                    RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
+                        .fill(ForgeColor.card)
+                        .frame(height: 96)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Loading your sessions…"))
             } content: {
                 VStack(alignment: .leading, spacing: 16) {
                     if let state {

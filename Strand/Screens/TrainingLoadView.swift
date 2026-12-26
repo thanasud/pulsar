@@ -283,7 +283,24 @@ struct TrainingLoadView: View {
                                                   : classicOnlySubtitle("Your last seven days, compared with your own training history."),
                        onRefresh: { await model.load(repo: repo) }) {
             LoadingFade(loaded: model.loaded) {
-                PageLoading(what: "Loading your sessions…", title: "Reading your sessions", symbol: "chart.bar.fill")
+                VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                    HStack(spacing: NoopMetrics.space3) {
+                        RoundedRectangle(cornerRadius: NoopMetrics.cardRadius, style: .continuous)
+                            .fill(StrandPalette.surfaceRaised)
+                            .frame(height: 116)
+                        RoundedRectangle(cornerRadius: NoopMetrics.cardRadius, style: .continuous)
+                            .fill(StrandPalette.surfaceRaised)
+                            .frame(height: 116)
+                    }
+                    RoundedRectangle(cornerRadius: NoopMetrics.cardRadius, style: .continuous)
+                        .fill(StrandPalette.surfaceRaised)
+                        .frame(height: 220)
+                    RoundedRectangle(cornerRadius: NoopMetrics.cardRadius, style: .continuous)
+                        .fill(StrandPalette.surfaceRaised)
+                        .frame(height: 100)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Loading your sessions…"))
             } content: {
                 VStack(alignment: .leading, spacing: 20) {
                     if page == .fitness {

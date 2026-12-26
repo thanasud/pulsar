@@ -277,8 +277,24 @@ struct ForgeWorkoutDetailHost: View {
 
     var body: some View {
         LoadingFade(loaded: looked) {
-            PageLoading(what: "Reading the session…", title: "Reading your sessions", symbol: "figure.run")
-                .padding(16)
+            VStack(alignment: .leading, spacing: 16) {
+                Text(WorkoutSource.localizedDisplaySport(sport))
+                    .font(ForgeFont.largeTitle)
+                    .foregroundStyle(ForgeColor.text)
+                RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
+                    .fill(ForgeColor.card)
+                    .frame(height: 112)
+                RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
+                    .fill(ForgeColor.card)
+                    .frame(height: 180)
+                RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
+                    .fill(ForgeColor.card)
+                    .frame(height: 96)
+                Spacer(minLength: 0)
+            }
+            .padding(16)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Reading the session…"))
         } content: {
             if let lift {
                 // A logged strength session opens its own analysis: exercises, sets and volume, with the
