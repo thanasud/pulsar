@@ -70,8 +70,7 @@ struct ForgeSleepView: View {
                         ForgeSearchButton()
                     }.id("forge-sleep-top")
                     LoadingFade(loaded: loaded) {
-                        PageLoading(what: "Loading your sleep history…", title: "Reading your sleep history",
-                                    symbol: "moon.fill", minHeight: 560)
+                        nightLoadingOutline
                     } content: {
                         VStack(alignment: .leading, spacing: 14) {
                             // The page as one story (owner, 2026-11-28): last night, the night in detail, tonight, the
@@ -223,6 +222,38 @@ struct ForgeSleepView: View {
     private struct NightRequest: Equatable {
         let offset: Int
         let revision: SleepPresentationRevision?
+    }
+
+    private var nightLoadingOutline: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(ForgeColor.fill)
+                .frame(height: 44)
+            HStack(alignment: .center, spacing: 16) {
+                VStack(alignment: .leading, spacing: 10) {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(ForgeColor.fill)
+                        .frame(width: 96, height: 14)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(ForgeColor.fill)
+                        .frame(width: 140, height: 40)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(ForgeColor.fill)
+                        .frame(width: 168, height: 14)
+                }
+                Spacer(minLength: 8)
+                Circle()
+                    .stroke(ForgeColor.fill, lineWidth: 10)
+                    .frame(width: 84, height: 84)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .forgeCard(radius: ForgeRadius.card, padding: 16)
+            RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
+                .fill(ForgeColor.card)
+                .frame(height: 120)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Reading your sleep history"))
     }
 
     // MARK: Night navigation
