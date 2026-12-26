@@ -1515,7 +1515,9 @@ struct NativeWorkoutLoggerView: View {
         NavigationStack {
             ScrollView {
                 ScrollViewReader { proxy in
-                LazyVStack(spacing: 14) {
+                // Not lazy: with finished sets, scrolling to the cards below sent the lazy stack into an endless layout
+                // pass, which froze a running workout at full CPU.
+                VStack(spacing: 14) {
                     if forgeSkin {
                         ForgeLoggerHeartCard(provider: model.isRetrospective ? .none : loggerProvider,
                                              sourceText: physiologySource, model: model,

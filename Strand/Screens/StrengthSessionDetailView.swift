@@ -69,7 +69,9 @@ struct StrengthSessionDetailView: View {
     private var content: some View {
             ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
+                // Not lazy: with the figures' own lazy grid inside, one scroll sent a session whose heart rate
+                // chart is on the page into an endless layout pass and froze the app at full CPU.
+                VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
                     if NoopVisualStyle.skin == .forge {
                         forgeHeader
                         forgeStats
