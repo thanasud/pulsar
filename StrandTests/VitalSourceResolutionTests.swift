@@ -288,7 +288,7 @@ final class VitalSourceResolutionTests: XCTestCase {
         let spo2Series = rows.compactMap { row in row.metric.spo2Pct.map { (day: row.metric.day, value: $0) } }
 
         let respTile = readings.first { $0.key == "resp" }!
-        let respPage = MetricExplorerView.rangeVerdict(
+        let respPage = MetricDetailView.rangeVerdict(
             metricKey: "resp_rate",
             latest: (day: "2026-08-20", value: 19.5),
             allSeries: respSeries,
@@ -297,7 +297,7 @@ final class VitalSourceResolutionTests: XCTestCase {
         XCTAssertEqual(respPage?.text, respTile.stateText)
         XCTAssertEqual(respPage?.inRange, respTile.banding.band == .inRange)
 
-        let spo2PageEstimated = MetricExplorerView.rangeVerdict(
+        let spo2PageEstimated = MetricDetailView.rangeVerdict(
             metricKey: "spo2",
             latest: (day: "2026-08-20", value: 97),
             allSeries: spo2Series,
@@ -308,7 +308,7 @@ final class VitalSourceResolutionTests: XCTestCase {
         XCTAssertEqual(spo2PageEstimated?.inRange, true)
 
         let spo2Tile = readings.first { $0.key == "spo2" }!
-        let spo2Page = MetricExplorerView.rangeVerdict(
+        let spo2Page = MetricDetailView.rangeVerdict(
             metricKey: "spo2",
             latest: (day: "2026-08-20", value: 97),
             allSeries: spo2Series,
