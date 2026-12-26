@@ -274,6 +274,51 @@ final class VitalSourceResolutionTests: XCTestCase {
         XCTAssertEqual(BodyVitalSigns.catalogKey(for: "spo2raw"), "spo2")
     }
 
+    func testVitalTileAndMetricPageShareSameVerdict() {
+        let rows: [SourcedDailyMetric] = (1...20).map { offset in
+            let day = String(format: "2026-08-%02d", offset)
+            return SourcedDailyMetric(
+                metric: daily(day: day, spo2Pct: 97, respRateBpm: offset == 20 ? 19.5 : 14.5),
+                source: .noopComputed
+            )
+        }
+        let now = localNoon(day: "2026-08-20")
+        let readings = BodyVitalSigns.readings(sourceRows: rows, temperatureUnit: .celsius, now: now)
+        let respSeries = rows.compactMap { row in row.metric.respRateBpm.map { (day: row.metric.day, value: $0) } }
+        let spo2Series = rows.compactMap { row in row.metric.spo2Pct.map { (day: row.metric.day, value: $0) } }
+
+        let respTile = readings.first { $0.key == "resp" }!
+        let respPage = MetricExplorerView.rangeVerdict(
+            metricKey: "resp_rate",
+            latest: (day: "2026-08-20", value: 19.5),
+            allSeries: respSeries,
+            window: respSeries.map(\.value)
+        )
+        XCTAssertEqual(respPage?.text, respTile.stateText)
+        XCTAssertEqual(respPage?.inRange, respTile.banding.band == .inRange)
+
+        let spo2PageEstimated = MetricExplorerView.rangeVerdict(
+            metricKey: "spo2",
+            latest: (day: "2026-08-20", value: 97),
+            allSeries: spo2Series,
+            window: spo2Series.map(\.value),
+            spo2IsEstimated: true
+        )
+        XCTAssertEqual(spo2PageEstimated?.text, String(localized: "Estimated"))
+        XCTAssertEqual(spo2PageEstimated?.inRange, true)
+
+        let spo2Tile = readings.first { $0.key == "spo2" }!
+        let spo2Page = MetricExplorerView.rangeVerdict(
+            metricKey: "spo2",
+            latest: (day: "2026-08-20", value: 97),
+            allSeries: spo2Series,
+            window: spo2Series.map(\.value),
+            spo2IsEstimated: false
+        )
+        XCTAssertEqual(spo2Page?.text, spo2Tile.stateText)
+        XCTAssertEqual(spo2Page?.inRange, spo2Tile.banding.band == .inRange)
+    }
+
     // MARK: - Fixtures
 
     private func daily(
