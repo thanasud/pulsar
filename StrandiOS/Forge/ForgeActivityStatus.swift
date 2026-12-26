@@ -53,6 +53,7 @@ struct ForgeStatusChip: View {
         .sheet(isPresented: $editing) {
             ActivityStatusQuickSheet()
                 .presentationDetents([.medium, .large])
+                .solidSheet()
                 .presentationDragIndicator(.visible)
         }
     }

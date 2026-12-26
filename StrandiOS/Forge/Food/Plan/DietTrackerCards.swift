@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import StrandCore
+import StrandDesign
 
 /// The way to the goal weight (owner, 2026-11-10): the picture of the stage reached, where the trend stands in
 /// words, and a path with five stones. Holding shows the ridge and whether the trend stays within a kilogram.
@@ -266,6 +267,7 @@ struct DietBurnCard: View {
                 .padding(16)
             }
             .presentationDetents([.medium, .large])
+            .solidSheet()
         }
     }
 

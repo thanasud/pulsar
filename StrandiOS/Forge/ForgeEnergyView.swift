@@ -195,6 +195,7 @@ struct ForgeEnergyView: View {
                 }
         }
         .presentationDetents([.medium])
+        .solidSheet()
     }
 
     // MARK: - Hero

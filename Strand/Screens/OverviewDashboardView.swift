@@ -495,6 +495,7 @@ struct OverviewDashboardView: View {
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showDayPicker = false } } }
         }
         .presentationDetents([.medium])
+        .solidSheet()
     }
 
     /// The real value behind a "Deine Gesundheit" row. Covers everything `TrendsMetricStrip.valueText`

@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import StrandCore
+import StrandDesign
 import WhoopStore
 
 /// One entry: change the amount, the time or the meal, or delete it.
@@ -87,6 +88,7 @@ struct FoodEntrySheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .solidSheet()
         .task { await loadProduct() }
         .sheet(isPresented: $correcting) {
             if let product {

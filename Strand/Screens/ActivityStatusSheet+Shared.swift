@@ -223,6 +223,7 @@ struct ActivityStatusChipCompact: View {
         .sheet(isPresented: $showSheet) {
             SharedActivityStatusSheet(status: $status)
                 .presentationDetents([.medium, .large])
+                .solidSheet()
         }
     }
 }

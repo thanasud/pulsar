@@ -50,6 +50,7 @@ struct DashboardArrangeHintSheet: View {
         .padding(NoopMetrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .presentationDetents([.height(280)])
+        .solidSheet()
         .presentationDragIndicator(.visible)
     }
 }

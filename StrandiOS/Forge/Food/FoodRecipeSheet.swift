@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 
 /// Save a meal's foods as a recipe: a name and how many servings they make.
 struct FoodRecipeSheet: View {
@@ -31,6 +32,7 @@ struct FoodRecipeSheet: View {
             }
         }
         .presentationDetents([.medium])
+        .solidSheet()
     }
 
     private func cancel() { dismiss() }

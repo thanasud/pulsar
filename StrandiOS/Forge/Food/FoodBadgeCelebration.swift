@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import StrandCore
+import StrandDesign
 
 /// The short celebration of a newly earned badge.
 struct FoodBadgeCelebration: View {
@@ -30,6 +31,7 @@ struct FoodBadgeCelebration: View {
         }
         .padding(24)
         .presentationDetents([.medium])
+        .solidSheet()
         .sensoryFeedback(.success, trigger: shown)
         .onAppear(perform: appear)
     }

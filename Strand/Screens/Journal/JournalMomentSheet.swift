@@ -60,6 +60,7 @@ struct JournalMomentSheet: View {
         }
         .onPreferenceChange(HeightKey.self) { height = $0 }
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(height)])
+        .solidSheet()
         .presentationDragIndicator(.visible)
         .onDisappear(perform: finish)
     }

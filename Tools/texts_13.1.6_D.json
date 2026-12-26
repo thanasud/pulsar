@@ -3,5 +3,7 @@
   "Deleted": "ลบแล้ว",
   "Undo": "เลิกทำ",
   "Added to %@": "เพิ่มใน %@ แล้ว",
-  "Copied to %@": "คัดลอกไป %@ แล้ว"
+  "Copied to %@": "คัดลอกไป %@ แล้ว",
+  "You typed %@ kcal for this day. That wins over meals logged here.": "คุณพิมพ์ %@ กิโลแคลอรีสำหรับวันนี้ ค่านี้ใช้แทนมื้อที่บันทึกที่นี่",
+  "%@ logged %@ kcal of food for this day. Once you log meals here, they count instead.": "%@ บันทึกอาหาร %@ กิโลแคลอรีสำหรับวันนี้ พอบันทึกมื้อที่นี่ จะนับมื้อนั้นแทน"
 }

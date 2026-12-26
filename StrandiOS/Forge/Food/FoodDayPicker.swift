@@ -2,6 +2,7 @@
 import SwiftUI
 import StrandCore
 import StrandAnalytics
+import StrandDesign
 
 /// The day the Food page shows: the day before and after a tap away, the date itself opens a calendar, and a
 /// way back to today whenever another day is shown (owner, 2026-11-25). Swiping and the week strip still work.
@@ -19,8 +20,10 @@ struct FoodDayPicker: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Button("Previous day", systemImage: "chevron.left") { model.shiftDay(by: -1) }
-                .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+            Button { model.shiftDay(by: -1) } label: {
+                Image(systemName: "chevron.left").frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text("Previous day"))
             Spacer(minLength: 0)
             Button { choosing = true } label: {
                 HStack(spacing: 6) {
@@ -38,8 +41,10 @@ struct FoodDayPicker: View {
                     .transition(.opacity)
             }
             Spacer(minLength: 0)
-            Button("Next day", systemImage: "chevron.right") { model.shiftDay(by: 1) }
-                .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+            Button { model.shiftDay(by: 1) } label: {
+                Image(systemName: "chevron.right").frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text("Next day"))
         }
         .tint(ForgeColor.accent)
         .buttonStyle(.plain)
@@ -57,6 +62,7 @@ struct FoodDayPicker: View {
                 Spacer(minLength: 0)
             }
             .presentationDetents([.medium, .large])
+            .solidSheet()
         }
     }
 

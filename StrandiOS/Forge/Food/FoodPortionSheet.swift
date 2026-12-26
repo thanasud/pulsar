@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import StrandCore
+import StrandDesign
 
 /// How much of one food: grams, its portion, the last amount or a round amount, with the nutrients live.
 struct FoodPortionSheet: View {
@@ -109,15 +110,28 @@ struct FoodPortionSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel) }
-                ToolbarItem(placement: .confirmationAction) { Button("Add", action: confirm).disabled(!(grams > 0 && grams <= 10_000)) }
+                ToolbarItem(placement: .confirmationAction) { Button("Add", action: confirm).disabled(!canAdd) }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button("Add", action: confirm)
+                    .disabled(!canAdd)
+                    .font(ForgeFont.cardTitle)
+                    .foregroundStyle(ForgeColor.onNutritionAccent)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(Capsule().fill(ForgeColor.nutritionAccent))
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 8)
             }
         }
         .presentationDetents([.medium, .large])
+        .solidSheet()
         .sheet(isPresented: $correcting) {
             FoodProductEditSheet(item: item, model: model) { item = $0 }
                 .environmentObject(repo)
         }
     }
+
+    private var canAdd: Bool { grams > 0 && grams <= 10_000 }
 
     /// What the energy figure and the nutrients say about each other, from the one check in the core; nil when
     /// they agree or when the nutrients cannot give an answer.

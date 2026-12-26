@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import StrandCore
+import StrandDesign
 
 /// Where more protein comes from (owner, 2026-11-10), opened by the protein suggestion: the plan's own goal beside
 /// last week's mean, so the figure matches the plan page, and the food groups richest in protein with an everyday
@@ -66,6 +67,7 @@ struct DietProteinSheet: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+        .solidSheet()
     }
 
     private func portion(_ m: FoodGroupMotif) -> String {
