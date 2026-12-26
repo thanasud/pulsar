@@ -111,7 +111,7 @@ struct ForgeHealthView: View {
                     .padding(.horizontal, 16)
                 }
                 .padding(.top, 6)
-                .padding(.bottom, 32)
+                .padding(.bottom, 130)
             }
             .scrollIndicators(.hidden)
             .forgeDemoScrollAnchor()
