@@ -2198,7 +2198,9 @@ final class AICoachEngine: ObservableObject {
             return
         }
 
-        if isLiveTurn(turn) { clearError() }
+        // Stopped, or replaced by a newer question, while the models loaded: nothing may be sent any more.
+        guard isLiveTurn(turn) else { return }
+        clearError()
         // A transcript from an earlier local day is retired before the turn begins so stop() cannot
         // cancel the question that triggered it; here we simply stamp today's epoch day.
         conversationDay = Self.localEpochDay()

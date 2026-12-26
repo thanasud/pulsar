@@ -411,6 +411,8 @@ public enum CoachReplyText {
 
     private static func isCommonMarkPunctuation(_ ch: Character) -> Bool {
         guard let scalar = ch.unicodeScalars.first else { return false }
+        // CommonMark counts every ASCII sign as punctuation, "+" and "~" included.
+        if scalar.isASCII { return !scalar.properties.isAlphabetic && !scalar.properties.isWhitespace && !("0"..."9").contains(scalar) }
         switch scalar.properties.generalCategory {
         case .connectorPunctuation, .dashPunctuation, .openPunctuation, .closePunctuation,
              .initialPunctuation, .finalPunctuation, .otherPunctuation:

@@ -666,6 +666,12 @@ struct CoachView: View {
                         }
                         bubble(message, groupStart: isAssistantGroupStart(at: index))
                             .id(message.id)
+                            // After layout, so the page never moves by a height it does not know yet.
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                                guard message.role == .assistant, message.id == coach.messages.last?.id else { return }
+                                scrollState.lastReplyHeight = height
+                                if coach.sending { followReply(proxy) }
+                            }
                             .padding(.top, topGap(at: index))
                             // While searching, what does not match steps back instead of disappearing,
                             // so a hit is still read in its place in the conversation.
@@ -784,11 +790,6 @@ struct CoachView: View {
                 proxy.scrollTo("bottom", anchor: .bottom)
             })
             .modifier(CoachDragWatch { scrollState.draggedAway = true })
-            .onAppear {
-                scrollState.showTop = { id in
-                    withAnimation(reduceMotion ? nil : StrandMotion.fade) { proxy.scrollTo(id, anchor: .top) }
-                }
-            }
             .liquidInteractiveKeyboardDismiss()
             .liquidCrispChatEdges()
             .onChangeCompat(of: coach.messages.count) { _ in
@@ -801,13 +802,22 @@ struct CoachView: View {
             }
             .onChangeCompat(of: coach.sending) { sending in
                 if sending {
-                    scrollState.streamingTopVisible = true
+                    // A new answer is followed again, whichever page or button asked for it.
+                    scrollState.reachedTop = false
+                    scrollState.draggedAway = false
+                    scrollState.lastReplyHeight = 0
                 }
                 if scrollState.pendingForcedScroll {
                     scrollState.pendingForcedScroll = false
                     scrollToEnd(proxy, force: true)
-                } else if scrollState.shouldFollow {
+                } else if sending || coach.errorText != nil {
                     scrollToEnd(proxy)
+                } else {
+                    // The finished reply and what stands under it are laid out first.
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 60_000_000)
+                        followReply(proxy)
+                    }
                 }
                 // Read the finished reply aloud when the wearer asked for that in settings.
                 if !sending, coach.errorText == nil, CoachChatPrefs.autoReadAloud,
@@ -821,12 +831,6 @@ struct CoachView: View {
                     announceReplyComplete()
                     // The reply is the moment worth feeling: one tap when the coach finishes writing.
                     StrandHaptic.commit.play()
-                }
-            }
-            // Keep pinned to the bottom as a streamed reply grows only while its top is still visible.
-            .onChangeCompat(of: coach.messages.last?.text.count ?? 0) { _ in
-                if scrollState.shouldFollow {
-                    scrollToEnd(proxy)
                 }
             }
             // A failed send must scroll into view even if the transcript's message COUNT didn't change
@@ -1104,17 +1108,11 @@ struct CoachView: View {
                                     CoachStreamingText(text: shown.text, animated: !reduceMotion)
                                     CoachStreamCaret(animated: !reduceMotion)
                                 }
-                                .onGeometryChange(for: Bool.self) { geo in
-                                    // Stops a line early, so the first line stays clear of the header.
-                                    geo.frame(in: .named(Self.scrollSpace)).minY >= 40
-                                } action: { topVisible in
-                                    // Once per answer: from here on it stays where reading starts.
-                                    guard !topVisible, scrollState.shouldFollow else { return }
-                                    scrollState.streamingTopVisible = false
-                                    scrollState.showTop(message.id)
-                                }
+                                .transition(.identity)
                             } else {
+                                // Takes the streamed text's place at once: both at half strength would read as a ghost.
                                 CoachSettledMarkdown(text: shown.text).equatable()
+                                    .transition(.identity)
                             }
                         }
                             // NO BUBBLE. The coach's reply is content on a page, not a spoken turn in a
@@ -2202,7 +2200,7 @@ struct CoachView: View {
         quotedPassage = nil
         composerFocused = false
         scrollState.pendingForcedScroll = true
-        scrollState.streamingTopVisible = true
+        scrollState.reachedTop = false
         scrollState.draggedAway = false
         jumpButtonState.setVisible(false)
         // The house haptic vocabulary, not SwiftUI's `.sensoryFeedback` — that one is macOS 14+ and this
@@ -2248,6 +2246,20 @@ struct CoachView: View {
                 // The true end, below the follow-up chips, so nothing is left under the composer.
                 proxy.scrollTo("bottom", anchor: .bottom)
             }
+        }
+    }
+
+    /// Follows a growing answer to its end while it fits the page. One that does not is shown from its first
+    /// line, once, and then stays there.
+    private func followReply(_ proxy: ScrollViewProxy) {
+        guard scrollState.shouldFollow, let last = coach.messages.last, last.role == .assistant else { return }
+        // Under a finished answer stand its buttons and the next questions.
+        let below: CGFloat = coach.sending ? 40 : 170
+        if scrollState.lastReplyHeight + below > scrollState.viewportHeight {
+            scrollState.reachedTop = true
+            withAnimation(reduceMotion ? nil : StrandMotion.fade) { proxy.scrollTo(last.id, anchor: .top) }
+        } else {
+            scrollToEnd(proxy)
         }
     }
 
@@ -2377,13 +2389,13 @@ private final class CoachScrollState {
     /// The person dragged the chat away from its end. Not read from the end marker: a new line pushes that out of
     /// view for a moment, which would stop the chat from following in the middle of an answer.
     var draggedAway = false
-    var streamingTopVisible = true
+    /// The answer is taller than the page and stands at its first line.
+    var reachedTop = false
+    var lastReplyHeight: CGFloat = 0
     var viewportHeight: CGFloat = 0
     var pendingForcedScroll = false
-    /// Brings the start of a reply to the top of the chat.
-    var showTop: (UUID) -> Void = { _ in }
 
-    var shouldFollow: Bool { !draggedAway && streamingTopVisible }
+    var shouldFollow: Bool { !draggedAway && !reachedTop }
 }
 
 /// Observed only by the jump-to-latest button so visibility flips do not redraw the transcript.

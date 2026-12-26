@@ -117,6 +117,10 @@ final class CoachReplyTextTests: XCTestCase {
         XCTAssertEqual(CoachReplyText.finished(input), input)
     }
 
+    func testFinishedGivesAirToBoldThatStartsWithASign() {
+        XCTAssertEqual(CoachReplyText.finished("เพิ่มขึ้น**+7%**จากเดิม"), "เพิ่มขึ้น\u{200A}**+7%**\u{200A}จากเดิม")
+    }
+
     func testFinishedLeavesCodeSpansFencedBlocksAndPlainTextUntouched() {
         let codeSpan = "Use `**8 ชม.**ขึ้นไป` as shown."
         XCTAssertEqual(CoachReplyText.finished(codeSpan), codeSpan)
