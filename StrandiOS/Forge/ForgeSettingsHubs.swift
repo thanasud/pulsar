@@ -11,6 +11,7 @@ import StrandCore
 /// does on a double-tap one tap further. Before, these were three top-level Settings rows.
 struct ForgeStrapSettingsView<DeviceRow: View>: View {
     @ViewBuilder var deviceRow: () -> DeviceRow
+    @EnvironmentObject private var watch: WatchSessionBridge
 
     var body: some View {
         ScrollView {
@@ -20,8 +21,20 @@ struct ForgeStrapSettingsView<DeviceRow: View>: View {
                 SettingsList {
                     link(.settingsPage(.strapActions), SettingsPage.strapActions.icon, "Strap Actions",
                          subtitle: Text(SettingsPage.strapActions.subtitle))
-                    link(.devices, "sensor.tag.radiowaves.forward", "Devices",
-                         subtitle: Text("Strap, chest strap, Apple Watch"))
+                    NavigationLink(value: ForgeSettingsRoute.devicesSources) {
+                        ForgeHubRowLabel(icon: SettingsIcon("arrow.triangle.branch", tint: .teal),
+                                         title: Text("Data sources"),
+                                         subtitle: Text("Devices, imports and where steps come from"))
+                    }
+                    .buttonStyle(.plain)
+                    if watch.hasPairedWatch {
+                        NavigationLink(value: ForgeSettingsRoute.appleWatch) {
+                            ForgeHubRowLabel(icon: SettingsIcon("applewatch", tint: .orange),
+                                             title: Text("Apple Watch"),
+                                             subtitle: Text("Start page, zones, splits, animations"))
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
                 SettingsView(embedded: [.heartRateSharing])
             }
