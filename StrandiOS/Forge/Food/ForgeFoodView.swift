@@ -139,18 +139,7 @@ struct ForgeFoodView: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: underClock)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if section == .day {
-                VStack(spacing: 8) {
-                    if let notice = model.notice {
-                        FoodNoticeLine(text: notice.text, undo: notice.canUndo ? {
-                            Task { await model.undoNotice(repo: repo) }
-                        } : nil)
-                    }
-                    addButton
-                }
-            }
-        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if section == .day { dayFoot } }
         // Leaving the tab ends on the day again; a pushed subpage comes back to the view it was opened from.
         .onDisappear { if subpage == nil { section = .day } }
         .forgeDetailBar(title: String(localized: "Nutrition"), showsTitle: scrolledPast)
@@ -368,6 +357,20 @@ struct ForgeFoodView: View {
             }
         }
         .padding(.top, 8)
+    }
+
+    /// The Add button with the line about what just happened above it.
+    private var dayFoot: some View {
+        VStack(spacing: 8) {
+            if let notice = model.notice {
+                FoodNoticeLine(text: notice.text, undo: notice.canUndo ? {
+                    Task { await model.undoNotice(repo: repo) }
+                } : nil)
+                .transition(.opacity)
+            }
+            addButton
+        }
+        .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: model.notice?.id)
     }
 
     /// Adding, fixed over the end of the Day view, so nothing has to be scrolled to first (owner, 2026-12-03).

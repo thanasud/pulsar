@@ -133,13 +133,8 @@ struct CoachLetterView: View {
                 .font(StrandFont.title2.weight(.bold))
                 .foregroundStyle(StrandPalette.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            ForEach(Array(content.paragraphs.enumerated()), id: \.offset) { _, paragraph in
-                Text(paragraph)
-                    .font(StrandFont.body)
-                    .foregroundStyle(StrandPalette.textPrimary)
-                    .lineSpacing(3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            // Models write bold words and headings even when asked for plain text, so the letter reads as a reply does.
+            CoachSettledMarkdown(text: content.paragraphs.joined(separator: "\n\n")).equatable()
             if !content.figures.isEmpty { figures }
             if let question = content.question { questionBlock(question) }
             Text(content.signature)

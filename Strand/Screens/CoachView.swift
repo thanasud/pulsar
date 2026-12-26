@@ -2467,7 +2467,7 @@ private struct CoachInitialBottomAnchor: ViewModifier {
 
 /// A finished reply's Markdown, compared by its text and scaled sizes: a streamed word or a keystroke does
 /// not parse every finished reply on screen again. What else a row shows sits outside this view.
-private struct CoachSettledMarkdown: View, Equatable {
+struct CoachSettledMarkdown: View, Equatable {
     let text: String
     @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 17
     @ScaledMetric(relativeTo: .body) private var headingSize: CGFloat = 20

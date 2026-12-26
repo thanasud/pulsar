@@ -54,31 +54,27 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         return "\(language)_\(region)@calendar=gregorian"
     }
 
-    /// The global domain's `AppleLocale`, read fresh each launch.
-    static func globalAppleLocale() -> String? {
-        UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLocale"] as? String
-    }
-
     /// Writes that identifier into the app's own defaults before anything reads a locale. `Calendar.current`
     /// and `Date.FormatStyle` follow this key; `.locale(...)` does not change their calendar. Removed for Thai
     /// and for a Gregorian region. Derived again every launch, so a restored copy is not a wearer setting.
-    static func applyProcessLocale(defaults: UserDefaults = .standard, globalIdentifier: String? = nil) {
-        let global = globalIdentifier ?? globalAppleLocale()
+    /// The language is the app's, not the phone's: a Thai phone (`th_TH`) can run this app in English.
+    static func applyProcessLocale(defaults: UserDefaults = .standard, globalIdentifier: String? = nil,
+                                   appLanguage: String = Bundle.main.preferredLocalizations.first ?? "en") {
+        // With the last launch's override gone, the key answers with the phone's own value. An iPhone app cannot
+        // read the global domain by name: `persistentDomain(forName:)` returns nil there.
+        defaults.removeObject(forKey: "AppleLocale")
+        let global = globalIdentifier ?? defaults.string(forKey: "AppleLocale")
         let override: String?
         if let global {
             let locale = Locale(identifier: global)
             override = overriddenLocaleIdentifier(
-                language: locale.language.languageCode?.identifier ?? "",
+                language: appLanguage.split(separator: "-").first.map(String.init) ?? appLanguage,
                 region: locale.region?.identifier ?? "",
                 calendar: locale.calendar.identifier)
         } else {
             override = nil
         }
-        if let override {
-            defaults.set(override, forKey: "AppleLocale")
-        } else {
-            defaults.removeObject(forKey: "AppleLocale")
-        }
+        if let override { defaults.set(override, forKey: "AppleLocale") }
     }
 
     /// Locale used by SwiftUI format styles for the language that the currently-running bundles chose.

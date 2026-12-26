@@ -7820,7 +7820,7 @@
   },
   "Coach talks only to the server URL you set. Point it at a local model (Ollama, LM Studio, llama.cpp) to keep everything on your own machine. Data sharing is a separate, off-by-default choice you make after connecting, under Privacy & data.": {
    "en": "Coach talks only to the server you set. Data sharing is a separate choice.",
-   "th": "โค้ชคุยกับเซิร์ฟเวอร์ที่คุณตั้งเท่านั้น การแชร์ข้อมูลเลือกแยกในความเป็นส่วนตัว"
+   "th": "โค้ชคุยกับเซิร์ฟเวอร์ที่คุณตั้งเท่านั้น การแชร์ข้อมูลเลือกแยกในความเป็น⁠ส่วน⁠ตัว"
   },
   "Coach tip": {
    "th": "คำแนะนำจากโค้ช"
@@ -8875,7 +8875,7 @@
   },
   "Data access is off, so answers stay generic. Turn it on in Settings → Privacy & data to get answers based on your real numbers.": {
    "en": "Data access is off, so answers stay generic. Turn it on in Privacy & data.",
-   "th": "ปิดการเข้าถึงอยู่ คำตอบจะเป็นแบบทั่วไป เปิดได้ในความเป็นส่วนตัวและข้อมูล"
+   "th": "ปิดการเข้าถึงอยู่ คำตอบจะเป็นแบบทั่วไป เปิดได้ในความเป็น⁠ส่วน⁠ตัวและข้อมูล"
   },
   "Data access is off. Coach can't see your numbers.": {
    "th": "ปิดการเข้าถึงอยู่ โค้ชไม่เห็นตัวเลขของคุณ"
@@ -8884,7 +8884,7 @@
    "th": "ข้อมูลและการคำนวณ"
   },
   "Data and privacy": {
-   "th": "ข้อมูลและความเป็นส่วนตัว"
+   "th": "ข้อมูลและความเป็น⁠ส่วน⁠ตัว"
   },
   "Data catalog": {
    "th": "รายการข้อมูล"
@@ -20364,7 +20364,7 @@
   },
   "Only with your own key, and only what you allow. Privacy level: %@.": {
    "en": "Only with your own key and what you allow. Privacy level: %@.",
-   "th": "ใช้ key ของคุณเองและเฉพาะที่อนุญาต ระดับความเป็นส่วนตัว: %@"
+   "th": "ใช้ key ของคุณเองและเฉพาะที่อนุญาต ระดับความเป็น⁠ส่วน⁠ตัว: %@"
   },
   "Only with your own key. Health data is not shared; it reads only the question you type.": {
    "en": "Only with your own key. It reads just the question you type.",
@@ -21668,7 +21668,7 @@
    "th": "ลำดับ %lld"
   },
   "Privacy level": {
-   "th": "ระดับความเป็นส่วนตัว"
+   "th": "ระดับความเป็น⁠ส่วน⁠ตัว"
   },
   "Private chat": {
    "th": "แชตส่วนตัว"
@@ -29801,7 +29801,7 @@
   },
   "Turn on data sharing under Privacy & data to use this.": {
    "en": "Turn on data sharing under Privacy & data first.",
-   "th": "เปิดแชร์ข้อมูลในความเป็นส่วนตัวและข้อมูลก่อน"
+   "th": "เปิดแชร์ข้อมูลในความเป็น⁠ส่วน⁠ตัวและข้อมูลก่อน"
   },
   "Turn on hydration tracking first": {
    "th": "เปิดการบันทึกน้ำก่อน"
@@ -36640,6 +36640,66 @@
   "Guides, diagnostics and version": {
    "new": true,
    "th": "คู่มือ วินิจฉัย และเวอร์ชัน"
+  },
+  "Data sharing is OFF right now, so answers stay generic. Choose a level under \"What the coach may read\" in Coach settings → Data and privacy to have it answer from your real metrics — using your own key, and only when you ask.": {
+   "th": "การแชร์ข้อมูลปิดอยู่ในขณะนี้ คำตอบจึงเป็นคำแนะนำทั่วไป เลือกระดับภายใต้ \"สิ่งที่โค้ชอ่านได้\" ในการตั้งค่าโค้ช → ข้อมูลและความเป็น⁠ส่วน⁠ตัว เพื่อให้โค้ชตอบจากตัวเลขจริงของคุณ โดยใช้คีย์ของคุณเอง และเฉพาะเมื่อคุณถามเท่านั้น",
+   "new": true
+  },
+  "Finished sets stay. The new exercise goes right after them.": {
+   "th": "เซ็ตที่ทำเสร็จแล้วยังอยู่ ท่าใหม่จะเพิ่มต่อท้ายเซ็ตเหล่านั้นทันที",
+   "new": true
+  },
+  "Below zone 1": {
+   "th": "ต่ำกว่าโซน 1",
+   "new": true
+  },
+  "Heart rate for %lld of %lld min": {
+   "th": "มีข้อมูลอัตราการเต้นหัวใจ %lld จาก %lld นาที",
+   "new": true
+  },
+  "Warm-up rest: %@": {
+   "th": "พักเซ็ตวอร์ม: %@",
+   "new": true
+  },
+  "%@ asleep": {
+   "th": "หลับ %@",
+   "new": true
+  },
+  "Deep %lld min · REM %lld min": {
+   "th": "หลับลึก %lld นาที · REM %lld นาที",
+   "new": true
+  },
+  "No stages for this nap": {
+   "th": "ไม่มีข้อมูลระยะการนอนสำหรับงีบนี้",
+   "new": true
+  },
+  "The line is what you need: %@ h": {
+   "th": "เส้นนี้คือเวลาที่ร่างกายต้องการ: %@ ชม.",
+   "new": true
+  },
+  "Add and save": {
+   "th": "เพิ่มและบันทึก",
+   "new": true
+  },
+  "Deleted": {
+   "th": "ลบแล้ว",
+   "new": true
+  },
+  "Added to %@": {
+   "th": "เพิ่มใน %@ แล้ว",
+   "new": true
+  },
+  "Copied to %@": {
+   "th": "คัดลอกไป %@ แล้ว",
+   "new": true
+  },
+  "You typed %@ kcal for this day. That wins over meals logged here.": {
+   "th": "คุณพิมพ์ %@ กิโลแคลอรีสำหรับวันนี้ ค่านี้ใช้แทนมื้อที่บันทึกที่นี่",
+   "new": true
+  },
+  "%@ logged %@ kcal of food for this day. Once you log meals here, they count instead.": {
+   "th": "%@ บันทึกอาหาร %@ กิโลแคลอรีสำหรับวันนี้ พอบันทึกมื้อที่นี่ จะนับมื้อนั้นแทน",
+   "new": true
   }
  },
  "StrandiOS/Resources/AppShortcuts.xcstrings": {

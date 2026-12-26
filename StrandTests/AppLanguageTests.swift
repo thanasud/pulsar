@@ -43,14 +43,18 @@ final class AppLanguageTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        AppLanguage.applyProcessLocale(defaults: defaults, globalIdentifier: "en_TH@calendar=buddhist")
+        AppLanguage.applyProcessLocale(defaults: defaults, globalIdentifier: "en_TH@calendar=buddhist", appLanguage: "en")
         XCTAssertEqual(defaults.persistentDomain(forName: suiteName)?["AppleLocale"] as? String,
                        "en_TH@calendar=gregorian")
 
-        AppLanguage.applyProcessLocale(defaults: defaults, globalIdentifier: "th_TH@calendar=buddhist")
+        AppLanguage.applyProcessLocale(defaults: defaults, globalIdentifier: "th_TH", appLanguage: "en")
+        XCTAssertEqual(defaults.persistentDomain(forName: suiteName)?["AppleLocale"] as? String,
+                       "en_TH@calendar=gregorian")
+
+        AppLanguage.applyProcessLocale(defaults: defaults, globalIdentifier: "th_TH", appLanguage: "th")
         XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["AppleLocale"])
 
-        AppLanguage.applyProcessLocale(defaults: defaults, globalIdentifier: "en_US")
+        AppLanguage.applyProcessLocale(defaults: defaults, globalIdentifier: "en_US", appLanguage: "en")
         XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["AppleLocale"])
     }
 

@@ -141,7 +141,7 @@ enum CoachDailyLetters {
         Write in your own voice, the way a personal trainer talks to someone they know: paragraphs separated by a blank \
         line, about \(length.words) words. Use the real figures and say what they mean against the wearer's usual, for \
         example "eight hours eleven, almost an hour more than usual" rather than "a long night". Say plainly what is \
-        good and what you do not like, and why. Take a position; do not hedge everything.
+        good and what you do not like, and why. Take a position; do not hedge everything. No headings, no lists, no tables.
         """ + address
         let detail = length == .long
             ? " Go through training, sleep, food and goals, each where there is something to say."
@@ -195,7 +195,10 @@ enum CoachDailyLetters {
 
     /// The letter's first sentence: the line the notification and Today show.
     static func headline(_ text: String) -> String {
-        let first = text.components(separatedBy: "\n").first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
+        // Today and the notification show plain text, so a heading is passed over and bold marks go.
+        let lines = text.replacingOccurrences(of: "**", with: "").components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let first = lines.first { !$0.hasPrefix("#") } ?? lines.first ?? ""
         // The sentence rule of the figure check: a stop ends a sentence only before a space, so "12.4" stays whole.
         let sentences = ForgeNoteFigures.sentences(first)
         // A trainer opens with a greeting ("Morning.", "Guten Abend, Marv!"); Today shows the first sentence with

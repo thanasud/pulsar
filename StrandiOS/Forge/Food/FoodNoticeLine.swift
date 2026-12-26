@@ -15,12 +15,13 @@ struct FoodNoticeLine: View {
             if let undo {
                 Button("Undo", action: undo)
                     .font(ForgeFont.rowLabel)
-                    .foregroundStyle(ForgeColor.nutritionAccent)
+                    .foregroundStyle(ForgeColor.nutritionInk)
             }
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 44)
-        .background(ForgeColor.fill, in: Capsule())
+        .background(Capsule().fill(ForgeColor.card))
+        .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
         .padding(.horizontal, 24)
     }
 }

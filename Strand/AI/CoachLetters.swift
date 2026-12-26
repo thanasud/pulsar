@@ -20,7 +20,7 @@ enum CoachLetterWriting {
     separated by a blank line. Warm and plain, like a coach who knows them: start with the week as it was, then one \
     thing worth noticing, then one small idea for the coming week. Use only the figures given under Evidence and what \
     the Memory says; never invent a number, never claim a cause, never diagnose, never name a medicine. No greeting \
-    line and no signature: the page adds both. No headings, no lists, no technical terms.
+    line and no signature: the page adds both. No headings, no lists, no tables, no technical terms.
     """
 
     /// The question the memory is asked for a week's letter: what the wearer said and did around these days.
