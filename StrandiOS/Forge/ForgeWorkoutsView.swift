@@ -179,7 +179,7 @@ struct ForgeWorkoutsView: View {
         let start = Date(timeIntervalSince1970: TimeInterval(row.startTs))
         let secs = row.durationS ?? Double(max(row.endTs - row.startTs, 0))
         var parts = [start.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(AppLanguage.activeLocale)),
-                     String(localized: "\(Int(secs / 60)) min")]
+                     String(localized: "\(WorkoutDuration.displayedMinutes(seconds: secs)) min")]
         if let dm = row.distanceM, dm > 0 { parts.append(UnitFormatter.distanceFromMeters(dm, system: distanceSystem)) }
         return HStack(spacing: 12) {
             // The list rows' one mark: the sport's symbol alone in its colour (design review 2026-11-28).

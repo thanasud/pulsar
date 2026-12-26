@@ -295,7 +295,7 @@ struct StrengthSessionDetailView: View {
 
     private var durationText: String {
         guard let seconds = breakdown.durationS, seconds > 0 else { return "–" }
-        let minutes = Int((seconds / 60).rounded())
+        let minutes = WorkoutDuration.displayedMinutes(seconds: seconds)
         if minutes < 60 { return String(localized: "\(minutes) min") }
         return "\(minutes / 60):\(String(format: "%02d", minutes % 60)) h"
     }

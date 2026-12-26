@@ -1,6 +1,7 @@
 import SwiftUI
 import StrandDesign
 import StrandAnalytics
+import StrandCore
 import StrandTraining
 import WhoopStore
 import UniformTypeIdentifiers
@@ -1011,7 +1012,7 @@ struct StrengthWorkoutSummaryView: View {
                     titleCard
                     sessionNote
                     SessionRPECard(startTs: workout.startedAt, sport: workout.title,
-                                   durationS: canonicalRow?.durationS ?? Double(summary.elapsedDurationS))
+                                   durationS: canonicalRow?.durationS ?? Double(summary.activeDurationS))
                     provenance
                 }
                 .padding(NoopMetrics.screenPadding)
@@ -1342,7 +1343,8 @@ struct StrengthWorkoutSummaryView: View {
 
     /// "3 min" or "1 hr, 5 min" in the reader's language. "0:03" read as three seconds as easily as minutes.
     private func duration(_ seconds: Int) -> String {
-        Duration.seconds(max(60, seconds)).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+        let minutes = WorkoutDuration.displayedMinutes(seconds: Double(seconds))
+        return Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
     }
 
     private func volume(_ kilograms: Double) -> String {

@@ -882,8 +882,8 @@ struct WorkoutDetailView: View {
     }
     private func durationLabel(_ s: Double?) -> String {
         guard let s, s > 0 else { return "–" }
-        let total = Int(s.rounded())
-        let h = total / 3600, m = (total % 3600) / 60
+        let totalMinutes = WorkoutDuration.displayedMinutes(seconds: s)
+        let h = totalMinutes / 60, m = totalMinutes % 60
         if h > 0 { return String(localized: "\(h)h \(m)m") }
         return String(localized: "\(m)m")
     }
