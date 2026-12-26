@@ -149,6 +149,42 @@
       "android": {"status": "opens", "launch": "route:settings-devices"}
     },
     {
+      "id": "settings-alerts",
+      "title": "Alerts and shortcuts",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:settings-alerts"},
+      "android": {"status": "missing", "reason": "grouped iPhone Settings page; Android lists notifications directly in its Settings hub"}
+    },
+    {
+      "id": "settings-look",
+      "title": "Look and language",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:settings-look"},
+      "android": {"status": "missing", "reason": "grouped iPhone Settings page; Android keeps Appearance, Today & Trends and Language & Units as separate pages"}
+    },
+    {
+      "id": "settings-data",
+      "title": "Data and scores",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:settings-data"},
+      "android": {"status": "missing", "reason": "grouped iPhone Settings page; Android keeps Data & Backup, Calculations and Lab as separate pages"}
+    },
+    {
+      "id": "settings-help",
+      "title": "Help and about",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:settings-help"},
+      "android": {"status": "missing", "reason": "grouped iPhone Settings page; Android keeps Help & Diagnostics and About as separate pages"}
+    },
+    {
       "id": "settings-scores",
       "title": "How your scores work",
       "group": "scores",

@@ -149,8 +149,12 @@ struct RootTabView: View {
                 paths[4].append(ForgeYouRoute.settings)
                 _tabPaths = State(initialValue: paths)
                 _showAllFeatures = State(initialValue: true)
-            case "settings-strap", "settings-devices", "settings-scores", "allfeatures":
-                let sub: [String: ForgeSettingsRoute] = ["settings-strap": .strap, "settings-devices": .devicesSources, "settings-scores": .scoringGuide, "allfeatures": .allFeatures]
+            case "settings-strap", "settings-devices", "settings-scores", "settings-alerts", "settings-look", "settings-data", "settings-help", "allfeatures":
+                let sub: [String: ForgeSettingsRoute] = [
+                    "settings-strap": .strap, "settings-devices": .devicesSources, "settings-scores": .scoringGuide,
+                    "settings-alerts": .alerts, "settings-look": .look, "settings-data": .data, "settings-help": .help,
+                    "allfeatures": .allFeatures,
+                ]
                 var paths = Array(repeating: NavigationPath(), count: Self.tabPathCount)
                 if let route = sub[args[i + 1].lowercased()] { paths[4].append(route) }
                 _tabPaths = State(initialValue: paths)
