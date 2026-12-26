@@ -120,7 +120,9 @@ struct ForgeSearchView: View {
     // MARK: Results
 
     @ViewBuilder private func results(_ q: String) -> some View {
-        let metrics = MetricCatalog.all.filter { Self.matches(q, $0.title, [$0.category]) }.prefix(8)
+        // "HRV" or "breathing" is in no metric's title; the More search keeps those words.
+        let named = Set(MoreCatalog.matching(q).compactMap { if case .metric(let key) = $0.route { key } else { nil } })
+        let metrics = MetricCatalog.all.filter { named.contains($0.key) || Self.matches(q, $0.title, [$0.category]) }.prefix(8)
         let screens = Self.screens.filter { Self.matches(q, $0.title, $0.keywords) }
         let settings = SettingsSearchCatalog.matching(q).prefix(6)
         if metrics.isEmpty && screens.isEmpty && settings.isEmpty {

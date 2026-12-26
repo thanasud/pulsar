@@ -467,7 +467,8 @@ public actor FoodCatalog {
             if hit.exactWords == words.count { ids.append(food) }
             else { prefixes.append((food, hit.matchedWhole)) }
         }
-        prefixes.sort { $0.1 > $1.1 }
+        // Ties by id: a dictionary's order changes with every launch, and so would the foods past the cut.
+        prefixes.sort { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
         ids += prefixes.prefix(max(limit * 8, 200)).map(\.0)
         guard !ids.isEmpty else { return [] }
         let phrase = words.joined(separator: " "), compactQuery = words.joined(), first = words[0]

@@ -29,7 +29,8 @@ struct JournalMomentSheet: View {
     @State private var effort: Int?
     @State private var rating: Task<Void, Never>?
     @State private var ratingFailed = false
-    /// The height of the content, taken once before the window is shown, so it does not open at 420 and resize.
+    /// The height of the content. Measured before the window is shown, so it does not open at 420 and resize; an
+    /// answer that brings another question makes the window grow with it.
     @State private var height: CGFloat = 0
 
     /// The coffee answer, kept here until the window closes.
@@ -59,7 +60,8 @@ struct JournalMomentSheet: View {
             .background(GeometryReader { Color.clear.preference(key: HeightKey.self, value: $0.size.height) })
         }
         .onPreferenceChange(HeightKey.self) { value in
-            guard height == 0, value > 1 else { return }
+            guard value > 1 else { return }
+            guard height == 0 else { height = value; return }
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) { height = value }

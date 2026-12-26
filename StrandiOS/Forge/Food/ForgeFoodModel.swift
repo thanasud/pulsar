@@ -776,16 +776,20 @@ final class ForgeFoodModel {
     }
 
     func undoNotice(repo: Repository) async {
-        guard let entries = notice?.undoEntries else { return }
+        guard let shown = notice, let store = await repo.storeHandle(), notice?.id == shown.id else { return }
         noticeTask?.cancel()
         notice = nil
-        guard let store = await repo.storeHandle() else { return }
+        let entries = shown.undoEntries
         let restored = entries.map { entry -> FoodLogEntry in
             var copy = entry
             copy.healthId = nil
             return copy
         }
-        guard await FoodLog.save(store: store, restored) else { return }
+        guard await FoodLog.save(store: store, restored) else {
+            // Not saved: the line comes back, so Undo can be tried again.
+            postNotice(shown.text, undo: shown.undoEntries, photoIds: shown.photoIds, store: store)
+            return
+        }
         await FoodHealthSync.wrote(restored, store: store)
         await reload(store: store)
     }
@@ -849,7 +853,8 @@ final class ForgeFoodModel {
     }
 
     private func postNotice(_ text: String, undo: [FoodLogEntry]? = nil, photoIds: [String] = [], store: WhoopStore) {
-        let previous = notice?.photoIds ?? []
+        // Two foods of one plate share its photo: the line now shown may still need it for its own Undo.
+        let previous = Array(Set(notice?.photoIds ?? []).subtracting(photoIds))
         let id = UUID()
         notice = FoodActionNotice(id: id, text: text, canUndo: undo != nil, undoEntries: undo ?? [], photoIds: photoIds)
         noticeTask?.cancel()

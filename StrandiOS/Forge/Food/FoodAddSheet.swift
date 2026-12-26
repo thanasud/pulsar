@@ -119,7 +119,11 @@ struct FoodAddSheet: View {
             .animation(.smooth, value: cart.isEmpty)
             .sensoryFeedback(.increase, trigger: quickAdded)
             .sensoryFeedback(.success, trigger: keptCart)
-            .sheet(item: $mealEditor, onDismiss: { if mealLogged { dismiss() } }) { target in
+            .sheet(item: $mealEditor, onDismiss: {
+                // As with a kept meal: the sheet stays while the cart still holds something to add.
+                if mealLogged, cart.isEmpty { dismiss() }
+                mealLogged = false
+            }) { target in
                 FoodMealEditor(model: model, target: target,
                                logsNow: { if case .new = target { true } else { false } }(),
                                logAt: time, logMeal: meal, onLogged: { mealLogged = true })
