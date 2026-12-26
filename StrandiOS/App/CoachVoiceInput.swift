@@ -67,6 +67,8 @@ final class CoachVoiceInput: ObservableObject {
     /// Why the microphone could not start; nil while everything works.
     @Published var statusMessage: String?
 
+    init() { Self.onDeviceSupport = nil }
+
     /// The language dictation listens for: the coach's language, so a German coach on an English phone
     /// still understands German. The phone's own locale wins when it is the same language, keeping its
     /// region.
@@ -77,10 +79,17 @@ final class CoachVoiceInput: ObservableObject {
         return Locale(identifier: tag)
     }
 
+    /// The last answer of `localeSupportsOnDevice`. Asking builds a speech recognizer, and the composer asks on
+    /// every letter. Dropped when a chat opens, since iOS can add a language in between.
+    private static var onDeviceSupport: (locale: String, supported: Bool)?
+
     private static var localeSupportsOnDevice: Bool {
         #if canImport(UIKit)
-        guard let recognizer = SFSpeechRecognizer(locale: recognitionLocale) else { return false }
-        return recognizer.supportsOnDeviceRecognition
+        let locale = recognitionLocale
+        if let known = onDeviceSupport, known.locale == locale.identifier { return known.supported }
+        let supported = SFSpeechRecognizer(locale: locale)?.supportsOnDeviceRecognition ?? false
+        onDeviceSupport = (locale.identifier, supported)
+        return supported
         #else
         return false
         #endif

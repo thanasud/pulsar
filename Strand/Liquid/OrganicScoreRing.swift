@@ -12,12 +12,15 @@ struct OrganicScoreFrame {
     static let still = OrganicScoreFrame(time: 0, isAnimating: false, motion: .still, quality: .full)
 }
 
+/// The rings' frame rate. They breathe over seconds, so 30 a second looks the same as 60 for half the work.
+private let organicFrameInterval = 1.0 / 30.0
+
 /// Steps quality down when frames arrive late and back up after a long healthy stretch. A reference
 /// type because the timeline closure records into it during body evaluation, which `@State` forbids.
 private final class OrganicScoreFrameGovernor {
     private(set) var quality: OrganicScoreQuality = .full
     private var lastTime: Double?
-    private var average = 1.0 / 60.0
+    private var average = organicFrameInterval
     private var slowFrames = 0
     private var healthyFrames = 0
 
@@ -28,17 +31,17 @@ private final class OrganicScoreFrameGovernor {
         // A gap this long is a pause (scroll-off, app switch), not a slow frame.
         guard interval > 0, interval < 0.25 else { return quality }
         average += (interval - average) * 0.1
-        if average > 1.0 / 48.0 {
+        if average > organicFrameInterval * 1.25 {
             slowFrames += 1
             healthyFrames = 0
-            if slowFrames >= 30, let lower = OrganicScoreQuality(rawValue: quality.rawValue - 1) {
+            if slowFrames >= 15, let lower = OrganicScoreQuality(rawValue: quality.rawValue - 1) {
                 quality = lower
                 slowFrames = 0
             }
         } else {
             slowFrames = 0
             healthyFrames += 1
-            if healthyFrames >= 600, let higher = OrganicScoreQuality(rawValue: quality.rawValue + 1) {
+            if healthyFrames >= 300, let higher = OrganicScoreQuality(rawValue: quality.rawValue + 1) {
                 quality = higher
                 healthyFrames = 0
             }
@@ -47,6 +50,20 @@ private final class OrganicScoreFrameGovernor {
     }
 
     func pause() { lastTime = nil }
+
+    // The rings' own time stands still while they are held, so they go on from the shape they stopped in.
+    private var heldTime = 0.0
+    private var holdStart: Double?
+
+    func ringTime(at time: Double, held: Bool) -> Double {
+        if held {
+            if holdStart == nil { holdStart = time; pause() }
+        } else if let start = holdStart {
+            heldTime += max(0, time - start)
+            holdStart = nil
+        }
+        return (holdStart ?? time) - heldTime
+    }
 }
 
 /// The single display clock for Liquid Today's three score rings. Keeping the timeline here prevents
@@ -59,6 +76,7 @@ struct OrganicScoreHeroClock<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dashboardIsActive) private var dashboardIsActive
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.pageScrollActivity) private var scroll
     @ObservedObject private var motion = NoopMotionState.shared
     @AppStorage(OrganicScoreMotionPrefs.reactsToMovementKey)
     private var reactsToMovement = OrganicScoreMotionPrefs.reactsToMovementDefault
@@ -101,14 +119,17 @@ struct OrganicScoreHeroClock<Content: View>: View {
     private func rendered(_ gate: OrganicScoreAnimationGate) -> some View {
         if gate.runsFrameClock {
             let readsMotion = gate.readsMotionSensor
-            TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
-                let time = liquidSeconds(timeline.date)
-                content(OrganicScoreFrame(
-                    time: time,
-                    isAnimating: true,
-                    motion: readsMotion ? LiquidMotion.shared.organicMotion : .still,
-                    quality: governor.record(time)
-                ))
+            ObservedReader(scroll) {
+                let held = scroll.isScrolling
+                TimelineView(.animation(minimumInterval: organicFrameInterval, paused: held)) { timeline in
+                    let time = liquidSeconds(timeline.date)
+                    content(OrganicScoreFrame(
+                        time: governor.ringTime(at: time, held: held),
+                        isAnimating: true,
+                        motion: readsMotion ? LiquidMotion.shared.organicMotion : .still,
+                        quality: held ? governor.quality : governor.record(time)
+                    ))
+                }
             }
             .onDisappear { governor.pause() }
         } else {
@@ -229,7 +250,8 @@ struct OrganicScoreRing: View {
     private var animatesChanges: Bool { frame.isAnimating && !reduceMotion }
 
     private func retarget(to target: OrganicScoreVisualModel) {
-        let now = liquidSeconds(Date())
+        // The rings' own clock, which stands still during a scroll.
+        let now = frame.isAnimating ? frame.time : liquidSeconds(Date())
         let base = morph ?? .settled(target)
         morph = base.retargeted(target, at: now, animated: animatesChanges)
         let newTint = resolvedTint

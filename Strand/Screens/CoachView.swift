@@ -29,10 +29,9 @@ struct CoachView: View {
     /// instead of a navigation bar above it.
     var onClose: (() -> Void)? = nil
 
-    /// Draft text in the composer (the question being typed).
-    @State private var draft: String = ""
-    /// The half-typed question survives leaving the chat and closing the app (Android kept it already).
-    @AppStorage("coach.chat.draft") private var storedDraft: String = ""
+    /// The question being typed. Held here but observed by the composer alone (`ObservedReader`), so a letter
+    /// redraws the field and not every message on screen.
+    @State private var draft = CoachDraft()
     /// Whether the large portrait at the top of the chat is on screen; the header shows the small one
     /// only once it has scrolled away.
     @State private var heroVisible = true
@@ -211,7 +210,8 @@ struct CoachView: View {
             }
         }
         .background(chatBackground)
-        .onAppear { if draft.isEmpty, !storedDraft.isEmpty { draft = storedDraft } }
+        .onAppear { draft.restore() }
+        .onDisappear { draft.save() }
         .sheet(item: $passageSource) { message in
             CoachPassagePicker(text: HelpCatalog.split(message.text).text) { passage in
                 quotedPassage = passage
@@ -345,7 +345,7 @@ struct CoachView: View {
         .task(id: coach.pendingComposerText) {
             guard let text = coach.pendingComposerText else { return }
             coach.pendingComposerText = nil
-            draft = text
+            draft.text = text
         }
         .task(id: coach.pendingPrompt) {
             guard let prompt = coach.pendingPrompt, !prompt.isEmpty else { return }
@@ -1002,7 +1002,7 @@ struct CoachView: View {
                     // point, so nothing said after it is lost.
                     Button {
                         if let question = coach.editQuestion(message.id) {
-                            draft = Self.shownQuestion(question)
+                            draft.text = Self.shownQuestion(question)
                             quotedPassage = Self.quotedPassage(in: question)
                             composerFocused = true
                         }
@@ -1836,7 +1836,7 @@ struct CoachView: View {
     /// The microphone exists for a voice message (the provider transcribes, the wearer allows it) or for
     /// on-device dictation; for neither it is not drawn.
     private var showsMic: Bool {
-        micSendsVoiceMessages ? draft.isEmpty : CoachVoiceInput.isSupported
+        micSendsVoiceMessages ? draft.text.isEmpty : CoachVoiceInput.isSupported
     }
 
     /// A voice message starts recording; dictation adds what is heard after what is already typed. Neither
@@ -1859,8 +1859,8 @@ struct CoachView: View {
             } else if voiceInput.isRecording {
                 voiceInput.stopTranscribing { _ in composerFocused = true }
             } else {
-                dictationBase = draft
-                let begin = { voiceInput.startTranscribing { heard in draft = CoachVoiceInput.joined(dictationBase, heard) } }
+                dictationBase = draft.text
+                let begin = { voiceInput.startTranscribing { heard in draft.text = CoachVoiceInput.joined(dictationBase, heard) } }
                 if voiceInput.canUseVoice {
                     begin()
                 } else {
@@ -1919,10 +1919,10 @@ struct CoachView: View {
                                         onCancel: { voiceInput.cancel() },
                                         onSend: { sendVoiceMessage() })
                 } else {
-                    composerField
+                    ObservedReader(draft) { composerField }
                 }
                 #else
-                composerField
+                ObservedReader(draft) { composerField }
                 #endif
             }
             .padding(.horizontal, 6)
@@ -1969,7 +1969,7 @@ struct CoachView: View {
         composerLeadingAccessory
         TextField(isPrivateChat ? "Ask privately…"
                   : coach.dataConsent ? "Ask Coach about your data…" : "Ask Coach…",
-                  text: $draft, axis: .vertical)
+                  text: Binding(get: { draft.text }, set: { draft.text = $0 }), axis: .vertical)
             .textFieldStyle(.plain)
             .font(StrandFont.body)
             .foregroundStyle(StrandPalette.textPrimary)
@@ -1982,11 +1982,10 @@ struct CoachView: View {
             // Tap-to-focus covers the whole visible field, not just its glyph rect (#R1).
             .contentShape(Rectangle())
             .focused($composerFocused)
-            .onSubmit { send(draft) }
+            .onSubmit { send(draft.text) }
             // Apple Intelligence rewriting of a question before it is sent (iOS 18+); inert elsewhere.
             .liquidWritingTools()
             .accessibilityLabel("Question")
-            .onChangeCompat(of: draft) { storedDraft = $0 }
         #if os(iOS)
         if showsMic { micButton }
         // With nothing typed, the microphone takes the send button's place, as in every messenger; a
@@ -1999,15 +1998,15 @@ struct CoachView: View {
 
     /// Nothing to send and nothing to stop.
     private var sendIsIdle: Bool {
-        !coach.sending && Self.isBlank(draft) && pendingPhoto == nil
+        !coach.sending && Self.isBlank(draft.text) && pendingPhoto == nil
     }
 
     /// Send, Stop or Queue: with an empty field during a reply it stops the reply; with a question typed
     /// during a reply it queues that question for after; otherwise it sends.
     private var sendOrStopButton: some View {
-        let stops = coach.sending && Self.isBlank(draft) && pendingPhoto == nil
+        let stops = coach.sending && Self.isBlank(draft.text) && pendingPhoto == nil
         return Button {
-            if stops { coach.stop() } else { send(draft) }
+            if stops { coach.stop() } else { send(draft.text) }
         } label: {
             sendGlyph(stops: stops)
                 .font(StrandFont.headline)
@@ -2016,8 +2015,8 @@ struct CoachView: View {
                 .background(StrandPalette.accent, in: Circle())
         }
         .buttonStyle(.plain)
-        .disabled(!stops && Self.isBlank(draft) && pendingPhoto == nil)
-        .opacity(!stops && Self.isBlank(draft) && pendingPhoto == nil ? 0.45 : 1)
+        .disabled(!stops && Self.isBlank(draft.text) && pendingPhoto == nil)
+        .opacity(!stops && Self.isBlank(draft.text) && pendingPhoto == nil ? 0.45 : 1)
         .accessibilityLabel(stops ? "Stop" : coach.sending ? "Send after this reply" : "Send")
     }
 
@@ -2142,8 +2141,8 @@ struct CoachView: View {
         } else {
             coach.startSend(question)
         }
-        draft = ""
-        storedDraft = ""
+        draft.text = ""
+        draft.save()
         quotedPassage = nil
         composerFocused = false
         // The house haptic vocabulary, not SwiftUI's `.sensoryFeedback` — that one is macOS 14+ and this
@@ -2275,6 +2274,41 @@ private struct CoachHalfSheet<Content: View>: View {
     }
 }
 #endif
+
+/// The question being typed. It survives leaving the chat and closing the app; it is written once typing pauses,
+/// since every write to the defaults wakes each listener of them.
+@MainActor
+final class CoachDraft: ObservableObject {
+    static let storageKey = "coach.chat.draft"
+
+    @Published var text = "" {
+        didSet {
+            guard text != oldValue else { return }
+            pendingSave?.cancel()
+            pendingSave = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                guard !Task.isCancelled else { return }
+                self?.save()
+            }
+        }
+    }
+    private let defaults: UserDefaults
+    private var pendingSave: Task<Void, Never>?
+
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
+    func restore() {
+        guard text.isEmpty, let stored = defaults.string(forKey: Self.storageKey), !stored.isEmpty else { return }
+        text = stored
+    }
+
+    func save() {
+        pendingSave?.cancel()
+        pendingSave = nil
+        guard defaults.string(forKey: Self.storageKey) ?? "" != text else { return }
+        defaults.set(text, forKey: Self.storageKey)
+    }
+}
 
 /// A finished reply's Markdown, compared by its text: a streamed word or a keystroke does not parse every
 /// finished reply on screen again. What else a row shows sits outside this view.

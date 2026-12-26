@@ -62,11 +62,10 @@ struct ForgeTodayView: View {
     @State private var showCoachSheet = false
     @State private var rowWidth: CGFloat = 0
     @State private var whyEntry: ForgeTimeline.Entry?
-    /// True once the rings have scrolled out of view; a compact glass bar then keeps the three scores.
-    @State private var heroHidden = false
-    /// The rings card has reached the clock: the top edge fades in from then on, not only once the card is
-    /// gone, so the card never runs through the status bar on its way out.
-    @State private var cardUnderClock = false
+    /// Where the rings stand under a scroll. Observed by the two overlays alone, so passing an edge does not
+    /// draw the whole page again in the middle of the scroll.
+    @State private var scrollEdge = ForgeTodayScrollEdge()
+    @State private var scrollActivity = PageScrollActivity()
     /// Card transparency, which Today follows like every other page (one slider since 2026-12-12).
     @AppStorage(CardAppearancePrefs.opacityKey) private var surfacePercent = ForgeCardModifier.defaultGlassPercent
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -221,7 +220,7 @@ struct ForgeTodayView: View {
                                     // Holding the rings starts the tile editor too, for a page with no tile to hold.
                                     .highPriorityGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in startEditingWidgets() })
                                     .onGeometryChange(for: Bool.self) { $0.frame(in: .named("forge-today")).maxY < 40 } action: { hidden in
-                                        withAnimation(.easeOut(duration: 0.2)) { heroHidden = hidden }
+                                        withAnimation(.easeOut(duration: 0.2)) { scrollEdge.heroHidden = hidden }
                                     }
                                 dayAnswer
                             }
@@ -229,7 +228,7 @@ struct ForgeTodayView: View {
                             .padding(.horizontal, 8)
                             .modifier(ForgeHeroChamber())
                             .onGeometryChange(for: Bool.self) { $0.frame(in: .named("forge-today")).minY < 8 } action: { under in
-                                withAnimation(.easeOut(duration: 0.15)) { cardUnderClock = under }
+                                withAnimation(.easeOut(duration: 0.15)) { scrollEdge.cardUnderClock = under }
                             }
                             // Room between the rings and what follows, so the card reads as the page's head.
                             // The measure is `NoopMetrics.heroGap`, which Android keeps in one piece.
@@ -264,12 +263,19 @@ struct ForgeTodayView: View {
             // Cards dissolve before they reach the clock and the tab bar, leaving the picture there, with nothing
             // painted over it. The picture lies over the two edges instead of a mask on the scroll view, which
             // drew every card and the rings off screen on each frame.
-            .overlay { ForgeTodayEdges(heroHidden: heroHidden || cardUnderClock) }
+            .overlay {
+                ObservedReader(scrollEdge) {
+                    ForgeTodayEdges(heroHidden: scrollEdge.heroHidden || scrollEdge.cardUnderClock)
+                }
+            }
+            .reportsScrolling(to: scrollActivity)
             .coordinateSpace(name: "forge-today")
             .overlay(alignment: .top) {
-                if heroHidden {
-                    pinnedBar
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                ObservedReader(scrollEdge) {
+                    if scrollEdge.heroHidden {
+                        pinnedBar
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
                 }
             }
             .onChange(of: scrollToTopSignal) { _, _ in
@@ -2460,6 +2466,16 @@ enum ForgeRecentSleep {
         }
         return (nights, naps)
     }
+}
+
+/// Where the rings stand under a scroll, for the page's two overlays.
+@MainActor
+private final class ForgeTodayScrollEdge: ObservableObject {
+    /// True once the rings have scrolled out of view; a compact glass bar then keeps the three scores.
+    @Published var heroHidden = false
+    /// The rings card has reached the clock: the top edge fades in from then on, not only once the card is
+    /// gone, so the card never runs through the status bar on its way out.
+    @Published var cardUnderClock = false
 }
 
 /// Today's picture again, over the top and bottom edges of the page, opaque where cards are gone and clear where

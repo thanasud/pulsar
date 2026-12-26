@@ -78,6 +78,53 @@ struct DashboardCycleReadout: View {
     }
 }
 
+/// Draws its content again when `object` changes, and only its content: a page can hold a fast-changing object
+/// in `@State` without observing it, so the change does not redraw the page.
+struct ObservedReader<Object: ObservableObject, Content: View>: View {
+    @ObservedObject var object: Object
+    @ViewBuilder let content: () -> Content
+
+    init(_ object: Object, @ViewBuilder content: @escaping () -> Content) {
+        self.object = object
+        self.content = content
+    }
+
+    var body: some View { content() }
+}
+
+/// Whether the page's scroll view is moving. The live rings hold still meanwhile, so a scroll has the main
+/// thread to itself.
+@MainActor
+final class PageScrollActivity: ObservableObject {
+    static let idle = PageScrollActivity()
+    @Published var isScrolling = false
+}
+
+private struct PageScrollActivityKey: EnvironmentKey {
+    static var defaultValue: PageScrollActivity { MainActor.assumeIsolated { .idle } }
+}
+extension EnvironmentValues {
+    var pageScrollActivity: PageScrollActivity {
+        get { self[PageScrollActivityKey.self] }
+        set { self[PageScrollActivityKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// On a scroll view: reports its movement to `activity` and hands it to the content.
+    @ViewBuilder func reportsScrolling(to activity: PageScrollActivity) -> some View {
+        if #available(iOS 18, macOS 15, *) {
+            onScrollPhaseChange { _, phase in
+                let moving = phase != .idle
+                if activity.isScrolling != moving { activity.isScrolling = moving }
+            }
+            .environment(\.pageScrollActivity, activity)
+        } else {
+            self
+        }
+    }
+}
+
 private struct DashboardActiveKey: EnvironmentKey { static let defaultValue = true }
 extension EnvironmentValues {
     var dashboardIsActive: Bool {
