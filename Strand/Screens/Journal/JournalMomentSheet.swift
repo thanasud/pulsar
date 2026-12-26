@@ -29,8 +29,8 @@ struct JournalMomentSheet: View {
     @State private var effort: Int?
     @State private var rating: Task<Void, Never>?
     @State private var ratingFailed = false
-    /// The height of the content, so the window is as tall as its questions.
-    @State private var height: CGFloat = 420
+    /// The height of the content, taken once before the window is shown, so it does not open at 420 and resize.
+    @State private var height: CGFloat = 0
 
     /// The coffee answer, kept here until the window closes.
     struct Coffee: Equatable {
@@ -58,8 +58,14 @@ struct JournalMomentSheet: View {
             .padding(.bottom, 6)
             .background(GeometryReader { Color.clear.preference(key: HeightKey.self, value: $0.size.height) })
         }
-        .onPreferenceChange(HeightKey.self) { height = $0 }
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(height)])
+        .onPreferenceChange(HeightKey.self) { value in
+            guard height == 0, value > 1 else { return }
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { height = value }
+        }
+        .opacity(height == 0 && !typeSize.isAccessibilitySize ? 0 : 1)
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(max(height, 1))])
         .solidSheet()
         .presentationDragIndicator(.visible)
         .onDisappear(perform: finish)

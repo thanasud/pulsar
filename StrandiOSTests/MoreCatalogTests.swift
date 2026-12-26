@@ -32,6 +32,8 @@ final class MoreCatalogTests: XCTestCase {
             .live, .breathe,
             .settings, .alarms,
             .workouts, .strength, .cardio, .trainingLoad, .miBand,
+            .metric("hrv"), .metric("rhr"), .metric("resp_rate"), .metric("skin_temp"),
+            .metric("spo2"), .metric("steps"), .metric("weight"),
         ]
         XCTAssertEqual(Set(MoreCatalog.allEntries.map(\.route)), expected)
     }
@@ -70,6 +72,16 @@ final class MoreCatalogTests: XCTestCase {
         let hits = MoreCatalog.matching("workouts")
         XCTAssertTrue(hits.contains { $0.route == .workouts })
         XCTAssertLessThan(hits.count, MoreCatalog.allEntries.count)
+    }
+
+    func testSearchFindsMetricPages() {
+        XCTAssertTrue(MoreCatalog.matching("hrv").contains { $0.route == .metric("hrv") })
+        XCTAssertTrue(MoreCatalog.matching("resting heart rate").contains { $0.route == .metric("rhr") })
+        XCTAssertTrue(MoreCatalog.matching("breathing").contains { $0.route == .metric("resp_rate") })
+        XCTAssertTrue(MoreCatalog.matching("skin temperature").contains { $0.route == .metric("skin_temp") })
+        XCTAssertTrue(MoreCatalog.matching("spo2").contains { $0.route == .metric("spo2") })
+        XCTAssertTrue(MoreCatalog.matching("steps").contains { $0.route == .metric("steps") })
+        XCTAssertTrue(MoreCatalog.matching("weight").contains { $0.route == .metric("weight") })
     }
 
     func testNonsenseMatchesNothing() {

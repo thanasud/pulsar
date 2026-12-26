@@ -502,8 +502,8 @@ struct RootTabView: View {
                 case .todayEdit:
                     selectedTab = 0; tabPaths[0] = NavigationPath(); router.presentTodayCustomization = true
                 case .updates: selectedTab = 0; router.presentUpdatesInbox = true
-                case .status: quickAction = .activityStatus
-                case .add: quickAction = .forgeLog
+                case .status: presentQuick(.activityStatus)
+                case .add: presentQuick(.forgeLog)
                 case .devices: showDevices = true
                 case .sleep: router.requestedDestination = .sleep
                 case .metricHRV: router.openTodayDetail(.metric("hrv"))
@@ -600,12 +600,12 @@ struct RootTabView: View {
             case .breathe:
                 // Reuses the SAME quick-action sheet machinery `.activeWorkout` does for `.live` — the
                 // coach chat's action row asks for Breathe directly, skipping the quick-action MENU step.
-                withAnimation(Self.sheetEase) { quickAction = .breathe }
+                presentQuick(.breathe)
                 router.requestedDestination = nil
             case .journal:
                 // The #627 Today journal widget opens the journal through the quick-action Journal sheet
                 // (InsightsView), matching the FAB's "Log journal" action. Calm sheet easing.
-                withAnimation(Self.sheetEase) { quickAction = .journal }
+                presentQuick(.journal)
                 router.requestedDestination = nil
             case .dataSources:
                 // Raised by the empty states' "Open Data Sources" button. Pushed onto the More tab's
@@ -642,7 +642,7 @@ struct RootTabView: View {
         // A screen's top-bar "+" routes here: open the quick-action sheet, then clear the flag.
         .onChange(of: router.quickActionsRequested) { _, req in
             if req {
-                withAnimation(Self.sheetEase) { quickAction = .menu }
+                presentQuick(.menu)
                 router.quickActionsRequested = false
             }
         }
@@ -662,6 +662,28 @@ struct RootTabView: View {
         }
         .onChange(of: homeScreenQuickActionsEnabled) { _, _ in
             presentPendingHomeScreenQuickActionIfPossible()
+        }
+    }
+
+    /// You (All features). An open sheet closes first: iOS drops a sheet asked for while another is leaving.
+    private func presentYou() {
+        let other = quickAction != nil || showDevices || routedPillar != nil
+            || poppedLetter != nil || moment != nil || editedWorkout != nil
+        if other {
+            closeSheets { showAllFeatures = true }
+        } else {
+            showAllFeatures = true
+        }
+    }
+
+    /// A quick action. Replacing one quick action stays in the same sheet. Any other open sheet closes first.
+    private func presentQuick(_ action: QuickAction) {
+        let other = showAllFeatures || showDevices || routedPillar != nil
+            || poppedLetter != nil || moment != nil || editedWorkout != nil
+        if other {
+            closeSheets { withAnimation(Self.sheetEase) { quickAction = action } }
+        } else {
+            withAnimation(Self.sheetEase) { quickAction = action }
         }
     }
 
@@ -744,14 +766,7 @@ struct RootTabView: View {
         case .goals: .goals
         }
         homeScreenQuickActions.consume(action)
-        let open = {
-            withAnimation(Self.sheetEase) {
-                showDevices = false
-                routedPillar = nil
-                quickAction = destination
-            }
-        }
-        if moment == nil { open() } else { closeSheets(then: open) }
+        presentQuick(destination)
     }
 
     /// A routed v5 pillar screen wrapped in its own nav stack + Done button (mirrors `quickScreen`).
@@ -979,11 +994,11 @@ struct RootTabView: View {
         ForgeTodayView(
             coach: coach,
             model: model,
-            onProfile: { showAllFeatures = true },
-            onLog: { withAnimation(Self.sheetEase) { quickAction = .forgeLog } },
+            onProfile: { presentYou() },
+            onLog: { presentQuick(.forgeLog) },
             onWorkout: {
                 if model.activeWorkout != nil { session.present() }
-                else { withAnimation(Self.sheetEase) { quickAction = .workout } }
+                else { presentQuick(.workout) }
             },
             onCoach: { presentCoach() },
             onSleep: { withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.24)) { selectedTab = 3 } },
@@ -994,22 +1009,22 @@ struct RootTabView: View {
     }
 
     private var forgeTrainingRoot: some View {
-        ForgeTrainingView(onProfile: { showAllFeatures = true }, onStartWorkout: {
+        ForgeTrainingView(onProfile: { presentYou() }, onStartWorkout: {
             if model.activeWorkout != nil { session.present() }
-            else { withAnimation(Self.sheetEase) { quickAction = .workout } }
+            else { presentQuick(.workout) }
         }, onAsk: askCoach)
     }
 
     private var forgeSleepRoot: some View {
-        ForgeSleepView(onProfile: { showAllFeatures = true })
+        ForgeSleepView(onProfile: { presentYou() })
     }
 
     private var forgeNutritionRoot: some View {
-        ForgeFoodView(onAsk: askCoach, onProfile: { showAllFeatures = true })
+        ForgeFoodView(onAsk: askCoach, onProfile: { presentYou() })
     }
 
     private var forgeHealthRoot: some View {
-        ForgeHealthView(onProfile: { showAllFeatures = true }, onAsk: askCoach)
+        ForgeHealthView(onProfile: { presentYou() }, onAsk: askCoach)
     }
 
     /// Whether Today can be seen: its tab is open and none of this shell's sheets or covers lies over it.
@@ -1097,7 +1112,7 @@ struct RootTabView: View {
     /// "All features" sheet, which hosts the same stack (`tabPaths[4]`).
     private func openMoreArea() {
         if forgeDesign {
-            showAllFeatures = true
+            presentYou()
         } else {
             withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.24)) { selectedTab = 4 }
         }
@@ -1371,6 +1386,8 @@ enum MoreDestination: Hashable {
     case settingsSearch(String)
     /// One Settings page, opened from a More search hit.
     case settingsPage(SettingsPage)
+    /// One metric page, opened from a More search hit. The same screen `TabRoute.metric` opens.
+    case metric(String)
 
     @ViewBuilder var destination: some View {
         switch self {
@@ -1416,6 +1433,12 @@ enum MoreDestination: Hashable {
         case .howItWorks:      ForgeHelpView()
         case .settingsSearch(let query): SettingsView(searchSeed: query)
         case .settingsPage(let page): SettingsPageDestination(page: page)
+        case .metric(let key):
+            if let metric = MetricCatalog.all.first(where: { $0.key == key }) {
+                MetricDetailView(metric: metric)
+            } else {
+                HealthView()
+            }
         }
     }
 }

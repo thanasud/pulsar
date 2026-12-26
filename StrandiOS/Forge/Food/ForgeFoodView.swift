@@ -19,7 +19,6 @@ struct ForgeFoodView: View {
 
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var profile: ProfileStore
-    @EnvironmentObject private var coach: AICoachEngine
     @State private var model = ForgeFoodModel()
     /// Set once the arrival sheet has been shown, so coming back from a subpage does not open it again.
     @State private var openedAdd = false
@@ -184,9 +183,8 @@ struct ForgeFoodView: View {
         .task {
             followToday()
             await model.load(repo: repo, profile: Repository.analyticsProfile(profile))
-            // Foods kept before the coach classified products count once it has (`classifyKeptFoods`).
-            await model.classifyKeptFoods(repo: repo, coach: coach)
         }
+        .background { KeptFoodClassifier(model: model, repo: repo) }
         .onChange(of: scenePhase) { _, phase in if phase == .active { followToday() } }
         .onChange(of: model.day) { Task { await model.reload(repo: repo) } }
         .sheet(isPresented: $planning, onDismiss: celebrateNewBadge) { DietPlannerView(model: model).environmentObject(repo) }
@@ -483,6 +481,18 @@ struct ForgeFoodView: View {
     private func removeSavedMeal(_ meal: FoodSavedMeal) { Task { await model.deleteMeal(meal, repo: repo) } }
     private func logFavourite(_ line: FoodCartLine) {
         Task { _ = await model.log([line], at: model.defaultTime(), meal: nil, repo: repo, coach: nil) }
+    }
+}
+
+/// Classifies kept foods. It is the only food-page view that holds the coach, so a coach update does not redraw the page.
+private struct KeptFoodClassifier: View {
+    let model: ForgeFoodModel
+    let repo: Repository
+    @EnvironmentObject private var coach: AICoachEngine
+
+    var body: some View {
+        Color.clear.frame(width: 0, height: 0).allowsHitTesting(false)
+            .task { await model.classifyKeptFoods(repo: repo, coach: coach) }
     }
 }
 #endif
