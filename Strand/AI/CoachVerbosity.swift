@@ -35,8 +35,7 @@ enum CoachVerbosity: String, CaseIterable, Identifiable, Codable {
         case .normal:
             return nil
         case .detailed:
-            return "You may go longer than usual here — walk through the reasoning behind a recommendation " +
-                "and add relevant context, without padding or repeating yourself."
+            return "You may go past the 60 to 120 word limit."
         }
     }
 

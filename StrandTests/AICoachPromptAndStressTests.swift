@@ -43,6 +43,8 @@ final class AICoachPromptAndStressTests: XCTestCase {
         prompt += "\n\n" + AICoachEngine.voiceClause
         // P14: the emoji clause, matching the engine's current allowEmoji setting.
         prompt += "\n\n" + engine.emojiClause
+        // Formatting rules appended after the emoji clause and before verbosity.
+        prompt += "\n\n" + AICoachEngine.formatClause
         // The app guide (onboarding round 7): where things are, from the one help source.
         prompt += "\n\n" + HelpCatalog.coachClause
         // The strict app-language clause is deliberately last so custom/persona/history language cannot
