@@ -2313,14 +2313,21 @@ final class CoachDraft: ObservableObject {
     }
 }
 
-/// A finished reply's Markdown, compared by its text: a streamed word or a keystroke does not parse every
-/// finished reply on screen again. What else a row shows sits outside this view.
+/// A finished reply's Markdown, compared by its text and scaled sizes: a streamed word or a keystroke does
+/// not parse every finished reply on screen again. What else a row shows sits outside this view.
 private struct CoachSettledMarkdown: View, Equatable {
     let text: String
+    @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 17
+    @ScaledMetric(relativeTo: .body) private var headingSize: CGFloat = 20
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.text == rhs.text && lhs.bodySize == rhs.bodySize && lhs.headingSize == rhs.headingSize
+    }
 
     var body: some View {
-        Markdown(text)
-            .markdownTheme(.strand)
+        Markdown(CoachReplyText.finished(text))
+            .markdownTheme(.strand(bodySize: bodySize, headingSize: headingSize))
+            .markdownSoftBreakMode(.lineBreak)
             .textSelection(.enabled)
     }
 }

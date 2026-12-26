@@ -101,4 +101,29 @@ final class CoachReplyTextTests: XCTestCase {
             XCTAssertFalse(rendered.contains("|"), "prefix leaked |: \(String(reflecting: prefix)) -> \(String(reflecting: rendered))")
         }
     }
+
+    func testFinishedInsertsHairSpaceForThaiClosingDelimiterAfterPunctuation() {
+        let input = "**8 ชม.**ขึ้นไป"
+        XCTAssertEqual(CoachReplyText.finished(input), "**8 ชม.**\u{200A}ขึ้นไป")
+    }
+
+    func testFinishedInsertsHairSpaceForThaiOpeningDelimiterBeforePunctuation() {
+        let input = "เฉลี่ย**(8 ชม.)**"
+        XCTAssertEqual(CoachReplyText.finished(input), "เฉลี่ย\u{200A}**(8 ชม.)**")
+    }
+
+    func testFinishedLeavesCodeSpansFencedBlocksAndPlainTextUntouched() {
+        let codeSpan = "Use `**8 ชม.**ขึ้นไป` as shown."
+        XCTAssertEqual(CoachReplyText.finished(codeSpan), codeSpan)
+
+        let fenced = """
+        ```
+        **8 ชม.**ขึ้นไป
+        ```
+        """
+        XCTAssertEqual(CoachReplyText.finished(fenced), fenced)
+
+        let plain = "นอน 8 ชม. ขึ้นไป"
+        XCTAssertEqual(CoachReplyText.finished(plain), plain)
+    }
 }

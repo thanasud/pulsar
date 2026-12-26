@@ -3,7 +3,10 @@ import Foundation
 /// Pure text helpers for coach replies:
 /// - `live(_:)` parses an arriving reply in one linear pass with no regex so `CoachStreamingText`
 ///   can draw bold, headings, bullets, links and table rows without flashing raw Markdown marks.
+/// - `finished(_:)` inserts a hair space (U+200A) where CommonMark's flanking rules would otherwise
+///   break bold delimiters glued to Thai/unspaced text.
 public enum CoachReplyText {
+    public static let hairSpace: Character = "\u{200A}"
     public struct Run: Equatable, Sendable {
         public enum Style: Equatable, Sendable {
             case text
@@ -260,6 +263,158 @@ public enum CoachReplyText {
         }
         // Half-arrived `[label](url` at the end of the line: show label and hide the partial target.
         return (label, s.endIndex)
+    }
+
+    /// Inserts hair spaces (U+200A) around `**` delimiters that would otherwise fail CommonMark's
+    /// flanking rules in unspaced scripts such as Thai. Leaves code spans, fenced blocks, and plain text intact.
+    public static func finished(_ raw: String) -> String {
+        guard raw.contains("**") else { return raw }
+        var output = ""
+        output.reserveCapacity(raw.count)
+
+        let lines = raw.split(separator: "\n", omittingEmptySubsequences: false)
+        var inFence = false
+        var fenceChar: Character = "`"
+        var fenceLength = 0
+
+        for (lineIndex, line) in lines.enumerated() {
+            if lineIndex > 0 { output.append("\n") }
+
+            let trimmed = dropLeadingSpaces(line)
+            if inFence {
+                output.append(contentsOf: line)
+                if isClosingFence(trimmed, char: fenceChar, minLength: fenceLength) {
+                    inFence = false
+                }
+                continue
+            }
+            if let fence = openingFence(trimmed) {
+                inFence = true
+                fenceChar = fence.char
+                fenceLength = fence.length
+                output.append(contentsOf: line)
+                continue
+            }
+
+            output.append(contentsOf: fixFinishedLine(line))
+        }
+        return output
+    }
+
+    private static func openingFence(_ s: Substring) -> (char: Character, length: Int)? {
+        guard let first = s.first, first == "`" || first == "~" else { return nil }
+        var count = 0
+        var idx = s.startIndex
+        while idx < s.endIndex && s[idx] == first {
+            count += 1
+            idx = s.index(after: idx)
+        }
+        return count >= 3 ? (first, count) : nil
+    }
+
+    private static func isClosingFence(_ s: Substring, char: Character, minLength: Int) -> Bool {
+        var count = 0
+        var idx = s.startIndex
+        while idx < s.endIndex && s[idx] == char {
+            count += 1
+            idx = s.index(after: idx)
+        }
+        guard count >= minLength else { return false }
+        return s[idx...].allSatisfy { $0 == " " || $0 == "\t" }
+    }
+
+    private static func fixFinishedLine(_ line: Substring) -> String {
+        guard line.contains("**") else { return String(line) }
+        var result = ""
+        result.reserveCapacity(line.count)
+
+        var idx = line.startIndex
+        while idx < line.endIndex {
+            let ch = line[idx]
+
+            // Skip inline code spans with exact matching backtick count.
+            if ch == "`" {
+                var tickEnd = idx
+                var tickCount = 0
+                while tickEnd < line.endIndex && line[tickEnd] == "`" {
+                    tickCount += 1
+                    tickEnd = line.index(after: tickEnd)
+                }
+                if let closeEnd = findClosingBackticks(from: tickEnd, count: tickCount, in: line) {
+                    result.append(contentsOf: line[idx..<closeEnd])
+                    idx = closeEnd
+                    continue
+                } else {
+                    result.append(contentsOf: line[idx..<tickEnd])
+                    idx = tickEnd
+                    continue
+                }
+            }
+
+            if ch == "*" {
+                let second = line.index(after: idx)
+                if second < line.endIndex && line[second] == "*" {
+                    let after = line.index(after: second)
+                    let prevChar = idx > line.startIndex ? line[line.index(before: idx)] : nil
+                    let nextChar = after < line.endIndex ? line[after] : nil
+
+                    let prevIsPunct = prevChar.map(isCommonMarkPunctuation) ?? false
+                    let nextIsPunct = nextChar.map(isCommonMarkPunctuation) ?? false
+                    let prevIsWordLike = prevChar.map { !isCommonMarkWhitespace($0) && !isCommonMarkPunctuation($0) } ?? false
+                    let nextIsWordLike = nextChar.map { !isCommonMarkWhitespace($0) && !isCommonMarkPunctuation($0) } ?? false
+
+                    if prevIsWordLike && nextIsPunct {
+                        result.append(hairSpace)
+                    }
+                    result.append("**")
+                    if prevIsPunct && nextIsWordLike {
+                        result.append(hairSpace)
+                    }
+                    idx = after
+                    continue
+                }
+            }
+
+            result.append(ch)
+            idx = line.index(after: idx)
+        }
+        return result
+    }
+
+    private static func findClosingBackticks(from start: Substring.Index, count: Int, in line: Substring) -> Substring.Index? {
+        var idx = start
+        while idx < line.endIndex {
+            if line[idx] == "`" {
+                var runEnd = idx
+                var runCount = 0
+                while runEnd < line.endIndex && line[runEnd] == "`" {
+                    runCount += 1
+                    runEnd = line.index(after: runEnd)
+                }
+                if runCount == count {
+                    return runEnd
+                }
+                idx = runEnd
+            } else {
+                idx = line.index(after: idx)
+            }
+        }
+        return nil
+    }
+
+    private static func isCommonMarkWhitespace(_ ch: Character) -> Bool {
+        ch.unicodeScalars.allSatisfy { $0.properties.isWhitespace }
+    }
+
+    private static func isCommonMarkPunctuation(_ ch: Character) -> Bool {
+        guard let scalar = ch.unicodeScalars.first else { return false }
+        switch scalar.properties.generalCategory {
+        case .connectorPunctuation, .dashPunctuation, .openPunctuation, .closePunctuation,
+             .initialPunctuation, .finalPunctuation, .otherPunctuation:
+            return true
+        default:
+            return false
+        }
     }
 
     private static func mergeRuns(_ incoming: [Run], into target: inout [Run]) {
