@@ -140,7 +140,18 @@ struct ForgeFoodView: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: underClock)
-        .safeAreaInset(edge: .bottom, spacing: 0) { if section == .day { addButton } }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if section == .day {
+                VStack(spacing: 8) {
+                    if let notice = model.notice {
+                        FoodNoticeLine(text: notice.text, undo: notice.canUndo ? {
+                            Task { await model.undoNotice(repo: repo) }
+                        } : nil)
+                    }
+                    addButton
+                }
+            }
+        }
         // Leaving the tab ends on the day again; a pushed subpage comes back to the view it was opened from.
         .onDisappear { if subpage == nil { section = .day } }
         .forgeDetailBar(title: String(localized: "Nutrition"), showsTitle: scrolledPast)

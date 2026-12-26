@@ -13,6 +13,9 @@ import WhoopStore
 @Observable
 final class ForgeFoodModel {
     var day: String = Repository.localDayKey(.now)
+    /// The short line above Add: a deletion (with Undo), a copied day, or the usual meal. Gone after 5 s.
+    private(set) var notice: FoodActionNotice?
+    private var noticeTask: Task<Void, Never>?
     private(set) var summary: FoodLog.DaySummary?
     /// The goal without a diet plan: the energy plan's, or the wearer's own fixed one.
     /// The energy plan's own goal, before the fixed goal and the diet plan are laid over it
@@ -639,7 +642,9 @@ final class ForgeFoodModel {
     func logHabit(repo: Repository) async {
         guard let habit else { return }
         // Today's plate is not yesterday's photo: the copy shows the group's picture.
-        await copy(habit.entries.map { var entry = $0; entry.photoId = nil; return entry }, toDays: [day], repo: repo)
+        let note = String(format: String(localized: "Added to %@"), FoodText.meal(habit.kind))
+        await copy(habit.entries.map { var entry = $0; entry.photoId = nil; return entry }, toDays: [day], repo: repo,
+                   note: note)
     }
 
     /// Hides the offer until the next meal time or the next day.
@@ -753,17 +758,36 @@ final class ForgeFoodModel {
 
     func delete(_ entries: [FoodLogEntry], repo: Repository) async {
         guard let store = await repo.storeHandle() else { return }
-        await FoodHealthSync.removed(await FoodLog.delete(store: store, ids: entries.map(\.id)))
+        // The photo stays until the line is gone or replaced, so Undo can show it again.
+        let removed = await FoodLog.delete(store: store, ids: entries.map(\.id), photos: nil)
+        await FoodHealthSync.removed(removed)
         await reload(store: store)
+        postNotice(String(localized: "Deleted"), undo: removed, photoIds: removed.compactMap(\.photoId), store: store)
     }
 
-    func copy(_ entries: [FoodLogEntry], toDays days: [String], repo: Repository) async {
+    func copy(_ entries: [FoodLogEntry], toDays days: [String], repo: Repository, note: String? = nil) async {
         guard let store = await repo.storeHandle() else { return }
         let copies = FoodLog.copies(of: entries, toDays: days)
         guard await FoodLog.save(store: store, copies) else { return }
         await FoodHealthSync.wrote(copies, store: store)
         await reload(store: store)
         savedRevision += 1
+        postNotice(note ?? Self.copiedNote(days), store: store)
+    }
+
+    func undoNotice(repo: Repository) async {
+        guard let entries = notice?.undoEntries else { return }
+        noticeTask?.cancel()
+        notice = nil
+        guard let store = await repo.storeHandle() else { return }
+        let restored = entries.map { entry -> FoodLogEntry in
+            var copy = entry
+            copy.healthId = nil
+            return copy
+        }
+        guard await FoodLog.save(store: store, restored) else { return }
+        await FoodHealthSync.wrote(restored, store: store)
+        await reload(store: store)
     }
 
     func makeRecipe(name: String, from entries: [FoodLogEntry], servings: Double, repo: Repository) async -> Bool {
@@ -807,14 +831,65 @@ final class ForgeFoodModel {
     /// meal still works offline.
     func saveMeal(name: String, cart lines: [FoodCartLine], repo: Repository) async -> Bool {
         guard let store = await repo.storeHandle() else { return false }
+        let foods = await ownedFoods(cart: lines, store: store)
+        guard let meal = FoodLog.savedMeal(name: name, foods: foods) else { return false }
+        return await saveMeal(meal, repo: repo)
+    }
+
+    /// Saves the meal and logs it at the add sheet's time. Online foods are kept for offline use first.
+    func addAndSaveMeal(name: String, cart lines: [FoodCartLine], at: Date, meal: FoodLog.MealKind?,
+                        repo: Repository) async -> Bool {
+        guard let store = await repo.storeHandle() else { return false }
+        let foods = await ownedFoods(cart: lines, store: store)
+        guard let saved = FoodLog.savedMeal(name: name, foods: foods), await saveMeal(saved, repo: repo) else { return false }
+        let logged = zip(lines, foods).map { line, food in
+            FoodCartLine(item: food.item, grams: food.grams, portionLabel: line.portionLabel, photoId: line.photoId)
+        }
+        return await log(logged, at: at, meal: meal, repo: repo, coach: nil)
+    }
+
+    private func postNotice(_ text: String, undo: [FoodLogEntry]? = nil, photoIds: [String] = [], store: WhoopStore) {
+        let previous = notice?.photoIds ?? []
+        let id = UUID()
+        notice = FoodActionNotice(id: id, text: text, canUndo: undo != nil, undoEntries: undo ?? [], photoIds: photoIds)
+        noticeTask?.cancel()
+        if !previous.isEmpty { Task { await releasePhotos(previous, store: store) } }
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard !Task.isCancelled, let self, self.notice?.id == id else { return }
+            let photos = self.notice?.photoIds ?? []
+            self.notice = nil
+            await self.releasePhotos(photos, store: store)
+        }
+    }
+
+    /// Drops a meal photo once nothing logged still names it.
+    private func releasePhotos(_ ids: [String], store: WhoopStore) async {
+        guard let photos = FoodPhotoStore.appDefault else { return }
+        let named = Set(ids)
+        guard !named.isEmpty, let inUse = try? await store.foodPhotoIdsInUse(named) else { return }
+        for id in named.subtracting(inUse) { photos.remove(id) }
+    }
+
+    private static func copiedNote(_ days: [String]) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = AppLanguage.activeLocale
+        formatter.setLocalizedDateFormatFromTemplate("EEEdMMM")
+        let text = days.compactMap { day -> String? in
+            WeightSeries.date(forDay: day).map { formatter.string(from: $0) }
+        }.joined(separator: ", ")
+        return String(format: String(localized: "Copied to %@"), text)
+    }
+
+    /// An online food becomes the wearer's own, as logging does, so a saved meal still opens offline.
+    private func ownedFoods(cart lines: [FoodCartLine], store: WhoopStore) async -> [(item: FoodItem, grams: Double)] {
         var foods: [(item: FoodItem, grams: Double)] = []
         for line in lines {
             var item = line.item
             if item.source == .online, let saved = await FoodLibrary.saveOwn(store: store, item, origin: .online) { item = saved }
             foods.append((item, line.grams))
         }
-        guard let meal = FoodLog.savedMeal(name: name, foods: foods) else { return false }
-        return await saveMeal(meal, repo: repo)
+        return foods
     }
 
     /// Stores a new or changed meal (the builder's save) and refreshes the favourites.

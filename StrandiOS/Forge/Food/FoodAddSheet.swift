@@ -30,6 +30,8 @@ struct FoodAddSheet: View {
     @State private var saveFailed = false
     @State private var quickAdded = 0
     @State private var mealEditor: FoodMealEditor.Target?
+    /// A new meal was logged from this sheet: close once the editor has gone.
+    @State private var mealLogged = false
     @State private var namingCart = false
     @State private var cartName = ""
     @State private var keptCart = 0
@@ -117,7 +119,12 @@ struct FoodAddSheet: View {
             .animation(.smooth, value: cart.isEmpty)
             .sensoryFeedback(.increase, trigger: quickAdded)
             .sensoryFeedback(.success, trigger: keptCart)
-            .sheet(item: $mealEditor) { FoodMealEditor(model: model, target: $0).environmentObject(repo) }
+            .sheet(item: $mealEditor, onDismiss: { if mealLogged { dismiss() } }) { target in
+                FoodMealEditor(model: model, target: target,
+                               logsNow: { if case .new = target { true } else { false } }(),
+                               logAt: time, logMeal: meal, onLogged: { mealLogged = true })
+                    .environmentObject(repo)
+            }
             .alert("Save as meal", isPresented: $namingCart) {
                 TextField("Name", text: $cartName)
                 Button("Cancel", role: .cancel) {}

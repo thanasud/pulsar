@@ -23,20 +23,33 @@ struct FoodMealEditor: View {
     struct Line: Identifiable {
         let id = UUID()
         var item: FoodRecipe.Item
+        /// The food as picked. Logging a new meal keeps an online food for offline use from this.
+        var food: FoodItem?
     }
 
     let model: ForgeFoodModel
     let target: Target
+    /// A new meal opened from Add food: Save logs it into that sheet and keeps the meal.
+    private let logsNow: Bool
+    private let logAt: Date
+    private let logMeal: FoodLog.MealKind?
+    private let onLogged: () -> Void
     @EnvironmentObject private var repo: Repository
     @Environment(\.dismiss) private var dismiss
+    @FocusState private var nameFocused: Bool
     @State private var name: String
     @State private var lines: [Line]
     @State private var picking = false
     @State private var saving = false
 
-    init(model: ForgeFoodModel, target: Target) {
+    init(model: ForgeFoodModel, target: Target, logsNow: Bool = false, logAt: Date = .now,
+         logMeal: FoodLog.MealKind? = nil, onLogged: @escaping () -> Void = {}) {
         self.model = model
         self.target = target
+        self.logsNow = logsNow
+        self.logAt = logAt
+        self.logMeal = logMeal
+        self.onLogged = onLogged
         switch target {
         case .new:
             // The meal of the hour as a start, so a quick build needs no typing; renaming is one tap away.
@@ -55,6 +68,10 @@ struct FoodMealEditor: View {
                     TextField("Name", text: $name)
                         .font(ForgeFont.cardTitle)
                         .submitLabel(.done)
+                        .focused($nameFocused)
+                        // The row takes the tap: the letters alone are a small target.
+                        .contentShape(.rect)
+                        .onTapGesture { nameFocused = true }
                 }
                 Section {
                     ForEach($lines) { $line in
@@ -84,7 +101,11 @@ struct FoodMealEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: close) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).disabled(!canSave || saving)
+                    if logsNow {
+                        Button("Add and save", action: save).disabled(!canSave || saving)
+                    } else {
+                        Button("Save", action: save).disabled(!canSave || saving)
+                    }
                 }
             }
             .sheet(isPresented: $picking) { FoodPickSheet(model: model, add: add).environmentObject(repo) }
@@ -106,14 +127,26 @@ struct FoodMealEditor: View {
 
     private func add(_ line: FoodCartLine) {
         lines.append(Line(item: .init(foodId: line.item.id, name: line.item.name, grams: line.grams,
-                                      per100g: line.item.per100g.stored)))
+                                      per100g: line.item.per100g.stored), food: line.item))
     }
 
     private func save() {
+        saving = true
+        if logsNow {
+            let cart = lines.compactMap { line -> FoodCartLine? in
+                guard let food = line.food, line.item.grams > 0 else { return nil }
+                return FoodCartLine(item: food, grams: line.item.grams)
+            }
+            Task {
+                let done = await model.addAndSaveMeal(name: name, cart: cart, at: logAt, meal: logMeal, repo: repo)
+                saving = false
+                if done { onLogged(); dismiss() }
+            }
+            return
+        }
         let existing: FoodSavedMeal? = if case .edit(let meal) = target { meal } else { nil }
         guard let meal = FoodLog.savedMeal(name: name, items: lines.map(\.item), id: existing?.id ?? UUID().uuidString,
-                                           createdAt: existing?.createdAt) else { return }
-        saving = true
+                                           createdAt: existing?.createdAt) else { saving = false; return }
         Task {
             let done = await model.saveMeal(meal, repo: repo)
             saving = false

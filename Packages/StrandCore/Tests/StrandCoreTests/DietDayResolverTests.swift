@@ -38,4 +38,12 @@ final class DietDayResolverTests: XCTestCase {
         let days: Set<String> = ["2026-11-02", "2026-11-09", "2026-11-04", "2026-09-21"]
         XCTAssertEqual(DietTrainingDays.usualWeekdays(logged: days, today: today, calendar: cal), [2])
     }
+
+    func testUsualWeekdaysStayGregorianOnABuddhistCalendar() {
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = TimeZone(identifier: "UTC")!
+        let today = WeightSeries.date(forDay: "2026-11-12")!
+        let days: Set<String> = ["2026-11-02", "2026-11-09", "2026-11-04"]
+        XCTAssertEqual(DietTrainingDays.usualWeekdays(logged: days, today: today, calendar: buddhist), [2])
+    }
 }
