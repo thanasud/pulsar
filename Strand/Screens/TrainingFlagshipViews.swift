@@ -428,6 +428,7 @@ struct BodyCareSheet: View {
             }
         }
         .presentationDetents([.medium])
+        .solidSheet()
     }
 }
 

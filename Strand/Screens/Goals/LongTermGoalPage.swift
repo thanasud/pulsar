@@ -465,6 +465,7 @@ private struct MilestoneListSheet: View {
         }
         #if os(iOS)
         .presentationDetents([.medium, .large])
+        .solidSheet()
         .presentationDragIndicator(.visible)
         #endif
     }

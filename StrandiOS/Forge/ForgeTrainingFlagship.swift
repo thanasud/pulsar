@@ -160,6 +160,7 @@ struct ForgeTrainingFlagship: View {
         .sheet(item: $editingLadder) { kind in
             TrainingLadderSetupSheet(kind: kind, existing: kind == .walk ? walk?.plan : run?.plan) { reload() }
                 .presentationDetents([.medium, .large])
+                .solidSheet()
         }
         .sheet(isPresented: $choosingPlan, onDismiss: openPicked) {
             // The Studio's start (four ways in, then single-kind plans) unless the safety layer has stopped training,
@@ -170,6 +171,7 @@ struct ForgeTrainingFlagship: View {
                     choosingPlan = false
                 }
                 .presentationDetents([.medium])
+                .solidSheet()
             } else {
                 StudioStartSheet(hasCoach: onAsk != nil, offerWalk: walk == nil, offerRun: run == nil) { choice in
                     picked = choice
@@ -1156,6 +1158,7 @@ struct ForgeEnoughWeekCard: View {
             .sheet(isPresented: $editing) {
                 TrainingWeeklyGoalSheet(target: week.target, focus: guidance.cardioFocus.focus)
                     .presentationDetents([.medium, .large])
+                    .solidSheet()
             }
         }
     }

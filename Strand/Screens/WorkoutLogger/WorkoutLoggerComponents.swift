@@ -111,6 +111,7 @@ struct ForgeLoggerHeartCard: View {
                         .sheet(isPresented: $showingDetail) {
                             StrengthLiveHeartRateDetail(bpm: bpm, zone: zone, strain: effort.strain, sourceText: sourceText)
                                 .presentationDetents([.medium, .large])
+                                .solidSheet()
                         }
                 }
                 figures
@@ -306,6 +307,7 @@ struct StrengthLiveHeartRatePanel: View {
             .sheet(isPresented: $showingDetail) {
                 StrengthLiveHeartRateDetail(bpm: bpm, zone: zone, strain: effort.strain, sourceText: sourceText)
                     .presentationDetents([.medium, .large])
+                    .solidSheet()
             }
         }
     }

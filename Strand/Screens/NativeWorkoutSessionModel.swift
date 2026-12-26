@@ -11,8 +11,14 @@ import StrandTraining
 @MainActor
 final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
     @Published var draft: WorkoutDraft {
-        // Every way the timer changes (a completed set, ±15 s, pause, skip, restore) re-arms the strap cue.
-        didSet { if oldValue.timer != draft.timer { scheduleStrapCues() } }
+        // Every way the timer changes (a completed set, ±15 s, pause, skip, restore) re-arms the strap cue
+        // and the auto-clear 10 s after a rest reaches 0:00.
+        didSet {
+            if oldValue.timer != draft.timer {
+                scheduleStrapCues()
+                scheduleTimerAutoClear()
+            }
+        }
     }
     @Published var sessionRPE: Double?
     @Published var errorMessage: String?
@@ -73,6 +79,8 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
     private var lastStrapStepAt: Int?
     /// The pending buzz for the running timer, replaced whenever the timer changes.
     private var strapCueTask: Task<Void, Never>?
+    /// Clears a rest or rest-pause timer 10 s after it reaches 0:00 (never for a timed set or paused timer).
+    private var timerAutoClearTask: Task<Void, Never>?
     /// The pending Lock Screen refresh at the running rest's end, keyed by that end.
     private var restEndPublish: (end: Int, task: Task<Void, Never>)?
 
@@ -96,6 +104,7 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
         publishCompanionState()
         // A session restored mid-rest still gets its buzz.
         scheduleStrapCues()
+        scheduleTimerAutoClear()
     }
 
     /// Entered after the fact: no heart rate, no minimized bar, and it never blocks a live start.
@@ -459,6 +468,12 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
         touchAndPersist()
     }
 
+    func setWarmupRestSeconds(_ exerciseId: UUID, _ seconds: Int) {
+        guard let index = draft.exercises.firstIndex(where: { $0.id == exerciseId }) else { return }
+        draft.exercises[index].warmupRestSeconds = max(0, seconds)
+        touchAndPersist()
+    }
+
     /// Ends the exercise early and moves on to the next exercise that still has open sets.
     func skipExercise(_ exerciseId: UUID) {
         guard let index = draft.exercises.firstIndex(where: { $0.id == exerciseId }) else { return }
@@ -651,6 +666,7 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
         }
         TrainingRestNotification.cancel(for: draft.id)
         strapCueTask?.cancel()
+        timerAutoClearTask?.cancel()
         return true
     }
 
@@ -881,6 +897,28 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
             if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
             guard !Task.isCancelled else { return }
             self?.fireStrapCue(cue)
+        }
+    }
+
+    private func scheduleTimerAutoClear() {
+        timerAutoClearTask?.cancel()
+        timerAutoClearTask = nil
+        guard !discarded, !isRetrospective,
+              let timer = draft.timer,
+              timer.kind != .timedSet,
+              timer.pausedRemainingSeconds == nil else { return }
+        let clearAt = timer.endsAtTs + 10
+        let delay = max(0, clearAt - Self.unixNow)
+        timerAutoClearTask = Task { [weak self] in
+            if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000_000) }
+            guard !Task.isCancelled, let self else { return }
+            guard !self.discarded,
+                  self.draft.timer == timer,
+                  timer.kind != .timedSet,
+                  timer.pausedRemainingSeconds == nil else { return }
+            self.draft.timer = nil
+            self.draft.timerPausedByWorkout = nil
+            self.touchAndPersist()
         }
     }
 

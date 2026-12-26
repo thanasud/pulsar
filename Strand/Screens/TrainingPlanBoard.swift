@@ -650,7 +650,7 @@ struct PlanGoalChoices: View {
             }
         }
         .sheet(isPresented: $pickingTemplate) {
-            PlanTemplatePicker(state: state).presentationDetents([.medium, .large])
+            PlanTemplatePicker(state: state).presentationDetents([.medium, .large]).solidSheet()
         }
     }
 }
@@ -1084,10 +1084,12 @@ struct PlanBoardView: View {
                         Button(TrainingFlagshipText.markDone) { self.lever = nil } } }
             }
             .presentationDetents([.medium, .large])
+            .solidSheet()
         }
         .sheet(item: $swapping) { request in
             PlanBoardSwapSheet(entry: request.entry, state: state, model: model)
                 .presentationDetents([.medium, .large])
+                .solidSheet()
         }
         .alert(PlanBoardText.ownPlanTitle, isPresented: Binding(
             get: { confirming != nil }, set: { if !$0 { confirming = nil } })) {

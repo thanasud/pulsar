@@ -901,6 +901,7 @@ struct PeriodGoalEditSheet: View {
             }
         }
         .presentationDetents([.medium])
+        .solidSheet()
     }
 
     private func save() {

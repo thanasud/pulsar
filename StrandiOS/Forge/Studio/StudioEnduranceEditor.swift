@@ -49,6 +49,7 @@ struct StudioEnduranceEditor: View {
         .sheet(item: $editing) { ref in
             StudioStepSheet(step: binding(ref), family: session.family, detailed: detailed)
                 .presentationDetents([.medium, .large])
+                .solidSheet()
         }
     }
 

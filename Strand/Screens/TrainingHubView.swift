@@ -1651,13 +1651,21 @@ struct NativeWorkoutLoggerView: View {
             .sheet(item: $noteRequest) { request in
                 TrainingExerciseNoteSheet(request: request) { model.setExerciseNote(request.exerciseId, $0) }
                     .presentationDetents([.medium])
+                    .solidSheet()
             }
             .sheet(item: $detailExercise) { exercise in
                 TrainingExerciseDetailSheet(exercise: exercise, performance: performance)
             }
             .sheet(item: $restRequest) { request in
-                TrainingRestPickerSheet(request: request) { model.setRestSeconds(request.exerciseId, $0) }
-                    .presentationDetents([.height(340)])
+                TrainingRestPickerSheet(request: request) { seconds in
+                    if request.isWarmup {
+                        model.setWarmupRestSeconds(request.exerciseId, seconds)
+                    } else {
+                        model.setRestSeconds(request.exerciseId, seconds)
+                    }
+                }
+                .presentationDetents([.height(340)])
+                .solidSheet()
             }
             .sheet(item: $effortRequest) { request in
                 EffortPickerSheet(request: request) { value in
@@ -1669,6 +1677,7 @@ struct NativeWorkoutLoggerView: View {
                     }
                 }
                 .presentationDetents([.medium, .large])
+                .solidSheet()
             }
             .sheet(isPresented: $showingRoutinePicker) { routinePicker }
             .sheet(item: $historyRequest) { request in
@@ -3055,12 +3064,18 @@ struct NativeWorkoutLoggerView: View {
 
     /// Rest, note and progression as one row of small buttons above the sets.
     private func exerciseChips(_ exercise: NativeWorkoutExercise, title: String) -> some View {
-        ScrollView(.horizontal) {
+        let nextIsWarmup = exercise.sets.first(where: { !$0.isCompleted })?.phase == .warmup
+        let shownRest = nextIsWarmup ? (exercise.warmupRestSeconds ?? exercise.restSeconds) : exercise.restSeconds
+        return ScrollView(.horizontal) {
             HStack(spacing: NoopMetrics.space2) {
                 Button {
-                    restRequest = TrainingRestRequest(exerciseId: exercise.id, title: title, seconds: exercise.restSeconds)
+                    restRequest = TrainingRestRequest(exerciseId: exercise.id, title: title,
+                                                      seconds: shownRest, isWarmup: nextIsWarmup)
                 } label: {
-                    chipLabel(String(localized: "Rest: \(TrainingRestText.text(exercise.restSeconds))"), symbol: "timer")
+                    let restText = nextIsWarmup
+                        ? String(localized: "Warm-up rest: \(TrainingRestText.text(shownRest))")
+                        : String(localized: "Rest: \(TrainingRestText.text(shownRest))")
+                    chipLabel(restText, symbol: "timer")
                 }
                 .buttonStyle(.plain)
                 Button {
@@ -3621,6 +3636,7 @@ private struct TrainingRestRequest: Identifiable {
     let exerciseId: UUID
     let title: String
     let seconds: Int
+    var isWarmup = false
     var id: UUID { exerciseId }
 }
 

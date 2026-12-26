@@ -222,6 +222,7 @@ struct LongTermStartPackSheet: View {
         }
         #if os(iOS)
         .presentationDetents([.medium, .large])
+        .solidSheet()
         #endif
     }
 
