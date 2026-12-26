@@ -17,11 +17,11 @@ configFiles:
   Release: Config/BundleId.xcconfig
 settings:
   base:
-    MARKETING_VERSION: "13.1.4"
+    MARKETING_VERSION: "13.1.5"
     # iOS build number (CFBundleVersion). GLOBAL so the iOS app AND its widget extension inherit the
     # SAME value — they must match or iOS warns "extension version must match parent app" (#416).
     # macOS sets its own CFBundleVersion on the Strand target and is unaffected by this.
-    CURRENT_PROJECT_VERSION: "339"
+    CURRENT_PROJECT_VERSION: "340"
     # WHICH BUILD this is, surfaced to runtime as the NOOPBuildStamp Info.plist key and read by
     # LiveState.buildStamp (Android's twin is BuildIdentity). Empty here on purpose: a build gets a
     # stamp only when the builder gives it one, and the readouts say "no build stamp" otherwise rather
