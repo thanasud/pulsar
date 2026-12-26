@@ -71,6 +71,25 @@ final class LivelyMomentsTests: XCTestCase {
         XCTAssertEqual(m?.yesterdayAnswer, 1)
     }
 
+    func testMorningCardDoesNotShowFrom1800() {
+        let night = LivelyMoments.Night(end: at(12, 7), asleepMinutes: 420)
+        XCTAssertNotNil(LivelyMoments.morning(latest: night, previousAsleep: [], answer: nil, yesterdayAnswer: nil,
+                                              now: at(12, 17, 59), calendar: calendar))
+        XCTAssertNil(LivelyMoments.morning(latest: night, previousAsleep: [], answer: nil, yesterdayAnswer: nil,
+                                           now: at(12, 18, 0), calendar: calendar))
+        XCTAssertNil(LivelyMoments.morning(latest: night, previousAsleep: [], answer: nil, yesterdayAnswer: nil,
+                                           now: at(12, 20, 30), calendar: calendar))
+    }
+
+    func testDayPartFollowsClock() {
+        XCTAssertEqual(LivelyMoments.dayPart(at: at(12, 0, 0), calendar: calendar), .morning)
+        XCTAssertEqual(LivelyMoments.dayPart(at: at(12, 11, 59), calendar: calendar), .morning)
+        XCTAssertEqual(LivelyMoments.dayPart(at: at(12, 12, 0), calendar: calendar), .afternoon)
+        XCTAssertEqual(LivelyMoments.dayPart(at: at(12, 16, 59), calendar: calendar), .afternoon)
+        XCTAssertEqual(LivelyMoments.dayPart(at: at(12, 17, 0), calendar: calendar), .evening)
+        XCTAssertEqual(LivelyMoments.dayPart(at: at(12, 23, 59), calendar: calendar), .evening)
+    }
+
     func testAnswersMapOntoTheFeltSleepScaleAndBack() {
         XCTAssertEqual((1...3).compactMap(LivelyMoments.scale(forAnswer:)), [2, 3, 4])
         XCTAssertNil(LivelyMoments.scale(forAnswer: 0))

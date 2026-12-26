@@ -18,6 +18,8 @@ import WhoopStore
 public enum LivelyMoments {
     /// A night that ended longer ago than this is no longer "last night" (the morning sheet's own window).
     public static let freshHours = 14.0
+    /// Local hour from which the morning talk card is no longer shown.
+    public static let morningCutoffHour = 18
     /// How long after a session the app still honours it.
     public static let workoutWindowHours = 6.0
     /// Shorter sessions are not honoured.
@@ -52,10 +54,23 @@ public enum LivelyMoments {
         public let yesterdayAnswer: Int?
     }
 
+    /// Part of the day for greeting labels: morning before 12:00, afternoon before 17:00, evening from 17:00.
+    public enum DayPart: Equatable, Sendable {
+        case morning, afternoon, evening
+    }
+
+    public static func dayPart(at now: Date, calendar: Calendar = .current) -> DayPart {
+        let hour = calendar.component(.hour, from: now)
+        if hour < 12 { return .morning }
+        if hour < 17 { return .afternoon }
+        return .evening
+    }
+
     /// The morning moment, or nil. `previousAsleep` are the asleep minutes of the nights before this one.
     public static func morning(latest: Night?, previousAsleep: [Double], answer: Int?, yesterdayAnswer: Int?,
                                now: Date, calendar: Calendar = .current) -> Morning? {
         guard let night = latest, night.asleepMinutes > 0 else { return nil }
+        guard calendar.component(.hour, from: now) < morningCutoffHour else { return nil }
         let age = now.timeIntervalSince(night.end)
         guard age >= 0, age <= freshHours * 3_600, calendar.isDate(night.end, inSameDayAs: now) else { return nil }
         var delta: Int?

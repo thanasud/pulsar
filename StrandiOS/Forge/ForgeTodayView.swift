@@ -1529,7 +1529,12 @@ struct ForgeTodayView: View {
         case .restDayNeeded: return String(localized: "Rest day")
         case .recoveryRead: return String(localized: "Recovery")
         case .trainingSuggestion, .trainingAdvice, .trainingNote, .workoutMoment: return String(localized: "Training")
-        case .morningTalk: return String(localized: "Good morning")
+        case .morningTalk:
+            switch LivelyMoments.dayPart(at: Date()) {
+            case .morning: return String(localized: "Good morning")
+            case .afternoon: return String(localized: "Good afternoon")
+            case .evening: return String(localized: "Good evening")
+            }
         case .experimentReminder: return String(localized: "Experiment")
         case .stepGoal, .stepsBelowUsual: return String(localized: "Steps")
         case .sleepCatchUp, .bedtimeTarget: return String(localized: "Sleep")
