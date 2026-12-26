@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import Combine
 import StrandDesign
 import StrandAnalytics
 import StrandCore
@@ -56,8 +57,11 @@ struct ForgeTodayView: View {
     @State private var strapWarning: StrapSyncWarning?
     /// What the last full read gathered, so the coach's Momentum words can be laid over it without reading again.
     @State private var lastRead = LastRead()
-    /// Counts returns to the foreground; part of `reloadKey`, so a return reads through the same wait as a change.
+    /// Counts returns to the foreground that are stale or on a new logical day; part of `reloadKey`, so such a
+    /// return reads through the same wait as a change.
     @State private var foregroundReturns = 0
+    /// Id of the newest coach-initiated note, updated from `coach.$conversations` rather than walked in `reloadKey`.
+    @State private var newestCoachNoteId = ""
     @State private var showPlan = false
     @State private var showCoachSheet = false
     @State private var rowWidth: CGFloat = 0
@@ -302,10 +306,18 @@ struct ForgeTodayView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 seenBefore = seenAt
-                foregroundReturns += 1
+                let now = Date()
+                let today = Repository.logicalDayKey(now)
+                let stale = lastRead.lastLoadAt.map { now.timeIntervalSince($0) > Self.foregroundReloadInterval } ?? true
+                if lastRead.lastLoadDay != today || stale {
+                    foregroundReturns += 1
+                }
             } else {
                 seenAt = Date().timeIntervalSince1970
             }
+        }
+        .onReceive(coach.$conversations.map { Self.newestCoachNoteID(in: $0) }.removeDuplicates()) { id in
+            newestCoachNoteId = id
         }
         .onAppear { seenBefore = seenAt }
         .onDisappear { seenAt = Date().timeIntervalSince1970 }
@@ -333,13 +345,19 @@ struct ForgeTodayView: View {
         }
     }
 
-    /// Re-read when the day list, today's stored row or the newest coach-initiated note moves, or the app comes back.
-    private var reloadKey: String {
-        let lastNote = coach.conversations.lazy
+    /// Minimum age before a return to the foreground triggers a full reload on the same logical day.
+    private static let foregroundReloadInterval: TimeInterval = 15 * 60
+
+    private static func newestCoachNoteID(in conversations: [CoachConversation]) -> String {
+        conversations.lazy
             .flatMap(\.messages)
             .filter { $0.role == .assistant && $0.origin.isCoachInitiated }
             .max(by: { $0.date < $1.date })?.id.uuidString ?? ""
-        return "\(repo.loaded)|\(foregroundReturns)|\(repo.days.count)|\(repo.today?.day ?? "")|\(repo.today?.strain ?? -1)|\(repo.today?.recovery ?? -1)|\(lastNote)|\(coachFeatureEnabled)|\(repo.refreshSeq)|\(repo.hydrationSeq)|\(repo.sleepPresentationRevision)|\(repo.workoutAnnotationRevision)"
+    }
+
+    /// Re-read when the day list, today's stored row or the newest coach-initiated note moves, or a return is stale.
+    private var reloadKey: String {
+        "\(repo.loaded)|\(foregroundReturns)|\(repo.days.count)|\(repo.today?.day ?? "")|\(repo.today?.strain ?? -1)|\(repo.today?.recovery ?? -1)|\(newestCoachNoteId)|\(coachFeatureEnabled)|\(repo.refreshSeq)|\(repo.hydrationSeq)|\(repo.sleepPresentationRevision)|\(repo.workoutAnnotationRevision)"
     }
 
     /// Which of the cards that come on their own stand at the top: the tour's step and the day's advice. Not the
@@ -2162,6 +2180,8 @@ struct ForgeTodayView: View {
         let now = Date()
         let allDays = repo.days
         let todayKey = Repository.logicalDayKey(now)
+        lastRead.lastLoadAt = now
+        lastRead.lastLoadDay = todayKey
         let displayDay = repo.today ?? allDays.last(where: { $0.day == todayKey })
         // The day already on screen stays while the scores are read again.
         var next = snapshot
@@ -2402,6 +2422,8 @@ struct ForgeTodayView: View {
             let now: Date
         }
         var read: Read?
+        var lastLoadAt: Date?
+        var lastLoadDay: String?
     }
 
     /// The Momentum feed again, now in the coach's words, over the last full read: the timeline's notices and the
