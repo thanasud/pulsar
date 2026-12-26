@@ -115,20 +115,28 @@ struct OrganicScoreHeroClock<Content: View>: View {
             .onChangeCompat(of: gate.readsMotionSensor) { syncSensor($0) }
     }
 
+    private func ring(at time: Double, held: Bool, readsMotion: Bool) -> some View {
+        content(OrganicScoreFrame(
+            time: governor.ringTime(at: time, held: held),
+            isAnimating: true,
+            motion: readsMotion ? LiquidMotion.shared.organicMotion : .still,
+            quality: held ? governor.quality : governor.record(time)
+        ))
+    }
+
     @ViewBuilder
     private func rendered(_ gate: OrganicScoreAnimationGate) -> some View {
         if gate.runsFrameClock {
             let readsMotion = gate.readsMotionSensor
             ObservedReader(scroll) {
-                let held = scroll.isScrolling
-                TimelineView(.animation(minimumInterval: organicFrameInterval, paused: held)) { timeline in
-                    let time = liquidSeconds(timeline.date)
-                    content(OrganicScoreFrame(
-                        time: governor.ringTime(at: time, held: held),
-                        isAnimating: true,
-                        motion: readsMotion ? LiquidMotion.shared.organicMotion : .still,
-                        quality: held ? governor.quality : governor.record(time)
-                    ))
+                // While the page scrolls one still frame stands in, without a timeline: a merely paused one keeps the
+                // render server busy (`QuietMotionCoverageTests`).
+                if scroll.isScrolling {
+                    ring(at: liquidSeconds(Date()), held: true, readsMotion: readsMotion)
+                } else {
+                    TimelineView(.animation(minimumInterval: organicFrameInterval)) { timeline in
+                        ring(at: liquidSeconds(timeline.date), held: false, readsMotion: readsMotion)
+                    }
                 }
             }
             .onDisappear { governor.pause() }
