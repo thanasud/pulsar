@@ -105,6 +105,121 @@ struct ForgeDevicesSourcesView: View {
     }
 }
 
+/// Alerts and shortcuts: notifications and Siri & Shortcuts on one page.
+struct ForgeAlertsSettingsView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                SettingsList {
+                    link(.notifications, title: "Alerts and reminders")
+                    link(.siri)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
+        }
+        .background(ForgeColor.canvas.ignoresSafeArea())
+        .environment(\.settingsTint, .red)
+        .settingsHeader("Alerts and shortcuts")
+    }
+
+    private func link(_ page: SettingsPage, title: LocalizedStringKey? = nil) -> some View {
+        NavigationLink(value: MoreDestination.settingsPage(page)) {
+            ForgeHubRowLabel(icon: SettingsIcon(page.icon, tint: page.forgeTint),
+                             title: title.map { Text($0) } ?? Text(page.title),
+                             subtitle: Text(page.subtitle))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Look and language: Appearance link with the colour profile, then Today cards, language and units.
+struct ForgeLookSettingsView: View {
+    @AppStorage(NoopVisualStyle.ForgeColorProfile.storageKey) private var profileRaw = NoopVisualStyle.ForgeColorProfile.colorful.rawValue
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                SettingsList {
+                    NavigationLink(value: SettingsPage.appearance) {
+                        ForgeHubRowLabel(icon: SettingsIcon(SettingsPage.appearance.icon,
+                                                            tint: SettingsPage.appearance.forgeTint),
+                                         title: Text(SettingsPage.appearance.title),
+                                         subtitle: Text(SettingsPage.appearance.subtitle),
+                                         value: profileValue)
+                    }
+                    .buttonStyle(.plain)
+                }
+                SettingsView(embedded: [.todayCards, .language, .units])
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
+        }
+        .background(ForgeColor.canvas.ignoresSafeArea())
+        .environment(\.settingsTint, .cyan)
+        .settingsHeader("Look and language")
+    }
+
+    private var profileValue: String {
+        switch NoopVisualStyle.ForgeColorProfile.resolve(profileRaw) {
+        case .colorful: return String(localized: "Colorful")
+        case .stone: return String(localized: "Stone")
+        case .slate: return String(localized: "Slate")
+        case .sage: return String(localized: "Sage")
+        case .ember: return String(localized: "Ember")
+        }
+    }
+}
+
+/// Data and scores: Calculations and Lab links, then backup and data connections.
+struct ForgeDataSettingsView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                SettingsList {
+                    link(.calculations)
+                    link(.lab)
+                }
+                SettingsView(embedded: [.backup, .dataConnections])
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
+        }
+        .background(ForgeColor.canvas.ignoresSafeArea())
+        .environment(\.settingsTint, .teal)
+        .settingsHeader("Data and scores")
+    }
+
+    private func link(_ page: SettingsPage) -> some View {
+        NavigationLink(value: page) {
+            ForgeHubRowLabel(icon: SettingsIcon(page.icon, tint: page.forgeTint),
+                             title: Text(page.title),
+                             subtitle: Text(page.subtitle))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Help and about: guides, diagnostics and about cards on one page.
+struct ForgeHelpSettingsView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                SettingsView(embedded: [.guides, .diagnostics, .about])
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
+        }
+        .background(ForgeColor.canvas.ignoresSafeArea())
+        .environment(\.settingsTint, .blue)
+        .settingsHeader("Help and about")
+    }
+}
+
 /// How NOOP scores: the guide in words and the model working on this iPhone, as two tabs of one page.
 /// Before, the guide was "How scores work" in Settings and the model "How Scoring Works" in More.
 struct ForgeHowScoresView: View {

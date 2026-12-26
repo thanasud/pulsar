@@ -15,6 +15,11 @@ enum ForgeSettingsRoute: Hashable {
     case devicesSources
     /// How the watch app opens and how workouts run on it; listed only with a paired watch.
     case appleWatch
+    /// Grouped Settings pages introduced to keep the Settings index short.
+    case alerts
+    case look
+    case data
+    case help
 }
 
 /// The redesign's Settings (opened from the profile photo): profile and strap first, then the existing

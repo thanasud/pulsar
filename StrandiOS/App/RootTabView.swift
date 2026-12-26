@@ -450,6 +450,14 @@ struct RootTabView: View {
                             ForgeDevicesSourcesView()
                         case .appleWatch:
                             ForgeWatchSettingsView()
+                        case .alerts:
+                            ForgeAlertsSettingsView()
+                        case .look:
+                            ForgeLookSettingsView()
+                        case .data:
+                            ForgeDataSettingsView()
+                        case .help:
+                            ForgeHelpSettingsView()
                         }
                     }
                     // The Settings search and its results open the redesign's pages and the shared screens.
