@@ -2473,7 +2473,9 @@ private struct CoachSettledMarkdown: View, Equatable {
     @ScaledMetric(relativeTo: .body) private var headingSize: CGFloat = 20
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.text == rhs.text && lhs.bodySize == rhs.bodySize && lhs.headingSize == rhs.headingSize
+        // Only the text: SwiftUI redraws by itself when a scaled size changes. Reading one here, outside the body,
+        // makes the system log a warning with every comparison, which kept the whole app busy while the coach worked.
+        lhs.text == rhs.text
     }
 
     var body: some View {
