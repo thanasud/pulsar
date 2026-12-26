@@ -149,8 +149,12 @@ struct RootTabView: View {
                 paths[4].append(ForgeYouRoute.settings)
                 _tabPaths = State(initialValue: paths)
                 _showAllFeatures = State(initialValue: true)
-            case "settings-strap", "settings-devices", "settings-scores", "allfeatures":
-                let sub: [String: ForgeSettingsRoute] = ["settings-strap": .strap, "settings-devices": .devicesSources, "settings-scores": .scoringGuide, "allfeatures": .allFeatures]
+            case "settings-strap", "settings-devices", "settings-scores", "settings-alerts", "settings-look", "settings-data", "settings-help", "allfeatures":
+                let sub: [String: ForgeSettingsRoute] = [
+                    "settings-strap": .strap, "settings-devices": .devicesSources, "settings-scores": .scoringGuide,
+                    "settings-alerts": .alerts, "settings-look": .look, "settings-data": .data, "settings-help": .help,
+                    "allfeatures": .allFeatures,
+                ]
                 var paths = Array(repeating: NavigationPath(), count: Self.tabPathCount)
                 if let route = sub[args[i + 1].lowercased()] { paths[4].append(route) }
                 _tabPaths = State(initialValue: paths)
@@ -450,6 +454,14 @@ struct RootTabView: View {
                             ForgeDevicesSourcesView()
                         case .appleWatch:
                             ForgeWatchSettingsView()
+                        case .alerts:
+                            ForgeAlertsSettingsView()
+                        case .look:
+                            ForgeLookSettingsView()
+                        case .data:
+                            ForgeDataSettingsView()
+                        case .help:
+                            ForgeHelpSettingsView()
                         }
                     }
                     // The Settings search and its results open the redesign's pages and the shared screens.
@@ -580,9 +592,11 @@ struct RootTabView: View {
             case .liveSession:
                 // The Start entry no longer lives on Today (it moved into the quick-action menu), so a
                 // deep-link presents the session cover straight from the shell instead of switching tabs
-                // and hoping the user finds a card. Mirrors how `.breathe` skips the menu step below.
-                showLiveSession = true
+                // and hoping the user finds a card. Close open sheets first because Momentum can also be
+                // open inside the "You" sheet, and iOS drops a cover asked for while a sheet is up.
+                router.presentLiveSession = false
                 router.requestedDestination = nil
+                closeSheets { showLiveSession = true }
             case .breathe:
                 // Reuses the SAME quick-action sheet machinery `.activeWorkout` does for `.live` — the
                 // coach chat's action row asks for Breathe directly, skipping the quick-action MENU step.

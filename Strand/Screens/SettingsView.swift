@@ -320,6 +320,17 @@ private struct SettingsPageContent: View, Equatable {
             .settingsDestinations(declaresDestinations) { route in
                 settingsSubpageContent(route)
             }
+            .alert(backupAlertTitle, isPresented: $showBackupAlert) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(backupAlertMessage)
+            }
+            .alert("Backup problem", isPresented: $showOversizeRestoreConfirm) {
+                Button("Restore") { runImport(allowOversize: true) }
+                Button("Cancel", role: .cancel) { }
+            } message: {
+                Text(oversizeRestoreMessage)
+            }
             .sheet(item: $presentedSheet) { sheet in
                 settingsSheetContent(sheet)
             }
