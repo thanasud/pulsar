@@ -325,7 +325,8 @@ final class LiveActivityController {
         if let activity, showsWorkout {
             let structural = Self.isStructuralChange(from: currentWorkout, to: workout)
             let elapsed = now.timeIntervalSince(lastPush)
-            if structural || elapsed >= 1 {
+            // A phone that is being locked may freeze the app before a deferred push goes out.
+            if structural || elapsed >= 1 || UIApplication.shared.applicationState != .active {
                 clearDeferredWorkoutUpdate()
                 currentWorkout = workout
                 lastPush = now

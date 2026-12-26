@@ -171,6 +171,8 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
     }
 
     func appReturnedToForeground() {
+        // Its wait stands still while iOS keeps the app asleep.
+        scheduleTimerAutoClear()
         guard draft.state == .active, draft.interruptionReason == .appBackgrounded else { return }
         draft.interruptionReason = nil
         touchAndPersist()
@@ -635,6 +637,7 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
             try await repo.finishNativeWorkout(workout)
             TrainingRestNotification.cancel(for: draft.id)
             strapCueTask?.cancel()
+            timerAutoClearTask?.cancel()
             let saved = workout
             Task { await repo.linkNativeWorkoutPhysiology(saved) }
             return workout

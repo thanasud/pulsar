@@ -42,6 +42,9 @@ struct ForgeSleepView: View {
     @State private var historyMetric: SleepTrendMetric = .hours
     @State private var consistencyByDay: [String: Double] = [:]
     @State private var loaded = false
+    /// How many of the sections under the head are drawn: none, nor the lanes, until the head is on screen, then one
+    /// after another.
+    @State private var sectionsDrawn = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum HistoryRange: String, CaseIterable, Identifiable {
@@ -91,7 +94,9 @@ struct ForgeSleepView: View {
                                         ForgeSleepWeekStrip(wakeDay: wakeKey, days: repo.days,
                                                             needMin: ForgeNightNeed.needMin(night, repo: repo))
                                     }
-                                    if night.stages.total > 0 { ForgeStageLanes(night: night) }
+                                    if night.stages.total > 0, sectionsDrawn > 0 {
+                                        ForgeStageLanes(night: night).transition(.opacity)
+                                    }
                                 }
                                 // Another night was asked for and is still being read.
                                 .opacity(waitsForNight ? ForgeOpacity.waiting : 1)
@@ -127,11 +132,11 @@ struct ForgeSleepView: View {
                             if layoutStore.arranging {
                                 ForgeArrangeBoard(store: layoutStore, tint: ForgeColor.rest)
                             } else {
-                                ForgeArrangeHint()
-                                ForEach(layoutStore.layout.visible, id: \.self) { section in
+                                if sectionsDrawn > 0 { ForgeArrangeHint() }
+                                ForEach(layoutStore.layout.visible.prefix(sectionsDrawn), id: \.self) { section in
                                     sleepSection(section).forgeArrangeHold(layoutStore)
                                 }
-                                ForgeArrangeFoot(store: layoutStore)
+                                if sectionsDrawn >= ArrangeablePage.sleep.sections.count { ForgeArrangeFoot(store: layoutStore) }
                             }
                             // Upkeep sits at the foot behind one quiet link, only while there is something to look after.
                             if !repo.dismissedSleepManagementWindows().isEmpty {
@@ -172,6 +177,14 @@ struct ForgeSleepView: View {
             } else {
                 pendingEdit = index
                 nightOffset = index
+            }
+        }
+        // The whole page at once held the first opening on an empty page until the last chart was laid out.
+        .task(id: loaded) {
+            guard loaded else { return }
+            while sectionsDrawn < ArrangeablePage.sleep.sections.count, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(sectionsDrawn == 0 ? 250 : 60))
+                withAnimation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion)) { sectionsDrawn += 1 }
             }
         }
         .task(id: revision) {

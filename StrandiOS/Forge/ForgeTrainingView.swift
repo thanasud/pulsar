@@ -519,7 +519,7 @@ struct ForgeTrainingView: View {
         let start = Date(timeIntervalSince1970: TimeInterval(row.startTs))
         var parts = [WorkoutDayText.text(start) + " " + start.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale))]
         let secs = row.durationS ?? Double(max(row.endTs - row.startTs, 0))
-        parts.append(String(localized: "\(Int(secs / 60)) min"))
+        parts.append(String(localized: "\(WorkoutDuration.displayedMinutes(seconds: secs)) min"))
         if let dm = row.distanceM, dm > 0 { parts.append(UnitFormatter.distanceFromMeters(dm, system: distanceSystem)) }
         return parts.joined(separator: " · ")
     }

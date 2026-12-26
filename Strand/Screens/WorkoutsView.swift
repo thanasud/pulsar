@@ -1522,7 +1522,7 @@ struct WorkoutsView: View {
             Text("\(Int((minutes / max(total, 0.001) * 100).rounded()))%")
                 .font(StrandFont.number(15))
                 .foregroundStyle(StrandPalette.textPrimary)
-            Text(durationLabel(minutes * 60))
+            Text(zoneTimeLabel(minutes))
                 .font(StrandFont.footnote)
                 .foregroundStyle(StrandPalette.textTertiary)
         }
@@ -2162,6 +2162,11 @@ struct WorkoutsView: View {
         end > start ? "\(timeLabel(start))-\(timeLabel(end))" : timeLabel(start)
     }
 
+    /// Time in one zone, to the nearest minute. Only a whole session is at least one minute long.
+    private func zoneTimeLabel(_ minutes: Double) -> String {
+        let whole = Int(minutes.rounded())
+        return whole > 0 ? durationLabel(minutes * 60) : String(localized: "\(whole)m")
+    }
     private func durationLabel(_ s: Double?) -> String {
         guard let s, s > 0 else { return "–" }
         let totalMinutes = WorkoutDuration.displayedMinutes(seconds: s)

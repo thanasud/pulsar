@@ -113,7 +113,7 @@ struct ForgeEffortDetailView: View {
     /// sum of its sessions, so the rows list what happened without splitting the day's figure into shares.
     private func workoutRow(_ row: WorkoutRow) -> some View {
         let start = Date(timeIntervalSince1970: TimeInterval(row.startTs))
-        let minutes = Int((row.durationS ?? Double(row.endTs - row.startTs)) / 60)
+        let minutes = WorkoutDuration.displayedMinutes(seconds: row.durationS ?? Double(row.endTs - row.startTs))
         return HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Repository.sessionName(row, titles: repo.sessionTitles))

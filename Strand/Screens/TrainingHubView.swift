@@ -2647,6 +2647,8 @@ struct NativeWorkoutLoggerView: View {
         }
         Button {
             fieldCoordinator.commitAll()
+            // The rest timer that starts now sits where the keyboard is.
+            focusedSetField = nil
             model.toggleSet(exerciseIndex: exerciseIndex, setIndex: setIndex)
             setCompletionHaptic()
         } label: {
@@ -3294,6 +3296,7 @@ struct NativeWorkoutLoggerView: View {
     }
 
     private func finishNow() {
+        fieldCoordinator.commitAll()
         Task {
             if let workout = await model.finish() {
                 session.strengthFinished(workout)

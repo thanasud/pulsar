@@ -2,6 +2,7 @@ import SwiftUI
 #if os(macOS)
 import AppKit
 #endif
+import StrandCore
 import StrandDesign
 import StrandAnalytics
 import WhoopProtocol
@@ -570,7 +571,7 @@ struct LiveView: View {
     }
 
     private func workoutSavedRow(_ row: WorkoutRow) -> some View {
-        let mins = Int((row.durationS ?? 0) / 60)
+        let mins = WorkoutDuration.displayedMinutes(seconds: row.durationS ?? 0)
         let parts = [String(localized: "\(mins) min"), row.avgHr.map { String(localized: "\($0) avg bpm") },
                      row.strain.map { String(localized: "effort \(UnitFormatter.effortDisplay($0, scale: effortScale))") }].compactMap { $0 }
         return VStack(alignment: .leading, spacing: 4) {
