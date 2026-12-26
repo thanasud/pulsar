@@ -68,19 +68,20 @@ struct ForgeTonightWidget: View {
     var body: some View {
         let bed = ForgeToday.plannedBedtime(now: Date())
         let wake = Self.wake
-        let wakeText = wake.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(AppLanguage.activeLocale))
         if let compact {
-            return AnyView(ForgeCardTile(
-                symbol: "moon.stars.fill", label: String(localized: "Tonight"),
-                value: bed.map { $0.formatted(Date.FormatStyle(date: .omitted, time: .shortened)
-                                                  .locale(AppLanguage.activeLocale)) },
-                caption: compact == .medium ? String(localized: "Alarm \(wakeText)") : nil,
-                tint: ForgeColor.rest, route: Optional<ForgeRoute>.none))
+            return AnyView(ForgeComingNightAlarm { alarmText in
+                ForgeCardTile(
+                    symbol: "moon.stars.fill", label: String(localized: "Tonight"),
+                    value: bed.map { $0.formatted(Date.FormatStyle(date: .omitted, time: .shortened)
+                                                      .locale(AppLanguage.activeLocale)) },
+                    caption: compact == .medium ? String(localized: "Alarm \(alarmText)") : nil,
+                    tint: ForgeColor.rest, route: Optional<ForgeRoute>.none)
+            })
         }
-        return AnyView(fullBody(bed: bed, wake: wake, wakeText: wakeText))
+        return AnyView(fullBody(bed: bed, wake: wake))
     }
 
-    @ViewBuilder private func fullBody(bed: Date?, wake: Date, wakeText: String) -> some View {
+    @ViewBuilder private func fullBody(bed: Date?, wake: Date) -> some View {
         ForgeWidgetCard(title: String(localized: "Tonight"), symbol: "moon.stars.fill", tint: ForgeColor.rest,
                         route: MoreDestination.alarms) {
             if let bed {
@@ -109,8 +110,10 @@ struct ForgeTonightWidget: View {
                     Text(verbatim: Self.countdown(to: bed)).font(ForgeFont.caption.weight(.semibold))
                         .foregroundStyle(ForgeColor.restInk)
                     Spacer(minLength: 8)
-                    Text("Alarm \(wakeText)")
-                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    ForgeComingNightAlarm { alarmText in
+                        Text("Alarm \(alarmText)")
+                            .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    }
                 }
             } else {
                 ForgeTileEmpty(symbol: "alarm", text: String(localized: "Set a wake time to plan the night."), tint: ForgeColor.rest)

@@ -305,22 +305,14 @@ struct ForgeSleepView: View {
                     }
                 }
                 Rectangle().fill(ForgeColor.separator).frame(height: 0.5)
-                Text("Need **\(ForgeTodayView.hoursMinutes(need)) h** · alarm \(wakeText)")
-                    .font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
+                ForgeComingNightAlarm { alarmText in
+                    Text("Need **\(ForgeTodayView.hoursMinutes(need)) h** · alarm \(alarmText)")
+                        .font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
+                }
             }
             .forgeCard(radius: ForgeRadius.card, padding: 16)
         }
         .buttonStyle(LiquidPressStyle())
-    }
-
-    /// Tomorrow's wake time from the same planner the bedtime comes from.
-    private var wakeText: String {
-        let cal = Calendar.current
-        let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: Date())) ?? Date()
-        let minutes = WindDownNudge.wakeMinutes(forWeekday: cal.component(.weekday, from: tomorrow))
-        // In the reader's clock, as the bedtime above it: "7:00 AM" beside "11:00 PM", not "07:00".
-        let wake = cal.date(byAdding: .minute, value: minutes, to: cal.startOfDay(for: tomorrow)) ?? tomorrow
-        return wake.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(AppLanguage.activeLocale))
     }
 
     /// "Sat to Sun": the two weekdays the night spans.
@@ -671,8 +663,10 @@ struct ForgeSleepView: View {
             }
             ForgeGroup {
                 NavigationLink(value: MoreDestination.alarms) {
-                    ForgeRow(systemImage: "alarm.fill", tint: ForgeColor.rest, title: String(localized: "Smart alarm"),
-                             subtitle: String(localized: "Wakes you in a light phase, alarm \(wakeText)"), plainMark: true)
+                    ForgeComingNightAlarm { alarmText in
+                        ForgeRow(systemImage: "alarm.fill", tint: ForgeColor.rest, title: String(localized: "Smart alarm"),
+                                 subtitle: String(localized: "Wakes you in a light phase, alarm \(alarmText)"), plainMark: true)
+                    }
                 }
                 ForgeRowDivider(inset: 56)
                 NavigationLink(value: MoreDestination.alarms) {
@@ -683,6 +677,57 @@ struct ForgeSleepView: View {
             .buttonStyle(.plain)
             SleepMarkCard()
         }
+    }
+}
+
+/// Resolves the coming night's alarm time (before noon of the next day) through `NextStrapAlarm`
+/// without observing `AppModel` at 1 Hz. Shows "Off" when no alarm will fire for the coming night.
+struct ForgeComingNightAlarm<Content: View>: View {
+    @Environment(\.dashboardAppModel) private var appModel
+    @EnvironmentObject private var behavior: BehaviorStore
+    @ViewBuilder let content: (_ alarmText: String) -> Content
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { tick in
+            let fire = Self.comingNightFire(
+                enabled: behavior.smartAlarmEnabled,
+                willArm: NextStrapAlarm.willArm(whoop5Detected: appModel?.whoop5Detected ?? false),
+                minutes: behavior.smartAlarmMinutes,
+                weekdays: behavior.smartAlarmWeekdays,
+                overrides: WindDownNudge.perDayWakeOverrides,
+                followsPhone: behavior.smartAlarmFollowsPhone,
+                phoneAlarmEpoch: behavior.phoneAlarmEpoch,
+                from: tick.date
+            )
+            let alarmText = fire.map { NextStrapAlarm.Style.app.format($0) } ?? String(localized: "Off")
+            content(alarmText)
+        }
+    }
+
+    static func comingNightFire(
+        enabled: Bool,
+        willArm: Bool,
+        minutes: Int,
+        weekdays: Set<Int>,
+        overrides: [Int: Int],
+        followsPhone: Bool,
+        phoneAlarmEpoch: Int?,
+        from now: Date,
+        calendar: Calendar = .current
+    ) -> Date? {
+        guard let fire = NextStrapAlarm.date(
+            enabled: enabled,
+            willArm: willArm,
+            minutes: minutes,
+            weekdays: weekdays,
+            overrides: overrides,
+            followsPhone: followsPhone,
+            phoneAlarmEpoch: phoneAlarmEpoch,
+            from: now
+        ) else { return nil }
+        let startOfTomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
+        guard let tomorrowNoon = calendar.date(byAdding: .hour, value: 12, to: startOfTomorrow) else { return nil }
+        return fire < tomorrowNoon ? fire : nil
     }
 }
 
