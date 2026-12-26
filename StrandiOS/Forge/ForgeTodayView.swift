@@ -1843,7 +1843,7 @@ struct ForgeTodayView: View {
     private func workoutDetail(_ row: WorkoutRow) -> String {
         var parts: [String] = []
         let secs = row.durationS ?? Double(max(row.endTs - row.startTs, 0))
-        parts.append(String(localized: "\(Int(secs / 60)) min"))
+        parts.append(String(localized: "\(WorkoutDuration.displayedMinutes(seconds: secs)) min"))
         if let dm = row.distanceM, dm > 0 { parts.append(UnitFormatter.distanceFromMeters(dm, system: distanceSystem)) }
         if parts.count < 2, let k = row.energyKcal, k > 0 { parts.append("\(Int(k.rounded())) kcal") }
         return parts.joined(separator: " · ")
