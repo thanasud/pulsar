@@ -140,8 +140,10 @@ final class WorkoutPartsEditorTests: XCTestCase {
         e.split(2)
         XCTAssertEqual(e.parts.count, 4)
         XCTAssertEqual(e.rows[2].startTs, at(20, 21))
+        XCTAssertEqual(e.rows[2].endTs, at(20, 31))
+        XCTAssertEqual(e.rows[3].startTs, at(20, 31))
         XCTAssertEqual(e.rows[3].endTs, at(20, 41))
-        XCTAssertEqual(e.restMinutes(after: 2), 5)
+        XCTAssertNil(e.restMinutes(after: 2))
         XCTAssertEqual(Array(e.rows[0...1]), Array(evening[0...1]))
         e.undo()
 
@@ -160,7 +162,7 @@ final class WorkoutPartsEditorTests: XCTestCase {
         var pair = WorkoutPartsEditor(parts: Array(evening.prefix(2)), isStored: true)
         pair.remove(0)
         XCTAssertEqual(pair.openIndex, 0)
-        XCTAssertFalse(WorkoutPartsEditor(parts: [row(at(19, 0), at(19, 6))], isStored: true).canSplit(0), "too short")
+        XCTAssertFalse(WorkoutPartsEditor(parts: [row(at(19, 0), at(19, 1))], isStored: true).canSplit(0), "too short")
     }
 
     func testAFoundStretchIsAddedAndNeverReplaces() {

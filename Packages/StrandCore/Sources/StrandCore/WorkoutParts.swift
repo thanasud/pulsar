@@ -8,8 +8,7 @@ import StrandAnalytics
 /// Analysis migration required: no.
 public enum WorkoutParts {
     public static let minPartSeconds = 60
-    public static let minSplitSeconds = 7 * 60
-    public static let splitRestSeconds = 5 * 60
+    public static let minSplitSeconds = 2 * minPartSeconds
     public static let defaultAddedPartSeconds = 10 * 60
 
     public enum Edge: Sendable, Equatable {
@@ -260,7 +259,7 @@ public enum WorkoutParts {
         return result
     }
 
-    /// Splits `parts[index]` into two parts separated by a 5-minute rest. Needs at least 7 minutes.
+    /// Splits `parts[index]` into two touching halves with no rest removed. Needs at least 2 × `minPartSeconds`.
     public static func splitting(_ parts: [WorkoutRow], at index: Int) -> [WorkoutRow] {
         var result = parts.sorted { $0.startTs < $1.startTs }
         guard result.indices.contains(index) else { return result }
@@ -268,16 +267,14 @@ public enum WorkoutParts {
         let span = target.endTs - target.startTs
         guard span >= minSplitSeconds else { return result }
 
-        let active = span - splitRestSeconds
-        let firstLen = active / 2
-        let secondStart = target.startTs + firstLen + splitRestSeconds
+        let mid = target.startTs + span / 2
 
         let first = WorkoutRow(
             startTs: target.startTs,
-            endTs: target.startTs + firstLen,
+            endTs: mid,
             sport: target.sport,
             source: target.source,
-            durationS: Double(firstLen),
+            durationS: Double(mid - target.startTs),
             energyKcal: nil,
             avgHr: nil,
             maxHr: nil,
@@ -288,11 +285,11 @@ public enum WorkoutParts {
             steps: nil
         )
         let second = WorkoutRow(
-            startTs: secondStart,
+            startTs: mid,
             endTs: target.endTs,
             sport: target.sport,
             source: target.source,
-            durationS: Double(target.endTs - secondStart),
+            durationS: Double(target.endTs - mid),
             energyKcal: nil,
             avgHr: nil,
             maxHr: nil,
