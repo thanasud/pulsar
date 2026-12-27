@@ -103,10 +103,14 @@ final class ActiveSessionController: ObservableObject {
             guard let app else { return }
             app.live.append(log: AppModel.stamped(line))
         }
-        liftMotion.titles = { [weak self] in
+        liftMotion.titles = { [weak self] draft in
             guard let self else { return [:] }
+            // Only the draft's own exercises: this runs on every change to a set.
+            let used = Set(draft.exercises.map(\.exerciseId))
             var titles: [String: String] = [:]
-            for exercise in self.context.exercises { titles[exercise.id] = ExerciseTitles.title(exercise) }
+            for exercise in self.context.exercises where used.contains(exercise.id) {
+                titles[exercise.id] = ExerciseTitles.title(exercise)
+            }
             return titles
         }
         app.strengthWorkoutWatchCommandHandler = { [weak self] command in
@@ -533,6 +537,7 @@ final class ActiveSessionController: ObservableObject {
 
     func resolveStaleDraft(_ draft: WorkoutDraft, _ choice: StaleChoice) async {
         staleDraft = nil
+        defer { liftMotion.closeStrays(keeping: Set([strength?.draft.id].compactMap { $0 })) }
         let session = makeSession(draft)
         switch choice {
         case .resume:

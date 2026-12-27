@@ -32,6 +32,8 @@ final class ImuSessionFileStore {
     }
 
     func start(id: String, deviceId: String, fromMs: Int64) {
+        // Every write to UserDefaults announces a change, and the lift recorder listens to those: no write, no loop.
+        if windows().contains(where: { $0.id == id && $0.deviceId == deviceId && $0.from == fromMs / 1_000 && $0.to == nil }) { return }
         var value = windows().filter { $0.id != id }
         value.append(Window(id: id, deviceId: deviceId, from: fromMs / 1_000, to: nil)); save(value)
         try? FileManager.default.createDirectory(at: sessionDirectory(id), withIntermediateDirectories: true)

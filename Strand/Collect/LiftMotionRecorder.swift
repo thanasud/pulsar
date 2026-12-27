@@ -6,14 +6,12 @@ import StrandTraining
 /// none of them are thrown back at the workout.
 @MainActor
 final class LiftMotionRecorder {
-    /// Off unless Settings has written `true`. Step 2.5's switch reads and writes this key.
-    static let preferenceKey = "training.recordMotionWhileLifting"
-
     private let ble: BLEManager
     private let live: LiveState
     private let store: ImuSessionFileStore
     private let logLine: (String) -> Void
-    var titles: () -> [String: String] = { [:] }
+    /// Names of a draft's exercises, by exercise id.
+    var titles: (WorkoutDraft) -> [String: String] = { _ in [:] }
 
     private var cancellables: Set<AnyCancellable> = []
     private var draftWatch: AnyCancellable?
@@ -30,15 +28,14 @@ final class LiftMotionRecorder {
         self.live = live
         self.store = store
         self.logLine = logLine
+        // `@Published` sends before the value lands, and the capture checks the values themselves: hop once.
         live.$encryptedBond
-            .removeDuplicates()
-            .sink { [weak self] bonded in
-                guard let self else { return }
-                if bonded { self.onLink() }
-                else { self.captureLive = false }
-            }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] bonded in if !bonded { self?.captureLive = false } }
             .store(in: &cancellables)
+        // Bumped once per connect when the handshake is through, the first moment a command is safe.
         live.$connectSettled
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.onLink() }
             .store(in: &cancellables)
     }
@@ -53,7 +50,8 @@ final class LiftMotionRecorder {
             stopCapture()
             clear()
             self.session = session
-            draftWatch = session.$draft.sink { [weak self] draft in self?.draftChanged(draft) }
+            draftWatch = session.$draft.receive(on: DispatchQueue.main)
+                .sink { [weak self] draft in self?.draftChanged(draft) }
         }
         followSwitch()
     }
@@ -65,7 +63,7 @@ final class LiftMotionRecorder {
         stopCapture()
         var labels = self.labels ?? LiftMotionLabels(sessionId: id, startedAtTs: firstStart)
         if let draft = session?.draft {
-            _ = labels.update(from: draft, titles: titles(), now: workout.endedAt)
+            _ = labels.update(from: draft, titles: titles(draft), now: workout.endedAt)
         }
         labels.endedAtTs = workout.endedAt
         labels.batteryEnd = batteryPercent
@@ -89,8 +87,12 @@ final class LiftMotionRecorder {
     func closeStrays(keeping draftIds: Set<UUID>) {
         let keep = Set(draftIds.map(Self.sessionId))
         for id in store.openWindowIds(prefix: "lift-") where !keep.contains(id) {
-            if load(id)?.sets.isEmpty == false {
-                store.complete(id: id, toMs: Int64(Date().timeIntervalSince1970) * 1_000)
+            if var labels = load(id), !labels.sets.isEmpty {
+                let end = labels.sets.map(\.completedAtTs).max() ?? labels.startedAtTs
+                store.complete(id: id, toMs: Int64(end) * 1_000)
+                labels.endedAtTs = end
+                labels.coveredSeconds = store.coveredSeconds(id)
+                save(labels)
             } else {
                 if !store.deleteFiles(id) { log("Lift motion: a leftover recording was not deleted") }
                 store.remove(id: id)
@@ -118,7 +120,7 @@ final class LiftMotionRecorder {
 
     private func draftChanged(_ draft: WorkoutDraft) {
         if var labels {
-            if labels.update(from: draft, titles: titles(), now: Int(Date().timeIntervalSince1970)) {
+            if labels.update(from: draft, titles: titles(draft), now: Int(Date().timeIntervalSince1970)) {
                 self.labels = labels
                 save(labels)
             }
@@ -129,11 +131,9 @@ final class LiftMotionRecorder {
     }
 
     private func wantsCapture(_ session: NativeWorkoutSessionModel) -> Bool {
-        enabled && ble.isWhoop5 && !session.isRetrospective
+        TrainingPreferences.recordMotionWhileLifting && ble.isWhoop5 && !session.isRetrospective
             && !ActiveSessionController.isStale(session.draft, now: Int(Date().timeIntervalSince1970))
     }
-
-    private var enabled: Bool { UserDefaults.standard.bool(forKey: Self.preferenceKey) }
 
     private var batteryPercent: Int? { live.batteryPct.map { Int($0.rounded()) } }
 
@@ -150,14 +150,14 @@ final class LiftMotionRecorder {
             self.labels = labels
         }
         guard var labels else { return }
-        if labels.update(from: session.draft, titles: titles(), now: Int(Date().timeIntervalSince1970)) {
+        if labels.update(from: session.draft, titles: titles(session.draft), now: Int(Date().timeIntervalSince1970)) {
             self.labels = labels
             save(labels)
         }
     }
 
     private func openAndArm() {
-        guard let id = activeId else { return }
+        guard let id = activeId, live.connected, live.encryptedBond else { return }
         store.start(id: id, deviceId: ble.deviceId, fromMs: Int64(firstStart) * 1_000)
         if ble.startGroundTruthRawCapture(sessionId: id) {
             captureLive = true

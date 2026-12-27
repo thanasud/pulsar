@@ -1611,12 +1611,17 @@ private struct SettingsPageContent: View, Equatable {
                         .font(SettingsRowFont.value)
                         .foregroundStyle(StrandPalette.textSecondary)
                 }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
 
         private var deleteButton: some View {
-            Button { confirmDelete = true } label: { label("Delete recordings", "trash") }
+            Button { confirmDelete = true } label: {
+                label("Delete recordings", "trash")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
                 .buttonStyle(.plain)
         }
 

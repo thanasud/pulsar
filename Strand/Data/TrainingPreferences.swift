@@ -36,7 +36,7 @@ enum TrainingPreferences {
     static let hapticsKey = "training.timerHaptics"
     static let timerFeedbackKey = "training.timerFeedback"
     static let strapDoubleTapKey = "training.strapDoubleTapLogsSet"
-    /// Same key `LiftMotionRecorder` reads. Absent means off.
+    /// Off until the wearer switches it on: the motion stream costs strap battery.
     static let recordMotionKey = "training.recordMotionWhileLifting"
     /// Set once the strap double-tap tip in a running session is dismissed or a set is logged from the strap.
     static let strapTapTipDoneKey = "training.strapTapTipDone"
