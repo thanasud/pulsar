@@ -6,7 +6,7 @@ final class AppLanguageTests: XCTestCase {
         XCTAssertEqual(AppLanguage.resolve("unsupported"), .system)
     }
 
-    func testPulsarOffersEnglishAndThai() {
+    func testRhovaOffersEnglishAndThai() {
         XCTAssertEqual(AppLanguage.allCases, [.system, .english, .thai])
         XCTAssertEqual(AppLanguage.resolve("th"), .thai)
         XCTAssertEqual(AppLanguage.resolve("de"), .system, "a language chosen in an older build follows the phone")

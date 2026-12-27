@@ -368,7 +368,7 @@ struct BackupSyncView: View {
             .buttonStyle(.plain)
     }
 
-    private var runningNote: some View { RunningNote("Keep Pulsar open.", since: busySince) }
+    private var runningNote: some View { RunningNote("Keep Rhova open.", since: busySince) }
 
     private func begin(_ action: BusyAction) {
         busySince = Date()
@@ -739,7 +739,7 @@ struct BackupSyncView: View {
         begin(.restoring(snap.name))
         Task {
             defer { busyAction = nil }   // any exit, incl. cancellation — see chooseFolder
-            // The copy of what Pulsar holds now, before anything is replaced (package E). Without it nothing runs
+            // The copy of what Rhova holds now, before anything is replaced (package E). Without it nothing runs
             // unless the wearer says so.
             if withSafetyCopy,
                case .failed(let why) = await RestoreSafetyCopy.write(checkpoint: { await model.repo.checkpointForBackup() }) {

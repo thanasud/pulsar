@@ -51,7 +51,7 @@ struct UpdatesInboxView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .noopSheetPresentation(largeFirst: true)
         #endif
-        // Plain canvas backdrop kept by Pulsar so letter text stays readable.
+        // Plain canvas backdrop kept by Rhova so letter text stays readable.
         .background(StrandPalette.surfaceBase.ignoresSafeArea())
         .onAppear { updateStore.pruneExpired() }
         #if os(iOS)

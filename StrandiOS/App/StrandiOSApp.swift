@@ -88,7 +88,7 @@ struct StrandiOSApp: App {
         CoachEntryPrefs.migrateIfNeeded()
 
         TestCentre.turnOffRetiredSwitches()
-        // Pulsar pairs a 5.0 and has no strap picker; a restored backup may still name a 4.0.
+        // Rhova pairs a 5.0 and has no strap picker; a restored backup may still name a 4.0.
         UserDefaults.standard.set(WhoopModel.whoop5mg.rawValue, forKey: "selectedWhoopModel")
 
         // #1008: pin the pre-change Overnight-only default for existing installs before

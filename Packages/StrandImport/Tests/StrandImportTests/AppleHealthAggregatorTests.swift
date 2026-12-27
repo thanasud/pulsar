@@ -12,6 +12,7 @@ final class AppleHealthAggregatorTests: XCTestCase {
             "Phone": 400, "Other tracker": 350,
         ]), 400)
         XCTAssertNil(AppleHealthAggregator.preferredEnergyTotal(["NOOP": 500]))
+        XCTAssertNil(AppleHealthAggregator.preferredEnergyTotal(["Pulsar": 500, "Rhova": 500]))
     }
 
     // MARK: - Helpers

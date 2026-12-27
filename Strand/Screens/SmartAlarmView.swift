@@ -117,7 +117,7 @@ struct SmartAlarmView: View {
             Button(String(localized: "Open Settings")) { NotificationAccess.openSettings() }
             Button(String(localized: "Not now"), role: .cancel) {}
         } message: {
-            Text("Allow alarms for Pulsar in Settings. Until then you get the normal notification.")
+            Text("Allow alarms for Rhova in Settings. Until then you get the normal notification.")
         }
     }
 
@@ -417,7 +417,7 @@ struct SmartAlarmView: View {
                 if model.whoop5Detected {
                     strapAlarmLimit(symbol: "clock.badge.exclamationmark",
                                     title: "The strap did not keep the time",
-                                    detail: "Each time Pulsar sends your wake time it asks the strap what it stored, and this page shows the answer.")
+                                    detail: "Each time Rhova sends your wake time it asks the strap what it stored, and this page shows the answer.")
                 } else {
                     strapAlarmLimit(symbol: "clock.badge.exclamationmark",
                                     title: "The strap did not keep the time",
@@ -554,7 +554,7 @@ struct SmartAlarmView: View {
                     // capture + on-device buzz by the capture author); 5/MG remains experimental, so this
                     // gated branch keeps its backup-alarm wording.
                     if watchActive {
-                        Text("The alarm rings on your Apple Watch at your wake time. Open the Pulsar app on your watch once so it can take the alarm, and keep a backup alarm for anything you cannot miss.")
+                        Text("The alarm rings on your Apple Watch at your wake time. Open the Rhova app on your watch once so it can take the alarm, and keep a backup alarm for anything you cannot miss.")
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)

@@ -96,7 +96,7 @@ struct YourDataView: View {
     }
 
     private var exitsGroup: some View {
-        // Nothing goes to a project from Pulsar; the shared core still lists that way out.
+        // Nothing goes to a project from Rhova; the shared core still lists that way out.
         let routes = DataExits.all(inputs).filter { $0.exit != .projectSharing }
         return SettingsListGroup(title: "Every way data can leave",
                                  note: Text("Each one is a choice you made. Nothing here is on because of an account, because there is none.")) {

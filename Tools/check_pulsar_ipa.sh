@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 #
-# Verify a packaged Pulsar iOS .ipa before publishing:
+# Verify a packaged Rhova iOS .ipa before publishing:
 # bundle layout, IDs, versions, App Group and HealthKit entitlements, code signature,
 # Assets.car icons and image count, stripped symbol count, and size breakdown.
 #
 # Usage:
-#   Tools/check_pulsar_ipa.sh path/to/Pulsar-13.1.2.ipa com.thanasud
+#   Tools/check_pulsar_ipa.sh path/to/Rhova-13.1.2.ipa com.thanasud
 
 set -euo pipefail
 
-IPA="${1:?usage: $0 <path/to/Pulsar.ipa> <bundle-prefix>}"
-PREFIX="${2:?usage: $0 <path/to/Pulsar.ipa> <bundle-prefix>}"
+IPA="${1:?usage: $0 <path/to/Rhova.ipa> <bundle-prefix>}"
+PREFIX="${2:?usage: $0 <path/to/Rhova.ipa> <bundle-prefix>}"
 
 [[ -f "$IPA" ]] || { echo "IPA not found: $IPA" >&2; exit 1; }
 
@@ -44,7 +44,7 @@ plist_get() {
 
 APP_ID=$(plist_get "$APP/Info.plist" CFBundleIdentifier)
 WIDGET_ID=$(plist_get "$WIDGET/Info.plist" CFBundleIdentifier)
-EXPECTED_APP_ID="${PREFIX}.noopai"
+EXPECTED_APP_ID="${PREFIX}.rhova"
 
 [[ "$APP_ID" == "$EXPECTED_APP_ID" ]] || {
   echo "App CFBundleIdentifier '$APP_ID' != expected '$EXPECTED_APP_ID'" >&2

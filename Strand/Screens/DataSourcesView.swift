@@ -143,7 +143,7 @@ struct DataSourcesView: View {
 
     /// The import belongs to `AppModel`, so it goes on when this page is left.
     private var importRunningNote: some View {
-        RunningNote("You can leave this page, keep Pulsar open.", since: model.importStarted)
+        RunningNote("You can leave this page, keep Rhova open.", since: model.importStarted)
     }
 
     private var whoopCard: some View {

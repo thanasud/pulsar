@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Put Pulsar's own texts, short English and Thai, into the app that is built.
+"""Put Rhova's own texts, short English and Thai, into the app that is built.
 
 Runs after `pulsar_rename.py` and before `pulsar_languages.py`, and is never committed back: the catalogues in
 the repository stay as NOOP Forge ships them, so its updates merge cleanly. `Tools/pulsar_texts.json` holds
 `{catalogue: {key: {"th": text, "en": shorter text}}}`; either language may be missing. `"new": true` marks a
-text only Pulsar's code has, which is added to the catalogue.
+text only Rhova's code has, which is added to the catalogue.
 
 Every entry without a Thai text gets its English one: iOS shows the raw key otherwise, and that is often an
 older English text or still says NOOP.
@@ -71,7 +71,7 @@ def apply(root: Path, texts: dict) -> tuple[int, list[str]]:
 
 if __name__ == "__main__":
     count, problems = apply(Path(sys.argv[1] if len(sys.argv) > 1 else "."), json.loads(TEXTS.read_text(encoding="utf-8")))
-    print(f"put in {count} texts of Pulsar's own")
+    print(f"put in {count} texts of Rhova's own")
     # A text Forge has since reworded is only reported: the app then shows Forge's English one.
     for problem in problems:
         print("  " + problem)

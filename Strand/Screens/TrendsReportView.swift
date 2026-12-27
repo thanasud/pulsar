@@ -463,7 +463,7 @@ struct TrendsReportSheet: View {
     private func export(_ report: RangeReport) {
         guard !exporting else { return }
         exporting = true
-        let name = "Pulsar-trends-\(report.start)_to_\(report.end).pdf"
+        let name = "Rhova-trends-\(report.start)_to_\(report.end).pdf"
         Task { @MainActor in
             // Read again for the file: the choice may have changed a moment ago, and what is shared is what is chosen.
             let records = await readRecords()

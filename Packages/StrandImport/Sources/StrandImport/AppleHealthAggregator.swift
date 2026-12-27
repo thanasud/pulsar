@@ -156,7 +156,10 @@ public enum AppleHealthAggregator {
     /// Apple exports overlapping cumulative energy from multiple producers. Prefer the Watch source
     /// and otherwise take one source's total; adding sources measures the same activity twice.
     static func preferredEnergyTotal(_ values: [String: Double]) -> Double? {
-        let usable = values.filter { !$0.key.lowercased().contains("noop") }
+        // An export names a source by its app's name, and this app has had three.
+        let usable = values.filter { source in
+            !["noop", "pulsar", "rhova"].contains { source.key.lowercased().contains($0) }
+        }
         let watch = usable.filter { $0.key.lowercased().contains("watch") }.map(\.value).max()
         return watch ?? usable.values.max()
     }

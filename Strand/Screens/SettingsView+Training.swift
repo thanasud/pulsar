@@ -228,7 +228,7 @@ extension SettingsPageContent {
             Group {
                 if grouped {
                     SettingsListGroup(title: "Motion",
-                                      info: Text("Saves the strap's motion with each ticked set, so Pulsar can learn your exercises. Uses more strap battery.")) {
+                                      info: Text("Saves the strap's motion with each ticked set, so Rhova can learn your exercises. Uses more strap battery.")) {
                         recordToggle
                         if count > 0 {
                             shareButton
@@ -239,7 +239,7 @@ extension SettingsPageContent {
                     VStack(alignment: .leading, spacing: 0) {
                         header
                         recordToggle
-                        Text("Saves the strap's motion with each ticked set, so Pulsar can learn your exercises. Uses more strap battery.")
+                        Text("Saves the strap's motion with each ticked set, so Rhova can learn your exercises. Uses more strap battery.")
                             .settingsCaption()
                         if count > 0 {
                             hairline

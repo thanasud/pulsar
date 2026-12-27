@@ -2,7 +2,7 @@ import SwiftUI
 import StrandDesign
 import StrandCore
 
-/// What Pulsar is built on, then the third-party content it uses under its own licence, in one place instead
+/// What Rhova is built on, then the third-party content it uses under its own licence, in one place instead
 /// of scattered across the screens that happen to use it. Content mirrors `docs/fork/THIRD_PARTY_NOTICES.md` — keep both in
 /// sync by hand when a source is added, removed or its rights status changes.
 struct AcknowledgementsView: View {
@@ -12,7 +12,7 @@ struct AcknowledgementsView: View {
         NavigationStack {
             List {
                 Section {
-                    Text("Pulsar is built on NOOP and NOOP Forge, under the PolyForm Noncommercial License 1.0.0.")
+                    Text("Rhova is built on NOOP and NOOP Forge, under the PolyForm Noncommercial License 1.0.0.")
                         .font(StrandFont.subhead)
                         .foregroundStyle(StrandPalette.textSecondary)
                     ForEach(Self.requiredNotices, id: \.self) { notice in

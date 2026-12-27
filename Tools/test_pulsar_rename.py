@@ -23,7 +23,7 @@ def write_catalog(base: Path, rel: str, strings: dict) -> Path:
     return path
 
 
-class PulsarRenameTests(unittest.TestCase):
+class RhovaRenameTests(unittest.TestCase):
     def test_renames_values_only_adds_missing_en_and_is_idempotent(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -70,16 +70,16 @@ class PulsarRenameTests(unittest.TestCase):
             self.assertIn("NOOP", data["strings"])
 
             welcome = data["strings"]["Welcome to NOOP Forge"]["localizations"]
-            self.assertEqual(welcome["en"]["stringUnit"]["value"], "Welcome to Pulsar")
-            self.assertEqual(welcome["de"]["stringUnit"]["value"], "Willkommen bei Pulsar")
+            self.assertEqual(welcome["en"]["stringUnit"]["value"], "Welcome to Rhova")
+            self.assertEqual(welcome["de"]["stringUnit"]["value"], "Willkommen bei Rhova")
 
             github = data["strings"]["Once a day, NOOP asks GitHub for the latest version number."]["localizations"]
-            self.assertEqual(github["en"]["stringUnit"]["value"], "Once a day, Pulsar asks GitHub for the latest version number.")
-            self.assertEqual(github["de"]["stringUnit"]["value"], "Einmal am Tag fragt Pulsar GitHub.")
+            self.assertEqual(github["en"]["stringUnit"]["value"], "Once a day, Rhova asks GitHub for the latest version number.")
+            self.assertEqual(github["de"]["stringUnit"]["value"], "Einmal am Tag fragt Rhova GitHub.")
 
             noop_entry = data["strings"]["NOOP"]
             self.assertNotIn("shouldTranslate", noop_entry)
-            self.assertEqual(noop_entry["localizations"]["en"]["stringUnit"]["value"], "Pulsar")
+            self.assertEqual(noop_entry["localizations"]["en"]["stringUnit"]["value"], "Rhova")
 
             # Watch catalog untouched.
             self.assertNotIn("localizations", json.loads(watch.read_text(encoding="utf-8"))["strings"]["NOOP"])
@@ -142,15 +142,15 @@ class PulsarRenameTests(unittest.TestCase):
             data = json.loads(cat.read_text(encoding="utf-8"))
             en_plural = data["strings"]["%lld NOOP nights"]["localizations"]["en"]
             self.assertNotIn("stringUnit", en_plural)
-            self.assertEqual(en_plural["variations"]["plural"]["one"]["stringUnit"]["value"], "%lld Pulsar night")
-            self.assertEqual(en_plural["variations"]["plural"]["other"]["stringUnit"]["value"], "%lld Pulsar nights")
+            self.assertEqual(en_plural["variations"]["plural"]["one"]["stringUnit"]["value"], "%lld Rhova night")
+            self.assertEqual(en_plural["variations"]["plural"]["other"]["stringUnit"]["value"], "%lld Rhova nights")
 
             en_dev = data["strings"]["Device message"]["localizations"]["en"]
             self.assertNotIn("stringUnit", en_dev)
-            self.assertEqual(en_dev["variations"]["device"]["iphone"]["stringUnit"]["value"], "Pulsar on iPhone")
+            self.assertEqual(en_dev["variations"]["device"]["iphone"]["stringUnit"]["value"], "Rhova on iPhone")
             self.assertEqual(
                 en_dev["substitutions"]["count"]["variations"]["plural"]["other"]["stringUnit"]["value"],
-                "%arg Pulsar tips",
+                "%arg Rhova tips",
             )
 
     def test_skips_attributions_verbs_and_historical_notes_and_respects_word_boundaries(self):
@@ -183,7 +183,7 @@ class PulsarRenameTests(unittest.TestCase):
             data = json.loads(cat.read_text(encoding="utf-8"))
             self.assertEqual(
                 data["strings"]["NOOP_RAW_KEY"]["localizations"]["en"]["stringUnit"]["value"],
-                "NoopButtonStyle and Pulsar",
+                "NoopButtonStyle and Rhova",
             )
             self.assertNotIn("localizations", data["strings"]["NOOP Forge builds on NOOP by ryanbr"])
 

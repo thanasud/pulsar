@@ -15,7 +15,7 @@ final class DemoJournalSourcesTests: XCTestCase {
                                  registeredWhoopIds: [DemoDataset.deviceId])
         await JournalSources.run(reader: reader)
         let today = StoreReader.localDayKey(Date())
-        // Pulsar's page asks only what the wearer chose; what the meals and workouts answer is stored all the same.
+        // Rhova's page asks only what the wearer chose; what the meals and workouts answer is stored all the same.
         let weekAgo = StoreReader.localDayKey(Date().addingTimeInterval(-7 * 86_400))
         let ids = Set(await JournalObservations.read(reader: reader, from: weekAgo, to: today).map(\.behaviourId))
         XCTAssertTrue(ids.isSuperset(of: ["breakfast", "lunch", "dinner", "snacks"]), "\(ids.sorted())")

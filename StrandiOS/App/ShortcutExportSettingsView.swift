@@ -23,7 +23,7 @@ struct ShortcutExportSettingsView: View {
             // The new design's settings group: the switch on the card, the explanation as the footer.
             SettingsSubGroup(
                 title: "Shortcuts file export",
-                footer: Text("When this is on, Pulsar rewrites a plain-text file (On My iPhone › Pulsar › noop_sync.txt) each time you leave the app: one line per 15 minutes of heart rate, HRV and steps, read straight from your strap. Pair it with the Siri Shortcut that reads the file and logs everything into Apple Health (no HealthKit entitlement needed), so it works on sideloaded installs.")
+                footer: Text("When this is on, Rhova rewrites a plain-text file (On My iPhone › Rhova › noop_sync.txt) each time you leave the app: one line per 15 minutes of heart rate, HRV and steps, read straight from your strap. Pair it with the Siri Shortcut that reads the file and logs everything into Apple Health (no HealthKit entitlement needed), so it works on sideloaded installs.")
             ) {
                 SettingsSubToggle(title: "Export for Shortcuts (Apple Health)", isOn: $enabled)
             }
@@ -45,7 +45,7 @@ struct ShortcutExportSettingsView: View {
                 }
                 .toggleStyle(.switch)
                 .appleInspiredTint("shortcutsExport")
-                Text("When this is on, Pulsar rewrites a plain-text file (On My iPhone › Pulsar › noop_sync.txt) each time you leave the app: one line per 15 minutes of heart rate, HRV and steps, read straight from your strap. Pair it with the Siri Shortcut that reads the file and logs everything into Apple Health (no HealthKit entitlement needed), so it works on sideloaded installs.")
+                Text("When this is on, Rhova rewrites a plain-text file (On My iPhone › Rhova › noop_sync.txt) each time you leave the app: one line per 15 minutes of heart rate, HRV and steps, read straight from your strap. Pair it with the Siri Shortcut that reads the file and logs everything into Apple Health (no HealthKit entitlement needed), so it works on sideloaded installs.")
                     .font(StrandFont.caption)
                     .foregroundStyle(StrandPalette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)

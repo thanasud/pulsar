@@ -85,7 +85,7 @@ public enum TestCentre {
         UserDefaults.standard.integer(forKey: cumulativeDrainedKey)
     }
 
-    /// Pulsar has no page for the test modes or the strap experiments, so one left on in an older build
+    /// Rhova has no page for the test modes or the strap experiments, so one left on in an older build
     /// (or brought in by a backup) could never be switched off again. Called once per launch.
     public static func turnOffRetiredSwitches(_ defaults: UserDefaults = .standard) {
         for domain in TestDomain.allCases { defaults.removeObject(forKey: activePrefix + domain.id) }

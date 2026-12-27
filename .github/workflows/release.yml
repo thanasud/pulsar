@@ -1,4 +1,4 @@
-name: Release Pulsar iOS
+name: Release Rhova iOS
 
 on:
   workflow_dispatch:
@@ -28,7 +28,7 @@ jobs:
     uses: ./.github/workflows/check.yml
 
   build:
-    name: Build unsigned Pulsar IPA
+    name: Build unsigned Rhova IPA
     runs-on: macos-26
     timeout-minutes: 150
     outputs:
@@ -62,7 +62,7 @@ jobs:
           }
 
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "IPA=Pulsar-${VERSION}.ipa" >> "$GITHUB_ENV"
+          echo "IPA=Rhova-${VERSION}.ipa" >> "$GITHUB_ENV"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
 
       - name: Select Xcode
@@ -90,7 +90,7 @@ jobs:
       - name: Bootstrap Nomic runtime and verify model pin
         run: Tools/bootstrap-nomic.sh
 
-      - name: Apply Pulsar display renames
+      - name: Apply Rhova display renames
         run: |
           if [[ -f Tools/pulsar_rename.py ]]; then
             python3 Tools/pulsar_rename.py .
@@ -115,7 +115,7 @@ jobs:
           NOOP_BUILD_STAMP="release $(git rev-parse --short=7 HEAD) $(date -u +%Y-%m-%d)"
           DEVELOPMENT_TEAM="" build
 
-      - name: Package unsigned Pulsar IPA
+      - name: Package unsigned Rhova IPA
         run: |
           set -euo pipefail
           APP=$(find "$RUNNER_TEMP/noop-dd/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' -type d | head -1)
@@ -171,7 +171,7 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Pulsar-iOS-${{ inputs.version }}
+          name: Rhova-iOS-${{ inputs.version }}
           path: ${{ env.IPA }}
           retention-days: 30
 
@@ -194,8 +194,8 @@ jobs:
       BUILD: ${{ needs.build.outputs.build }}
       TAG: v${{ inputs.version }}
       NOTES: docs/fork/releases/v${{ inputs.version }}.md
-      IPA: Pulsar-${{ inputs.version }}.ipa
-      SUMS: Pulsar-${{ inputs.version }}.sha256
+      IPA: Rhova-${{ inputs.version }}.ipa
+      SUMS: Rhova-${{ inputs.version }}.sha256
 
     steps:
       - name: Checkout the release commit
@@ -207,7 +207,7 @@ jobs:
       - name: Fetch the built IPA
         uses: actions/download-artifact@v4
         with:
-          name: Pulsar-iOS-${{ inputs.version }}
+          name: Rhova-iOS-${{ inputs.version }}
 
       - name: Checksums
         run: |
@@ -230,7 +230,7 @@ jobs:
 
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --prerelease=false --latest --title "Pulsar $VERSION" --notes-file "$BODY"
+              --prerelease=false --latest --title "Rhova $VERSION" --notes-file "$BODY"
           fi
           gh release upload "$TAG" "$IPA" "$SUMS" --repo "$GITHUB_REPOSITORY" --clobber
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest
@@ -247,7 +247,7 @@ jobs:
           SIZE=$(stat -c%s "$IPA")
           DATE=$(date -u +%Y-%m-%d)
           URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${IPA}"
-          DESCRIPTION="Pulsar ${VERSION}. See the release notes for what changed."
+          DESCRIPTION="Rhova ${VERSION}. See the release notes for what changed."
           # The pictures are built for iPhone 16 Pro on iOS 26 and later only.
           MIN_OS="26.0"
           tmp=$(mktemp)

@@ -42,7 +42,7 @@ settings:
     # at runtime via the AppGroupIdentifier Info.plist key (WidgetSnapshot.suiteName) so the value is
     # never hard-coded in Swift. Built from $(BUNDLE_ID_PREFIX) (see Config/BundleId.xcconfig) — set
     # BUNDLE_ID_PREFIX in a gitignored Config/BundleIdSecrets.xcconfig to build under your own Apple ID.
-    APP_GROUP_ID: group.$(BUNDLE_ID_PREFIX).noop.staging
+    APP_GROUP_ID: group.$(BUNDLE_ID_PREFIX).rhova
     # Build for both Apple Silicon and Intel so the release runs on every Mac.
     ARCHS: "$(ARCHS_STANDARD)"
   configs:
@@ -311,9 +311,9 @@ targets:
     info:
       path: StrandiOS/Resources/Info.plist
       properties:
-        CFBundleName: Pulsar
-        # Home-screen name for Pulsar.
-        CFBundleDisplayName: Pulsar
+        CFBundleName: Rhova
+        # Home-screen name for Rhova.
+        CFBundleDisplayName: Rhova
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NOOPBuildStamp: "$(NOOP_BUILD_STAMP)"
@@ -335,7 +335,7 @@ targets:
               CFBundleIconFiles: []
               UIPrerenderedIcon: false
         NSSupportsLiveActivities: true
-        NSAlarmKitUsageDescription: "Pulsar rings a loud alarm as a backup for your strap."
+        NSAlarmKitUsageDescription: "Rhova rings a loud alarm as a backup for your strap."
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UISupportedInterfaceOrientations~ipad:
@@ -393,19 +393,19 @@ targets:
           # The nightly store compaction (StoreCompaction): a processing task with external power, so the
           # VACUUM that gives the store's free pages back runs while the phone charges.
           - $(PRODUCT_BUNDLE_IDENTIFIER).storecompact
-        NSBluetoothAlwaysUsageDescription: "Pulsar connects directly to your WHOOP strap over Bluetooth to read heart rate, R-R intervals, battery, and sensor data locally on your iPhone. Nothing leaves your device."
-        NSLocationWhenInUseUsageDescription: "Pulsar records your route during an outdoor workout to show distance, pace, and a map, and keeps recording while the screen is off. The route stays on your device. Nothing leaves it."
-        NSHealthShareUsageDescription: "Pulsar reads your own Apple Health data on-device to compute recovery, strain, and sleep. Nothing leaves your device."
-        NSHealthUpdateUsageDescription: "Pulsar writes the metrics it computes from your strap back into Apple Health, on-device and only when you allow it."
-        NSCameraUsageDescription: "Pulsar takes progress photos for your own body log. They stay in the app on this device — never written to your photo library, never included in a backup, and their camera metadata, including location, is removed when they are saved."
-        NSMotionUsageDescription: "Pulsar reads your iPhone's step count and barometer during a workout to show steps and the height you climbed. It stays on your device. Nothing leaves it."
-        NSCalendarsFullAccessUsageDescription: "Pulsar reads only when you are busy, so the Training Studio places sessions in your free time. Titles and details of your appointments are never read, and nothing leaves your device."
+        NSBluetoothAlwaysUsageDescription: "Rhova connects directly to your WHOOP strap over Bluetooth to read heart rate, R-R intervals, battery, and sensor data locally on your iPhone. Nothing leaves your device."
+        NSLocationWhenInUseUsageDescription: "Rhova records your route during an outdoor workout to show distance, pace, and a map, and keeps recording while the screen is off. The route stays on your device. Nothing leaves it."
+        NSHealthShareUsageDescription: "Rhova reads your own Apple Health data on-device to compute recovery, strain, and sleep. Nothing leaves your device."
+        NSHealthUpdateUsageDescription: "Rhova writes the metrics it computes from your strap back into Apple Health, on-device and only when you allow it."
+        NSCameraUsageDescription: "Rhova takes progress photos for your own body log. They stay in the app on this device — never written to your photo library, never included in a backup, and their camera metadata, including location, is removed when they are saved."
+        NSMotionUsageDescription: "Rhova reads your iPhone's step count and barometer during a workout to show steps and the height you climbed. It stays on your device. Nothing leaves it."
+        NSCalendarsFullAccessUsageDescription: "Rhova reads only when you are busy, so the Training Studio places sessions in your free time. Titles and details of your appointments are never read, and nothing leaves your device."
         # K4: Coach voice input. Speech is transcribed ON-DEVICE ONLY (requiresOnDeviceRecognition);
         # the mic button is disabled where the locale doesn't support that, never falls back to
         # server transcription. Only the resulting TEXT reaches the provider, via the same channel
         # a typed question already uses.
-        NSSpeechRecognitionUsageDescription: "Pulsar transcribes your question on-device so you can ask the coach out loud instead of typing. Audio never leaves your iPhone."
-        NSMicrophoneUsageDescription: "Pulsar uses the microphone so you can ask the coach by voice. Dictation is written down on your iPhone. A voice message goes to your coach provider only while you allow that in the Coach settings."
+        NSSpeechRecognitionUsageDescription: "Rhova transcribes your question on-device so you can ask the coach out loud instead of typing. Audio never leaves your iPhone."
+        NSMicrophoneUsageDescription: "Rhova uses the microphone so you can ask the coach by voice. Dictation is written down on your iPhone. A voice message goes to your coach provider only while you allow that in the Coach settings."
         # #187: the opt-in AI Coach's "Custom (OpenAI-compatible)" provider can point at a LOCAL LLM on
         # the LAN (Ollama / LM Studio at http://192.168.x.x:11434). ATS blocks cleartext by default;
         # NSAllowsLocalNetworking exempts loopback/.local/private-LAN hosts ONLY — public HTTPS endpoints
@@ -439,13 +439,13 @@ targets:
       base:
         # NOOP Forge fork: the prefix comes from $(BUNDLE_ID_PREFIX) (Config/BundleId.xcconfig), so set your
         # own in the gitignored Config/BundleIdSecrets.xcconfig to sign under a free Apple ID — no personal
-        # prefix is committed. Clean checkout falls back to com.noopapp → com.noopapp.noopai.
-        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).noopai
+        # prefix is committed. Clean checkout falls back to com.noopapp → com.noopapp.rhova.
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).rhova
         # The bundle and executable are "NOOP Forge.app", matching the display name. They were "NOOP Staging",
         # a leftover of the staging identity, and Apple Health listed a Feather-signed install under that
         # name (ryanbr/noop#2514, fixed upstream by renaming). The module name stays NOOP_Staging so the
         # `@testable import NOOP_Staging` in NOOPiOSTests and any module-qualified type name keep resolving.
-        PRODUCT_NAME: "Pulsar"
+        PRODUCT_NAME: "Rhova"
         PRODUCT_MODULE_NAME: NOOP_Staging
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Ship every *.appiconset (not just the primary AppIcon) so the alternate "AppIcon-Navy"
@@ -496,7 +496,7 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).noop.ios.tests
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Pulsar.app/Pulsar"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Rhova.app/Rhova"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
   # UI tests of the page capture (docs/fork/I18N_CI_PLAN.md §3.3): ScreenCaptureTests opens every page of
@@ -532,8 +532,8 @@ targets:
     info:
       path: StrandiOSWidgets/Info.plist
       properties:
-        CFBundleName: Pulsar
-        CFBundleDisplayName: Pulsar
+        CFBundleName: Rhova
+        CFBundleDisplayName: Rhova
         # Version keys MUST live here in the generated-Info.plist properties — NOT hand-edited into the
         # file — because xcodegen regenerates StrandiOSWidgets/Info.plist on every `xcodegen generate`
         # (which every release runs for the version bump) and would otherwise rewrite them to its
@@ -553,7 +553,7 @@ targets:
           - $(APP_GROUP_ID)
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).noopai.widgets
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).rhova.widgets
         PRODUCT_NAME: NOOPWidgets
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -609,7 +609,7 @@ targets:
         # Pairs this watch app to the iPhone companion (must match NOOPiOS PRODUCT_BUNDLE_IDENTIFIER).
         # Built from the same $(BUNDLE_ID_PREFIX) rather than $(PRODUCT_BUNDLE_IDENTIFIER) because that
         # build setting would resolve to THIS target's own id, not NOOPiOS's.
-        WKCompanionAppBundleIdentifier: $(BUNDLE_ID_PREFIX).noopai
+        WKCompanionAppBundleIdentifier: $(BUNDLE_ID_PREFIX).rhova
         NSHealthShareUsageDescription: "NOOP reads your heart rate, energy and distance from the Watch sensors to show them live on your wrist during a workout. They stay on your devices."
         NSHealthUpdateUsageDescription: "NOOP saves the workouts you record on your Watch to Health, with heart rate, energy, distance and, outdoors, the route. They stay on your devices."
         NSLocationWhenInUseUsageDescription: "NOOP records the route of an outdoor workout, saved with the workout in Health. It stays on your devices."
@@ -638,7 +638,7 @@ targets:
         # HKLiveWorkoutBuilderDelegate on arm64_32. Keep the required iOS/macOS apps on `complete`, but
         # retain the previous mode for this embedded watch target until that compiler crash is fixed.
         SWIFT_STRICT_CONCURRENCY: minimal
-        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).noopai.watch
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).rhova.watch
         # The bundle FILE is NOOPWatch.app so it doesn't collide with the iPhone app's NOOP.app when it is
         # embedded at NOOP.app/Watch/NOOPWatch.app. The user still sees "NOOP" on the wrist via the
         # CFBundleName / CFBundleDisplayName above.
@@ -702,7 +702,7 @@ targets:
           - $(APP_GROUP_ID)
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).noopai.watch.complications
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).rhova.watch.complications
         PRODUCT_NAME: NOOPWatchComplications
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "4"

@@ -49,6 +49,6 @@
 		<string>alarm</string>
 	</array>
 	<key>WKCompanionAppBundleIdentifier</key>
-	<string>$(BUNDLE_ID_PREFIX).noopai</string>
+	<string>$(BUNDLE_ID_PREFIX).rhova</string>
 </dict>
 </plist>

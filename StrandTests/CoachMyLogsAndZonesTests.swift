@@ -193,7 +193,7 @@ final class CoachMyLogsAndZonesTests: XCTestCase {
 
     func testCoachSourceLabelNamesNoopWeighIns() {
         XCTAssertEqual(CoachLocalSourceLabel.label(WhoopStore.noopWeightSourceId),
-                       "Weigh-ins logged in Pulsar")
+                       "Weigh-ins logged in Rhova")
     }
 
     func testEnergyAnswerAlwaysNamesSourceCoverageEstimateAndNoFoodInference() async throws {

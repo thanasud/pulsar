@@ -681,7 +681,7 @@
   },
   "%@ is larger than the %@ NOOP restores without asking. That limit guards against a malicious archive expanding to fill this %@ — a backup you exported yourself is not that. Restoring it needs the space the database will take. You'll be asked to choose the file again.": {
    "en": "%1$@ is over the %2$@ limit for restoring without asking. If you exported it yourself, go on. Your %3$@ needs the free space; choose the file again.",
-   "th": "%1$@ ใหญ่กว่า %2$@ ที่ Pulsar กู้คืนได้โดยไม่ถาม ถ้าเป็นไฟล์ที่คุณส่งออกเองก็ทำต่อได้ ต้องมีที่ว่างพอใน %3$@ และเลือกไฟล์อีกครั้ง"
+   "th": "%1$@ ใหญ่กว่า %2$@ ที่ Rhova กู้คืนได้โดยไม่ถาม ถ้าเป็นไฟล์ที่คุณส่งออกเองก็ทำต่อได้ ต้องมีที่ว่างพอใน %3$@ และเลือกไฟล์อีกครั้ง"
   },
   "%@ is larger than the %@ NOOP restores without asking. You can still restore it with Import… at the bottom of this page, which will ask you to confirm.": {
    "en": "%1$@ is over %2$@. Use Import… at the bottom of this page instead.",
@@ -2344,7 +2344,7 @@
   "%lld%% of today's goal": {
    "th": "%lld%% ของเป้าวันนี้"
   },
-  "%lld%% when Pulsar last heard from it, %@ ago. Charge it before tonight.": {
+  "%lld%% when Rhova last heard from it, %@ ago. Charge it before tonight.": {
    "en": "%lld%%, last seen %@ ago. Charge before tonight.",
    "new": true,
    "th": "ล่าสุด %lld%% เมื่อ %@ ก่อน ชาร์จก่อนคืนนี้"
@@ -2758,8 +2758,8 @@
    "th": "3 ปี"
   },
   "3. Add NOOP's \"Set Strap Alarm\" action with that alarm's time. On nights without an alarm, use \"Clear Strap Alarm\" instead.": {
-   "en": "3. Add Pulsar's \"Set Strap Alarm\" with that time. Without an alarm, use \"Clear Strap Alarm\".",
-   "th": "3. เพิ่มคำสั่ง \"Set Strap Alarm\" ของ Pulsar ด้วยเวลานั้น คืนที่ไม่ปลุกใช้ \"Clear Strap Alarm\""
+   "en": "3. Add Rhova's \"Set Strap Alarm\" with that time. Without an alarm, use \"Clear Strap Alarm\".",
+   "th": "3. เพิ่มคำสั่ง \"Set Strap Alarm\" ของ Rhova ด้วยเวลานั้น คืนที่ไม่ปลุกใช้ \"Clear Strap Alarm\""
   },
   "30 DAYS": {
    "th": "30 วัน"
@@ -2902,7 +2902,7 @@
    "th": "สำรองทันที เช่น ก่อนเปลี่ยนเครื่อง"
   },
   "A badge shows whether a number was scored on-device by NOOP, or imported from Whoop or Apple Health.": {
-   "th": "ป้ายบอกว่าค่านี้ Pulsar คิดเองหรือนำเข้า"
+   "th": "ป้ายบอกว่าค่านี้ Rhova คิดเองหรือนำเข้า"
   },
   "A band, not a promise. Forge redraws it every week with your real weight.": {
    "en": "A band, not a promise. Redrawn weekly with your real weight.",
@@ -2969,7 +2969,7 @@
    "th": "อกไก่ 150 ก."
   },
   "A classic one-glance read of NOOP's own scores. Same data, different lens.": {
-   "th": "คะแนนของ Pulsar ในหน้าเดียว"
+   "th": "คะแนนของ Rhova ในหน้าเดียว"
   },
   "A clean, shareable one-page PDF of your recovery, sleep, HRV, resting heart rate and strain over a date range. Saved on your %@. Nothing leaves the device.": {
    "en": "A one-page PDF of recovery, sleep, HRV and strain, saved on your %@.",
@@ -3062,8 +3062,8 @@
    "th": "อีกไม่กี่คืนค่าความพร้อมจะแม่นขึ้น"
   },
   "A few questions. Forge sets calories and macros and adjusts them every week.": {
-   "en": "A few questions. Pulsar sets calories and macros, adjusted weekly.",
-   "th": "ตอบไม่กี่ข้อ แล้ว Pulsar ตั้งแคลอรีและสารอาหาร ปรับทุกสัปดาห์"
+   "en": "A few questions. Rhova sets calories and macros, adjusted weekly.",
+   "th": "ตอบไม่กี่ข้อ แล้ว Rhova ตั้งแคลอรีและสารอาหาร ปรับทุกสัปดาห์"
   },
   "A few quick questions and your coach knows what you're working towards — so it can tell you where you stand, not just how you slept.": {
    "en": "A few questions so your coach knows your goal.",
@@ -3361,8 +3361,8 @@
    "th": "แผนจากโค้ช หนังสือ หรือแอปอื่น โค้ชจะอ่านและทำเป็นแบบร่างให้"
   },
   "A plan works when you can keep it. Forge starts from what you eat and burn today, asks a few questions and then checks every week how your body answers. Whether you lose, hold or build muscle, slow and steady beats short and hard, because the body pushes back against quick changes. After losing weight, for example, you get noticeably hungrier and burn a little less, and in large reviews more than half of the weight lost comes back within two years. So Forge plans with you slowly and honestly, with habits you will still live in a year.": {
-   "en": "A plan works when you can keep it. Pulsar starts from what you eat and burn, then checks weekly. Slow and steady beats short and hard.",
-   "th": "แผนที่ดีคือแผนที่ทำได้ Pulsar เริ่มจากที่คุณกินและเผาอยู่ แล้วดูผลทุกสัปดาห์ ช้าแต่สม่ำเสมอดีกว่าเร็วและหักโหม"
+   "en": "A plan works when you can keep it. Rhova starts from what you eat and burn, then checks weekly. Slow and steady beats short and hard.",
+   "th": "แผนที่ดีคือแผนที่ทำได้ Rhova เริ่มจากที่คุณกินและเผาอยู่ แล้วดูผลทุกสัปดาห์ ช้าแต่สม่ำเสมอดีกว่าเร็วและหักโหม"
   },
   "A plan you can keep beats a plan that looks good.": {
    "th": "แผนที่ทำได้จริงดีกว่าแผนที่ดูดี"
@@ -3437,8 +3437,8 @@
    "th": "วันนี้เป็นวันพัก"
   },
   "A restored backup takes effect after NOOP restarts. Quit and reopen NOOP, then change the times again. Nothing was changed.": {
-   "en": "Quit and reopen Pulsar after a restore, then change the times again.",
-   "th": "ข้อมูลที่กู้คืนจะใช้ได้หลังเปิด Pulsar ใหม่ แล้วค่อยแก้เวลาอีกครั้ง"
+   "en": "Quit and reopen Rhova after a restore, then change the times again.",
+   "th": "ข้อมูลที่กู้คืนจะใช้ได้หลังเปิด Rhova ใหม่ แล้วค่อยแก้เวลาอีกครั้ง"
   },
   "A rising resting pulse can mean fatigue, stress, alcohol or a cold. Worth an easier day.": {
    "en": "A rising resting pulse can mean fatigue, stress, alcohol or a cold.",
@@ -3598,8 +3598,8 @@
    "th": "ค่าจากสายวัด %@ %% คลาดได้ ±4 จุด สูตรนี้จึงไม่แม่นกว่าเดิม"
   },
   "A tape repeats to somewhere around half a centimetre, depending on how steadily you hold it and whether you find the same spot each time. So +0.2 cm is not growth — it is the tape.\n\nRather than asserting a fixed figure for that, NOOP reads it out of your own series: the typical step between your consecutive readings at that site. A change smaller than your own typical step is shown greyed out. That does not mean nothing happened — it means this series cannot tell what happened apart from how the tape was held, which is a more useful thing to know.\n\nThe summary counts only sites that beat their own scatter. Every row compares that same body site then and now; measurements from different sites are never added together.": {
-   "en": "A tape is good to about half a centimetre. Pulsar learns your own scatter; smaller changes are grey and not counted.",
-   "th": "สายวัดคลาดได้ราวครึ่งเซนติเมตร Pulsar ดูจากค่าของคุณเอง การเปลี่ยนที่เล็กกว่าปกติของคุณแสดงเป็นสีเทาและไม่นับ"
+   "en": "A tape is good to about half a centimetre. Rhova learns your own scatter; smaller changes are grey and not counted.",
+   "th": "สายวัดคลาดได้ราวครึ่งเซนติเมตร Rhova ดูจากค่าของคุณเอง การเปลี่ยนที่เล็กกว่าปกติของคุณแสดงเป็นสีเทาและไม่นับ"
   },
   "A taper cuts volume to arrive fresh. Heavy, hard leg sessions in those weeks would leave tired legs on race day, so strength work drops to a short maintenance dose.": {
    "en": "Before a race, strength drops to a small dose so legs are fresh.",
@@ -3609,7 +3609,7 @@
    "th": "เป้า"
   },
   "A target rate of change, not a calorie number. The calories follow from it.\n\nThe conversion uses 7 700 kcal per kilogram — the Wishnofsky convention from 1958. It is an approximation and it runs optimistic over months, because a body that has been in a deficit for a while burns a little less than it used to. Once you have logged enough intake and weigh-ins, NOOP replaces it with your own observed figure.": {
-   "en": "Set how fast you want to change; calories follow (7,700 kcal per kg). With enough logs Pulsar uses your own figure.",
+   "en": "Set how fast you want to change; calories follow (7,700 kcal per kg). With enough logs Rhova uses your own figure.",
    "th": "ตั้งอัตราที่อยากเปลี่ยน แล้วแคลอรีจะคิดจากนั้น (7,700 kcal ต่อ กก.) เมื่อมีข้อมูลพอจะใช้ค่าจริงของคุณแทน"
   },
   "A target with a date: a race, a weight, a habit.": {
@@ -3867,8 +3867,8 @@
    "th": "ใกล้เคียงตาราง"
   },
   "About once a day, when you open NOOP. Older backups beyond the number below are removed, oldest first.": {
-   "en": "About once a day when you open Pulsar. The oldest beyond the number below are removed.",
-   "th": "ราววันละครั้งเมื่อเปิด Pulsar ลบไฟล์เก่าสุดเมื่อเกินจำนวนด้านล่าง"
+   "en": "About once a day when you open Rhova. The oldest beyond the number below are removed.",
+   "th": "ราววันละครั้งเมื่อเปิด Rhova ลบไฟล์เก่าสุดเมื่อเกินจำนวนด้านล่าง"
   },
   "About right": {
    "th": "กำลังดี"
@@ -4463,11 +4463,11 @@
    "th": "หลังคืนที่นอนน้อย"
   },
   "After a sync NOOP can look for a daytime nap it might have missed and ask whether to keep it. It never adds one on its own.": {
-   "en": "After a sync Pulsar looks for missed naps and asks first.",
+   "en": "After a sync Rhova looks for missed naps and asks first.",
    "th": "หลังซิงก์จะหางีบที่อาจตกหล่นแล้วถามก่อนเสมอ"
   },
   "After a sync, NOOP looks for walks and for stretches of raised heart rate and asks what they were. Nothing is saved until you answer. Times that already have a workout are skipped. Beta.": {
-   "en": "After a sync Pulsar finds walks and raised heart rate, and asks what they were. Beta.",
+   "en": "After a sync Rhova finds walks and raised heart rate, and asks what they were. Beta.",
    "th": "หลังซิงก์จะหาการเดินและช่วงชีพจรสูงแล้วถามว่าคืออะไร (เบต้า)"
   },
   "After a workout": {
@@ -4529,7 +4529,7 @@
    "th": "หลังเลิกงาน"
   },
   "After your iPhone reboots, unlock it once. Until you do, iOS keeps NOOP's files locked (Data Protection), so new history can't be written or synced.": {
-   "en": "After a restart, unlock your iPhone once so Pulsar can sync.",
+   "en": "After a restart, unlock your iPhone once so Rhova can sync.",
    "th": "หลังรีสตาร์ท iPhone ให้ปลดล็อกหนึ่งครั้ง ไม่งั้นจะซิงก์ไม่ได้"
   },
   "After your workout": {
@@ -4764,7 +4764,7 @@
   },
   "Allow notifications for Forge in the iPhone's Settings to get the reminders.": {
    "en": "Allow notifications in iPhone Settings to get reminders.",
-   "th": "อนุญาตการแจ้งเตือนของ Pulsar ในตั้งค่า iPhone เพื่อรับการเตือน"
+   "th": "อนุญาตการแจ้งเตือนของ Rhova ในตั้งค่า iPhone เพื่อรับการเตือน"
   },
   "Allow speaker": {
    "th": "อนุญาตลำโพง"
@@ -4826,8 +4826,8 @@
    "th": "ฝึกส่วนนี้ด้วย"
   },
   "AltStore or SideStore can install it for you automatically if you added NOOP's source; a direct .ipa still has to be signed on your device.": {
-   "en": "SideStore can install it if you added Pulsar's source.",
-   "th": "SideStore ติดตั้งให้ได้ถ้าเพิ่มลิงก์ของ Pulsar แล้ว"
+   "en": "SideStore can install it if you added Rhova's source.",
+   "th": "SideStore ติดตั้งให้ได้ถ้าเพิ่มลิงก์ของ Rhova แล้ว"
   },
   "Alternate Nostril": {
    "th": "สลับรูจมูก"
@@ -5156,11 +5156,11 @@
    "th": "แขน"
   },
   "Arms the strap to buzz at your wake time, even if NOOP is closed.": {
-   "th": "สายสั่นแม้ปิด Pulsar ควรมีปลุกสำรอง"
+   "th": "สายสั่นแม้ปิด Rhova ควรมีปลุกสำรอง"
   },
   "Arms the strap to buzz at your wake time, even if NOOP is closed. Sends the exact alarm command the official app sends, confirmed buzzing on a real WHOOP 4.0 (community wire capture + on-device test, #535). Keep a backup alarm for anything you truly can't miss.": {
-   "en": "The strap buzzes at your wake time, even with Pulsar closed. Keep a backup alarm.",
-   "th": "สายสั่นแม้ปิด Pulsar ควรมีปลุกสำรอง"
+   "en": "The strap buzzes at your wake time, even with Rhova closed. Keep a backup alarm.",
+   "th": "สายสั่นแม้ปิด Rhova ควรมีปลุกสำรอง"
   },
   "Around 7,000 to 10,000 steps a day": {
    "th": "ราววันละ 7,000-10,000 ก้าว"
@@ -5643,7 +5643,7 @@
    "th": "สำรองข้อมูล"
   },
   "Back Up NOOP Data": {
-   "th": "สำรองข้อมูล Pulsar"
+   "th": "สำรองข้อมูล Rhova"
   },
   "Back of body": {
    "th": "ด้านหลังของร่างกาย"
@@ -5685,8 +5685,8 @@
    "th": "พื้นหลัง"
   },
   "Background Bluetooth has OS limits: iOS may pause NOOP when it's not in the foreground, so keep it open while syncing a fresh strap.": {
-   "en": "iOS may pause Pulsar in the background. Keep it open for a first sync.",
-   "th": "iOS อาจหยุด Pulsar ตอนอยู่เบื้องหลัง เปิดแอปไว้ตอนซิงก์สายใหม่"
+   "en": "iOS may pause Rhova in the background. Keep it open for a first sync.",
+   "th": "iOS อาจหยุด Rhova ตอนอยู่เบื้องหลัง เปิดแอปไว้ตอนซิงก์สายใหม่"
   },
   "Background models": {
    "th": "โมเดลเบื้องหลัง"
@@ -5702,8 +5702,8 @@
    "th": "กำลังสำรอง…"
   },
   "Backs up to your folder about once a day and keeps the latest %lld. On this platform it runs when you next open NOOP.": {
-   "en": "Backs up about once a day when you open Pulsar and keeps the latest %lld.",
-   "th": "สำรองราววันละครั้งเมื่อเปิด Pulsar และเก็บ %lld ไฟล์ล่าสุด"
+   "en": "Backs up about once a day when you open Rhova and keeps the latest %lld.",
+   "th": "สำรองราววันละครั้งเมื่อเปิด Rhova และเก็บ %lld ไฟล์ล่าสุด"
   },
   "Backup": {
    "th": "สำรองข้อมูล"
@@ -5754,8 +5754,8 @@
    "th": "ย้ายไฟล์สำรองแล้ว"
   },
   "Backups will be saved inside NOOP. Open the Files app → On My iPhone → NOOP → Backups to see them, or drag that folder into iCloud Drive to read it on your Mac. To use a different folder later, tap Change folder.": {
-   "en": "Backups go to Files → On My iPhone → Pulsar → Backups. You can change the folder later.",
-   "th": "ไฟล์สำรองอยู่ในแอปไฟล์ → บน iPhone ของฉัน → Pulsar → Backups เปลี่ยนโฟลเดอร์ได้ทีหลัง"
+   "en": "Backups go to Files → On My iPhone → Rhova → Backups. You can change the folder later.",
+   "th": "ไฟล์สำรองอยู่ในแอปไฟล์ → บน iPhone ของฉัน → Rhova → Backups เปลี่ยนโฟลเดอร์ได้ทีหลัง"
   },
   "Backwards walking": {
    "th": "เดินถอยหลัง"
@@ -6010,8 +6010,8 @@
    "th": "ก่อนมื้อเช้า หลังเข้าห้องน้ำ ดูแนวโน้ม ไม่ใช่วันต่อวัน"
   },
   "Before each answer, NOOP checks your question and the privacy level below on this device. It selects only the relevant local summary, permitted tool result or approved text-memory match — for example a recent recovery trend for a recovery question.": {
-   "en": "Before each answer Pulsar picks only the relevant, allowed data on this device.",
-   "th": "ก่อนตอบ Pulsar จะเลือกเฉพาะข้อมูลที่เกี่ยวและได้รับอนุญาตในเครื่องนี้"
+   "en": "Before each answer Rhova picks only the relevant, allowed data on this device.",
+   "th": "ก่อนตอบ Rhova จะเลือกเฉพาะข้อมูลที่เกี่ยวและได้รับอนุญาตในเครื่องนี้"
   },
   "Before we connect": {
    "th": "ก่อนเชื่อมต่อ"
@@ -6041,7 +6041,7 @@
    "th": "ก่อนเปิดจังหวะ"
   },
   "Before you use NOOP": {
-   "th": "ก่อนใช้ Pulsar"
+   "th": "ก่อนใช้ Rhova"
   },
   "Behaviour": {
    "th": "พฤติกรรม"
@@ -6526,8 +6526,8 @@
    "th": "นำประวัติเข้ามา"
   },
   "Bring your phone close to the strap and keep NOOP open for a moment.": {
-   "en": "Keep your phone near the strap with Pulsar open.",
-   "th": "วางโทรศัพท์ใกล้สายและเปิด Pulsar ไว้สักครู่"
+   "en": "Keep your phone near the strap with Rhova open.",
+   "th": "วางโทรศัพท์ใกล้สายและเปิด Rhova ไว้สักครู่"
   },
   "Brisk %@": {
    "th": "เดินเร็ว %@"
@@ -7428,8 +7428,8 @@
    "th": "ตรวจแล้ว"
   },
   "Checked against NOOP's own active-energy estimate, not a measured figure.": {
-   "en": "Checked against Pulsar's own estimate, not a measurement.",
-   "th": "เทียบกับค่าประมาณของ Pulsar เอง ไม่ใช่ค่าที่วัด"
+   "en": "Checked against Rhova's own estimate, not a measurement.",
+   "th": "เทียบกับค่าประมาณของ Rhova เอง ไม่ใช่ค่าที่วัด"
   },
   "Checked: read back in full after it was written, and again once a week while it is on %@. Thoroughly checked: restored once into a throwaway copy that opened without a fault. Not yet checked: made before NOOP checked backups, or not read back yet. Damaged: its contents are no longer what was saved, so it cannot be restored.": {
    "en": "Checked: read back in full on %@. Thoroughly checked: restored into a throwaway copy. Damaged: cannot be restored.",
@@ -8519,8 +8519,8 @@
    "th": "คุณสร้าง"
   },
   "Created locally by NOOP. This plan contains no completed workouts or tracker identifiers.": {
-   "en": "Created by Pulsar on this device. No workouts or identifiers inside.",
-   "th": "Pulsar สร้างในเครื่อง ไม่มีประวัติการฝึกหรือรหัสอุปกรณ์"
+   "en": "Created by Rhova on this device. No workouts or identifiers inside.",
+   "th": "Rhova สร้างในเครื่อง ไม่มีประวัติการฝึกหรือรหัสอุปกรณ์"
   },
   "Creatine started": {
    "th": "เริ่มครีเอทีน"
@@ -9067,8 +9067,8 @@
    "th": "สงบลึก"
   },
   "Deep data is on — open NOOP near your strap and let it sync its motion history (a full first-run sync can take a while). Once a day or two of motion lands, your step estimate and the calibration below fill in.": {
-   "en": "Deep data is on. Keep Pulsar open near the strap; steps appear after a day or two.",
-   "th": "เปิดข้อมูลละเอียดแล้ว เปิด Pulsar ใกล้สายให้ซิงก์ อีก 1-2 วันจะเห็นค่าประมาณก้าว"
+   "en": "Deep data is on. Keep Rhova open near the strap; steps appear after a day or two.",
+   "th": "เปิดข้อมูลละเอียดแล้ว เปิด Rhova ใกล้สายให้ซิงก์ อีก 1-2 วันจะเห็นค่าประมาณก้าว"
   },
   "Deep historical questions use on-device aggregates, not years of daily rows. Sensitive journal information is excluded unless you separately allow it in Data access for an explicitly sensitive question.": {
    "en": "Long questions use summaries from this device. Sensitive journal data needs its own permission.",
@@ -9145,7 +9145,7 @@
    "th": "ลบสื่อที่ดาวน์โหลด"
   },
   "Delete from NOOP": {
-   "th": "ลบจาก Pulsar"
+   "th": "ลบจาก Rhova"
   },
   "Delete goal": {
    "th": "ลบเป้าหมาย"
@@ -9225,14 +9225,14 @@
    "th": "ลบ key ของ %@ จาก Keychain ต้องวางใหม่เพื่อเชื่อมต่อ"
   },
   "Deleting NOOP deletes it": {
-   "th": "ลบ Pulsar แล้วจะหายไปด้วย"
+   "th": "ลบ Rhova แล้วจะหายไปด้วย"
   },
   "Deleting NOOP deletes them too. Open Backup to move them to iCloud Drive.": {
-   "en": "Deleting Pulsar deletes them too. Move them to iCloud Drive under Backup.",
-   "th": "ลบ Pulsar แล้วไฟล์จะหายด้วย ย้ายไป iCloud Drive ได้ในหน้าสำรองข้อมูล"
+   "en": "Deleting Rhova deletes them too. Move them to iCloud Drive under Backup.",
+   "th": "ลบ Rhova แล้วไฟล์จะหายด้วย ย้ายไป iCloud Drive ได้ในหน้าสำรองข้อมูล"
   },
   "Deleting NOOP deletes these backups too. Move them to iCloud Drive and they survive a reinstall.": {
-   "en": "Deleting Pulsar deletes these backups too. iCloud Drive keeps them.",
+   "en": "Deleting Rhova deletes these backups too. iCloud Drive keeps them.",
    "th": "ลบแอปแล้วไฟล์สำรองจะหายด้วย ย้ายไป iCloud Drive จะปลอดภัย"
   },
   "Deleting this sleep failed. Nothing was changed.": {
@@ -9808,7 +9808,7 @@
    "th": "ระหว่างตั้งครรภ์และให้นม ไม่วางแผนลดน้ำหนัก ปรึกษาหมอ"
   },
   "During quiet, still, resting windows, NOOP looks at the timing between your heartbeats (R-R intervals) and draws their Poincaré scatter. From the cloud it computes its short and long axes (SD1, SD2) and a few plain regularity numbers. Movement and noisy windows are skipped, not shown. These are transparent, published descriptive statistics: a picture of your timing, never a clinical measurement.": {
-   "en": "In quiet windows Pulsar plots the time between beats, with SD1 and SD2. Statistics, not a clinical measurement.",
+   "en": "In quiet windows Rhova plots the time between beats, with SD1 and SD2. Statistics, not a clinical measurement.",
    "th": "ดูเวลาระหว่างจังหวะตอนนิ่ง แล้ววาดเป็นกลุ่มจุดกับค่า SD1 และ SD2 เป็นสถิติ ไม่ใช่การวัดทางการแพทย์"
   },
   "During strength training, a double-tap completes the next prepared set and one buzz confirms it. A quick second tap is ignored.": {
@@ -9945,7 +9945,7 @@
    "th": "ทุกคะแนนใช้วิธีที่ตีพิมพ์ และคิดในเครื่อง"
   },
   "Each time NOOP sends your wake time it asks the strap what it stored. If the strap keeps answering with another time or none, a warning appears on this page.": {
-   "en": "Pulsar asks the strap what it stored each time. A mismatch shows here.",
+   "en": "Rhova asks the strap what it stored each time. A mismatch shows here.",
    "th": "แอปเช็คกับสายทุกครั้งว่าเก็บเวลาถูก"
   },
   "Each week grows by about a tenth, never more than a fifth. Every fourth week is lighter, and the last two weeks get shorter so you start fresh.": {
@@ -10433,7 +10433,7 @@
    "th": "ใส่ค่า"
   },
   "Enter NOOP Forge": {
-   "th": "เข้า Pulsar"
+   "th": "เข้า Rhova"
   },
   "Enter RIR between 0 and 4, or RPE between 6 and 10.": {
    "th": "ใส่ RIR 0 ถึง 4 หรือ RPE 6 ถึง 10"
@@ -10811,7 +10811,7 @@
    "th": "ทุกอย่างที่ยิมมี"
   },
   "Everything else in NOOP works the same without it.": {
-   "th": "ส่วนอื่นของ Pulsar ใช้ได้ตามปกติ"
+   "th": "ส่วนอื่นของ Rhova ใช้ได้ตามปกติ"
   },
   "Everything else, one tap away": {
    "th": "อย่างอื่นทั้งหมด"
@@ -10828,7 +10828,7 @@
    "th": "ทุกอย่างคำนวณบน %@ มีแค่โค้ชที่ใช้อินเทอร์เน็ต"
   },
   "Everything is stored in NOOP's own database on this device.": {
-   "th": "ทุกอย่างอยู่ในฐานข้อมูลของ Pulsar ในเครื่องนี้"
+   "th": "ทุกอย่างอยู่ในฐานข้อมูลของ Rhova ในเครื่องนี้"
   },
   "Everything is stored on %@. No account, no cloud, nobody reading along.": {
    "en": "Everything stays on %@. No account, no cloud.",
@@ -11800,14 +11800,14 @@
    "th": "คาดไว้ช่วง: %@ kcal"
   },
   "Forge adjusts": {
-   "th": "Pulsar ปรับให้"
+   "th": "Rhova ปรับให้"
   },
   "Forge always knows the German Nutrient Database and your own foods. Branded products and barcodes can come on top.": {
    "en": "The German database and your foods are always there. Brands and barcodes can be added.",
    "th": "มีฐานข้อมูลเยอรมันและอาหารของคุณเสมอ เพิ่มสินค้าและบาร์โค้ดได้"
   },
   "Forge checks once a week.": {
-   "th": "Pulsar ตรวจสัปดาห์ละครั้ง"
+   "th": "Rhova ตรวจสัปดาห์ละครั้ง"
   },
   "Forge checks that your weight stays in its band and moves your calories a little when it does not.": {
    "en": "Keeps your weight in its band by moving calories a little.",
@@ -11822,10 +11822,10 @@
    "th": "ตามแผนการฝึกทีละสัปดาห์ ย้ายวันฝึก แคลอรีเสริมก็ย้ายตาม"
   },
   "Forge has lowered it by %@ kcal so far, from your trend.": {
-   "th": "Pulsar ลดไปแล้ว %@ kcal ตามแนวโน้ม"
+   "th": "Rhova ลดไปแล้ว %@ kcal ตามแนวโน้ม"
   },
   "Forge has raised it by %@ kcal so far, from your trend.": {
-   "th": "Pulsar เพิ่มไปแล้ว %@ kcal ตามแนวโน้ม"
+   "th": "Rhova เพิ่มไปแล้ว %@ kcal ตามแนวโน้ม"
   },
   "Forge reckons your protein on your weight without fat.": {
    "th": "คิดโปรตีนจากน้ำหนักที่ไม่รวมไขมัน"
@@ -12002,8 +12002,8 @@
    "th": "จากการฝึกที่บันทึก"
   },
   "From now on NOOP Forge learns what is normal for you. Your first week builds the baseline.": {
-   "en": "Pulsar now learns your normal. The first week builds the baseline.",
-   "th": "จากนี้ Pulsar เรียนรู้ค่าปกติของคุณ สัปดาห์แรกใช้สร้างฐาน"
+   "en": "Rhova now learns your normal. The first week builds the baseline.",
+   "th": "จากนี้ Rhova เรียนรู้ค่าปกติของคุณ สัปดาห์แรกใช้สร้างฐาน"
   },
   "From strap HR": {
    "th": "จากชีพจรของสาย"
@@ -12131,7 +12131,7 @@
    "th": "วัดเต็ม · ~13 นาที"
   },
   "Fully quit and reopen NOOP to load it.": {
-   "th": "ปิด Pulsar ให้สนิทแล้วเปิดใหม่"
+   "th": "ปิด Rhova ให้สนิทแล้วเปิดใหม่"
   },
   "Functional strength training": {
    "th": "เวตแบบฟังก์ชันนัล"
@@ -12183,7 +12183,7 @@
    "th": "สร้างเมื่อ %@"
   },
   "Generated by NOOP on %@ · all on-device, no account, no cloud.": {
-   "th": "สร้างโดย Pulsar เมื่อ %@ · ทั้งหมดในเครื่อง"
+   "th": "สร้างโดย Rhova เมื่อ %@ · ทั้งหมดในเครื่อง"
   },
   "Gentle": {
    "th": "เบาๆ"
@@ -12748,8 +12748,8 @@
    "th": "สามสูตรประมาณพลังงานพื้นฐาน Katch-McArdle แม่นกว่าเมื่อค่าไขมันแม่น เปลี่ยนแล้วมีผลตั้งแต่วันที่เปลี่ยน"
   },
   "Have a lab PDF or photo? NOOP can find recognisable values locally, then shows them for your approval. It does not interpret the report or upload it.": {
-   "en": "Have a lab PDF or photo? Pulsar reads it here and you confirm.",
-   "th": "มี PDF หรือรูปผลตรวจไหม Pulsar อ่านในเครื่องแล้วให้คุณยืนยัน"
+   "en": "Have a lab PDF or photo? Rhova reads it here and you confirm.",
+   "th": "มี PDF หรือรูปผลตรวจไหม Rhova อ่านในเครื่องแล้วให้คุณยืนยัน"
   },
   "Headache": {
    "th": "ปวดหัว"
@@ -13254,8 +13254,8 @@
    "th": "รักษาระดับอยู่"
   },
   "Holding your weight means eating about as much as you burn. Forge keeps an eye on the trend.": {
-   "en": "Holding means eating what you burn. Pulsar watches the trend.",
-   "th": "รักษาน้ำหนักคือกินเท่าที่เผา Pulsar ดูแนวโน้มให้"
+   "en": "Holding means eating what you burn. Rhova watches the trend.",
+   "th": "รักษาน้ำหนักคือกินเท่าที่เผา Rhova ดูแนวโน้มให้"
   },
   "Holds the liquid gauges, the sky and the tilt response still, and turns off the motion sensor that drives them. Saves battery. Low Power Mode and the system Reduce Motion setting already do this.": {
    "en": "Stops the moving gauges and sky to save battery.",
@@ -13341,16 +13341,16 @@
    "th": "Strain คิดจากอะไร"
   },
   "How NOOP calculates": {
-   "th": "Pulsar คำนวณอย่างไร"
+   "th": "Rhova คำนวณอย่างไร"
   },
   "How NOOP scores": {
-   "th": "Pulsar คิดคะแนนอย่างไร"
+   "th": "Rhova คิดคะแนนอย่างไร"
   },
   "How NOOP works": {
-   "th": "Pulsar ทำงานอย่างไร"
+   "th": "Rhova ทำงานอย่างไร"
   },
   "How NOOP works and where your numbers come from.": {
-   "th": "Pulsar ทำงานอย่างไร และตัวเลขมาจากไหน"
+   "th": "Rhova ทำงานอย่างไร และตัวเลขมาจากไหน"
   },
   "How Rest is calculated": {
    "th": "Sleep คิดอย่างไร"
@@ -13634,7 +13634,7 @@
    "th": "สั่นแรงแค่ไหน"
   },
   "How sure is NOOP?  ·  Solid · Building · Calibrating": {
-   "th": "Pulsar มั่นใจแค่ไหน  ·  แน่น · กำลังเก็บ · กำลังปรับค่า"
+   "th": "Rhova มั่นใจแค่ไหน  ·  แน่น · กำลังเก็บ · กำลังปรับค่า"
   },
   "How the complete workout felt": {
    "th": "เวิร์กเอาต์ทั้งครั้งรู้สึกอย่างไร"
@@ -13706,8 +13706,8 @@
    "th": "อ่านอย่างไร"
   },
   "How to read this: HRV, Resting HR, Sleep duration, Respiratory rate and Skin temperature are measured from the strap (skin temp is shown as the deviation from your own baseline). Workouts is the count of activities you logged or that were detected. Recovery, Strain and Stress are NOOP's own on-device scores, not clinical measures: Recovery is a daily readiness composite (HRV, resting HR, sleep and skin-temp trend), Strain is cardiovascular load derived from heart rate, and Stress is a 0-3 autonomic-load index from resting HR and HRV.": {
-   "en": "HRV, resting HR, sleep, breathing and skin temperature come from the strap. Recovery, Strain and Stress (0-3) are Pulsar's own scores.",
-   "th": "HRV ชีพจรพัก การนอน การหายใจ และอุณหภูมิวัดจากสาย ส่วน Recovery, Strain และความเครียด (0-3) Pulsar คิดเอง"
+   "en": "HRV, resting HR, sleep, breathing and skin temperature come from the strap. Recovery, Strain and Stress (0-3) are Rhova's own scores.",
+   "th": "HRV ชีพจรพัก การนอน การหายใจ และอุณหภูมิวัดจากสาย ส่วน Recovery, Strain และความเครียด (0-3) Rhova คิดเอง"
   },
   "How to set it up": {
    "th": "วิธีตั้งค่า"
@@ -13810,7 +13810,7 @@
    "th": "กราฟช่วงการนอน"
   },
   "I am not a WHOOP employee, contractor, or affiliate, and I am not using NOOP on WHOOP's behalf.": {
-   "en": "I am not a WHOOP employee or affiliate and don't use Pulsar on WHOOP's behalf.",
+   "en": "I am not a WHOOP employee or affiliate and don't use Rhova on WHOOP's behalf.",
    "th": "ฉันไม่ใช่พนักงานหรือตัวแทนของ WHOOP"
   },
   "I am pregnant or nursing": {
@@ -13840,8 +13840,8 @@
    "th": "เข้าใจแล้ว"
   },
   "I understand NOOP is unofficial and experimental, is provided free and \"as is\" with no warranty, and is not a medical device or medical advice.": {
-   "en": "I understand Pulsar is unofficial, experimental, without warranty, and not a medical device.",
-   "th": "ฉันเข้าใจว่า Pulsar ไม่เป็นทางการ ทดลอง ไม่มีประกัน และไม่ใช่เครื่องมือแพทย์"
+   "en": "I understand Rhova is unofficial, experimental, without warranty, and not a medical device.",
+   "th": "ฉันเข้าใจว่า Rhova ไม่เป็นทางการ ทดลอง ไม่มีประกัน และไม่ใช่เครื่องมือแพทย์"
   },
   "I understand this is an experimental wellness feature, not a medical device or a diagnosis.": {
    "en": "I understand this is experimental, not a medical device or diagnosis.",
@@ -13867,11 +13867,11 @@
    "th": "ว่าง"
   },
   "If it is interrupted, nothing is lost. NOOP continues the next time it opens.": {
-   "en": "If interrupted, it continues the next time you open Pulsar.",
+   "en": "If interrupted, it continues the next time you open Rhova.",
    "th": "ถ้าถูกขัดจังหวะ จะทำต่อเมื่อเปิดครั้งหน้า"
   },
   "If it is still open the next day, NOOP asks whether you did it.": {
-   "th": "ถ้าวันถัดไปยังไม่ปิด Pulsar จะถามว่าทำไหม"
+   "th": "ถ้าวันถัดไปยังไม่ปิด Rhova จะถามว่าทำไหม"
   },
   "If scores look wrong": {
    "th": "ถ้าคะแนนดูผิด"
@@ -13905,19 +13905,19 @@
    "th": "ถ้าใช่ แผนจะรอจนกว่าหมอจะตรวจ ยังไม่บันทึกจนกว่าคุณจะบันทึกแผน"
   },
   "If you don't see the prompt, enable NOOP under Settings › Health › Data Access & Devices.": {
-   "en": "No prompt? Enable Pulsar under Settings › Health › Data Access & Devices.",
-   "th": "ถ้าไม่เห็นหน้าขออนุญาต เปิด Pulsar ในตั้งค่า › Health › Data Access & Devices"
+   "en": "No prompt? Enable Rhova under Settings › Health › Data Access & Devices.",
+   "th": "ถ้าไม่เห็นหน้าขออนุญาต เปิด Rhova ในตั้งค่า › Health › Data Access & Devices"
   },
   "If you don't see the prompt, turn NOOP on under Settings › Health › Data Access & Devices.": {
-   "en": "No prompt? Turn Pulsar on under Settings › Health › Data Access & Devices.",
-   "th": "ถ้าไม่ขึ้นถาม ให้เปิด Pulsar ในตั้งค่า › สุขภาพ › การเข้าถึงข้อมูลและอุปกรณ์"
+   "en": "No prompt? Turn Rhova on under Settings › Health › Data Access & Devices.",
+   "th": "ถ้าไม่ขึ้นถาม ให้เปิด Rhova ในตั้งค่า › สุขภาพ › การเข้าถึงข้อมูลและอุปกรณ์"
   },
   "If you feel dizzy or uncomfortable, stop and breathe normally.": {
    "th": "ถ้าเวียนหัวให้หยุดและหายใจปกติ"
   },
   "If you feel unwell or are worried about your heart, contact a qualified professional; in an emergency, your local emergency service. Do not rely on NOOP.": {
-   "en": "Unwell or worried about your heart? See a doctor; in an emergency call for help. Do not rely on Pulsar.",
-   "th": "ถ้าไม่สบายหรือกังวลเรื่องหัวใจให้พบหมอ ฉุกเฉินโทร 1669 อย่าพึ่ง Pulsar"
+   "en": "Unwell or worried about your heart? See a doctor; in an emergency call for help. Do not rely on Rhova.",
+   "th": "ถ้าไม่สบายหรือกังวลเรื่องหัวใจให้พบหมอ ฉุกเฉินโทร 1669 อย่าพึ่ง Rhova"
   },
   "If you know them": {
    "th": "ถ้ารู้"
@@ -14118,7 +14118,7 @@
    "th": "กำลังนำเข้าประวัติ Apple Health %lld%%"
   },
   "Importing overwrites everything currently on %@. Your old data is kept in a side file just in case. NOOP needs a relaunch for an import to take effect. Export CSV writes a WHOOP-format zip of your days, sleeps, workouts and journal that re-imports into NOOP on Mac, iPhone, or Android. On-device computed rows are marked APPROXIMATE in its Source column; the full backup stays the lossless restore path.": {
-   "en": "Importing replaces everything on %@. The old data is kept in a side file. Reopen Pulsar afterwards.",
+   "en": "Importing replaces everything on %@. The old data is kept in a side file. Reopen Rhova afterwards.",
    "th": "การนำเข้าจะแทนที่ข้อมูลทั้งหมดบน %@ ข้อมูลเดิมเก็บสำรองไว้ และต้องเปิดแอปใหม่"
   },
   "Importing…": {
@@ -14686,12 +14686,12 @@
    "th": "เก็บ %@"
   },
   "Keep NOOP open, ideally on the charger. The screen stays on until it is done.": {
-   "en": "Keep Pulsar open, best on the charger. The screen stays on.",
-   "th": "เปิด Pulsar ไว้และเสียบชาร์จ จอจะเปิดจนเสร็จ"
+   "en": "Keep Rhova open, best on the charger. The screen stays on.",
+   "th": "เปิด Rhova ไว้และเสียบชาร์จ จอจะเปิดจนเสร็จ"
   },
-  "Keep Pulsar open.": {
+  "Keep Rhova open.": {
    "new": true,
-   "th": "เปิด Pulsar ไว้"
+   "th": "เปิด Rhova ไว้"
   },
   "Keep a backup": {
    "th": "เก็บไฟล์สำรอง"
@@ -14845,8 +14845,8 @@
    "th": "เก็บตัวเลขของคุณไว้ที่นี่"
   },
   "Keep your strap away from the official WHOOP app. It can install new firmware that locks the strap for NOOP. That cannot be undone.": {
-   "en": "Keep your strap away from the WHOOP app. New firmware can lock it for Pulsar, for good.",
-   "th": "อย่าใช้สายกับแอป WHOOP เพราะอาจอัปเดตเฟิร์มแวร์จนใช้กับ Pulsar ไม่ได้ และย้อนกลับไม่ได้"
+   "en": "Keep your strap away from the WHOOP app. New firmware can lock it for Rhova, for good.",
+   "th": "อย่าใช้สายกับแอป WHOOP เพราะอาจอัปเดตเฟิร์มแวร์จนใช้กับ Rhova ไม่ได้ และย้อนกลับไม่ได้"
   },
   "Keep your streak": {
    "th": "รักษาความต่อเนื่อง"
@@ -14986,7 +14986,7 @@
    "th": "ภาษาและหน่วย"
   },
   "Language changes take effect after you reopen NOOP.": {
-   "th": "เปลี่ยนภาษาแล้วเปิด Pulsar ใหม่"
+   "th": "เปลี่ยนภาษาแล้วเปิด Rhova ใหม่"
   },
   "Language, clock and the first day of the week.": {
    "th": "ภาษา นาฬิกา และวันแรกของสัปดาห์"
@@ -15052,8 +15052,8 @@
    "th": "เสร็จล่าสุด %@"
   },
   "Last contact %@. Bring your phone close to the strap and keep NOOP open for a moment.": {
-   "en": "Last contact %@. Keep your phone near the strap with Pulsar open.",
-   "th": "ติดต่อล่าสุด %@ วางโทรศัพท์ใกล้สายและเปิด Pulsar ไว้"
+   "en": "Last contact %@. Keep your phone near the strap with Rhova open.",
+   "th": "ติดต่อล่าสุด %@ วางโทรศัพท์ใกล้สายและเปิด Rhova ไว้"
   },
   "Last day": {
    "th": "วันล่าสุด"
@@ -15438,11 +15438,11 @@
    "th": "ฝึกน้อยกว่าปกติ ยังไม่รู้ว่าความฟิตลดไหม"
   },
   "Let NOOP decide": {
-   "th": "ให้ Pulsar เลือก"
+   "th": "ให้ Rhova เลือก"
   },
   "Let NOOP tap your wrist for the things you turn on below, so you can leave your phone and still feel what matters.": {
-   "en": "Pulsar taps your wrist for what you turn on.",
-   "th": "ให้ Pulsar สั่นที่ข้อมือสำหรับสิ่งที่เปิดไว้"
+   "en": "Rhova taps your wrist for what you turn on.",
+   "th": "ให้ Rhova สั่นที่ข้อมือสำหรับสิ่งที่เปิดไว้"
   },
   "Let a treadmill, bike computer, Zwift or a sports watch read your heart rate.": {
    "en": "Lets a treadmill, Zwift or a watch read your heart rate.",
@@ -15844,7 +15844,7 @@
   },
   "Log a workout and NOOP compares your training with your usual load.": {
    "en": "Log a workout and it is compared with your usual load.",
-   "th": "บันทึกเวิร์กเอาต์แล้ว Pulsar จะเทียบกับภาระปกติ"
+   "th": "บันทึกเวิร์กเอาต์แล้ว Rhova จะเทียบกับภาระปกติ"
   },
   "Log again": {
    "th": "บันทึกอีกครั้ง"
@@ -15940,7 +15940,7 @@
    "th": "เคยบันทึกใน Hevy หรือ Strong ไหม นำเข้าในการฝึก แล้วแผนจะเริ่มจากระดับจริง"
   },
   "Logged in NOOP": {
-   "th": "บันทึกใน Pulsar"
+   "th": "บันทึกใน Rhova"
   },
   "Logged intake coverage": {
    "th": "ความครบของบันทึกอาหาร"
@@ -17436,46 +17436,46 @@
    "th": "ใหม่"
   },
   "NOOP": {
-   "th": "Pulsar"
+   "th": "Rhova"
   },
   "NOOP %@": {
-   "th": "Pulsar %@"
+   "th": "Rhova %@"
   },
   "NOOP %@ is available": {
-   "th": "มี Pulsar %@ แล้ว"
+   "th": "มี Rhova %@ แล้ว"
   },
   "NOOP %@ is here. Tap to read what's new.": {
-   "th": "Pulsar %@ มาแล้ว แตะเพื่อดูว่ามีอะไรใหม่"
+   "th": "Rhova %@ มาแล้ว แตะเพื่อดูว่ามีอะไรใหม่"
   },
   "NOOP (in Files)": {
-   "th": "Pulsar (ในไฟล์)"
+   "th": "Rhova (ในไฟล์)"
   },
   "NOOP Energy": {
-   "th": "พลังงาน Pulsar"
+   "th": "พลังงาน Rhova"
   },
   "NOOP Forge": {
-   "th": "Pulsar"
+   "th": "Rhova"
   },
   "NOOP Rings": {
-   "th": "วงแหวน Pulsar"
+   "th": "วงแหวน Rhova"
   },
   "NOOP analysis": {
-   "th": "การวิเคราะห์ของ Pulsar"
+   "th": "การวิเคราะห์ของ Rhova"
   },
   "NOOP band": {
-   "th": "สาย Pulsar"
+   "th": "สาย Rhova"
   },
   "NOOP can read a coarse menstrual-cycle phase from your nightly skin temperature, entirely on your device. It is awareness only: not contraception, not a fertility predictor, not a medical service.": {
    "en": "Reads a rough cycle phase from skin temperature, on your device. Not contraception, not medical.",
    "th": "อ่านระยะของรอบเดือนจากอุณหภูมิผิวตอนกลางคืน ในเครื่องเท่านั้น ไม่ใช่การคุมกำเนิด"
   },
   "NOOP can run off only an Apple Watch, no chest strap needed. The watch is the sensor; NOOP does the thinking on your phone, computing Charge, Rest, Effort and your Fitness Age from your Health data, all on-device.": {
-   "en": "Pulsar can run on an Apple Watch alone; scores are worked out on your phone.",
+   "en": "Rhova can run on an Apple Watch alone; scores are worked out on your phone.",
    "th": "ใช้แค่ Apple Watch ก็ได้ คะแนนคิดบนโทรศัพท์"
   },
   "NOOP can tap your wrist when your %@ needs you. No glance at the screen required.": {
-   "en": "Pulsar taps your wrist when your %@ needs you.",
-   "th": "Pulsar สั่นที่ข้อมือเมื่อ%@มีเรื่องแจ้ง"
+   "en": "Rhova taps your wrist when your %@ needs you.",
+   "th": "Rhova สั่นที่ข้อมือเมื่อ%@มีเรื่องแจ้ง"
   },
   "NOOP can tell you when you close a ring, earn a badge or a streak is in danger in the evening. At most two a day, never in your quiet hours.": {
    "en": "Tells you about rings, badges and streaks at risk. At most two a day.",
@@ -17489,19 +17489,19 @@
    "th": "เทียบ 7 วันล่าสุดกับช่วงก่อนหน้า วันที่วัดไม่ได้ไม่นับ หลัง 8 สัปดาห์ใช้ช่วงปกติของคุณเอง"
   },
   "NOOP computed": {
-   "th": "คำนวณโดย Pulsar"
+   "th": "คำนวณโดย Rhova"
   },
   "NOOP could not open its data in time. Open NOOP once and run the shortcut again.": {
-   "en": "Could not open the data in time. Open Pulsar once and try again.",
-   "th": "เปิดข้อมูลไม่ทัน เปิด Pulsar หนึ่งครั้งแล้วลองใหม่"
+   "en": "Could not open the data in time. Open Rhova once and try again.",
+   "th": "เปิดข้อมูลไม่ทัน เปิด Rhova หนึ่งครั้งแล้วลองใหม่"
   },
   "NOOP could not save a working backup to your folder. Open Backup to see what is wrong.": {
    "en": "Backup to your folder failed. Open Backup to see why.",
    "th": "สำรองลงโฟลเดอร์ไม่ได้ เปิดหน้าสำรองข้อมูลเพื่อดูปัญหา"
   },
   "NOOP couldn't queue the sleep mark. Open NOOP and try again.": {
-   "en": "Could not save the sleep mark. Open Pulsar and try again.",
-   "th": "บันทึกเวลานอนไม่ได้ เปิด Pulsar แล้วลองใหม่"
+   "en": "Could not save the sleep mark. Open Rhova and try again.",
+   "th": "บันทึกเวลานอนไม่ได้ เปิด Rhova แล้วลองใหม่"
   },
   "NOOP couldn't read that alarm time.": {
    "th": "อ่านเวลาปลุกไม่ได้"
@@ -17519,18 +17519,18 @@
    "th": "สำรองก่อนไม่ได้ จึงยังไม่รวม เพิ่มพื้นที่แล้วลองใหม่"
   },
   "NOOP couldn't start the sync. Open NOOP to see the strap log.": {
-   "th": "เริ่มซิงก์ไม่ได้ เปิด Pulsar เพื่อดูบันทึก"
+   "th": "เริ่มซิงก์ไม่ได้ เปิด Rhova เพื่อดูบันทึก"
   },
   "NOOP describes your numbers. It does not judge them medically.": {
-   "th": "Pulsar อธิบายตัวเลข ไม่ตัดสินทางการแพทย์"
+   "th": "Rhova อธิบายตัวเลข ไม่ตัดสินทางการแพทย์"
   },
   "NOOP didn't get a folder back from the picker. If the Open button won't do anything, tap \"Use NOOP's own folder\" below to back up inside NOOP instead — you can read those backups from the Files app.": {
-   "en": "No folder came back. Tap \"Use Pulsar's own folder\" below instead.",
-   "th": "ไม่ได้โฟลเดอร์กลับมา แตะ \"ใช้โฟลเดอร์ของ Pulsar\" ด้านล่างแทน"
+   "en": "No folder came back. Tap \"Use Rhova's own folder\" below instead.",
+   "th": "ไม่ได้โฟลเดอร์กลับมา แตะ \"ใช้โฟลเดอร์ของ Rhova\" ด้านล่างแทน"
   },
   "NOOP does not bundle, host, mirror or proxy these files. A download you start does not create any additional licence through NOOP.": {
-   "en": "Pulsar does not host these files or license them.",
-   "th": "Pulsar ไม่ได้เก็บหรือแจกไฟล์เหล่านี้"
+   "en": "Rhova does not host these files or license them.",
+   "th": "Rhova ไม่ได้เก็บหรือแจกไฟล์เหล่านี้"
   },
   "NOOP draws a smooth 24-hour curve through every minute of the last seven days. Its average height is your movement over the day and its swing the difference between day and night. The study's model turns these, the time the curve peaks and your age into years.": {
    "en": "Draws a 24-hour movement curve from seven days; the study's model turns it into years.",
@@ -17545,8 +17545,8 @@
    "th": "ประมาณก้าวจากการเคลื่อนไหวของสาย ปรับเทียบกับโทรศัพท์"
   },
   "NOOP first interprets your question locally. Its local data planner checks which categories you allowed and prepares only the relevant compact context — for example recovery, workouts, a journal pattern or a long-term aggregate. The provider never gets direct access to your database.": {
-   "en": "Pulsar reads your question on the device and prepares only the relevant, allowed data. The provider never sees your database.",
-   "th": "Pulsar อ่านคำถามในเครื่องก่อน แล้วเตรียมเฉพาะข้อมูลที่เกี่ยวและอนุญาต ผู้ให้บริการไม่เห็นฐานข้อมูลโดยตรง"
+   "en": "Rhova reads your question on the device and prepares only the relevant, allowed data. The provider never sees your database.",
+   "th": "Rhova อ่านคำถามในเครื่องก่อน แล้วเตรียมเฉพาะข้อมูลที่เกี่ยวและอนุญาต ผู้ให้บริการไม่เห็นฐานข้อมูลโดยตรง"
   },
   "NOOP gives you three daily scores (Charge, Effort and Rest), each on a 0-100 scale. They're built from your strap's raw signals using published, peer-reviewed sport science, and computed entirely on your device. They are NOT WHOOP's scores: we don't have WHOOP's private algorithms and don't pretend to. They aim at the same three questions using open science, so they'll usually track WHOOP's in direction, but won't match number-for-number. And that's the point.": {
    "en": "Three daily scores, 0-100, worked out on your device from published science. They are not WHOOP's and won't match them exactly.",
@@ -17569,31 +17569,31 @@
    "th": "เลิกใช้ผู้ให้บริการสื่อนี้แล้ว ท่าและการวิเคราะห์ยังใช้ได้"
   },
   "NOOP hasn't synced your strap in the last 3 hours. Open NOOP to resume syncing.": {
-   "en": "No strap sync for 3 hours. Open Pulsar to resume.",
-   "th": "ไม่ได้ซิงก์สายมา 3 ชั่วโมง เปิด Pulsar เพื่อซิงก์ต่อ"
+   "en": "No strap sync for 3 hours. Open Rhova to resume.",
+   "th": "ไม่ได้ซิงก์สายมา 3 ชั่วโมง เปิด Rhova เพื่อซิงก์ต่อ"
   },
   "NOOP is a personal, open project: not the WHOOP app, and not affiliated with WHOOP. It reads a strap you own, on your own device. Treat it as a capable work-in-progress rather than a finished product.": {
-   "en": "Pulsar is a personal project, not the WHOOP app and not affiliated with it.",
-   "th": "Pulsar เป็นโครงการส่วนตัว ไม่ใช่แอป WHOOP และไม่เกี่ยวข้องกัน"
+   "en": "Rhova is a personal project, not the WHOOP app and not affiliated with it.",
+   "th": "Rhova เป็นโครงการส่วนตัว ไม่ใช่แอป WHOOP และไม่เกี่ยวข้องกัน"
   },
   "NOOP is an unofficial project: not affiliated with, endorsed by, or sponsored by WHOOP, Inc. \"WHOOP\" is their trademark, used only to name the hardware NOOP works with.": {
-   "en": "Pulsar is unofficial: not affiliated with, endorsed or sponsored by WHOOP, Inc. \"WHOOP\" is their trademark, used only to name the hardware.",
-   "th": "Pulsar ไม่เป็นทางการ ไม่เกี่ยวข้องหรือได้รับการรับรองจาก WHOOP, Inc. ชื่อ \"WHOOP\" ใช้เพื่อระบุอุปกรณ์"
+   "en": "Rhova is unofficial: not affiliated with, endorsed or sponsored by WHOOP, Inc. \"WHOOP\" is their trademark, used only to name the hardware.",
+   "th": "Rhova ไม่เป็นทางการ ไม่เกี่ยวข้องหรือได้รับการรับรองจาก WHOOP, Inc. ชื่อ \"WHOOP\" ใช้เพื่อระบุอุปกรณ์"
   },
   "NOOP is connecting to your strap and will sync as soon as it's ready.": {
    "th": "กำลังเชื่อมต่อสายและจะซิงก์เมื่อพร้อม"
   },
   "NOOP is free and provided \"as is\", with no warranty. Liability is limited to the maximum extent the law that applies to you allows, and nothing here removes protections your local law won't let us remove.": {
-   "en": "Pulsar is free and \"as is\", without warranty. Liability is limited as far as your law allows.",
-   "th": "Pulsar ฟรี ให้ใช้ตามสภาพ ไม่มีประกัน และจำกัดความรับผิดเท่าที่กฎหมายอนุญาต"
+   "en": "Rhova is free and \"as is\", without warranty. Liability is limited as far as your law allows.",
+   "th": "Rhova ฟรี ให้ใช้ตามสภาพ ไม่มีประกัน และจำกัดความรับผิดเท่าที่กฎหมายอนุญาต"
   },
   "NOOP is moving your history into a more compact format. This happens once and takes a few minutes.": {
    "en": "Moving your history into a smaller format. Once, a few minutes.",
    "th": "กำลังย้ายประวัติเป็นรูปแบบที่เล็กลง ทำครั้งเดียวไม่กี่นาที"
   },
   "NOOP is not a medical device. It is for informational and personal-insight purposes only and is not intended to diagnose, treat, cure or prevent any condition. Talk to a clinician for medical advice.": {
-   "en": "Pulsar is not a medical device. For your information only; ask a doctor for medical advice.",
-   "th": "Pulsar ไม่ใช่เครื่องมือแพทย์ ใช้ดูข้อมูลส่วนตัวเท่านั้น หากมีปัญหาสุขภาพให้ปรึกษาแพทย์"
+   "en": "Rhova is not a medical device. For your information only; ask a doctor for medical advice.",
+   "th": "Rhova ไม่ใช่เครื่องมือแพทย์ ใช้ดูข้อมูลส่วนตัวเท่านั้น หากมีปัญหาสุขภาพให้ปรึกษาแพทย์"
   },
   "NOOP is opening your on-device data. Your paired bands will appear here in a moment.": {
    "th": "กำลังเปิดข้อมูล อุปกรณ์จะขึ้นในไม่ช้า"
@@ -17607,27 +17607,27 @@
    "th": "เรียนรู้ค่าปกติจากคืนของคุณ สี่คืนเริ่มมี Recovery สองสัปดาห์จะนิ่ง"
   },
   "NOOP never decides whether a value is \"normal,\" \"high,\" or \"low.\" Any reference range shown is exactly what you typed from your own report.": {
-   "en": "Pulsar never calls a value normal, high or low. Ranges are what you typed.",
-   "th": "Pulsar ไม่ตัดสินว่าค่าปกติ สูง หรือต่ำ แสดงช่วงตามที่คุณพิมพ์"
+   "en": "Rhova never calls a value normal, high or low. Ranges are what you typed.",
+   "th": "Rhova ไม่ตัดสินว่าค่าปกติ สูง หรือต่ำ แสดงช่วงตามที่คุณพิมพ์"
   },
   "NOOP never fills this in. It only shows back exactly what you type from your own report.": {
-   "en": "Pulsar only shows what you type from your report.",
-   "th": "Pulsar แสดงตามที่คุณพิมพ์จากรายงานเท่านั้น"
+   "en": "Rhova only shows what you type from your report.",
+   "th": "Rhova แสดงตามที่คุณพิมพ์จากรายงานเท่านั้น"
   },
   "NOOP never makes up a number. When it can't compute one honestly it tells you what's missing and what to do, rather than showing a fake value.": {
-   "en": "Pulsar never makes up a number. It tells you what is missing instead.",
-   "th": "Pulsar ไม่แต่งตัวเลข ถ้าคิดไม่ได้จะบอกว่าขาดอะไร"
+   "en": "Rhova never makes up a number. It tells you what is missing instead.",
+   "th": "Rhova ไม่แต่งตัวเลข ถ้าคิดไม่ได้จะบอกว่าขาดอะไร"
   },
   "NOOP never shows you a number it had to make up. If a score isn't ready, it tells you why and what to do next. Everything here runs on your device, from your strap.": {
-   "en": "Pulsar never makes up a number. Not ready? It tells you why.",
-   "th": "Pulsar ไม่แต่งตัวเลข ถ้ายังไม่พร้อมจะบอกเหตุผล"
+   "en": "Rhova never makes up a number. Not ready? It tells you why.",
+   "th": "Rhova ไม่แต่งตัวเลข ถ้ายังไม่พร้อมจะบอกเหตุผล"
   },
   "NOOP now backs up to %@.": {
-   "th": "Pulsar สำรองไปที่ %@ แล้ว"
+   "th": "Rhova สำรองไปที่ %@ แล้ว"
   },
   "NOOP now backs up to %@. Some earlier backups could not be copied; they are still in NOOP's own folder.": {
-   "en": "Backing up to %@. Some earlier backups are still in Pulsar's own folder.",
-   "th": "สำรองไปที่ %@ แล้ว ไฟล์เก่าบางไฟล์คัดลอกไม่ได้ ยังอยู่ในโฟลเดอร์ Pulsar"
+   "en": "Backing up to %@. Some earlier backups are still in Rhova's own folder.",
+   "th": "สำรองไปที่ %@ แล้ว ไฟล์เก่าบางไฟล์คัดลอกไม่ได้ ยังอยู่ในโฟลเดอร์ Rhova"
   },
   "NOOP now backs up to %@. Your earlier backups were copied there.": {
    "en": "Backing up to %@. Earlier backups were copied there.",
@@ -17654,8 +17654,8 @@
    "th": "อ่านข้อมูล Apple Watch ผ่าน Apple Health ในโทรศัพท์ เลือกได้ว่าแชร์อะไร"
   },
   "NOOP reads your heart rate, HRV, resting heart rate, sleep, steps, energy and VO₂ max from Apple Health to compute your scores. It all stays on this iPhone, and you pick exactly what to share on the next screen.": {
-   "en": "Pulsar reads heart rate, sleep, steps and more from Apple Health. You pick what on the next screen.",
-   "th": "Pulsar อ่านชีพจร การนอน ก้าว และค่าอื่นจาก Apple Health เลือกได้ในหน้าถัดไป"
+   "en": "Rhova reads heart rate, sleep, steps and more from Apple Health. You pick what on the next screen.",
+   "th": "Rhova อ่านชีพจร การนอน ก้าว และค่าอื่นจาก Apple Health เลือกได้ในหน้าถัดไป"
   },
   "NOOP removes this device from your list and deletes its recorded data here. You can re-pair the strap to pull its recent history back.": {
    "en": "Removes this device and its data here. Pairing again brings recent history back.",
@@ -17673,8 +17673,8 @@
    "th": "แสดงน้ำหนักที่น่าจะเป็นในวันนี้ และหลังจากนั้นค่าจริง"
   },
   "NOOP stops reading and writing at once. What is already in Apple Health and in NOOP stays. You can connect again any time. To take back the permission itself, use Settings › Health › Data Access & Devices › NOOP.": {
-   "en": "Pulsar stops reading and writing. Existing data stays.",
-   "th": "Pulsar จะหยุดอ่านและเขียนทันที ข้อมูลเดิมยังอยู่ทั้งสองที่"
+   "en": "Rhova stops reading and writing. Existing data stays.",
+   "th": "Rhova จะหยุดอ่านและเขียนทันที ข้อมูลเดิมยังอยู่ทั้งสองที่"
   },
   "NOOP stores and lines up the numbers you confirm yourself. It can recognise text locally for review, but does not give medical advice or diagnose anything.": {
    "en": "Stores what you confirm and reads text on the device. No diagnosis.",
@@ -17692,27 +17692,27 @@
    "th": "ซิงก์ชั่วโมงละครั้ง ประหยัดแบต ข้อมูลไม่หาย"
   },
   "NOOP talks to your strap directly over Bluetooth. No server in between: every reading stays on this device.": {
-   "en": "Pulsar talks to your strap directly. Readings stay on this device.",
-   "th": "Pulsar คุยกับสายโดยตรงทางบลูทูธ ข้อมูลอยู่ในเครื่องนี้"
+   "en": "Rhova talks to your strap directly. Readings stay on this device.",
+   "th": "Rhova คุยกับสายโดยตรงทางบลูทูธ ข้อมูลอยู่ในเครื่องนี้"
   },
   "NOOP talks to your strap's firmware over an unofficial, independently-mapped protocol. There is a residual risk to the device, its data, and its connection to official services. You assume that risk.": {
-   "en": "Pulsar talks to your strap over an unofficial protocol. The remaining risk to strap, data and services is yours.",
-   "th": "Pulsar คุยกับเฟิร์มแวร์ของสายแบบไม่เป็นทางการ มีความเสี่ยงต่อสายและข้อมูลที่คุณรับเอง"
+   "en": "Rhova talks to your strap over an unofficial protocol. The remaining risk to strap, data and services is yours.",
+   "th": "Rhova คุยกับเฟิร์มแวร์ของสายแบบไม่เป็นทางการ มีความเสี่ยงต่อสายและข้อมูลที่คุณรับเอง"
   },
   "NOOP taps your strap so an alert lands on your wrist instead of your screen. No need to reach for it. Everything stays on %@.": {
    "en": "Alerts buzz on your wrist instead of the screen. All stays on %@.",
-   "th": "Pulsar สั่นที่สายแทนการเด้งบนจอ ทุกอย่างอยู่บน %@"
+   "th": "Rhova สั่นที่สายแทนการเด้งบนจอ ทุกอย่างอยู่บน %@"
   },
   "NOOP updates new data on its own. Use these only when a score looks out of date or off.": {
-   "en": "Only when a score looks wrong. Pulsar updates by itself.",
-   "th": "Pulsar อัปเดตเองอยู่แล้ว ใช้เมื่อคะแนนดูผิดเท่านั้น"
+   "en": "Only when a score looks wrong. Rhova updates by itself.",
+   "th": "Rhova อัปเดตเองอยู่แล้ว ใช้เมื่อคะแนนดูผิดเท่านั้น"
   },
   "NOOP will look for it nearby.": {
    "th": "จะค้นหาใกล้ๆ"
   },
   "NOOP will not close the goal for you. Confirm it only if this measurement means the goal is complete to you.": {
-   "en": "Pulsar won't close the goal for you. Confirm when it is complete to you.",
-   "th": "Pulsar ไม่ปิดเป้าให้ ยืนยันเมื่อคุณคิดว่าสำเร็จแล้ว"
+   "en": "Rhova won't close the goal for you. Confirm when it is complete to you.",
+   "th": "Rhova ไม่ปิดเป้าให้ ยืนยันเมื่อคุณคิดว่าสำเร็จแล้ว"
   },
   "NOOP will re-learn your baseline from tonight's data onward. Your history is kept, and it takes a few nights to settle.": {
    "en": "Learns your baseline again from tonight. History stays.",
@@ -17723,10 +17723,10 @@
    "th": "Recovery, Strain และ Sleep ที่คิดในเครื่องจากวิธีที่ตีพิมพ์"
   },
   "NOOP-computed": {
-   "th": "Pulsar คิดให้"
+   "th": "Rhova คิดให้"
   },
   "NOOP: all your data, none of the cloud.": {
-   "th": "Pulsar: ข้อมูลทั้งหมดอยู่กับคุณ"
+   "th": "Rhova: ข้อมูลทั้งหมดอยู่กับคุณ"
   },
   "Nadi Shodhana · left/right cycle": {
    "th": "Nadi Shodhana · สลับซ้ายขวา"
@@ -18211,7 +18211,7 @@
    "th": "ไม่มีค่า HRV"
   },
   "No NOOP server": {
-   "th": "ไม่มีเซิร์ฟเวอร์ของ Pulsar"
+   "th": "ไม่มีเซิร์ฟเวอร์ของ Rhova"
   },
   "No R-R data on device — nothing to rebuild": {
    "th": "ไม่มีข้อมูลจังหวะในเครื่อง ไม่มีอะไรให้สร้างใหม่"
@@ -18237,7 +18237,7 @@
    "th": "ไม่มีบัญชี"
   },
   "No account, no cloud, no sync. NOOP talks only to your strap and keeps everything local. Your data is yours alone.": {
-   "en": "No account, no cloud. Pulsar talks only to your strap and keeps all data here.",
+   "en": "No account, no cloud. Rhova talks only to your strap and keeps all data here.",
    "th": "ไม่มีบัญชี ไม่มีคลาวด์ คุยกับสายอย่างเดียวและเก็บในเครื่อง"
   },
   "No active stream": {
@@ -18311,7 +18311,7 @@
    "th": "ไม่ต้องเปลี่ยน ฝึกตาม Recovery ได้เลย"
   },
   "No chest strap? No problem. NOOP can run off only your Apple Watch. It reads your watch's data through Apple Health and works out your Charge, Rest, Effort and Fitness Age right here on your phone. Everything stays on the device.": {
-   "en": "Pulsar can run on your Apple Watch alone, through Apple Health.",
+   "en": "Rhova can run on your Apple Watch alone, through Apple Health.",
    "th": "ใช้แค่ Apple Watch ก็ได้ อ่านค่าผ่าน Apple Health และคิดในเครื่อง"
   },
   "No clear difference against similar days before.": {
@@ -18839,8 +18839,8 @@
    "th": "ไม่มีหนี้การนอน"
   },
   "No sleep has reached NOOP since you woke. If you wore the strap, keep it near the phone and open NOOP so it can catch up.": {
-   "en": "No sleep has arrived yet. Keep the strap near the phone and Pulsar open.",
-   "th": "ยังไม่มีการนอนเข้ามา วางสายไว้ใกล้โทรศัพท์แล้วเปิด Pulsar"
+   "en": "No sleep has arrived yet. Keep the strap near the phone and Rhova open.",
+   "th": "ยังไม่มีการนอนเข้ามา วางสายไว้ใกล้โทรศัพท์แล้วเปิด Rhova"
   },
   "No sleep stages for this night.": {
    "th": "คืนนี้ไม่มีข้อมูลช่วงการนอน"
@@ -19037,7 +19037,7 @@
    "th": "หมดแรงพอดี"
   },
   "None of the plan's exercises could be found in NOOP.": {
-   "th": "ไม่พบท่าของแผนนี้ใน Pulsar"
+   "th": "ไม่พบท่าของแผนนี้ใน Rhova"
   },
   "None of these sessions was recorded with heart rate, so how hard they were cannot be read.": {
    "en": "None of these has heart rate, so how hard they were is unknown.",
@@ -19182,7 +19182,7 @@
    "en": "Not enough days for a %lld-day average.",
    "th": "ข้อมูลยังไม่พอสำหรับค่าเฉลี่ย %lld วัน"
   },
-  "Not enough history yet to recommend a value. After two %@ Pulsar will suggest one.": {
+  "Not enough history yet to recommend a value. After two %@ Rhova will suggest one.": {
    "en": "Not enough history yet. A suggestion comes after two %@.",
    "new": true,
    "th": "ข้อมูลยังไม่พอ จะแนะนำค่าให้หลังสอง%@"
@@ -19249,7 +19249,7 @@
    "th": "ไม่พบ"
   },
   "Not found in NOOP, left out: %lld": {
-   "th": "ไม่มีใน Pulsar จึงตัดออก: %lld"
+   "th": "ไม่มีใน Rhova จึงตัดออก: %lld"
   },
   "Not helpful": {
    "th": "ไม่มีประโยชน์"
@@ -19642,7 +19642,7 @@
   },
   "Notifications are off for NOOP. Turn them on in the iPhone Settings app.": {
    "en": "Notifications are off. Turn them on in iPhone Settings.",
-   "th": "การแจ้งเตือนของ Pulsar ปิดอยู่ เปิดได้ในตั้งค่า iPhone"
+   "th": "การแจ้งเตือนของ Rhova ปิดอยู่ เปิดได้ในตั้งค่า iPhone"
   },
   "Notifications are off for NOOP. Turn them on in the iPhone settings to get these reminders.": {
    "en": "Notifications are off. Turn them on in iPhone settings.",
@@ -19650,7 +19650,7 @@
   },
   "Notifications are off for NOOP. Turn them on in the system settings.": {
    "en": "Notifications are off. Turn them on in the system settings.",
-   "th": "การแจ้งเตือนของ Pulsar ปิดอยู่ เปิดได้ในตั้งค่าเครื่อง"
+   "th": "การแจ้งเตือนของ Rhova ปิดอยู่ เปิดได้ในตั้งค่าเครื่อง"
   },
   "Notifications are off, so this can't buzz yet. Turn on the master switch in Notifications to let it through.": {
    "en": "Notifications are off. Turn on the master switch first.",
@@ -19666,7 +19666,7 @@
   },
   "Notifications are turned off for NOOP in system settings, so a reminder would never arrive. Nothing was scheduled.": {
    "en": "Notifications are off in system settings, so nothing was scheduled.",
-   "th": "การแจ้งเตือนของ Pulsar ปิดอยู่ในระบบ จึงไม่ได้ตั้งเตือน"
+   "th": "การแจ้งเตือนของ Rhova ปิดอยู่ในระบบ จึงไม่ได้ตั้งเตือน"
   },
   "Notifications unavailable. Check system settings.": {
    "th": "แจ้งเตือนไม่ได้ ตรวจในตั้งค่าเครื่อง"
@@ -20012,7 +20012,7 @@
    "th": "ครบ 14 คืนจะเทียบกับค่าปกติของคุณ ก่อนนั้นใช้ช่วงทั่วไป"
   },
   "Once a day NOOP reads the newest version number. Nothing about you is sent.": {
-   "en": "Once a day Pulsar reads the newest version number. Nothing about you is sent.",
+   "en": "Once a day Rhova reads the newest version number. Nothing about you is sent.",
    "th": "วันละครั้งดูเลขรุ่นใหม่ ไม่ส่งอะไรเกี่ยวกับคุณ"
   },
   "Once a day, NOOP asks GitHub for the latest version number and puts a note in Updates if there's a newer one. Nothing about you is sent, and it never installs anything.": {
@@ -20269,7 +20269,7 @@
    "th": "เปลี่ยนเฉพาะช่วงที่ยังไม่ถึง"
   },
   "Only what NOOP can measure from your data.": {
-   "th": "เฉพาะสิ่งที่ Pulsar วัดได้"
+   "th": "เฉพาะสิ่งที่ Rhova วัดได้"
   },
   "Only what you earn": {
    "th": "เฉพาะที่ทำได้จริง"
@@ -20278,7 +20278,7 @@
    "th": "เมื่อถามเท่านั้น"
   },
   "Only while a sync runs and NOOP is open. Uses a little more battery.": {
-   "en": "Only during a sync with Pulsar open.",
+   "en": "Only during a sync with Rhova open.",
    "th": "เฉพาะตอนซิงก์และเปิดแอปอยู่ ใช้แบตเพิ่มเล็กน้อย"
   },
   "Only with regular long runs": {
@@ -20337,22 +20337,22 @@
    "th": "เปิดเป้าหมาย"
   },
   "Open Goals and choose what you want to reach, such as a weight, more strength days or better sleep. NOOP shows each day how close you are.": {
-   "en": "Open Goals and choose what you want. Pulsar shows daily how close you are.",
-   "th": "เปิดเป้าหมายแล้วเลือกสิ่งที่อยากได้ Pulsar บอกทุกวันว่าใกล้แค่ไหน"
+   "en": "Open Goals and choose what you want. Rhova shows daily how close you are.",
+   "th": "เปิดเป้าหมายแล้วเลือกสิ่งที่อยากได้ Rhova บอกทุกวันว่าใกล้แค่ไหน"
   },
   "Open Momentum for today's recommendations": {
    "th": "ดูคำแนะนำวันนี้ใน Momentum"
   },
   "Open NOOP for your readiness and today's plan.": {
-   "th": "เปิด Pulsar เพื่อดูความพร้อมและแผนวันนี้"
+   "th": "เปิด Rhova เพื่อดูความพร้อมและแผนวันนี้"
   },
   "Open NOOP near the strap and let WHOOP 5/MG history finish syncing. The step estimate and calibration fill in once enough stored motion has arrived; the legacy R22 experiment is not required.": {
-   "en": "Keep Pulsar open near the strap until the sync is done. Steps then fill in.",
-   "th": "เปิด Pulsar ใกล้สายจนซิงก์เสร็จ แล้วค่าประมาณก้าวจะขึ้น"
+   "en": "Keep Rhova open near the strap until the sync is done. Steps then fill in.",
+   "th": "เปิด Rhova ใกล้สายจนซิงก์เสร็จ แล้วค่าประมาณก้าวจะขึ้น"
   },
   "Open NOOP near your strap and let it catch up (a full history sync can take a while on first run). Once a day or two of motion lands, your step estimate and the calibration below will start to fill in.": {
-   "en": "Keep Pulsar open near the strap. Steps fill in after a day or two.",
-   "th": "เปิด Pulsar ใกล้สายจนซิงก์เสร็จ อีก 1-2 วันค่าประมาณก้าวจะขึ้น"
+   "en": "Keep Rhova open near the strap. Steps fill in after a day or two.",
+   "th": "เปิด Rhova ใกล้สายจนซิงก์เสร็จ อีก 1-2 วันค่าประมาณก้าวจะขึ้น"
   },
   "Open Rhythm": {
    "th": "เปิดหน้าจังหวะหัวใจ"
@@ -20364,8 +20364,8 @@
    "th": "เปิดการนอน"
   },
   "Open Sleep, pick the night and change when you went to bed or woke up. NOOP then scores that night again.": {
-   "en": "Open Sleep, pick the night and change the times. Pulsar scores it again.",
-   "th": "เปิดการนอน เลือกคืน แล้วแก้เวลา Pulsar จะคิดคะแนนใหม่"
+   "en": "Open Sleep, pick the night and change the times. Rhova scores it again.",
+   "th": "เปิดการนอน เลือกคืน แล้วแก้เวลา Rhova จะคิดคะแนนใหม่"
   },
   "Open Today once and this fills in.": {
    "th": "เปิดหน้าวันนี้หนึ่งครั้งแล้วจะขึ้น"
@@ -20429,7 +20429,7 @@
    "th": "เปิดรายละเอียดความเครียด"
   },
   "Open your goals overview in NOOP.": {
-   "th": "เปิดหน้าเป้าหมายใน Pulsar"
+   "th": "เปิดหน้าเป้าหมายใน Rhova"
   },
   "Open-water swim": {
    "th": "ว่ายน้ำในทะเลหรือบึง"
@@ -20973,8 +20973,8 @@
    "th": "รอซิงก์ · สายกำลังส่งประวัติ"
   },
   "People who keep their weight for years often share the same habits: they weigh themselves regularly, move a lot, eat similarly across the week and notice setbacks early. Forge helps: it shows your trend every week, and when you reach your goal it plans the step to holding instead of simply lifting the calories.": {
-   "en": "People who keep their weight weigh in often, move a lot, eat alike all week and react early. Pulsar shows your trend weekly.",
-   "th": "คนที่รักษาน้ำหนักได้นานมักชั่งสม่ำเสมอ ขยับเยอะ กินคล้ายกันทุกวัน และรู้ตัวเร็ว Pulsar ช่วยดูแนวโน้มให้"
+   "en": "People who keep their weight weigh in often, move a lot, eat alike all week and react early. Rhova shows your trend weekly.",
+   "th": "คนที่รักษาน้ำหนักได้นานมักชั่งสม่ำเสมอ ขยับเยอะ กินคล้ายกันทุกวัน และรู้ตัวเร็ว Rhova ช่วยดูแนวโน้มให้"
   },
   "People with the most regular sleep times had about 30 % lower risk of dying early than the least regular fifth.": {
    "en": "The most regular sleepers had about 30 % lower risk of dying early.",
@@ -21149,7 +21149,7 @@
    "th": "เลือกกีฬา"
   },
   "Pick a wearable signal (resting HR, HRV, sleep, Charge, weight…) to line it up against this marker. NOOP averages the signal over the %@ before each reading.": {
-   "en": "Pick a signal to compare. Pulsar averages it over the %@ before each reading.",
+   "en": "Pick a signal to compare. Rhova averages it over the %@ before each reading.",
    "th": "เลือกค่าจากสายเพื่อเทียบ ใช้ค่าเฉลี่ย%@ก่อนแต่ละครั้ง"
   },
   "Pick an exercise": {
@@ -21159,8 +21159,8 @@
    "th": "เลือกจากคลัง"
   },
   "Pick one behaviour you log, one outcome, and a short window. NOOP compares the days you log the behaviour against your behaviour-free days before the start.": {
-   "en": "Pick a behaviour, an outcome and a short window. Pulsar compares it with your days without.",
-   "th": "เลือกสิ่งที่ทำ ผลที่อยากดู และช่วงสั้นๆ แล้ว Pulsar เทียบกับวันที่ไม่ได้ทำ"
+   "en": "Pick a behaviour, an outcome and a short window. Rhova compares it with your days without.",
+   "th": "เลือกสิ่งที่ทำ ผลที่อยากดู และช่วงสั้นๆ แล้ว Rhova เทียบกับวันที่ไม่ได้ทำ"
   },
   "Pick routines for the days you train": {
    "th": "เลือกโปรแกรมให้วันที่ฝึก"
@@ -21546,8 +21546,8 @@
    "th": "ตั้งจากบันทึกของคุณ สัปดาห์ที่ฝึกสองครั้งขึ้นไป: %lld"
   },
   "Press and hold the NOOP wordmark at the top to change the order of the sections, or to show and hide them.": {
-   "en": "Hold the Pulsar wordmark at the top to order or hide sections.",
-   "th": "กดค้างที่คำว่า Pulsar ด้านบนเพื่อเรียงหรือซ่อนส่วนต่างๆ"
+   "en": "Hold the Rhova wordmark at the top to order or hide sections.",
+   "th": "กดค้างที่คำว่า Rhova ด้านบนเพื่อเรียงหรือซ่อนส่วนต่างๆ"
   },
   "Preview": {
    "th": "ตัวอย่าง"
@@ -21758,7 +21758,7 @@
    "th": "กล้ามเนื้อดึง"
   },
   "Pull your WHOOP strap's stored history into NOOP now.": {
-   "th": "ดึงประวัติจากสาย WHOOP เข้า Pulsar ตอนนี้"
+   "th": "ดึงประวัติจากสาย WHOOP เข้า Rhova ตอนนี้"
   },
   "Pull-up bar": {
    "th": "บาร์โหน"
@@ -21773,9 +21773,9 @@
   "Pulls your strap's stored history immediately, without waiting for the next automatic sync.": {
    "th": "ดึงประวัติจากสายทันที"
   },
-  "Pulsar is built on NOOP and NOOP Forge, under the PolyForm Noncommercial License 1.0.0.": {
+  "Rhova is built on NOOP and NOOP Forge, under the PolyForm Noncommercial License 1.0.0.": {
    "new": true,
-   "th": "Pulsar สร้างจาก NOOP และ NOOP Forge ภายใต้ PolyForm Noncommercial License 1.0.0"
+   "th": "Rhova สร้างจาก NOOP และ NOOP Forge ภายใต้ PolyForm Noncommercial License 1.0.0"
   },
   "Pulse": {
    "th": "ชีพจร"
@@ -21867,8 +21867,8 @@
    "th": "คำถามเริ่มต้นในแชตว่างและหลังคำตอบ"
   },
   "Queue a bedtime or wake mark. NOOP saves it when the app next becomes active.": {
-   "en": "A bedtime or wake mark, saved when Pulsar opens next.",
-   "th": "บันทึกเวลาเข้านอนหรือตื่น จะเก็บเมื่อเปิด Pulsar"
+   "en": "A bedtime or wake mark, saved when Rhova opens next.",
+   "th": "บันทึกเวลาเข้านอนหรือตื่น จะเก็บเมื่อเปิด Rhova"
   },
   "Quick access": {
    "th": "เข้าถึงด่วน"
@@ -22060,7 +22060,7 @@
    "th": "ให้คะแนน %@ 1 ถึง 10 เพื่อคิดภาระ"
   },
   "Rate it from 1 to 10. NOOP multiplies your rating by the session duration and keeps it separate from heart-rate and strength load.": {
-   "en": "Rate it 1 to 10. Pulsar multiplies it by the duration.",
+   "en": "Rate it 1 to 10. Rhova multiplies it by the duration.",
    "th": "ให้ 1 ถึง 10 แล้วคูณกับเวลา แยกจากภาระชีพจรและเวต"
   },
   "Rate of perceived exertion: 10 means nothing was left.": {
@@ -22563,7 +22563,7 @@
    "th": "บันทึก"
   },
   "Record a timestamped moment in NOOP.": {
-   "th": "บันทึกช่วงเวลาไว้ใน Pulsar"
+   "th": "บันทึกช่วงเวลาไว้ใน Rhova"
   },
   "Record a voice message": {
    "th": "อัดข้อความเสียง"
@@ -22735,7 +22735,7 @@
    "th": "ลดการเคลื่อนไหว"
   },
   "Reduce motion in NOOP": {
-   "th": "ลดการเคลื่อนไหวใน Pulsar"
+   "th": "ลดการเคลื่อนไหวใน Rhova"
   },
   "Reduce stress": {
    "th": "ลดความเครียด"
@@ -23601,7 +23601,7 @@
    "th": "วิ่ง 12 นาที"
   },
   "Run NOOP actions hands-free.": {
-   "th": "สั่งงาน Pulsar ด้วยเสียง"
+   "th": "สั่งงาน Rhova ด้วยเสียง"
   },
   "Run a Shortcut when put back on": {
    "th": "เรียกคำสั่งลัดเมื่อสวมกลับ"
@@ -24251,8 +24251,8 @@
    "th": "ส่งคำขอเล็กๆ เพื่อตรวจ key และโมเดล"
   },
   "Sends the off command again, even if the switch above already looks off. Your live heart rate in NOOP is not affected.": {
-   "en": "Sends the off command again. Live heart rate in Pulsar is not affected.",
-   "th": "ส่งคำสั่งปิดอีกครั้ง ไม่กระทบชีพจรสดใน Pulsar"
+   "en": "Sends the off command again. Live heart rate in Rhova is not affected.",
+   "th": "ส่งคำสั่งปิดอีกครั้ง ไม่กระทบชีพจรสดใน Rhova"
   },
   "Sensitive journal": {
    "th": "Journal ที่อ่อนไหว"
@@ -24522,16 +24522,16 @@
    "th": "เซ็ตของท่าใหม่: %lld"
   },
   "Sets logged in NOOP · heart rate from Apple Watch": {
-   "th": "บันทึกเซ็ตใน Pulsar · ชีพจรจาก Apple Watch"
+   "th": "บันทึกเซ็ตใน Rhova · ชีพจรจาก Apple Watch"
   },
   "Sets logged in NOOP · heart rate from NOOP band": {
-   "th": "บันทึกเซ็ตใน Pulsar · ชีพจรจากสาย"
+   "th": "บันทึกเซ็ตใน Rhova · ชีพจรจากสาย"
   },
   "Sets logged in NOOP · heart rate from selected tracker": {
-   "th": "บันทึกเซ็ตใน Pulsar · ชีพจรจากอุปกรณ์ที่เลือก"
+   "th": "บันทึกเซ็ตใน Rhova · ชีพจรจากอุปกรณ์ที่เลือก"
   },
   "Sets logged in NOOP · no heart-rate tracker selected": {
-   "th": "บันทึกเซ็ตใน Pulsar · ไม่ได้เลือกอุปกรณ์วัดชีพจร"
+   "th": "บันทึกเซ็ตใน Rhova · ไม่ได้เลือกอุปกรณ์วัดชีพจร"
   },
   "Sets not yet linked to a muscle: %lld": {
    "th": "เซ็ตที่ยังไม่เชื่อมกับกล้ามเนื้อ: %lld"
@@ -24843,7 +24843,7 @@
   },
   "Shown on the Lock Screen and in the Dynamic Island. A switch only hides one: NOOP still measures and records everything.": {
    "en": "Lock Screen and Dynamic Island. Hiding one does not stop measuring.",
-   "th": "แสดงบนหน้าจอล็อกและ Dynamic Island ปิดแล้ว Pulsar ยังวัดและบันทึกตามปกติ"
+   "th": "แสดงบนหน้าจอล็อกและ Dynamic Island ปิดแล้ว Rhova ยังวัดและบันทึกตามปกติ"
   },
   "Shows a start button on Today, in Coach and in More. During the session the strap only buzzes when you leave your heart-rate range. Beta.": {
    "en": "Adds a start button. The strap buzzes when you leave your range. Beta.",
@@ -24903,7 +24903,7 @@
    "th": "ออกจากระบบ"
   },
   "Sign-in was cancelled. You can go back to NOOP.": {
-   "th": "ยกเลิกการเข้าสู่ระบบแล้ว กลับไปที่ Pulsar ได้"
+   "th": "ยกเลิกการเข้าสู่ระบบแล้ว กลับไปที่ Rhova ได้"
   },
   "Signal Trust": {
    "th": "ความน่าเชื่อถือของสัญญาณ"
@@ -25178,8 +25178,8 @@
    "th": "นอนนานขึ้น"
   },
   "Sleep mark queued for the next time NOOP becomes active.": {
-   "en": "Saved when Pulsar opens next.",
-   "th": "จะบันทึกเมื่อเปิด Pulsar ครั้งต่อไป"
+   "en": "Saved when Rhova opens next.",
+   "th": "จะบันทึกเมื่อเปิด Rhova ครั้งต่อไป"
   },
   "Sleep marks": {
    "th": "เครื่องหมายการนอน"
@@ -26909,9 +26909,9 @@
   "Tap Back up now first, then save a copy.": {
    "th": "แตะสำรองตอนนี้ก่อน แล้วค่อยบันทึกสำเนา"
   },
-  "Tap Scan. Pulsar will find it.": {
+  "Tap Scan. Rhova will find it.": {
    "new": true,
-   "th": "แตะสแกน แล้ว Pulsar จะหาให้"
+   "th": "แตะสแกน แล้ว Rhova จะหาให้"
   },
   "Tap a bar to change it": {
    "th": "แตะแท่งเพื่อเปลี่ยน"
@@ -26969,8 +26969,8 @@
    "th": "แตะดาวเพื่อเลือกที่แสดงก่อน ได้ 4 อย่าง"
   },
   "Tap the status under the date on Today to say you are sick, injured or on a break. NOOP then stops pushing you to train and reads your values with that in mind.": {
-   "en": "Tap the status under the date to say you are sick, injured or on a break. Pulsar then stops pushing.",
-   "th": "แตะสถานะใต้วันที่เพื่อบอกว่าป่วย บาดเจ็บ หรือพัก Pulsar จะไม่เร่งให้ฝึก"
+   "en": "Tap the status under the date to say you are sick, injured or on a break. Rhova then stops pushing.",
+   "th": "แตะสถานะใต้วันที่เพื่อบอกว่าป่วย บาดเจ็บ หรือพัก Rhova จะไม่เร่งให้ฝึก"
   },
   "Tap to compare": {
    "th": "แตะเพื่อเทียบ"
@@ -27104,7 +27104,7 @@
    "th": "คำตอบไม่ถูกบันทึก ลองใหม่"
   },
   "That folder is inside NOOP too": {
-   "th": "โฟลเดอร์นั้นอยู่ใน Pulsar เหมือนกัน"
+   "th": "โฟลเดอร์นั้นอยู่ใน Rhova เหมือนกัน"
   },
   "That has held up on the days since.": {
    "th": "หลายวันต่อมาก็ยังเป็นแบบนั้น"
@@ -27466,7 +27466,7 @@
    "th": "ท่าในคลัง Hevy ของคุณ"
   },
   "The exercises in your NOOP library": {
-   "th": "ท่าในคลัง Pulsar ของคุณ"
+   "th": "ท่าในคลัง Rhova ของคุณ"
   },
   "The extracted text is too large to review locally.": {
    "th": "ข้อความยาวเกินกว่าจะอ่านในเครื่อง"
@@ -27483,7 +27483,7 @@
    "th": "ไฟล์โหลดจากแหล่งภายนอกลงเครื่องนี้ ไม่รวมในไฟล์สำรอง"
   },
   "The first two weeks move with water weight. Forge looks again after that.": {
-   "en": "The first two weeks are water weight. Pulsar looks again after.",
+   "en": "The first two weeks are water weight. Rhova looks again after.",
    "th": "สองสัปดาห์แรกเป็นน้ำหนักน้ำ จะดูใหม่หลังจากนั้น"
   },
   "The first week shows here once it ends.": {
@@ -27835,9 +27835,9 @@
   "The shaded part is the range to aim for at your level.": {
    "th": "ส่วนแรเงาคือช่วงที่ควรทำในระดับคุณ"
   },
-  "The shares add up to %lld %%; Pulsar scales them to 100 %%.": {
+  "The shares add up to %lld %%; Rhova scales them to 100 %%.": {
    "new": true,
-   "th": "รวมได้ %lld %% Pulsar ปรับให้เป็น 100 %%"
+   "th": "รวมได้ %lld %% Rhova ปรับให้เป็น 100 %%"
   },
   "The sign-in answer carried no code.": {
    "th": "การเข้าสู่ระบบไม่มีรหัสกลับมา"
@@ -27932,11 +27932,11 @@
    "th": "แบตสาย 100%"
   },
   "The strap keeps banking data on its own, so nothing is lost — NOOP just talks to it less often to help it last until you can charge it.": {
-   "en": "The strap keeps storing data. Pulsar just talks to it less until you charge it.",
+   "en": "The strap keeps storing data. Rhova just talks to it less until you charge it.",
    "th": "สายเก็บข้อมูลเอง ไม่มีอะไรหาย แค่คุยกันน้อยลงจนกว่าจะชาร์จ"
   },
   "The strap keeps banking data on its own, so nothing is lost — NOOP just talks to it less often to help it last until you can charge it. Slows background strap-sync (every 45 min instead of 15) while your strap's battery is low.": {
-   "en": "The strap keeps storing data. Pulsar syncs every 45 min instead of 15 while its battery is low.",
+   "en": "The strap keeps storing data. Rhova syncs every 45 min instead of 15 while its battery is low.",
    "th": "สายเก็บข้อมูลเอง ไม่มีอะไรหาย ซิงก์ทุก 45 นาทีแทน 15 เมื่อแบตต่ำ"
   },
   "The strap keeps its data for a while, but not forever: reconnect soon.": {
@@ -28092,8 +28092,8 @@
    "th": "ธีม พื้นหลัง กราฟ และการเคลื่อนไหว"
   },
   "Then NOOP suggests asking your doctor before you start or step up.": {
-   "en": "Then Pulsar suggests asking your doctor first.",
-   "th": "Pulsar จะแนะนำให้ปรึกษาหมอก่อนเริ่มหรือเพิ่ม"
+   "en": "Then Rhova suggests asking your doctor first.",
+   "th": "Rhova จะแนะนำให้ปรึกษาหมอก่อนเริ่มหรือเพิ่ม"
   },
   "Then and now": {
    "th": "ก่อนและตอนนี้"
@@ -28178,7 +28178,7 @@
    "th": "วันที่โทรศัพท์นับก้าวด้วย ใช้เรียนรู้ตัวคูณ หรือตั้งเองด้านล่าง"
   },
   "These are your own numbers shown back to you. NOOP doesn't decide whether any value is normal, high or low.": {
-   "en": "Your own numbers. Pulsar doesn't call them normal, high or low.",
+   "en": "Your own numbers. Rhova doesn't call them normal, high or low.",
    "th": "ตัวเลขของคุณเอง ไม่ตัดสินว่าปกติ สูง หรือต่ำ"
   },
   "These backups are unencrypted too. If this folder syncs to Drive, Dropbox or iCloud, the readable file goes there as well — only point it at a service you trust.": {
@@ -28296,8 +28296,8 @@
    "th": "อาจใช้เวลาหลายนาที ข้อมูลดิบและที่แก้ไว้ไม่เปลี่ยน"
   },
   "This can't be undone in the app. NOOP saves a full backup to Files › NOOP › Backups first, and merges nothing if that fails.": {
-   "en": "This can't be undone. Pulsar makes a full backup first.",
-   "th": "ย้อนกลับไม่ได้ Pulsar จะสำรองเต็มก่อนรวม"
+   "en": "This can't be undone. Rhova makes a full backup first.",
+   "th": "ย้อนกลับไม่ได้ Rhova จะสำรองเต็มก่อนรวม"
   },
   "This catalog does not allow local storage.": {
    "th": "คลังนี้ไม่อนุญาตให้เก็บในเครื่อง"
@@ -28329,9 +28329,9 @@
    "en": "Not an OpenGym plan. Export it there under Plan, Export plan file.",
    "th": "ไฟล์นี้ไม่ใช่แผน OpenGym ส่งออกจาก OpenGym ใน Plan, Export plan file"
   },
-  "This file is not an export Pulsar can read. Choose the export again.": {
+  "This file is not an export Rhova can read. Choose the export again.": {
    "new": true,
-   "th": "ไฟล์นี้ไม่ใช่ไฟล์ส่งออกที่ Pulsar อ่านได้ เลือกไฟล์ใหม่"
+   "th": "ไฟล์นี้ไม่ใช่ไฟล์ส่งออกที่ Rhova อ่านได้ เลือกไฟล์ใหม่"
   },
   "This fills in as you train": {
    "th": "จะเติมขึ้นเมื่อคุณฝึก"
@@ -28516,8 +28516,8 @@
    "th": "เร็วกว่าที่แนะนำ ใส่เหตุผลก่อนใช้"
   },
   "This page shows VO₂ Max readings from Apple Health, for example from an Apple Watch. NOOP's own estimate from your heart rate and workouts has its own page.": {
-   "en": "VO₂max from Apple Health. Pulsar's own estimate has its own page.",
-   "th": "หน้านี้คือ VO₂max จาก Apple Health ค่าของ Pulsar มีหน้าของตัวเอง"
+   "en": "VO₂max from Apple Health. Rhova's own estimate has its own page.",
+   "th": "หน้านี้คือ VO₂max จาก Apple Health ค่าของ Rhova มีหน้าของตัวเอง"
   },
   "This permanently deletes all data recorded from %@. This can't be undone.": {
    "en": "Deletes all data from %@ for good. This can't be undone.",
@@ -28988,8 +28988,8 @@
    "th": "ลบได้ที่ต้นทาง: ข้อเท็จจริงด้านบน แชต หรือ Journal"
   },
   "To the fullest extent the law allows, I will not hold the NOOP project or its contributors liable for any loss or damage arising from my use of it.": {
-   "en": "As far as the law allows, I won't hold the Pulsar project or its contributors liable for loss or damage.",
-   "th": "ฉันจะไม่ให้โครงการ Pulsar หรือผู้ร่วมพัฒนารับผิดต่อความเสียหาย เท่าที่กฎหมายอนุญาต"
+   "en": "As far as the law allows, I won't hold the Rhova project or its contributors liable for loss or damage.",
+   "th": "ฉันจะไม่ให้โครงการ Rhova หรือผู้ร่วมพัฒนารับผิดต่อความเสียหาย เท่าที่กฎหมายอนุญาต"
   },
   "Today": {
    "th": "วันนี้"
@@ -29689,8 +29689,8 @@
    "th": "เปิดการบันทึกน้ำก่อน"
   },
   "Turn on notifications for NOOP in Settings to get your wind-down reminder.": {
-   "en": "Turn on notifications for Pulsar in Settings.",
-   "th": "เปิดการแจ้งเตือนของ Pulsar ในตั้งค่าก่อน"
+   "en": "Turn on notifications for Rhova in Settings.",
+   "th": "เปิดการแจ้งเตือนของ Rhova ในตั้งค่าก่อน"
   },
   "Turn on the wind-down reminder below to land at your usual wake time rested.": {
    "en": "Turn on the reminder below.",
@@ -30126,14 +30126,14 @@
    "th": "ใช้ %@ kcal จากสารอาหาร"
   },
   "Use NOOP with just an Apple Watch. What it's great at, and where it's lighter than a strap.": {
-   "en": "Using Pulsar with just an Apple Watch.",
-   "th": "ใช้ Pulsar กับ Apple Watch อย่างเดียว"
+   "en": "Using Rhova with just an Apple Watch.",
+   "th": "ใช้ Rhova กับ Apple Watch อย่างเดียว"
   },
   "Use NOOP with your watch": {
-   "th": "ใช้ Pulsar กับนาฬิกา"
+   "th": "ใช้ Rhova กับนาฬิกา"
   },
   "Use NOOP's own folder (browse in Files)": {
-   "th": "ใช้โฟลเดอร์ของ Pulsar (ดูในแอปไฟล์)"
+   "th": "ใช้โฟลเดอร์ของ Rhova (ดูในแอปไฟล์)"
   },
   "Use an eligible ChatGPT Plus or Pro plan instead of an API key. You sign in on OpenAI's own page, so NOOP never sees your password.": {
    "en": "Use a ChatGPT Plus or Pro plan instead of an API key. You sign in on OpenAI's page.",
@@ -30228,13 +30228,13 @@
    "th": "ใช้อยู่"
   },
   "Using NOOP may breach WHOOP's Terms of Service": {
-   "th": "การใช้ Pulsar อาจผิดข้อกำหนดของ WHOOP"
+   "th": "การใช้ Rhova อาจผิดข้อกำหนดของ WHOOP"
   },
   "Using NOOP on iPhone": {
-   "th": "ใช้ Pulsar บน iPhone"
+   "th": "ใช้ Rhova บน iPhone"
   },
   "Using NOOP's folder": {
-   "th": "ใช้โฟลเดอร์ของ Pulsar อยู่"
+   "th": "ใช้โฟลเดอร์ของ Rhova อยู่"
   },
   "Using about %lld kcal per kilogram: what a kilogram holds for a body with your body fat. The usual 7,700 fits nobody exactly.": {
    "en": "Uses about %lld kcal per kg for your body fat instead of the usual 7,700.",
@@ -30287,7 +30287,7 @@
    "th": "VO₂max"
   },
   "VO₂max (ml/kg/min) — line: NOOP estimate · dots: Apple Watch": {
-   "th": "VO₂max (ml/kg/min) — เส้น: Pulsar ประมาณ · จุด: Apple Watch"
+   "th": "VO₂max (ml/kg/min) — เส้น: Rhova ประมาณ · จุด: Apple Watch"
   },
   "VO₂max automatic": {
    "th": "VO₂max อัตโนมัติ"
@@ -30326,8 +30326,8 @@
    "th": "ค่าที่ระบุว่าทั่วไปมาจากคนคล้ายคุณ จะขยับเข้าหาคุณเมื่อฝึกมากขึ้น"
   },
   "Values you import keep that app's name as their source. NOOP works out its own scores from your strap's data.": {
-   "en": "Imported values name their app. Pulsar scores come from your strap.",
-   "th": "ค่าที่นำเข้าจะบอกชื่อแอปต้นทาง Pulsar คิดคะแนนเองจากสาย"
+   "en": "Imported values name their app. Rhova scores come from your strap.",
+   "th": "ค่าที่นำเข้าจะบอกชื่อแอปต้นทาง Rhova คิดคะแนนเองจากสาย"
   },
   "Variation is normal and often benign": {
    "th": "ความต่างเป็นเรื่องปกติ"
@@ -30553,8 +30553,8 @@
    "th": "WHOOP 5.0/MG ใช้ได้ทีละแอป ถ้าไม่เจอให้ยกเลิกจับคู่ในแอป WHOOP แล้วปิดแอป"
   },
   "WHOOP 5.0/MG pairs with one app at a time. If nothing is found, make sure no other phone or app is connected to it, then Scan. Keep the strap away from the official WHOOP app: it can install firmware that locks the strap for NOOP.": {
-   "en": "WHOOP 5.0/MG pairs with one app. Keep it away from the WHOOP app: its firmware updates can lock Pulsar out.",
-   "th": "WHOOP 5.0/MG ต่อได้ทีละแอป อย่าใช้กับแอป WHOOP เพราะอาจอัปเดตเฟิร์มแวร์จนใช้กับ Pulsar ไม่ได้"
+   "en": "WHOOP 5.0/MG pairs with one app. Keep it away from the WHOOP app: its firmware updates can lock Rhova out.",
+   "th": "WHOOP 5.0/MG ต่อได้ทีละแอป อย่าใช้กับแอป WHOOP เพราะอาจอัปเดตเฟิร์มแวร์จนใช้กับ Rhova ไม่ได้"
   },
   "WHOOP Export": {
    "th": "ไฟล์จาก WHOOP"
@@ -30578,7 +30578,7 @@
   },
   "WHOOP straps don't appear in your %@'s Bluetooth settings. They advertise on a custom profile that only apps like NOOP can find, so there's nothing to pair there, and you shouldn't try.": {
    "en": "WHOOP straps don't show in your %@'s Bluetooth settings. Connect here only.",
-   "th": "สาย WHOOP ไม่ขึ้นในตั้งค่าบลูทูธของ%@ ให้ต่อผ่าน Pulsar เท่านั้น"
+   "th": "สาย WHOOP ไม่ขึ้นในตั้งค่าบลูทูธของ%@ ให้ต่อผ่าน Rhova เท่านั้น"
   },
   "WHOOP's imported per-zone split for this session.": {
    "th": "สัดส่วนโซนที่นำเข้าจาก WHOOP"
@@ -30827,8 +30827,8 @@
    "th": "ยังไม่มีการเคลื่อนไหวจากสาย ต้องซิงก์ประวัติก่อน"
   },
   "We're not seeing motion from your WHOOP 5.0 / MG yet. Keep NOOP connected and let strap history finish syncing; the experimental R22 flags are not required. Account or Apple Health imports do not contain the raw strap motion this estimate needs.": {
-   "en": "No motion from your WHOOP 5.0 / MG yet. Keep Pulsar open until the sync is done.",
-   "th": "ยังไม่มีการเคลื่อนไหวจาก WHOOP 5.0 / MG เปิด Pulsar ไว้จนซิงก์เสร็จ"
+   "en": "No motion from your WHOOP 5.0 / MG yet. Keep Rhova open until the sync is done.",
+   "th": "ยังไม่มีการเคลื่อนไหวจาก WHOOP 5.0 / MG เปิด Rhova ไว้จนซิงก์เสร็จ"
   },
   "Weaker than at the start of the block": {
    "th": "อ่อนกว่าตอนเริ่มบล็อก"
@@ -30862,7 +30862,7 @@
    "th": "ใส่สายนอนก่อนเพื่อให้มีคะแนน"
   },
   "Wear the strap snug above the wrist bone, day and night. Charge it once it runs low, ideally in the morning. Keep NOOP nearby so it can collect what the strap stored.": {
-   "en": "Wear the strap snug above the wrist bone day and night, charge it in the morning, keep Pulsar nearby.",
+   "en": "Wear the strap snug above the wrist bone day and night, charge it in the morning, keep Rhova nearby.",
    "th": "ใส่สายให้กระชับเหนือข้อมือทั้งวันทั้งคืน ชาร์จตอนเช้า และวางโทรศัพท์ไว้ใกล้ๆ"
   },
   "Wear your Apple Watch on walks, or enter a lab value.": {
@@ -31128,7 +31128,7 @@
    "th": "กลับมาแล้ว: เซ็ตน้อยลง น้ำหนักเท่าเดิม"
   },
   "Welcome to NOOP Forge": {
-   "th": "ยินดีต้อนรับสู่ Pulsar"
+   "th": "ยินดีต้อนรับสู่ Rhova"
   },
   "Well above usual": {
    "th": "สูงกว่าปกติมาก"
@@ -31155,16 +31155,16 @@
    "th": "อะไรมีผลกับคุณ"
   },
   "What NOOP does": {
-   "th": "Pulsar ทำอะไรได้"
+   "th": "Rhova ทำอะไรได้"
   },
   "What NOOP does not do": {
-   "th": "สิ่งที่ Pulsar ไม่ทำ"
+   "th": "สิ่งที่ Rhova ไม่ทำ"
   },
   "What NOOP records, where it is kept and every way it can leave.": {
-   "th": "Pulsar บันทึกอะไร เก็บที่ไหน และออกทางไหนได้"
+   "th": "Rhova บันทึกอะไร เก็บที่ไหน และออกทางไหนได้"
   },
   "What NOOP writes to Apple Health": {
-   "th": "Pulsar เขียนอะไรลง Apple Health"
+   "th": "Rhova เขียนอะไรลง Apple Health"
   },
   "What a planned session is worth, from your zones": {
    "th": "การฝึกตามแผนมีค่าเท่าไร จากโซนของคุณ"
@@ -31239,7 +31239,7 @@
    "th": "แต่ละกิจกรรมใช้การฟื้นตัวเท่าไร"
   },
   "What each band captures (and what NOOP uses it for).": {
-   "th": "แต่ละสายเก็บอะไร และ Pulsar ใช้ทำอะไร"
+   "th": "แต่ละสายเก็บอะไร และ Rhova ใช้ทำอะไร"
   },
   "What each number means": {
    "th": "ตัวเลขแต่ละตัวหมายถึงอะไร"
@@ -31578,7 +31578,7 @@
    "th": "มีอะไรใหม่"
   },
   "What's new in NOOP %@": {
-   "th": "มีอะไรใหม่ใน Pulsar %@"
+   "th": "มีอะไรใหม่ใน Rhova %@"
   },
   "What's new in the app and your data": {
    "th": "มีอะไรใหม่ในแอปและข้อมูล"
@@ -31615,7 +31615,7 @@
    "th": "เมื่อฉันตื่น"
   },
   "When a fresh, non-exercise HRV dip is detected while you're still, NOOP offers a one-minute guided breath: a single confirming buzz and a dismissible card. Never an alarm, never a diagnosis.": {
-   "en": "When HRV dips while you are still, Pulsar offers a one-minute breath. One buzz.",
+   "en": "When HRV dips while you are still, Rhova offers a one-minute breath. One buzz.",
    "th": "HRV ลดตอนอยู่นิ่ง จะชวนหายใจ 1 นาที"
   },
   "When a pattern has held up, the coach suggests trying it for two weeks. Afterwards it compares the days you kept to it with similar days before.": {
@@ -31654,7 +31654,7 @@
   },
   "When the %@ apps you choose send a notification, NOOP taps your strap: Slack, Calendar, Messages, whatever matters. Everything stays on %@.": {
    "en": "When the %1$@ apps you choose notify you, your strap buzzes. All stays on %2$@.",
-   "th": "เมื่อแอปบน %1$@ ที่เลือกแจ้งเตือน Pulsar จะสั่นที่สาย ทุกอย่างอยู่บน %2$@"
+   "th": "เมื่อแอปบน %1$@ ที่เลือกแจ้งเตือน Rhova จะสั่นที่สาย ทุกอย่างอยู่บน %2$@"
   },
   "When the app opens": {
    "th": "เมื่อเปิดแอป"
@@ -31668,7 +31668,7 @@
   "When the system prompt appears, choose Allow so NOOP can find your strap.": {
    "th": "เมื่อระบบถามให้เลือกอนุญาต"
   },
-  "When this is on, Pulsar rewrites a plain-text file (On My iPhone › Pulsar › noop_sync.txt) each time you leave the app: one line per 15 minutes of heart rate, HRV and steps, read straight from your strap. Pair it with the Siri Shortcut that reads the file and logs everything into Apple Health (no HealthKit entitlement needed), so it works on sideloaded installs.": {
+  "When this is on, Rhova rewrites a plain-text file (On My iPhone › Rhova › noop_sync.txt) each time you leave the app: one line per 15 minutes of heart rate, HRV and steps, read straight from your strap. Pair it with the Siri Shortcut that reads the file and logs everything into Apple Health (no HealthKit entitlement needed), so it works on sideloaded installs.": {
    "en": "Writes heart rate, HRV and steps to a file when you leave the app, for a Shortcut to log into Apple Health.",
    "new": true,
    "th": "เขียนไฟล์ชีพจร HRV และก้าวทุกครั้งที่ออกจากแอป ให้คำสั่งลัดส่งเข้า Apple Health"
@@ -31705,8 +31705,8 @@
    "th": "เมื่อสายไม่เชื่อมต่อ"
   },
   "When your strap is connected NOOP is saving data live. \"Last synced\" tells you how fresh it is. If it says \"Not recording\", reconnect.": {
-   "en": "When connected, Pulsar saves live. If it says \"Not recording\", reconnect.",
-   "th": "เมื่อเชื่อมต่อ Pulsar บันทึกสด ถ้าขึ้นว่า \"ไม่ได้บันทึก\" ให้เชื่อมต่อใหม่"
+   "en": "When connected, Rhova saves live. If it says \"Not recording\", reconnect.",
+   "th": "เมื่อเชื่อมต่อ Rhova บันทึกสด ถ้าขึ้นว่า \"ไม่ได้บันทึก\" ให้เชื่อมต่อใหม่"
   },
   "When your strap measures more than your usual burn, half of the extra is added to the day, as carbohydrate.": {
    "en": "On days you burn more, half the extra is added as carbs.",
@@ -31716,7 +31716,7 @@
    "th": "ที่ไหน"
   },
   "Where NOOP's on-device space is going, and a one-tap clean-up.": {
-   "th": "พื้นที่ที่ Pulsar ใช้ และล้างในแตะเดียว"
+   "th": "พื้นที่ที่ Rhova ใช้ และล้างในแตะเดียว"
   },
   "Where a sensor isn't on your watch, NOOP reads “not available” for that metric, never a zero, never an invented number. Everything else keeps working.": {
    "en": "No sensor on your watch? It reads “not available”, never zero.",
@@ -32539,7 +32539,7 @@
    "en": "Change this any time in Settings › Health › Data Access & Devices.",
    "th": "เปลี่ยนได้ทุกเมื่อในตั้งค่า › สุขภาพ › การเข้าถึงข้อมูลและอุปกรณ์"
   },
-  "You can leave this page, keep Pulsar open.": {
+  "You can leave this page, keep Rhova open.": {
    "new": true,
    "th": "ออกจากหน้านี้ได้ แค่อย่าปิดแอป"
   },
@@ -32641,7 +32641,7 @@
    "th": "วางแผนไว้วันนี้ แต่ยังไม่มีบันทึก"
   },
   "You reach your goal. Forge steps down to holding over a week instead of simply lifting your calories.": {
-   "en": "Goal reached. Pulsar steps down to holding over a week.",
+   "en": "Goal reached. Rhova steps down to holding over a week.",
    "th": "ถึงเป้าแล้ว จะค่อยๆ ปรับไปรักษาน้ำหนักในหนึ่งสัปดาห์"
   },
   "You reached the last step of your running plan!": {
@@ -32686,7 +32686,7 @@
    "th": "คุณบอกว่า: %@"
   },
   "You set the calories yourself, so Forge does not change them.": {
-   "th": "คุณตั้งแคลอรีเอง Pulsar จึงไม่เปลี่ยน"
+   "th": "คุณตั้งแคลอรีเอง Rhova จึงไม่เปลี่ยน"
   },
   "You set the heart rates themselves — what a threshold or lactate test gives you. They stay put when your maximum changes.": {
    "en": "You set the heart rates, such as from a test. They stay put when your maximum changes.",
@@ -32827,7 +32827,7 @@
    "th": "สัปดาห์นี้นอนไม่พอ"
   },
   "You're signed in. You can go back to NOOP.": {
-   "th": "เข้าสู่ระบบแล้ว กลับไปที่ Pulsar ได้"
+   "th": "เข้าสู่ระบบแล้ว กลับไปที่ Rhova ได้"
   },
   "You're sitting around your typical autonomic baseline: moderate stress, a normal, balanced day.": {
    "en": "Around your baseline: a normal, balanced day.",
@@ -33237,8 +33237,8 @@
    "th": "ข้อมูลและความช่วยเหลือ"
   },
   "Your data has been restored. Quit and reopen NOOP for it to take effect.": {
-   "en": "Data restored. Quit and reopen Pulsar.",
-   "th": "กู้คืนข้อมูลแล้ว ปิดและเปิด Pulsar ใหม่"
+   "en": "Data restored. Quit and reopen Rhova.",
+   "th": "กู้คืนข้อมูลแล้ว ปิดและเปิด Rhova ใหม่"
   },
   "Your data stays with you": {
    "th": "ข้อมูลอยู่กับคุณ"
@@ -33626,8 +33626,8 @@
    "th": "ตัวเลขของคุณ"
   },
   "Your numbers, your strap, and how NOOP works. All on %@.": {
-   "en": "Your numbers, your strap and Pulsar, all on %@.",
-   "th": "ตัวเลข สาย และการทำงานของ Pulsar ทั้งหมดบน %@"
+   "en": "Your numbers, your strap and Rhova, all on %@.",
+   "th": "ตัวเลข สาย และการทำงานของ Rhova ทั้งหมดบน %@"
   },
   "Your own AgeLess in %lld nights.": {
    "th": "AgeLess ของคุณในอีก %lld คืน"
@@ -33952,8 +33952,8 @@
    "th": "สายวัดการขยับไม่เหมือนในงานวิจัย จึงแปลงค่าคร่าวๆ คนที่ขยับมากอาจได้ค่าต่ำไป"
   },
   "Your strap measures, NOOP Forge shows what to do with it. Everything stays on %@.": {
-   "en": "Your strap measures, Pulsar says what to do. All stays on %@.",
-   "th": "สายวัด Pulsar บอกว่าควรทำอะไร ทุกอย่างอยู่บน %@"
+   "en": "Your strap measures, Rhova says what to do. All stays on %@.",
+   "th": "สายวัด Rhova บอกว่าควรทำอะไร ทุกอย่างอยู่บน %@"
   },
   "Your strap only sends live heart rate": {
    "th": "สายส่งแค่ชีพจรสด"
@@ -34126,7 +34126,7 @@
    "th": "กำลังคำนวณค่าร่างกายใหม่"
   },
   "Your watch, NOOP's brain": {
-   "th": "นาฬิกาของคุณ สมองของ Pulsar"
+   "th": "นาฬิกาของคุณ สมองของ Rhova"
   },
   "Your way to %@, fitted to the time you have.": {
    "th": "ทางไป %@ ตามเวลาที่คุณมี"
@@ -34983,8 +34983,8 @@
    "th": "iCloud Drive › %@"
   },
   "iCloud Drive, a cloud folder or one on this phone. NOOP writes a backup there each day and keeps the last few.": {
-   "en": "iCloud Drive or a folder on this phone. Pulsar backs up there daily.",
-   "th": "iCloud Drive หรือโฟลเดอร์ในเครื่อง Pulsar สำรองให้ทุกวัน"
+   "en": "iCloud Drive or a folder on this phone. Rhova backs up there daily.",
+   "th": "iCloud Drive หรือโฟลเดอร์ในเครื่อง Rhova สำรองให้ทุกวัน"
   },
   "iOS decides when a background wake happens, so the brief may arrive later than this — or on your next open.": {
    "en": "iOS decides the timing, so the brief may come later.",
@@ -36570,8 +36570,8 @@
    "th": "บันทึกการเคลื่อนไหวตอนเล่นเวท",
    "new": true
   },
-  "Saves the strap's motion with each ticked set, so Pulsar can learn your exercises. Uses more strap battery.": {
-   "th": "เก็บการเคลื่อนไหวจากสายรัดคู่กับเซ็ตที่ติ๊ก เพื่อให้ Pulsar เรียนรู้ท่าของคุณ ใช้แบตสายรัดมากขึ้น",
+  "Saves the strap's motion with each ticked set, so Rhova can learn your exercises. Uses more strap battery.": {
+   "th": "เก็บการเคลื่อนไหวจากสายรัดคู่กับเซ็ตที่ติ๊ก เพื่อให้ Rhova เรียนรู้ท่าของคุณ ใช้แบตสายรัดมากขึ้น",
    "new": true
   },
   "Share recordings": {
@@ -36676,7 +36676,7 @@
    "th": "ตารางสัปดาห์ที่เหมาะกับคุณ"
   },
   "Say what you want, how many days you have and where you train. NOOP builds the first week from it.": {
-   "th": "บอกเป้าหมาย จำนวนวัน และสถานที่ฝึก Pulsar จะจัดสัปดาห์แรกให้"
+   "th": "บอกเป้าหมาย จำนวนวัน และสถานที่ฝึก Rhova จะจัดสัปดาห์แรกให้"
   },
   "Build my first week": {
    "th": "จัดสัปดาห์แรกให้ฉัน"
@@ -36724,7 +36724,7 @@
    "th": "ปั่นอีกรอบ"
   },
   "Backup restored. NOOP restarts now.": {
-   "th": "กู้คืนข้อมูลแล้ว Pulsar จะเริ่มใหม่ตอนนี้"
+   "th": "กู้คืนข้อมูลแล้ว Rhova จะเริ่มใหม่ตอนนี้"
   },
   "Bluetooth is off. Your strap stores its data and hands it over once Bluetooth is on again.": {
    "th": "บลูทูธปิดอยู่ สายจะเก็บข้อมูลไว้แล้วส่งให้เมื่อเปิดบลูทูธอีกครั้ง"
@@ -36745,7 +36745,7 @@
    "th": "ข้ามไป %lld วันเพราะมีข้อมูลแล้ว ข้อมูลเก่าเก็บแยกไว้ในหน้าอุปกรณ์"
   },
   "Days still to add: %lld. If you close NOOP, it carries on the next time you open it.": {
-   "th": "เหลืออีก %lld วัน ถ้าปิด Pulsar ไปจะทำต่อให้เมื่อเปิดใหม่"
+   "th": "เหลืออีก %lld วัน ถ้าปิด Rhova ไปจะทำต่อให้เมื่อเปิดใหม่"
   },
   "Days where you already have data: %lld. They stay as they are. Their older records stay set aside.": {
    "th": "มีข้อมูลอยู่แล้ว %lld วัน ระบบจะไม่ทับ ข้อมูลเก่าจะถูกเก็บแยกไว้"
@@ -36787,7 +36787,7 @@
    "th": "กำลังส่งข้อมูลที่เก็บไว้ตอนหลุดเชื่อมต่อ เริ่มจากเก่าสุด ข้อมูลล่าสุดที่มี: %@ วางสายไว้ใกล้โทรศัพท์"
   },
   "It stays in Hevy. NOOP removes its sets too and will not import it again.": {
-   "th": "ใน Hevy ยังอยู่ Pulsar จะลบเซ็ตออกและไม่นำเข้าซ้ำ"
+   "th": "ใน Hevy ยังอยู่ Rhova จะลบเซ็ตออกและไม่นำเข้าซ้ำ"
   },
   "Keep adds the days where you have no data yet. Delete removes all of these records for good.": {
    "th": "เก็บไว้จะเพิ่มเฉพาะวันที่ยังไม่มีข้อมูล ลบจะเอาข้อมูลเหล่านี้ออกถาวร"
@@ -36799,19 +36799,19 @@
    "th": "เก็บข้อมูลไว้"
   },
   "Nights without sleep in NOOP: %lld. If you wore the strap, keep it near the phone and open NOOP so it can catch up.": {
-   "th": "ไม่มีข้อมูลการนอนใน Pulsar มา %lld คืน ถ้าใส่สายอยู่ ให้วางใกล้โทรศัพท์แล้วเปิดแอปเพื่อซิงก์"
+   "th": "ไม่มีข้อมูลการนอนใน Rhova มา %lld คืน ถ้าใส่สายอยู่ ให้วางใกล้โทรศัพท์แล้วเปิดแอปเพื่อซิงก์"
   },
   "NOOP %@ is here. Tap to read what is new.": {
-   "th": "Pulsar %@ มาแล้ว แตะเพื่อดูมีอะไรใหม่"
+   "th": "Rhova %@ มาแล้ว แตะเพื่อดูมีอะไรใหม่"
   },
   "NOOP has set them aside. Until you decide they do not count and are in no backup.": {
-   "th": "Pulsar แยกเก็บไว้ให้ก่อน ยังไม่นับรวมและไม่อยู่ในไฟล์สำรองจนกว่าคุณจะตัดสินใจ"
+   "th": "Rhova แยกเก็บไว้ให้ก่อน ยังไม่นับรวมและไม่อยู่ในไฟล์สำรองจนกว่าคุณจะตัดสินใจ"
   },
   "NOOP shows it, read from the strap and worked out on this device": {
-   "th": "Pulsar อ่านจากสายและคำนวณบนเครื่องนี้"
+   "th": "Rhova อ่านจากสายและคำนวณบนเครื่องนี้"
   },
   "Not all days could be added. Nothing is lost. NOOP tries again the next time you open it.": {
-   "th": "ยังเพิ่มไม่ครบทุกวัน ไม่มีข้อมูลหาย Pulsar จะลองใหม่ตอนเปิดแอปครั้งหน้า"
+   "th": "ยังเพิ่มไม่ครบทุกวัน ไม่มีข้อมูลหาย Rhova จะลองใหม่ตอนเปิดแอปครั้งหน้า"
   },
   "Older records are arriving": {
    "th": "กำลังรับข้อมูลเก่า"
@@ -36850,7 +36850,7 @@
    "th": "ข้อมูลที่เก็บไว้จะทยอยส่งมาในอีกไม่กี่นาที ล่าสุดที่มี: %@ วางสายใกล้โทรศัพท์ไว้"
   },
   "What NOOP reads from each strap, worked out on this device without an account.": {
-   "th": "ข้อมูลที่ Pulsar อ่านจากสายและคำนวณบนเครื่องนี้โดยไม่ต้องมีบัญชี"
+   "th": "ข้อมูลที่ Rhova อ่านจากสายและคำนวณบนเครื่องนี้โดยไม่ต้องมีบัญชี"
   },
   "You already had data for these days, so the older records were not added. They do not count anywhere and are in no backup.": {
    "th": "วันเหล่านี้มีข้อมูลอยู่แล้ว จึงไม่ได้เพิ่มข้อมูลเก่าเข้าไป และจะไม่ถูกนับหรือสำรอง"
@@ -36862,10 +36862,10 @@
    "th": "นอนครบเป้าใน %@ แล้ว คืนนี้ไม่ต้องชดเชยเพิ่ม"
   },
   "Your file is not changed. NOOP removes its sets too and will not import this session again.": {
-   "th": "ไฟล์เดิมไม่ถูกแก้ Pulsar จะลบเซ็ตออกและไม่นำเข้าซ้ำ"
+   "th": "ไฟล์เดิมไม่ถูกแก้ Rhova จะลบเซ็ตออกและไม่นำเข้าซ้ำ"
   },
   "Your file is not changed. NOOP will not import this session again.": {
-   "th": "ไฟล์เดิมไม่ถูกแก้ Pulsar จะไม่นำเข้าซ้ำ"
+   "th": "ไฟล์เดิมไม่ถูกแก้ Rhova จะไม่นำเข้าซ้ำ"
   },
   "Your strap brought older records": {
    "th": "สายมีข้อมูลเก่าติดมาด้วย"
@@ -36880,7 +36880,7 @@
    "th": "เชื่อมต่อสายแล้ว"
   },
   "Your strap is handing over records from before you paired it on %@. NOOP sets them aside and asks you what to do with them once they are all here.": {
-   "th": "สายกำลังส่งข้อมูลจากก่อนวันที่จับคู่ (%@) Pulsar จะแยกเก็บไว้แล้วถามคุณเมื่อส่งครบ"
+   "th": "สายกำลังส่งข้อมูลจากก่อนวันที่จับคู่ (%@) Rhova จะแยกเก็บไว้แล้วถามคุณเมื่อส่งครบ"
   },
   "Your strap is not connected right now": {
    "th": "ตอนนี้สายไม่ได้เชื่อมต่อ"
@@ -36901,7 +36901,7 @@
    "th": "เปิดบลูทูธ"
   },
   "NOOP may not use Bluetooth": {
-   "th": "Pulsar ยังไม่มีสิทธิ์ใช้บลูทูธ"
+   "th": "Rhova ยังไม่มีสิทธิ์ใช้บลูทูธ"
   },
   "Allow": {
    "th": "อนุญาต"
@@ -36913,31 +36913,31 @@
    "th": "เครื่องนี้ไม่มีบลูทูธสำหรับเชื่อมต่อสาย"
   },
   "NOOP needs a phone or Mac with Bluetooth near your strap. You can still import data here.": {
-   "th": "Pulsar ต้องใช้โทรศัพท์หรือ Mac ที่มีบลูทูธใกล้สาย แต่คุณยังนำเข้าข้อมูลที่นี่ได้"
+   "th": "Rhova ต้องใช้โทรศัพท์หรือ Mac ที่มีบลูทูธใกล้สาย แต่คุณยังนำเข้าข้อมูลที่นี่ได้"
   },
   "NOOP reaches your strap over Bluetooth. Turn it on in Control Center or in Settings under Bluetooth.": {
-   "th": "Pulsar ต่อกับสายผ่านบลูทูธ เปิดได้ที่ศูนย์ควบคุมหรือตั้งค่า บลูทูธ"
+   "th": "Rhova ต่อกับสายผ่านบลูทูธ เปิดได้ที่ศูนย์ควบคุมหรือตั้งค่า บลูทูธ"
   },
   "NOOP reaches your strap over Bluetooth. Turn it on in System Settings under Bluetooth.": {
-   "th": "Pulsar ต่อกับสายผ่านบลูทูธ เปิดได้ที่การตั้งค่าระบบ บลูทูธ"
+   "th": "Rhova ต่อกับสายผ่านบลูทูธ เปิดได้ที่การตั้งค่าระบบ บลูทูธ"
   },
   "NOOP reaches your strap over Bluetooth. Turn it on to connect.": {
-   "th": "Pulsar ต่อกับสายผ่านบลูทูธ เปิดเพื่อเชื่อมต่อ"
+   "th": "Rhova ต่อกับสายผ่านบลูทูธ เปิดเพื่อเชื่อมต่อ"
   },
   "NOOP can't find your strap without it. Allow Bluetooth for NOOP in Settings. If it is already on there, switch it off and on again, then quit and reopen NOOP.": {
-   "th": "Pulsar หาสายไม่เจอถ้าไม่เปิด อนุญาตบลูทูธในตั้งค่า ถ้าเปิดอยู่แล้วลองปิดแล้วเปิดใหม่ จากนั้นปิดและเปิดแอปอีกครั้ง"
+   "th": "Rhova หาสายไม่เจอถ้าไม่เปิด อนุญาตบลูทูธในตั้งค่า ถ้าเปิดอยู่แล้วลองปิดแล้วเปิดใหม่ จากนั้นปิดและเปิดแอปอีกครั้ง"
   },
   "NOOP can't find your strap without it. Allow NOOP in System Settings under Privacy & Security, Bluetooth. If it is already on there, switch it off and on again, then quit and reopen NOOP.": {
-   "th": "Pulsar หาสายไม่เจอถ้าไม่เปิด อนุญาตในการตั้งค่าระบบ ความเป็นส่วนตัวและความปลอดภัย บลูทูธ ถ้าเปิดอยู่แล้วลองปิดแล้วเปิดใหม่ แล้วปิดเปิดแอปอีกครั้ง"
+   "th": "Rhova หาสายไม่เจอถ้าไม่เปิด อนุญาตในการตั้งค่าระบบ ความเป็นส่วนตัวและความปลอดภัย บลูทูธ ถ้าเปิดอยู่แล้วลองปิดแล้วเปิดใหม่ แล้วปิดเปิดแอปอีกครั้ง"
   },
   "NOOP can't find your strap without it. Allow NOOP to find devices nearby.": {
-   "th": "Pulsar หาสายไม่เจอถ้าไม่เปิด อนุญาตให้ Pulsar ค้นหาอุปกรณ์ใกล้เคียง"
+   "th": "Rhova หาสายไม่เจอถ้าไม่เปิด อนุญาตให้ Rhova ค้นหาอุปกรณ์ใกล้เคียง"
   },
   "This Android version lets NOOP find Bluetooth devices only when location is allowed. Allow location for NOOP.": {
-   "th": "Android รุ่นนี้ต้องอนุญาตตำแหน่งที่ตั้งเพื่อให้ Pulsar หาอุปกรณ์บลูทูธเจอ"
+   "th": "Android รุ่นนี้ต้องอนุญาตตำแหน่งที่ตั้งเพื่อให้ Rhova หาอุปกรณ์บลูทูธเจอ"
   },
   "NOOP sees your strap, but it doesn't answer. Put it on its charger for a minute or two, then take it off. Switch Bluetooth off and on. If that doesn't help, restart your phone. The strap keeps its data meanwhile.": {
-   "th": "Pulsar เจอสายแต่ไม่ตอบสนอง ลองชาร์จสักหนึ่งถึงสองนาทีแล้วถอดออก ปิดแล้วเปิดบลูทูธใหม่ ถ้ายังไม่หายลองรีสตาร์ตโทรศัพท์ ข้อมูลในสายจะยังอยู่ครบ"
+   "th": "Rhova เจอสายแต่ไม่ตอบสนอง ลองชาร์จสักหนึ่งถึงสองนาทีแล้วถอดออก ปิดแล้วเปิดบลูทูธใหม่ ถ้ายังไม่หายลองรีสตาร์ตโทรศัพท์ ข้อมูลในสายจะยังอยู่ครบ"
   },
   "The search for your strap could not start. Switch Bluetooth off and on, then try again.": {
    "th": "เริ่มค้นหาสายไม่สำเร็จ ลองปิดแล้วเปิดบลูทูธอีกครั้ง"
@@ -36961,7 +36961,7 @@
    "th": "กำลังค้นหา %@…"
   },
   "%@ can't be used with NOOP yet.": {
-   "th": "ยังไม่รองรับ %@ กับ Pulsar"
+   "th": "ยังไม่รองรับ %@ กับ Rhova"
   },
   "Your strap reported that it was not on your wrist. If you did wear it, clean the sensor, wear it a little tighter and charge the strap fully before tonight.": {
    "th": "สายแจ้งว่าไม่ได้สวมอยู่ ถ้าสวมแล้วให้เช็ดเซนเซอร์ ใส่ให้แน่นขึ้น และชาร์จให้เต็มก่อนคืนนี้"
@@ -36979,13 +36979,13 @@
    "th": "ไม่ได้ติดตั้งแอป WHOOP"
   },
   "NOOP needs this to find your strap.": {
-   "th": "Pulsar ต้องใช้สิทธิ์นี้เพื่อค้นหาสาย"
+   "th": "Rhova ต้องใช้สิทธิ์นี้เพื่อค้นหาสาย"
   },
   "Entries imported: %lld": {
    "th": "นำเข้าแล้ว %lld รายการ"
   },
   "NOOP can't open this file any more. Choose it again.": {
-   "th": "Pulsar เปิดไฟล์นี้ไม่ได้แล้ว ลองเลือกใหม่อีกครั้ง"
+   "th": "Rhova เปิดไฟล์นี้ไม่ได้แล้ว ลองเลือกใหม่อีกครั้ง"
   },
   "This file is incomplete. Download it again, wait until it has finished, then import it.": {
    "th": "ไฟล์ไม่สมบูรณ์ ดาวน์โหลดให้เสร็จแล้วลองนำเข้าใหม่"
@@ -37006,7 +37006,7 @@
    "th": "ไฟล์นี้มีแค่ค่าชีพจรเดี่ยวของ Oura นำเข้าไฟล์ส่งออกทั้งหมดหรือไฟล์รายวันแทน"
   },
   "NOOP can't open its data right now. Close NOOP, open it again and repeat the import.": {
-   "th": "Pulsar เปิดข้อมูลไม่ได้ตอนนี้ ปิดแล้วเปิดแอปใหม่แล้วนำเข้าอีกครั้ง"
+   "th": "Rhova เปิดข้อมูลไม่ได้ตอนนี้ ปิดแล้วเปิดแอปใหม่แล้วนำเข้าอีกครั้ง"
   },
   "The import didn't work. Try again. If it keeps failing, report the problem in Settings.": {
    "th": "นำเข้าไม่สำเร็จ ลองอีกครั้ง ถ้ายังไม่หายแจ้งปัญหาได้ในตั้งค่า"
@@ -37024,7 +37024,7 @@
    "th": "ไม่ใช่ไฟล์ส่งออกของ Oura, Fitbit หรือ Garmin เลือกไฟล์ตามที่ดาวน์โหลดมาได้เลย"
   },
   "The Shortcut sent nothing NOOP can read. Run the Shortcut again.": {
-   "th": "คำสั่งลัดไม่ได้ส่งข้อมูลที่ Pulsar อ่านได้ ลองรันคำสั่งลัดใหม่"
+   "th": "คำสั่งลัดไม่ได้ส่งข้อมูลที่ Rhova อ่านได้ ลองรันคำสั่งลัดใหม่"
   },
   "This export holds nothing NOOP can use. Make a new export that covers the days you want.": {
    "th": "ไฟล์ส่งออกนี้ไม่มีข้อมูลที่ใช้ได้ ลองส่งออกใหม่ให้ครอบคลุมวันที่ต้องการ"
@@ -37051,7 +37051,7 @@
    "th": "ลบข้อมูลไม่สำเร็จ ลองอีกครั้ง"
   },
   "NOOP could not finish saving its newest data first, so nothing was written. Wait a moment, then try again.": {
-   "th": "Pulsar บันทึกข้อมูลล่าสุดไม่เสร็จ จึงยังไม่เขียนไฟล์ รอสักครู่แล้วลองใหม่"
+   "th": "Rhova บันทึกข้อมูลล่าสุดไม่เสร็จ จึงยังไม่เขียนไฟล์ รอสักครู่แล้วลองใหม่"
   },
   "NOOP's stored data is damaged, so a backup of it could not be restored later. Use the CSV export to save what can still be read.": {
    "th": "ข้อมูลที่เก็บไว้เสียหาย ทำให้กู้คืนภายหลังไม่ได้ ใช้ส่งออก CSV เพื่อเก็บข้อมูลที่ยังอ่านได้"
@@ -37069,7 +37069,7 @@
    "th": "บันทึกไฟล์ไม่สำเร็จ เช็กพื้นที่และตำแหน่งที่เลือกแล้วลองใหม่"
   },
   "This isn't a NOOP backup, so nothing was changed. Choose a file whose name ends in .noopbak.": {
-   "th": "ไม่ใช่ไฟล์สำรองของ Pulsar จึงไม่มีอะไรเปลี่ยน เลือกไฟล์ที่ลงท้ายด้วย .noopbak"
+   "th": "ไม่ใช่ไฟล์สำรองของ Rhova จึงไม่มีอะไรเปลี่ยน เลือกไฟล์ที่ลงท้ายด้วย .noopbak"
   },
   "This backup can't be opened, so nothing was changed. If you copied or downloaded it, do that again and wait until it has finished.": {
    "th": "เปิดไฟล์สำรองไม่ได้ จึงไม่มีอะไรเปลี่ยน ถ้าคัดลอกหรือดาวน์โหลดมาให้รอจนเสร็จแล้วลองใหม่"
@@ -37081,25 +37081,25 @@
    "th": "เขียนไฟล์สำรองลงเครื่องไม่ได้ ข้อมูลเดิมยังอยู่ เช็กพื้นที่แล้วลองใหม่"
   },
   "The restored data turned out to be damaged, so NOOP went back to your data from before. Try an earlier backup.": {
-   "th": "ข้อมูลที่กู้คืนเสียหาย Pulsar เลยย้อนกลับไปใช้ข้อมูลเดิม ลองไฟล์ก่อนหน้านี้"
+   "th": "ข้อมูลที่กู้คืนเสียหาย Rhova เลยย้อนกลับไปใช้ข้อมูลเดิม ลองไฟล์ก่อนหน้านี้"
   },
   "The restored data turned out to be damaged and was removed. Try an earlier backup.": {
    "th": "ข้อมูลที่กู้คืนเสียหายและถูกลบแล้ว ลองใช้ไฟล์ก่อนหน้านี้"
   },
   "The backup could not be restored. Close NOOP, open it again and try once more.": {
-   "th": "กู้คืนไม่สำเร็จ ปิดแล้วเปิด Pulsar ใหม่แล้วลองอีกครั้ง"
+   "th": "กู้คืนไม่สำเร็จ ปิดแล้วเปิด Rhova ใหม่แล้วลองอีกครั้ง"
   },
   "There isn't enough free space. A backup needs about as much room as your data. Free some space, then try again.": {
    "th": "พื้นที่ไม่พอ ไฟล์สำรองใช้พื้นที่พอๆ กับข้อมูลของคุณ เคลียร์พื้นที่แล้วลองใหม่"
   },
   "NOOP can't open its data right now. Close NOOP, open it again and try once more.": {
-   "th": "Pulsar เปิดข้อมูลไม่ได้ตอนนี้ ปิดแล้วเปิดแอปใหม่แล้วลองอีกครั้ง"
+   "th": "Rhova เปิดข้อมูลไม่ได้ตอนนี้ ปิดแล้วเปิดแอปใหม่แล้วลองอีกครั้ง"
   },
   "The last sync stopped early because the strap went quiet. NOOP tries again on its own.": {
-   "th": "ซิงก์ครั้งล่าสุดหยุดกลางคันเพราะสายเงียบไป Pulsar จะลองใหม่เอง"
+   "th": "ซิงก์ครั้งล่าสุดหยุดกลางคันเพราะสายเงียบไป Rhova จะลองใหม่เอง"
   },
   "Your strap's clock is set to a day in the future, so NOOP did not take over its stored data. Charge the strap to 100%, restart it under Devices, then connect it again.": {
-   "th": "นาฬิกาของสายตั้งเป็นวันในอนาคต Pulsar เลยไม่ดึงข้อมูลมา ชาร์จให้เต็ม 100% รีสตาร์ตในหน้าอุปกรณ์ แล้วต่อใหม่"
+   "th": "นาฬิกาของสายตั้งเป็นวันในอนาคต Rhova เลยไม่ดึงข้อมูลมา ชาร์จให้เต็ม 100% รีสตาร์ตในหน้าอุปกรณ์ แล้วต่อใหม่"
   },
   "The strap handed over no stored data. Its newest entry is about %lld days old. If you have worn it since then, it has stopped saving. Charge it fully and connect it again. If that does not help, restart it under Devices.": {
    "th": "สายไม่ได้ส่งข้อมูลเก่ามา รายการล่าสุดเก่าไปราว %lld วัน ถ้าใส่อยู่แปลว่าสายหยุดบันทึก ชาร์จให้เต็มแล้วต่อใหม่ ถ้าไม่หายให้รีสตาร์ตในหน้าอุปกรณ์"
@@ -37111,10 +37111,10 @@
    "th": "สายไม่ส่งข้อมูลที่วัดได้มา ถ้าเป็นอีกแจ้งปัญหาในตั้งค่า"
   },
   "The strap sent entries NOOP can't read yet, and there was no room to keep all of them. Please report the problem in Settings.": {
-   "th": "สายส่งข้อมูลที่ Pulsar ยังอ่านไม่ได้มา และพื้นที่ไม่พอเก็บทั้งหมด แจ้งปัญหาในตั้งค่าได้เลย"
+   "th": "สายส่งข้อมูลที่ Rhova ยังอ่านไม่ได้มา และพื้นที่ไม่พอเก็บทั้งหมด แจ้งปัญหาในตั้งค่าได้เลย"
   },
   "The strap sent entries NOOP can't read yet. They are kept on this device. Please report the problem in Settings.": {
-   "th": "สายส่งข้อมูลที่ Pulsar ยังอ่านไม่ได้มา เก็บไว้ในเครื่องให้แล้ว แจ้งปัญหาในตั้งค่าได้เลย"
+   "th": "สายส่งข้อมูลที่ Rhova ยังอ่านไม่ได้มา เก็บไว้ในเครื่องให้แล้ว แจ้งปัญหาในตั้งค่าได้เลย"
   },
   "Falls by about %lld beats in the first minute, the middle of the last %lld sessions.": {
    "th": "ลดลงราว %lld ครั้งในนาทีแรก (ค่ากลางจาก %lld ครั้งล่าสุด)"
@@ -37192,7 +37192,7 @@
    "th": "ห้ามว่ายน้ำเปิดคนเดียว ใส่หมวกว่ายน้ำสีสด"
   },
   "NOOP can read the forecast for your race and count the heat into your run.": {
-   "th": "Pulsar อ่านพยากรณ์อากาศวันแข่งแล้วนำความร้อนมาคิดในการวิ่งให้ได้"
+   "th": "Rhova อ่านพยากรณ์อากาศวันแข่งแล้วนำความร้อนมาคิดในการวิ่งให้ได้"
   },
   "Nothing new today: clothes, shoes and food you know from training.": {
    "th": "วันนี้ไม่ลองของใหม่ ใช้เสื้อผ้า รองเท้า และอาหารที่คุ้นเคยตอนซ้อม"
@@ -37309,7 +37309,7 @@
    "th": "ทุกคืนที่ใส่สายนับหมด"
   },
   "From here calculated by Forge": {
-   "th": "จากตรงนี้ Pulsar เป็นคนคำนวณ"
+   "th": "จากตรงนี้ Rhova เป็นคนคำนวณ"
   },
   "How old your sleep, movement and heart make you": {
    "th": "อายุร่างกายจากการนอน การขยับ และหัวใจ"
@@ -37336,7 +37336,7 @@
    "th": "คาเฟอีน (มก.)"
   },
   "Entered by you or taken over from your health app. NOOP counts them and does not rate them.": {
-   "th": "ข้อมูลที่คุณกรอกหรือดึงจากแอปสุขภาพ Pulsar แค่นับรวม ไม่ให้คะแนน"
+   "th": "ข้อมูลที่คุณกรอกหรือดึงจากแอปสุขภาพ Rhova แค่นับรวม ไม่ให้คะแนน"
   },
   "Entries in this period: %lld": {
    "th": "รายการในช่วงนี้: %lld"
@@ -37390,13 +37390,13 @@
    "th": "ไม่มีรายการในช่วงนี้"
   },
   "No reading arrived from Apple Health. Access is in the Health app under Sharing, Apps, NOOP.": {
-   "th": "ไม่ได้รับข้อมูลจาก Apple Health เช็กสิทธิ์ได้ในแอป Health ที่การแชร์ แอป Pulsar"
+   "th": "ไม่ได้รับข้อมูลจาก Apple Health เช็กสิทธิ์ได้ในแอป Health ที่การแชร์ แอป Rhova"
   },
   "No reading in this period.": {
    "th": "ไม่มีค่าที่อ่านได้ในช่วงนี้"
   },
   "NOOP only reads the readings. Your own entries stay as they are.": {
-   "th": "Pulsar แค่อ่านค่า ข้อมูลที่คุณกรอกเองยังอยู่เหมือนเดิม"
+   "th": "Rhova แค่อ่านค่า ข้อมูลที่คุณกรอกเองยังอยู่เหมือนเดิม"
   },
   "Not saved. Try again.": {
    "th": "ยังไม่ได้บันทึก ลองอีกครั้ง"
@@ -37501,7 +37501,7 @@
    "th": "สัปดาห์นี้ค่าเฉลี่ยตอนกลางคืนอยู่ที่ %@ ms ปกติอยู่ระหว่าง %@ ถึง %@ ms (จาก 3 เดือนล่าสุด) ค่าเฉลี่ยจะขยับน้อยกว่ารายคืน ช่วงเลยแคบกว่า หลุดออกมานิดหน่อยถือเป็นเรื่องปกติ"
   },
   "Up to this line the scores come from your WHOOP export. After it Forge works them out on this phone, so a step here can come from the change and not from you.": {
-   "th": "ก่อนเส้นนี้คะแนนมาจากไฟล์ส่งออก WHOOP หลังเส้นนี้ Pulsar คำนวณเองบนเครื่อง ถ้าคะแนนกระโดดอาจมาจากการเปลี่ยนวิธีคิด"
+   "th": "ก่อนเส้นนี้คะแนนมาจากไฟล์ส่งออก WHOOP หลังเส้นนี้ Rhova คำนวณเองบนเครื่อง ถ้าคะแนนกระโดดอาจมาจากการเปลี่ยนวิธีคิด"
   },
   "Use the newest version of this model": {
    "th": "ใช้เวอร์ชันล่าสุดของโมเดลนี้"
@@ -37711,7 +37711,7 @@
    "th": "วัดตามสั่ง · ชีพจรวันนี้"
   },
   "Once a day, NOOP asks GitHub for the latest version number and puts a note in your Inbox if there's a newer one. Nothing about you is sent, and it never installs anything.": {
-   "th": "วันละครั้ง Pulsar จะเช็กเลขเวอร์ชันล่าสุดจาก GitHub และแจ้งในกล่องข้อความถ้ามีรุ่นใหม่ ไม่ส่งข้อมูลของคุณและไม่ติดตั้งเอง"
+   "th": "วันละครั้ง Rhova จะเช็กเลขเวอร์ชันล่าสุดจาก GitHub และแจ้งในกล่องข้อความถ้ามีรุ่นใหม่ ไม่ส่งข้อมูลของคุณและไม่ติดตั้งเอง"
   },
   "The part of your heart rhythm that grows when your body rests. Exact method: HF power.": {
    "th": "ส่วนของจังหวะหัวใจที่เพิ่มขึ้นตอนร่างกายพัก วิธีคำนวณ: HF power"
@@ -37804,7 +37804,7 @@
    "th": "ปริมาณเป็นกรัม"
   },
   "Ask your AI app for the NOOP food block, copy it and paste it here.": {
-   "th": "ขอ food block สำหรับ Pulsar จากแอป AI แล้วคัดลอกมาวางที่นี่"
+   "th": "ขอ food block สำหรับ Rhova จากแอป AI แล้วคัดลอกมาวางที่นี่"
   },
   "Asks the receiver what it accepts. Sends no health data.": {
    "th": "เช็กว่าปลายทางรองรับข้อมูลอะไรบ้าง ไม่ส่งข้อมูลสุขภาพ"
@@ -37867,7 +37867,7 @@
    "th": "ส่วนผสม"
   },
   "Lets your own endpoint suggest meals. NOOP fetches only food blocks from it and shows them as a preview you confirm. Nothing is logged without you and everything else is discarded.": {
-   "th": "ให้เซิร์ฟเวอร์ของคุณแนะนำมื้ออาหาร Pulsar จะดึงแค่ food block มาให้กดยืนยันก่อนบันทึก ส่วนอื่นจะไม่เก็บ"
+   "th": "ให้เซิร์ฟเวอร์ของคุณแนะนำมื้ออาหาร Rhova จะดึงแค่ food block มาให้กดยืนยันก่อนบันทึก ส่วนอื่นจะไม่เก็บ"
   },
   "Log a portion of %@": {
    "th": "บันทึก %@ หนึ่งส่วน"
@@ -37882,10 +37882,10 @@
    "th": "บันทึกบล็อกที่มั่นใจทันทีไม่ต้องพรีวิว"
   },
   "NOOP could not read its own data for the push.": {
-   "th": "Pulsar อ่านข้อมูลของตัวเองสำหรับส่งออกไม่ได้"
+   "th": "Rhova อ่านข้อมูลของตัวเองสำหรับส่งออกไม่ได้"
   },
   "NOOP pushes when you open the app and after a strap sync. iOS may also give it a few seconds in the background now and then, but it promises no schedule, so a closed app catches up the next time you open it.": {
-   "th": "Pulsar จะส่งเมื่อเปิดแอปและหลังซิงก์สาย iOS อาจให้ส่งเบื้องหลังได้บ้างแต่ไม่รับประกันเวลา ถ้าปิดแอปไว้จะซิงก์ต่อเมื่อเปิดใหม่"
+   "th": "Rhova จะส่งเมื่อเปิดแอปและหลังซิงก์สาย iOS อาจให้ส่งเบื้องหลังได้บ้างแต่ไม่รับประกันเวลา ถ้าปิดแอปไว้จะซิงก์ต่อเมื่อเปิดใหม่"
   },
   "Never on mobile data or a low-data network.": {
    "th": "ไม่ส่งผ่านเน็ตมือถือหรือโหมดประหยัดข้อมูล"
@@ -37960,10 +37960,10 @@
    "th": "เชื่อมต่อปลายทางไม่ได้"
   },
   "The receiver did not accept what NOOP sent.": {
-   "th": "ปลายทางไม่รับข้อมูลที่ Pulsar ส่ง"
+   "th": "ปลายทางไม่รับข้อมูลที่ Rhova ส่ง"
   },
   "The receiver is busy or failed. NOOP tries again later.": {
-   "th": "ปลายทางไม่ว่างหรือขัดข้อง Pulsar จะลองใหม่ภายหลัง"
+   "th": "ปลายทางไม่ว่างหรือขัดข้อง Rhova จะลองใหม่ภายหลัง"
   },
   "The receiver refused the token.": {
    "th": "ปลายทางปฏิเสธ token"
@@ -37975,7 +37975,7 @@
    "th": "บันทึก token ลง keychain ไม่ได้"
   },
   "This sends raw health data off your iPhone, to the address below only. NOOP never receives it.": {
-   "th": "จะส่งข้อมูลสุขภาพดิบออกจาก iPhone ไปที่ที่อยู่ด้านล่างเท่านั้น Pulsar ไม่ได้รับข้อมูลนี้"
+   "th": "จะส่งข้อมูลสุขภาพดิบออกจาก iPhone ไปที่ที่อยู่ด้านล่างเท่านั้น Rhova ไม่ได้รับข้อมูลนี้"
   },
   "Token removed. Push is off.": {
    "th": "ลบ token แล้ว ปิดการส่งแล้ว"
@@ -38098,7 +38098,7 @@
    "th": "ดีใจที่หายแล้ว ช่วง 7 วันนี้จะยังซ้อมเบาๆ ให้ก่อน"
   },
   "How much should Forge say?": {
-   "th": "ให้ Pulsar พูดบ่อยแค่ไหน"
+   "th": "ให้ Rhova พูดบ่อยแค่ไหน"
   },
   "How workouts feel": {
    "th": "ความรู้สึกหลังซ้อม"
@@ -38152,7 +38152,7 @@
    "th": "ยังไม่ได้เรียนรู้อะไร"
   },
   "On its own, Forge says": {
-   "th": "Pulsar แจ้งเองเมื่อ"
+   "th": "Rhova แจ้งเองเมื่อ"
   },
   "On nights you called poor you slept %@ less on average than on rested ones.": {
    "th": "คืนที่รู้สึกว่านอนแย่ คุณนอนน้อยกว่าคืนที่สดชื่นเฉลี่ย %@"
@@ -38203,13 +38203,13 @@
    "th": "อ่านจดหมายวันนี้"
   },
   "Recovering from an injury. Forge keeps training suggestions aside.": {
-   "th": "พักฟื้นจากอาการบาดเจ็บ Pulsar จะงดแนะนำการซ้อมไปก่อน"
+   "th": "พักฟื้นจากอาการบาดเจ็บ Rhova จะงดแนะนำการซ้อมไปก่อน"
   },
   "Rest well. Forge asks again tomorrow morning.": {
-   "th": "พักผ่อนเยอะๆ นะ พรุ่งนี้เช้า Pulsar จะถามใหม่"
+   "th": "พักผ่อนเยอะๆ นะ พรุ่งนี้เช้า Rhova จะถามใหม่"
   },
   "Resting while you're ill. Forge keeps today light.": {
-   "th": "พักตอนป่วย Pulsar จัดให้วันนี้เบาๆ"
+   "th": "พักตอนป่วย Rhova จัดให้วันนี้เบาๆ"
   },
   "Say yes once fever and symptoms are gone. The first week back stays light.": {
    "th": "ตอบใช่เมื่อไม่มีไข้และอาการแล้ว สัปดาห์แรกที่กลับมาจะยังเบาๆ"
@@ -38239,7 +38239,7 @@
    "th": "ยินดีต้อนรับกลับ มีข้อมูลเพิ่ม 1 คืนระหว่างที่คุณไม่อยู่"
   },
   "What Forge learned": {
-   "th": "สิ่งที่ Pulsar เรียนรู้"
+   "th": "สิ่งที่ Rhova เรียนรู้"
   },
   "What you told the coach": {
    "th": "สิ่งที่คุณบอกโค้ช"
@@ -38485,7 +38485,7 @@
    "th": "ข้อมูลสายทั้งหมด"
   },
   "All strap data, logs, the coach and your settings are deleted. This cannot be undone. NOOP closes; when you open it again, it starts with setup.": {
-   "th": "ข้อมูลสาย บันทึก โค้ช และการตั้งค่าทั้งหมดจะถูกลบ ย้อนกลับไม่ได้ Pulsar จะปิดและเริ่มตั้งค่าใหม่เมื่อเปิดอีกครั้ง"
+   "th": "ข้อมูลสาย บันทึก โค้ช และการตั้งค่าทั้งหมดจะถูกลบ ย้อนกลับไม่ได้ Rhova จะปิดและเริ่มตั้งค่าใหม่เมื่อเปิดอีกครั้ง"
   },
   "All you had, %lld": {
    "th": "สุดกำลัง, %lld"
@@ -38527,7 +38527,7 @@
    "th": "ไฟล์สำรอง"
   },
   "Backups in NOOP's folder in Files": {
-   "th": "ไฟล์สำรองในโฟลเดอร์ Pulsar ในแอปไฟล์"
+   "th": "ไฟล์สำรองในโฟลเดอร์ Rhova ในแอปไฟล์"
   },
   "Based on %lld nights, Charge carried over from %@.": {
    "th": "อ้างอิง %lld คืน ยกค่า Charge มาจาก %@"
@@ -38578,7 +38578,7 @@
    "th": "เลือกและจัดลำดับการ์ด"
   },
   "Close NOOP": {
-   "th": "ปิด Pulsar"
+   "th": "ปิด Rhova"
   },
   "Coach check-in": {
    "th": "เช็กอินจากโค้ช"
@@ -38614,7 +38614,7 @@
    "th": "ลบ %@ ไหม"
   },
   "Delete and close NOOP": {
-   "th": "ลบและปิด Pulsar"
+   "th": "ลบและปิด Rhova"
   },
   "Delete everything": {
    "th": "ลบทั้งหมด"
@@ -38635,7 +38635,7 @@
    "th": "ลบแล้ว: %@, %@"
   },
   "Deleting NOOP deletes everything it holds. Without a backup, a lost phone or a removed app means your history is gone.": {
-   "th": "ลบ Pulsar จะลบทุกอย่างในแอป ถ้าไม่มีไฟล์สำรอง แล้วเครื่องหายหรือลบแอป ประวัติจะหายหมด"
+   "th": "ลบ Rhova จะลบทุกอย่างในแอป ถ้าไม่มีไฟล์สำรอง แล้วเครื่องหายหรือลบแอป ประวัติจะหายหมด"
   },
   "Discard %lld items?": {
    "th": "ทิ้ง %lld รายการไหม"
@@ -38668,7 +38668,7 @@
    "th": "ทุกค่าและประวัติทั้งหมด"
   },
   "Every night, day, workout and heart rate reading NOOP received or worked out.": {
-   "th": "ทุกคืน ทุกวัน การซ้อม และชีพจรที่ Pulsar ได้รับหรือคำนวณไว้"
+   "th": "ทุกคืน ทุกวัน การซ้อม และชีพจรที่ Rhova ได้รับหรือคำนวณไว้"
   },
   "Every single reading the strap sent. Adds about %@ to the file, more to write.": {
    "th": "ข้อมูลทุกค่าที่สายส่งมา เพิ่มขนาดไฟล์ราว %@ และใช้เวลาบันทึกนานขึ้น"
@@ -38680,7 +38680,7 @@
    "th": "ข้อมูลทุกค่าที่สายส่งมา กำลังคำนวณขนาด…"
   },
   "Everything NOOP holds, as files you can open in a spreadsheet or a text editor.": {
-   "th": "ข้อมูลทั้งหมดของ Pulsar เป็นไฟล์ที่เปิดในสเปรดชีตหรือโปรแกรมแก้ไขข้อความได้"
+   "th": "ข้อมูลทั้งหมดของ Rhova เป็นไฟล์ที่เปิดในสเปรดชีตหรือโปรแกรมแก้ไขข้อความได้"
   },
   "Everything you logged": {
    "th": "ทุกอย่างที่คุณบันทึก"
@@ -38710,7 +38710,7 @@
    "th": "Food block"
   },
   "Forge takes what you ate on the completely logged days and what your weight trend did over the same four weeks. Energy you did not burn shows up as weight, energy you burned beyond your food as weight lost. Days with forgotten snacks would make the burn look too low, so a day counts only once it is over and you logged at least 80 % of what you usually eat. Your strap measures heart rate and movement and estimates from them, which can run high or low; the two side by side show which way.": {
-   "th": "Pulsar ดูสิ่งที่คุณกินในวันที่บันทึกครบเทียบกับแนวโน้มน้ำหนักตลอด 4 สัปดาห์ พลังงานที่เหลือจะเพิ่มน้ำหนัก ส่วนที่ใช้เกินจะลดน้ำหนัก เพื่อไม่ให้ของว่างที่ลืมจดทำให้ค่าคลาดเคลื่อน จะนับเฉพาะวันที่จบแล้วและบันทึกอย่างน้อย 80 % ของปกติ เทียบกับค่าประมาณจากสายจะได้เห็นว่าต่างกันทางไหน"
+   "th": "Rhova ดูสิ่งที่คุณกินในวันที่บันทึกครบเทียบกับแนวโน้มน้ำหนักตลอด 4 สัปดาห์ พลังงานที่เหลือจะเพิ่มน้ำหนัก ส่วนที่ใช้เกินจะลดน้ำหนัก เพื่อไม่ให้ของว่างที่ลืมจดทำให้ค่าคลาดเคลื่อน จะนับเฉพาะวันที่จบแล้วและบันทึกอย่างน้อย 80 % ของปกติ เทียบกับค่าประมาณจากสายจะได้เห็นว่าต่างกันทางไหน"
   },
   "From %lld \"Not helpful\". The coach keeps such suggestions rarer and shorter.": {
    "th": "จาก \"ไม่ช่วยอะไร\" %lld ครั้ง โค้ชจะแนะนำเรื่องแบบนี้ให้ห่างและสั้นลง"
@@ -38779,7 +38779,7 @@
    "th": "นำเข้าเสร็จแล้ว"
   },
   "Import done. NOOP now has Apple Health data for %lld days of that time.": {
-   "th": "นำเข้าเสร็จแล้ว ตอนนี้ Pulsar มีข้อมูล Apple Health %lld วัน"
+   "th": "นำเข้าเสร็จแล้ว ตอนนี้ Rhova มีข้อมูล Apple Health %lld วัน"
   },
   "Import stopped. The days read until then are kept. Start it again to read the rest; nothing is read twice.": {
    "th": "หยุดนำเข้าแล้ว ข้อมูลที่อ่านไปแล้วจะเก็บไว้ กดเริ่มใหม่เพื่ออ่านส่วนที่เหลือ"
@@ -38893,22 +38893,22 @@
    "th": "ย้ายเครื่องใหม่ใช่ไหม เลือกไฟล์สำรองจากเครื่องเก่าได้เลย"
   },
   "NOOP could not save it. Open NOOP and try again.": {
-   "th": "Pulsar บันทึกไม่ได้ เปิดแอปแล้วลองใหม่"
+   "th": "Rhova บันทึกไม่ได้ เปิดแอปแล้วลองใหม่"
   },
   "NOOP couldn't save a copy of your current data first, so nothing was restored. %@": {
-   "th": "Pulsar สำรองข้อมูลเดิมไว้ก่อนไม่ได้ จึงยังไม่กู้คืน %@"
+   "th": "Rhova สำรองข้อมูลเดิมไว้ก่อนไม่ได้ จึงยังไม่กู้คืน %@"
   },
   "NOOP has to start again to open your data. Close it now and open it again from the Home Screen. Until then it shows what it had before.": {
-   "th": "Pulsar ต้องเปิดใหม่เพื่อโหลดข้อมูล ปิดแอปแล้วเปิดจากหน้าโฮมได้เลย ระหว่างนี้จะยังแสดงข้อมูลเดิม"
+   "th": "Rhova ต้องเปิดใหม่เพื่อโหลดข้อมูล ปิดแอปแล้วเปิดจากหน้าโฮมได้เลย ระหว่างนี้จะยังแสดงข้อมูลเดิม"
   },
   "NOOP has to start again to open your data. Until then it shows what it had before.": {
-   "th": "Pulsar ต้องเปิดใหม่เพื่อโหลดข้อมูล ระหว่างนี้จะยังแสดงข้อมูลเดิม"
+   "th": "Rhova ต้องเปิดใหม่เพื่อโหลดข้อมูล ระหว่างนี้จะยังแสดงข้อมูลเดิม"
   },
   "NOOP is still starting. Try again in a moment.": {
-   "th": "Pulsar กำลังเริ่มต้น ลองใหม่อีกสักครู่"
+   "th": "Rhova กำลังเริ่มต้น ลองใหม่อีกสักครู่"
   },
   "NOOP saved a copy of your data just before the restore on %@. It stays here for 30 days.": {
-   "th": "Pulsar สำรองข้อมูลก่อนกู้คืนไว้เมื่อ %@ และจะเก็บไว้ 30 วัน"
+   "th": "Rhova สำรองข้อมูลก่อนกู้คืนไว้เมื่อ %@ และจะเก็บไว้ 30 วัน"
   },
   "No %@ score yet today.": {
    "th": "วันนี้ยังไม่มีคะแนน %@"
@@ -38992,7 +38992,7 @@
    "th": "คืนนี้มีข้อมูลระยะการนอนเพียง %lld%% ผลรวมจึงนับเฉพาะช่วงนั้น"
   },
   "Open a pre-formatted food block from your AI app in NOOP's food preview.": {
-   "th": "เปิด food block จากแอป AI ในหน้าพรีวิวอาหารของ Pulsar"
+   "th": "เปิด food block จากแอป AI ในหน้าพรีวิวอาหารของ Rhova"
   },
   "Opens Goals": {
    "th": "เปิดหน้าเป้าหมาย"
@@ -39037,16 +39037,16 @@
    "th": "ลบแล้ว: %@"
   },
   "Removes all of NOOP's data from %@. NOOP starts again with setup.": {
-   "th": "ลบข้อมูล Pulsar ทั้งหมดจาก %@ แล้วเริ่มตั้งค่าใหม่"
+   "th": "ลบข้อมูล Rhova ทั้งหมดจาก %@ แล้วเริ่มตั้งค่าใหม่"
   },
   "Replace all current data with the backup %@? NOOP saves a copy of your current data first, so you can undo it here.": {
-   "th": "แทนที่ข้อมูลปัจจุบันด้วยไฟล์สำรอง %@ ไหม Pulsar จะเก็บสำเนาเดิมไว้ก่อนเพื่อย้อนกลับได้"
+   "th": "แทนที่ข้อมูลปัจจุบันด้วยไฟล์สำรอง %@ ไหม Rhova จะเก็บสำเนาเดิมไว้ก่อนเพื่อย้อนกลับได้"
   },
   "Replace all current data with the backup from %@? NOOP saves a copy of your current data first, so you can undo it here.": {
-   "th": "แทนที่ข้อมูลปัจจุบันด้วยไฟล์สำรองจาก %@ ไหม Pulsar จะเก็บสำเนาเดิมไว้ก่อนเพื่อย้อนกลับได้"
+   "th": "แทนที่ข้อมูลปัจจุบันด้วยไฟล์สำรองจาก %@ ไหม Rhova จะเก็บสำเนาเดิมไว้ก่อนเพื่อย้อนกลับได้"
   },
   "Restart NOOP": {
-   "th": "เริ่ม Pulsar ใหม่"
+   "th": "เริ่ม Rhova ใหม่"
   },
   "Resting heart rate %lld beats above your usual": {
    "th": "ชีพจรพักสูงกว่าปกติ %lld ครั้ง"
@@ -39085,7 +39085,7 @@
    "th": "ระยะการนอนตามที่แหวน Oura บันทึก"
   },
   "Strap data, logs, coach and settings. NOOP starts again with setup.": {
-   "th": "ข้อมูลสาย บันทึก โค้ช และการตั้งค่า Pulsar จะเริ่มตั้งค่าใหม่"
+   "th": "ข้อมูลสาย บันทึก โค้ช และการตั้งค่า Rhova จะเริ่มตั้งค่าใหม่"
   },
   "Strap notices": {
    "th": "แจ้งเตือนของสาย"
@@ -39136,7 +39136,7 @@
    "th": "จดหมายตอนเช้า"
   },
   "The next letters take it into account. You can take it back here or on What Forge learned about you.": {
-   "th": "จดหมายฉบับหน้าจะนำไปใช้ ยกเลิกได้ที่นี่หรือในหน้าสิ่งที่ Pulsar เรียนรู้"
+   "th": "จดหมายฉบับหน้าจะนำไปใช้ ยกเลิกได้ที่นี่หรือในหน้าสิ่งที่ Rhova เรียนรู้"
   },
   "The photo goes to %@ with your message.": {
    "th": "รูปจะถูกส่งไปที่ %@ พร้อมข้อความของคุณ"
@@ -39154,13 +39154,13 @@
    "th": "จดหมายรายสัปดาห์"
   },
   "This copy of NOOP needs signing again in %lld days. Make a backup before you install it again, in case the new install starts empty.": {
-   "th": "Pulsar ชุดนี้ต้อง sign ใหม่อีก %lld วัน สำรองข้อมูลก่อนติดตั้งใหม่เผื่อข้อมูลหาย"
+   "th": "Rhova ชุดนี้ต้อง sign ใหม่อีก %lld วัน สำรองข้อมูลก่อนติดตั้งใหม่เผื่อข้อมูลหาย"
   },
   "This copy of NOOP needs signing again today. Make a backup before you install it again, in case the new install starts empty.": {
-   "th": "Pulsar ชุดนี้ต้อง sign ใหม่วันนี้ สำรองข้อมูลก่อนติดตั้งใหม่เผื่อข้อมูลหาย"
+   "th": "Rhova ชุดนี้ต้อง sign ใหม่วันนี้ สำรองข้อมูลก่อนติดตั้งใหม่เผื่อข้อมูลหาย"
   },
   "This copy of NOOP needs signing again tomorrow. Make a backup before you install it again, in case the new install starts empty.": {
-   "th": "Pulsar ชุดนี้ต้อง sign ใหม่พรุ่งนี้ สำรองข้อมูลก่อนติดตั้งใหม่เผื่อข้อมูลหาย"
+   "th": "Rhova ชุดนี้ต้อง sign ใหม่พรุ่งนี้ สำรองข้อมูลก่อนติดตั้งใหม่เผื่อข้อมูลหาย"
   },
   "This describes the night. One night does not show what caused it.": {
    "th": "ใช้อธิบายภาพรวมเมื่อคืน คืนเดียวบอกสาเหตุไม่ได้"
@@ -39211,7 +39211,7 @@
    "th": "เตือนชั่งน้ำหนัก"
   },
   "What NOOP wrote into Apple Health": {
-   "th": "สิ่งที่ Pulsar เขียนลง Apple Health"
+   "th": "สิ่งที่ Rhova เขียนลง Apple Health"
   },
   "What goes": {
    "th": "สิ่งที่จะหายไป"
@@ -39478,7 +39478,7 @@
    "th": "แนวโน้มเบื้องต้น อาจยังเป็นเรื่องบังเอิญ"
   },
   "A letter about the year, from what Forge stored": {
-   "th": "จดหมายสรุปทั้งปีจากข้อมูลที่ Pulsar เก็บไว้"
+   "th": "จดหมายสรุปทั้งปีจากข้อมูลที่ Rhova เก็บไว้"
   },
   "A letter about your year needs at least %lld days with data in this year.": {
    "th": "จดหมายสรุปปีต้องมีข้อมูลอย่างน้อย %lld วันในปีนี้"
@@ -39508,7 +39508,7 @@
    "th": "ชัดเจน ผ่านการตรวจความบังเอิญแล้ว"
   },
   "Crossing time zones? Enter where you are going and when, and Forge plans light and sleep day by day from your usual nights. When your phone changes time zone by two hours or more, Forge offers this by itself.": {
-   "th": "จะข้ามไทม์โซนไหม ใส่ปลายทางและเวลา แล้ว Pulsar จะวางแผนแสงและการนอนให้ทีละวัน เมื่อโทรศัพท์เปลี่ยนไทม์โซน 2 ชม. ขึ้นไป จะเสนอให้เอง"
+   "th": "จะข้ามไทม์โซนไหม ใส่ปลายทางและเวลา แล้ว Rhova จะวางแผนแสงและการนอนให้ทีละวัน เมื่อโทรศัพท์เปลี่ยนไทม์โซน 2 ชม. ขึ้นไป จะเสนอให้เอง"
   },
   "Day %lld of %lld of your plan": {
    "th": "วันที่ %lld จาก %lld ของแผน"
@@ -39517,10 +39517,10 @@
    "th": "วันที่ %lld จาก %lld: %@ เทียบกับก่อนหน้า"
   },
   "Days of %@ so far with data in Forge: %lld. Nights recorded among them: %lld.": {
-   "th": "วันใน %@ ที่มีข้อมูลใน Pulsar: %lld วัน บันทึกการนอน: %lld คืน"
+   "th": "วันใน %@ ที่มีข้อมูลใน Rhova: %lld วัน บันทึกการนอน: %lld คืน"
   },
   "Days of %@ with data in Forge: %lld. Nights recorded among them: %lld.": {
-   "th": "วันใน %@ ที่มีข้อมูลใน Pulsar: %lld วัน บันทึกการนอน: %lld คืน"
+   "th": "วันใน %@ ที่มีข้อมูลใน Rhova: %lld วัน บันทึกการนอน: %lld คืน"
   },
   "Deleted: fast of %@": {
    "th": "ลบแล้ว: ช่วงอดวันที่ %@"
@@ -39541,7 +39541,7 @@
    "th": "ตัวเลขด้านล่างทั้งหมดมาจากวันเหล่านั้น"
   },
   "Every lab night was recorded with other wrist devices. Forge ran its own calculation over those recordings. The strap's heart readings themselves were not compared with a chest ECG or a medical finger clip.": {
-   "th": "คืนในแล็บทั้งหมดบันทึกด้วยอุปกรณ์ข้อมืออื่นแล้วให้ Pulsar คำนวณซ้ำ ไม่ได้เทียบค่าหัวใจจากสายกับเครื่อง ECG หรือที่หนีบนิ้ว"
+   "th": "คืนในแล็บทั้งหมดบันทึกด้วยอุปกรณ์ข้อมืออื่นแล้วให้ Rhova คำนวณซ้ำ ไม่ได้เทียบค่าหัวใจจากสายกับเครื่อง ECG หรือที่หนีบนิ้ว"
   },
   "Every line of the app can be read on GitHub, the lab checks on this page included.": {
    "th": "อ่านโค้ดทุกบรรทัดของแอปได้บน GitHub รวมถึงผลตรวจแล็บในหน้านี้"
@@ -39559,13 +39559,13 @@
    "th": "ตัวจับเวลาอดอาหาร"
   },
   "Forge counts too much dream sleep: about %lld minutes in every 100 more than the lab.": {
-   "th": "Pulsar นับช่วงหลับฝันเกินไปราว %lld นาทีต่อ 100 นาทีเทียบกับแล็บ"
+   "th": "Rhova นับช่วงหลับฝันเกินไปราว %lld นาทีต่อ 100 นาทีเทียบกับแล็บ"
   },
   "Forge is not a medical device. These figures say how well its calculation matched a sleep lab, nothing more.": {
-   "th": "Pulsar ไม่ใช่อุปกรณ์ทางการแพทย์ ตัวเลขนี้บอกแค่ว่าคำนวณใกล้เคียงแล็บแค่ไหน"
+   "th": "Rhova ไม่ใช่อุปกรณ์ทางการแพทย์ ตัวเลขนี้บอกแค่ว่าคำนวณใกล้เคียงแล็บแค่ไหน"
   },
   "Forge stops offering the plan for this trip": {
-   "th": "Pulsar จะหยุดเสนอแผนสำหรับทริปนี้"
+   "th": "Rhova จะหยุดเสนอแผนสำหรับทริปนี้"
   },
   "From %lld days with it and %lld without.": {
    "th": "จากวันที่ทำ %lld วัน และไม่ทำ %lld วัน"
@@ -39583,16 +39583,16 @@
    "th": "จากข้อมูลของคุณ %lld คืน"
   },
   "From today, Forge can compare the nights you rated with the measured ones.": {
-   "th": "ตั้งแต่วันนี้ Pulsar จะเทียบคืนที่คุณให้คะแนนกับข้อมูลที่วัดได้"
+   "th": "ตั้งแต่วันนี้ Rhova จะเทียบคืนที่คุณให้คะแนนกับข้อมูลที่วัดได้"
   },
   "From today, Forge knows a first pattern in your days.": {
-   "th": "ตั้งแต่วันนี้ Pulsar พบรูปแบบแรกในข้อมูลของคุณแล้ว"
+   "th": "ตั้งแต่วันนี้ Rhova พบรูปแบบแรกในข้อมูลของคุณแล้ว"
   },
   "From today, Forge knows how %@ goes together with your %@.": {
-   "th": "ตั้งแต่วันนี้ Pulsar รู้แล้วว่า %@ ไปด้วยกันกับ %@ ของคุณอย่างไร"
+   "th": "ตั้งแต่วันนี้ Rhova รู้แล้วว่า %@ ไปด้วยกันกับ %@ ของคุณอย่างไร"
   },
   "From today, Forge knows your own baseline for Charge.": {
-   "th": "ตั้งแต่วันนี้ Pulsar รู้ค่าฐาน Charge ของคุณแล้ว"
+   "th": "ตั้งแต่วันนี้ Rhova รู้ค่าฐาน Charge ของคุณแล้ว"
   },
   "General guidance from body clock research on light and sleep timing, not a measurement of your body clock. Times are local time where you are going.": {
    "th": "คำแนะนำทั่วไปเรื่องแสงและเวลานอนตามงานวิจัย ไม่ใช่การวัดนาฬิกาชีวภาพจริง เวลาเป็นเวลาท้องถิ่นปลายทาง"
@@ -39607,7 +39607,7 @@
    "th": "%@ ไปด้วยกันกับ %@ ของคุณอย่างไร"
   },
   "How accurate is Forge?": {
-   "th": "Pulsar แม่นแค่ไหน"
+   "th": "Rhova แม่นแค่ไหน"
   },
   "How accurate is this? Read more here": {
    "th": "ค่านี้แม่นแค่ไหน อ่านเพิ่มเติมที่นี่"
@@ -39724,16 +39724,16 @@
    "th": "ในคืนเดียว เวลาตื่นอาจคลาดเคลื่อนราว %lld นาทีต่อ 100 นาที"
   },
   "On a typical night Forge starts your sleep about %lld minutes earlier than the lab.": {
-   "th": "ในคืนปกติ Pulsar เริ่มนับว่าหลับเร็วกว่าแล็บราว %lld นาที"
+   "th": "ในคืนปกติ Rhova เริ่มนับว่าหลับเร็วกว่าแล็บราว %lld นาที"
   },
   "On a typical night Forge's wake-up time matches the lab's to the minute.": {
-   "th": "ในคืนปกติเวลาตื่นของ Pulsar ตรงกับแล็บระดับนาที"
+   "th": "ในคืนปกติเวลาตื่นของ Rhova ตรงกับแล็บระดับนาที"
   },
   "On average Forge counts %lld to %lld minutes more sleep than the lab, depending on the lab set. A single night can be off by about %lld minutes either way.": {
-   "th": "เฉลี่ยแล้ว Pulsar นับเวลานอนมากกว่าแล็บ %lld ถึง %lld นาที แล้วแต่ชุดข้อมูล คืนเดียวอาจคลาดเคลื่อนได้ราว %lld นาที"
+   "th": "เฉลี่ยแล้ว Rhova นับเวลานอนมากกว่าแล็บ %lld ถึง %lld นาที แล้วแต่ชุดข้อมูล คืนเดียวอาจคลาดเคลื่อนได้ราว %lld นาที"
   },
   "On average Forge finds as much deep sleep as the lab, about %lld minutes in every 100. A single night can be off by about %lld minutes in every 100.": {
-   "th": "เฉลี่ยแล้ว Pulsar นับหลับลึกใกล้เคียงแล็บ ราว %lld นาทีต่อ 100 นาที คืนเดียวอาจคลาดเคลื่อนราว %lld นาทีต่อ 100 นาที"
+   "th": "เฉลี่ยแล้ว Rhova นับหลับลึกใกล้เคียงแล็บ ราว %lld นาทีต่อ 100 นาที คืนเดียวอาจคลาดเคลื่อนราว %lld นาทีต่อ 100 นาที"
   },
   "On half of the %lld days with a Charge it lay between %lld and %lld.": {
    "th": "ครึ่งหนึ่งของ %lld วันที่มี Charge ค่าอยู่ระหว่าง %lld ถึง %lld"
@@ -39742,7 +39742,7 @@
    "th": "ครึ่งหนึ่งของ %lld วันที่มี Effort ค่าอยู่ระหว่าง %@ ถึง %@"
   },
   "Only sessions that ended hard enough, with the pulse recorded right after, count. Forge reads no fitness verdict from this.": {
-   "th": "นับเฉพาะรอบที่จบหนักพอและมีชีพจรหลังจบ Pulsar ไม่ได้ใช้ตัดสินระดับความฟิต"
+   "th": "นับเฉพาะรอบที่จบหนักพอและมีชีพจรหลังจบ Rhova ไม่ได้ใช้ตัดสินระดับความฟิต"
   },
   "Only the time difference is kept, never where you are going.": {
    "th": "เก็บแค่ความต่างของเวลา ไม่เก็บจุดหมายปลายทาง"
@@ -39757,7 +39757,7 @@
    "th": "รูปแบบ: การค้นหารายสัปดาห์ยังไม่พบรูปแบบที่ชัดเจน"
   },
   "People scored each lab night from brain waves. Forge's own sleep calculation ran over the same recordings and was compared with them night by night.": {
-   "th": "นักวิจัยให้คะแนนการนอนจากคลื่นสมอง แล้วเทียบกับการคำนวณของ Pulsar คืนต่อคืน"
+   "th": "นักวิจัยให้คะแนนการนอนจากคลื่นสมอง แล้วเทียบกับการคำนวณของ Rhova คืนต่อคืน"
   },
   "Plan a different trip": {
    "th": "วางแผนทริปอื่น"
@@ -39769,7 +39769,7 @@
    "th": "วางแผนทริป"
   },
   "Pull your strap's stored history into NOOP now.": {
-   "th": "ดึงประวัติที่เก็บในสายเข้า Pulsar ตอนนี้"
+   "th": "ดึงประวัติที่เก็บในสายเข้า Rhova ตอนนี้"
   },
   "Remove this trip?": {
    "th": "ลบทริปนี้ไหม"
@@ -39799,7 +39799,7 @@
    "th": "เวลาเดียวกับที่นี่"
   },
   "Says once when Forge has learned something new about you": {
-   "th": "แจ้งหนึ่งครั้งเมื่อ Pulsar เรียนรู้สิ่งใหม่เกี่ยวกับคุณ"
+   "th": "แจ้งหนึ่งครั้งเมื่อ Rhova เรียนรู้สิ่งใหม่เกี่ยวกับคุณ"
   },
   "See the plan": {
    "th": "ดูแผน"
@@ -39835,7 +39835,7 @@
    "th": "4.0 จับการขยับได้หยาบกว่า ระยะการนอนและการแยกเวลานอนหลับจึงแม่นน้อยลง"
   },
   "The 5.0 and MG measure it themselves during the night. Forge shows it but uses it in no score. The 4.0 does not send it.": {
-   "th": "5.0 และ MG วัดเองตอนกลางคืน Pulsar แสดงให้ดูแต่ไม่นำมาคิดคะแนน ส่วน 4.0 ไม่ส่งค่านี้"
+   "th": "5.0 และ MG วัดเองตอนกลางคืน Rhova แสดงให้ดูแต่ไม่นำมาคิดคะแนน ส่วน 4.0 ไม่ส่งค่านี้"
   },
   "The biggest change was in heart rate variability: %lld ms in %@ (%lld nights), %lld ms in %@ (%lld nights).": {
    "th": "เปลี่ยนมากที่สุดที่ HRV: %lld ms ใน %@ (%lld คืน) และ %lld ms ใน %@ (%lld คืน)"
@@ -39853,10 +39853,10 @@
    "th": "อุปกรณ์ข้อมือแยกการนอนนิ่งๆ กับการหลับไม่ได้ จึงมักเริ่มนับเร็วกว่าจริง ถ้าเห็นว่าใช้โทรศัพท์จะนับเป็นตื่น"
   },
   "These are the figures as Forge stored them. They describe the year; they are no verdict on it.": {
-   "th": "ตัวเลขเหล่านี้มาจากที่ Pulsar เก็บไว้ ใช้อธิบายทั้งปี ไม่ใช่การตัดสิน"
+   "th": "ตัวเลขเหล่านี้มาจากที่ Rhova เก็บไว้ ใช้อธิบายทั้งปี ไม่ใช่การตัดสิน"
   },
   "They are Forge's own. No lab measures them, so there is nothing to check them against. How each one is worked out is open in the app and in the code.": {
-   "th": "เป็นคะแนนของ Pulsar เอง ไม่มีแล็บไหนวัดให้เทียบ วิธีคำนวณเปิดเผยในแอปและโค้ด"
+   "th": "เป็นคะแนนของ Rhova เอง ไม่มีแล็บไหนวัดให้เทียบ วิธีคำนวณเปิดเผยในแอปและโค้ด"
   },
   "This plan has ended. Your body clock should be on local time by now.": {
    "th": "แผนนี้จบแล้ว นาฬิกาชีวภาพของคุณน่าจะตรงเวลาท้องถิ่นแล้ว"
@@ -39895,7 +39895,7 @@
    "th": "ตอนตื่น"
   },
   "What Forge knows now": {
-   "th": "สิ่งที่ Pulsar รู้ตอนนี้"
+   "th": "สิ่งที่ Rhova รู้ตอนนี้"
   },
   "What each heart figure is. None of them was compared with a lab measurement here.": {
    "th": "ความหมายของแต่ละค่าหัวใจ ยังไม่ได้เทียบกับผลแล็บในหน้านี้"
@@ -39952,7 +39952,7 @@
    "th": "ค่าฐาน Charge ของคุณเอง"
   },
   "Your phone is now %@. Forge has a plan for light and sleep to help your body clock follow.": {
-   "th": "ตอนนี้โทรศัพท์อยู่ %@ Pulsar มีแผนแสงและการนอนช่วยปรับเวลาให้"
+   "th": "ตอนนี้โทรศัพท์อยู่ %@ Rhova มีแผนแสงและการนอนช่วยปรับเวลาให้"
   },
   "Your three daily scores": {
    "th": "คะแนนรายวันทั้งสาม"
@@ -39967,7 +39967,7 @@
    "th": "ปีนี้ของคุณจนถึงตอนนี้: %@"
   },
   "Your year with Forge: %@": {
-   "th": "ปีของคุณกับ Pulsar: %@"
+   "th": "ปีของคุณกับ Rhova: %@"
   },
   "After your correction: %@": {
    "th": "หลังแก้ไข: %@"
@@ -39997,7 +39997,7 @@
    "th": "ดึงมา %lld ข้าม %lld"
   },
   "A structure Forge cannot guide.": {
-   "th": "โครงสร้างนี้ Pulsar แนะนำตามไม่ได้"
+   "th": "โครงสร้างนี้ Rhova แนะนำตามไม่ได้"
   },
   "Already sent to intervals.icu.": {
    "th": "ส่งไป intervals.icu แล้ว"
@@ -40027,7 +40027,7 @@
    "th": "เชื่อมต่อในชื่อ %@"
   },
   "Data goes only to your own intervals.icu account. Forge runs no server for it.": {
-   "th": "ข้อมูลส่งไปบัญชี intervals.icu ของคุณเท่านั้น Pulsar ไม่มีเซิร์ฟเวอร์กลาง"
+   "th": "ข้อมูลส่งไปบัญชี intervals.icu ของคุณเท่านั้น Rhova ไม่มีเซิร์ฟเวอร์กลาง"
   },
   "Days sent: %lld": {
    "th": "ส่งแล้ว %lld วัน"
@@ -40063,13 +40063,13 @@
    "th": "กำลังดึงแผน"
   },
   "Forge does not guide this sport.": {
-   "th": "Pulsar ไม่รองรับการนำซ้อมกีฬานี้"
+   "th": "Rhova ไม่รองรับการนำซ้อมกีฬานี้"
   },
   "Forge does not know your heart-rate zones yet.": {
-   "th": "Pulsar ยังไม่รู้โซนชีพจรของคุณ"
+   "th": "Rhova ยังไม่รู้โซนชีพจรของคุณ"
   },
   "Forge guides it by heart rate": {
-   "th": "Pulsar นำซ้อมด้วยชีพจร"
+   "th": "Rhova นำซ้อมด้วยชีพจร"
   },
   "Forge has nothing to send for these days yet.": {
    "th": "ยังไม่มีข้อมูลของวันเหล่านี้ให้ส่ง"
@@ -40081,7 +40081,7 @@
    "th": "ชีพจรตอนหลับ"
   },
   "Heart-rate targets Forge cannot convert.": {
-   "th": "เป้าหมายชีพจรนี้ Pulsar แปลงไม่ได้"
+   "th": "เป้าหมายชีพจรนี้ Rhova แปลงไม่ได้"
   },
   "In intervals.icu under Settings, Developer settings.": {
    "th": "อยู่ใน intervals.icu เมนู Settings › Developer settings"
@@ -40114,7 +40114,7 @@
    "th": "ยังไม่ได้ดึงแผน"
   },
   "No steps Forge can read.": {
-   "th": "ไม่มีขั้นตอนที่ Pulsar อ่านได้"
+   "th": "ไม่มีขั้นตอนที่ Rhova อ่านได้"
   },
   "Nothing planned for the next 14 days.": {
    "th": "ไม่มีแผนใน 14 วันข้างหน้า"
@@ -40123,7 +40123,7 @@
    "th": "เมื่อกดปุ่ม"
   },
   "Only workouts Forge recorded itself go up automatically.": {
-   "th": "เฉพาะเวิร์กเอาต์ที่ Pulsar บันทึกเองเท่านั้นที่จะส่งอัตโนมัติ"
+   "th": "เฉพาะเวิร์กเอาต์ที่ Rhova บันทึกเองเท่านั้นที่จะส่งอัตโนมัติ"
   },
   "Pace targets only.": {
    "th": "มีเฉพาะเป้าหมายเพซ"
@@ -40132,7 +40132,7 @@
    "th": "เวิร์กเอาต์ที่วางแผนไว้"
   },
   "Power targets only. Forge does not measure power.": {
-   "th": "มีเฉพาะเป้าหมายกำลัง Pulsar ไม่ได้วัดกำลัง"
+   "th": "มีเฉพาะเป้าหมายกำลัง Rhova ไม่ได้วัดกำลัง"
   },
   "Preview and send": {
    "th": "พรีวิวและส่ง"
@@ -40195,13 +40195,13 @@
    "th": "สิ่งที่ส่งไปแล้ว"
   },
   "Workouts Forge can guide are offered first when you start intervals.": {
-   "th": "เมื่อเริ่มอินเทอร์วัล จะขึ้นเวิร์กเอาต์ที่ Pulsar นำซ้อมได้ก่อน"
+   "th": "เมื่อเริ่มอินเทอร์วัล จะขึ้นเวิร์กเอาต์ที่ Rhova นำซ้อมได้ก่อน"
   },
   "intervals.icu": {
    "th": "intervals.icu"
   },
   "intervals.icu asks for a pause. Forge tries again next time.": {
-   "th": "intervals.icu ขอให้พักก่อน Pulsar จะลองใหม่ครั้งหน้า"
+   "th": "intervals.icu ขอให้พักก่อน Rhova จะลองใหม่ครั้งหน้า"
   },
   "intervals.icu did not answer.": {
    "th": "intervals.icu ไม่ตอบกลับ"
@@ -40213,22 +40213,22 @@
    "th": "intervals.icu ใช้งานไม่ได้มาสามวันแล้ว"
   },
   "intervals.icu sent an answer Forge cannot read.": {
-   "th": "intervals.icu ส่งคำตอบที่ Pulsar อ่านไม่ได้"
+   "th": "intervals.icu ส่งคำตอบที่ Rhova อ่านไม่ได้"
   },
   "Changed since, so this can no longer be undone.": {
    "th": "มีการแก้ไขไปแล้ว จึงย้อนกลับไม่ได้"
   },
   "A watch is not a chest strap. It does well at sleep, steps, workouts and fitness, and reads heart-rate variability less densely than a strap does all night. So recovery takes a few nights to calibrate, a few features that need a strap's motion are not offered, and a couple of metrics depend on your watch model. Every watch-derived number carries a confidence, and where the watch cannot measure something, NOOP shows nothing instead of a made-up figure.": {
-   "th": "นาฬิกาไม่เหมือนสายคาดอก วัดการนอน ก้าว เวิร์กเอาต์ และความฟิตได้ดี แต่วัด HRV ถี่น้อยกว่าสายตลอดคืน คะแนนจึงต้องปรับเทียบไม่กี่คืน ฟีเจอร์ที่ต้องใช้การขยับจากสายจะไม่มี และบางค่าขึ้นอยู่กับรุ่นนาฬิกา ทุกค่าจากนาฬิกาจะแสดงระดับความมั่นใจ ถ้าวัดไม่ได้ Pulsar จะไม่เดาตัวเลขขึ้นมา"
+   "th": "นาฬิกาไม่เหมือนสายคาดอก วัดการนอน ก้าว เวิร์กเอาต์ และความฟิตได้ดี แต่วัด HRV ถี่น้อยกว่าสายตลอดคืน คะแนนจึงต้องปรับเทียบไม่กี่คืน ฟีเจอร์ที่ต้องใช้การขยับจากสายจะไม่มี และบางค่าขึ้นอยู่กับรุ่นนาฬิกา ทุกค่าจากนาฬิกาจะแสดงระดับความมั่นใจ ถ้าวัดไม่ได้ Rhova จะไม่เดาตัวเลขขึ้นมา"
   },
   "A watch measures your pulse every few minutes, mostly while your wrist is still, so short climbs and walks can fall between two readings. NOOP estimates those minutes from the watch's movement. Effort then counts them as estimated. Never feeds Charge or the illness check.": {
-   "th": "นาฬิกาวัดชีพจรทุกไม่กี่นาที ช่วงเดินหรือขึ้นเนินสั้นๆ อาจตกหล่น Pulsar เลยประมาณช่วงนั้นจากการขยับของนาฬิกาแล้วนับใน Effort แบบประมาณ ไม่นำไปคิด Charge หรือเช็กอาการป่วย"
+   "th": "นาฬิกาวัดชีพจรทุกไม่กี่นาที ช่วงเดินหรือขึ้นเนินสั้นๆ อาจตกหล่น Rhova เลยประมาณช่วงนั้นจากการขยับของนาฬิกาแล้วนับใน Effort แบบประมาณ ไม่นำไปคิด Charge หรือเช็กอาการป่วย"
   },
   "A watch works too": {
    "th": "ใช้นาฬิกาก็ได้"
   },
   "Acts as a standard Bluetooth heart-rate sensor. Shares the live heart rate NOOP is receiving, which needs a strap or a chest strap: the Apple Watch does not stream one all day. Shares only while this screen is open.": {
-   "th": "ทำตัวเป็นเซนเซอร์ชีพจรบลูทูธมาตรฐาน แชร์ชีพจรสดที่ Pulsar รับอยู่ ซึ่งต้องใช้สายหรือสายคาดอก (Apple Watch ไม่ส่งต่อเนื่องทั้งวัน) แชร์เฉพาะตอนเปิดหน้านี้อยู่"
+   "th": "ทำตัวเป็นเซนเซอร์ชีพจรบลูทูธมาตรฐาน แชร์ชีพจรสดที่ Rhova รับอยู่ ซึ่งต้องใช้สายหรือสายคาดอก (Apple Watch ไม่ส่งต่อเนื่องทั้งวัน) แชร์เฉพาะตอนเปิดหน้านี้อยู่"
   },
   "Apple Health · %@": {
    "th": "Apple Health · %@"
@@ -40270,7 +40270,7 @@
    "th": "เบื้องต้น: ตาชั่งมากกว่า Apple Watch ราว %lld %% จะมั่นใจได้เมื่อครบ 6 สัปดาห์"
   },
   "For haptic guidance, open the breathing exercise in the NOOP app on your Apple Watch.": {
-   "th": "ถ้าอยากได้แรงสั่นนำทาง ให้เปิดการฝึกหายใจในแอป Pulsar บน Apple Watch"
+   "th": "ถ้าอยากได้แรงสั่นนำทาง ให้เปิดการฝึกหายใจในแอป Rhova บน Apple Watch"
   },
   "Hour by hour": {
    "th": "รายชั่วโมง"
@@ -40282,13 +40282,13 @@
    "th": "การปรับเทียบคะแนนการฟื้นตัว"
   },
   "If you wear an Apple Watch and a strap, NOOP also scores the watch's nights and days on their own, so you can see how close the two come. Today keeps showing the strap.": {
-   "th": "ถ้าใส่ทั้ง Apple Watch และสาย Pulsar จะคิดคะแนนของนาฬิกาแยกให้เทียบกันได้ ส่วนหน้าวันนี้จะยังแสดงของสาย"
+   "th": "ถ้าใส่ทั้ง Apple Watch และสาย Rhova จะคิดคะแนนของนาฬิกาแยกให้เทียบกันได้ ส่วนหน้าวันนี้จะยังแสดงของสาย"
   },
   "In the Health app, set a sleep schedule and turn on Track Sleep with Apple Watch.": {
    "th": "ในแอป Health ตั้งตารางนอนแล้วเปิด Track Sleep with Apple Watch"
   },
   "It reads a strap's motion, which the watch does not give NOOP. Your watch's own stand reminders still work.": {
-   "th": "ต้องใช้การขยับจากสายซึ่งนาฬิกาไม่ได้ส่งให้ Pulsar แต่เตือนให้ยืนของนาฬิกายังทำงานปกติ"
+   "th": "ต้องใช้การขยับจากสายซึ่งนาฬิกาไม่ได้ส่งให้ Rhova แต่เตือนให้ยืนของนาฬิกายังทำงานปกติ"
   },
   "Led by your heart-rate variability versus your own baseline. The watch samples HRV rather than streaming it, so this needs about four nights to give a first score and about two weeks to settle. Until then NOOP shows “needs more data”, never a guessed number.": {
    "th": "อิงจาก HRV เทียบกับค่าปกติของคุณ นาฬิกาวัดเป็นช่วงๆ ไม่ได้ต่อเนื่อง เลยต้องใช้ราว 4 คืนสำหรับคะแนนแรกและราว 2 สัปดาห์เพื่อให้นิ่ง ระหว่างนั้นจะแสดงว่าต้องการข้อมูลเพิ่มแทนการเดา"
@@ -40303,40 +40303,40 @@
    "th": "วัดโดย Apple Watch"
   },
   "NOOP cannot spot a workout you did not start, because that needs a strap's motion. Workouts your watch records itself do arrive.": {
-   "th": "Pulsar ตรวจจับเวิร์กเอาต์ที่ไม่ได้กดเริ่มเองไม่ได้เพราะต้องใช้การขยับจากสาย แต่เวิร์กเอาต์ที่นาฬิกาบันทึกเองจะเข้ามาปกติ"
+   "th": "Rhova ตรวจจับเวิร์กเอาต์ที่ไม่ได้กดเริ่มเองไม่ได้เพราะต้องใช้การขยับจากสาย แต่เวิร์กเอาต์ที่นาฬิกาบันทึกเองจะเข้ามาปกติ"
   },
   "NOOP is a personal, open project: not the WHOOP app, and not affiliated with WHOOP. It reads a strap or watch you own, on your own device. Treat it as a capable work-in-progress rather than a finished product.": {
-   "th": "Pulsar เป็นโปรเจกต์เปิดส่วนตัว ไม่ใช่แอป WHOOP และไม่เกี่ยวข้องกับ WHOOP ใช้อ่านสายหรือนาฬิกาของคุณบนเครื่องของคุณเอง"
+   "th": "Rhova เป็นโปรเจกต์เปิดส่วนตัว ไม่ใช่แอป WHOOP และไม่เกี่ยวข้องกับ WHOOP ใช้อ่านสายหรือนาฬิกาของคุณบนเครื่องของคุณเอง"
   },
   "NOOP is not on your Apple Watch, so this shows the latest reading from Apple Health.": {
-   "th": "ยังไม่ได้ติดตั้ง Pulsar บน Apple Watch เลยแสดงค่าล่าสุดจาก Apple Health แทน"
+   "th": "ยังไม่ได้ติดตั้ง Rhova บน Apple Watch เลยแสดงค่าล่าสุดจาก Apple Health แทน"
   },
   "NOOP is not on your watch yet. Install it in the Watch app on your iPhone.": {
-   "th": "ยังไม่มี Pulsar บนนาฬิกา ติดตั้งได้ในแอป Watch บน iPhone"
+   "th": "ยังไม่มี Rhova บนนาฬิกา ติดตั้งได้ในแอป Watch บน iPhone"
   },
   "NOOP on Apple Watch": {
-   "th": "Pulsar บน Apple Watch"
+   "th": "Rhova บน Apple Watch"
   },
   "NOOP reads one wearable from Apple Health so two never mix. Automatic keeps the one that measured the most nights. A change reads that wearable's history again.": {
-   "th": "Pulsar อ่านจากอุปกรณ์เดียวใน Apple Health เพื่อไม่ให้ข้อมูลปนกัน อัตโนมัติจะเลือกเครื่องที่วัดได้หลายคืนสุด"
+   "th": "Rhova อ่านจากอุปกรณ์เดียวใน Apple Health เพื่อไม่ให้ข้อมูลปนกัน อัตโนมัติจะเลือกเครื่องที่วัดได้หลายคืนสุด"
   },
   "NOOP reads the ring itself. That needs one decision first.": {
-   "th": "Pulsar อ่านจากแหวนโดยตรง ต้องตัดสินใจข้อนี้ก่อน"
+   "th": "Rhova อ่านจากแหวนโดยตรง ต้องตัดสินใจข้อนี้ก่อน"
   },
   "NOOP takes the ring over": {
-   "th": "ให้ Pulsar ดูแลแหวนแทน"
+   "th": "ให้ Rhova ดูแลแหวนแทน"
   },
   "NOOP takes the ring over and reads it directly over Bluetooth, without the Oura app. Tested on few rings so far.": {
-   "th": "Pulsar จะอ่านแหวนผ่านบลูทูธโดยตรง ไม่ต้องใช้แอป Oura ยังทดสอบกับแหวนไม่กี่วง"
+   "th": "Rhova จะอ่านแหวนผ่านบลูทูธโดยตรง ไม่ต้องใช้แอป Oura ยังทดสอบกับแหวนไม่กี่วง"
   },
   "NOOP talks to the ring directly over Bluetooth. No Oura account, no server.": {
-   "th": "Pulsar คุยกับแหวนผ่านบลูทูธโดยตรง ไม่ต้องมีบัญชี Oura หรือเซิร์ฟเวอร์"
+   "th": "Rhova คุยกับแหวนผ่านบลูทูธโดยตรง ไม่ต้องมีบัญชี Oura หรือเซิร์ฟเวอร์"
   },
   "NOOP works with a WHOOP strap, an Apple Watch or an Oura ring.": {
-   "th": "Pulsar ใช้ได้กับสาย WHOOP, Apple Watch หรือแหวน Oura"
+   "th": "Rhova ใช้ได้กับสาย WHOOP, Apple Watch หรือแหวน Oura"
   },
   "NOOP's reminders reach your Apple Watch like any notification from %@. No need to reach for it.": {
-   "th": "ตัวเตือนจาก Pulsar จะเข้า Apple Watch เหมือนการแจ้งเตือนจาก %@ ไม่ต้องหยิบโทรศัพท์"
+   "th": "ตัวเตือนจาก Rhova จะเข้า Apple Watch เหมือนการแจ้งเตือนจาก %@ ไม่ต้องหยิบโทรศัพท์"
   },
   "Nap detection": {
    "th": "ตรวจจับการงีบ"
@@ -40345,7 +40345,7 @@
    "th": "ยังไม่ได้จับคู่ Apple Watch กับ iPhone เครื่องนี้"
   },
   "No account, no cloud, no sync. NOOP reads only your strap or watch and keeps everything local. Your data is yours alone.": {
-   "th": "ไม่มีบัญชี ไม่มีคลาวด์ ไม่มีซิงก์ Pulsar อ่านแค่สายหรือนาฬิกาแล้วเก็บทุกอย่างไว้ในเครื่อง ข้อมูลเป็นของคุณคนเดียว"
+   "th": "ไม่มีบัญชี ไม่มีคลาวด์ ไม่มีซิงก์ Rhova อ่านแค่สายหรือนาฬิกาแล้วเก็บทุกอย่างไว้ในเครื่อง ข้อมูลเป็นของคุณคนเดียว"
   },
   "No heart rate from your Apple Watch yet. Keep it on your wrist and near your iPhone.": {
    "th": "ยังไม่มีชีพจรจาก Apple Watch สวมไว้บนข้อมือและให้อยู่ใกล้ iPhone"
@@ -40357,7 +40357,7 @@
    "th": "ยังไม่มีชีพจรสด การแชร์ต้องใช้สายหรือสายคาดอก"
   },
   "No strap needed. NOOP reads your watch's heart rate, sleep and activity from Apple Health and scores them with the same formulas. The scores come close to a strap's, they are not the same.": {
-   "th": "ไม่ต้องมีสาย Pulsar อ่านชีพจร การนอน และกิจกรรมของนาฬิกาจาก Apple Health แล้วคิดคะแนนด้วยสูตรเดียวกัน ผลจะใกล้เคียงแต่ไม่เท่าสายเป๊ะ"
+   "th": "ไม่ต้องมีสาย Rhova อ่านชีพจร การนอน และกิจกรรมของนาฬิกาจาก Apple Health แล้วคิดคะแนนด้วยสูตรเดียวกัน ผลจะใกล้เคียงแต่ไม่เท่าสายเป๊ะ"
   },
   "No stress history yet. The daily stress score appears after a few nights of heart rate from your Apple Watch. The hour-by-hour view needs a strap.": {
    "th": "ยังไม่มีประวัติความเครียด คะแนนรายวันจะขึ้นหลังใส่ Apple Watch นอนไม่กี่คืน ส่วนมุมมองรายชั่วโมงต้องใช้สาย"
@@ -40411,10 +40411,10 @@
    "th": "อยากใช้แอป Oura ต่อไปไหม"
   },
   "Recovery, NOOP's Charge score, is led by your heart-rate variability measured against your own personal baseline. Where the watch recorded a beat-to-beat series, NOOP works the variability out from those beats the way it does for a strap. Otherwise it uses the figure Apple states for the night, which is kept apart from a strap's. A chest strap streams beats densely all night, so it can learn the baseline fast. An Apple Watch records only a handful of series through the day plus overnight, so the signal is real but sparser.": {
-   "th": "คะแนน Charge ของ Pulsar อิงจาก HRV เทียบกับค่าฐานของคุณเอง ถ้านาฬิกามีข้อมูลจังหวะต่อจังหวะก็จะคำนวณแบบเดียวกับสาย ไม่งั้นจะใช้ค่าจาก Apple แยกกันไว้ Apple Watch วัดห่างกว่าสายคาดอก สัญญาณเลยบางกว่าแต่ยังใช้ได้จริง"
+   "th": "คะแนน Charge ของ Rhova อิงจาก HRV เทียบกับค่าฐานของคุณเอง ถ้านาฬิกามีข้อมูลจังหวะต่อจังหวะก็จะคำนวณแบบเดียวกับสาย ไม่งั้นจะใช้ค่าจาก Apple แยกกันไว้ Apple Watch วัดห่างกว่าสายคาดอก สัญญาณเลยบางกว่าแต่ยังใช้ได้จริง"
   },
   "Reset the ring in the Oura app first. NOOP then installs its own key, and the Oura app no longer works with this ring. To go back, pair it again in the Oura app.": {
-   "th": "รีเซ็ตแหวนในแอป Oura ก่อน Pulsar จะใส่ key ของตัวเองแล้วแอป Oura จะใช้กับแหวนวงนี้ไม่ได้อีก ถ้าจะกลับไปใช้ก็จับคู่ใหม่ในแอป Oura"
+   "th": "รีเซ็ตแหวนในแอป Oura ก่อน Rhova จะใส่ key ของตัวเองแล้วแอป Oura จะใช้กับแหวนวงนี้ไม่ได้อีก ถ้าจะกลับไปใช้ก็จับคู่ใหม่ในแอป Oura"
   },
   "Ring connected": {
    "th": "เชื่อมต่อแหวนแล้ว"
@@ -40447,7 +40447,7 @@
    "th": "คะแนน Charge จากนาฬิกาเลยเริ่มด้วยสถานะ “กำลังปรับเทียบ” ต้องมี HRV ราว 4 คืนก่อนแสดงคะแนนแรก และราว 2 สัปดาห์กว่าจะนิ่ง ก่อนครบจะยังไม่แสดงคะแนนแทนการเดา"
   },
   "The alarm rings on your Apple Watch at your wake time. Open the NOOP app on your watch once so it can take the alarm, and keep a backup alarm for anything you cannot miss.": {
-   "th": "นาฬิกาปลุกจะดังบน Apple Watch ตามเวลาตื่น เปิดแอป Pulsar บนนาฬิกาหนึ่งครั้งเพื่อให้รับปลุกได้ และควรตั้งปลุกสำรองไว้"
+   "th": "นาฬิกาปลุกจะดังบน Apple Watch ตามเวลาตื่น เปิดแอป Rhova บนนาฬิกาหนึ่งครั้งเพื่อให้รับปลุกได้ และควรตั้งปลุกสำรองไว้"
   },
   "The daily stress score works. The hour-by-hour view does not: the watch measures heart rate only every few minutes, so that view needs a strap.": {
    "th": "คะแนนความเครียดรายวันใช้ได้ ส่วนมุมมองรายชั่วโมงใช้ไม่ได้เพราะนาฬิกาวัดชีพจรทุกไม่กี่นาที ต้องใช้สาย"
@@ -40462,7 +40462,7 @@
    "th": "แถบความกระสับกระส่ายมาจากการขยับของสาย นาฬิกาไม่ได้ส่งข้อมูลนี้มา จึงไม่แสดง"
   },
   "The ring cannot buzz, so NOOP's reminders arrive as notifications on %@.": {
-   "th": "แหวนสั่นไม่ได้ ตัวเตือนจาก Pulsar เลยจะเข้าเป็นการแจ้งเตือนบน %@"
+   "th": "แหวนสั่นไม่ได้ ตัวเตือนจาก Rhova เลยจะเข้าเป็นการแจ้งเตือนบน %@"
   },
   "The watch alarm is a plain alarm": {
    "th": "ปลุกบนนาฬิกาเป็นปลุกธรรมดา"
@@ -40504,7 +40504,7 @@
    "th": "นาฬิกาทำอะไรได้บ้าง"
   },
   "Without a strap, NOOP takes your watch's sleep and readings from Apple Health. The scores use the same formulas and come close to a strap's, they are not the same.": {
-   "th": "ถ้าไม่มีสาย Pulsar จะดึงการนอนและค่าของนาฬิกาจาก Apple Health คิดด้วยสูตรเดียวกัน ใกล้เคียงแต่ไม่เท่าสายเป๊ะ"
+   "th": "ถ้าไม่มีสาย Rhova จะดึงการนอนและค่าของนาฬิกาจาก Apple Health คิดด้วยสูตรเดียวกัน ใกล้เคียงแต่ไม่เท่าสายเป๊ะ"
   },
   "Workout auto-detection": {
    "th": "ตรวจจับเวิร์กเอาต์อัตโนมัติ"
@@ -40513,13 +40513,13 @@
    "th": "Apple Watch ของคุณ"
   },
   "Your Apple Watch did not open NOOP. Open NOOP on the watch, then come back here.": {
-   "th": "Apple Watch ยังไม่ได้เปิด Pulsar ลองเปิดแอปบนนาฬิกาแล้วกลับมาที่นี่"
+   "th": "Apple Watch ยังไม่ได้เปิด Rhova ลองเปิดแอปบนนาฬิกาแล้วกลับมาที่นี่"
   },
   "Your Apple Watch rings at the time you set, as a plain alarm. It does not look for light sleep first. It needs the NOOP app on your watch, opened at least once. Keep your phone's built-in Clock alarm as your real backup.": {
-   "th": "Apple Watch จะปลุกตรงเวลาที่ตั้งแบบธรรมดา ไม่รอช่วงหลับตื้น ต้องเปิดแอป Pulsar บนนาฬิกาอย่างน้อยหนึ่งครั้ง และควรตั้งปลุกสำรองในโทรศัพท์ไว้"
+   "th": "Apple Watch จะปลุกตรงเวลาที่ตั้งแบบธรรมดา ไม่รอช่วงหลับตื้น ต้องเปิดแอป Rhova บนนาฬิกาอย่างน้อยหนึ่งครั้ง และควรตั้งปลุกสำรองในโทรศัพท์ไว้"
   },
   "Your Apple Watch wakes you at your wake time, as a plain alarm at the time you set. It needs the NOOP app on your watch.": {
-   "th": "Apple Watch จะปลุกตามเวลาที่ตั้งแบบธรรมดา ต้องมีแอป Pulsar บนนาฬิกา"
+   "th": "Apple Watch จะปลุกตามเวลาที่ตั้งแบบธรรมดา ต้องมีแอป Rhova บนนาฬิกา"
   },
   "Your Oura ring": {
    "th": "แหวน Oura ของคุณ"
@@ -40540,7 +40540,7 @@
    "th": "ระยะการนอนและ HRV กลางคืนมาจาก Apple Watch การตั้งค่าการนอนของสายจึงไม่ใช้"
   },
   "Your strap or watch measures, NOOP Forge shows what to do with it. Everything stays on %@.": {
-   "th": "สายหรือนาฬิกาเป็นคนวัด Pulsar บอกว่าควรทำอะไรต่อ ทุกอย่างอยู่บน %@"
+   "th": "สายหรือนาฬิกาเป็นคนวัด Rhova บอกว่าควรทำอะไรต่อ ทุกอย่างอยู่บน %@"
   },
   "Your watch alarm and the wind-down reminder both use this time. It only wakes you when the watch alarm is on.": {
    "th": "ทั้งปลุกบนนาฬิกาและเตือนเตรียมนอนใช้เวลานี้ จะปลุกเฉพาะเมื่อเปิดปลุกบนนาฬิกา"
@@ -40579,10 +40579,10 @@
    "th": "เฟิร์มแวร์เก็บประวัติไว้ให้แอปทางการอย่างเดียว ชีพจรสด HRV และ Effort ยังใช้ได้ตอนอยู่ใกล้โทรศัพท์ แต่ก้าว อุณหภูมิผิว ออกซิเจน และข้อมูลตอนห่างโทรศัพท์จะขาดไป"
   },
   "Firmware 50.43 and later can keep the stored data for the official app. Forge checks this in the first minutes after connecting.": {
-   "th": "เฟิร์มแวร์ 50.43 ขึ้นไปอาจกันข้อมูลไว้ให้แอปทางการ Pulsar จะเช็กให้ในไม่กี่นาทีแรกหลังเชื่อมต่อ"
+   "th": "เฟิร์มแวร์ 50.43 ขึ้นไปอาจกันข้อมูลไว้ให้แอปทางการ Rhova จะเช็กให้ในไม่กี่นาทีแรกหลังเชื่อมต่อ"
   },
   "Its firmware keeps your sleep, steps and recovery for the official app, so Forge only sees what arrives live. Strap Lab (straplab.org) can unlock it. Open Devices to see what still works.": {
-   "th": "เฟิร์มแวร์กันข้อมูลไว้ให้แอปทางการ Pulsar เลยเห็นแค่ค่าสด ปลดล็อกได้ที่ Strap Lab (straplab.org) เปิดหน้าอุปกรณ์เพื่อดูว่าอะไรยังใช้ได้"
+   "th": "เฟิร์มแวร์กันข้อมูลไว้ให้แอปทางการ Rhova เลยเห็นแค่ค่าสด ปลดล็อกได้ที่ Strap Lab (straplab.org) เปิดหน้าอุปกรณ์เพื่อดูว่าอะไรยังใช้ได้"
   },
   "Strap Lab (straplab.org) can unlock it.": {
    "th": "Strap Lab (straplab.org) สามารถปลดล็อกได้"
@@ -40609,7 +40609,7 @@
    "th": "มากกว่าแค่สาย"
   },
   "**NOOP without a strap (Beta).** An Apple Watch, or a watch or ring through Health Connect on Android, can stand in for the strap: its heart rate, HRV and sleep are scored like a strap's.": {
-   "th": "**Pulsar แบบไม่ต้องมีสาย (Beta)** ใช้ Apple Watch หรือนาฬิกา/แหวนผ่าน Health Connect บน Android แทนได้ คิดคะแนนเหมือนสาย"
+   "th": "**Rhova แบบไม่ต้องมีสาย (Beta)** ใช้ Apple Watch หรือนาฬิกา/แหวนผ่าน Health Connect บน Android แทนได้ คิดคะแนนเหมือนสาย"
   },
   "**intervals.icu.** Send your workouts and morning wellness there, bring its activities back and train its planned workouts as guided intervals.": {
    "th": "**intervals.icu** ส่งเวิร์กเอาต์และข้อมูลตอนเช้าไปได้ ดึงกิจกรรมกลับมา และซ้อมตามแผนแบบอินเทอร์วัลมีเสียงนำ"
@@ -40825,7 +40825,7 @@
    "th": "อ่านไม่ได้ ลองอีกครั้ง"
   },
   "One tap for each muscle. Forge sizes your next sets by it.": {
-   "th": "แตะกล้ามเนื้อละหนึ่งที Pulsar จะปรับเซ็ตครั้งหน้าให้ตามนั้น"
+   "th": "แตะกล้ามเนื้อละหนึ่งที Rhova จะปรับเซ็ตครั้งหน้าให้ตามนั้น"
   },
   "What follows": {
    "th": "สิ่งที่จะเปลี่ยน"
@@ -40864,7 +40864,7 @@
    "th": "ปุ่ม “เพิ่มเซ็ตวอร์ม” จะทำตามขั้นเหล่านี้ แต่ละท่าตั้งแยกได้ในโปรแกรม"
   },
   "Back to Forge's steps": {
-   "th": "กลับไปใช้ขั้นของ Pulsar"
+   "th": "กลับไปใช้ขั้นของ Rhova"
   },
   "Warm-up steps": {
    "th": "ขั้นวอร์มอัป"
@@ -40894,7 +40894,7 @@
    "th": "สถานที่"
   },
   "Name the weights you have and Forge only suggests those. Without a list nothing changes.": {
-   "th": "ระบุน้ำหนักที่มี Pulsar จะแนะนำเฉพาะที่มี ถ้าไม่ใส่ก็ใช้ตามปกติ"
+   "th": "ระบุน้ำหนักที่มี Rhova จะแนะนำเฉพาะที่มี ถ้าไม่ใส่ก็ใช้ตามปกติ"
   },
   "Add a weight": {
    "th": "เพิ่มน้ำหนัก"
@@ -41236,13 +41236,13 @@
    "th": "ไม่ใช้อุปกรณ์"
   },
   "Heavy strength work twice a week helped runners and cyclists in several reviews and trials. The choice of exercises, the sets and the easy weeks before a race are Forge's own rules of thumb. The loosening exercises are for comfort. They are not claimed to prevent injuries.": {
-   "th": "การยกเวตหนักสัปดาห์ละ 2 ครั้งช่วยนักวิ่งและนักปั่นในงานวิจัยหลายชิ้น ท่า จำนวนเซ็ต และวันเบาเป็นแนวทางของ Pulsar ส่วนท่าคลายกล้ามมีไว้เพื่อความสบาย ไม่ได้เคลมว่าป้องกันการบาดเจ็บ"
+   "th": "การยกเวตหนักสัปดาห์ละ 2 ครั้งช่วยนักวิ่งและนักปั่นในงานวิจัยหลายชิ้น ท่า จำนวนเซ็ต และวันเบาเป็นแนวทางของ Rhova ส่วนท่าคลายกล้ามมีไว้เพื่อความสบาย ไม่ได้เคลมว่าป้องกันการบาดเจ็บ"
   },
   "A muscle that copes gets one set more each week. At its highest week, or after two weeks that were too much, it takes a lighter one.": {
    "th": "กล้ามที่รับไหวจะเพิ่มหนึ่งเซ็ตทุกสัปดาห์ พอถึงจุดสูงสุดหรือหนักเกินสองสัปดาห์จะผ่อนเบาให้"
   },
   "In studies, adding sets every two weeks brought more strength than always doing the same number. More muscle was not clearly shown. One set a week and the limits are Forge's own rule of thumb.": {
-   "th": "ในงานวิจัย การเพิ่มเซ็ตทุกสองสัปดาห์ช่วยให้แข็งแรงขึ้นกว่าคงที่ การเพิ่มหนึ่งเซ็ตต่อสัปดาห์เป็นแนวทางของ Pulsar"
+   "th": "ในงานวิจัย การเพิ่มเซ็ตทุกสองสัปดาห์ช่วยให้แข็งแรงขึ้นกว่าคงที่ การเพิ่มหนึ่งเซ็ตต่อสัปดาห์เป็นแนวทางของ Rhova"
   },
   "No strength training this week. Your legs belong to the race.": {
    "th": "สัปดาห์นี้ไม่มีเวต เก็บขาไว้แข่งอย่างเดียว"
@@ -41308,7 +41308,7 @@
    "th": "รวมเข้าด้วยกัน"
   },
   "Start the set from its Hold button and Forge counts every repetition for you.": {
-   "th": "กดปุ่มค้างเพื่อเริ่มเซ็ต แล้ว Pulsar จะนับทุกครั้งให้เอง"
+   "th": "กดปุ่มค้างเพื่อเริ่มเซ็ต แล้ว Rhova จะนับทุกครั้งให้เอง"
   },
   "Superset with others": {
    "th": "ทำซูเปอร์เซ็ตกับท่าอื่น"
@@ -41380,7 +41380,7 @@
    "th": "ควรปรึกษาแพทย์ก่อน"
   },
   "You reported a warning sign in your health settings. NOOP plans no race until it is cleared.": {
-   "th": "คุณแจ้งสัญญาณเตือนในตั้งค่าสุขภาพ Pulsar จะยังไม่วางแผนแข่งจนกว่าจะเคลียร์"
+   "th": "คุณแจ้งสัญญาณเตือนในตั้งค่าสุขภาพ Rhova จะยังไม่วางแผนแข่งจนกว่าจะเคลียร์"
   },
   "How fast do you run?": {
    "th": "คุณวิ่งเร็วแค่ไหน"
@@ -41686,7 +41686,7 @@
    "th": "อากาศวันแข่ง"
   },
   "NOOP can read the forecast for your race and count heat and wind into your time.": {
-   "th": "Pulsar อ่านพยากรณ์อากาศวันแข่งแล้วคิดความร้อนกับลมรวมในเวลาให้ได้"
+   "th": "Rhova อ่านพยากรณ์อากาศวันแข่งแล้วคิดความร้อนกับลมรวมในเวลาให้ได้"
   },
   "Turn weather on": {
    "th": "เปิดพยากรณ์อากาศ"
@@ -41719,7 +41719,7 @@
    "th": "ฝน"
   },
   "NOOP asks Open-Meteo, a free weather service. It sends the place rounded to about 10 km and the dates, nothing about you. You can switch it off in Settings under Your data.": {
-   "th": "Pulsar ถาม Open-Meteo โดยส่งแค่พิกัดที่ปัดเป็น 10 กม. และวันที่ ไม่ส่งข้อมูลส่วนตัว ปิดได้ในตั้งค่า > ข้อมูลของคุณ"
+   "th": "Rhova ถาม Open-Meteo โดยส่งแค่พิกัดที่ปัดเป็น 10 กม. และวันที่ ไม่ส่งข้อมูลส่วนตัว ปิดได้ในตั้งค่า > ข้อมูลของคุณ"
   },
   "The course": {
    "th": "เส้นทาง"
@@ -41815,7 +41815,7 @@
    "th": "วัดปริมาณเหงื่อ"
   },
   "With the start time, NOOP lays out the morning for you.": {
-   "th": "ใส่เวลาปล่อยตัวแล้ว Pulsar จะวางแผนตอนเช้าให้"
+   "th": "ใส่เวลาปล่อยตัวแล้ว Rhova จะวางแผนตอนเช้าให้"
   },
   "Set the start time": {
    "th": "ตั้งเวลาปล่อยตัว"
@@ -41854,7 +41854,7 @@
    "th": "รองเท้าวันแข่ง"
   },
   "Add your shoes and NOOP counts their distance, so the race pair is worn in but not worn out.": {
-   "th": "เพิ่มรองเท้าแล้ว Pulsar จะนับระยะให้ จะได้พอดีไม่ใหม่เกินหรือสึกเกิน"
+   "th": "เพิ่มรองเท้าแล้ว Rhova จะนับระยะให้ จะได้พอดีไม่ใหม่เกินหรือสึกเกิน"
   },
   "Add shoes": {
    "th": "เพิ่มรองเท้า"
@@ -41962,7 +41962,7 @@
    "th": "มีผลแข่งล่าสุด"
   },
   "Without one NOOP reads your speed from your recorded runs.": {
-   "th": "ถ้าไม่มี Pulsar จะอ่านความเร็วจากประวัติวิ่งของคุณ"
+   "th": "ถ้าไม่มี Rhova จะอ่านความเร็วจากประวัติวิ่งของคุณ"
   },
   "From the last three months, run as fast as you could.": {
    "th": "ใน 3 เดือนล่าสุดที่วิ่งเต็มที่"
@@ -42076,13 +42076,13 @@
    "th": "แตะเพื่อกลับมาใช้อีกครั้ง"
   },
   "Shoes lose their cushioning over the distance. NOOP counts it from your runs and tells you when to look at the sole.": {
-   "th": "รองเท้าจะเสื่อมตามระยะทาง Pulsar จะนับให้แล้วเตือนเมื่อควรดูพื้นรองเท้า"
+   "th": "รองเท้าจะเสื่อมตามระยะทาง Rhova จะนับให้แล้วเตือนเมื่อควรดูพื้นรองเท้า"
   },
   "Used for": {
    "th": "ใช้สำหรับ"
   },
   "Distance before NOOP": {
-   "th": "ระยะก่อนใช้ Pulsar"
+   "th": "ระยะก่อนใช้ Rhova"
   },
   "Count new runs for this pair": {
    "th": "นับการวิ่งใหม่กับคู่นี้"
@@ -42220,7 +42220,7 @@
    "th": "นับเป็นเส้นทางเดียวกันเมื่อแนวเส้นตรงกันตั้งแต่ต้นจนจบ ความร้อน ลม และการนอนมีผลต่อเวลาด้วย"
   },
   "NOOP compares both halves: how much power or pace each heartbeat gave. Up to 5 percent less counts as steady, a rule of thumb from coaching.": {
-   "th": "Pulsar เทียบสองครึ่งว่าชีพจรหนึ่งครั้งให้กำลังหรือเพซเท่าไร ลดลงไม่เกิน 5% ถือว่านิ่ง"
+   "th": "Rhova เทียบสองครึ่งว่าชีพจรหนึ่งครั้งให้กำลังหรือเพซเท่าไร ลดลงไม่เกิน 5% ถือว่านิ่ง"
   },
   "Heart rate %lld in the first half, %lld in the second.": {
    "th": "ชีพจรครึ่งแรก %lld ครึ่งหลัง %lld"
@@ -42244,7 +42244,7 @@
    "th": "สิ่งที่เซนเซอร์วัดได้"
   },
   "From 40 minutes on, NOOP also tells you whether you held steady.": {
-   "th": "ตั้งแต่ 40 นาทีขึ้นไป Pulsar จะบอกว่าคุณคุมจังหวะนิ่งไหม"
+   "th": "ตั้งแต่ 40 นาทีขึ้นไป Rhova จะบอกว่าคุณคุมจังหวะนิ่งไหม"
   },
   "Without a heart rate for the whole workout, NOOP cannot say whether you held steady.": {
    "th": "ถ้าไม่มีชีพจรตลอดการซ้อม จะบอกความนิ่งไม่ได้"
@@ -42517,7 +42517,7 @@
    "th": "ทดสอบเซนเซอร์"
   },
   "New, please test. No one has tried these sensors with NOOP yet, so your result helps.": {
-   "th": "ฟีเจอร์ใหม่ ช่วยทดสอบหน่อย ยังไม่มีใครลองเซนเซอร์เหล่านี้กับ Pulsar"
+   "th": "ฟีเจอร์ใหม่ ช่วยทดสอบหน่อย ยังไม่มีใครลองเซนเซอร์เหล่านี้กับ Rhova"
   },
   "What do you want to test?": {
    "th": "อยากทดสอบอะไร"
@@ -42577,13 +42577,13 @@
    "th": "รอบล้อ"
   },
   "NOOP reads this sensor": {
-   "th": "Pulsar อ่านเซนเซอร์นี้ได้"
+   "th": "Rhova อ่านเซนเซอร์นี้ได้"
   },
   "NOOP reads only part of it": {
-   "th": "Pulsar อ่านได้บางส่วน"
+   "th": "Rhova อ่านได้บางส่วน"
   },
   "It sends, but NOOP cannot read it yet": {
-   "th": "ส่งข้อมูลแล้วแต่ Pulsar ยังอ่านไม่ได้"
+   "th": "ส่งข้อมูลแล้วแต่ Rhova ยังอ่านไม่ได้"
   },
   "Connected, but nothing was sent": {
    "th": "เชื่อมต่อแล้วแต่ไม่มีข้อมูลส่งมา"
@@ -42682,10 +42682,10 @@
    "th": "กดเริ่มใหม่อีกครั้ง"
   },
   "This trainer does not say that it can hold a power. NOOP only reads it.": {
-   "th": "เทรนเนอร์นี้ไม่ได้บอกว่าคุมกำลังได้ Pulsar จะอ่านค่าอย่างเดียว"
+   "th": "เทรนเนอร์นี้ไม่ได้บอกว่าคุมกำลังได้ Rhova จะอ่านค่าอย่างเดียว"
   },
   "This trainer does not say which power it can hold, so NOOP does not control it.": {
-   "th": "เทรนเนอร์นี้ไม่ได้บอกช่วงกำลัง Pulsar จึงไม่เข้าไปควบคุม"
+   "th": "เทรนเนอร์นี้ไม่ได้บอกช่วงกำลัง Rhova จึงไม่เข้าไปควบคุม"
   },
   "Stopped.": {
    "th": "หยุดแล้ว"
@@ -42724,7 +42724,7 @@
    "th": "เทรนเนอร์คุมกำลังนี้ไม่ได้"
   },
   "The trainer does not let NOOP control it right now.": {
-   "th": "เทรนเนอร์ยังไม่ให้ Pulsar ควบคุมตอนนี้"
+   "th": "เทรนเนอร์ยังไม่ให้ Rhova ควบคุมตอนนี้"
   },
   "The trainer did not carry out the last command.": {
    "th": "เทรนเนอร์ไม่ได้ทำตามคำสั่งล่าสุด"
@@ -42763,7 +42763,7 @@
    "th": "เซนเซอร์การฝึก"
   },
   "What they measure is saved with every workout you start in NOOP.": {
-   "th": "ค่าที่วัดได้จะบันทึกไปพร้อมเวิร์กเอาต์ที่เริ่มใน Pulsar"
+   "th": "ค่าที่วัดได้จะบันทึกไปพร้อมเวิร์กเอาต์ที่เริ่มใน Rhova"
   },
   "A short test and a log you can share": {
    "th": "ทดสอบสั้นๆ พร้อมไฟล์บันทึกที่แชร์ได้"
@@ -42787,7 +42787,7 @@
    "th": "บลูทูธปิดอยู่ เปิดเพื่อใช้เซนเซอร์"
   },
   "NOOP may not use Bluetooth. Allow it in the system settings.": {
-   "th": "Pulsar ไม่มีสิทธิ์ใช้บลูทูธ อนุญาตได้ในตั้งค่าระบบ"
+   "th": "Rhova ไม่มีสิทธิ์ใช้บลูทูธ อนุญาตได้ในตั้งค่าระบบ"
   },
   "This device has no Bluetooth for sensors.": {
    "th": "เครื่องนี้ไม่มีบลูทูธสำหรับเซนเซอร์"
@@ -42808,7 +42808,7 @@
    "th": "ค่าที่งานแข่งต้องการเป็นสมมติฐาน"
   },
   "NOOP asks for running power, running form, cycling power and swim strokes, because the workout page shows them and thresholds are learned from them. The strokes are counted per pool length. NOOP only reads them.": {
-   "th": "Pulsar ขอกำลังวิ่ง ท่าวิ่ง กำลังปั่น และสโตรกว่ายน้ำ เพื่อนำมาแสดงและเรียนรู้เทรชโฮลด์ โดยอ่านอย่างเดียว"
+   "th": "Rhova ขอกำลังวิ่ง ท่าวิ่ง กำลังปั่น และสโตรกว่ายน้ำ เพื่อนำมาแสดงและเรียนรู้เทรชโฮลด์ โดยอ่านอย่างเดียว"
   },
   "Power and form from Apple Health": {
    "th": "กำลังและท่าวิ่งจาก Apple Health"
@@ -42826,7 +42826,7 @@
    "th": "กำลังและความเร็วจาก Health Connect"
   },
   "NOOP asks for power, speed, cadence and pool lengths, because the workout page shows them and thresholds are learned from them. NOOP only reads them.": {
-   "th": "Pulsar ขอกำลัง ความเร็ว รอบขา และเที่ยวสระ เพื่อแสดงและเรียนรู้เทรชโฮลด์ โดยอ่านอย่างเดียว"
+   "th": "Rhova ขอกำลัง ความเร็ว รอบขา และเที่ยวสระ เพื่อแสดงและเรียนรู้เทรชโฮลด์ โดยอ่านอย่างเดียว"
   },
   "Health Connect lets NOOP read none of this. Allow it in the Health Connect settings.": {
    "th": "Health Connect ไม่อนุญาตให้อ่านข้อมูลเหล่านี้ เปิดสิทธิ์ในตั้งค่า Health Connect"
@@ -42934,7 +42934,7 @@
    "th": "หยุดแต่คงไว้เหมือนเดิม"
   },
   "Only sessions Forge sent are taken off, from today on.": {
-   "th": "จะลบเฉพาะรอบซ้อมที่ Pulsar ส่งไปตั้งแต่วันนี้เป็นต้นไป"
+   "th": "จะลบเฉพาะรอบซ้อมที่ Rhova ส่งไปตั้งแต่วันนี้เป็นต้นไป"
   },
   "There is no planned session in the next 14 days. Follow a plan in Training first.": {
    "th": "ไม่มีรอบซ้อมใน 14 วันข้างหน้า เริ่มใช้แผนในหน้าการฝึกก่อน"
@@ -42949,7 +42949,7 @@
    "th": "ส่งแล้ว %lld รอบซ้อม"
   },
   "After that Forge keeps the calendar up to date. It changes only the sessions it sent itself.": {
-   "th": "หลังจากนั้น Pulsar จะอัปเดตปฏิทินให้เอง เฉพาะรอบซ้อมที่ส่งไป"
+   "th": "หลังจากนั้น Rhova จะอัปเดตปฏิทินให้เอง เฉพาะรอบซ้อมที่ส่งไป"
   },
   "Goes without its steps, so a device cannot guide it.": {
    "th": "ส่งไปโดยไม่มีขั้นตอนย่อย อุปกรณ์จึงนำซ้อมตามไม่ได้"
@@ -42976,10 +42976,10 @@
    "th": "ยกเลิกแล้ว"
   },
   "Notifications for NOOP are off in your system settings, so these alerts cannot appear.": {
-   "th": "การแจ้งเตือนของ Pulsar ปิดอยู่ในตั้งค่าระบบ จึงไม่เด้งเตือน"
+   "th": "การแจ้งเตือนของ Rhova ปิดอยู่ในตั้งค่าระบบ จึงไม่เด้งเตือน"
   },
   "Allow notifications for NOOP in the system settings, so this can reach you.": {
-   "th": "อนุญาตการแจ้งเตือนของ Pulsar ในตั้งค่าระบบเพื่อให้แจ้งถึงคุณได้"
+   "th": "อนุญาตการแจ้งเตือนของ Rhova ในตั้งค่าระบบเพื่อให้แจ้งถึงคุณได้"
   },
   "Good morning: last night's recap": {
    "th": "อรุณสวัสดิ์ สรุปเมื่อคืนนี้"
@@ -43099,7 +43099,7 @@
    "th": "ข้อมูลเข้ามาปกติ ไม่ต้องทำอะไรเพิ่ม"
   },
   "Keep the strap near your phone and open NOOP for a few minutes. The strap hands over its oldest data first.": {
-   "th": "วางสายใกล้โทรศัพท์แล้วเปิด Pulsar สักครู่ สายจะส่งข้อมูลเก่าสุดมาก่อน"
+   "th": "วางสายใกล้โทรศัพท์แล้วเปิด Rhova สักครู่ สายจะส่งข้อมูลเก่าสุดมาก่อน"
   },
   "Last contact: %@": {
    "th": "ติดต่อล่าสุด: %@"
@@ -43180,7 +43180,7 @@
    "th": "เวลาของสายไม่ถูกต้อง"
   },
   "NOOP could not set it. Until the time is right, the strap only sends live heart rate and saves nothing for sleep, steps and recovery. Charge it to 100%, then connect it again.": {
-   "th": "Pulsar ตั้งเวลาให้ไม่ได้ ระหว่างนี้สายจะส่งแค่ชีพจรสด ชาร์จให้เต็ม 100% แล้วต่อใหม่"
+   "th": "Rhova ตั้งเวลาให้ไม่ได้ ระหว่างนี้สายจะส่งแค่ชีพจรสด ชาร์จให้เต็ม 100% แล้วต่อใหม่"
   },
   "Nothing was recorded in this time.": {
    "th": "ไม่มีข้อมูลบันทึกในช่วงนี้"
@@ -43348,7 +43348,7 @@
    "th": "ปีนี้ของคุณจนถึงตอนนี้"
   },
   "Your year with Forge": {
-   "th": "ปีของคุณกับ Pulsar"
+   "th": "ปีของคุณกับ Rhova"
   },
   "Days with data": {
    "th": "วันที่มีข้อมูล"
@@ -43399,7 +43399,7 @@
    "th": "จุดแวะที่ผ่าน"
   },
   "Every figure comes from the days with data in Forge. A month with fewer than ten days of data has no bar.": {
-   "th": "ทุกตัวเลขมาจากวันที่มีข้อมูลใน Pulsar เดือนที่มีไม่ถึง 10 วันจะไม่มีแท่ง"
+   "th": "ทุกตัวเลขมาจากวันที่มีข้อมูลใน Rhova เดือนที่มีไม่ถึง 10 วันจะไม่มีแท่ง"
   },
   "Restart strap": {
    "th": "รีสตาร์ตสาย"
@@ -43549,7 +43549,7 @@
    "th": "นี่คือเซ็ตสุดท้ายแล้ว"
   },
   "Shall NOOP lead you through?": {
-   "th": "ให้ Pulsar นำทีละขั้นไหม"
+   "th": "ให้ Rhova นำทีละขั้นไหม"
   },
   "You know your way around now": {
    "th": "ตอนนี้คุณใช้งานคล่องแล้ว"
@@ -43558,7 +43558,7 @@
    "th": "จะแสดงทีละเซ็ตกับปุ่มเดียว เปลี่ยนในเมนูได้ตลอด"
   },
   "Shall NOOP show all exercises and sets of a workout at once?": {
-   "th": "ให้ Pulsar แสดงทุกท่าและเซ็ตพร้อมกันเลยไหม"
+   "th": "ให้ Rhova แสดงทุกท่าและเซ็ตพร้อมกันเลยไหม"
   },
   "Lead me through": {
    "th": "นำฉันทีละขั้น"
@@ -43621,7 +43621,7 @@
    "th": "ชีพจรพักตอนกลางคืน 0 คือค่าปกติ"
   },
   "NOOP shows your own pattern once it knows enough nights after demanding and after easy days.": {
-   "th": "Pulsar จะแสดงรูปแบบของคุณเมื่อมีข้อมูลหลังวันหนักและวันเบาพอ"
+   "th": "Rhova จะแสดงรูปแบบของคุณเมื่อมีข้อมูลหลังวันหนักและวันเบาพอ"
   },
   "When do you start?": {
    "th": "เริ่มเมื่อไร"
@@ -43669,28 +43669,28 @@
    "th": "ทดสอบตอนกลางคืน",
    "new": true
   },
-  "In the last hour before your strap alarm, Pulsar keeps the live heart rate on and counts how much of it arrives. Your alarm does not change. The strap uses a little more battery.": {
-   "th": "ชั่วโมงสุดท้ายก่อนสายปลุก Pulsar จะเปิดชีพจรสดค้างไว้ แล้วนับว่าข้อมูลมาถึงแค่ไหน เวลาปลุกไม่เปลี่ยน สายใช้แบตเพิ่มเล็กน้อย",
+  "In the last hour before your strap alarm, Rhova keeps the live heart rate on and counts how much of it arrives. Your alarm does not change. The strap uses a little more battery.": {
+   "th": "ชั่วโมงสุดท้ายก่อนสายปลุก Rhova จะเปิดชีพจรสดค้างไว้ แล้วนับว่าข้อมูลมาถึงแค่ไหน เวลาปลุกไม่เปลี่ยน สายใช้แบตเพิ่มเล็กน้อย",
    "new": true
   },
-  "No nights yet. Leave Pulsar running in the background and look here in the morning.": {
-   "th": "ยังไม่มีข้อมูล เปิด Pulsar ค้างไว้เบื้องหลัง แล้วกลับมาดูตอนเช้า",
+  "No nights yet. Leave Rhova running in the background and look here in the morning.": {
+   "th": "ยังไม่มีข้อมูล เปิด Rhova ค้างไว้เบื้องหลัง แล้วกลับมาดูตอนเช้า",
    "new": true
   },
   "Your last nights without the test": {
    "th": "คืนที่ผ่านมาซึ่งไม่ได้ทดสอบ",
    "new": true
   },
-  "Pulsar heard the strap in %lld of %lld minutes that night.": {
-   "th": "คืนนั้น Pulsar ได้ยินสาย %lld จาก %lld นาที",
+  "Rhova heard the strap in %lld of %lld minutes that night.": {
+   "th": "คืนนั้น Rhova ได้ยินสาย %lld จาก %lld นาที",
    "new": true
   },
   "Strap battery in the last hour: %lld%% used.": {
    "th": "แบตสายในชั่วโมงสุดท้าย: ใช้ไป %lld%%",
    "new": true
   },
-  "Times iOS closed and restarted Pulsar: %lld.": {
-   "th": "iOS ปิดแล้วเปิด Pulsar ใหม่ %lld ครั้ง",
+  "Times iOS closed and restarted Rhova: %lld.": {
+   "th": "iOS ปิดแล้วเปิด Rhova ใหม่ %lld ครั้ง",
    "new": true
   },
   "Would have woken you at %@, in light sleep.": {
@@ -43749,11 +43749,11 @@
    "th": "ยังไม่ได้อนุญาตนาฬิกาปลุก",
    "new": true
   },
-  "Allow alarms for Pulsar in Settings. Until then you get the normal notification.": {
-   "th": "อนุญาตนาฬิกาปลุกให้ Pulsar ในการตั้งค่า ระหว่างนี้จะใช้การแจ้งเตือนแบบเดิม",
+  "Allow alarms for Rhova in Settings. Until then you get the normal notification.": {
+   "th": "อนุญาตนาฬิกาปลุกให้ Rhova ในการตั้งค่า ระหว่างนี้จะใช้การแจ้งเตือนแบบเดิม",
    "new": true
   },
-  "Each time Pulsar sends your wake time it asks the strap what it stored, and this page shows the answer.": {
+  "Each time Rhova sends your wake time it asks the strap what it stored, and this page shows the answer.": {
    "th": "แอปถามสายทุกครั้งว่าเก็บเวลาไว้ถูกไหม คำตอบอยู่ในหน้านี้",
    "new": true
   },
@@ -44057,16 +44057,16 @@
    "th": "สำคัญที่สุด"
   },
   "NOOP Energy": {
-   "th": "Pulsar พลังงาน"
+   "th": "Rhova พลังงาน"
   },
   "NOOP Goals": {
-   "th": "Pulsar เป้าหมาย"
+   "th": "Rhova เป้าหมาย"
   },
   "NOOP Nutrition": {
-   "th": "Pulsar อาหาร"
+   "th": "Rhova อาหาร"
   },
   "NOOP Rings": {
-   "th": "Pulsar วงแหวน"
+   "th": "Rhova วงแหวน"
   },
   "No brief yet": {
    "th": "ยังไม่มีสรุป"
@@ -44105,8 +44105,8 @@
    "th": "สูงสุด"
   },
   "Pick the goal this widget shows, or let NOOP show the most important one.": {
-   "en": "Pick the goal to show, or let Pulsar show the most important one.",
-   "th": "เลือกเป้าที่จะแสดง หรือให้ Pulsar เลือกอันที่สำคัญสุด"
+   "en": "Pick the goal to show, or let Rhova show the most important one.",
+   "th": "เลือกเป้าที่จะแสดง หรือให้ Rhova เลือกอันที่สำคัญสุด"
   },
   "Pink": {
    "th": "ชมพู"
@@ -44127,7 +44127,7 @@
    "th": "ทำต่อ"
   },
   "Set a weekly goal in NOOP to see it here.": {
-   "th": "ตั้งเป้ารายสัปดาห์ใน Pulsar เพื่อดูที่นี่"
+   "th": "ตั้งเป้ารายสัปดาห์ใน Rhova เพื่อดูที่นี่"
   },
   "Set done": {
    "th": "เสร็จเซ็ต"
@@ -44242,7 +44242,7 @@
    "th": "ค่าสุขภาพ"
   },
   "Weigh-ins from NOOP or Apple Health show here.": {
-   "th": "น้ำหนักจาก Pulsar หรือ Apple Health จะขึ้นที่นี่"
+   "th": "น้ำหนักจาก Rhova หรือ Apple Health จะขึ้นที่นี่"
   },
   "Weighed %@": {
    "th": "ชั่งเมื่อ %@"
@@ -44378,7 +44378,7 @@
    "th": "อารมณ์"
   },
   "Open NOOP once to fill this widget.": {
-   "th": "เปิด Pulsar หนึ่งครั้งเพื่อโหลดวิดเจ็ตนี้"
+   "th": "เปิด Rhova หนึ่งครั้งเพื่อโหลดวิดเจ็ตนี้"
   },
   "Pick up to four entries this widget logs with one tap.": {
    "th": "เลือกได้สูงสุด 4 รายการสำหรับแตะเดียวบันทึก"
@@ -44405,7 +44405,7 @@
    "th": "ซิงก์สาย"
   },
   "Pull your strap's stored history into NOOP now.": {
-   "th": "ดึงประวัติที่เก็บในสายเข้า Pulsar ตอนนี้"
+   "th": "ดึงประวัติที่เก็บในสายเข้า Rhova ตอนนี้"
   },
   "Live heart rate": {
    "th": "ชีพจรสด"
@@ -44459,7 +44459,7 @@
    "th": "ชาร์จสายก่อนนอน"
   },
   "NOOP Tonight": {
-   "th": "Pulsar คืนนี้"
+   "th": "Rhova คืนนี้"
   },
   "Bedtime for a full night, the next alarm and a note when the strap needs charging first.": {
    "th": "เวลานอนสำหรับคืนเต็มที่ ปลุกถัดไป และโน้ตเตือนชาร์จสาย"

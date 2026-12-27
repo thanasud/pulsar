@@ -41,7 +41,7 @@ extension SettingsPageContent {
                 // The app's own name, as the onboarding and the home screen give it (design review 2026-11-28).
                 VStack(alignment: .leading, spacing: NoopMetrics.space1) {
                     HStack(spacing: 10) {
-                    Text(verbatim: "Pulsar")
+                    Text(verbatim: "Rhova")
                             .font(StrandFont.title2)
                             .foregroundStyle(StrandPalette.textPrimary)
                             .lineLimit(1)
@@ -178,7 +178,7 @@ extension SettingsPageContent {
                         .foregroundStyle(StrandPalette.statusWarningForeground)
                         .font(.system(size: 13))
                         .accessibilityHidden(true)
-                    Text("Pulsar is not a medical device. It is for informational and personal-insight purposes only and is not intended to diagnose, treat, cure or prevent any condition. Talk to a clinician for medical advice.")
+                    Text("Rhova is not a medical device. It is for informational and personal-insight purposes only and is not intended to diagnose, treat, cure or prevent any condition. Talk to a clinician for medical advice.")
                         .font(StrandFont.footnote)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -304,7 +304,7 @@ extension SettingsPageContent {
         }
         .buttonStyle(.plain)
         // A device row, but "About Apple Watch data" holds blue on the Help page; teal is free.
-        SettingsRowLabel(icon: SettingsIcon("iphone", hue: .teal), title: Text("Using Pulsar on iPhone"),
+        SettingsRowLabel(icon: SettingsIcon("iphone", hue: .teal), title: Text("Using Rhova on iPhone"),
                          info: Text(verbatim: iphoneExpectationParagraphs))
         if let days = IOSDiagnostics.capture().expiryDaysRemaining() {
             Text(expiryMessage(days))

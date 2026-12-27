@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rename user-facing NOOP / NOOP Forge strings to Pulsar in Apple String Catalogs.
+"""Rename user-facing NOOP / NOOP Forge strings to Rhova in Apple String Catalogs.
 
 Intended to run during release CI before `xcodegen generate`, never committed back to the repo.
 Modifies localization VALUES only (never keys), preserves variations/substitutions, clears
@@ -49,10 +49,10 @@ class Counts:
 
 
 def rename_text(text: str) -> str:
-    """Replace NOOP Forge, then whole-word NOOP and Forge, with Pulsar."""
-    out = _RE_NOOP_FORGE.sub("Pulsar", text)
-    out = _RE_NOOP_WORD.sub("Pulsar", out)
-    out = _RE_FORGE_WORD.sub("Pulsar", out)
+    """Replace NOOP Forge, then whole-word NOOP and Forge, with Rhova."""
+    out = _RE_NOOP_FORGE.sub("Rhova", text)
+    out = _RE_NOOP_WORD.sub("Rhova", out)
+    out = _RE_FORGE_WORD.sub("Rhova", out)
     return out
 
 

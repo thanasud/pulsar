@@ -2,7 +2,7 @@ import Foundation
 
 // JournalThaiNames.swift — the journal's names in Thai.
 //
-// Pulsar's own, beside `JournalBehaviourNames`' tables rather than as a further column in each of their rows,
+// Rhova's own, beside `JournalBehaviourNames`' tables rather than as a further column in each of their rows,
 // so NOOP Forge's updates to those tables merge cleanly.
 //
 // Analysis migration required: no. Display names only.

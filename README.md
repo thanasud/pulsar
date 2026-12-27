@@ -1,8 +1,8 @@
-<p align="center"><img src="StrandiOS/Resources/Assets.xcassets/AppIcon.appiconset/icon_1024.png" alt="Pulsar" width="112"></p>
+<p align="center"><img src="StrandiOS/Resources/Assets.xcassets/AppIcon.appiconset/icon_1024.png" alt="Rhova" width="112"></p>
 
-<h1 align="center">Pulsar</h1>
+<h1 align="center">Rhova</h1>
 
-Pulsar reads a WHOOP strap you own over Bluetooth and works out recovery, effort, sleep and training on your iPhone.
+Rhova reads a WHOOP strap you own over Bluetooth and works out recovery, effort, sleep and training on your iPhone.
 There is no account and no server.
 
 It is a personal, non-commercial fork of [NOOP Forge](https://github.com/DX23876/noop_forge) 13.1.1 by DX23876, which builds on
@@ -18,7 +18,8 @@ See [ATTRIBUTION.md](ATTRIBUTION.md).
 
 ## Install with SideStore
 
-Add this source, then install Pulsar from it:
+This source has the app under its earlier name, Pulsar, up to 13.3.0. Rhova itself is installed through TestFlight, by its owner only.
+Add the source, then install Pulsar from it:
 
 ```text
 https://raw.githubusercontent.com/thanasud/pulsar/main/altstore-source.json
@@ -37,5 +38,5 @@ When SideStore asks about app extensions, keep them. The widgets need them.
 ## License
 
 [PolyForm Noncommercial 1.0.0](LICENSE). Keep the required notices in [NOTICE](NOTICE) in every copy. Please also read
-[DISCLAIMER.md](DISCLAIMER.md) and [TERMS.md](TERMS.md). Pulsar is not affiliated with, endorsed by or sponsored by WHOOP, Inc.,
+[DISCLAIMER.md](DISCLAIMER.md) and [TERMS.md](TERMS.md). Rhova is not affiliated with, endorsed by or sponsored by WHOOP, Inc.,
 and it is not a medical device.

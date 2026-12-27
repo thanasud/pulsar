@@ -20,7 +20,7 @@ struct NightReachView: View {
                             Text("Test at night").font(StrandFont.body).foregroundStyle(StrandPalette.textPrimary)
                         }
                         .appleInspiredTint("alarms")
-                        Text("In the last hour before your strap alarm, Pulsar keeps the live heart rate on and counts how much of it arrives. Your alarm does not change. The strap uses a little more battery.")
+                        Text("In the last hour before your strap alarm, Rhova keeps the live heart rate on and counts how much of it arrives. Your alarm does not change. The strap uses a little more battery.")
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -42,7 +42,7 @@ struct NightReachView: View {
                         }
                     }
                 } else if loaded {
-                    Text("No nights yet. Leave Pulsar running in the background and look here in the morning.")
+                    Text("No nights yet. Leave Rhova running in the background and look here in the morning.")
                         .font(StrandFont.subhead)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -152,12 +152,12 @@ enum NightReachReport {
         var out = [night.heldFrom.map { String(localized: "Live heart rate was on for the last \($0) minutes.") }
                        ?? String(localized: "Live heart rate could not be turned on that night."),
                    String(localized: "Heart rate arrived in \(night.reached(within: held)) of the last \(held) minutes and \(night.reached(within: window)) of the last \(window). Longest gap: \(night.longestGap(within: held)) min."),
-                   String(localized: "Pulsar heard the strap in \(night.packets.count) of \(NightReach.watchedMinutes) minutes that night.")]
+                   String(localized: "Rhova heard the strap in \(night.packets.count) of \(NightReach.watchedMinutes) minutes that night.")]
         if let used = night.batteryUsed {
             out.append(String(localized: "Strap battery in the last hour: \(Int(used.rounded()))% used."))
         }
         if night.launches > 1 {
-            out.append(String(localized: "Times iOS closed and restarted Pulsar: \(night.launches - 1)."))
+            out.append(String(localized: "Times iOS closed and restarted Rhova: \(night.launches - 1)."))
         }
         if let ts = ring.ts {
             let time = AppClock.hourMinute(Date(timeIntervalSince1970: Double(ts)))

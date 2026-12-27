@@ -30,10 +30,11 @@ enum AppChangelog {
     static let releases: [Release] = [
         Release(
             version: "13.3.1",
-            title: "Updates through TestFlight",
+            title: "Pulsar is now Rhova",
             date: "December 2026",
             items: [
-                "**TestFlight.** Pulsar can now be installed and updated through Apple's TestFlight app.",
+                "**A new name.** Pulsar is now called Rhova, with a new icon. Everything inside works as before.",
+                "**TestFlight.** Rhova is installed and updated through Apple's TestFlight app.",
             ]
         ),
         Release(
@@ -42,7 +43,7 @@ enum AppChangelog {
             date: "December 2026",
             items: [
                 "**A loud alarm on your iPhone.** It rings two minutes after the strap, even in Silent mode, and goes on until you stop it. Turn it on in Alarms.",
-                "**Night test.** Pulsar can measure whether your heart rate reaches the phone at night. That decides if it can wake you in light sleep later.",
+                "**Night test.** Rhova can measure whether your heart rate reaches the phone at night. That decides if it can wake you in light sleep later.",
                 "**Coach chats in your backup.** A new backup brings your chats back, too. Private chats stay out of it.",
             ]
         ),

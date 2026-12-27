@@ -375,7 +375,7 @@ enum SettingsSearchCatalog {
         SettingsSearchEntry(
             id: .guides,
             title: "Guides",
-            keywords: ["how Pulsar works", "how your scores work", "Apple Watch data", "limitations",
+            keywords: ["how Rhova works", "how your scores work", "Apple Watch data", "limitations",
                        "what works", "help"]
         ),
         SettingsSearchEntry(

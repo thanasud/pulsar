@@ -1124,7 +1124,7 @@ struct SettingsPageContent: View, Equatable {
                 SettingsNavRow(
                     icon: (symbol: "applewatch", id: "appleHealth"),
                     title: "About Apple Watch data",
-                    subtitle: "Use Pulsar with just an Apple Watch. What it's great at, and where it's lighter than a strap.",
+                    subtitle: "Use Rhova with just an Apple Watch. What it's great at, and where it's lighter than a strap.",
                     route: .appleWatchData
                 )
             }
@@ -1733,9 +1733,9 @@ struct StepsCalibrationSheet: View {
     /// The "what to do" line — 5/MG points at the deep-data toggle (unless it's already on, then just sync).
     private var noMotionAction: String {
         if is5MG {
-            return String(localized: "Open Pulsar near the strap and let WHOOP 5/MG history finish syncing. The step estimate and calibration fill in once enough stored motion has arrived.")
+            return String(localized: "Open Rhova near the strap and let WHOOP 5/MG history finish syncing. The step estimate and calibration fill in once enough stored motion has arrived.")
         }
-        return String(localized: "Open Pulsar near your strap and let it catch up (a full history sync can take a while on first run). Once a day or two of motion lands, your step estimate and the calibration below will start to fill in.")
+        return String(localized: "Open Rhova near your strap and let it catch up (a full history sync can take a while on first run). Once a day or two of motion lands, your step estimate and the calibration below will start to fill in.")
     }
 
     /// The current calibration read-out: coefficient, sample days, and a Low/Medium/High confidence —

@@ -2,7 +2,7 @@ import XCTest
 import StrandCore
 @testable import Strand
 
-/// The shared core's list of languages. Pulsar's own picker offers English and Thai (`AppLanguageTests`).
+/// The shared core's list of languages. Rhova's own picker offers English and Thai (`AppLanguageTests`).
 final class AppLanguageCatalogTests: XCTestCase {
 
     /// "Follow the phone" is an affordance, not a language, so it has no entry and no autonym of its own.

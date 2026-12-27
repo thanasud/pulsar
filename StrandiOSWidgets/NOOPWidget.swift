@@ -99,7 +99,7 @@ struct NOOPWidgetView: View {
             parts.append(wait)
         }
         if let b = snap.bpm { parts.append("\(b) bpm") }
-        return parts.isEmpty ? "Pulsar" : parts.joined(separator: " · ")
+        return parts.isEmpty ? "Rhova" : parts.joined(separator: " · ")
     }
 
     // MARK: - Lock Screen accessories

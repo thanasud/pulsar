@@ -90,7 +90,7 @@
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSAlarmKitUsageDescription</key>
-	<string>Pulsar rings a loud alarm as a backup for your strap.</string>
+	<string>Rhova rings a loud alarm as a backup for your strap.</string>
 	<key>OURA_CLIENT_ID</key>
 	<string>$(OURA_CLIENT_ID)</string>
 	<key>OURA_CLIENT_SECRET</key>

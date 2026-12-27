@@ -7,7 +7,7 @@ import pulsar_texts
 from pulsar_texts import apply_catalog, placeholders
 
 
-class PulsarTextsTests(unittest.TestCase):
+class RhovaTextsTests(unittest.TestCase):
     def test_own_texts_win_and_the_rest_shows_english(self):
         strings = {
             "Long text %@": {"shouldTranslate": False},

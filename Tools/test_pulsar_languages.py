@@ -7,7 +7,7 @@ from pathlib import Path
 import pulsar_languages
 
 
-class PulsarLanguagesTests(unittest.TestCase):
+class RhovaLanguagesTests(unittest.TestCase):
     def test_only_english_and_thai_stay(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

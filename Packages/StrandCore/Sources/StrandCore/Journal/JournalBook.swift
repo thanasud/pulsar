@@ -66,7 +66,7 @@ public enum JournalBook {
         public func unitName(count: Double) -> String? { count == 1 ? (unitNameOne ?? unitName) : unitName }
     }
 
-    /// The catalogue plus the wearer's own behaviours. Pulsar asks the day check and what the wearer turned on,
+    /// The catalogue plus the wearer's own behaviours. Rhova asks the day check and what the wearer turned on,
     /// nothing else: an answer alone does not make a question come back.
     public static func entries(settings: [JournalBehaviourSetting], languageTag: String) -> [Entry] {
         JournalAnswers.rememberOwnNames(settings)

@@ -13,7 +13,7 @@ import UserNotifications
 // that fills as you advance, Back always available, and a forward CTA per step.
 //
 // Steps:
-//  1 Welcome           — Pulsar + "Sleep, training and recovery in one place."
+//  1 Welcome           — Rhova + "Sleep, training and recovery in one place."
 //  2 What it does      — 3 calm value slides
 //  3 Bluetooth priming — explain BEFORE the OS prompt
 //  4 Wear & wake       — put your strap on, make sure it's charged
@@ -769,7 +769,7 @@ private struct ScanStep: View {
 
     var body: some View {
         StepShell(title: String(localized: "Find your strap"),
-                  subtitle: live.bonded ? String(localized: "Connected. Let's go.") : String(localized: "Tap Scan. Pulsar will find it.")) {
+                  subtitle: live.bonded ? String(localized: "Connected. Let's go.") : String(localized: "Tap Scan. Rhova will find it.")) {
             VStack(spacing: 24) {
                 RadarSweep(active: scanning && !live.bonded && !live.strapRadio.isProblem, bonded: live.bonded)
                     .frame(width: 220, height: 220)

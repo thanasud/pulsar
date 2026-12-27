@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 #
-# Sign a Pulsar IPA built by the "Release Pulsar iOS" workflow (target: testflight) with the owner's own Apple
+# Sign a Rhova IPA built by the "Release Rhova iOS" workflow (target: testflight) with the owner's own Apple
 # Developer team and send it to TestFlight. Runs on the owner's Mac: the account signed in to Xcode does the signing,
 # so no key or certificate is ever stored in this repository or on GitHub.
 #
 # Usage:
-#   PULSAR_TEAM_ID=XXXXXXXXXX Tools/testflight.sh check  Pulsar-13.3.1.ipa   # changes nothing in the Apple account
-#   PULSAR_TEAM_ID=XXXXXXXXXX Tools/testflight.sh sign   Pulsar-13.3.1.ipa   # may create the App IDs and certificate
-#   PULSAR_TEAM_ID=XXXXXXXXXX Tools/testflight.sh upload Pulsar-13.3.1.ipa   # signs and sends to App Store Connect
+#   PULSAR_TEAM_ID=XXXXXXXXXX Tools/testflight.sh check  Rhova-13.3.1.ipa   # changes nothing in the Apple account
+#   PULSAR_TEAM_ID=XXXXXXXXXX Tools/testflight.sh sign   Rhova-13.3.1.ipa   # may create the App IDs and certificate
+#   PULSAR_TEAM_ID=XXXXXXXXXX Tools/testflight.sh upload Rhova-13.3.1.ipa   # signs and sends to App Store Connect
 
 set -euo pipefail
 
-MODE="${1:?usage: $0 check|sign|upload <path/to/Pulsar.ipa>}"
-IPA="${2:?usage: $0 check|sign|upload <path/to/Pulsar.ipa>}"
+MODE="${1:?usage: $0 check|sign|upload <path/to/Rhova.ipa>}"
+IPA="${2:?usage: $0 check|sign|upload <path/to/Rhova.ipa>}"
 TEAM="${PULSAR_TEAM_ID:?set PULSAR_TEAM_ID to the 10-character team ID}"
 [[ -f "$IPA" ]] || { echo "IPA not found: $IPA" >&2; exit 1; }
 
@@ -40,7 +40,7 @@ get() { /usr/libexec/PlistBuddy -c "Print :$1" "$2"; }
 [[ "$(get ITSAppUsesNonExemptEncryption "$INFO")" == "false" ]] || { echo "No answer about encryption" >&2; exit 1; }
 
 # An archive like the one Xcode makes. The app keeps its ad-hoc signature, whose entitlements the export reads.
-ARCHIVE="$STAGE/Pulsar.xcarchive"
+ARCHIVE="$STAGE/Rhova.xcarchive"
 mkdir -p "$ARCHIVE/Products/Applications"
 mv "$APP" "$ARCHIVE/Products/Applications/"
 APP="$ARCHIVE/Products/Applications/$(basename "$APP")"
@@ -64,7 +64,7 @@ cat > "$ARCHIVE/Info.plist" <<PLIST
 	</dict>
 	<key>ArchiveVersion</key><integer>2</integer>
 	<key>CreationDate</key><date>$(date -u +%Y-%m-%dT%H:%M:%SZ)</date>
-	<key>Name</key><string>Pulsar</string>
+	<key>Name</key><string>Rhova</string>
 	<key>SchemeName</key><string>NOOPiOS</string>
 </dict>
 </plist>
@@ -91,4 +91,4 @@ plutil -lint -s "$ARCHIVE/Info.plist" "$STAGE/options.plist"
 OUT="$(cd "$(dirname "$IPA")" && pwd)/testflight-$VERSION-$BUILD"
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist "$STAGE/options.plist" \
   -exportPath "$OUT" ${UPDATES[@]+"${UPDATES[@]}"}
-echo "✓ $MODE finished for Pulsar $VERSION ($BUILD)"
+echo "✓ $MODE finished for Rhova $VERSION ($BUILD)"
