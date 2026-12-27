@@ -460,18 +460,11 @@ struct JournalEntryEditor: View {
                 .buttonStyle(.plain)
                 if case .intake(let id) = target {
                     Button(role: .destructive) {
-<<<<<<< HEAD
-                        Task {
-                            guard await model.removeIntake(id, of: row.id).value else { return }
-                            if intakes.isEmpty { dismiss() } else { selected = nil }
-                        }
-=======
                         // Through the shared undo bar (decision 7, 2026-12-17): the intake leaves the list at once.
                         let label = [entry?.name ?? row.id, intakes.first { $0.id == id }.flatMap { Self.figures($0, entry: entry) }]
                             .compactMap { $0 }.joined(separator: ", ")
                         model.removeIntakeWithUndo(id, label: label)
                         if intakes.isEmpty { dismiss() } else { selected = nil }
->>>>>>> v13.2.0-dx
                     } label: {
                         Text(intakes.count > 1 ? "Remove this one" : "Remove")
                             .font(StrandFont.subhead.weight(.medium))
@@ -832,15 +825,6 @@ struct JournalCatalogSheet: View {
                 ownButton("Own entry")
             }
             if current == .all {
-<<<<<<< HEAD
-                ForEach(JournalBehaviourCategory.displayOrder.map(\.rawValue), id: \.self) { category in
-                    let rows = entries.filter { $0.category == category }.sorted { $0.sortIndex < $1.sortIndex }
-                    if !rows.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            JournalOverline(text: rows[0].categoryName, symbol: JournalTint.symbol(category),
-                                            tint: JournalTint.category(category))
-                            rowCard(rows)
-=======
             let categories = JournalBehaviourCategory.displayOrder.map(\.rawValue)
             ForEach(categories, id: \.self) { category in
                 let rows = entries.filter { $0.category == category }.sorted { $0.sortIndex < $1.sortIndex }
@@ -855,10 +839,10 @@ struct JournalCatalogSheet: View {
                                     catalogRow(entry)
                                 }
                             }
->>>>>>> v13.2.0-dx
                         }
                     }
                 }
+            }
                 mergedSection
                 if !model.askedAs.isEmpty {
                     Button { showWordings = true } label: {
