@@ -28,19 +28,13 @@ struct StrapSyncWarningWatch: View {
 ///
 /// 2026-12-09: a WHOOP MG sent only live heart rate for two days after its handshake was switched off, and the
 /// only words about it sat on the Devices page. Sleep, steps and recovery quietly went thin. This card says it
-<<<<<<< HEAD
-/// where the wearer looks, names the cause the link knows, and offers the one step that helps. Its own leaf, so
-/// the live stream does not re-render Today; `StrapSyncWarningWatch` decides whether it stands there.
-=======
 /// where the wearer looks, names the cause the link knows, and offers the one step that helps. Its reading comes
 /// from `ForgeStrapClockTicker`, which stands behind Today whether or not there is a warning.
->>>>>>> v13.2.0-dx
 struct StrapSyncWarningCard: View {
-    let warning: StrapSyncWarning
     @EnvironmentObject private var model: AppModel
-<<<<<<< HEAD
     @EnvironmentObject private var live: LiveState
     @EnvironmentObject private var router: NavRouter
+    @ObservedObject private var clock = ForgeStrapClock.shared
     /// When "Reconnect strap" was tapped, while it is still trying.
     @State private var tryingSince: Date?
     @State private var couldNotConnect = false
@@ -48,28 +42,6 @@ struct StrapSyncWarningCard: View {
     /// How long a reconnect is given before the card says that it did not work.
     private static let patience: Duration = .seconds(20)
 
-    var body: some View {
-        NoopCard(padding: 14, tint: StrandPalette.statusWarning, kind: .state) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: warning.kind == .outOfRange ? "antenna.radiowaves.left.and.right.slash"
-                                                                   : "exclamationmark.triangle.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(StrandPalette.statusWarningForeground)
-                        .frame(width: 30, height: 30)
-                        .background(StrandPalette.statusWarning.opacity(0.16), in: Circle())
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(Self.title(warning))
-                            .font(StrandFont.headline)
-                            .foregroundStyle(StrandPalette.textPrimary)
-                        Text(Self.detail(warning))
-                            .font(StrandFont.subhead)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-=======
-    @EnvironmentObject private var router: NavRouter
-    @ObservedObject private var clock = ForgeStrapClock.shared
     private var warning: StrapSyncWarning? { clock.reading?.warning }
 
     var body: some View {
@@ -97,16 +69,13 @@ struct StrapSyncWarningCard: View {
                             Spacer(minLength: 0)
                         }
                         action(warning)
->>>>>>> v13.2.0-dx
                     }
-                    Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                action(warning)
+                .softCardTransition()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-<<<<<<< HEAD
-        .softCardTransition()
+        .animation(.snappy, value: warning)
         .task(id: tryingSince) {
             guard tryingSince != nil else { return }
             try? await Task.sleep(for: Self.patience)
@@ -117,22 +86,10 @@ struct StrapSyncWarningCard: View {
         .onChange(of: live.strapReady) { _, ready in
             if ready { tryingSince = nil; couldNotConnect = false }
         }
-=======
-        .animation(.snappy, value: warning)
->>>>>>> v13.2.0-dx
     }
 
     @ViewBuilder
     private func action(_ warning: StrapSyncWarning) -> some View {
-<<<<<<< HEAD
-        if warning.kind == .noHistory, warning.cause != .pairingRefused {
-            if couldNotConnect {
-                Text("Could not connect. Keep the strap close and try again.")
-                    .font(StrandFont.subhead)
-                    .foregroundStyle(StrandPalette.statusWarningForeground)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-=======
         if let radio = warning.radio {
             StrapRadioButton(radio: radio).tint(StrandPalette.statusWarning)
         } else if warning.cause == .locked {
@@ -143,7 +100,12 @@ struct StrapSyncWarningCard: View {
             .buttonStyle(.bordered)
             .tint(StrandPalette.statusWarning)
         } else if warning.kind == .noHistory, warning.cause != .pairingRefused {
->>>>>>> v13.2.0-dx
+            if couldNotConnect {
+                Text("Could not connect. Keep the strap close and try again.")
+                    .font(StrandFont.subhead)
+                    .foregroundStyle(StrandPalette.statusWarningForeground)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Button {
                 // An explicit Connect: one fresh handshake even while it is switched off (`BLEManager.connect`).
                 model.ble.connect()

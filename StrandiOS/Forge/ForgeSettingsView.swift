@@ -29,11 +29,6 @@ struct ForgeSettingsView<DeviceRow: View>: View {
     @ViewBuilder var deviceRow: () -> DeviceRow
 
     @EnvironmentObject private var profile: ProfileStore
-<<<<<<< HEAD
-=======
-    @EnvironmentObject private var watch: WatchSessionBridge
-    @EnvironmentObject private var repo: Repository
->>>>>>> v13.2.0-dx
     @Environment(\.dismiss) private var dismiss
     @AppStorage(CoachFeaturePrefs.enabledKey) private var coachEnabled = false
 
@@ -76,7 +71,6 @@ struct ForgeSettingsView<DeviceRow: View>: View {
                     hubRow(.alerts, icon: SettingsPage.notifications.icon, tint: SettingsPage.notifications.forgeTint,
                            title: "Alerts and shortcuts", subtitle: "Alerts, reminders and Siri")
                 }
-<<<<<<< HEAD
                 SettingsList {
                     hubRow(.look, icon: SettingsPage.appearance.icon, tint: SettingsPage.appearance.forgeTint,
                            title: "Look and language", subtitle: "Theme, Today cards, language and units")
@@ -84,58 +78,6 @@ struct ForgeSettingsView<DeviceRow: View>: View {
                            title: "Data and scores", subtitle: "Backup, Apple Health, storage and calculations")
                     hubRow(.help, icon: SettingsPage.help.icon, tint: SettingsPage.help.forgeTint,
                            title: "Help and about", subtitle: "Guides, diagnostics and version")
-=======
-                // One "Strap" entry above holds the strap, its actions, battery and recording and the devices
-                // (navigation round 2026-12-17); the watch keeps its own row while one is paired or is the wearer's
-                // device. The row is the NOOP app on the watch, named so, because the watch can be the data source
-                // (through Apple Health) while that app is not installed: when this installation cannot use it, the
-                // row is greyed out with the one reason `AppleWatchAvailability` gives (signature, bundle, pairing).
-                if watch.hasPairedWatch || repo.activeDeviceIsAppleWatch {
-                    SettingsList {
-                    if case .unusable(let reason) = AppleWatchAvailability.watchApp(
-                        AppleWatchAvailabilityReader.facts(watch: watch)) {
-                        // Grey says the watch app cannot be used here: a status, not a topic.
-                        ForgeHubRowLabel(icon: SettingsIcon("applewatch", tint: .gray),
-                                         title: Text("NOOP on Apple Watch"),
-                                         subtitle: Text(verbatim: AppleWatchAvailabilityReader.text(reason)))
-                            .opacity(0.5)
-                            .accessibilityElement(children: .combine)
-                    } else {
-                        NavigationLink(value: ForgeSettingsRoute.appleWatch) {
-                            ForgeHubRowLabel(icon: SettingsIcon("applewatch", topic: .device),
-                                             title: Text("NOOP on Apple Watch"),
-                                             subtitle: Text("Start page, zones, splits, animations"))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    }
-                }
-                group("Look and language") {
-                    pageRow(.appearance, value: profileValue)
-                    pageRow(.todayTrends)
-                    pageRow(.languageUnits, value: languageValue)
-                }
-                group("Reminders and shortcuts") {
-                    pageRow(.notifications, title: "Alerts and reminders")
-                    pageRow(.siri)
-                }
-                group("Data and calculation") {
-                    pageRow(.dataBackup)
-                    NavigationLink(value: ForgeSettingsRoute.devicesSources) {
-                        // Data sources are the water topic, which Data & Backup holds here; mint is free.
-                        ForgeHubRowLabel(icon: SettingsIcon("square.and.arrow.down", hue: .mint),
-                                         title: Text("Data sources"),
-                                         subtitle: Text("Imports, Apple Health and where steps come from"))
-                    }
-                    .buttonStyle(.plain)
-                    pageRow(.calculations)
-                }
-                group("Help and more") {
-                    pageRow(.help)
-                    pageRow(.roadmap)
-                    pageRow(.lab)
-                    pageRow(.about)
->>>>>>> v13.2.0-dx
                 }
             }
             .padding(.horizontal, NoopMetrics.screenPadding)
