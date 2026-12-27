@@ -174,6 +174,14 @@ final class CoreCoachData: CoachDataReading {
     func rrIntervals(from: Int, to: Int, limit: Int) async -> [RRInterval] {
         await reader.rrIntervals(from: from, to: to, limit: limit)
     }
+    func stepSamplesFromBusiestSource(from: Int, to: Int) async -> [StepSample] {
+        var best: [StepSample] = []
+        for id in reader.rawPhysiologyReadIds {
+            let rows = (try? await reader.store.stepSamples(deviceId: id, from: from, to: to, limit: Int.max)) ?? []
+            if rows.count > best.count { best = rows }
+        }
+        return best
+    }
     func daytimeStressToday() async -> DaytimeStress.Result {
         await CoreStress.result(reader: reader, personalBaseline: settings.stressPersonalBaseline).result
     }

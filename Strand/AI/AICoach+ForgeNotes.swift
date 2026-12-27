@@ -23,15 +23,38 @@ extension AICoachEngine {
         }
     }
 
+    /// Whether the coach is allowed to speak unasked right now (feature on, proactive, configured, consented, acknowledged).
+    var forgeNotesAllowed: Bool {
+        CoachFeaturePrefs.isEnabled && proactiveLevel != .off && isConfigured && dataConsent
+            && UserDefaults.standard.bool(forKey: CoachFirstUse.acknowledgedKey)
+    }
+
+    /// True while today's morning letter is ready to write except that the wearer is not yet up.
+    func morningLetterWaitsForWake(now: Date = Date(), eveningStart: Date,
+                                   defaults: UserDefaults = .standard) async -> Bool {
+        let today = LogicalDay.key(now)
+        let eveningStart = CoachDailyLetters.eveningStart(eveningStart, quietStartMinutes: ForgeCoachNotes.night.start,
+                                                          day: now)
+        guard forgeNotesAllowed,
+              CoachDailyLetters.isEnabled(.morning, defaults: defaults),
+              CoachDailyLetters.morningDue(now: now,
+                                           earliestMinutes: CoachDailyLetters.earliestMinutes(defaults: defaults),
+                                           nightScored: dailyNightScored,
+                                           lastDay: defaults.string(forKey: CoachDailyLetters.Kind.morning.lastDayKey),
+                                           today: today, eveningStart: eveningStart),
+              await unconfirmedWakeNeedingReview(now: now) == nil else {
+            return false
+        }
+        return await !repo.wearerIsUp(now: now, defaults: defaults)
+    }
+
     /// Write whichever redesign note is due right now, at most one per call: the morning note, then a note
     /// after a workout, then the evening recap. Called when Today loads.
     @discardableResult
     func runForgeNotesIfDue(workouts: [WorkoutRow], now: Date = Date(), includeMorning: Bool = true) async -> Bool {
         // Never before the person has read the coach's first-use note (what it is, what it sends): the
         // notes are the coach speaking unasked, so they wait for the same acknowledgement the chat does.
-        guard CoachFeaturePrefs.isEnabled, proactiveLevel != .off, isConfigured, dataConsent, !sending,
-              UserDefaults.standard.bool(forKey: CoachFirstUse.acknowledgedKey),
-              !Self.forgeNotesRunning else {
+        guard forgeNotesAllowed, !sending, !Self.forgeNotesRunning else {
             return false
         }
         // One note run at a time: Today reloads when a note lands and would otherwise start a second run

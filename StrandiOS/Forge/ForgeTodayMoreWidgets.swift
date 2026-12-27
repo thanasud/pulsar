@@ -74,7 +74,7 @@ struct ForgeTonightWidget: View {
                     symbol: "moon.stars.fill", label: String(localized: "Tonight"),
                     value: bed.map { $0.formatted(Date.FormatStyle(date: .omitted, time: .shortened)
                                                       .locale(AppLanguage.activeLocale)) },
-                    caption: compact == .medium ? String(localized: "Alarm \(alarmText)") : nil,
+                    caption: compact == .medium ? String(localized: "Alarm \(alarmText ?? String(localized: "Off"))") : nil,
                     tint: ForgeColor.rest, route: Optional<ForgeRoute>.none)
             })
         }
@@ -111,7 +111,7 @@ struct ForgeTonightWidget: View {
                         .foregroundStyle(ForgeColor.restInk)
                     Spacer(minLength: 8)
                     ForgeComingNightAlarm { alarmText in
-                        Text("Alarm \(alarmText)")
+                        Text("Alarm \(alarmText ?? String(localized: "Off"))")
                             .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                     }
                 }

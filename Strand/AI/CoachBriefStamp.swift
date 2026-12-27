@@ -31,6 +31,8 @@ enum CoachBriefStamp {
     static let staleAfterSleepEditKey = "ai.briefStaleAfterSleepEdit"
     /// The logical day on which the user vouched for the detected wake time.
     static let wakeConfirmedDayKey = "ai.wakeConfirmedDay"
+    /// The logical day on which the user said they are up and moving.
+    static let upConfirmedDayKey = "ai.upConfirmedDay"
 
     // MARK: - Reads
 
@@ -59,6 +61,16 @@ enum CoachBriefStamp {
 
     static func wakeConfirmed(today: String, defaults: UserDefaults = .standard) -> Bool {
         defaults.string(forKey: wakeConfirmedDayKey) == today
+    }
+
+    /// The user said they are up. Kept separate from `confirmWake`, which also vouches for the recorded
+    /// wake time and would let a half-synced night through.
+    static func confirmUp(day: String, defaults: UserDefaults = .standard) {
+        defaults.set(day, forKey: upConfirmedDayKey)
+    }
+
+    static func upConfirmed(today: String, defaults: UserDefaults = .standard) -> Bool {
+        defaults.string(forKey: upConfirmedDayKey) == today
     }
 
     /// The reader asked for today's morning note again because its figures changed since it was written.

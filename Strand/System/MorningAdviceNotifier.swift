@@ -10,12 +10,17 @@ enum MorningAdviceNotifier {
     static let identifier = "noop.morningAdvice"
 
     /// Posts today's advice when it is ready and has not gone out today. The text is the one Today shows.
-    static func postIfDue(_ guidance: TrainingGuidanceReader.Snapshot, defaults: UserDefaults = .standard) {
+    static func postIfDue(_ guidance: TrainingGuidanceReader.Snapshot, repo: any CoachDataReading,
+                          defaults: UserDefaults = .standard) async {
         guard defaults.bool(forKey: TrainingGuidancePrefs.morningAdviceKey), !CoachBriefScheduler.isEnabled,
               guidance.advice.state == .ready,
               defaults.string(forKey: TrainingGuidancePrefs.morningAdviceDayKey) != guidance.today else { return }
-        let hour = Calendar.current.component(.hour, from: Date())
+        let now = Date()
+        let hour = Calendar.current.component(.hour, from: now)
         guard hour >= 5, hour < 12 else { return }
+        // Asked again after the read: another refresh may have sent it meanwhile.
+        guard await repo.wearerIsUp(now: now, defaults: defaults),
+              defaults.string(forKey: TrainingGuidancePrefs.morningAdviceDayKey) != guidance.today else { return }
         // The day's one training budget and the night decide (`TrainingNotificationPolicy`). Only a sent advice or
         // one the budget or the mode ruled out is done for the day; one the sleep window, the wind-down or the
         // quiet hours held back is asked again on the next pass (`Decision.settles`).
@@ -31,6 +36,7 @@ enum MorningAdviceNotifier {
         content.sound = nil
         content.userInfo = [TrainingNotificationGate.userInfoKey: id]
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: identifier, content: content,
-                                                                     trigger: nil))
+                                                                     trigger: nil),
+                                               withCompletionHandler: nil)
     }
 }

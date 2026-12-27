@@ -353,7 +353,7 @@ struct ForgeSleepView: View {
                 }
                 Rectangle().fill(ForgeColor.separator).frame(height: 0.5)
                 ForgeComingNightAlarm { alarmText in
-                    Text("Need **\(ForgeTodayView.hoursMinutes(need)) h** · alarm \(alarmText)")
+                    Text("Need **\(ForgeTodayView.hoursMinutes(need)) h** · alarm \(alarmText ?? String(localized: "Off"))")
                         .font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
                 }
             }
@@ -711,8 +711,9 @@ struct ForgeSleepView: View {
             ForgeGroup {
                 NavigationLink(value: MoreDestination.alarms) {
                     ForgeComingNightAlarm { alarmText in
-                        ForgeRow(systemImage: "alarm.fill", tint: ForgeColor.rest, title: String(localized: "Smart alarm"),
-                                 subtitle: String(localized: "Wakes you in a light phase, alarm \(alarmText)"), plainMark: true)
+                        ForgeRow(systemImage: "alarm.fill", tint: ForgeColor.rest, title: String(localized: "Alarm"),
+                                 subtitle: alarmText.map { String(localized: "Strap buzzes at \($0)") } ?? String(localized: "Off"),
+                                 plainMark: true)
                     }
                 }
                 ForgeRowDivider(inset: 56)
@@ -728,11 +729,11 @@ struct ForgeSleepView: View {
 }
 
 /// Resolves the coming night's alarm time (before noon of the next day) through `NextStrapAlarm`
-/// without observing `AppModel` at 1 Hz. Shows "Off" when no alarm will fire for the coming night.
+/// without observing `AppModel` at 1 Hz. Passes nil when no alarm will fire for the coming night.
 struct ForgeComingNightAlarm<Content: View>: View {
     @Environment(\.dashboardAppModel) private var appModel
     @EnvironmentObject private var behavior: BehaviorStore
-    @ViewBuilder let content: (_ alarmText: String) -> Content
+    @ViewBuilder let content: (_ alarmText: String?) -> Content
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { tick in
@@ -746,7 +747,7 @@ struct ForgeComingNightAlarm<Content: View>: View {
                 phoneAlarmEpoch: behavior.phoneAlarmEpoch,
                 from: tick.date
             )
-            let alarmText = fire.map { NextStrapAlarm.Style.app.format($0) } ?? String(localized: "Off")
+            let alarmText = fire.map { NextStrapAlarm.Style.app.format($0) }
             content(alarmText)
         }
     }

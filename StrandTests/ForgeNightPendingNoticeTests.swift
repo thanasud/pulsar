@@ -65,4 +65,27 @@ final class ForgeNightPendingNoticeTests: XCTestCase {
                                        defaults: defaults)
         XCTAssertFalse(out.contains { $0.key == ForgeNotices.nightPendingKey })
     }
+
+    func testLetterWaitsNoticeCopyActionAndMuteExemption() {
+        ForgeNotices.add(TimelineFeed.Topic.device.rawValue, to: ForgeNotices.mutedKey, defaults)
+        let out = ForgeNotices.notices(momentum: [], nightPending: nil, letterWaits: true, day: "2026-11-18",
+                                       now: Date(timeIntervalSince1970: TimeInterval(wake + 3600)),
+                                       defaults: defaults)
+        guard let notice = out.first(where: { $0.key == ForgeNotices.letterWaitsKey })
+        else { return XCTFail("letterWaits should emit a notice even when device is muted") }
+        XCTAssertEqual(notice.headline, "Your morning letter is waiting")
+        XCTAssertEqual(notice.detail, "It comes once you are up and moving.")
+        XCTAssertEqual(notice.action, .confirmUp)
+        XCTAssertEqual(notice.actionTitle, "I'm up")
+        XCTAssertTrue(ForgeTimeline.Notice.Action.confirmUp.commits)
+    }
+
+    func testNightPendingAndLetterWaitsNeverShowTogether() {
+        let reading = UnsettledNightReadout.reading(wakeTs: wake, fetching: false)
+        let out = ForgeNotices.notices(momentum: [], nightPending: reading, letterWaits: true, day: "2026-11-18",
+                                       now: Date(timeIntervalSince1970: TimeInterval(wake + 3600)),
+                                       defaults: defaults)
+        XCTAssertTrue(out.contains { $0.key == ForgeNotices.nightPendingKey })
+        XCTAssertFalse(out.contains { $0.key == ForgeNotices.letterWaitsKey })
+    }
 }

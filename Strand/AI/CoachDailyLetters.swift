@@ -87,6 +87,31 @@ enum CoachDailyLetters {
 
     /// How often a letter that could not be written is tried on one day.
     static let maxAttempts = 3
+    /// Today's `totalSleepMin` stored with the morning letter as "day:minutes".
+    static let morningSleptMinutesKey = "coachLetters.morning.sleptMinutes"
+    /// The logical day on which today's morning letter was already rewritten once.
+    static let morningRewrittenKey = "coachLetters.morning.rewritten"
+
+    static func storeMorningSleptMinutes(_ minutes: Double?, day: String, defaults: UserDefaults = .standard) {
+        guard let minutes else { return }
+        defaults.set("\(day):\(minutes)", forKey: morningSleptMinutesKey)
+    }
+
+    static func storedMorningSleptMinutes(day: String, defaults: UserDefaults = .standard) -> Double? {
+        guard let raw = defaults.string(forKey: morningSleptMinutesKey) else { return nil }
+        let parts = raw.split(separator: ":", maxSplits: 1)
+        guard parts.count == 2, parts[0] == day else { return nil }
+        return Double(parts[1])
+    }
+
+    /// Whether today's morning letter should be written once more because the night grew by at least 45 minutes.
+    static func morningRewriteDue(now: Date, lastDay: String?, rewrittenDay: String?, today: String,
+                                  previousSleepMin: Double?, currentSleepMin: Double?,
+                                  calendar: Calendar = .current) -> Bool {
+        guard lastDay == today, rewrittenDay != today else { return false }
+        guard calendar.component(.hour, from: now) < 12 else { return false }
+        return MorningWake.nightGrew(fromMinutes: previousSleepMin, toMinutes: currentSleepMin)
+    }
 
     /// A letter that could not be written stays due for a few more checks: one lost connection must not cost the day.
     static func reopenAfterFailure(_ kind: Kind, day: String, defaults: UserDefaults = .standard) {
@@ -278,12 +303,30 @@ extension AICoachEngine {
                                         nightScored: dailyNightScored,
                                         lastDay: defaults.string(forKey: CoachDailyLetters.Kind.morning.lastDayKey),
                                         today: today, eveningStart: eveningStart),
-           await unconfirmedWakeNeedingReview(now: now) == nil {
+           await unconfirmedWakeNeedingReview(now: now) == nil,
+           await repo.wearerIsUp(now: now, defaults: defaults) {
             // Stamped first, so a second check during the model call does not write it twice.
             defaults.set(today, forKey: CoachDailyLetters.Kind.morning.lastDayKey)
             let draft = await writeDailyLetter(.morning, now: now, previous: previous, defaults: defaults)
             if draft == nil { CoachDailyLetters.reopenAfterFailure(.morning, day: today, defaults: defaults) }
             return draft
+        }
+        if CoachDailyLetters.isEnabled(.morning, defaults: defaults),
+           let todaySleep = repo.days.first(where: { $0.day == today })?.totalSleepMin,
+           CoachDailyLetters.morningRewriteDue(
+               now: now,
+               lastDay: defaults.string(forKey: CoachDailyLetters.Kind.morning.lastDayKey),
+               rewrittenDay: defaults.string(forKey: CoachDailyLetters.morningRewrittenKey),
+               today: today,
+               previousSleepMin: CoachDailyLetters.storedMorningSleptMinutes(day: today, defaults: defaults),
+               currentSleepMin: todaySleep
+           ),
+           await repo.wearerIsUp(now: now, defaults: defaults) {
+            // Stamped before the call so a failure never retries; lastDayKey and failure count stay untouched.
+            defaults.set(today, forKey: CoachDailyLetters.morningRewrittenKey)
+            // The newest earlier letter is the one being replaced: "do not repeat it" must not apply to it.
+            return await writeDailyLetter(.morning, now: now, previous: Array(previous.dropFirst()), replacing: true,
+                                          defaults: defaults)
         }
         if CoachDailyLetters.isEnabled(.evening, defaults: defaults),
            CoachDailyLetters.eveningDue(now: now, start: eveningStart,
@@ -318,7 +361,7 @@ extension AICoachEngine {
     /// after-workout notes and the last letters; every paragraph checked against what it was written from. The
     /// morning letter also becomes the day's brief in the chat and the line on Today, the evening letter the evening
     /// recap, so the timeline and the letter say the same.
-    func writeDailyLetter(_ kind: CoachDailyLetters.Kind, now: Date, previous: [String],
+    func writeDailyLetter(_ kind: CoachDailyLetters.Kind, now: Date, previous: [String], replacing: Bool = false,
                           defaults: UserDefaults = .standard) async -> CoachDailyLetters.Draft? {
         let day = LogicalDay.key(now)
         let context = await buildFullContext()
@@ -352,13 +395,28 @@ extension AICoachEngine {
         let headline = CoachDailyLetters.headline(text)
         let title = CoachDailyLetters.title(kind)
         // The day's brief or evening recap in the chat, so Today's timeline shows the letter's first line.
-        let message = ChatMessage(role: .assistant,
-                                  text: (kind == .morning ? String(localized: "Today's brief")
-                                                          : String(localized: "Evening recap")) + "\n\n" + text,
-                                  origin: kind == .morning ? .brief : .evening)
-        appendMessage(message)
+        // A morning rewrite replaces today's existing `.brief` message in place.
+        let messageText = (kind == .morning ? String(localized: "Today's brief")
+                                             : String(localized: "Evening recap")) + "\n\n" + text
+        let message: ChatMessage
+        if replacing,
+           let convo = conversations.first(where: { $0.messages.contains {
+               $0.role == .assistant && $0.origin == .brief && LogicalDay.key($0.date) == day
+           }}),
+           let mIdx = convo.messages.lastIndex(where: {
+               $0.role == .assistant && $0.origin == .brief && LogicalDay.key($0.date) == day
+           }) {
+            let old = convo.messages[mIdx]
+            message = ChatMessage(id: old.id, role: .assistant, text: messageText, date: old.date, origin: .brief)
+            updateConversation(convo.id) { $0.messages[mIdx] = message }
+        } else {
+            message = ChatMessage(role: .assistant, text: messageText, origin: kind == .morning ? .brief : .evening)
+            appendMessage(message)
+        }
         if kind == .morning {
             CoachBriefStamp.stamp(day: day, defaults: defaults)
+            CoachDailyLetters.storeMorningSleptMinutes(repo.days.first(where: { $0.day == day })?.totalSleepMin,
+                                                       day: day, defaults: defaults)
             if let advice = repo.trainingGuidance?.advice, advice.state != .waitingForNight {
                 TodayAdviceWords.store(text: headline, messageId: message.id.uuidString,
                                        adviceKey: TrainingGuidanceText.adviceKey(advice),
