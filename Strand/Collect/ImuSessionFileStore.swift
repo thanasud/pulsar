@@ -19,6 +19,8 @@ final class ImuSessionFileStore {
     private let directory: URL
     private var seen: [String: Set<Int64>] = [:]
     private var pending: [String: [Record]] = [:]
+    /// Loaded once. Later reads use this; `save` is the only writer.
+    private var windowsCache: [Window] = []
 
     private init() {
         let fm = FileManager.default
@@ -26,9 +28,12 @@ final class ImuSessionFileStore {
                                 appropriateFor: nil, create: true)) ?? fm.temporaryDirectory
         directory = base.appendingPathComponent("OpenWhoop/RawImuSessions", isDirectory: true)
         try? fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        windowsCache = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode([Window].self, from: $0) } ?? []
     }
 
     func start(id: String, deviceId: String, fromMs: Int64) {
+        // Every write to UserDefaults announces a change, and the lift recorder listens to those: no write, no loop.
+        if windows().contains(where: { $0.id == id && $0.deviceId == deviceId && $0.from == fromMs / 1_000 && $0.to == nil }) { return }
         var value = windows().filter { $0.id != id }
         value.append(Window(id: id, deviceId: deviceId, from: fromMs / 1_000, to: nil)); save(value)
         try? FileManager.default.createDirectory(at: sessionDirectory(id), withIntermediateDirectories: true)
@@ -67,9 +72,7 @@ final class ImuSessionFileStore {
         for window in windows() where window.deviceId == deviceId && Int64(ts) >= window.from
             && (window.to == nil || Int64(ts) <= window.to!) {
             let bucket = Self.bucketStart(Int64(ts)), url = segmentFile(window.id, bucket)
-            var timestamps = seen[url.path] ?? scan(url)
-            guard timestamps.insert(Int64(ts)).inserted else { continue }
-            seen[url.path] = timestamps
+            guard seen[url.path, default: scan(url)].insert(Int64(ts)).inserted else { continue }
             let pendingKey = "\(window.id)/\(bucket)"
             pending[pendingKey, default: []].append(Record(ts: Int64(ts), receivedAtMs: receivedAtMs, columns: columns))
             if pending[pendingKey]!.count >= Self.blockSeconds { flushKey(pendingKey) }
@@ -87,6 +90,37 @@ final class ImuSessionFileStore {
             .reduce(Int64(0)) { $0 + Int64($1.columns.count * 2 + 20) }
         return Stats(bytes: disk + queued, coveredSeconds: Set(records.map(\.ts)).count,
                      firstTs: records.map(\.ts).min())
+    }
+
+    /// Unique second stamps already stored or still queued for this window.
+    func coveredSeconds(_ id: String) -> Int {
+        for url in segmentFiles(id) where seen[url.path] == nil { seen[url.path] = scan(url) }
+        let prefix = sessionDirectory(id).path + "/"
+        var stamps = Set<Int64>()
+        for (path, set) in seen where path.hasPrefix(prefix) { stamps.formUnion(set) }
+        for (key, records) in pending where key.hasPrefix("\(id)/") {
+            for record in records { stamps.insert(record.ts) }
+        }
+        return stamps.count
+    }
+
+    func byteSize(_ id: String) -> Int64 {
+        segmentFiles(id).reduce(Int64(0)) { total, url in
+            total + Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+    }
+
+    func fileURLs(_ id: String) -> [URL] {
+        flushSession(id)
+        return segmentFiles(id)
+    }
+
+    func openWindowIds(prefix: String) -> [String] {
+        windows().filter { $0.to == nil && $0.id.hasPrefix(prefix) }.map(\.id)
+    }
+
+    func finishedWindowIds(prefix: String) -> [String] {
+        windows().filter { $0.to != nil && $0.id.hasPrefix(prefix) }.map(\.id)
     }
 
     func exportSegments(_ id: String, from: Int, to: Int) -> [ExportSegment] {
@@ -171,14 +205,53 @@ final class ImuSessionFileStore {
         data.appendBigEndian(Int32(compressed.count)); data.append(compressed); return data
     }
 
-    private func windows() -> [Window] { defaults.data(forKey: key).flatMap { try? JSONDecoder().decode([Window].self, from: $0) } ?? [] }
-    private func save(_ value: [Window]) { defaults.set(try? JSONEncoder().encode(value), forKey: key) }
+    private func windows() -> [Window] { windowsCache }
+    private func save(_ value: [Window]) {
+        windowsCache = value
+        defaults.set(try? JSONEncoder().encode(value), forKey: key)
+    }
     private func sessionDirectory(_ id: String) -> URL { directory.appendingPathComponent(id, isDirectory: true) }
     private func segmentFile(_ id: String, _ bucket: Int64) -> URL { sessionDirectory(id).appendingPathComponent("imu-\(Self.utcName(bucket)).imus") }
     private func segmentFiles(_ id: String) -> [URL] { ((try? FileManager.default.contentsOfDirectory(at: sessionDirectory(id), includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "imus" }.sorted { $0.lastPathComponent < $1.lastPathComponent } }
-    private func scan(_ url: URL) -> Set<Int64> { Set(decode((try? Data(contentsOf: url)) ?? Data()).map(\.ts)) }
+    /// Same block bounds as `decode`, reading each record's second stamp and skipping its columns.
+    private func scan(_ url: URL) -> Set<Int64> {
+        let data = (try? Data(contentsOf: url)) ?? Data()
+        guard data.count >= 24, data.prefix(8) == Self.magic else { return [] }
+        let bytes = [UInt8](data)
+        var offset = 16
+        guard int32(bytes, offset) == Self.sampleRate, int32(bytes, offset + 4) == Self.axes else { return [] }
+        offset += 8
+        var stamps = Set<Int64>()
+        while offset + 12 <= bytes.count {
+            let count = int32(bytes, offset), rawSize = int32(bytes, offset + 4), compressedSize = int32(bytes, offset + 8)
+            offset += 12
+            guard count > 0, count <= Self.blockSeconds, rawSize > 0, compressedSize > 0,
+                  offset + compressedSize <= bytes.count,
+                  let raw = inflate(Data(bytes[offset..<offset + compressedSize]), size: rawSize) else { break }
+            offset += compressedSize
+            let rawBytes = [UInt8](raw)
+            var rawOffset = 0
+            for _ in 0..<count {
+                guard rawOffset + 20 + Self.payloadBytes <= rawBytes.count else { break }
+                let length = int32(rawBytes, rawOffset + 16)
+                guard length == Self.payloadBytes else { break }
+                stamps.insert(Int64(bigEndianBytes: rawBytes, at: rawOffset))
+                rawOffset += 20 + length
+            }
+        }
+        return stamps
+    }
     private static func bucketStart(_ ts: Int64) -> Int64 { ts >= 0 ? ts / segmentSeconds * segmentSeconds : ((ts - segmentSeconds + 1) / segmentSeconds) * segmentSeconds }
-    private static func utcName(_ ts: Int64) -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(secondsFromGMT: 0); f.dateFormat = "yyyyMMdd'T'HHmmss'Z'"; return f.string(from: Date(timeIntervalSince1970: TimeInterval(ts))) }
+    private static let utcFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
+        return formatter
+    }()
+    private static func utcName(_ ts: Int64) -> String {
+        utcFormatter.string(from: Date(timeIntervalSince1970: TimeInterval(ts)))
+    }
     private func int32(_ bytes: [UInt8], _ offset: Int) -> Int { Int(bytes[offset]) << 24 | Int(bytes[offset + 1]) << 16 | Int(bytes[offset + 2]) << 8 | Int(bytes[offset + 3]) }
     private func deflate(_ input: Data) -> Data? { let capacity = input.count + 128; var output = Data(count: capacity); let written = output.withUnsafeMutableBytes { dst in input.withUnsafeBytes { src in compression_encode_buffer(dst.bindMemory(to: UInt8.self).baseAddress!, capacity, src.bindMemory(to: UInt8.self).baseAddress!, input.count, nil, COMPRESSION_ZLIB) } }; guard written > 0 else { return nil }; output.count = written; return output }
     private func inflate(_ input: Data, size: Int) -> Data? { var output = Data(count: size); let written = output.withUnsafeMutableBytes { dst in input.withUnsafeBytes { src in compression_decode_buffer(dst.bindMemory(to: UInt8.self).baseAddress!, size, src.bindMemory(to: UInt8.self).baseAddress!, input.count, nil, COMPRESSION_ZLIB) } }; return written == size ? output : nil }

@@ -965,6 +965,9 @@ public final class BLEManager: NSObject, ObservableObject {
     /// Re-entrancy guard for captureRawAccel: true while a bounded on-demand window is running.
     /// A second tap is a no-op until the active capture's asyncAfter block fires and clears this.
     private var rawCaptureInFlight = false
+    /// Set only around the two stop sends in `stopUnexpectedRealtimeImu`. The 5/MG allowlist
+    /// otherwise drops them once `rawCaptureInFlight` is clear, and the strap keeps streaming.
+    private var rawStopOverride = false
     private var rawCaptureStoppedAt = Date.distantPast
     private var unexpectedImuStopAt = Date.distantPast
     /// Keep each main-actor drain slice small enough that SwiftUI can process input/paint between slices.
@@ -2475,7 +2478,7 @@ public final class BLEManager: NSObject, ObservableObject {
     /// Start a manually stopped 5/MG raw-data session. Returns false when another capture is active.
     @discardableResult
     public func startGroundTruthRawCapture(sessionId: String) -> Bool {
-        guard !rawCaptureInFlight else { return false }
+        guard !rawCaptureInFlight, state.connected, state.encryptedBond, ecgCaptureDeviceId == nil else { return false }
         rawCaptureInFlight = true
         send(.startRawData, payload: [0x01], writeType: .withResponse)
         send(.toggleIMUMode,
@@ -2486,7 +2489,7 @@ public final class BLEManager: NSObject, ObservableObject {
     }
 
     /// Stop and flush the current manually controlled raw-data session.
-    public func stopGroundTruthRawCapture() async {
+    public func stopGroundTruthRawCapture() {
         if rawCaptureInFlight && !UserDefaults.standard.bool(forKey: "enableRawCapture") {
             send(.stopRawData, payload: [0x01], writeType: .withResponse)
             if selectedModel.deviceFamily == .whoop5 {
@@ -2525,8 +2528,11 @@ public final class BLEManager: NSObject, ObservableObject {
               !rawCaptureInFlight, !UserDefaults.standard.bool(forKey: "enableRawCapture"),
               now.timeIntervalSince(rawCaptureStoppedAt) >= 3,
               now.timeIntervalSince(unexpectedImuStopAt) >= 30,
+              state.encryptedBond,
               Whoop5Ecg.r17FromFrame(frame) == nil else { return }
         unexpectedImuStopAt = now
+        rawStopOverride = true
+        defer { rawStopOverride = false }
         send(.stopRawData, payload: [0x01], writeType: .withResponse)
         send(.toggleIMUMode, payload: [0x01, 0x00], writeType: .withResponse)
         log("Raw IMU fail-safe: unexpected realtime packet type \(frame[8]) while capture was off; stop requested")
@@ -2624,6 +2630,9 @@ public final class BLEManager: NSObject, ObservableObject {
                 // user-started capture window is in flight; normal sync never enables this gate.
                 || (rawCaptureInFlight && (command == .startRawData
                     || command == .stopRawData || command == .toggleIMUMode))
+                // Exact fail-safe stop bytes, and only while `stopUnexpectedRealtimeImu` is sending them.
+                || (rawStopOverride && ((command == .stopRawData && payload == [0x01])
+                    || (command == .toggleIMUMode && payload == [0x01, 0x00])))
                 // SET_CONFIG / SET_FF_VALUE (120), ENABLE direction — the R22 deep-stream unlock. Allowed
                 // only while the deep-data experiment is opted in, and only for a KEY and a VALUE the gate
                 // recognises: one of the sixteen R22 flags carrying that key's own enable value. The clause
