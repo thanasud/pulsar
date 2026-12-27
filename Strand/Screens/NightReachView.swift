@@ -148,7 +148,7 @@ enum NightReachReport {
             out.append(String(localized: "Strap battery in the last hour: \(Int(used.rounded()))% used."))
         }
         if night.launches > 1 {
-            out.append(String(localized: "iOS closed and restarted Pulsar \(night.launches - 1) times."))
+            out.append(String(localized: "Times iOS closed and restarted Pulsar: \(night.launches - 1)."))
         }
         if let ts = ring.ts {
             let time = AppClock.hourMinute(Date(timeIntervalSince1970: Double(ts)))

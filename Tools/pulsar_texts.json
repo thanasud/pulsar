@@ -43656,6 +43656,78 @@
   "": {
    "en": "",
    "th": ""
+  },
+  "Night test": {
+   "th": "ทดสอบกลางคืน",
+   "new": true
+  },
+  "Can your phone wake you in light sleep?": {
+   "th": "โทรศัพท์ปลุกคุณตอนหลับตื้นได้ไหม",
+   "new": true
+  },
+  "Test at night": {
+   "th": "ทดสอบตอนกลางคืน",
+   "new": true
+  },
+  "In the last hour before your strap alarm, Pulsar keeps the live heart rate on and counts how much of it arrives. Your alarm does not change. The strap uses a little more battery.": {
+   "th": "ในชั่วโมงสุดท้ายก่อนสายปลุก Pulsar จะเปิดหัวใจสดค้างไว้และนับว่าข้อมูลมาถึงแค่ไหน เวลาปลุกไม่เปลี่ยน สายใช้แบตเพิ่มเล็กน้อย",
+   "new": true
+  },
+  "No nights yet. Leave Pulsar running in the background and look here in the morning.": {
+   "th": "ยังไม่มีข้อมูล เปิด Pulsar ค้างไว้เบื้องหลัง แล้วกลับมาดูตอนเช้า",
+   "new": true
+  },
+  "Your last nights without the test": {
+   "th": "คืนที่ผ่านมาซึ่งไม่ได้ทดสอบ",
+   "new": true
+  },
+  "The same rule would have woken you early on %lld of %lld nights, %lld of them in light sleep.": {
+   "th": "กฎเดียวกันจะปลุกคุณก่อนเวลา %lld จาก %lld คืน โดย %lld คืนเป็นช่วงหลับตื้น",
+   "new": true
+  },
+  "Heart rate arrived in %lld of the last %lld minutes. Longest gap: %lld min.": {
+   "th": "หัวใจมาถึง %lld จาก %lld นาทีสุดท้าย ช่วงที่ขาดนานสุด %lld นาที",
+   "new": true
+  },
+  "Pulsar heard the strap in %lld of %lld minutes that night.": {
+   "th": "คืนนั้น Pulsar ได้ยินสาย %lld จาก %lld นาที",
+   "new": true
+  },
+  "Strap battery in the last hour: %lld%% used.": {
+   "th": "แบตสายในชั่วโมงสุดท้าย: ใช้ไป %lld%%",
+   "new": true
+  },
+  "Times iOS closed and restarted Pulsar: %lld.": {
+   "th": "iOS ปิดแล้วเปิด Pulsar ใหม่ %lld ครั้ง",
+   "new": true
+  },
+  "Would have woken you at %@, in light sleep.": {
+   "th": "จะปลุกคุณตอน %@ ขณะหลับตื้น",
+   "new": true
+  },
+  "Would have woken you at %@, in deep sleep.": {
+   "th": "จะปลุกคุณตอน %@ ขณะหลับลึก",
+   "new": true
+  },
+  "Would have woken you at %@, in REM sleep.": {
+   "th": "จะปลุกคุณตอน %@ ขณะหลับ REM",
+   "new": true
+  },
+  "Would have woken you at %@, when you were already awake.": {
+   "th": "จะปลุกคุณตอน %@ ซึ่งคุณตื่นอยู่แล้ว",
+   "new": true
+  },
+  "Would have woken you at %@. The sleep stage is not known yet.": {
+   "th": "จะปลุกคุณตอน %@ ยังไม่รู้ระยะการนอน",
+   "new": true
+  },
+  "Would have let you sleep until your alarm.": {
+   "th": "จะให้คุณนอนต่อจนถึงเวลาปลุก",
+   "new": true
+  },
+  "The night is not synced yet.": {
+   "th": "ข้อมูลคืนนี้ยังไม่ซิงก์",
+   "new": true
   }
  },
  "StrandiOS/Resources/AppShortcuts.xcstrings": {
