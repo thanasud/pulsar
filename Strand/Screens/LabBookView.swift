@@ -61,6 +61,13 @@ struct LabBookView: View {
         let date: Date?
     }
     @State private var pendingReportReview: PendingReportReview?
+    /// The Body page pushes this screen to open the existing PDF or photo review, once it is on screen.
+    private let openReportImporterOnAppear: Bool
+    @State private var didOpenReportImporter = false
+
+    init(openReportImporterOnAppear: Bool = false) {
+        self.openReportImporterOnAppear = openReportImporterOnAppear
+    }
 
     var body: some View {
         ScreenScaffold(
@@ -142,6 +149,11 @@ struct LabBookView: View {
             LabReportReviewView(candidates: review.candidates, date: review.date) { date, candidates in
                 await saveReportCandidates(candidates, on: date)
             }
+        }
+        .onAppear {
+            guard openReportImporterOnAppear, !didOpenReportImporter else { return }
+            didOpenReportImporter = true
+            presentReportImporter()
         }
     }
 

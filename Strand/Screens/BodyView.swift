@@ -32,6 +32,8 @@ struct BodyView: View {
     @StateObject private var model = BodyModel()
 
     @State private var capturing = false
+    /// Pushes Health records so its existing PDF or photo review can read a scan. Set back when that page pops.
+    @State private var showScanImport = false
     @State private var infoTopic: InfoTopic?
     @State private var weeklyReminder = BodyMeasurementReminder.weeklyEnabled
     @State private var dailyReminder = BodyMeasurementReminder.dailyEnabled
@@ -69,13 +71,23 @@ struct BodyView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: NoopMetrics.gap) {
                 header
+                if NoopVisualStyle.skin != .forge {
+                    // Classic keeps Measure in the header. The scan button sits under that header.
+                    scanImportButton
+                }
                 if model.loaded && model.metrics.measuredKeys.isEmpty {
                     emptyState
+                    // Empty still offers both actions. Classic already shows Measure in the header.
+                    if NoopVisualStyle.skin == .forge {
+                        measureButton
+                        scanImportButton
+                    }
                 } else if NoopVisualStyle.skin == .forge {
                     // The new design (prototype board "BodyFull"): today's figures, the one action, then
                     // what changed, body fat, the comparison and the sites.
                     todayCard
                     measureButton
+                    scanImportButton
                     developmentCard
                     compositionCard
                     comparisonCard
@@ -111,6 +123,13 @@ struct BodyView: View {
             BodyCaptureSheet(model: model) { await model.load(repo: repo) }
         }
         .sheet(item: $infoTopic) { topic in infoSheet(topic) }
+        .navigationDestination(isPresented: $showScanImport) {
+            LabBookView(openReportImporterOnAppear: true)
+        }
+        .onChangeCompat(of: showScanImport) { showing in
+            // A saved scan lives in the same store this page draws. Reload once the push is gone.
+            if !showing { Task { await model.load(repo: repo) } }
+        }
         }
     }
 
@@ -140,6 +159,16 @@ struct BodyView: View {
         }
         .buttonStyle(.noopProminent)
         .tint(StrandPalette.accent)
+    }
+
+    /// Opens the health-records PDF or photo review. There is no second importer on this page.
+    private var scanImportButton: some View {
+        Button { showScanImport = true } label: {
+            Label("Import a scan", systemImage: "doc.text.magnifyingglass")
+                .font(StrandFont.headline)
+                .frame(maxWidth: .infinity, minHeight: 34)
+        }
+        .buttonStyle(.noopSecondary)
     }
 
     private var classicHeader: some View {
