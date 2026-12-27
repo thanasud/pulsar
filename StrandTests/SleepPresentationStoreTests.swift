@@ -67,17 +67,27 @@ final class SleepPresentationStoreTests: XCTestCase {
         repo.setStoreForTesting(db)
         await repo.refresh()
         let store = SleepPresentationStore { _, _ in [:] }
-        let oldKey = SleepPresentationRevision(repo: repo)
-        let old = try await store.model(repo: repo, revision: oldKey)
+        let (oldKey, old) = try await settledModel(store, repo)
         let count = repo.sleeps.count
         let corrected = session(midnight, hours: 8)
         _ = try await db.upsertSleepSessions([corrected], deviceId: "my-whoop")
         await repo.refresh()
-        let newKey = SleepPresentationRevision(repo: repo)
-        let new = try await store.model(repo: repo, revision: newKey)
+        let (newKey, new) = try await settledModel(store, repo)
         XCTAssertEqual(repo.sleeps.count, count)
         XCTAssertNotEqual(oldKey, newKey)
         XCTAssertEqual(old?.night.session.endTs, original.endTs)
         XCTAssertEqual(new?.night.session.endTs, corrected.endTs)
+    }
+
+    /// The model of the repository's current revision. A read whose revision moves on underneath it is cancelled by
+    /// design and the page asks again with the new one; so does this, or a late refresh fails the test by chance.
+    private func settledModel(_ store: SleepPresentationStore,
+                              _ repo: Repository) async throws -> (SleepPresentationRevision, SleepModel?) {
+        for _ in 0..<5 {
+            let key = SleepPresentationRevision(repo: repo)
+            do { return (key, try await store.model(repo: repo, revision: key)) } catch is CancellationError { await Task.yield() }
+        }
+        let key = SleepPresentationRevision(repo: repo)
+        return (key, try await store.model(repo: repo, revision: key))
     }
 }

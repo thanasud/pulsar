@@ -13,12 +13,6 @@ import StrandDesign
 
 // MARK: - First-use acknowledgement (6.3)
 
-/// UserDefaults key: set once the user has acknowledged the coach's first-use note, so it appears only
-/// before the FIRST conversation, never again.
-enum CoachFirstUse {
-    static let acknowledgedKey = "coach.firstUseAcknowledged"
-}
-
 /// The trust/expectations dialog shown once before the first coaching conversation. Clear, not panicky,
 /// not over-legal — the point is that the user goes in knowing what the coach is and isn't.
 struct CoachFirstUseSheet: View {

@@ -72,11 +72,15 @@ extension AICoachEngine {
         return CoachLetterWriting.paragraphs(reply, evidence: evidence + [memoryText], defaults: defaults)
     }
 
-    /// "Talk about it" under a letter: a new chat that opens with the letter, so the next question has it to hand.
+    /// "Talk about it" under a letter: the chat that holds it, or a new one that opens with it, so the next question has
+    /// it to hand either way.
     func openLetter(title: String, text: String) {
+        if let held = CoachDayChat.holding(text, in: conversations), focusConversation(containing: held) {
+            openChatFullHeight = true
+            return
+        }
         newConversation()
         messages.append(ChatMessage(role: .assistant, text: title + "\n\n" + text, origin: .nudge))
-        markConversationToday()
         openChatFullHeight = true
     }
 }

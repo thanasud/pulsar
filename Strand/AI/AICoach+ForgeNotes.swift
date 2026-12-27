@@ -10,8 +10,6 @@ import StrandCore
 /// Analysis migration required: no. Coach messages only.
 extension AICoachEngine {
 
-    @MainActor private static var forgeNotesRunning = false
-
     /// Coach-initiated messages written today (the budget's input). The weekly review does not count.
     func forgeInitiatedToday(now: Date = Date()) -> Int {
         let today = LogicalDay.key(now)
@@ -21,12 +19,6 @@ extension AICoachEngine {
                     && LogicalDay.key($0.date) == today
             }.count
         }
-    }
-
-    /// Whether the coach is allowed to speak unasked right now (feature on, proactive, configured, consented, acknowledged).
-    var forgeNotesAllowed: Bool {
-        CoachFeaturePrefs.isEnabled && proactiveLevel != .off && isConfigured && dataConsent
-            && UserDefaults.standard.bool(forKey: CoachFirstUse.acknowledgedKey)
     }
 
     /// True while today's morning letter is ready to write except that the wearer is not yet up.
@@ -145,18 +137,6 @@ extension AICoachEngine {
                                             isDetected: WorkoutSource.classify(row.source) == .detected)
             && forgeInitiatedToday(now: now) < ForgeCoachNotes.dailyBudget
             && !lessOftenHolds(.afterWorkout, origin: .afterWorkout, now: now)
-    }
-
-    /// Open the thread an unprompted note lives in, so a reply to it is read with the note in view. A
-    /// morning note sits in its own day thread, archived once the day is over; replying brings it back.
-    @discardableResult
-    func focusConversation(containing messageId: UUID) -> Bool {
-        guard let thread = conversations.first(where: { $0.messages.contains { $0.id == messageId } }) else {
-            return false
-        }
-        if thread.archived { setArchived(thread.id, false) }
-        switchTo(thread.id)
-        return true
     }
 
     /// A question asked from a chip under a timeline note, answered briefly in the note's own thread: the

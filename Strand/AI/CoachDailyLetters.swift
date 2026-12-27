@@ -271,6 +271,22 @@ enum CoachTonightSleep {
 }
 
 extension AICoachEngine {
+    /// True while a letter or note is being written.
+    @MainActor static var forgeNotesRunning = false
+
+    /// Whether the coach is allowed to speak unasked right now (feature on, proactive, configured, consented, acknowledged).
+    var forgeNotesAllowed: Bool {
+        CoachFeaturePrefs.isEnabled && proactiveLevel != .off && isConfigured && dataConsent
+            && UserDefaults.standard.bool(forKey: CoachFirstUse.acknowledgedKey)
+    }
+
+    /// Whether the morning letter may still be written for `today`, or is being written now. Not once it failed for the
+    /// day (`CoachDailyLetters.reopenAfterFailure`): the brief takes its place then.
+    func morningLetterIsToCome(today: String, defaults: UserDefaults = .standard) -> Bool {
+        Self.writesTimelineNotes && forgeNotesAllowed && CoachDailyLetters.isEnabled(.morning, defaults: defaults)
+            && (Self.forgeNotesRunning || defaults.string(forKey: CoachDailyLetters.Kind.morning.lastDayKey) != today)
+    }
+
     /// Tonight's need and bedtime (`CoachTonightSleep`).
     func tonightSleepLine(now: Date = Date(), calendar: Calendar = .current) -> String {
         let need = repo.restTraits.currentNeedMin(days: repo.days.map(\.day))
@@ -413,7 +429,7 @@ extension AICoachEngine {
             updateConversation(convo.id) { $0.messages[mIdx] = message }
         } else {
             message = ChatMessage(role: .assistant, text: messageText, origin: kind == .morning ? .brief : .evening)
-            appendMessage(message)
+            appendLetter(message, now: now)
         }
         if kind == .morning {
             CoachBriefStamp.stamp(day: day, defaults: defaults)
@@ -448,5 +464,51 @@ extension AppMessageInbox {
         setLetter(draft.id, text: draft.text)
         setQuestion(draft.id, question: draft.question)
         return isNew
+    }
+}
+
+/// Which chat a day's talk with the coach lives in. The day turns at 04:00 (`LogicalDay`), so a talk after midnight still
+/// belongs to the evening before.
+enum CoachDayChat {
+    /// A talk this recent goes on, whatever the clock says: 04:00 never cuts one off.
+    static let stillTalking: TimeInterval = 3600
+
+    /// Whether the visible chat belongs to an earlier day, so the next question starts a new one. `touchedAt` is when the
+    /// wearer opened it. Strictly forward: a clock that moves back never ends a chat.
+    static func isOver(_ chat: CoachConversation, touchedAt: Date?, now: Date) -> Bool {
+        guard let last = chat.messages.last?.date else { return false }
+        let latest = max(last, touchedAt ?? last)
+        return LogicalDay.key(latest) < LogicalDay.key(now) && now.timeIntervalSince(latest) > stillTalking
+    }
+
+    /// The chat a daily letter belongs to: the one that holds today's other letter, else the visible one when it is empty
+    /// or from today. Never a private chat, never an older one; nil asks for a new chat.
+    static func forLetter(_ chats: [CoachConversation], active: UUID?, now: Date) -> UUID? {
+        let today = LogicalDay.key(now)
+        if let held = chats.first(where: { chat in
+            !chat.isPrivate && chat.messages.contains { isLetter($0) && LogicalDay.key($0.date) == today }
+        }) { return held.id }
+        guard let chat = chats.first(where: { $0.id == active }), !chat.isPrivate,
+              chat.messages.last.map({ LogicalDay.key($0.date) == today }) ?? true else { return nil }
+        return chat.id
+    }
+
+    /// The message a daily letter was written into the chat as.
+    static func holding(_ letter: String, in chats: [CoachConversation]) -> UUID? {
+        guard !letter.isEmpty else { return nil }
+        for chat in chats where !chat.isPrivate {
+            if let message = chat.messages.last(where: { isLetter($0) && $0.text.contains(letter) }) { return message.id }
+        }
+        return nil
+    }
+
+    /// The chat an empty one offers to go on with: the newest the wearer said something in.
+    static func toContinue(_ chats: [CoachConversation]) -> CoachConversation? {
+        chats.filter { !$0.isPrivate && !$0.archived && $0.messages.contains { $0.role == .user } }
+            .max { $0.updatedAt < $1.updatedAt }
+    }
+
+    private static func isLetter(_ message: ChatMessage) -> Bool {
+        message.role == .assistant && (message.origin == .brief || message.origin == .evening)
     }
 }

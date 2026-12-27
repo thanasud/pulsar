@@ -344,7 +344,6 @@ extension AICoachEngine {
         CoachMessagePlan.apply(.opened, id: id, defaults: defaults)
         newConversation()
         messages.append(ChatMessage(role: .assistant, text: CoachMessagePlan.chatText(draft), origin: .nudge))
-        markConversationToday()
         openChatFullHeight = true
         if accepted {
             let yes = String(localized: "Yes, please adjust my plan like that.")

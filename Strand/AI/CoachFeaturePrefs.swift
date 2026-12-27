@@ -22,3 +22,9 @@ enum CoachFeaturePrefs {
             : defaults.bool(forKey: enabledKey)
     }
 }
+
+/// UserDefaults key: set once the user has acknowledged the coach's first-use note, so it appears only
+/// before the FIRST conversation, never again.
+enum CoachFirstUse {
+    static let acknowledgedKey = "coach.firstUseAcknowledged"
+}

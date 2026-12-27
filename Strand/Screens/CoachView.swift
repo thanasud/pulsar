@@ -885,6 +885,22 @@ struct CoachView: View {
         .padding(.bottom, 6)
         // The redesign shows the way back to earlier chats on the start screen, not only in the menu.
         if NoopVisualStyle.skin == .forge && !isPrivateChat {
+            if let last = CoachDayChat.toContinue(coach.conversations) {
+                Button { coach.switchTo(last.id) } label: {
+                    VStack(spacing: 2) {
+                        Label("Continue the last chat", systemImage: "arrow.uturn.backward")
+                            .font(StrandFont.footnote.weight(.semibold))
+                            .foregroundStyle(StrandPalette.accent)
+                        Text(verbatim: last.title)
+                            .font(StrandFont.caption)
+                            .foregroundStyle(StrandPalette.textTertiary)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
             Button { activeSheet = .history } label: {
                 Label("Earlier conversations", systemImage: "clock.arrow.circlepath")
                     .font(StrandFont.footnote.weight(.semibold))
@@ -923,6 +939,7 @@ struct CoachView: View {
     /// The question under the portrait of an empty chat, by time of day.
     static func greetingQuestion(now: Date = Date()) -> String {
         let hour = Calendar.current.component(.hour, from: now)
+        if hour < 5 { return String(localized: "What would you like to know?") }
         if hour < 11 { return String(localized: "Good morning. What would you like to know?") }
         if hour < 18 { return String(localized: "Good afternoon. What would you like to know?") }
         return String(localized: "Good evening. What would you like to know?")
