@@ -186,6 +186,11 @@ extension CoachSettingsView {
                 }
                 .toggleStyle(.switch).appleInspiredTint("coach")
                 .onChangeCompat(of: eveningLetterOn) { _ in WindDownNudge.applyLetterSwitch() }
+                if coach.proactiveLevel == .off {
+                    Text("Letters are only written while proactive messages are on.")
+                        .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if morningLetterOn || eveningLetterOn {
                     Divider()
                     Text("Length of the letters").font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary)
