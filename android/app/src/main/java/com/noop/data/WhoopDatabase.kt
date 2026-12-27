@@ -2,7 +2,6 @@ package com.noop.data
 
 import android.content.Context
 import com.noop.core.CoreDb
-import com.noop.push.PushDao
 
 /**
  * The app's data access. Fork (DX23876), Android without Room (`docs/fork/android/CORE-ONLY-PLAN.md`): the store is
@@ -15,8 +14,6 @@ class WhoopDatabase private constructor() {
     private val dao: WhoopDao = CoreWhoopDao()
 
     fun whoopDao(): WhoopDao = dao
-
-    fun pushDao(): PushDao = PushDao(this)
 
     companion object {
         /** The Room store's file name in earlier builds; only `CoreRoomAdoption` and the Test Centre look for it. */

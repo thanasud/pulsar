@@ -27,6 +27,8 @@ enum SleepWindowProvider {
                                                    alarmWakeMinute: alarmWakeMinute(on: now),
                                                    sleepNeedMinutes: WindDownNudge.sleepNeedMinutes)
         lock.lock(); cached = (Repository.localDayKey(now), window); lock.unlock()
+        // The quiet hours' "end when awake" reads the same nights (PR #124).
+        await QuietHoursReader.refreshConfirmedWake(reader: repo.storeReader(store), now: now)
         // The coach's notes keep to the same night (`ForgeCoachNotes.night`).
         ForgeCoachNotes.night = QuietHoursReader.times()
         return window
@@ -54,7 +56,38 @@ enum QuietHoursReader {
             times: QuietHours.times(stored: d.string(forKey: QuietHours.timesKey),
                                     customTimesSet: start != nil || end != nil),
             startMinute: start ?? QuietHours.defaultStartMinute,
-            endMinute: end ?? QuietHours.defaultEndMinute)
+            endMinute: end ?? QuietHours.defaultEndMinute,
+            leadMinutes: d.object(forKey: QuietHours.leadKey) as? Int ?? 0,
+            endWhenAwake: d.object(forKey: QuietHours.endWhenAwakeKey) as? Bool ?? false,
+            wakeExtensionMinutes: d.object(forKey: QuietHours.wakeExtensionKey) as? Int
+                ?? QuietHours.defaultWakeExtensionMinutes)
+    }
+
+    /// What happened tonight, as the app recorded it: the smart alarm rang, the strap's data showed the wearer awake.
+    static func wakeEvents(_ d: UserDefaults = .standard) -> QuietHours.WakeEvents {
+        func instant(_ key: String) -> Int? { (d.object(forKey: key) as? Int).flatMap { $0 > 0 ? $0 : nil } }
+        return QuietHours.WakeEvents(smartAlarmAt: instant(QuietHours.alarmWakeKey),
+                                     confirmedWakeAt: instant(QuietHours.confirmedWakeKey))
+    }
+
+    /// The smart alarm rang: the quiet hours it rang in end now (PR #124).
+    static func recordSmartAlarm(at date: Date = Date(), defaults d: UserDefaults = .standard) {
+        guard d.object(forKey: QuietHours.enabledKey) as? Bool ?? false else { return }
+        d.set(Int(date.timeIntervalSince1970), forKey: QuietHours.alarmWakeKey)
+    }
+
+    /// With "end when awake", asks the store whether the strap's data confirms the wearer awake inside tonight's
+    /// quiet hours and records it (`QuietWakeRead`, the read Android runs too).
+    static func refreshConfirmedWake(reader: StoreReader, now: Date = Date(), defaults d: UserDefaults = .standard) async {
+        let s = settings(d)
+        let at = Int(now.timeIntervalSince1970)
+        guard s.enabled, s.times == .sleep, s.endWhenAwake,
+              QuietHours.isAlertQuiet(at: at, settings: s, sleep: SleepWindowProvider.current, wake: wakeEvents(d)),
+              let window = QuietHours.alertWindow(s, sleep: SleepWindowProvider.current) else { return }
+        let start = QuietHours.windowStart(at: at, startMinute: window.start)
+        if let wake = await QuietWakeRead.confirmedWake(reader: reader, windowStart: start, now: at) {
+            d.set(wake, forKey: QuietHours.confirmedWakeKey)
+        }
     }
 
     /// The quiet hours' times whether or not they are on, for readers that borrow the night (the strap's overnight
@@ -66,15 +99,17 @@ enum QuietHoursReader {
             ?? (QuietHours.defaultStartMinute, QuietHours.defaultEndMinute)
     }
 
-    /// The window in force with the current sleep window, nil while quiet hours are off.
+    /// The window the wrist alerts and NOOP's own notices keep (`QuietHours.alertWindow`: the lead before bedtime and
+    /// the wake limit included), nil while quiet hours are off.
     static func window(_ d: UserDefaults = .standard) -> (start: Int, end: Int)? {
-        QuietHours.window(settings(d), sleep: SleepWindowProvider.current)
+        QuietHours.alertWindow(settings(d), sleep: SleepWindowProvider.current)
     }
 
+    /// Whether NOOP's own notices keep quiet at `date` (`QuietHours.isAlertQuiet`): the lead before bedtime, and the
+    /// end at the smart alarm or, with "end when awake", at the wake the strap's data confirms. Android asks the same.
     static func isQuiet(_ date: Date, calendar: Calendar = .autoupdatingCurrent, defaults: UserDefaults = .standard) -> Bool {
-        let parts = calendar.dateComponents([.hour, .minute], from: date)
-        let minute = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-        return QuietHours.isQuiet(minute: minute, settings: settings(defaults), sleep: SleepWindowProvider.current)
+        QuietHours.isAlertQuiet(at: Int(date.timeIntervalSince1970), settings: settings(defaults),
+                                sleep: SleepWindowProvider.current, wake: wakeEvents(defaults), calendar: calendar)
     }
 }
 

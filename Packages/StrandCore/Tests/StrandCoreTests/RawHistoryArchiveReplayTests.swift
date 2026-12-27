@@ -6,17 +6,19 @@ import WhoopStore
 /// `RawHistoryArchive.replay` re-decodes the durable reject archive through the CURRENT decoder and
 /// inserts whatever now decodes — the only path by which already-acked banked history backfills after
 /// a newly-landed layout (e.g. WHOOP 4.0 v25). These are three REAL v25 records a pre-v25 build had
-/// archived as undecodable; under the current decoder each yields a gravity sample.
+/// archived as undecodable; under the current decoder each yields its optical window.
 final class RawHistoryArchiveReplayTests: XCTestCase {
 
-    /// Minimal BackfillStoreWriting that only records how many gravity samples were handed to insert.
+    /// Minimal BackfillStoreWriting that only records what was handed to insert.
     private final class CaptureStore: BackfillStoreWriting {
         private(set) var insertedGravity = 0
+        private(set) var insertedWindows = 0
         @discardableResult
         func insert(_ streams: Streams, deviceId: String) async throws
             -> (hr: Int, rr: Int, events: Int, battery: Int,
                 spo2: Int, skinTemp: Int, resp: Int, gravity: Int) {
             insertedGravity += streams.gravity.count
+            insertedWindows += streams.ppgWaveform.count
             return (0, 0, 0, 0, 0, 0, 0, streams.gravity.count)
         }
         #if canImport(Compression)
@@ -46,7 +48,7 @@ final class RawHistoryArchiveReplayTests: XCTestCase {
         return out
     }
 
-    func testReplayDecodesArchivedV25IntoGravityRows() async throws {
+    func testReplayDecodesArchivedRecords() async throws {
         let dir = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("noop-replay-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -58,18 +60,21 @@ final class RawHistoryArchiveReplayTests: XCTestCase {
             "aa50000c2f190013390000140d2b6a4075010068a2010032fdbcfd98fdd3fdccfd47ffb00366064f073e06c103d3016cffa2fc87fa2ffae5fdbe03140675060c0510012dff1bfec0018f3c500500010068dc8f44",
             "aa50000c2f190014390000150d2b6a487001003ab301008dfd6afdaffda9fdaffd68fddbfb0dfc09fd77fe89fe62febffec9fe91ff0bff81ff5fff3e00d600790078ff3dff4bff801d553c5005010000d7c016b3",
             "aa50000c2f190015390000160d2b6a586b01006d8f0100a3ff94ffc4ffbcffbeff22004a009400cb0048005d006b004400d700130115013301f20088001d0031ffd9fe5eff75ff0048933c50050001008bdf2c2c",
+            // A real v24 record, for the motion the replay counts.
+            "aa6400a12f18054c1c0a023ed0266a5037805418016d022b0234020000000000006b07ff0085593c1f65cebed7b3e63eb85a5f3f000080401f65cebed7b3e63eb85a5f3f500264025d03640229014009010c020c00000000000f0001c4020000000000008fdeb278",
         ].map(bytes)
 
-        // Archive durably, then confirm read-back + replay recover gravity.
+        // Archive durably, then confirm read-back + replay recover the windows and the motion.
         if case .failed = archive.archive(frames, trim: 70476, family: .whoop4) {
             return XCTFail("archive write should not fail")
         }
-        XCTAssertEqual(archive.readAll().count, 3, "every archived line should read back")
+        XCTAssertEqual(archive.readAll().count, 4, "every archived line should read back")
 
         let store = CaptureStore()
         let rows = try await archive.replay(into: store, deviceId: "test")
-        XCTAssertEqual(rows, 3, "all three v25 records should retro-decode to a gravity sample")
-        XCTAssertEqual(store.insertedGravity, 3, "decoded gravity should be forwarded to the store")
+        XCTAssertEqual(rows, 1, "the v24 record's motion is the only row counted")
+        XCTAssertEqual(store.insertedGravity, 1, "a v25 record holds no motion")
+        XCTAssertEqual(store.insertedWindows, 3, "all three v25 records should retro-decode to their window")
     }
 
     func testReplayOnEmptyArchiveIsNoOp() async throws {

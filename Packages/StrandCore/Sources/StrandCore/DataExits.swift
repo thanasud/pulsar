@@ -19,6 +19,8 @@ public enum DataExit: String, CaseIterable, Sendable {
     case projectSharing
     /// The daily read of the newest public version number. Sends nothing about the wearer.
     case updateCheck
+    /// A rounded place and dates, asked at Open-Meteo for races and outdoor training. Sends nothing about the wearer.
+    case weather
     /// Backup files and CSV exports saved by hand through the share sheet.
     case manualExport
 }
@@ -48,18 +50,20 @@ public struct DataExitInputs: Sendable, Equatable {
     public var hevyAutoSync: Bool
     public var projectSharing: Bool
     public var updateCheck: Bool
+    public var weather: Bool
 
     public init(coachEnabled: Bool = false, coachConnected: Bool = false, coachRunsOnSchedule: Bool = false,
                 backupFolderChosen: Bool = false, autoBackup: Bool = false,
                 healthWriteBack: Bool? = nil, shortcutsExport: Bool? = nil,
                 hevyConnected: Bool = false, hevyAutoSync: Bool = false,
-                projectSharing: Bool = false, updateCheck: Bool = false) {
+                projectSharing: Bool = false, updateCheck: Bool = false, weather: Bool = false) {
         self.coachEnabled = coachEnabled; self.coachConnected = coachConnected
         self.coachRunsOnSchedule = coachRunsOnSchedule
         self.backupFolderChosen = backupFolderChosen; self.autoBackup = autoBackup
         self.healthWriteBack = healthWriteBack; self.shortcutsExport = shortcutsExport
         self.hevyConnected = hevyConnected; self.hevyAutoSync = hevyAutoSync
         self.projectSharing = projectSharing; self.updateCheck = updateCheck
+        self.weather = weather
     }
 }
 
@@ -85,6 +89,8 @@ public enum DataExits {
             return given.projectSharing ? .whenYouAct : .off
         case .updateCheck:
             return given.updateCheck ? .automatic : .off
+        case .weather:
+            return given.weather ? .automatic : .off
         case .manualExport:
             return .whenYouAct
         }

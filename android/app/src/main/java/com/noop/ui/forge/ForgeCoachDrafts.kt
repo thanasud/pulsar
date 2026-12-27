@@ -1,5 +1,6 @@
 package com.noop.ui.forge
 
+import androidx.compose.foundation.selection.toggleable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -107,6 +108,15 @@ private fun ErrorCard(text: String) {
     }
 }
 
+/** A review page before its answer: the words come with it, so until then the way back and the cards' shapes. */
+@Composable
+private fun DraftPageWaiting(read: Boolean, onClose: () -> Unit) {
+    SettingsColumn {
+        PageTitle(null, onClose)
+        if (!read) ForgePageLoading()
+    }
+}
+
 // MARK: - Hevy routine (`HevyRoutineReviewView`)
 
 @Composable
@@ -115,15 +125,17 @@ internal fun RoutineReviewPage(onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     var drafts by remember { mutableStateOf<CoreCoachDrafts.Drafts?>(null) }
     var routine by remember { mutableStateOf<CoreCoachDrafts.Routine?>(null) }
+    var read by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var sent by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         drafts = withContext(Dispatchers.IO) { CoreRead.open(context); CoreCoachDrafts.drafts(context) }
         routine = drafts?.routine
+        read = true
     }
     BackHandler(onBack = onClose)
-    val l = drafts?.labels ?: return
+    val l = drafts?.labels ?: run { DraftPageWaiting(read, onClose); return }
     SettingsColumn {
         PageTitle(l["routineTitle"], onClose) { TextButton(onClick = onClose) { Text(l["later"].orEmpty(), color = Forge.colors.accent) } }
         val r = routine
@@ -223,9 +235,13 @@ internal fun WorkoutReviewPage(onClose: () -> Unit) {
     var drafts by remember { mutableStateOf<CoreCoachDrafts.Drafts?>(null) }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { drafts = withContext(Dispatchers.IO) { CoreRead.open(context); CoreCoachDrafts.drafts(context) } }
+    var read by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        drafts = withContext(Dispatchers.IO) { CoreRead.open(context); CoreCoachDrafts.drafts(context) }
+        read = true
+    }
     BackHandler(onBack = onClose)
-    val d = drafts ?: return
+    val d = drafts ?: run { DraftPageWaiting(read, onClose); return }
     val l = d.labels
     SettingsColumn {
         PageTitle(l["workoutTitle"], onClose) { TextButton(onClick = onClose) { Text(l["close"].orEmpty(), color = Forge.colors.accent) } }
@@ -285,14 +301,17 @@ internal fun GoalDraftReviewPage(proposalId: String, onClose: () -> Unit) {
         }
     }
     fun set(key: String, value: Any) = step("set", JSONObject().put(key, value))
+    var read by remember { mutableStateOf(false) }
     LaunchedEffect(proposalId) {
         review = withContext(Dispatchers.IO) {
             CoreRead.open(context)
+            com.noop.core.CorePrefs.writeBodyUnit(context)
             CoreCoachDrafts.review("open", JSONObject().put("id", proposalId).put("weightKg", weightKg))
         }
+        read = true
     }
     BackHandler(onBack = onClose)
-    val r = review ?: return
+    val r = review ?: run { DraftPageWaiting(read, onClose); return }
     val l = r.labels
     SettingsColumn {
         PageTitle(r.title.ifEmpty { null }, onClose) {
@@ -347,7 +366,7 @@ internal fun GoalDraftReviewPage(proposalId: String, onClose: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     r.routines.forEach { rt ->
                         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SelectIcon(rt.selected, enabled = !rt.unavailable) { set("routine", rt.id) }
+                            SelectIcon(rt.title, rt.selected, enabled = !rt.unavailable) { set("routine", rt.id) }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(rt.title, style = Forge.type.footnote, color = Forge.colors.text)
                                 if (rt.detail.isNotEmpty()) Text(rt.detail, style = Forge.type.caption, color = Forge.colors.textTertiary)
@@ -367,7 +386,7 @@ internal fun GoalDraftReviewPage(proposalId: String, onClose: () -> Unit) {
                     r.periods.forEach { p ->
                         Row(Modifier.alpha(if (p.selected) 1f else 0.6f), verticalAlignment = Alignment.Top,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SelectIcon(p.selected) { set("period", p.id) }
+                            SelectIcon(p.title, p.selected) { set("period", p.id) }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(p.title, style = Forge.type.footnote, color = Forge.colors.text)
                                 p.sports?.let { Text(it, style = Forge.type.caption, color = Forge.colors.textTertiary) }
@@ -464,11 +483,11 @@ private fun CheckLine(title: String, on: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SelectIcon(on: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    Icon(if (on) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null,
+private fun SelectIcon(label: String, on: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    Icon(if (on) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, label,
          tint = if (on) Forge.colors.accent else Forge.colors.textTertiary,
          modifier = Modifier.size(22.dp).alpha(if (enabled) 1f else 0.4f).clip(CircleShape)
-             .clickable(enabled = enabled, role = Role.Checkbox, onClick = onClick))
+             .toggleable(on, enabled = enabled, role = Role.Checkbox, onValueChange = { onClick() }))
 }
 
 @Composable
@@ -586,7 +605,7 @@ private fun GoalDatePicker(seconds: Double, onDismiss: () -> Unit, onPick: (Doub
                     val day = java.time.Instant.ofEpochMilli(it).atZone(utc).toLocalDate()
                     onPick(day.atTime(12, 0).atZone(zone).toEpochSecond().toDouble())
                 }
-            }) { Text(androidx.compose.ui.res.stringResource(android.R.string.ok)) }
+            }) { Text(androidx.compose.ui.res.stringResource(com.noop.R.string.forge_library_ok)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(androidx.compose.ui.res.stringResource(android.R.string.cancel)) } },
     ) { androidx.compose.material3.DatePicker(state) }

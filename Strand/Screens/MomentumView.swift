@@ -198,7 +198,7 @@ struct MomentumView: View {
                 HStack(alignment: .top, spacing: 16) {
                     if let p = m.progress {
                         GlowRing(fraction: p.fraction, value: p.fraction * 100,
-                                 format: { "\(Int($0.rounded()))%" },
+                                 format: { UnitFormatter.percent($0) },
                                  color: tint(m), diameter: 78, lineWidth: 8)
                     } else {
                         iconTile(m, size: 56, symbolSize: 24)
@@ -334,7 +334,7 @@ struct MomentumView: View {
         // holds history for. No chart beats a flat placeholder line.
         case .statusOverride, .calibrating, .planDeviation, .trainingSuggestion,
              .strapBattery, .cyclePhase, .trainingAdvice, .trainingNote, .morningTalk, .workoutMoment,
-             .experimentReminder:
+             .experimentReminder, .backOnFeet, .caughtUp, .firstCharge, .learnedNew:
             EmptyView()
         }
     }
@@ -533,6 +533,10 @@ enum MomentumSymbol {
         case .morningTalk:        return "sun.horizon.fill"
         case .workoutMoment:      return "medal.fill"
         case .experimentReminder: return "testtube.2"
+        case .backOnFeet:         return "figure.walk.motion"
+        case .caughtUp:           return "tray.and.arrow.down.fill"
+        case .firstCharge:        return "bolt.circle.fill"
+        case .learnedNew:         return "lightbulb.fill"
         }
     }
 

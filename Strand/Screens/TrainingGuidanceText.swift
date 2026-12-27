@@ -38,7 +38,9 @@ enum TrainingGuidanceText {
         case .planned: return String(localized: "Your plan fits today")
         case .plannedShorter: return String(localized: "Your plan fits, a little shorter")
         case .behindGoal: return String(localized: "A longer session fits today")
-        case .steady: return String(localized: "A normal training day")
+        // Said to someone with a plan and to someone without one; a finished day is only described.
+        case .steady: return advice.state == .done ? String(localized: "A normal training day")
+                                                   : String(localized: "Train as usual today")
         case .noNight:
             switch advice.stance {
             case .push: return String(localized: "A longer session fits today")
@@ -61,7 +63,8 @@ enum TrainingGuidanceText {
             // The note below says what was reported and what happens next; this only says where (one statement once).
             return String(localized: "A rest day is planned for today. The note below says what happens next.")
         case .illness:
-            return String(localized: "Your body is showing that it is fighting something. Rest helps you more right now than any training.")
+            // An observation, not a diagnosis (Forge round 2026-12-17, item 10): what moved and what it often goes with.
+            return String(localized: "Your night values moved away from your usual. That often goes together with your body fighting something, so rest helps you more today than training.")
         case .strainedRecovery:
             return String(localized: "You trained a lot more than usual and your body hasn't caught up. A rest day gives it the time.")
         case .lowCharge:
@@ -79,6 +82,24 @@ enum TrainingGuidanceText {
             return String(localized: "You are well recovered and behind your goal this week. Today is the easiest day to catch up.")
         case .steady: return String(localized: "Nothing speaks against training as planned.")
         case .noNight: return String(localized: "No night was measured last night, so this advice reads your week only.")
+        }
+    }
+
+    /// Whether the headline alone says it all: on an ordinary day the reason only repeats it. A planned session, a
+    /// shorter one or a missing night keep their reason.
+    static func saysItAll(_ advice: MorningAdviceReading) -> Bool { advice.reason == .steady && advice.state == .ready }
+
+    /// The line under the day's advice that says what it stands on (Forge round 2026-12-17, item 9): the nights
+    /// measured in the baseline window (`TodaySnapshot.basisNights`). The state line above the advice already
+    /// dates a carried score. Nil without a single night.
+    static func basisLine(nights: Int, lastNight: TodaySnapshot.LastNight?) -> String? {
+        guard nights > 0 else { return nil }
+        switch lastNight {
+        case .measured:
+            return nights == 1 ? String(localized: "Based on 1 night, last night measured.")
+                : String(localized: "Based on \(nights) nights, last night measured.")
+        case .carried, nil:
+            return nights == 1 ? String(localized: "Based on 1 night.") : String(localized: "Based on \(nights) nights.")
         }
     }
 

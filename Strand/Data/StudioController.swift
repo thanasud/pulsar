@@ -23,16 +23,27 @@ final class StudioController: ObservableObject {
     @Published private(set) var loaded = false
     @Published private(set) var active: StudioPlan?
     @Published private(set) var drafts: [StudioPlan] = []
+    /// No Studio plan and hardly any training lately: the tab offers one workout first (`StudioFirstSteps.invites`).
+    @Published private(set) var newcomer = false
+    /// Today's open strength routines of the active plan (`StudioPlanSync.todayRoutines`), which its starts look their
+    /// own session up in: the followed programme's open routines never hold them, because the carrier rests.
+    @Published private(set) var todayRoutines: [TrainingRoutine] = []
     @Published private(set) var profile = AthleteProfile(computedFor: "")
     @Published private(set) var exercises: [TrainingExercise] = []
     /// The catalogue name of each lift the profile keys by `ExerciseIdentity` key, resolved once per load.
     private var liftNames: [String: String] = [:]
-    @Published private(set) var candidates: [StudioCandidate] = []
+    /// Written by `solve` and `showRaceTimes` only.
+    @Published var candidates: [StudioCandidate] = []
     @Published private(set) var solving = false
     @Published private(set) var forecast: StudioForecast?
     @Published private(set) var lastError: String?
 
-    private var history: [PlanSimulation.DailyLoad] = []
+    private(set) var history: [PlanSimulation.DailyLoad] = []
+
+    /// The race page's finishing times by goal, which the forecast repeats (`StudioController+Race.swift`).
+    var raceTimes: [String: TimeRange] = [:]
+    /// The wearer's own hills, read once a day.
+    var raceGradient: (day: String, value: PersonalGradient)?
 
     /// Where AgeLess prices a plan from: the wearer's age and sex, and their newest AgeLess week when there is one.
     struct AgeLessStart: Equatable {
@@ -68,9 +79,23 @@ final class StudioController: ObservableObject {
         }
         active = rows.first { $0.status == .active }?.plan
         drafts = rows.filter { $0.status == .draft }.compactMap(\.plan)
+        await loadTodayRoutines(repo: repo)
+        await loadFirstSteps(repo: repo)
+        newcomer = active == nil && drafts.isEmpty ? await hardlyTrains(repo: repo) : false
         // The cardio lane's own load, the unit `PlanSimulation` prices the plan in (never the day strain).
         history = await repo.studioCardioLaneDailyLoads()
+        if let active { await loadRaceTimes(active, repo: repo) }
         loaded = true
+    }
+
+    /// Reads today's open strength routines of the active plan again (after a logged or skipped session too).
+    func loadTodayRoutines(repo: any StudioRepository) async {
+        guard active != nil, let store = await repo.studioStore() else {
+            if !todayRoutines.isEmpty { todayRoutines = [] }
+            return
+        }
+        let open = StudioSessionText.routines(await StudioPlanSync.todayRoutines(store: store, today: today), of: active)
+        if open != todayRoutines { todayRoutines = open }
     }
 
     /// Reads the AgeLess start once per screen: nil without an age or a sex in the profile.
@@ -124,6 +149,7 @@ final class StudioController: ObservableObject {
             #endif
             return PlanSolver.solve(request, catalog: catalog, now: Int(Date().timeIntervalSince1970))
         }.value
+        showRaceTimes()
     }
 
     func context(for plan: StudioPlan, limits: PlanLimits) -> ValidationContext {
@@ -148,7 +174,8 @@ final class StudioController: ObservableObject {
 
     /// The plan run forward on the cardio lane from today, from the wearer's own load history.
     func simulate(_ plan: StudioPlan) {
-        forecast = PlanSimulation.run(plan: plan, profile: profile, history: history, from: today, catalog: exercises)
+        forecast = PlanSimulation.run(plan: plan, profile: profile, history: history, from: today, catalog: exercises,
+                                      raceTimes: raceTimes)
     }
 
     // MARK: Storing
@@ -174,9 +201,7 @@ final class StudioController: ObservableObject {
         guard let store = await repo.studioStore() else { return false }
         do {
             _ = try await store.saveStudioPlan(plan)
-            let activation = try await StudioPlanSync.activate(store: store, planId: plan.id, today: today,
-                                                               stored: { UserDefaults.standard.string(forKey: $0) })
-            for key in activation?.ladderSettingKeysToClear ?? [] { UserDefaults.standard.removeObject(forKey: key) }
+            _ = try await StudioPlanSync.activate(store: store, planId: plan.id, today: today)
             await applyEating(of: plan, repo: repo)
             if let kg = plan.goals.goals.first(where: { $0.kind == .weightLoss })?.targetWeightKg {
                 await repo.studioAdoptWeightTarget(kg)
@@ -224,7 +249,13 @@ final class StudioController: ObservableObject {
     /// Puts the plan aside; done days stay.
     func rest(_ plan: StudioPlan, repo: any StudioRepository) async {
         guard let store = await repo.studioStore() else { return }
-        try? await StudioPlanSync.standDown(store: store, planId: plan.id, today: today)
+        do {
+            try await StudioPlanSync.standDown(store: store, planId: plan.id, today: today)
+        } catch {
+            // Loading again would find the same plan and, for a lapsed first workout, end up here once more.
+            lastError = error.localizedDescription
+            return
+        }
         await repo.studioRefreshGuidance()
         await load(repo: repo)
         await repo.studioRemindersChanged()
@@ -252,8 +283,20 @@ final class StudioController: ObservableObject {
                       repo: any StudioRepository) async {
         let now = Int(Date().timeIntervalSince1970)
         guard let row = StudioSessionRecord.workout(session, activeSeconds: finish.seconds, startTs: finish.startTs,
-                                                    endTs: finish.endTs) else { return }
+                                                    endTs: finish.endTs) else {
+            // The next session must find the recorder free.
+            if finish.sensors { SensorRecording.shared.discard() }
+            return
+        }
         await repo.studioSaveManualWorkout(row)
+        if finish.sensors {
+            if let store = await repo.studioStore(),
+               let key = await SessionMeasures.key(startTs: row.startTs, sport: row.sport, store: store) {
+                _ = try? await SensorRecording.shared.finish(for: key, endTs: row.endTs, store: store)
+            }
+            // Whatever happened, the next session starts with an empty recording.
+            SensorRecording.shared.discard(startedBefore: row.endTs)
+        }
         // Effort goes to the one session-RPE store, keyed by the workout's start like any rating of a manual workout.
         if let effort = finish.effort {
             await repo.studioRecordSessionRPE(Double(effort), startTs: row.startTs, sport: row.sport, ratedAtTs: now)
@@ -412,6 +455,39 @@ final class StudioController: ObservableObject {
         return offer
     }
 
+    /// A session of the last days that was not done and still fits, offered once. Read by `loadMissed`.
+    @Published private(set) var missed: StudioOffer?
+
+    /// Looks for a session worth moving (`PlanAdaptation.missedSession`) and where it still fits this week.
+    func loadMissed(_ plan: StudioPlan, repo: any StudioRepository) async {
+        var found: StudioOffer?
+        let from = StudioDay.add(today, -PlanAdaptation.missedWindowDays)
+        if currentWeekIndex(of: plan) != nil, let store = await repo.studioStore() {
+            // The whole plan week, since what is done already decides which easy session may give way.
+            let rows = (try? await store.plannedDays(from: StudioDay.add(today, -7), to: StudioDay.add(today, 7),
+                                                     source: .studio)) ?? []
+            let trained = Set(await repo.studioWorkoutRows(days: PlanAdaptation.missedWindowDays + 2).map {
+                StoreReader.localDayKey(Date(timeIntervalSince1970: TimeInterval($0.startTs)))
+            }.filter { $0 >= from })
+            if let open = PlanAdaptation.missedSession(rows: rows, plan: plan, today: today, trainedDays: trained) {
+                let done = Set(rows.filter {
+                    $0.status == .done && StudioMaterialize.week(ofRow: $0, planId: plan.id) == open.weekIndex
+                }.map { String($0.id.dropFirst(StudioMaterialize.rowId(planId: plan.id, week: open.weekIndex, sessionId: "").count)) })
+                found = PlanAdaptation.replanMissed(plan: plan, weekIndex: open.weekIndex, missed: open.sessionId,
+                                                    today: today, doneIds: done,
+                                                    library: Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }))
+            }
+        }
+        if found != missed { missed = found }
+    }
+
+    /// The missed session's offer, unless answered. Today's own advice goes first: one question about today at a time.
+    func missedOffer(for plan: StudioPlan, advice: MorningAdviceReading?, illness: Bool) -> StudioOffer? {
+        guard let missed, !illness, !StudioOfferMemory.answered(missed.id),
+              morningOffer(for: plan, advice: advice, illness: illness) == nil else { return nil }
+        return missed
+    }
+
     /// "Your week" (round 2 B.4.2): the week just ending or just ended, from Sunday 17:00 through the first three days
     /// of the next week, until answered.
     struct WeekBehind: Equatable {
@@ -429,6 +505,9 @@ final class StudioController: ObservableObject {
         let answer: PlanFeedback.WeekAnswer
         let offer: StudioOffer?
     }
+
+    /// Where a newcomer's first plan stands (`StudioController+FirstSteps.swift`), nil for every other plan.
+    @Published var firstSteps: StudioFirstState?
 
     @Published private(set) var weekBehind: WeekBehind?
     @Published private(set) var weekAnswered: WeekAnswered?
@@ -671,6 +750,12 @@ protocol StudioRepository: AnyObject, HealthspanSeriesReading {
     var studioLowEnergy: Bool { get }
     /// The profile's age in years, 0 when unknown.
     var studioProfileAge: Int { get }
+    /// The profile's height, nil when unknown.
+    var studioHeightCm: Double? { get }
+    /// The wearer's answers about warning signs, pregnancy and conditions (`TrainingSafety.Settings`).
+    var studioSafety: TrainingSafety.Settings { get }
+    /// Where the newest recorded route started, for the weather of training and of a race nearby. Callers round it.
+    func studioTrainingPlace() async -> (lat: Double, lon: Double)?
     /// A weight-loss goal's target becomes the weight page's target (C.P3.1).
     func studioAdoptWeightTarget(_ kg: Double) async
     /// The plan's rows changed: the session reminders are planned again.

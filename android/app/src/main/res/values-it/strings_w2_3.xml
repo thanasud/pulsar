@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Forge wave 2, package 3: Quick Settings tiles and the fasting timer. English only; translations follow. -->
+<resources>
+    <!-- Fasting timer on the Nutrition page -->
+    <string name="w23_fasting">Digiuno</string>
+    <string name="w23_fasting_timer">Timer del digiuno</string>
+    <string name="w23_start">Avvia</string>
+    <string name="w23_end_fast">Termina digiuno</string>
+    <string name="w23_start_fast">Inizia digiuno</string>
+    <string name="w23_keep_fasting">Continua il digiuno</string>
+    <string name="w23_fasting_since">A digiuno dalle %1$s</string>
+    <string name="w23_left">Mancano</string>
+    <string name="w23_length_reached">Durata raggiunta</string>
+    <string name="w23_length">Durata: %1$s</string>
+    <string name="w23_no_length">Nessuna durata impostata</string>
+    <string name="w23_hours">%1$d h</string>
+    <string name="w23_fasted">Digiuno di %1$s</string>
+    <string name="w23_time_range">%1$s a %2$s</string>
+    <string name="w23_delete">Elimina</string>
+    <string name="w23_deleted_fast">Eliminato: digiuno di %1$s</string>
+    <string name="w23_not_deleted_fast">Non eliminato. Il tuo digiuno è ancora lì.</string>
+    <string name="w23_meal_question">Questo pasto ha concluso il tuo digiuno?</string>
+    <string name="w23_meal_question_body">È stato registrato un pasto mentre il tuo digiuno è in corso. Se lo termini, il digiuno viene contato fino al pasto.</string>
+    <!-- The ongoing notification while a fast runs -->
+    <string name="w23_channel">Timer del digiuno</string>
+    <string name="w23_notif_until">Durata scelta fino alle %1$s</string>
+    <!-- Quick Settings tiles -->
+    <string name="w23_tile_sync">Sincronizza fascia</string>
+    <string name="w23_tile_live_hr">Frequenza cardiaca in tempo reale</string>
+    <string name="w23_tile_syncing">Sincronizzazione</string>
+    <string name="w23_tile_not_connected">Fascia non connessa</string>
+</resources>

@@ -52,7 +52,10 @@ internal data class Metric(
 
         fun shortDayLabel(key: String): String {
             val date = runCatching { dayKeyParser.parse(key) }.getOrNull() ?: return key
-            val f = java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault())
+            // UTC, the zone the key was read in: midnight UTC is still the day before in every zone west of it.
+            val f = java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault()).apply {
+                timeZone = java.util.TimeZone.getTimeZone("UTC")
+            }
             return f.format(date)
         }
     }

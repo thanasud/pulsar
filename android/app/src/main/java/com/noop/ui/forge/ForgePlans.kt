@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.noop.R
 import com.noop.core.CorePlans
+import com.noop.core.StudioText
 import com.noop.ui.NoopPrefs
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -66,8 +67,6 @@ import java.util.Locale
 
 /** How many findings the card spells out before it counts the rest. */
 private const val SHOWN_FINDINGS = 3
-
-private const val AVAILABLE_EQUIPMENT = "training.availableEquipment"
 
 /**
  * Training plans on Android, feature for feature with the Apple app's plan list, plan page, builder and
@@ -86,13 +85,20 @@ internal fun ForgePlanLibrary(onBack: () -> Unit, onOpen: (String) -> Unit, onBu
                               onTemplates: () -> Unit, onNewPlan: () -> Unit) {
     val context = LocalContext.current
     var snapshot by remember { mutableStateOf<CorePlans.Snapshot?>(null) }
-    LaunchedEffect(Unit) { snapshot = core(context) { CorePlans.snapshot() } }
+    var read by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        snapshot = core(context) { CorePlans.snapshot() }
+        read = true
+    }
     BackHandler { onBack() }
     SettingsColumn {
         PageTitle(stringResource(R.string.forge_plan_plans), onBack)
         val plans = snapshot?.plans.orEmpty()
             .sortedWith(compareByDescending<CorePlans.Plan> { it.isActive }.thenBy { it.title.lowercase() })
-        if (plans.isEmpty()) {
+        // "No plan yet" is only said once the plans were read.
+        if (!read) {
+            ForgePageLoading(cards = 1)
+        } else if (plans.isEmpty()) {
             ForgeCard(Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.forge_plan_none_title), style = Forge.type.headline,
                      color = Forge.colors.text)
@@ -162,6 +168,7 @@ internal fun ForgePlanDetail(planId: String, onBack: () -> Unit, onEdit: (CorePl
     var plan by remember { mutableStateOf<CorePlans.Plan?>(null) }
     var review by remember { mutableStateOf<CorePlans.Review?>(null) }
     var runs by remember { mutableStateOf<List<CorePlans.BlockRun>>(emptyList()) }
+    var read by remember { mutableStateOf(false) }
     var replaced by remember { mutableStateOf<String?>(null) }
     var confirmingDelete by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
@@ -174,6 +181,7 @@ internal fun ForgePlanDetail(planId: String, onBack: () -> Unit, onEdit: (CorePl
         checks = core(context) { PlanChecks.load(context) }
         val snapshot = core(context) { CorePlans.snapshot() }
         plan = snapshot?.plans?.firstOrNull { it.id == planId }
+        read = true
         replaced = snapshot?.plans?.firstOrNull {
             it.isActive && it.id != planId && it.kind == plan?.kind
         }?.title
@@ -190,7 +198,10 @@ internal fun ForgePlanDetail(planId: String, onBack: () -> Unit, onEdit: (CorePl
     SettingsColumn {
         PageTitle(current?.title?.ifEmpty { stringResource(R.string.forge_plan_unnamed) }
                       ?: stringResource(R.string.forge_plan_plans), onBack)
-        if (current == null) return@SettingsColumn
+        if (current == null) {
+            if (!read) ForgePageLoading()
+            return@SettingsColumn
+        }
 
         // Being followed, or not, and the one button that changes it.
         ForgeCard(Modifier.fillMaxWidth()) {
@@ -460,7 +471,8 @@ private fun BlockStrengthSection(s: CorePlans.BlockStrength) {
  */
 @Composable
 internal fun PlanReviewCard(review: CorePlans.Review, routineTitles: Map<String, String>,
-                            volumeRange: IntRange? = null, volumeNote: String? = null) {
+                            volumeRange: IntRange? = null, volumeNote: String? = null,
+                            regionRanges: Map<String, IntRange> = emptyMap()) {
     Section(stringResource(R.string.forge_plan_a_week), null) {
         ForgeCard(Modifier.fillMaxWidth()) {
             review.setsByRegion.entries.filter { it.value > 0 }.sortedByDescending { it.value }
@@ -472,7 +484,7 @@ internal fun PlanReviewCard(review: CorePlans.Review, routineTitles: Map<String,
                              style = Forge.type.subhead, color = Forge.colors.textSecondary)
                     }
                     // As iOS's `VolumeBar`: the usual range as a green band, the week's sets as a bar.
-                    volumeRange?.let { r -> VolumeBar(sets, r) }
+                    (regionRanges[region] ?: volumeRange)?.let { r -> VolumeBar(sets, r) }
                 }
             volumeNote?.let {
                 Spacer(Modifier.height(ForgeMetrics.space2))
@@ -607,6 +619,8 @@ internal fun ForgePlanEditor(plan: CorePlans.Plan?, onClose: () -> Unit) {
     var hasBlock by remember { mutableStateOf(plan?.block != null) }
     var weeks by remember { mutableStateOf(plan?.block?.weeks ?: 8) }
     var progression by remember { mutableStateOf(plan?.block?.progression ?: "none") }
+    // The lifter's experience while the sets rise with the answers (iOS `RisingSetsSection`); "" while they do not.
+    var rising by remember { mutableStateOf(plan?.block?.risingSets.orEmpty()) }
     BackHandler { onClose() }
     SettingsColumn {
         PageTitle(if (plan == null) stringResource(R.string.forge_plan_new)
@@ -619,7 +633,8 @@ internal fun ForgePlanEditor(plan: CorePlans.Plan?, onClose: () -> Unit) {
                                        sessionsPerWeek = sessions.takeIf { it > 0 },
                                        cardioMinutesPerWeek = cardio.takeIf { it > 0 },
                                        blockWeeks = if (hasBlock) weeks else null,
-                                       blockProgression = progression, clearBlock = !hasBlock)
+                                       blockProgression = progression, clearBlock = !hasBlock,
+                                       risingSets = if (kind == "strength") rising else "")
                     }
                     onClose()
                 }
@@ -673,8 +688,35 @@ internal fun ForgePlanEditor(plan: CorePlans.Plan?, onClose: () -> Unit) {
                 listOf("none" to stringResource(R.string.forge_plan_block_earned),
                        "weeklyLoad" to stringResource(R.string.forge_plan_block_weight_step),
                        "weeklyVolume" to stringResource(R.string.forge_plan_block_one_more_set))
-                    .forEach { (value, label) -> ChoiceRow(label, progression == value) { progression = value } }
+                    .forEach { (value, label) -> ChoiceRow(label, progression == value) {
+                        progression = value
+                        // One rule at a time: a fixed set more each week would be added on top of the rising ones.
+                        if (value == "weeklyVolume") rising = ""
+                    } }
             }
+        }
+        if (hasBlock && kind == "strength") RisingSetsCard(rising) {
+            rising = it
+            if (it.isNotEmpty() && progression == "weeklyVolume") progression = "none"
+        }
+    }
+}
+
+/** Sets that rise with the answers after a session: the switch, how long the wearer has lifted, and where it is from. */
+@Composable
+private fun RisingSetsCard(experience: String, onPick: (String) -> Unit) {
+    val levels = listOf("beginner" to "New to this", "intermediate" to "A while", "advanced" to "Years")
+    ForgeCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                ToggleRow(StudioText.t("Sets that rise when you cope"), null, experience.isNotEmpty()) { onPick(if (it) "intermediate" else "") }
+            }
+            ExplainerInfoButton(StudioText.t("Where this comes from"), StudioText.t(RISING_SOURCE)) {}
+        }
+        Text(StudioText.t(RISING_LINE), style = Forge.type.caption, color = Forge.colors.textSecondary)
+        if (experience.isNotEmpty()) SettingRow(StudioText.t("How long have you been lifting?")) {
+            MenuPicker(StudioText.t(levels.firstOrNull { it.first == experience }?.second ?: "A while"), levels,
+                       { StudioText.t(it.second) }) { onPick(it.first) }
         }
     }
 }

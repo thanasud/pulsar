@@ -1,5 +1,6 @@
 package com.noop.notif
 
+import com.noop.notif.NotificationOpen.opensVoice
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -31,8 +32,8 @@ import java.util.concurrent.TimeUnit
  * and posts. It describes load only: whether the load is working is what the Training Load statement decides.
  */
 object TrainingLoadNotifier {
-    private const val CHANNEL = "noop_training_load"
-    private const val KEY_ENABLED = "behavior.trainingLoadAlert"
+    internal const val CHANNEL = "noop_training_load"
+    internal const val KEY_ENABLED = "behavior.trainingLoadAlert"
     private fun episodeKey(kind: String) = "behavior.trainingLoadAlert.$kind.active"
 
     fun enabled(context: Context): Boolean = NoopPrefs.of(context).getBoolean(KEY_ENABLED, false)
@@ -70,35 +71,39 @@ object TrainingLoadNotifier {
                 return@forEach
             }
             // The day's one training budget and the night decide (`TrainingNotificationPolicy` in the core). An
-            // alert that went out, or that the budget or the mode ruled out, opens the episode; one the night, the
-            // wind-down or the quiet hours held back leaves it closed, so the next read asks again.
+            // alert that went out, or that the budget or the mode ruled out, opens the episode; one the night or the
+            // wind-down held back leaves it closed, so the next read asks again.
             val id = "training-load-${d.kind}-${java.time.LocalDate.now()}"
             val decision = com.noop.core.CoreRhythm.decide(context, "trainingLoad", id)
             if (decision != null && !decision.settles) return@forEach
             prefs.edit().putBoolean(episodeKey(d.kind), d.episodeOpen).apply()
-            if (decision == null || decision.sends) post(context, d.kind, id)
+            // The dial and the day's one budget across every voice (decision 3, `ConversationGate`).
+            if (decision == null || decision.sends) {
+                val answer = ConversationGate.voice("training-load", id)
+                if (answer.speak) post(context, d.kind, id, answer)
+            }
         }
     }
 
     @SuppressLint("MissingPermission") // guarded by areNotificationsEnabled() + runCatching
-    private fun post(context: Context, kind: String, id: String) {
+    private fun post(context: Context, kind: String, id: String, answer: ConversationGate.Answer) {
         runCatching {
             if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
             ensureChannel(context)
             val strength = kind == "strength"
             val title = context.getString(if (strength) R.string.fsp3_tla_strength_title else R.string.fsp3_tla_cardio_title)
             val body = context.getString(if (strength) R.string.fsp3_tla_strength_body else R.string.fsp3_tla_cardio_body)
-            val open = PendingIntent.getActivity(context, 4, TrainingNotificationOpen.intent(context, id),
+            val open = PendingIntent.getActivity(context, 4, TrainingNotificationOpen.intent(context, id).opensVoice("training-load"),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_heart)
                 .setContentTitle(title).setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(open).setAutoCancel(true)
-                .setCategory(NotificationCompat.CATEGORY_STATUS).setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_STATUS).stage(answer)
                 .build()
             // One id per lane, so a second lane's alert never replaces the first's.
-            NotificationManagerCompat.from(context).notify(if (strength) 4211 else 4212, n)
+            WristNotifications.post(context, CHANNEL, if (strength) 4211 else 4212, n)
         }
     }
 
@@ -108,7 +113,7 @@ object TrainingLoadNotifier {
             val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (mgr.getNotificationChannel(CHANNEL) != null) return
             mgr.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.forge_w_training_load),
-                NotificationManager.IMPORTANCE_LOW))
+                ConversationGate.importance("training-load")))
         }
     }
 }

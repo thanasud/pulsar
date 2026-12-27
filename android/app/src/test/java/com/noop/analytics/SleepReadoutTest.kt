@@ -28,12 +28,6 @@ class SleepReadoutTest {
         assertTrue(SleepReadout.gravityCoverageFraction(grav, hr) > 0.9)
     }
 
-    @Test fun gravityCoverageSparseIsBelowGate() {
-        val hr = (0 until 600).map { HrSample(deviceId = dev, ts = start + it, bpm = 50) }
-        val grav = (0 until 150).map { GravitySample(deviceId = dev, ts = start + it, x = 0.0, y = 0.0, z = 1.0) }
-        assertTrue(SleepReadout.gravityCoverageFraction(grav, hr) < SleepStager.sparseGravitySpanFrac)
-    }
-
     @Test fun lastGateFired() {
         val tail = listOf(
             "[sleep] gate run=0 spanS=1800 DROPPED gate=minSleepMin spanMin=30 minSleepMin=60",

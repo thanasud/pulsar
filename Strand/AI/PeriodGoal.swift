@@ -416,7 +416,6 @@ enum GoalPrefs {
     static let crowdHintShownKey = "goals.crowdHintShown"
     /// The goals overview's filter chip (`GoalsOverviewFilter`), remembered between visits (plan Q2).
     static let overviewFilterKey = "goals.overview.filter"
-    static let attributionAskedKey = "goals.attributionPolicy"
     static let notifyKey = "goals.notify"
 
     static let defaultLongTermLimit = 5

@@ -93,8 +93,9 @@ struct OpenRouterClient: AIProviderClient {
         return content
     }
 
-    func fetchModels(key: String, session: URLSession) async throws -> [String] {
-        try await fetchModelDetails(key: key, session: session).map { $0.id }
+    func fetchModels(key: String, session: URLSession) async throws -> ModelListing {
+        let details = try await fetchModelDetails(key: key, session: session)
+        return ModelListing(ids: details.map(\.id), details: details)
     }
 
     /// This key's OWN account balance, straight from OpenRouter — not a NOOP estimate. Unlike OpenAI,

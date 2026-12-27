@@ -72,6 +72,9 @@ public enum SourceKind: String, Sendable, CaseIterable {
     /// wins ownership only when nothing else has data (a genuinely strap-less day), where its measured HR
     /// lights the day Effort. Additive (no DB migration): only the activity-file importer writes it.
     case activityFile
+    /// A watch on Android (Wear OS, Galaxy, Pixel, Fitbit) read through Health Connect, the Android twin of
+    /// `liveAppleWatch`. Additive (no DB migration): only the core's Health Connect ingest registers it.
+    case healthConnectWatch
 }
 
 /// Canonical metric a source can provide. Drives capability-aware UI + the day-owner resolver.

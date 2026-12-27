@@ -41,7 +41,7 @@ enum WeightTrackerPreparation {
     static func goal(goals: CoachGoalStore, plan: DietPlan?) -> WeightTracker.Goal? {
         let g = goals.activeGoals.first(where: { $0.kind == .weight })
         return WeightGoalSource.resolve(goal: g.map {
-            .init(target: $0.target, baseline: $0.baseline, createdAt: $0.createdAt, targetDate: $0.targetDate,
+            .init(target: $0.target, baseline: $0.baseline, createdAt: $0.measurementStart, targetDate: $0.targetDate,
                   band: $0.measure?.band, milestones: $0.milestones.map(\.value))
         }, plan: plan)
     }

@@ -1,5 +1,5 @@
 # Persona hiker
-engine 2
+engine 5
 Hikes and wants the legs for it: four days, a long Sunday, a gym.
 
 ## primaryFirst: 147 min a week, 12 weeks

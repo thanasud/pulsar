@@ -7,8 +7,9 @@ import WhoopStore
 /// The shadow session as the Android client drives it: a history offload's records and END, in order, banked in
 /// the core's own store, with nothing sent back to the strap, and reported banked so the Kotlin ack can follow.
 final class ShadowSessionTests: XCTestCase {
-    /// Three real WHOOP 4.0 v25 history records (84 B, 1 Hz), the same ones the Backfiller tests replay.
-    private let v25Records = [
+    /// Real WHOOP 4.0 history records: one v24, which carries the motion counted below, and three v25 windows.
+    private let records = [
+        "aa6400a12f18054c1c0a023ed0266a5037805418016d022b0234020000000000006b07ff0085593c1f65cebed7b3e63eb85a5f3f000080401f65cebed7b3e63eb85a5f3f500264025d03640229014009010c020c00000000000f0001c4020000000000008fdeb278",
         "aa50000c2f190013390000140d2b6a4075010068a2010032fdbcfd98fdd3fdccfd47ffb00366064f073e06c103d3016cffa2fc87fa2ffae5fdbe03140675060c0510012dff1bfec0018f3c500500010068dc8f44",
         "aa50000c2f190014390000150d2b6a487001003ab301008dfd6afdaffda9fdaffd68fddbfb0dfc09fd77fe89fe62febffec9fe91ff0bff81ff5fff3e00d600790078ff3dff4bff801d553c5005010000d7c016b3",
         "aa50000c2f190015390000160d2b6a586b01006d8f0100a3ff94ffc4ffbcffbeff22004a009400cb0048005d006b004400d700130115013301f20088001d0031ffd9fe5eff75ff0048933c50050001008bdf2c2c",
@@ -29,9 +30,9 @@ final class ShadowSessionTests: XCTestCase {
         XCTAssertEqual(ShadowSession.start(path: dir.appendingPathComponent("core.sqlite").path, deviceId: "my-whoop"), 0)
         ShadowSession.send(.family(whoop5: false))
         ShadowSession.send(.offloadBegin(continuedAfterRows: false))
-        for record in v25Records { ShadowSession.send(.offload(record)) }
+        for record in records { ShadowSession.send(.offload(record)) }
         ShadowSession.send(.offload(historyEnd(trim: 70_476)))
-        let expected = 3 + v25Records.count
+        let expected = 3 + records.count
         for _ in 0..<300 where ShadowSession.processedEvents < expected {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
@@ -88,7 +89,7 @@ final class ShadowSessionTests: XCTestCase {
         // A chunk banked into the store before the restore, whose ack the Kotlin client has not sent yet.
         ShadowSession.send(.family(whoop5: false))
         ShadowSession.send(.offloadBegin(continuedAfterRows: false))
-        for record in v25Records { ShadowSession.send(.offload(record)) }
+        for record in records { ShadowSession.send(.offload(record)) }
         let earlierFrame = historyEnd(trim: 80_000)
         ShadowSession.send(.offload(earlierFrame))
         let earlierData = await MainActor.run { Backfiller.endData(from: earlierFrame, family: .whoop4) }
@@ -116,7 +117,7 @@ final class ShadowSessionTests: XCTestCase {
 
         ShadowSession.send(.resetTally)
         ShadowSession.send(.offloadBegin(continuedAfterRows: false))
-        for record in v25Records { ShadowSession.send(.offload(record)) }
+        for record in records { ShadowSession.send(.offload(record)) }
         let endFrame = historyEnd(trim: 90_000)
         ShadowSession.send(.offload(endFrame))
         let endData = await MainActor.run { Backfiller.endData(from: endFrame, family: .whoop4) }
@@ -164,7 +165,7 @@ final class ShadowSessionTests: XCTestCase {
         // The writers follow too: an offload after the switch is banked under the new strap's id.
         ShadowSession.send(.family(whoop5: false))
         ShadowSession.send(.offloadBegin(continuedAfterRows: false))
-        for record in v25Records { ShadowSession.send(.offload(record)) }
+        for record in records { ShadowSession.send(.offload(record)) }
         ShadowSession.send(.offload(historyEnd(trim: 70_476)))
         let completed: Bool = await withCheckedContinuation { continuation in
             DispatchQueue.global().async { continuation.resume(returning: ShadowSession.awaitQueuedEvents()) }
@@ -194,7 +195,7 @@ final class ShadowSessionTests: XCTestCase {
         ShadowSession.send(.family(whoop5: false))
         ShadowSession.send(.clock(device: 1_700_000_000, wall: 1_700_000_000))
         ShadowSession.send(.offloadBegin(continuedAfterRows: false))
-        for record in v25Records { ShadowSession.send(.offload(record)) }
+        for record in records { ShadowSession.send(.offload(record)) }
         let endFrame = historyEnd(trim: 80_000)
         ShadowSession.send(.offload(endFrame))
         let endData = await MainActor.run { Backfiller.endData(from: endFrame, family: .whoop4) }

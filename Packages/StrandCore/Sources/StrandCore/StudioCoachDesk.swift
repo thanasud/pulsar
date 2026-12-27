@@ -173,6 +173,7 @@ public enum StudioCoachDesk {
                           phases: plan.phases, overrides: plan.overrides, origin: .coach, strategy: plan.strategy,
                           coachNotes: plan.coachNotes, critiques: plan.critiques,
                           wearerMessage: plan.wearerMessage ?? wearerMessage, createdAt: env.now)
+        plan.engine = StudioEngine.version
         switch annotate(&plan, input) {
         case .failure(let e): return e.description
         case .success: break
@@ -198,6 +199,7 @@ public enum StudioCoachDesk {
                               startDay: plan.startDay, phases: plan.phases, overrides: plan.overrides, origin: .coach,
                               strategy: plan.strategy, coachNotes: plan.coachNotes, critiques: plan.critiques,
                               wearerMessage: plan.wearerMessage, createdAt: env.now)
+            plan.engine = StudioEngine.version
             notes.append("the \(row.status.rawValue) plan \(id) is unchanged; the revision is a new draft \(plan.id)")
         }
         switch annotate(&plan, input) {
@@ -271,10 +273,16 @@ public enum StudioCoachDesk {
                                                   status: "NOT stored: the safety layer blocks this plan",
                                                   today: env.defaults.today, titles: env.titles)
         }
+        let before = (try? await store.studioPlan(id: checked.id))?.json
         do {
             guard try await store.saveStudioPlan(checked, status: .draft) else { return "Nothing stored: the plan did not encode." }
         } catch {
             return "Nothing stored: the local store refused the write."
+        }
+        // The wearer can take the coach's change back (plan S5.6). A record that could not be written costs only that.
+        if let after = (try? await store.studioPlan(id: checked.id))?.json, after != before {
+            try? await store.recordTrainingChange(TrainingChange(at: env.now, source: .coach, planId: checked.id,
+                                                                 planBefore: before, planAfter: after))
         }
         var all = notes
         if findings.contains(where: { $0.severity == .repaired }) {

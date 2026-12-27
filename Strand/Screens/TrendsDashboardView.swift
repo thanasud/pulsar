@@ -534,7 +534,7 @@ struct TrendsDashboardView: View {
         // "no reading on this row", not "nobody measured".
         case .bloodOxygen:
             return vitalCarry.spo2Pct(displayDay).map {
-                String(format: "%.0f%%", locale: AppLanguage.activeLocale, $0)
+                UnitFormatter.percent($0)
             } ?? "—"
         case .respiratory:
             return vitalCarry.respRateBpm(displayDay).map {
@@ -961,18 +961,6 @@ struct TrendsDashboardView: View {
                     DashboardCycleReadout()
                 }
             }
-        }
-    }
-
-    // Same wording `MenstrualCycleHomeCard.phaseTitle` uses — one vocabulary for the cycle phase name,
-    // not a second guess at what to call each `CyclePhaseEngine.Phase`.
-    private func cyclePhaseTitle(_ phase: CyclePhaseEngine.Phase) -> String {
-        switch phase {
-        case .follicular:    return String(localized: "Follicular")
-        case .periOvulatory: return String(localized: "Mid-cycle shift")
-        case .luteal:        return String(localized: "Luteal")
-        case .unknown:       return String(localized: "No clear pattern")
-        case .learning:      return String(localized: "Learning your pattern")
         }
     }
 

@@ -84,7 +84,7 @@ fun forgeWhoopRow(strap: WhoopBleClient.DiscoveredWhoop, model: WhoopModel, nowS
 @Composable
 fun ForgePairing(viewModel: AppViewModel, onClose: () -> Unit, onOtherDevice: () -> Unit) {
     val colors = Forge.colors
-    val live by viewModel.live.collectAsStateWithLifecycle()
+    val live = rememberLive(viewModel) { it.steady() }
     var model by remember { mutableStateOf<WhoopModel?>(null) }
     // One WHOOP entry (fork): a strap that replaces the previous one takes over the WHOOP entry with its
     // history instead of becoming a second card. Asked only while a WHOOP already carries a strap, which
@@ -144,6 +144,8 @@ fun ForgePairing(viewModel: AppViewModel, onClose: () -> Unit, onOtherDevice: ()
                         }
                     }
                 }
+                val radio = com.noop.ui.rememberStrapRadio()
+                com.noop.ui.StrapRadioNotice(radio)
                 val found by viewModel.discoveredWhoops.collectAsStateWithLifecycle()
                 ForgeCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
                     Row(Modifier.fillMaxWidth().padding(ForgeMetrics.cardPadding), verticalAlignment = Alignment.CenterVertically) {

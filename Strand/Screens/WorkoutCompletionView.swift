@@ -18,6 +18,7 @@ struct WorkoutCompletionView: View {
                     Text(WorkoutSource.localizedDisplaySport(completion.recording.row.sport))
                         .font(StrandFont.title1).foregroundStyle(StrandPalette.textPrimary)
                     saveStatus
+                    takeaway
                     metrics
                     if let personalBest = completion.personalBest { WorkoutPersonalBestView(result: personalBest) }
                     WorkoutRecordingSectionsView(timeline: completion.recording.timeline,
@@ -63,6 +64,17 @@ struct WorkoutCompletionView: View {
                     .buttonStyle(.noopProminent).tint(StrandPalette.accent)
             }
             .font(StrandFont.footnote)
+        }
+    }
+
+    /// The one sentence on what the recording brought (`SessionTakeawayText`).
+    @ViewBuilder
+    private var takeaway: some View {
+        let row = completion.recording.row, seconds = row.durationS ?? 0
+        if let line = SessionTakeawayText.cardio(sport: row.sport, seconds: seconds,
+                                                 zoneSeconds: completion.recording.timeline.zoneSeconds(at: seconds)) {
+            Text(line).font(StrandFont.headline).foregroundStyle(StrandPalette.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

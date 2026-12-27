@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.noop.core.CoreRead
+import com.noop.core.StudioText
 import com.noop.core.SwiftCore
 import com.noop.data.DailyMetric
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,11 @@ data class NightFacts(
     val efficiencyPct: Double?,
     val typicalAsleepMin: Double?,
     val typicalRestorativeMin: Double?,
+    /** How many nights each usual stands on (zero while there is no usual), so the page can say "from 12 nights". */
+    val typicalAsleepNights: Int = 0,
+    val typicalRestorativeNights: Int = 0,
+    /** How loudly a night staged on patchy movement is captioned (core `NightRecord.SparseNote`): none, subtle, prominent. */
+    val sparseNote: String = "none",
 ) {
     companion object {
         /**
@@ -57,6 +63,8 @@ data class NightFacts(
                 .put("remMin", (summary.minutesByStage["rem"] ?: 0).toDouble())
                 .put("nights", nights)
             night.efficiency?.let { args.put("storedEfficiency", it) }
+            if (night.stagingSparse) args.put("stagingSparse", true)
+            night.partialPercent?.let { args.put("partialPercent", it) }
             val answer = SwiftCore.call("sleep.nightFacts", args.toString()) ?: return null
             return runCatching {
                 val o = JSONObject(answer)
@@ -68,6 +76,9 @@ data class NightFacts(
                     efficiencyPct = o.optDoubleOrNull("efficiencyPct"),
                     typicalAsleepMin = o.optDoubleOrNull("typicalAsleepMin"),
                     typicalRestorativeMin = o.optDoubleOrNull("typicalRestorativeMin"),
+                    typicalAsleepNights = o.optInt("typicalAsleepNights", 0),
+                    typicalRestorativeNights = o.optInt("typicalRestorativeNights", 0),
+                    sparseNote = o.optString("sparseNote", "none"),
                 )
             }.getOrNull()
         }
@@ -86,3 +97,13 @@ internal fun rememberNightFacts(night: CoreRead.Night, days: List<DailyMetric>):
     }
     return facts
 }
+
+/**
+ * "usually 7:40 h, from 12 nights", as iOS's `ForgeSleepView.usualText`: a usual says how many nights it stands on, so
+ * one of five nights is not stated as firmly as one of thirty. [hours] is the length already written as the page
+ * writes lengths ("7:40 h").
+ */
+@Composable
+internal fun usualText(hours: String, nights: Int): String =
+    if (nights > 0) androidx.compose.ui.res.pluralStringResource(com.noop.R.plurals.forge_h_usual_from_nights, nights, hours, nights)
+    else StudioText.t("usually %@", hours)

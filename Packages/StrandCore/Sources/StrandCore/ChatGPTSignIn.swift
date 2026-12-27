@@ -331,22 +331,26 @@ public enum ChatGPTSignIn {
         }
     }
 
-    /// The model the coach starts with on a ChatGPT plan (owner 2026-12-13, "empfehlenswerte vorauswählen"): the
-    /// newest general GPT model the plan offers. Coding models (`codex`), the small tiers and the slow `pro` tier
-    /// are passed over; without any general model the plan's own first one. Read from the slugs rather than a fixed
-    /// name, because the plan's list changes with every OpenAI release.
-    public static func recommendedChatModel(in slugs: [String]) -> String? {
-        best(slugs) { $0.tier.isEmpty } ?? slugs.first
+    private static let chatTiers: Set<String> = ["", "sol", "astra", "terra"]
+
+    /// Only known general-purpose GPT tiers qualify for automatic changes.
+    public static func newestChatModel(in slugs: [String]) -> String? {
+        best(slugs) { chatTiers.contains($0.tier) }
     }
 
-    /// The model for background work (chat summaries, card reads, the daily letters): the newest general `mini`,
+    /// On first sign-in, a plan with no recognised chat tier supplies its own first choice.
+    public static func recommendedChatModel(in slugs: [String]) -> String? {
+        newestChatModel(in: slugs) ?? slugs.first
+    }
+
+    /// The model for background work (chat summaries, card reads, the daily letters): the newest `mini` or `luna`,
     /// else `nano`. nil when the plan offers neither, so those roles use the chat model.
     public static func recommendedCheapModel(in slugs: [String]) -> String? {
-        best(slugs) { $0.tier == "mini" } ?? best(slugs) { $0.tier == "nano" }
+        best(slugs) { ["mini", "luna"].contains($0.tier) } ?? best(slugs) { $0.tier == "nano" }
     }
 
     /// A `gpt-<major>[.<minor>][-<tier>]` slug, read for ranking; nil for anything else (`codex`, `o3`, ...).
-    private struct GPTSlug {
+    struct GPTSlug {
         let slug: String, major: Int, minor: Int, tier: String
         init?(_ slug: String) {
             let s = slug.lowercased()

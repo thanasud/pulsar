@@ -87,6 +87,34 @@ public enum CoreAnalysis {
         /// row moved since the last pass, and every day whose raw inputs did not move kept from its stored row
         /// instead of derived again. The extras key `afterOffload`. A setting or a repair still derives the window.
         public var afterOffload = false
+        /// The workouts the wearer just added, changed or deleted, as "startTs:endTs" tokens, before and after: the
+        /// pass derives the days they touch and answers every other day by its fingerprint, as Apple's does
+        /// (`analyzeRecent(editedWorkouts:)`). Empty for a pass about anything else. The extras key `editedWorkouts`.
+        public var editedWorkoutSpans: [String] = []
+        /// The wake days (`yyyy-MM-dd`) of the nights the wearer just corrected, deleted, restored or added. The store
+        /// moved their fingerprints with the write, so the pass may keep days nothing moved (a changed night can move
+        /// the learned habits every day is scored with), and it reaches back to the oldest of them, as Apple's does
+        /// (`SleepNightEditor.scheduleRescore`). The extras key `editedSleepDays`.
+        public var editedSleepDays: [String] = []
+        /// Set when a pass that names nothing joins one that does (`AnalysisRuns`): every day is derived.
+        public var everyDay = false
+        /// Whether the pass derives the whole window again: nothing named which days may be kept.
+        var derivesEveryDay: Bool {
+            everyDay || (!historyRescore && !afterOffload && editedWorkoutSpans.isEmpty && editedSleepDays.isEmpty)
+        }
+        /// How many days back the pass scans: `standard`, or as far as the oldest night the wearer changed.
+        func window(_ standard: Int, today: String) -> Int {
+            guard let oldest = editedSleepDays.min() else { return standard }
+            // One more day than the span, for a night that began the evening before.
+            return max(standard, AnalysisRecipe.rebuildDays(earliestRawDay: oldest, today: today, standard: standard - 1) + 1)
+        }
+        /// `editedWorkoutSpans` as the engine takes them.
+        var editedSpans: [Range<Int>] {
+            editedWorkoutSpans.compactMap { token in
+                let parts = token.split(separator: ":").compactMap { Int($0) }
+                return parts.count == 2 ? parts[0]..<max(parts[1], parts[0] + 1) : nil
+            }
+        }
         public init(effortBanister: Bool, sleepStagerV2: Bool, motionAwareWake: Bool, deepHrvWindow: Bool,
                     dayCycleMode: String?, healthspan: Bool = false, rhythmAge: Bool = false,
                     dismissedSleepSpans: [String] = [], dismissedWorkoutSpans: [String] = [],
@@ -160,6 +188,8 @@ public enum CoreAnalysis {
         if let v = bool("effortStrengthBonus") { settings.effortStrengthBonus = v }
         if let v = bool("historyRescore") { settings.historyRescore = v }
         if let v = bool("afterOffload") { settings.afterOffload = v }
+        if let v = o["editedWorkouts"] as? [String] { settings.editedWorkoutSpans = v }
+        if let v = o["editedSleepDays"] as? [String] { settings.editedSleepDays = v }
         if let v = double("waistCm") { profile.waistCm = v }
         if let v = double("dobMillis"), v != 0 { profile.dateOfBirthMillis = v }
         if let v = double("stepTicksPerStep"), v > 0 { profile.stepTicksPerStep = v }
@@ -223,13 +253,19 @@ public enum CoreAnalysis {
         }
         Background.passRunning(true)
         defer { watcher.cancel(); AnalysisMaintenanceState.finish(unless: .today); Background.passRunning(false) }
+        let days = settings.window(days, today: StoreReader.localDayKey(Date()))
         if settings.historyRescore {
-            await engine.reanalyzeHistoryReusingUnchangedDays()
+            await engine.scoringKeptOlderDays(store: store) {
+                await engine.reanalyzeHistoryReusingUnchangedDays(editedSpans: settings.editedSpans)
+            }
         } else if settings.afterOffload {
             // Apple's post-offload pass, argument for argument: deriving all 21 days again after every sync
             // is most of a pass's cost, about 70 times a day on a phone that offloads every quarter hour.
             await engine.analyzeRecent(maxDays: days, skipIfUnchanged: true, allowDayReuse: true,
                                        reason: .rawMutation)
+        } else if !settings.derivesEveryDay {
+            await engine.analyzeRecent(maxDays: days, force: true, allowDayReuse: true,
+                                       editedSpans: settings.editedSpans)
         } else {
             await engine.analyzeRecent(maxDays: days, force: true, allowDayReuse: false)
         }
@@ -500,9 +536,11 @@ public enum CoreAnalysis {
 
 extension CoreAnalysis {
     /// The pass's bookkeeping that has to outlive the process, as Apple keeps it in UserDefaults: the raw-input
-    /// watermark, so the first offload after a restart that banked nothing new still skips its pass. The rest
-    /// stays per process, as before (the measured maximum heart rate is filled again by the first pass).
-    static let persistedKeys: Set<String> = [DailyAnalysis.analyzeWatermarkKey]
+    /// watermark, so the first offload after a restart that banked nothing new still skips its pass, and the days
+    /// a failed read or write left owed. The rest stays per process, as before (the measured maximum heart rate is
+    /// filled again by the first pass).
+    static let persistedKeys: Set<String> = [DailyAnalysis.analyzeWatermarkKey, DailyAnalysis.owedDaysKey,
+                                              DailyAnalysis.failedReadsKey]
 
     /// Where those keys live: the core's UserDefaults on Android, which `CoreDefaults` writes to disk. Nil on
     /// Apple, where this package only runs in tests, so a test run leaves the machine's defaults alone.

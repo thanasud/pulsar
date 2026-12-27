@@ -29,6 +29,7 @@ def help_sentences(catalog: dict | None = None) -> list[str]:
         # An interpolation is stored under its catalogue format: a count as %lld, a text as %@ (the source does not
         # say which, so the form the catalogue holds wins).
         for k in found:
+            k = k.replace("%", "%%")  # a literal percent sign is stored doubled in the catalogue
             count = re.sub(r"\\\([^)]*\)", "%lld", k)
             text = re.sub(r"\\\([^)]*\)", "%@", k)
             keys.append(text if catalog is not None and count not in catalog and text in catalog else count)

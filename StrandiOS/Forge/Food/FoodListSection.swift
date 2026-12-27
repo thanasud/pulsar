@@ -7,6 +7,7 @@ struct FoodListSection: View {
     var title: String? = nil
     let items: [FoodItem]
     let empty: String?
+    var loading = false
     let lastGrams: [String: Double]
     var favouriteIds: Set<String> = []
     let onPick: (FoodItem) -> Void
@@ -15,7 +16,9 @@ struct FoodListSection: View {
 
     var body: some View {
         Section {
-            if items.isEmpty, let empty {
+            if items.isEmpty, loading {
+                ForgeLinesLoading()
+            } else if items.isEmpty, let empty {
                 Text(empty).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
             }
             ForEach(items) { item in

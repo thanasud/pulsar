@@ -59,7 +59,7 @@ final class PlanProposalEffortScaleTests: XCTestCase {
     func testOnlyTheEffortFigureDiffersBetweenScales() {
         let hundred = proposal(effort: 63).summary(effortScale: .hundred)
         let whoop = proposal(effort: 63).summary(effortScale: .whoop)
-        let stem = { (s: String) in s.components(separatedBy: ", target effort").first ?? s }
+        let stem = { (s: String) in s.components(separatedBy: ", target ").first ?? s }
         XCTAssertEqual(stem(hundred), stem(whoop))
         XCTAssertTrue(stem(hundred).contains("45 min"), hundred)
         XCTAssertTrue(stem(hundred).contains("Zone 2"), hundred)

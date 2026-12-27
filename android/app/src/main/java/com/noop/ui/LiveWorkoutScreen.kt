@@ -42,6 +42,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,7 +56,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.analytics.HrZones
 import com.noop.ble.StandardHrSource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * Live workout mode (#238) — the in-exercise screen: a big live heart rate, the current HR zone,
@@ -81,9 +84,12 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
     // read ALONGSIDE HR by the SourceCoordinator's isolated StandardHrSource. Empty (all-null) when no such
     // sensor is feeding, so the readout below hides entirely — a plain HR-only workout looks unchanged. HR
     // / zone / effort above are untouched.
-    val sensor by remember(context) {
+    val paired by remember(context) {
         (context.applicationContext as com.noop.NoopApplication).sourceCoordinator.sensorMetrics
     }.collectAsStateWithLifecycle()
+    // Fork: the added training sensors, which also hear what the paired one says (core `SensorRecorder`).
+    val added by com.noop.ble.TrainingSensorHub.live.collectAsStateWithLifecycle()
+    val sensor = if (added == com.noop.ble.StandardHrSource.SensorMetrics()) paired else added
 
     // Keep the live HR stream on for the duration of the workout screen (ref-counted with Live/Health).
     DisposableEffect(Unit) {
@@ -208,7 +214,9 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
                         }
                         // Skip or make the phase longer (owner 2026-12-12); pause is the workout's own, as on iOS.
                         if (!g.complete) {
-                            val longer = remember { IntervalCore.words().optString("longer") }
+                            val longer by produceState("") {
+                                value = withContext(Dispatchers.IO) { IntervalCore.words().optString("longer") }
+                            }
                             androidx.compose.material3.TextButton(onClick = { vm.extendWorkoutPhase() }) { Text(longer) }
                             androidx.compose.material3.TextButton(onClick = { vm.skipWorkoutPhase() }) {
                                 Text(uiString(R.string.gp_skip))

@@ -1,5 +1,10 @@
 package com.noop.ui.forge
 
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.noop.core.ChartFigure
+import com.noop.ui.WristChannelShortcut
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -50,7 +55,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -72,8 +76,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.noop.R
+import com.noop.core.StudioText
 import com.noop.core.CoreCycle
 import com.noop.notif.CyclePagePrefs
 import com.noop.notif.FertileReminderWorker
@@ -82,6 +88,7 @@ import com.noop.ui.HostedPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.noop.ui.logicalDayNow
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -134,6 +141,10 @@ private val CycleTopic.icon: ImageVector get() = when (this) {
 internal class CycleLoaded(val starts: List<String>, val todayLog: CoreCycle.LogDay, val snap: CycleSnapshot?,
                            val pattern: CoreCycle.Pattern?)
 
+/** What [rememberCycle] keeps its answer under, so a page can ask whether that read has come back. */
+private fun cycleKey(enabled: Boolean, learning: Boolean, showFertile: Boolean): String =
+    "cycle.loaded.$enabled.$learning.$showFertile.${com.noop.ui.logicalDayNow()}"
+
 /** Reads the cycle from the shared core off the main thread and re-arms the fertile reminder. */
 @Composable
 internal fun rememberCycle(viewModel: AppViewModel, reload: Int, learning: Boolean = false, showFertile: Boolean): CycleLoaded? {
@@ -141,9 +152,10 @@ internal fun rememberCycle(viewModel: AppViewModel, reload: Int, learning: Boole
     val enabled by viewModel.cycleTrackingEnabled.collectAsState()
     val starts by viewModel.periodStarts.collectAsState()
     val coreRevision by com.noop.core.CoreShadow.dataRevision.collectAsState()
-    val loaded by produceState<CycleLoaded?>(null, enabled, starts, coreRevision, reload, learning, showFertile) {
-        if (!enabled) { value = null; return@produceState }
-        value = withContext(Dispatchers.IO) {
+    // Opens on what it held when the cycle was last shown in this process (`produceCachedState`) and reads again
+    // behind it; switched off, it holds nothing.
+    val loaded by produceCachedState<CycleLoaded?>(cycleKey(enabled, learning, showFertile), null, starts, coreRevision, reload) {
+        if (!enabled) null else withContext(Dispatchers.IO) {
             val out = runCatching { CoreCycle.read(context, showFertile, learning, dismissedTrainingWorkouts(context)) }.getOrNull()
                 ?: return@withContext null
             val snap = CycleSnapshot.from(out.snapshot)
@@ -168,7 +180,7 @@ internal fun ForgeCyclePage(viewModel: AppViewModel, onBack: () -> Unit, startLo
     var sub by remember { mutableStateOf(if (startLogging) CycleSub.Log else null) }
     var topic by remember { mutableStateOf<CycleTopic?>(null) }
     val days by viewModel.recentDays.collectAsState()
-    val charge = days.lastOrNull { it.day == LocalDate.now().toString() }?.recovery
+    val charge = days.lastOrNull { it.day == logicalDayNow().toString() }?.recovery
 
     when {
         sub == CycleSub.Log && loaded != null -> {
@@ -197,7 +209,8 @@ internal fun ForgeCyclePage(viewModel: AppViewModel, onBack: () -> Unit, startLo
         }
         val snap = loaded?.snap
         if (snap == null) {
-            Spacer(Modifier.height(ForgeMetrics.space8))
+            if (!ForgeTabCache.isRead(cycleKey(enabled, learning, showFertile))) ForgePageLoading(cards = 3)
+            else Spacer(Modifier.height(ForgeMetrics.space8))
             return@SettingsColumn
         }
         ForgeCard(Modifier.fillMaxWidth()) {
@@ -232,7 +245,7 @@ internal fun ForgeCyclePage(viewModel: AppViewModel, onBack: () -> Unit, startLo
         val result = viewModel.v5Signals.collectAsState().value?.cycle
         if (result != null) {
             ForgeCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-                TrainingGroupRow(Icons.Rounded.CalendarMonth, colors.textSecondary, stringResource(R.string.forge_cy_cycle_history),
+                TrainingGroupRow(Icons.Rounded.CalendarMonth, MenuTopic.neutral.color(), stringResource(R.string.forge_cy_cycle_history),
                                  snap.historyLine.text(), false) { sub = CycleSub.History }
             }
         }
@@ -296,9 +309,10 @@ private fun CycleOptIn(onTurnOn: () -> Unit, showFertile: Boolean) {
         Spacer(Modifier.height(ForgeMetrics.space3))
         Text(stringResource(R.string.forge_cy_log_your_period_and_noop), style = Forge.type.body, color = colors.textSecondary)
         Spacer(Modifier.height(ForgeMetrics.space3))
+        // In the page's own accent, the period red the dial and the log use, not the app's blue (as iOS).
         Text(stringResource(R.string.forge_cy_turn_on_cycle_tracking), style = Forge.type.body.copy(fontWeight = FontWeight.SemiBold),
-             color = colors.surface, textAlign = TextAlign.Center,
-             modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).background(colors.accent, CircleShape)
+             color = colors.onCyclePeriod, textAlign = TextAlign.Center,
+             modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).background(colors.cyclePeriod, CircleShape)
                  .clickable(role = Role.Button, onClick = onTurnOn).padding(vertical = 14.dp))
         Spacer(Modifier.height(ForgeMetrics.space3))
         CycleFooter(showFertile)
@@ -327,6 +341,7 @@ internal fun FertileReminderToggles() {
         } else { enabled = on; CyclePagePrefs.setReminder(context, on) }
     }
     if (enabled) {
+        WristChannelShortcut(FertileReminderWorker.CHANNEL)
         ToggleRow(stringResource(R.string.forge_cy_discreet_on_the_lock_screen), stringResource(R.string.forge_cy_shows_only_cycle_update_so), discreet) { on ->
             discreet = on; CyclePagePrefs.setDiscreet(context, on)
         }
@@ -580,13 +595,14 @@ private fun CycleTemperatureCard(snap: CycleSnapshot) {
         val lo = snap.tempFloor; val hi = snap.tempCeiling
         val maxDay = maxOf(snap.wheelDays, snap.temps.lastOrNull()?.first ?: 1)
         Row {
-            Column(Modifier.height(120.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.height(120.dp).clearAndSetSemantics { }, verticalArrangement = Arrangement.SpaceBetween) {
                 listOf(hi, (hi + lo) / 2, lo).forEach {
                     Text(String.format(Locale.getDefault(), "%+.1f", it), style = Forge.type.caption, color = colors.textSecondary)
                 }
             }
             Spacer(Modifier.width(6.dp))
-            Canvas(Modifier.weight(1f).height(120.dp).semantics { contentDescription = a11y }) {
+            Canvas(Modifier.weight(1f).height(120.dp)
+                       .spokenChart(a11y, snap.temps.map { it.second }, ChartFigure.Number(1, "°C"))) {
                 fun x(d: Int) = if (maxDay <= 1) 0f else (d - 1f) / (maxDay - 1f) * size.width
                 fun y(v: Double) = ((hi - v) / (hi - lo) * size.height).toFloat()
                 listOf(hi, (hi + lo) / 2, lo).forEach { drawLine(colors.divider, Offset(0f, y(it)), Offset(size.width, y(it)), 1f) }
@@ -619,7 +635,7 @@ private fun CycleTemperatureCard(snap: CycleSnapshot) {
 @Composable
 private fun CycleCalendar(snap: CycleSnapshot) {
     val colors = Forge.colors
-    val today = LocalDate.now()
+    val today = logicalDayNow()
     val anchor = snap.startDate ?: today.minusDays(20)
     val first = anchor.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val days = (0 until 35).map { first.plusDays(it.toLong()) }
@@ -683,7 +699,7 @@ private fun CycleCalendar(snap: CycleSnapshot) {
 private fun CycleLogPage(viewModel: AppViewModel, loaded: CycleLoaded, onDone: () -> Unit) {
     val colors = Forge.colors
     val scope = rememberCoroutineScope()
-    val today = LocalDate.now()
+    val today = logicalDayNow()
     val key = today.toString()
     val existing = loaded.todayLog
     var draft by remember { mutableStateOf(existing) }
@@ -759,7 +775,8 @@ private fun CycleFertilePage(snap: CycleSnapshot, onBack: () -> Unit, onLog: () 
     val colors = Forge.colors
     val f = snap.fertile
     SettingsColumn {
-        PageTitle(stringResource(R.string.forge_cy_fertile_days), onBack)
+        PageTitle(stringResource(R.string.forge_cy_fertile_days), onBack,
+                  picture = PagePicture(Icons.Rounded.AutoAwesome, Icons.Rounded.Favorite, ForgeTokens.Color.systemPink.resolve()))
         ForgeCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.Top) {
                 Icon(Icons.Rounded.Warning, contentDescription = null, tint = colors.effort, modifier = Modifier.size(20.dp))
@@ -820,25 +837,37 @@ private fun FertileStep(n: Int, text: String, detail: String?) {
 }
 
 /**
- * iOS `ForgeCycleSummaryCard`: the cycle at a glance on Today and Health, the cycle day, nine days around today, one
- * line on the fertile days or the phase, and the three ways to log. Shown only while tracking is on and a period is
- * logged; a tap opens the cycle page.
+ * iOS `ForgeCycleSummaryCard`: the cycle at a glance on Today and Health, the cycle day with its phase, nine days around
+ * today with the first and last one dated, a line on the fertile days and the next period, and the three ways to log. A
+ * tap opens the cycle page. Shown only while tracking is on; with [keepsPlace] (Today) the card keeps its place while it
+ * reads and before a period is logged, the Health tab leaves it out.
  */
 @Composable
-internal fun ForgeCycleSummaryCard(viewModel: AppViewModel, onOpen: () -> Unit, onLog: () -> Unit) {
+internal fun ForgeCycleSummaryCard(viewModel: AppViewModel, onOpen: () -> Unit, onLog: () -> Unit, keepsPlace: Boolean = false) {
     val context = LocalContext.current
     val colors = Forge.colors
-    val loaded = rememberCycle(viewModel, 0, showFertile = remember { CyclePagePrefs.showFertile(context) })
-    val snap = loaded?.snap ?: return
-    if (loaded.starts.isEmpty()) return
+    val showFertile = remember { CyclePagePrefs.showFertile(context) }
+    val loaded = rememberCycle(viewModel, 0, showFertile = showFertile)
+    val snap = loaded?.snap
+    if (snap == null || loaded?.starts.isNullOrEmpty()) {
+        val enabled by viewModel.cycleTrackingEnabled.collectAsState()
+        if (!keepsPlace || !enabled) return
+        ForgeCard(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen)) {
+            ForgeTileHeader(StudioText.t("Cycle"), Icons.Rounded.WaterDrop, colors.cyclePeriod)
+            Spacer(Modifier.height(ForgeMetrics.space3))
+            if (loaded == null && !ForgeTabCache.isRead(cycleKey(enabled, false, showFertile))) ForgeLinesLoading(3)
+            else ForgeTileEmpty(null, StudioText.t("Log your first period and your cycle appears here."), colors.cyclePeriod)
+        }
+        return
+    }
     ForgeCard(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.forge_cy_cycle_x, snap.cycleDayText.text()), style = Forge.type.headline, color = colors.text,
-                     modifier = Modifier.weight(1f))
-                snap.phase?.let { Text(stringResource(it.title), style = Forge.type.footnote.copy(fontWeight = FontWeight.SemiBold), color = it.color()) }
-                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.textTertiary, modifier = Modifier.size(18.dp))
-            }
+            ForgeTileHeader(StudioText.t("Cycle"), Icons.Rounded.WaterDrop, colors.cyclePeriod)
+            Spacer(Modifier.height(ForgeMetrics.space3))
+            // The phase stands here and nowhere else on the card.
+            Text(snap.cycleDayText.text(), style = Forge.type.title1.copy(fontSize = 28.sp, fontWeight = FontWeight.Normal), color = colors.text)
+            Text(snap.phase?.let { stringResource(it.title) } ?: stringResource(R.string.forge_cy_no_clear_pattern_yet),
+                 style = Forge.type.caption, color = colors.textSecondary)
             Spacer(Modifier.height(ForgeMetrics.space3))
             val phaseColors = CyclePhase.entries.associateWith { it.color() }
             Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -855,13 +884,25 @@ internal fun ForgeCycleSummaryCard(viewModel: AppViewModel, onOpen: () -> Unit, 
                     }
                 }
             }
-            Spacer(Modifier.height(ForgeMetrics.space3))
-            val title = snap.fertileLine?.first?.text() ?: snap.phase?.let { stringResource(it.title) } ?: stringResource(R.string.forge_cy_no_clear_pattern_yet)
-            Text(title, style = Forge.type.body.copy(fontWeight = FontWeight.SemiBold), color = colors.text)
+            // The first and the last of the nine days, and today under its ring.
+            Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
+                val today = com.noop.ui.logicalDayNow()
+                val locale = java.util.Locale.getDefault()
+                val format = java.time.format.DateTimeFormatter.ofPattern(
+                    android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMM"), locale)
+                Text(today.minusDays(4).format(format), style = Forge.type.caption, color = colors.textSecondary, modifier = Modifier.weight(1f))
+                Text(StudioText.t("Today"), style = Forge.type.caption, color = colors.textSecondary)
+                Text(today.plusDays(4).format(format), style = Forge.type.caption, color = colors.textSecondary,
+                     textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+            }
             val parts = mutableListOf<String>()
             if (snap.fertile?.status == "during") snap.fertileLine?.second?.text()?.let { d -> parts += d.replaceFirstChar { it.uppercase() } + "." }
             snap.nextLine?.text()?.let { parts += "$it." }
             if (snap.fertile != null) parts += stringResource(R.string.forge_cy_rough_estimate_not_birth_control)
+            if (snap.fertileLine != null || parts.isNotEmpty()) Spacer(Modifier.height(ForgeMetrics.space3))
+            snap.fertileLine?.first?.text()?.let {
+                Text(it, style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold), color = colors.text)
+            }
             if (parts.isNotEmpty()) Text(parts.joinToString(" "), style = Forge.type.caption, color = colors.textSecondary)
         }
         Spacer(Modifier.height(ForgeMetrics.space3))

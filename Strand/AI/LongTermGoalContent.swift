@@ -194,7 +194,9 @@ enum LongTermFormat {
     }
 
     static func weekdayName(_ weekday: Int) -> String {
-        let symbols = Calendar.autoupdatingCurrent.standaloneWeekdaySymbols
+        var calendar = Calendar.autoupdatingCurrent
+        calendar.locale = AppLanguage.activeLocale
+        let symbols = calendar.standaloneWeekdaySymbols
         return symbols.indices.contains(weekday - 1) ? symbols[weekday - 1] : ""
     }
 }

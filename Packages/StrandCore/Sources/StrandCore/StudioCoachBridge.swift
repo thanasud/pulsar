@@ -138,12 +138,14 @@ public enum StudioCoachBridge {
             r.note("days: none given; taken from the first phase's sessions")
         }
         let title = r.string(o["title"]) ?? PlanSolver.title(frame.goals)
-        let plan = StudioPlan(id: id ?? r.string(o["id"]) ?? "\(origin.rawValue)-\(now)", title: title,
+        var plan = StudioPlan(id: id ?? r.string(o["id"]) ?? "\(origin.rawValue)-\(now)", title: title,
                               goals: frame.goals, availability: frame.availability, setup: frame.setup,
                               periodization: frame.periodization, startDay: frame.startDay, phases: phases,
                               overrides: overrides, origin: origin, strategy: strategy,
                               coachNotes: r.string(o["coach_notes"] ?? o["notes"]), critiques: critiques,
                               wearerMessage: r.string(o["source_text"] ?? o["wearer_message"]), createdAt: now)
+        // Checked by the rules of the engine that reads it now.
+        plan.engine = StudioEngine.version
         return .success(Decoded(value: plan, notes: r.notes))
     }
 
@@ -508,13 +510,22 @@ final class StudioCoachReader {
         let sport = pick(StudioGoal.Sport.self, g["sport"], path + ".sport")
         let seasonStart = day(g["season_start"], path + ".season_start")
         let seasonEnd = day(g["season_end"], path + ".season_end")
+        let format = pick(StudioMultisport.Format.self, g["multisport"], path + ".multisport")
+        let weak = pick(PlannedDay.Family.self, g["weak_side"], path + ".weak_side", aliases: Self.familyAliases)
+        let openWater = bool(g["open_water"])
         guard let kind else { return nil }
         if kind == .race, due == nil { note("\(path): a race without due_day is planned as an endurance goal") }
+        if kind == .race, let format {
+            // A race of several sports names its legs itself; one sport and one distance would contradict them.
+            return StudioGoal(id: string(g["id"]) ?? fallbackId, kind: .race, dueDay: due, tier: tier, targetTimeS: target,
+                              multisport: StudioMultisport(format: format, weakLeg: weak), openWater: openWater)
+        }
         if kind == .race, family == nil { note("\(path): no sport_family; running is assumed") }
         return StudioGoal(id: string(g["id"]) ?? fallbackId, kind: kind, dueDay: due, tier: tier,
                           family: family ?? (kind == .race ? .running : nil), distanceM: distance, targetTimeS: target,
                           targetWeightKg: weight, lifts: lifts, regions: regions, sport: sport,
-                          seasonStart: kind == .sport ? seasonStart : nil, seasonEnd: kind == .sport ? seasonEnd : nil)
+                          seasonStart: kind == .sport ? seasonStart : nil, seasonEnd: kind == .sport ? seasonEnd : nil,
+                          openWater: openWater)
     }
 
     func critiques(_ v: Any?, path: String) -> [StudioCritique] {
@@ -650,7 +661,7 @@ final class StudioCoachReader {
         return StudioSession(id: id, family: family, effort: effort, title: title, weekday: weekday, startMinute: start,
                              minutes: minutesGiven ?? max(estimate, kind == .rest ? 0 : 5),
                              isKey: bool(o["key"] ?? o["is_key"]) ?? false, serves: serves, content: content,
-                             reasons: reasons)
+                             reasons: reasons, brickAfter: string(o["follows"]))
     }
 
     static func defaultTitle(_ kind: ContentKind, family: PlannedDay.Family, effort: StudioEffort) -> String {

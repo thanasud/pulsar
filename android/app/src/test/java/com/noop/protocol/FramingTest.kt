@@ -279,6 +279,35 @@ class FramingTest {
     }
 
     @Test
+    fun parse_whoop5Hello_lockState() {
+        // Twin of Whoop5CommandResponseTests.testHelloRevision3LockState: a revision-3 hello's error byte at
+        // pay[105] and u32 LE counter at pay[109]; a revision-1 reply carries no lock state.
+        val fixture = hexBytes(
+            "aa0174000001ffe12401910000000000000000000000000000000057484f4f502d46414b453031000000000000000000" +
+                "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" +
+                "000000000000000032260100000000000000000000000000a30d90ed",
+        )
+        assertNull(Framing.parseFrame(fixture, DeviceFamily.WHOOP5).parsed["lock_state"])
+        val pay = fixture.copyOfRange(11, fixture.size - 4).copyOf(113)
+        pay[2] = 3
+        pay[105] = 0x40
+        pay[109] = 0x80.toByte(); pay[110] = 0x51; pay[111] = 0x01; pay[112] = 0x00
+        fun parse() = Framing.parseFrame(Framing.puffinCommandFrame(cmd = 145, seq = 1, payload = pay, type = 36), DeviceFamily.WHOOP5)
+        var r = parse()
+        assertEquals(true, r.crcOk)
+        assertEquals("50.38.1.0", r.parsed["fw_version"])
+        assertEquals("locked", r.parsed["lock_state"])
+        assertEquals(86_400L, (r.parsed["lock_counter_s"] as Number).toLong())
+        pay[105] = 0x00
+        assertEquals("unlocked", parse().parsed["lock_state"])
+        pay[105] = 0xC0.toByte()
+        assertEquals("not_initialised", parse().parsed["lock_state"])
+        pay[2] = 1
+        r = parse()
+        assertNull(r.parsed["lock_state"])
+    }
+
+    @Test
     fun parse_metadata_historyEnd() {
         // METADATA HISTORY_END(2): unix=1699999999, trim=123456.
         val frame = bytes(

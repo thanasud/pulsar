@@ -87,4 +87,17 @@ class HydrationGoalTest {
         assertEquals(237, HydrationGoal.CUP_ML)
         assertEquals(500, HydrationGoal.BOTTLE_ML)
     }
+
+    /** As Swift's `testCupFollowsTheRegion`: 8 fl oz in the US-customary regions, 250 ml elsewhere and unknown. */
+    @Test fun cup_follows_the_region() {
+        assertEquals(237, HydrationGoal.cupMl("US"))
+        assertEquals(237, HydrationGoal.cupMl("us"))
+        assertEquals(237, HydrationGoal.cupMl("LR"))
+        assertEquals(237, HydrationGoal.cupMl("MM"))
+        assertEquals(250, HydrationGoal.cupMl("DE"))
+        assertEquals(250, HydrationGoal.cupMl("GB"))
+        assertEquals(250, HydrationGoal.cupMl("CA"))
+        assertEquals(250, HydrationGoal.cupMl(""))
+        assertEquals(250, HydrationGoal.cupMl(null))
+    }
 }

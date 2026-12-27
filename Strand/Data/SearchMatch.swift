@@ -1,4 +1,5 @@
 import Foundation
+import StrandCore
 
 /// The one text matcher behind every in-app index search (the More tab's row index, the Settings
 /// section filter). Pure and locale-aware, so it can be unit-tested with no app, no strap and no view.
@@ -10,6 +11,8 @@ import Foundation
 ///   "Live" and whose keywords carry "Activity"; it does NOT match an entry that only has "Live".
 ///   Narrowing by adding a word is the behaviour a filter field trains people to expect.
 /// - **Substring, not prefix.** Half-remembered middles ("cover" → "Recovery") still land.
+/// - **In the reader's language.** Search words are English; "Blutdruck" stands for "blood pressure" through the
+///   core's table (`SearchWordTable`), which Android reads too. The rules themselves live there (`SearchWords`).
 ///
 /// Deliberately NOT fuzzy: no edit distance, no ranking. An index of a few dozen rows is small enough
 /// that a wrong-but-close match is more confusing than an empty result, and an unranked list keeps the
@@ -33,16 +36,17 @@ enum SearchMatch {
             .map(String.init)
     }
 
-    /// True when every word of `query` appears in at least one of `haystack`'s entries.
+    /// The typed text prepared once for a whole index, so a list does not look the words up again for every row.
+    static func query(_ text: String) -> SearchWords {
+        SearchWords(text, language: AppLanguage.activeLocale.identifier)
+    }
+
+    /// True when every word of `query` appears in at least one of `haystack`'s entries, or the query names, in any
+    /// offered language, something an entry is about.
     ///
     /// An empty (or whitespace-only) query matches everything, so a caller can pass the field's raw
     /// text straight through without special-casing the resting state.
     static func matches(query: String, in haystack: [String]) -> Bool {
-        let needles = tokens(query)
-        guard !needles.isEmpty else { return true }
-        let hay = haystack.map(normalize)
-        return needles.allSatisfy { needle in
-            hay.contains { $0.contains(needle) }
-        }
+        Self.query(query).matches(haystack)
     }
 }

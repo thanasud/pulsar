@@ -5,12 +5,6 @@ import FoundationNetworking
 import StrandImport
 import StrandCore
 
-/// One fetched page: the verbatim body plus how many pages the envelope says there are.
-struct HevyPage {
-    let body: Data
-    let pageCount: Int
-}
-
 /// Abstracts the fetch so the coordinator is testable without a live network.
 protocol HevyFetching: HevyReadFetching {
     func get(path: String, query: [String: String]) async throws -> Data

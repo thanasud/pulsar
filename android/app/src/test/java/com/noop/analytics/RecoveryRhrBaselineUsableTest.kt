@@ -78,35 +78,4 @@ class RecoveryRhrBaselineUsableTest {
         assertEquals(rows(null), rows(syntheticRhr))
         assertEquals(rows(null), rows(staleRhr))
     }
-
-    /**
-     * The trace is the THIRD place that reads this baseline directly, for its own
-     * `charge baseline rhr` line, its rhrZ and the saturation guard. Its own contract is that the score
-     * it reports is the dashboard's "verbatim, so the trace cannot diverge from it", so an unusable
-     * baseline has to drop the rhr TERM there too. Without the gate the trace would name a term the
-     * score never used, which is the one thing a trace must never do.
-     */
-    @Test fun theTraceDropsTheRhrTermForAnUnusableBaseline() {
-        val (score, lines) = RecoveryScorerTrace.recoveryTrace(
-            hrv = 55.0, rhr = 62.0, resp = null,
-            hrvBaseline = hrvBase, rhrBaseline = syntheticRhr, respBaseline = null, sleepPerf = 0.85,
-        )
-        assertEquals(score(syntheticRhr)!!, score!!, 1e-12)
-        assertFalse("the trace must not name an rhr term the score did not use: $lines",
-            lines.any { it.contains("charge term rhr ") })
-        assertTrue("rhr must be reported as a dropped term: $lines",
-            lines.any { it.contains("nilTerm dropped=") && it.contains("rhr") })
-        assertFalse("no baseline line for a baseline that was not used: $lines",
-            lines.any { it.contains("charge baseline rhr ") })
-    }
-
-    /** Control: a usable baseline still produces the trace's rhr term and its baseline line. */
-    @Test fun theTraceKeepsTheRhrTermForAUsableBaseline() {
-        val (_, lines) = RecoveryScorerTrace.recoveryTrace(
-            hrv = 55.0, rhr = 62.0, resp = null,
-            hrvBaseline = hrvBase, rhrBaseline = usableRhr, respBaseline = null, sleepPerf = 0.85,
-        )
-        assertTrue(lines.any { it.contains("charge term rhr ") })
-        assertTrue(lines.any { it.contains("charge baseline rhr ") })
-    }
 }

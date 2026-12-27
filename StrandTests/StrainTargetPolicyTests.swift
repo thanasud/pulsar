@@ -43,9 +43,10 @@ final class StrainTargetPolicyTests: XCTestCase {
     }
 
     func testCopyUsesNoopWordingAndTheTarget() {
-        let copy = Policy.copy(target: 14)
-        // NOOP's own copy — must NOT reproduce WHOOP's decompiled strings.
-        XCTAssertTrue(copy.title.contains("Optimal strain"))
+        let copy = Policy.copy(target: 14, effortName: "Strain")
+        // NOOP's own copy — must NOT reproduce WHOOP's decompiled strings. The score keeps the wearer's chosen name.
+        XCTAssertTrue(copy.title.hasPrefix("Strain"))
+        XCTAssertTrue(Policy.copy(target: 14, effortName: "Belastung").body.contains("Belastung"))
         XCTAssertFalse(copy.title.contains("Target Strain Reached"))
         XCTAssertTrue(copy.body.contains("14"))
         XCTAssertFalse(copy.body.contains("for this activity"))

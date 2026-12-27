@@ -169,14 +169,16 @@ private struct HealthFirstRunContent: View {
     @EnvironmentObject var repo: Repository
     @EnvironmentObject var live: LiveState
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject private var liveHR: LiveHeartRate
     /// The empty state's "Open Data Sources" button routes through the shell (`NavRouter`), because
     /// neither shell exposes a selection this screen could set directly.
     @EnvironmentObject var router: NavRouter
 
-    /// HR to display: the spike-filtered median (model.bpm, #39) when available, else the reported
+    /// HR to display: the spike-filtered median (liveHR.bpm, #39) when available, else the reported
     /// value, else R-R-derived (the strap streams R-R even when its HR field reads 0).
     private var displayHR: Int? {
-        if let hr = model.bpm, hr > 0 { return hr }
+        if let hr = liveHR.bpm, hr > 0 { return hr }
+        if let hr = liveHR.liveBPM, hr > 0 { return hr }
         if let hr = live.heartRate, hr > 0 { return hr }
         if let last = live.rr.last, last > 0 { return Int((60_000.0 / Double(last)).rounded()) }
         return nil
@@ -223,7 +225,8 @@ struct FirstRunConnectionCard: View {
 /// copy explains itself when no strap is connected; while a sync runs it shows the in-progress pill +
 /// the live chunk count (never a fabricated percent — total pending is unknowable from the protocol);
 /// otherwise it shows when history last synced.
-private struct SyncStatusSection: View {
+/// Internal, not private: the strap page shows it too (navigation round 2026-12-17, the Health Monitor left iOS).
+struct SyncStatusSection: View {
     @EnvironmentObject var live: LiveState
     @EnvironmentObject var model: AppModel
 
@@ -316,6 +319,7 @@ private struct HeartRateSection: View {
     @EnvironmentObject var live: LiveState
     @EnvironmentObject var profile: ProfileStore
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject private var liveHR: LiveHeartRate
 
     /// Rolling buffer of recently-streamed live HR (newest last), so the hero graph builds a real
     /// continuous time-series instead of collapsing to a 2-point flat line when the strap streams HR
@@ -335,11 +339,12 @@ private struct HeartRateSection: View {
     /// isolated and observes via @EnvironmentObject, per the perf note above).
     private let sampleTimer = Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()
 
-    /// HR to display: the spike-filtered median (model.bpm, #39) when available — raw live.heartRate
+    /// HR to display: the spike-filtered median (liveHR.bpm, #39) when available — raw live.heartRate
     /// carries PPG harmonic spikes (real ~92 read as 170+); AppModel.bpm's doc mandates "every screen
     /// should show THIS". Falls back to the reported value, then R-R-derived, only until the median has a sample.
     private var displayHR: Int? {
-        if let hr = model.bpm, hr > 0 { return hr }
+        if let hr = liveHR.bpm, hr > 0 { return hr }
+        if let hr = liveHR.liveBPM, hr > 0 { return hr }
         if let hr = live.heartRate, hr > 0 { return hr }
         if let last = live.rr.last, last > 0 { return Int((60_000.0 / Double(last)).rounded()) }
         return nil
@@ -419,7 +424,7 @@ private struct HeartRateSection: View {
             } footer: {
                 ChartFooter([
                     ("Zone", hasLiveHR && zone >= 1 ? "Z\(zone)" : "—"),
-                    ("% Max", hasLiveHR ? "\(Int((fraction * 100).rounded()))%" : "—"),
+                    ("% Max", hasLiveHR ? UnitFormatter.percent(fraction * 100) : "—"),
                     ("Max HR", "\(profile.hrMax)"),
                     ("State", hasLiveHR ? String(localized: "STREAMING") : String(localized: "IDLE")),
                 ])
@@ -844,7 +849,8 @@ private struct ContributorBar: View {
 /// The checklist groups inputs by ROLE exactly as the engine reports them: "Drives your Fitness Age"
 /// (age/sex/resting-HR/activity) vs "Sharpens your VO₂max" (height+weight/waist) — never implying the body
 /// measurements sharpen the age (the body term cancels in the model).
-private struct FitnessAgeSection: View {
+/// Internal, not private: the AgeLess page shows it too (navigation round 2026-12-17, the Health Monitor left iOS).
+struct FitnessAgeSection: View {
     @EnvironmentObject var repo: Repository
     @EnvironmentObject var profile: ProfileStore
     /// Drives the not-ready card's "refresh Fitness Age" button (force an immediate recompute).
@@ -1574,7 +1580,6 @@ private struct LiquidVitalTile: View {
         case "rhr":        return over(100)
         case "resp_rate":  return over(24)
         case "spo2":       return across(90, 100)
-        case "spo2raw":    return across(0, 65535)   // raw PPG ADC mean over the u16 sensor span (#93)
         case "skin_temp":
             // Absolute skin temp (>= 20 °C) maps across a plausible wrist band; a small ±deviation
             // maps around a half-full centre so a normal night reads mid-gauge, not empty.
@@ -1665,6 +1670,7 @@ private struct SkinTempSection: View {
                 CycleTrackerView(result: cycle, curve: model.cycleCurve)
                     .environmentObject(repo)
                     .environmentObject(model)
+                    .environmentObject(model.liveHR)
             }
         }
     }
@@ -1750,6 +1756,7 @@ private struct HealthHubLinksSection: View {
         .environmentObject(live)
         .environmentObject(ProfileStore())
         .environmentObject(AppModel())
+        .environmentObject(LiveHeartRate())
         .environmentObject(NavRouter())
         .environmentObject(IntelligenceEngine(repo: repo, profile: ProfileStore(), deviceId: "preview"))
         .frame(width: 900, height: 760)

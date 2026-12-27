@@ -31,6 +31,7 @@ struct ForgeAgeLessPlanButton: View {
                         .font(.system(.footnote, weight: .semibold))
                         .foregroundStyle(ForgeColor.chargeInk).padding(.horizontal, 10).frame(minHeight: 30)
                         .background(Capsule().fill(ForgeColor.charge.opacity(ForgeOpacity.wash)))
+                        .tapArea(7)
                 }
                 .buttonStyle(.plain)
                 .sheet(isPresented: $open) {
@@ -46,9 +47,11 @@ struct ForgeAgeLessPlanButton: View {
                         .font(.system(.footnote, weight: .semibold))
                         .foregroundStyle(ForgeColor.chargeInk).padding(.horizontal, 10).frame(minHeight: 30)
                         .background(Capsule().fill(ForgeColor.charge.opacity(ForgeOpacity.wash)))
+                        .tapArea(7)
                 }
                 .buttonStyle(.plain)
-                .sheet(isPresented: $building) {
+                // A plan followed in the builder turns this into "Into my plan", as on Android.
+                .sheet(isPresented: $building, onDismiss: { Task { await load() } }) {
                     StudioBuilderView(studio: studio, limits: PlanSafety.limits(
                         settingsJSON: UserDefaults.standard.string(forKey: TrainingSafety.settingsKey), age: studio.age),
                                       fromAgeLess: true)
@@ -56,11 +59,13 @@ struct ForgeAgeLessPlanButton: View {
                 }
             }
         }
-        .task(id: component?.rawValue) {
-            guard component != nil, let store = await repo.storeHandle() else { return }
-            active = (try? await store.studioPlans())?.first { $0.status == .active }?.plan
-            loaded = true
-        }
+        .taskEvenWhileEmpty(id: component?.rawValue) { await load() }
+    }
+
+    private func load() async {
+        guard component != nil, let store = await repo.storeHandle() else { return }
+        active = (try? await store.studioPlans())?.first { $0.status == .active }?.plan
+        loaded = true
     }
 }
 

@@ -13,6 +13,8 @@ struct StudioGoalStackView: View {
     @Binding var stack: StudioGoalStack
     /// Opens the details of a goal (date, distance, lifts) when its kind needs them.
     var onDetails: (StudioGoal) -> Void = { _ in }
+    /// The quick path: only the goals that cannot be planned without an answer open their details.
+    var quick = false
 
     @State private var why: StudioGoalConflict?
 
@@ -51,7 +53,7 @@ struct StudioGoalStackView: View {
         let title = StudioGoalText.tileTitle(t)
         return Button {
             // A goal that cannot repeat toggles; one that can (a second race) is added and opened.
-            if let goal = StudioGoalStackLogic.tap(t, stack: &stack) { onDetails(goal) }
+            if let goal = StudioGoalStackLogic.tap(t, stack: &stack, quick: quick) { onDetails(goal) }
         } label: {
             // A picture tile: the photo of the kind, a soft fall to dark at the foot so the title reads in both
             // themes, and the goal's rank where a tick would be (the order is the weighting, so the tile says it).
@@ -176,7 +178,7 @@ struct StudioGoalStackView: View {
             }
             if StudioGoalNeeds.details(goal.kind) {
                 Button { onDetails(goal) } label: {
-                    Image(systemName: "slider.horizontal.3").foregroundStyle(ForgeColor.secondary)
+                    Image(systemName: "slider.horizontal.3").foregroundStyle(ForgeColor.secondary).tapArea(12)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(String(localized: "Details"))

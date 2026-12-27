@@ -97,7 +97,7 @@ struct ForgeWatchSettingsView: View {
             Button {
                 setSports(WatchSportList.removing(id, from: sportIds))
             } label: {
-                Image(systemName: "minus.circle.fill").font(.title3).foregroundStyle(.red)
+                Image(systemName: "minus.circle.fill").font(.title3).foregroundStyle(.red).tapArea(11)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Remove \(WorkoutSource.displaySport(id))"))

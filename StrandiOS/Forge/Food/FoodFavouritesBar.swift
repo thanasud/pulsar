@@ -46,7 +46,7 @@ struct FoodFavouritesBar: View {
                     Text(title).font(ForgeFont.body.weight(.semibold)).foregroundStyle(ForgeColor.text).lineLimit(1)
                     Text(detail).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).lineLimit(1)
                 }
-                Image(systemName: "plus").font(ForgeFont.caption.weight(.bold)).foregroundStyle(ForgeColor.food)
+                Image(systemName: "plus").font(ForgeFont.caption.weight(.bold)).foregroundStyle(ForgeColor.nutritionInk)
             }
             .padding(.leading, 8)
             .padding(.trailing, 12)

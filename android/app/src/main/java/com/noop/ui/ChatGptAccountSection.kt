@@ -27,7 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,6 +38,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Where the wearer sets this app's weekly cap; OpenAI's guidelines name the link "Manage usage". */
 private const val CHATGPT_USAGE_URL = "https://chatgpt.com/settings/usage"
@@ -52,9 +54,14 @@ internal fun ChatGptAccountSection(vm: CoachViewModel) {
     val uri = LocalUriHandler.current
     val keyVersion by vm.keyVersion.collectAsStateWithLifecycle()
     val signingIn by vm.chatGptSigningIn.collectAsStateWithLifecycle()
-    val account = remember(keyVersion, signingIn) { vm.chatGptAccount(context) }
+    // The encrypted store and the core name the account, off the main thread; whether it was read comes with it.
+    val (read, account) = produceState<Pair<Boolean, String?>>(false to null, keyVersion, signingIn) {
+        value = true to withContext(Dispatchers.IO) { vm.chatGptAccount(context) }
+    }.value
     // OpenAI's guidelines ask for a one-time note on the first sign-in that the plan is now in use.
     var welcomed by rememberSaveable { mutableStateOf(NoopPrefs.chatGptWelcomed(context)) }
+    // Neither the account nor the sign-in button before that: a signed-in wearer would see "Continue with ChatGPT".
+    if (!read) return
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Overline(stringResource(R.string.chatgpt_account_header))

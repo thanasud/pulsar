@@ -62,7 +62,7 @@ struct FoodCartBar: View {
             }
             Button(action: add) {
                 Group {
-                    if saving { ProgressView() } else { Text("Add \(cart.count) · \(FoodText.kcal(total)) kcal").lineLimit(1) }
+                    if saving { ProgressView() } else { Text("Add \(cart.count) · \(FoodText.kcal(total)) kcal").lineLimit(1).minimumScaleFactor(0.7) }
                 }
                 .font(.headline).foregroundStyle(ForgeColor.onAccent)
                 .frame(maxWidth: .infinity, minHeight: 48)

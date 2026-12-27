@@ -24,13 +24,18 @@ enum ForgeColor {
     static let card = NoopVisualStyle.surface
     static let raised = NoopVisualStyle.inset
     static let text = dyn(0x000000, 0xFFFFFF)
-    static let secondary = dyn(0x3C3C43, 0xEBEBF5, light: 0.62, dark: 0.62)
+    /// Secondary and tertiary text carry the alphas of the shared `ForgeHex` tokens (secondary D8/B8, tertiary
+    /// C4/94), which `ChromeContrastTests` holds to 4.5:1 on every profile's canvas, card and inset, and which
+    /// Android's `ForgeText` already draws. The iPhone had Apple's label alphas (0.62 and 0.42): tertiary read about
+    /// 2.1:1 on the ember inset and 2.8:1 on the colorful canvas, under the 4.5:1 body text needs (review
+    /// 2026-12-17). `Tools/test_forge_text_contrast.py` checks these four numbers against the profiles.
+    static let secondary = dyn(0x3C3C43, 0xEBEBF5, light: 0.85, dark: 0.72)
     /// Secondary text on a see-through surface: the picture behind it takes contrast the plain tone cannot spare.
     static let secondaryOnPicture = dyn(0x000000, 0xFFFFFF, light: 0.72, dark: 0.78)
     /// Text over a photo that is dark in both appearances (the Food score's still life).
     static let onDarkPhoto = Color.white
     static let onDarkPhotoSecondary = Color.white.opacity(0.78)
-    static let tertiary = dyn(0x3C3C43, 0xEBEBF5, light: 0.42, dark: 0.42)
+    static let tertiary = dyn(0x3C3C43, 0xEBEBF5, light: 0.77, dark: 0.58)
     /// The guided session's stage: black in both appearances, so the step and the pulse read from a distance.
     static let guidedStage = Color.black
     static let fill = dyn(0x767680, 0x767680, light: 0.13, dark: 0.26)
@@ -70,6 +75,9 @@ enum ForgeColor {
     static let cycleFollicular = dyn(0x21877B, 0x5FD3C4)
     static let cycleShift = dyn(0xB07A0C, 0xE8B64A)
     static let cycleFertile = dyn(0x4E9F2E, 0x9BDB6B)
+    /// Text on a period-red fill, the cycle page's primary button: white on the light red (4.5:1), black on the
+    /// bright dark-mode pink (8.5:1).
+    static let onCyclePeriod = dyn(0xFFFFFF, 0x000000)
 
     /// Food: calories in ember red, the three macronutrients in their own luminous hues (magenta, azure, yellow), so
     /// the four rings of the Food page never blur into each other and a ring is never mistaken for a score. Android's `ForgePalette` carries the same values.
@@ -333,8 +341,9 @@ private struct ForgeTodayMotif: View {
     var body: some View {
         scene
             // Calmer than the painting itself (calm-chrome round, owner 2026-12-14): the rings are the colour on
-            // this page, the morning behind them is atmosphere.
+            // this page, the morning behind them is atmosphere. A little darker since 2026-12-18, so only the rings glow.
             .saturation(Self.saturation)
+            .brightness(colorScheme == .dark ? -0.1 : -0.03)
     }
 
     @ViewBuilder private var scene: some View {
@@ -358,7 +367,7 @@ private struct ForgeTodayMotif: View {
     /// Down to just under the rings card, where the scene has faded out.
     private static let heroHeight: CGFloat = 384
     /// How much of the painting's colour the page keeps.
-    private static let saturation: Double = 0.7
+    private static let saturation: Double = 0.6
 }
 
 // MARK: - Glass cards
@@ -452,6 +461,11 @@ enum ForgeOpacity {
 }
 
 extension View {
+    /// Lets a control be touched `beyond` its drawn edge without taking more room, so one drawn smaller than 44 pt
+    /// still answers over 44 pt. Goes on the button's label. Inside a horizontal scroll row a touch outside the row's
+    /// own bounds is cut off, so there the height itself has to be 44 pt.
+    func tapArea(_ beyond: CGFloat) -> some View { contentShape(Rectangle().inset(by: -beyond)) }
+
     func forgeCard(radius: CGFloat = ForgeRadius.card, padding: CGFloat = 16, wash: Color? = nil) -> some View {
         modifier(ForgeCardModifier(radius: radius, padding: padding, wash: wash))
     }
@@ -490,12 +504,13 @@ struct ForgeHeaderIcon: View {
     var glowing = false
 
     var body: some View {
+        // Smaller and all the same glass (owner, 2026-12-18): the filled blue plus was the loudest thing in the
+        // header. The prominent one keeps its place by its glyph's colour.
         Image(systemName: symbol)
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(prominent ? ForgeColor.onAccent : ForgeColor.text)
-            .frame(width: 36, height: 36)
-            .background { if prominent { Circle().fill(ForgeColor.accent) } }
-            .modifier(ForgeHeaderGlass(enabled: !prominent))
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(prominent ? ForgeColor.accent : ForgeColor.text)
+            .frame(width: 32, height: 32)
+            .modifier(ForgeHeaderGlass(enabled: true))
             .overlay(alignment: .topTrailing) {
                 if glowing {
                     Circle().fill(Self.glow)
@@ -528,8 +543,6 @@ struct ForgeLargeHeader<Trailing: View>: View {
     /// Today's header (owner 2026-11-28): the date and the wearer's status on a line of their own under the title,
     /// the status tappable (`ForgeStatusChip`).
     var showsStatus = false
-    /// The date opens something (Today's timeline with the days before); nil leaves it plain text.
-    var onDate: (() -> Void)? = nil
     let onProfile: () -> Void
     @ViewBuilder var trailing: () -> Trailing
 
@@ -575,21 +588,7 @@ struct ForgeLargeHeader<Trailing: View>: View {
 
     private var statusRow: some View {
         HStack(spacing: 8) {
-            if let onDate {
-                Button(action: onDate) {
-                    HStack(spacing: 3) {
-                        dateText
-                        Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
-                            .foregroundStyle(ForgeColor.text.opacity(0.6))
-                    }
-                    .frame(minHeight: 32)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .legibleOnPhoto()
-            } else {
-                dateText.legibleOnPhoto()
-            }
+            ForgeTodayDate(text: dateLine).legibleOnPhoto()
             ForgeStatusChip()
             Spacer(minLength: 0)
         }
@@ -598,8 +597,12 @@ struct ForgeLargeHeader<Trailing: View>: View {
         .padding(.top, -6)
     }
 
+    private var dateLine: String {
+        subtitle ?? Repository.logicalDay(Date()).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(AppLanguage.activeLocale))
+    }
+
     private var dateText: some View {
-        Text(subtitle ?? Date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(AppLanguage.activeLocale)))
+        Text(dateLine)
             .font(.system(.footnote, design: .rounded, weight: .medium))
             .foregroundStyle(ForgeColor.text.opacity(0.75))
             .lineLimit(1)
@@ -616,7 +619,7 @@ struct ForgeLargeHeader<Trailing: View>: View {
 
 extension ForgeLargeHeader where Trailing == EmptyView {
     init(title: LocalizedStringKey, subtitle: String? = nil, onProfile: @escaping () -> Void) {
-        self.init(title: title, subtitle: subtitle, showsStatus: false, onDate: nil, onProfile: onProfile, trailing: { EmptyView() })
+        self.init(title: title, subtitle: subtitle, showsStatus: false, onProfile: onProfile, trailing: { EmptyView() })
     }
 }
 
@@ -648,6 +651,8 @@ struct ForgeChip: View {
     let title: String
     var systemImage: String? = nil
     var prominent = false
+    /// A prominent chip's colour; the app accent unless the page has its own action colour (Nutrition).
+    var tint: Color = ForgeColor.accent
     let action: () -> Void
 
     var body: some View {
@@ -656,7 +661,7 @@ struct ForgeChip: View {
                 if let systemImage { Image(systemName: systemImage).font(.system(.subheadline, weight: .semibold)) }
                 Text(title).font(.system(.subheadline, weight: .medium)).lineLimit(1)
             }
-            .foregroundStyle(prominent ? ForgeColor.accent : ForgeColor.text)
+            .foregroundStyle(prominent ? tint : ForgeColor.text)
             .padding(.horizontal, 14)
             .frame(minHeight: 36)
             .background(Capsule().fill(ForgeColor.fill))

@@ -104,4 +104,18 @@ final class HydrationGoalTests: XCTestCase {
         XCTAssertEqual(HydrationGoal.cupML, 237)
         XCTAssertEqual(HydrationGoal.bottleML, 500)
     }
+
+    /// The cup a new reader starts with follows the region: 8 fl oz in the US-customary regions, a 250 ml glass
+    /// everywhere else and when the region is unknown.
+    func testCupFollowsTheRegion() {
+        XCTAssertEqual(HydrationGoal.cupML(regionCode: "US"), 237)
+        XCTAssertEqual(HydrationGoal.cupML(regionCode: "us"), 237)
+        XCTAssertEqual(HydrationGoal.cupML(regionCode: "LR"), 237)
+        XCTAssertEqual(HydrationGoal.cupML(regionCode: "MM"), 237)
+        XCTAssertEqual(HydrationGoal.cupML(regionCode: "DE"), 250)
+        XCTAssertEqual(HydrationGoal.cupML(regionCode: "GB"), 250)
+        XCTAssertEqual(HydrationGoal.cupML(regionCode: "CA"), 250)
+        XCTAssertEqual(HydrationGoal.cupML(regionCode: ""), 250)
+        XCTAssertEqual(HydrationGoal.cupML(regionCode: nil), 250)
+    }
 }

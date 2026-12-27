@@ -46,6 +46,18 @@ final class GoalSafetyGateTests: XCTestCase {
                        + "must not carry the same verdict")
     }
 
+    /// Begun months ago at 100 kg, now 90, target 85 in ten weeks: 0.5 kg a week is still ahead, not 1.5.
+    func testAGoalWithAnEarlierStartIsJudgedFromTheCurrentWeight() {
+        let goal = weightGoal(fromKg: 100, toKg: 85, weeks: 10)
+        let now = GoalSafetyGate.assess(goal: goal, bodyWeightKg: 90, currentWeightKg: 90)
+        XCTAssertEqual(now.verdict, .ok)
+        XCTAssertEqual(now.ratePerWeek ?? 0, -0.5, accuracy: 0.01)
+        XCTAssertNil(now.warning)
+        XCTAssertNotEqual(GoalSafetyGate.assess(goal: goal, bodyWeightKg: 90).verdict, .ok, "the start stands in without a weigh-in")
+        XCTAssertEqual(GoalSafetyGate.assess(goal: goal, bodyWeightKg: 84, currentWeightKg: 84).verdict, .notApplicable,
+                       "past the target there is no pace left")
+    }
+
     /// A conservative rate passes silently at any body weight.
     func testConservativeRateIsOk() {
         // 0.5 kg/week at 80 kg = 0.6% — under the 0.75% line.

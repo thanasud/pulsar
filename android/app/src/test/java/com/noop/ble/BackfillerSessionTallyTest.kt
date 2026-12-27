@@ -170,20 +170,6 @@ class BackfillerSessionTallyTest {
         assertTrue(line, line.contains("If you have worn it"))
     }
 
-    /**
-     * The banner is what the user READS; the log line needs a capture export. The standing banner omitted
-     * the age entirely and PROMISED that charging "should" work - advice NOOP has effectively retried on
-     * every connect for weeks, since it re-sends SET_CLOCK each time.
-     */
-    @Test fun staleRecordBannerDatesTheSilenceAndPromisesNothing() {
-        val line = Backfiller.staleRecordBanner(1_785_692_420L, 1_787_820_941L)
-        assertTrue(line, line.contains("about 24 day(s) old"))
-        assertTrue(line, line.contains("If you have been wearing it"))
-        assertTrue(line, line.contains("official WHOOP app"))
-        assertFalse(line, line.contains("should start banking again"))
-        assertFalse(line.contains("\u2014"))
-    }
-
     @Test fun futureRtcLineWording() {
         val now = 1_700_000_000L
         val line = Backfiller.futureRtcLine(now + 10L * 86_400L, now)
@@ -191,47 +177,6 @@ class BackfillerSessionTallyTest {
         assertTrue(line.contains("clock (RTC) is corrupt"))
         assertTrue(line.contains("Fully charge"))
         assertFalse(line.contains("\u2014"))
-    }
-
-    // ---- #1754: two distinct empty-offload banners ------------------------------------------
-
-    /**
-     * The no-flash-cursor banner (trim=0xFFFFFFFF) names the clock/charge cause — the existing copy,
-     * now a named constant so the caller's branch reads as a choice between two states.
-     */
-    @Test fun noFlashCursorBannerNamesClockAndCharge() {
-        val line = Backfiller.noFlashCursorBanner
-        assertTrue(line, line.contains("no stored history to hand over"))
-        assertTrue(line, line.contains("clock has lost sync"))
-        assertTrue(line, line.contains("Fully charge it to 100%"))
-        assertFalse(line, line.contains("sensor front-end"))
-    }
-
-    /**
-     * The no-sensor-records banner (valid trim, advancing write pointer, zero rows) does NOT name the
-     * clock — it points at the sensor front-end or power state, and asks for a strap log rather than
-     * promising that charging will fix it.
-     */
-    @Test fun noSensorRecordsBannerDoesNotBlameTheClock() {
-        val line = Backfiller.noSensorRecordsBanner
-        assertTrue(line, line.contains("no sensor records"))
-        assertTrue(line, line.contains("flash cursor is valid and advancing"))
-        assertTrue(line, line.contains("not a clock problem"))
-        assertTrue(line, line.contains("sensor front-end or power"))
-        assertFalse(line, line.contains("clock has lost sync"))
-        assertFalse(line, line.contains("Fully charge it to 100%"))
-    }
-
-    /** The two banners must be distinct strings — a caller choosing between them must not get the same
-     *  copy for both states. */
-    @Test fun theTwoBannersAreDistinct() {
-        assertNotEquals(Backfiller.noFlashCursorBanner, Backfiller.noSensorRecordsBanner)
-    }
-
-    /** No em-dash in either banner (project rule). */
-    @Test fun noEmDashInEitherBanner() {
-        assertFalse(Backfiller.noFlashCursorBanner.contains("\u2014"))
-        assertFalse(Backfiller.noSensorRecordsBanner.contains("\u2014"))
     }
 
     // ---- #1 records-bearing 0xFFFFFFFF END must NOT false-alarm "no banked history" ----
@@ -246,7 +191,7 @@ class BackfillerSessionTallyTest {
      * END's rows added first, the no-cursor line is the neutral caught-up one, never the false alarm.
      */
     @Test fun recordsBearingNoCursorEndDoesNotFalseAlarm() {
-        // This END carries records (a v25-style chunk decoding to gravity rows): chunkTally yields rows > 0.
+        // This END carries records (a chunk decoding to gravity rows): chunkTally yields rows > 0.
         val counts = InsertCounts(gravity = 3)
         var sessionRowsPersisted = 0
         // finishChunk's persist-block ordering: tally THIS chunk, THEN add to the session total...

@@ -183,8 +183,7 @@ enum WindDownNudge {
         guard on else {
             UserDefaults.standard.set(false, forKey: K.enabled)
             // Clear the single trigger AND any per-day triggers (PR#554) so disabling leaves nothing behind.
-            UNUserNotificationCenter.current()
-                .removePendingNotificationRequests(withIdentifiers: [requestId] + perDayRequestIds)
+            NotificationQueue.removePending([requestId] + perDayRequestIds)
             completion?(.off)
             return
         }
@@ -263,12 +262,14 @@ enum WindDownNudge {
     static func applyLetterSwitch() { if isEnabled { schedule() } }
 
     private static func schedule() {
-        let center = UNUserNotificationCenter.current()
         // Clear BOTH the single trigger and any per-day triggers so switching between the two modes (or
         // editing an override) never double-fires or leaves an orphaned reminder.
-        center.removePendingNotificationRequests(withIdentifiers: [requestId] + perDayRequestIds)
+        NotificationQueue.removePending([requestId] + perDayRequestIds)
         // With the coach on, its evening letter comes at this time instead (2026-12-12): no second reminder.
         if lettersReplaceNudge { return }
+        // The dial, a running pause and the reminder's own switch hold it (decision 3); `VoiceGate.refresh` plans it
+        // again once they let it through.
+        guard VoiceGate.mayPlan(.windDown, at: Date()) else { return }
 
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Time to wind down")
@@ -276,7 +277,7 @@ enum WindDownNudge {
         // With a sleep goal, the nightly reminder says the night counts toward it (no second reminder).
         content.body = GoalReminderLines.hasSleepGoal
             ? "\(calm) \(String(localized: "Tonight counts toward your sleep goal."))" : calm
-        content.sound = .default
+        VoiceGate.dress(content, .windDown, planned: true)
 
         // PR#554 — with per-day overrides set, fan out to seven weekday-pinned triggers each at that day's
         // own nudge time; with none, keep the single daily trigger (identical to the pre-#554 behaviour).
@@ -295,8 +296,8 @@ enum WindDownNudge {
                 let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)
                 // The request id stays keyed to the wake's weekday so toggling/clearing overrides
                 // always matches the ids `perDayRequestIds` enumerates.
-                center.add(UNNotificationRequest(identifier: "\(requestId)-wd\(weekday)",
-                                                 content: content, trigger: trigger))
+                NotificationQueue.add(UNNotificationRequest(identifier: "\(requestId)-wd\(weekday)",
+                                                            content: content, trigger: trigger))
             }
             return
         }
@@ -308,6 +309,6 @@ enum WindDownNudge {
         // repeats: true → a daily calendar trigger; survives relaunch (it lives in the notification
         // center, not the process), so the nudge keeps firing each evening without the app running.
         let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)
-        center.add(UNNotificationRequest(identifier: requestId, content: content, trigger: trigger))
+        NotificationQueue.add(UNNotificationRequest(identifier: requestId, content: content, trigger: trigger))
     }
 }

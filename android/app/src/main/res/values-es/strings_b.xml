@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forge_b_undo">Deshacer</string>
+    <string name="forge_b_deleted">Borrado: %1$s</string>
+    <string name="forge_b_removed">Quitado: %1$s</string>
+    <string name="forge_b_not_deleted_entry">No se borró. Tu entrada sigue ahí.</string>
+    <string name="forge_b_not_deleted_meal">No se borró. Tu comida sigue ahí.</string>
+    <string name="forge_b_not_deleted_weigh_in">No se borró. Tu pesaje sigue ahí.</string>
+    <string name="forge_b_not_deleted_workout">No se borró. Tu entreno sigue ahí.</string>
+    <string name="forge_b_not_deleted_workouts">No se borraron. Tus entrenos siguen ahí.</string>
+    <string name="forge_b_not_removed_intake">No se quitó. Tu entrada sigue ahí.</string>
+    <string name="forge_b_delete_meal_title">¿Borrar %1$s?</string>
+    <plurals name="forge_b_delete_meal_body">
+        <item quantity="one">Se borra el %d alimento de esta comida. Puedes deshacerlo justo después.</item>
+        <item quantity="many">Se borran los %d alimentos de esta comida. Puedes deshacerlo justo después.</item>
+        <item quantity="other">Se borran los %d alimentos de esta comida. Puedes deshacerlo justo después.</item>
+    </plurals>
+    <string name="forge_b_amount_estimated">%1$s, estimado</string>
+    <string name="forge_b_quick_not_saved">No se guardó. Tu entrada sigue aquí, inténtalo de nuevo.</string>
+    <plurals name="forge_b_discard_items">
+        <item quantity="one">¿Descartar %d elemento?</item>
+        <item quantity="many">¿Descartar %d de elementos?</item>
+        <item quantity="other">¿Descartar %d elementos?</item>
+    </plurals>
+    <string name="forge_b_discard_body">Todavía no se ha registrado nada de la cesta.</string>
+    <string name="forge_b_discard">Descartar</string>
+    <string name="forge_b_keep_adding">Seguir añadiendo</string>
+    <plurals name="forge_b_delete_workouts_title">
+        <item quantity="one">¿Borrar %d entreno?</item>
+        <item quantity="many">¿Borrar %d de entrenos?</item>
+        <item quantity="other">¿Borrar %d entrenos?</item>
+    </plurals>
+    <string name="forge_b_delete_workouts_body">Puedes deshacerlo justo después.</string>
+    <plurals name="forge_b_workouts_count">
+        <item quantity="one">%d entreno</item>
+        <item quantity="many">%d de entrenos</item>
+        <item quantity="other">%d entrenos</item>
+    </plurals>
+    <string name="forge_b_rating_not_saved">No se guardó. Tu respuesta sigue como estaba; toca de nuevo para intentarlo otra vez.</string>
+</resources>

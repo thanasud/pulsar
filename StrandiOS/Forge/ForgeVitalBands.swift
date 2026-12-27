@@ -43,7 +43,9 @@ struct ForgeVitalBandsSection: View {
             }
             .padding(.horizontal, 4)
 
-            if let snapshot, !rows.isEmpty {
+            if !(snapshot?.key.loaded ?? false), rows.isEmpty {
+                ForgeLinesLoading(lines: 4).forgeCard(radius: ForgeRadius.card, padding: 16)
+            } else if let snapshot, !rows.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.key) { index, r in
                         if index > 0 { Rectangle().fill(ForgeColor.separator).frame(height: 0.5) }

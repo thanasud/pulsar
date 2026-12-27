@@ -1,6 +1,7 @@
 package com.noop.ui
 
 import android.content.Context
+import com.noop.core.ImportFailures
 import com.noop.data.ImportSummary
 import com.noop.ingest.ImportProgress
 import androidx.lifecycle.viewModelScope
@@ -44,14 +45,14 @@ internal object ImportRunner {
             val summary = withContext(Dispatchers.IO) {
                 try {
                     runCatching { block() }
-                        .getOrElse { ImportSummary.failure("Import", it.message ?: "failed") }
+                        .getOrElse { ImportFailures.of("Import", ImportFailures.Source.WHOOP, it) }
                 } finally {
                     ImportProgress.end(context)
                 }
             }
             // Mirror the import into the SAME exported strap log the WHOOP path uses (issue #421 parity),
             // so a tester's file import is captured in a shared debug bundle. On success: brand label +
-            // per-table COUNTS only. On a zero-row/failed import: the brand label + the human reason.
+            // per-table COUNTS only. On a zero-row/failed import: the brand label + the technical reason.
             // Never a file name, a path, or any health value.
             if (summary.totalRows > 0) {
                 val countsText = summary.counts.entries.joinToString(", ") { "${it.key}=${it.value}" }
@@ -59,7 +60,7 @@ internal object ImportRunner {
             } else if (!summary.failed) {
                 vm.ble.externalLog("Import ${summary.source}: ${summary.message}")
             } else {
-                vm.ble.externalLog("Import ${summary.source} failed: ${summary.message}")
+                vm.ble.externalLog("Import ${summary.source} failed: ${summary.logDetail ?: summary.message}")
             }
             // Import & Data Ingest test mode (Test Centre): emit the parser / per-stage / day-delta trace,
             // tagged IMPORT, iff the mode is on. Gated zero-cost when off.

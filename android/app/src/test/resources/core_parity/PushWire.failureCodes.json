@@ -1,0 +1,143 @@
+{
+  "cases" : [
+    {
+      "input" : {
+        "code" : "DNS_LOOKUP"
+      },
+      "output" : "DNS_LOOKUP"
+    },
+    {
+      "input" : {
+        "code" : "TLS_CERTIFICATE"
+      },
+      "output" : "TLS_CERTIFICATE"
+    },
+    {
+      "input" : {
+        "code" : "TLS_HANDSHAKE"
+      },
+      "output" : "TLS_HANDSHAKE"
+    },
+    {
+      "input" : {
+        "code" : "NETWORK_TIMEOUT"
+      },
+      "output" : "NETWORK_TIMEOUT"
+    },
+    {
+      "input" : {
+        "code" : "CONNECTION_REFUSED"
+      },
+      "output" : "CONNECTION_REFUSED"
+    },
+    {
+      "input" : {
+        "code" : "NETWORK_UNREACHABLE"
+      },
+      "output" : "NETWORK_UNREACHABLE"
+    },
+    {
+      "input" : {
+        "code" : "CONNECTION_RESET"
+      },
+      "output" : "CONNECTION_RESET"
+    },
+    {
+      "input" : {
+        "code" : "NETWORK_IO"
+      },
+      "output" : "NETWORK_IO"
+    },
+    {
+      "input" : {
+        "code" : "HTTP_AUTH"
+      },
+      "output" : "HTTP_AUTH"
+    },
+    {
+      "input" : {
+        "code" : "HTTP_NOT_FOUND"
+      },
+      "output" : "HTTP_NOT_FOUND"
+    },
+    {
+      "input" : {
+        "code" : "HTTP_TIMEOUT"
+      },
+      "output" : "HTTP_TIMEOUT"
+    },
+    {
+      "input" : {
+        "code" : "HTTP_TOO_LARGE"
+      },
+      "output" : "HTTP_TOO_LARGE"
+    },
+    {
+      "input" : {
+        "code" : "HTTP_MEDIA_TYPE"
+      },
+      "output" : "HTTP_MEDIA_TYPE"
+    },
+    {
+      "input" : {
+        "code" : "HTTP_PROTOCOL_REJECTED"
+      },
+      "output" : "HTTP_PROTOCOL_REJECTED"
+    },
+    {
+      "input" : {
+        "code" : "HTTP_RATE_LIMIT"
+      },
+      "output" : "HTTP_RATE_LIMIT"
+    },
+    {
+      "input" : {
+        "code" : "HTTP_SERVER"
+      },
+      "output" : "HTTP_SERVER"
+    },
+    {
+      "input" : {
+        "code" : "HTTP_CLIENT"
+      },
+      "output" : "HTTP_CLIENT"
+    },
+    {
+      "input" : {
+        "code" : "CAPABILITIES_INVALID"
+      },
+      "output" : "CAPABILITIES_INVALID"
+    },
+    {
+      "input" : {
+        "code" : "ACK_INVALID"
+      },
+      "output" : "ACK_INVALID"
+    },
+    {
+      "input" : {
+        "code" : "INBOX_INVALID"
+      },
+      "output" : "INBOX_INVALID"
+    },
+    {
+      "input" : {
+        "code" : "LOCAL_DATA"
+      },
+      "output" : "LOCAL_DATA"
+    },
+    {
+      "input" : {
+        "code" : "LOCAL_DATABASE"
+      },
+      "output" : "LOCAL_DATABASE"
+    },
+    {
+      "input" : {
+        "code" : "LOCAL_DAY_TOO_LARGE"
+      },
+      "output" : "LOCAL_DAY_TOO_LARGE"
+    }
+  ],
+  "function" : "PushWire.failureCodes"
+}

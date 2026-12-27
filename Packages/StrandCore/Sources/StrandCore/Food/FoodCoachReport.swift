@@ -19,12 +19,16 @@ public enum FoodCoachReport {
         public var goals: (String) -> FoodGoalState.Goals?
         public var references: [FoodNutrient: FoodReference.Value]
         public var dietLine: String?
+        /// The pots by recipe id, so a pot portion is listed as one dish under its name and share (N4).
+        public var pots: [String: FoodRecipe]
 
         public init(facts: [String: FoodScore.FoodFacts] = [:], male: Bool?, options: FoodScore.Options = .init(),
                     goals: @escaping (String) -> FoodGoalState.Goals? = { _ in nil },
-                    references: [FoodNutrient: FoodReference.Value] = [:], dietLine: String? = nil) {
+                    references: [FoodNutrient: FoodReference.Value] = [:], dietLine: String? = nil,
+                    pots: [FoodRecipe] = []) {
             self.facts = facts; self.male = male; self.options = options; self.goals = goals
             self.references = references; self.dietLine = dietLine
+            self.pots = Dictionary(pots.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         }
     }
 
@@ -69,12 +73,22 @@ public enum FoodCoachReport {
             if days.count > entryDaysLimit {
                 lines.append("ENTRIES: not listed, the span has \(days.count) logged days (at most \(entryDaysLimit)). Ask for a shorter span.")
             } else {
-                lines.append("ENTRIES:")
-                for entry in inSpan.sorted(by: { $0.loggedAt < $1.loggedAt }) {
+                lines.append("ENTRIES: (a pot portion is one dish, its ingredients in brackets)")
+                for dish in FoodLog.dishes(inSpan) {
+                    guard let entry = dish.entries.first else { continue }
                     let time = Date(timeIntervalSince1970: TimeInterval(entry.loggedAt)).formatted(.dateTime.hour().minute())
-                    let amount = entry.grams.map { "\(int($0)) g" } ?? "no amount"
-                    let t = entry.totals
-                    lines.append("- \(entry.day) \(time) \(entry.meal ?? "") \(entry.name) (\(amount)): \(int(t["energy_kcal"])) kcal, P \(int(t["protein_g"])) g, C \(int(t["carbs_g"])) g, F \(int(t["fat_g"])) g")
+                    let t = dish.totals
+                    let figures = "\(int(t[.energyKcal])) kcal, P \(int(t[.proteinG])) g, C \(int(t[.carbsG])) g, F \(int(t[.fatG])) g"
+                    if dish.portionId != nil {
+                        let pot = dish.recipeId.flatMap { context.pots[$0] }
+                        let portions = pot.map { " (\(amount(FoodPot.servings(of: dish.entries, in: $0))) of \(amount($0.servings)) portions)" } ?? ""
+                        let name = pot?.name ?? "a pot"
+                        let parts = dish.entries.map { "\($0.name) \($0.grams.map { "\(int($0)) g" } ?? "no amount")" }
+                        lines.append("- \(entry.day) \(time) \(entry.meal ?? "") \(name)\(portions) [\(parts.joined(separator: ", "))]: \(figures)")
+                    } else {
+                        let grams = entry.grams.map { "\(int($0)) g" } ?? "no amount"
+                        lines.append("- \(entry.day) \(time) \(entry.meal ?? "") \(entry.name) (\(grams)): \(figures)")
+                    }
                 }
             }
         }
@@ -113,6 +127,10 @@ public enum FoodCoachReport {
     }
 
     private static func int(_ value: Double?) -> String { String(Int((value ?? 0).rounded())) }
+    private static func amount(_ value: Double) -> String {
+        let rounded = (value * 100).rounded() / 100
+        return rounded == rounded.rounded() ? String(Int(rounded)) : String(rounded)
+    }
     private static func one(_ value: Double) -> String { String(format: "%.1f", value) }
     private static func two(_ value: Double) -> String { String(format: value < 10 ? "%.2f" : "%.0f", value) }
     private static func percent(_ value: Double) -> String { "\(Int((value * 100).rounded())) %" }

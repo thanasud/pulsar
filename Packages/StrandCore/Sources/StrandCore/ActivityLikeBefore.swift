@@ -45,6 +45,17 @@ public enum ActivityLikeBefore {
         return SimilarDays.Row(key: key, values: [Double(end - start) / 60, avgBpm.map(Double.init), minute])
     }
 
+    /// The learned page's line for this (`LearnedAboutYou`): "Not true" or "Forget" on it drops the sessions confirmed
+    /// so far from the hints, and sessions started after that teach again (forge rounds 2026-12-17, item 4).
+    public static let learnedLineId = "activity.confirmed"
+
+    /// `history` without what a learned mark discarded.
+    public static func trusted(_ history: [WorkoutRow], preferences: [String: String]) -> [WorkoutRow] {
+        guard let cut = LearnedAboutYou.cut(learnedLineId, marks: LearnedAboutYou.marks(preferences),
+                                            times: LearnedAboutYou.markTimes(preferences)) else { return history }
+        return history.filter { $0.startTs > cut }
+    }
+
     /// The hint for a span, or nil when too few confirmed sessions exist, too few of them are close or they disagree.
     public static func hint(start: Int, end: Int, avgBpm: Int?, history: [WorkoutRow],
                             calendar: Calendar = .current) -> Hint? {

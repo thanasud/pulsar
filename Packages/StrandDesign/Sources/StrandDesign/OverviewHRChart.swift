@@ -573,8 +573,19 @@ public struct OverviewHRChart: View {
         // (matches the sibling TrendChart). The only datum affordance otherwise is hover, which is
         // dead on touch — so on iPhone this chart spoke no heart rate at all.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Heart rate, 24 hours"))
+        .accessibilityLabel(Text("Heart rate, 24 hours", bundle: .module))
         .accessibilityValue(Text(accessibilitySummary))
+        // The day as a sequence of tones as well, from the full-resolution points (see TrendChart).
+        .audioGraph(audioGraphPlan)
+    }
+
+    private var audioGraphPlan: AudioGraphPlan {
+        AudioGraphPlan.series(title: String(localized: "Heart rate, 24 hours", bundle: .module),
+                              xLabel: String(localized: "Date", bundle: .module), yLabel: "bpm",
+                              points: points.map { p in
+            AudioGraphPoint(x: p.date.timeIntervalSince1970, y: p.value,
+                            label: "\(p.date.formatted(date: .omitted, time: .shortened)), \(valueFormat(p.value)) bpm")
+        })
     }
 
     /// One-line VoiceOver summary: the day's HR (count, mean, range) plus the band/marker context the

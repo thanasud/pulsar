@@ -22,7 +22,6 @@ enum EnergyPlanStore {
     static let measuredRateKey = "energy.measuredBMR"
     static let scaleCorrectionKey = "energy.scaleCorrection"
     static let activityLevelKey = "energy.activityLevel"
-    static let goalKey = "energy.goal"
     static let targetRateKey = "energy.targetKgPerWeek"
 
     /// Manually entered intake is written under its OWN source id, never under `nutrition-csv`.
@@ -39,7 +38,6 @@ enum EnergyPlanStore {
     static let fatKey = NutritionReads.fatKey
     /// Presence distinguishes an explicitly confirmed zero-intake day from an unknown day.
     static let loggedKey = NutritionReads.loggedKey
-    static let nutritionKeys = NutritionReads.keys
 
     // MARK: - The formula log
 
@@ -120,14 +118,6 @@ extension Repository {
     /// Intake per day from every source, in precedence order (`NutritionReads.nutritionByDay`).
     func intakeByDay(from: String, to: String) async -> [String: Double] {
         await nutritionByDay(from: from, to: to).compactMapValues(\.calories)
-    }
-
-    /// Logged macronutrient grams per day, under the same "one source wins a day" rule as intake.
-    func macrosByDay(from: String, to: String) async
-        -> [String: (protein: Double?, carbs: Double?, fat: Double?)] {
-        await nutritionByDay(from: from, to: to).mapValues {
-            (protein: $0.proteinG, carbs: $0.carbsG, fat: $0.fatG)
-        }
     }
 
     /// Resolve nutrition per field, shared with the Android core (`NutritionReads`).

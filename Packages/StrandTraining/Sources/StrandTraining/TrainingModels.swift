@@ -122,13 +122,17 @@ public struct EquipmentSnapshot: Codable, Equatable, Sendable {
     public var loadSemantics: ExerciseLoadSemantics
     public var implementCount: Int?
     public var barWeightKg: Double?
+    /// The exercise stood in for another one whose station was taken that day. The routine is then not offered the swap
+    /// as something to keep (`RoutineStructureUpdate`). Optional so older sessions decode.
+    public var standIn: Bool?
 
     public init(equipmentIds: [String] = [], loadSemantics: ExerciseLoadSemantics,
-                implementCount: Int? = nil, barWeightKg: Double? = nil) {
+                implementCount: Int? = nil, barWeightKg: Double? = nil, standIn: Bool? = nil) {
         self.equipmentIds = Array(Set(equipmentIds)).sorted()
         self.loadSemantics = loadSemantics
         self.implementCount = implementCount.map { max(1, $0) }
         self.barWeightKg = barWeightKg.map { max(0, $0) }
+        self.standIn = standIn
     }
 }
 
@@ -280,6 +284,9 @@ public struct RoutineSetPlan: Identifiable, Codable, Equatable, Sendable {
     public var tempo: String?
     /// Repetitions in reserve the set aims to finish with, from a Studio plan.
     public var targetRIR: Double?
+    /// Seconds each repetition is held at its hard point (a calf raise held for ten seconds, a dead hang pull-up).
+    /// Nil is an ordinary repetition. `RepetitionHold` turns it into the counting aid of the session.
+    public var holdPerRepS: Int?
 
     /// Fresh prescriptions carry repetitions only for movements measured in repetitions.
     public static func defaults(for mode: TrainingMeasurementMode, count: Int = 3) -> [RoutineSetPlan] {
@@ -291,7 +298,8 @@ public struct RoutineSetPlan: Identifiable, Codable, Equatable, Sendable {
                 repsMin: Int? = nil, repsMax: Int? = nil, targetDurationS: Int? = nil,
                 targetDistanceM: Double? = nil,
                 intensifierConfiguration: SetIntensifierConfiguration? = nil, tempo: String? = nil,
-                targetRIR: Double? = nil) {
+                targetRIR: Double? = nil, holdPerRepS: Int? = nil) {
+        self.holdPerRepS = holdPerRepS.map { max(1, $0) }
         self.tempo = tempo
         self.targetRIR = targetRIR
         self.id = id
@@ -312,6 +320,11 @@ public enum ProgressionPolicy: String, Codable, CaseIterable, Sendable {
     case doubleProgression = "double_progression"
     case greyskullLP = "greyskull_lp"
     case time
+    /// Repetitions first, then a set more, then weight: the smallest step last, for dumbbells and machines whose
+    /// next weight is a big jump.
+    case tripleProgression = "triple_progression"
+    /// Percentages of a training max in a three-week wave (5/3/1), from `ProgressionConfiguration.trainingMax`.
+    case trainingMax = "training_max"
 }
 
 public struct ProgressionConfiguration: Codable, Equatable, Sendable {
@@ -329,13 +342,20 @@ public struct ProgressionConfiguration: Codable, Equatable, Sendable {
     /// The step comes from the equipment at the time of the session (`WeightIncrement`, Settings › Training) rather
     /// than `weightIncrementKg`. A Studio plan sets it, so a dumbbell lift does not jump by a barbell's two plates.
     public var equipmentStep: Bool?
+    /// How many sets a triple progression adds before the weight goes up. Nil reads as
+    /// `TrainingProgressionEngine.defaultExtraSets`.
+    public var extraSets: Int?
+    /// The wave a `trainingMax` progression follows. The policy without it behaves as `off`.
+    public var trainingMax: TrainingMaxPlan?
 
     public init(policy: ProgressionPolicy = .off, weightIncrementKg: Double = 2.5,
                 durationIncrementS: Int = 5, repsMin: Int = 6, repsMax: Int = 10,
                 failuresBeforeDeload: Int = 3, deloadFactor: Double = 0.9,
                 bodyweightMaxSets: Int = 6, targetEffort: TrainingEffortRating? = nil,
-                equipmentStep: Bool? = nil) {
+                equipmentStep: Bool? = nil, extraSets: Int? = nil, trainingMax: TrainingMaxPlan? = nil) {
         self.equipmentStep = equipmentStep
+        self.extraSets = extraSets.map { min(4, max(1, $0)) }
+        self.trainingMax = trainingMax
         self.policy = policy
         self.weightIncrementKg = max(0.1, weightIncrementKg)
         self.durationIncrementS = max(1, durationIncrementS)
@@ -359,12 +379,15 @@ public struct RoutineExercise: Identifiable, Codable, Equatable, Sendable {
     public var barWeightKg: Double?
     public var loadSemantics: ExerciseLoadSemantics?
     public var note: String?
+    /// The warm-up ramp of this exercise. Nil uses the wearer's own ramp from Settings (`WarmupSteps`).
+    public var warmupSteps: [WarmupStep]?
 
     public init(id: UUID = UUID(), exerciseId: String, sets: [RoutineSetPlan],
                 restSeconds: Int = 120, warmupRestSeconds: Int? = nil, supersetId: UUID? = nil,
                 progression: ProgressionConfiguration? = nil, barWeightKg: Double? = nil,
                 loadSemantics: ExerciseLoadSemantics? = nil,
-                note: String? = nil) {
+                note: String? = nil, warmupSteps: [WarmupStep]? = nil) {
+        self.warmupSteps = warmupSteps
         self.id = id
         self.exerciseId = exerciseId
         self.sets = sets
@@ -388,6 +411,8 @@ public struct TrainingRoutine: Identifiable, Codable, Equatable, Sendable {
     /// The plan this routine belongs to. Optional only so that files and payloads written before
     /// plans existed still decode; the store resolves those into the wearer's first plan on write.
     public var programId: UUID?
+    /// Exercises done as a circuit for time, each naming the superset group its stations share. Nil means none.
+    public var circuits: [CircuitPlan]?
     public var createdAt: Int
     public var updatedAt: Int
 
@@ -396,8 +421,10 @@ public struct TrainingRoutine: Identifiable, Codable, Equatable, Sendable {
                 defaultProgression: ProgressionConfiguration = .init(),
                 excludeFromProgression: Bool = false,
                 programId: UUID? = nil,
+                circuits: [CircuitPlan]? = nil,
                 createdAt: Int = Int(Date().timeIntervalSince1970),
                 updatedAt: Int = Int(Date().timeIntervalSince1970)) {
+        self.circuits = circuits
         self.id = id
         self.title = title
         self.notes = notes
@@ -427,13 +454,17 @@ public struct NativeWorkoutSet: Identifiable, Codable, Equatable, Sendable {
     public var clusterId: UUID?
     public var parentSetId: UUID?
     public var segmentIndex: Int?
+    /// Seconds each repetition was held, copied from the plan (`RoutineSetPlan.holdPerRepS`).
+    public var holdPerRepS: Int?
 
     public init(id: UUID = UUID(), index: Int, phase: TrainingSetPhase = .work,
                 intensifier: TrainingSetIntensifier = .none, weightKg: Double? = nil,
                 reps: Int? = nil, leftReps: Int? = nil, rightReps: Int? = nil,
                 targetDurationS: Int? = nil, durationS: Int? = nil, distanceM: Double? = nil,
                 effort: TrainingEffortRating? = nil, isCompleted: Bool = false,
-                clusterId: UUID? = nil, parentSetId: UUID? = nil, segmentIndex: Int? = nil) {
+                clusterId: UUID? = nil, parentSetId: UUID? = nil, segmentIndex: Int? = nil,
+                holdPerRepS: Int? = nil) {
+        self.holdPerRepS = holdPerRepS
         self.id = id
         self.index = index
         self.phase = phase
@@ -453,21 +484,6 @@ public struct NativeWorkoutSet: Identifiable, Codable, Equatable, Sendable {
     }
 
     public var isClusterSegment: Bool { parentSetId != nil }
-}
-
-/// The relationship of one drop-set or rest-pause row to its originating set.
-public struct SetSegment: Identifiable, Codable, Equatable, Sendable {
-    public let id: UUID
-    public let setId: UUID
-    public let parentSetId: UUID
-    public let index: Int
-
-    public init(id: UUID = UUID(), setId: UUID, parentSetId: UUID, index: Int) {
-        self.id = id
-        self.setId = setId
-        self.parentSetId = parentSetId
-        self.index = max(1, index)
-    }
 }
 
 /// One logical working effort and any technique segments that belong to it.
@@ -494,9 +510,11 @@ public struct NativeWorkoutExercise: Identifiable, Codable, Equatable, Sendable 
     public var excludeFromProgression: Bool
     public var equipmentSnapshot: EquipmentSnapshot?
     public var note: String?
-    /// Why the prefilled targets are what they are, shown beside the exercise while logging. Draft-only
-    /// context: optional so older drafts decode, and not part of the finished workout's stored rows.
+    /// Why the prefilled targets are what they are, shown beside the exercise while logging. Optional so older drafts
+    /// decode. The finished workout keeps it since v129: it tells sets the app took away from sets the wearer did.
     public var progressionReason: ProgressionReason?
+    /// The routine's own warm-up steps for this exercise. Draft-only: a finished workout has the warm-up sets.
+    public var warmupSteps: [WarmupStep]?
 
     public init(id: UUID = UUID(), exerciseId: String, routineId: UUID? = nil,
                 sets: [NativeWorkoutSet] = [], restSeconds: Int = 120,
@@ -550,6 +568,8 @@ public struct WorkoutTimerState: Codable, Equatable, Sendable {
     public var startedAtTs: Int
     public var endsAtTs: Int
     public var pausedRemainingSeconds: Int?
+    /// Seconds counted before the last pause, because resuming moves `startedAtTs`. Nil in older drafts.
+    public var carriedSeconds: Int?
 
     public init(kind: WorkoutTimerKind, exerciseId: UUID? = nil, setId: UUID? = nil,
                 startedAtTs: Int, endsAtTs: Int, pausedRemainingSeconds: Int? = nil) {
@@ -646,6 +666,8 @@ public struct WorkoutDraft: Identifiable, Codable, Equatable, Sendable {
     public var lastConfirmedWatchRevision: Int?
     public var pauseIntervals: [WorkoutPauseInterval]?
     public var note: String?
+    /// The circuits of this session with their clock and rounds. Nil in drafts written before circuits existed.
+    public var circuits: [CircuitRun]?
     public var updatedAt: Int
 
     public init(id: UUID = UUID(), title: String, startedAt: Int,
@@ -715,6 +737,9 @@ public struct NativeWorkout: Identifiable, Codable, Equatable, Sendable {
     /// Pauses recorded by the active-workout lifecycle, retained so the summary can distinguish
     /// elapsed from active time without maintaining a second timer history.
     public var pauseIntervals: [WorkoutPauseInterval]?
+    /// The circuits of the session as they were done: rounds, and the time they took. Every station is also an
+    /// ordinary set, so volume and history never need this to count the work.
+    public var circuits: [CircuitRun]?
 
     public init(id: UUID, title: String, startedAt: Int, endedAt: Int,
                 plannedDay: String, routineIds: [UUID], exercises: [NativeWorkoutExercise],

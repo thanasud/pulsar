@@ -55,6 +55,8 @@ final class CardioModel: ObservableObject {
 
     // The selected week
     @Published private(set) var weekOffset = 0
+    /// Whether the wearer stepped to a week; until then `load` picks it (`WeeklyDigestEngine.openingWeekOffset`).
+    private var choseWeek = false
     @Published private(set) var week = CardioWeekSummary(mondayKey: "", sessionCount: 0, minutes: 0,
                                                           distanceM: 0, energyKcal: 0, effort: nil,
                                                           sessionsWithDistance: 0, bySport: [])
@@ -159,6 +161,12 @@ final class CardioModel: ObservableObject {
         // Re-clamp the week stepper: shortening the history window can leave the offset pointing at a
         // week that is no longer loaded, and the stepper would then sit on an empty week with its
         // "older" arrow disabled.
+        // Until the wearer steps, the page opens on the week that has something to show.
+        if !choseWeek {
+            weekOffset = WeeklyDigestEngine.openingWeekOffset(
+                sessionDays: sessions.map(\.day),
+                today: Repository.localDayKey(Date()))
+        }
         weekOffset = max(minWeekOffset, min(0, weekOffset))
 
         if selectedSport == nil || !prepared.1.contains(where: { $0.sport == selectedSport }) {
@@ -176,6 +184,7 @@ final class CardioModel: ObservableObject {
     func stepWeek(_ delta: Int, repo: Repository) async {
         let next = max(minWeekOffset, min(0, weekOffset + delta))
         guard next != weekOffset else { return }
+        choseWeek = true
         weekOffset = next
         await refreshWeek(repo: repo)
     }

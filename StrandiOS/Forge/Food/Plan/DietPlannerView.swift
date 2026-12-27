@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 import WhoopStore
 
@@ -32,7 +33,7 @@ struct DietPlannerView: View {
         self.model = model
         self.start = start
         let weight = model.currentWeightKg ?? start?.startWeightKg ?? 80
-        var initial = start ?? DietPlan(startDay: Repository.localDayKey(.now), startWeightKg: weight)
+        var initial = start ?? DietPlan(startDay: Repository.logicalDayKey(.now), startWeightKg: weight)
         #if DEBUG
         // `--demo-planner STEP [advanced]` opens the planner at a step, for screenshots.
         let args = CommandLine.arguments
@@ -120,13 +121,14 @@ struct DietPlannerView: View {
 
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 16) {
-            DietExplainCard(image: DietArt.explain("path"), title: DietText.explainStartTitle, text: DietText.explainStart)
+            DietExplainCard(image: start == nil ? "dietPhoto_start" : "dietPhoto_change",
+                            title: DietText.explainStartTitle, text: DietText.explainStart)
             title("How much do you want to set yourself?")
             HStack(spacing: 12) {
-                DietChoiceCard(image: DietArt.goal(.maintain, male: person.male), title: String(localized: "Simple"),
+                DietChoiceCard(image: nil, title: String(localized: "Simple"),
                                detail: String(localized: "A few questions. Forge sets calories and macros and adjusts them every week."),
                                selected: draft.mode == .simple) { draft.mode = .simple }
-                DietChoiceCard(image: DietArt.form(.highProtein), title: String(localized: "Advanced"),
+                DietChoiceCard(image: nil, title: String(localized: "Advanced"),
                                detail: String(localized: "Every dial: pace, macros, fasting forms, diet breaks. Also settings Forge does not suggest."),
                                selected: draft.mode == .advanced) { draft.mode = .advanced }
             }
@@ -165,7 +167,7 @@ struct DietPlannerView: View {
 
     private var weightStep: some View {
         VStack(alignment: .leading, spacing: 12) {
-            header(DietArt.stage(.start), why: String(localized: "Your weight and your burn set every number that follows."))
+            header("dietPhoto_baseline", why: String(localized: "Your weight and your burn set every number that follows."))
             title("Where do you start?")
             VStack(alignment: .leading, spacing: 6) {
                 LabeledContent("Today", value: DietText.weight(person.weightKg))
@@ -214,7 +216,7 @@ struct DietPlannerView: View {
                 Text("Holding your weight means eating about as much as you burn. Forge keeps an eye on the trend.")
                     .foregroundStyle(ForgeColor.secondary)
             } else {
-                header(DietArt.goal(draft.goal, male: person.male), why: String(localized: "A slower pace is easier to keep and keeps more muscle."))
+                header(nil, why: String(localized: "A slower pace is easier to keep and keeps more muscle."))
                 title("How fast?")
                 if draft.mode == .simple {
                     ForEach(paceOptions, id: \.self) { p in
@@ -256,7 +258,7 @@ struct DietPlannerView: View {
 
     private var lifeStep: some View {
         VStack(alignment: .leading, spacing: 12) {
-            header(DietArt.explain("hold"), why: String(localized: "The plan you keep up beats the strictest one. Forge suggests ways of eating around your life."))
+            header("dietPhoto_preferences", why: String(localized: "The plan you keep up beats the strictest one. Forge suggests ways of eating around your life."))
             title("What would you not give up?")
             Text("Forge suggests ways of eating that keep these.").font(.footnote).foregroundStyle(ForgeColor.secondary)
             DietChips(items: DietPlan.Keep.allCases, label: DietText.keep, isOn: { draft.keep.contains($0) }) { k in
@@ -276,7 +278,7 @@ struct DietPlannerView: View {
                 Text("Suggested for you").font(.subheadline.weight(.semibold)).foregroundStyle(ForgeColor.secondary)
                 ForEach(suggestions, id: \.form) { s in formCard(s.form, badge: DietText.reason(s.reason)) }
             }
-            DietExplainCard(image: DietArt.form(.mediterranean), title: DietText.explainFormsTitle, text: DietText.explainForms)
+            DietExplainCard(image: nil, title: DietText.explainFormsTitle, text: DietText.explainForms)
             Text("All ways of eating").font(.subheadline.weight(.semibold)).foregroundStyle(ForgeColor.secondary)
             ForEach(DietForm.allCases.filter { f in
                 (draft.mode == .advanced || !f.advancedOnly) && !suggestions.contains { $0.form == f }
@@ -308,7 +310,7 @@ struct DietPlannerView: View {
 
     private var numbersStep: some View {
         VStack(alignment: .leading, spacing: 12) {
-            header(DietArt.form(draft.form), why: String(localized: "Forge works these out from your burn, your goal and your way of eating."))
+            header(nil, why: String(localized: "Forge works these out from your burn, your goal and your way of eating."))
             title("Your numbers")
             numbersCard
             if draft.mode == .advanced { advancedDials }
@@ -329,7 +331,7 @@ struct DietPlannerView: View {
                     Text(DietText.effort(r.effort)).font(.caption).foregroundStyle(DietText.effortTint(r.effortScore))
                 }
             }
-            if let split = DietTargets.trainingAndRestKcal(plan: draft, result: r, training: model.training, day: Repository.localDayKey(.now)) {
+            if let split = DietTargets.trainingAndRestKcal(plan: draft, result: r, training: model.training, day: Repository.logicalDayKey(.now)) {
                 Text("Training days \(FoodText.kcal(split.training)) kcal · rest days \(FoodText.kcal(split.rest)) kcal")
                     .font(.footnote).foregroundStyle(ForgeColor.secondary)
             }
@@ -412,6 +414,9 @@ struct DietPlannerView: View {
                                             dietBreakEveryWeeks: DietProgram.dietBreakEveryWeeks(draft))
         return VStack(alignment: .leading, spacing: 12) {
             title("Your plan")
+            GoalHeroImage(name: "dietPhoto_summary")
+                .frame(height: 76)
+                .clipShape(RoundedRectangle(cornerRadius: ForgeRadius.card))
             Text("\(DietText.goal(r.goal)) · \(DietText.form(draft.form))\(draft.addon.map { " · " + DietText.addon($0) } ?? "")")
                 .font(.headline)
             if r.goal != .maintain && r.goal != .recomp {
@@ -429,7 +434,7 @@ struct DietPlannerView: View {
             ForEach(r.notes, id: \.self) { notice(DietText.note($0)) }
             DietCheckRow(title: String(localized: "Hide weight and numbers"), isOn: $draft.hideNumbers)
             if r.goal == .recomp {
-                DietExplainCard(image: DietArt.recomp, title: DietText.explainRecompTitle, text: DietText.explainRecomp, sources: DietText.recompSources)
+                DietExplainCard(image: nil, title: DietText.explainRecompTitle, text: DietText.explainRecomp, sources: DietText.recompSources)
             } else {
                 DietExplainCard(image: DietArt.explain("hold"), title: DietText.explainHoldTitle, text: DietText.explainHold)
             }
@@ -465,7 +470,7 @@ struct DietPlannerView: View {
         if current == .summary {
             var plan = draft
             plan.startWeightKg = person.weightKg
-            if start == nil || start?.goal != plan.goal || start?.form != plan.form { plan.startDay = Repository.localDayKey(.now) }
+            if start == nil || start?.goal != plan.goal || start?.form != plan.form { plan.startDay = Repository.logicalDayKey(.now) }
             model.savePlan(plan)
             dismiss()
         } else {
@@ -481,13 +486,15 @@ struct DietPlannerView: View {
 
     // MARK: Journey
 
-    /// A step's picture and the one sentence on why Forge asks, above the question.
-    private func header(_ image: String, why: String) -> some View {
+    /// The reason Forge asks, with artwork when that step has its own motif.
+    private func header(_ image: String?, why: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Image(image).resizable().scaledToFill()
-                .frame(maxWidth: .infinity).frame(height: 140).clipped()
-                .clipShape(.rect(cornerRadius: ForgeRadius.inner))
-                .accessibilityHidden(true)
+            if let image {
+                Image(image).resizable().scaledToFill()
+                    .frame(maxWidth: .infinity).frame(height: 140).clipped()
+                    .clipShape(.rect(cornerRadius: ForgeRadius.inner))
+                    .accessibilityHidden(true)
+            }
             Label(why, systemImage: "questionmark.circle").font(.footnote).foregroundStyle(ForgeColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -526,7 +533,7 @@ struct DietPlannerView: View {
                           String(localized: "You reach your goal. Forge steps down to holding over a week instead of simply lifting your calories.")))
         }
         return VStack(alignment: .leading, spacing: 16) {
-            header(DietArt.goal(r.goal, male: person.male), why: String(localized: "So you know what to expect, and when."))
+            header("dietPhoto_timeline", why: String(localized: "So you know what to expect, and when."))
             title("How your plan runs")
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(stops.enumerated()), id: \.offset) { index, stop in
@@ -584,7 +591,7 @@ struct DietPlannerView: View {
     private var trainingStep: some View {
         let order = (0..<7).map { (Calendar.current.firstWeekday - 1 + $0) % 7 + 1 }
         return VStack(alignment: .leading, spacing: 12) {
-            header(DietArt.goal(draft.goal == .gain || draft.goal == .maintain ? .recomp : .gain, male: person.male),
+            header(nil,
                    why: String(localized: "Training days use more energy. Forge puts more carbohydrate where your body needs it."))
             title("When do you train?")
             Text(draft.goal == .recomp
@@ -663,7 +670,7 @@ struct DietPlannerView: View {
     private func loadRecent() async {
         guard let store = await repo.storeHandle(),
               let from = Calendar.current.date(byAdding: .day, value: -14, to: .now) else { refreshSuggestions(); return }
-        let entries = (try? await store.foodLogEntries(from: Repository.localDayKey(from), to: Repository.localDayKey(.now))) ?? []
+        let entries = (try? await store.foodLogEntries(from: Repository.localDayKey(from), to: Repository.logicalDayKey(.now))) ?? []
         recent = entries.map(FoodLogEntryLite.init)
         refreshSuggestions()
     }

@@ -1,9 +1,5 @@
 package com.noop.analytics
 
-import com.noop.data.DailyMetric
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -20,7 +16,6 @@ import kotlin.math.abs
  * damps single freak nights. Same fixtures and thresholds as the Swift test.
  */
 class RD2SpineTest {
-
     // The spine capability itself: reject on (incremental) vs off (window-fold) -------------------
 
     @Test
@@ -56,40 +51,4 @@ class RD2SpineTest {
     }
 
     // Readiness end-to-end (ln-space HRV, reject off) ---------------------------------------------
-
-    private fun d(i: Int, hrv: Double?, rhr: Int?): DailyMetric = DailyMetric(
-        deviceId = "test",
-        day = "2024-03-%02d".format(i),
-        restingHr = rhr,
-        avgHrv = hrv,
-        strain = 10.0,
-    )
-
-    @Test
-    fun readinessAdaptsToRecentSustainedHRVShift() {
-        // 12 old nights at 130 ms, then 18 recent nights settled at 85 ms (a sustained shift), today at
-        // the new normal 85. It must NOT read BAD — the window fold adapts. Under the incremental
-        // (reject-on) mode this exact case reads BAD (the recent block is rejected, baseline stuck at
-        // 130), which is the readiness regression RD2 exists to prevent.
-        val days = mutableListOf<DailyMetric>()
-        for (i in 1..12) days.add(d(i, hrv = 130.0, rhr = 52))
-        for (i in 13..30) days.add(d(i, hrv = 85.0, rhr = 52))
-        days.add(d(31, hrv = 85.0, rhr = 52))   // today: the new normal
-        val hrv = ReadinessEngine.evaluate(days).signals.firstOrNull { it.key == "hrv" }
-        assertNotNull(hrv)
-        assertNotEquals(
-            "today at the recent sustained normal must not read BAD (the reject-mode failure)",
-            ReadinessEngine.Flag.BAD, hrv!!.flag,
-        )
-    }
-
-    @Test
-    fun genuineLowStillFlagsAfterSpineAdoption() {
-        // Regression: the spine must not blunt a real drop. Stable ~95 ms baseline, today a clear 68 ms.
-        val days = mutableListOf<DailyMetric>()
-        for (i in 1..30) days.add(d(i, hrv = if (i % 2 == 0) 97.0 else 93.0, rhr = 52))
-        days.add(d(31, hrv = 68.0, rhr = 52))
-        val hrv = ReadinessEngine.evaluate(days).signals.firstOrNull { it.key == "hrv" }
-        assertEquals("a genuine ~28% HRV drop must still read BAD", ReadinessEngine.Flag.BAD, hrv?.flag)
-    }
 }

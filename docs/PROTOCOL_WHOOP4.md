@@ -126,6 +126,12 @@ The ordered command sequence that follows is:
 7. `GET_DATA_RANGE` (34) — reads the strap's stored record range.
 8. The first historical offload, after the link has settled.
 
+NOOP Forge sends steps 1 to 5 one at a time, each after the reply to the one before or a
+short timeout, and holds the rest until the clock was read back
+(`StrapClockExchange` in StrandCore, on both platforms). A strap whose clock was lost was
+reported to drop the clock commands when all steps went out in one burst. A `SET_CLOCK`
+reply proves receipt only; live events carry the strap's own time too.
+
 **Observed in device captures:** re-running this sequence in the middle of an
 offload stopped type-47 streaming. Run it once per connection. Scheduling around
 the sequence is application policy, not required protocol timing; the NOOP policy

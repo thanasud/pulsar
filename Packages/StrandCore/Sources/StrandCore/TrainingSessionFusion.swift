@@ -295,6 +295,13 @@ extension TrainingSessionResolver {
     /// back, so the next read finds them.
     public static func read(reader: StoreReader, from lo: Int, to hi: Int,
                             dismissedDetectedSpans: [String]) async -> TrainingSessionFusionResult {
+        await WhoopStore.sharingReads {
+            await sharedRead(reader: reader, from: lo, to: hi, dismissedDetectedSpans: dismissedDetectedSpans)
+        }
+    }
+
+    private static func sharedRead(reader: StoreReader, from lo: Int, to hi: Int,
+                                   dismissedDetectedSpans: [String]) async -> TrainingSessionFusionResult {
         let rows = await reader.rawWorkoutRows(from: lo, to: hi, dismissedDetectedSpans: dismissedDetectedSpans)
         let store = reader.store
         let now = Int(Date().timeIntervalSince1970)

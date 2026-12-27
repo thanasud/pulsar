@@ -72,6 +72,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -87,6 +88,7 @@ import com.noop.ui.forge.Forge
 import com.noop.ui.forge.ForgeCard
 import com.noop.ui.forge.ForgeTokens
 import com.noop.ui.forge.PlanSymbolTile
+import com.noop.ui.forge.chartLabel
 import com.noop.ui.forge.forgeSwitchColors
 import com.noop.ui.forge.resolve
 import org.json.JSONArray
@@ -178,7 +180,7 @@ internal fun <T> BuilderMenuRow(label: String, options: List<Pair<T, String>>, s
                     .semantics { contentDescription = label },
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(options.firstOrNull { it.first == selected }?.second ?: "", style = Forge.type.body,
-                     color = builderAccent())
+                     color = builderAccent(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Icon(studioSymbol("chevron.down"), null, tint = builderAccent(), modifier = Modifier.size(16.dp))
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -758,7 +760,7 @@ fun StudioForecastChart(chart: JSONObject, modifier: Modifier = Modifier, height
             val mx = x(month.toEpochDay())
             drawLine(colors.divider.copy(alpha = 0.25f), Offset(mx, plotTop), Offset(mx, plotTop + plotHeight), 1f)
             val name = month.month.getDisplayName(DateTextStyle.SHORT, Locale.getDefault())
-            drawText(measurer, name, Offset(mx + 2.dp.toPx(), plotTop + plotHeight + 2.dp.toPx()), labelStyle)
+            chartLabel(measurer, name, Offset(mx + 2.dp.toPx(), plotTop + plotHeight + 2.dp.toPx()), labelStyle)
             month = month.plusMonths(1)
         }
         // Recovery valleys, two days either side.

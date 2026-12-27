@@ -61,11 +61,9 @@ public enum EditedSleepHeal {
             guard hrMinutes >= densityFloor else { return nil }
         }
         let rr = (try? await store.rrIntervals(deviceId: deviceId, from: lo, to: hi, limit: Int.max)) ?? []
-        // Same provenance refusal as the nightly scan: an Oura ring's respiration rows are its own per-window
-        // rate, not the ~1 Hz raw waveform this stager reads (`OuraRespScale.forScoring`).
-        let resp = OuraRespScale.forScoring(
-            (try? await store.respSamples(deviceId: deviceId, from: lo, to: hi, limit: Int.max)) ?? [],
-            deviceId: deviceId)
+        // Same provenance refusal as the nightly scan: `OuraRespScale.forScoring` keeps no device's rows (a ring's
+        // are its own per-window rate, a WHOOP 4.0's @80 an optical control word), so nothing is read for it.
+        let resp: [RespSample] = []
         if !motionDense {
             // Without motion only the V2 family can stage (V1 needs the gravity spine), and there is nothing
             // for the motion-aware wake pass to read.

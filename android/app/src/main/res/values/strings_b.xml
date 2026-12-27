@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Package B of the 2026-12-17 rounds: logging and deleting (the shared undo bar, confirmations, save failures).
+     English only; the language pass translates these. -->
+<resources>
+    <!-- The shared undo bar (ForgeUndoBar.kt, iOS ForgeUndoBar.swift) -->
+    <string name="forge_b_undo">Undo</string>
+    <string name="forge_b_deleted">Deleted: %1$s</string>
+    <string name="forge_b_removed">Removed: %1$s</string>
+    <string name="forge_b_not_deleted_entry">Not deleted. Your entry is still there.</string>
+    <string name="forge_b_not_deleted_meal">Not deleted. Your meal is still there.</string>
+    <string name="forge_b_not_deleted_weigh_in">Not deleted. Your weigh-in is still there.</string>
+    <string name="forge_b_not_deleted_workout">Not deleted. Your workout is still there.</string>
+    <string name="forge_b_not_deleted_workouts">Not deleted. Your workouts are still there.</string>
+    <string name="forge_b_not_removed_intake">Not removed. Your entry is still there.</string>
+
+    <!-- Food -->
+    <string name="forge_b_delete_meal_title">Delete %1$s?</string>
+    <plurals name="forge_b_delete_meal_body">
+        <item quantity="one">The %d food of this meal goes. You can undo it right after.</item>
+        <item quantity="other">All %d foods of this meal go. You can undo it right after.</item>
+    </plurals>
+    <string name="forge_b_amount_estimated">%1$s, estimated</string>
+    <string name="forge_b_quick_not_saved">Not saved. Your entry is still here, try again.</string>
+    <plurals name="forge_b_discard_items">
+        <item quantity="one">Discard %d item?</item>
+        <item quantity="other">Discard %d items?</item>
+    </plurals>
+    <string name="forge_b_discard_body">Nothing in the cart is logged yet.</string>
+    <string name="forge_b_discard">Discard</string>
+    <string name="forge_b_keep_adding">Keep adding</string>
+
+    <!-- Workouts -->
+    <plurals name="forge_b_delete_workouts_title">
+        <item quantity="one">Delete %d workout?</item>
+        <item quantity="other">Delete %d workouts?</item>
+    </plurals>
+    <string name="forge_b_delete_workouts_body">You can undo it right after.</string>
+    <plurals name="forge_b_workouts_count">
+        <item quantity="one">%d workout</item>
+        <item quantity="other">%d workouts</item>
+    </plurals>
+
+    <!-- Morning sheet -->
+    <string name="forge_b_rating_not_saved">Not saved. Your answer is as it was, tap again to try once more.</string>
+</resources>

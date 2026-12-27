@@ -1,0 +1,440 @@
+{
+ "exdb:0017": [
+  "Ustaw ciężar pomocniczy, oprzyj się na poduszce i chwyć uchwyty. Większy ciężar ułatwia ruch.",
+  "Podciągnij się, aż broda będzie na wysokości dłoni, i powoli zejdź.",
+  "Trzymaj ciało prosto. Z czasem bierz trochę mniej pomocy."
+ ],
+ "exdb:0025": [
+  "Połóż się na ławce tak, by oczy były pod sztangą. Stopy płasko na podłodze, łopatki ściągnięte.",
+  "Opuść sztangę powoli do środka klatki i wyciśnij ją, aż ramiona będą proste.",
+  "Nadgarstki trzymaj nad łokciami. Przy dużym ciężarze użyj zabezpieczeń albo poproś o asekurację."
+ ],
+ "exdb:0027": [
+  "Chwyć sztangę, lekko ugnij kolana i pochyl się w biodrach z prostymi plecami.",
+  "Przyciągnij sztangę do brzucha i powoli ją opuść, aż ramiona będą proste.",
+  "Plecy są proste i nieruchome. Jeśli potrzebujesz zamachu, weź mniej."
+ ],
+ "exdb:0031": [
+  "Stań prosto, trzymaj sztangę podchwytem, łokcie blisko ciała.",
+  "Unieś sztangę do klatki i powoli ją opuść, aż ramiona będą proste.",
+  "Łokcie zostają na miejscu, a plecy się nie bujają."
+ ],
+ "exdb:0032": [
+  "Stań tak, by sztanga była nad środkiem stóp, schyl się i chwyć ją tuż przy nogach.",
+  "Napnij brzuch, odepchnij podłogę i wstań ze sztangą blisko nóg. Odłóż ją tak samo.",
+  "Plecy są proste przez cały czas. Jeśli się zaokrąglają, weź mniej."
+ ],
+ "exdb:0042": [
+  "Połóż sztangę z przodu na barkach, łokcie wysoko, stopy na szerokość barków.",
+  "Zejdź prosto w dół, dopóki plecy są proste, i wstań.",
+  "Trzymaj łokcie wysoko, żeby sztanga się nie zsunęła. Pięty zostają na podłodze."
+ ],
+ "exdb:0043": [
+  "Połóż sztangę na górnej części pleców, wyjdź ze stojaka i stań na szerokość barków, palce lekko na zewnątrz.",
+  "Ugnij biodra i kolana i zejdź tak nisko, jak plecy zostają proste. Potem wstań.",
+  "Kolana idą za palcami, pięty zostają na podłodze. Ustaw zabezpieczenia tuż pod najniższym punktem."
+ ],
+ "exdb:0053": [
+  "Połóż lekką sztangę na górnej części pleców, ugnij kolana i wyskocz z przysiadu.",
+  "Ląduj miękko na ugiętych kolanach i od razu przejdź do następnego skoku. Weź mały ciężar."
+ ],
+ "exdb:0085": [
+  "Stań prosto ze sztangą przed udami, kolana lekko ugięte.",
+  "Cofnij biodra i prowadź sztangę wzdłuż nóg, aż poczujesz ciągnięcie z tyłu ud. Potem się wyprostuj.",
+  "Sztanga zostaje blisko nóg, a plecy proste."
+ ],
+ "exdb:0095": [
+  "Stań prosto i trzymaj sztangę przed udami na prostych ramionach.",
+  "Unieś barki prosto w stronę uszu, przytrzymaj chwilę i powoli je opuść.",
+  "Nie krąż barkami i trzymaj ramiona proste."
+ ],
+ "exdb:0198": [
+  "Usiądź z udami pod wałkiem i chwyć drążek szerzej niż barki.",
+  "Ściągnij drążek do górnej części klatki i powoli puść go w górę, aż ramiona będą proste.",
+  "Odchyl się tylko trochę i nie ściągaj drążka za kark."
+ ],
+ "exdb:0201": [
+  "Stań przed wyciągiem z uchwytem na wysokości klatki, łokcie blisko ciała.",
+  "Ściągnij uchwyt w dół, aż ramiona będą proste, i pozwól mu powoli wrócić.",
+  "Ruszają się tylko przedramiona. Łokcie zostają na miejscu."
+ ],
+ "exdb:0243": [
+  "Trzymaj uchwyt obiema rękami przed klatką, ramiona prawie proste.",
+  "Obróć tułów powoli w bok i wróć, potem zmień stronę. Biodra się nie ruszają."
+ ],
+ "exdb:0251": [
+  "Podeprzyj się na poręczach na prostych ramionach i lekko się pochyl.",
+  "Ugnij łokcie, aż ramiona będą prawie poziomo, i odepchnij się w górę.",
+  "Schodź tylko tak nisko, jak barki czują się dobrze."
+ ],
+ "exdb:0276": [
+  "Połóż się na plecach, ramiona w stronę sufitu, kolana ugięte nad biodrami. Dociśnij dolne plecy do podłogi.",
+  "Wyciągnij powoli jedną rękę do tyłu i przeciwną nogę, wróć i zmień stronę.",
+  "Za trudno? Ruszaj tylko nogami, jedna po drugiej."
+ ],
+ "exdb:0289": [
+  "Połóż się na ławce z hantlem w każdej ręce przy klatce, stopy płasko na podłodze.",
+  "Wyciśnij oba hantle, aż ramiona będą proste, i powoli opuść je po bokach klatki.",
+  "Łopatki zostają na ławce, a nadgarstki proste."
+ ],
+ "exdb:0293": [
+  "Weź po hantlu w każdą rękę, lekko ugnij kolana i pochyl się w biodrach z prostymi plecami.",
+  "Przyciągnij łokcie do tyłu wzdłuż ciała i powoli opuść hantle.",
+  "Plecy proste, szyja rozluźniona."
+ ],
+ "exdb:0308": [
+  "Połóż się na ławce i trzymaj hantle nad klatką z lekko ugiętymi łokciami.",
+  "Rozłóż ramiona na boki, aż poczujesz lekkie rozciąganie, i zbliż je tym samym łukiem.",
+  "Weź mały ciężar i nie zmieniaj ugięcia łokci."
+ ],
+ "exdb:0314": [
+  "Ustaw ławkę lekko skośnie i trzymaj po hantlu w każdej ręce na wysokości klatki.",
+  "Wyciśnij oba hantle, aż ramiona będą proste, i powoli je opuść.",
+  "Plecy zostają na ławce. Schodź tylko do momentu, gdy łokcie są tuż pod nią."
+ ],
+ "exdb:0334": [
+  "Stań prosto z hantlem w każdej ręce, łokcie lekko ugięte.",
+  "Unieś ramiona bokiem do wysokości barków i powoli je opuść.",
+  "Mały ciężar i bez zamachu. Barki z dala od uszu."
+ ],
+ "exdb:0409": [
+  "Stań przednią częścią jednej stopy na stopniu, w jednej ręce hantel, druga na ścianie.",
+  "Wejdź jak najwyżej, przytrzymaj chwilę i powoli opuść piętę. Potem druga noga."
+ ],
+ "exdb:0410": [
+  "Stań o duży krok od ławki i połóż na niej grzbiet tylnej stopy.",
+  "Zejdź prosto w dół, aż przednie udo będzie prawie poziomo, i odepchnij się przednią piętą.",
+  "Większość ciężaru jest na przedniej nodze. Przytrzymaj się czegoś, jeśli się chwiejesz."
+ ],
+ "exdb:0413": [
+  "Stań na szerokość barków z hantlem w każdej ręce przy ciele.",
+  "Zejdź jak przy siadaniu na krzesło, dopóki plecy są proste, i wstań.",
+  "Kolana idą za palcami, a pięty zostają na podłodze."
+ ],
+ "exdb:0431": [
+  "Stań przed stabilnym stopniem z hantlem w każdej ręce i postaw na nim całą stopę.",
+  "Odepchnij się tą stopą, stań prosto na górze i zejdź z kontrolą.",
+  "Najpierw skończ jedną nogę, potem drugą."
+ ],
+ "exdb:0472": [
+  "Zawiśnij na drążku z prostymi ramionami i napnij brzuch.",
+  "Unieś nogi do wysokości bioder i powoli je opuść.",
+  "Nie bujaj się. Z ugiętymi kolanami jest łatwiej."
+ ],
+ "exdb:0489": [
+  "Ustaw poduszkę tuż pod biodrami, zablokuj stopy i skrzyżuj ramiona na klatce.",
+  "Pochyl się w biodrach z prostymi plecami i wróć, aż ciało będzie w jednej linii.",
+  "Nie odchylaj się dalej niż do tej linii."
+ ],
+ "exdb:0514": [
+  "Stań na szerokość barków, zejdź do przysiadu i wyskocz jak najwyżej.",
+  "Ląduj miękko na ugiętych kolanach i złap równowagę przed kolejnym skokiem."
+ ],
+ "exdb:0585": [
+  "Usiądź z plecami na oparciu, wałek na dole goleni, kolana na wysokości osi.",
+  "Wyprostuj nogi, przytrzymaj chwilę i powoli je opuść.",
+  "Bez zamachu, uda zostają na siedzisku."
+ ],
+ "exdb:0586": [
+  "Ustaw wałek tuż nad piętami, a kolana na wysokości osi maszyny.",
+  "Zegnij kolana tak mocno, jak możesz, i powoli wróć.",
+  "Biodra zostają na poduszce. Nie pozwól ciężarowi opaść."
+ ],
+ "exdb:0605": [
+  "Stań przednią częścią stóp na stopniu i pozwól piętom opaść.",
+  "Wejdź na palce jak najwyżej, przytrzymaj chwilę i powoli opuść pięty.",
+  "Kolana prawie proste, bez podskakiwania."
+ ],
+ "exdb:0613": [
+  "Połóż się na boku, zegnij górną nogę i chwyć kostkę.",
+  "Przyciągnij delikatnie piętę do pośladka, aż poczujesz przód uda. Oddychaj spokojnie i zmień stronę."
+ ],
+ "exdb:0651": [
+  "Zawiśnij na uchwytach, dłonie skierowane do siebie, ramiona proste.",
+  "Podciągnij się, aż broda będzie nad dłońmi, i powoli się opuść.",
+  "Za trudno? Wejdź na górę z podparciem i tylko powoli się opuszczaj."
+ ],
+ "exdb:0652": [
+  "Zawiśnij na drążku nachwytem, dłonie trochę szerzej niż barki.",
+  "Ściągaj łokcie w dół, aż broda będzie nad drążkiem, i powoli się opuść.",
+  "Nie bujaj się. Każde powtórzenie zaczynaj z prawie prostymi ramionami."
+ ],
+ "exdb:0662": [
+  "Oprzyj dłonie trochę szerzej niż barki. Ciało tworzy linię od głowy do pięt.",
+  "Opuść klatkę tuż nad podłogę i odepchnij się w górę.",
+  "Biodra nie opadają. Za trudno? Oprzyj dłonie na ławce albo stole."
+ ],
+ "exdb:0710": [
+  "Stań prosto na jednej nodze, możesz się czegoś przytrzymać.",
+  "Unieś drugą, wyprostowaną nogę w bok, przytrzymaj chwilę i powoli opuść. Tułów zostaje prosty."
+ ],
+ "exdb:0739": [
+  "Usiądź z plecami płasko na oparciu, stopy na płycie na szerokość bioder.",
+  "Zwolnij blokadę, powoli ugnij kolana i odepchnij płytę.",
+  "Dolna część pleców zostaje na oparciu. Nie blokuj kolan na górze."
+ ],
+ "exdb:0841": [
+  "Zawieś ciężar na pasie i zawiśnij na drążku nachwytem.",
+  "Ściągaj łokcie w dół, aż broda będzie nad drążkiem, i powoli się opuść.",
+  "Dodaj ciężar dopiero wtedy, gdy kilka czystych podciągnięć bez niego jest łatwe."
+ ],
+ "exdb:0861": [
+  "Usiądź ze stopami na płycie, kolana lekko ugięte, plecy proste, i chwyć uchwyt.",
+  "Przyciągnij uchwyt do brzucha, ściągnij łopatki i pozwól mu powoli wrócić.",
+  "Tułów prawie się nie rusza. Nie zaokrąglaj pleców z przodu."
+ ],
+ "exdb:0970": [
+  "Załóż gumę na drążek i włóż w nią stopę albo kolano. Grubsza guma pomaga bardziej.",
+  "Podciągnij się, aż broda będzie nad drążkiem, i powoli się opuść.",
+  "Trzymaj drążek, dopóki stopa nie wyjdzie z gumy, żeby nie odskoczyła."
+ ],
+ "exdb:0979": [
+  "Zamocuj gumę na wysokości klatki, stań bokiem i trzymaj ją obiema rękami przy klatce.",
+  "Wypchnij dłonie prosto przed siebie, przytrzymaj chwilę i powoli wróć.",
+  "Guma chce cię obrócić. Nie pozwól jej."
+ ],
+ "exdb:0993": [
+  "Trzymaj gumę przed klatką na prostych ramionach.",
+  "Rozciągnij ją na boki, aż ramiona będą na wysokości barków, i powoli wróć."
+ ],
+ "exdb:1016": [
+  "Usiądź, stań na gumie i oprzyj przedramiona na udach, dłonie do góry.",
+  "Zegnij dłonie do góry, przytrzymaj chwilę i powoli je opuść."
+ ],
+ "exdb:1302": [
+  "Stań przodem do ściany z piłką w obu rękach przy klatce.",
+  "Pchnij ją mocno o ścianę, złap na miękkich łokciach i od razu rzuć ponownie."
+ ],
+ "exdb:1326": [
+  "Zawiśnij na drążku podchwytem, dłonie na szerokość barków.",
+  "Podciągnij się, aż broda będzie nad drążkiem, i powoli się opuść.",
+  "Nie bujaj się i trzymaj barki z dala od uszu."
+ ],
+ "exdb:1353": [
+  "Trzymaj piłkę obiema rękami przy klatce i zejdź do półprzysiadu.",
+  "Wstań szybko i wyrzuć piłkę prosto w górę. Złap ją na ugiętych kolanach. Nad tobą musi być wolne miejsce."
+ ],
+ "exdb:1372": [
+  "Stań przednią częścią stóp na stopniu i pozwól piętom opaść.",
+  "Wejdź na palce jak najwyżej, przytrzymaj chwilę i powoli opuść pięty.",
+  "Kolana prawie proste, bez podskakiwania."
+ ],
+ "exdb:1387": [
+  "Przytrzymaj się ściany i stań na jednej nodze.",
+  "Wejdź na palce jak najwyżej, przytrzymaj chwilę i powoli opuść piętę. Potem druga noga."
+ ],
+ "exdb:1405": [
+  "Spleć palce przed klatką i obróć dłonie na zewnątrz.",
+  "Unoś powoli proste ramiona, aż poczujesz lekkie rozciąganie. Oddychaj spokojnie."
+ ],
+ "exdb:1407": [
+  "Oprzyj dłonie o ścianę i cofnij jedną nogę o krok.",
+  "Tylna noga zostaje prosta, a pięta na podłodze. Pochyl się, aż poczujesz łydkę. Potem druga noga."
+ ],
+ "exdb:1410": [
+  "Połóż sztangę na górnej części pleców, stopy razem. Zrób szeroki krok w bok i usiądź nad tą stopą.",
+  "Odepchnij się z powrotem i zrób drugą stronę. Prosta noga zostaje prosta.",
+  "Za trudno? Zrób to bez sztangi."
+ ],
+ "exdb:1424": [
+  "Usiądź na podłodze i połóż kostkę na przeciwnym udzie, jedna ręka z tyłu.",
+  "Odsuwaj delikatnie zgięte kolano, aż poczujesz pośladek. Potem zmień stronę."
+ ],
+ "exdb:1459": [
+  "Stań prosto z hantlami przed udami, kolana lekko ugięte.",
+  "Cofnij biodra i opuść hantle wzdłuż nóg, aż poczujesz ciągnięcie z tyłu ud. Potem się wyprostuj.",
+  "Plecy są proste. To, jak nisko zejdziesz, jest mniej ważne."
+ ],
+ "exdb:1460": [
+  "Stań prosto, jeśli chcesz z hantlem w każdej ręce.",
+  "Zrób duży krok, opuść tylne kolano tuż nad podłogę i przejdź w kolejny wykrok.",
+  "Tułów zostaje prosty, a przednia pięta na podłodze."
+ ],
+ "exdb:1463": [
+  "Usiądź z plecami płasko na oparciu, stopy na płycie na szerokość bioder.",
+  "Zwolnij blokadę, powoli ugnij kolana i odepchnij płytę.",
+  "Dolna część pleców zostaje na oparciu. Nie blokuj kolan na górze."
+ ],
+ "exdb:1476": [
+  "Stań na jednej nodze i wyciągnij drugą przed siebie.",
+  "Zejdź powoli tak nisko, jak masz kontrolę, i wstań, pchając piętą.",
+  "Za trudno? Usiądź na krześle i wstań."
+ ],
+ "exdb:1548": [
+  "Usiądź na brzegu krzesła i wyprostuj jedną nogę, pięta na podłodze.",
+  "Pochyl się z prostymi plecami, aż poczujesz tył uda. Potem druga noga."
+ ],
+ "exdb:1604": [
+  "Zrób duży krok do przodu i oprzyj obie dłonie obok przedniej stopy.",
+  "Obróć tułów do przedniej nogi i wyciągnij tę rękę do sufitu. Przytrzymaj chwilę i zmień stronę."
+ ],
+ "exdb:1757": [
+  "Stań na jednej nodze z lekko ugiętym kolanem, hantel w przeciwnej ręce.",
+  "Pochyl się w biodrach, a wolna noga unosi się z tyłu. Potem się wyprostuj.",
+  "Plecy są proste, a biodra skierowane do podłogi."
+ ],
+ "exdb:1760": [
+  "Trzymaj hantel pionowo przed klatką i stań trochę szerzej niż barki.",
+  "Zejdź między kolana, dopóki plecy są proste, i wstań.",
+  "Kolana idą za palcami, a pięty zostają na podłodze."
+ ],
+ "exdb:1775": [
+  "Połóż się na boku, oprzyj na przedramieniu z łokciem pod barkiem i unieś biodra.",
+  "Unieś górną nogę i powoli ją opuść. Ciało zostaje w linii. Potem zmień stronę."
+ ],
+ "exdb:2133": [
+  "Podnieś z prostymi plecami po ciężkim hantlu w każdej ręce i stań prosto.",
+  "Idź krótkimi, równymi krokami przez zaplanowany dystans lub czas.",
+  "Barki nisko, brzuch napięty. Odłóż ciężary z kontrolą."
+ ],
+ "exdb:2330": [
+  "Usiądź z udami pod wałkiem i chwyć drążek szerzej niż barki.",
+  "Ściągnij drążek do górnej części klatki i powoli puść go w górę, aż ramiona będą proste.",
+  "Odchyl się tylko trochę i nie ściągaj drążka za kark."
+ ],
+ "exdb:2368": [
+  "Stań w dużym rozkroku, jedna stopa z przodu, druga z tyłu.",
+  "Zejdź prosto w dół, aż tylne kolano będzie tuż nad podłogą, i odepchnij się przednią piętą. Potem druga noga."
+ ],
+ "exdb:2567": [
+  "Usiądź na podłodze i postaw stopę po zewnętrznej stronie drugiego kolana.",
+  "Obróć delikatnie tułów w stronę zgiętego kolana, aż poczujesz pośladek. Potem zmień stronę."
+ ],
+ "exdb:3168": [
+  "Trzymaj się czegoś stabilnego na prostych ramionach i zejdź do przysiadu.",
+  "Wstań, ciągnąc ramionami i pchając nogami, ściągnij łopatki i powoli zejdź."
+ ],
+ "exdb:3561": [
+  "Połóż się na plecach z ugiętymi kolanami i unieś biodra, aż ciało będzie proste od barków do kolan.",
+  "Podnoś stopy na zmianę, jak w marszu. Biodra zostają w górze."
+ ],
+ "exdb:3645": [
+  "Połóż się na plecach z ugiętymi kolanami i wyprostuj jedną nogę.",
+  "Unieś biodra, aż ciało będzie proste, przytrzymaj i powoli opuść. Potem druga noga."
+ ],
+ "noop:back-squat": [
+  "Połóż sztangę na górnej części pleców, wyjdź ze stojaka i stań na szerokość barków, palce lekko na zewnątrz.",
+  "Ugnij biodra i kolana i zejdź tak nisko, jak plecy zostają proste. Potem wstań.",
+  "Kolana idą za palcami, pięty zostają na podłodze. Ustaw zabezpieczenia tuż pod najniższym punktem."
+ ],
+ "noop:barbell-bench-press": [
+  "Połóż się na ławce tak, by oczy były pod sztangą. Stopy płasko na podłodze, łopatki ściągnięte.",
+  "Opuść sztangę powoli do środka klatki i wyciśnij ją, aż ramiona będą proste.",
+  "Nadgarstki trzymaj nad łokciami. Przy dużym ciężarze użyj zabezpieczeń albo poproś o asekurację."
+ ],
+ "noop:barbell-curl": [
+  "Stań prosto, trzymaj sztangę podchwytem, łokcie blisko ciała.",
+  "Unieś sztangę do klatki i powoli ją opuść, aż ramiona będą proste.",
+  "Łokcie zostają na miejscu, a plecy się nie bujają."
+ ],
+ "noop:barbell-row": [
+  "Chwyć sztangę, lekko ugnij kolana i pochyl się w biodrach z prostymi plecami.",
+  "Przyciągnij sztangę do brzucha i powoli ją opuść, aż ramiona będą proste.",
+  "Plecy są proste i nieruchome. Jeśli potrzebujesz zamachu, weź mniej."
+ ],
+ "noop:bulgarian-split-squat": [
+  "Stań o duży krok od ławki i połóż na niej grzbiet tylnej stopy.",
+  "Zejdź prosto w dół, aż przednie udo będzie prawie poziomo, i odepchnij się przednią piętą.",
+  "Większość ciężaru jest na przedniej nodze. Przytrzymaj się czegoś, jeśli się chwiejesz."
+ ],
+ "noop:calf-raise": [
+  "Stań przednią częścią stóp na stopniu i pozwól piętom opaść.",
+  "Wejdź na palce jak najwyżej, przytrzymaj chwilę i powoli opuść pięty.",
+  "Kolana prawie proste, bez podskakiwania."
+ ],
+ "noop:deadlift": [
+  "Stań tak, by sztanga była nad środkiem stóp, schyl się i chwyć ją tuż przy nogach.",
+  "Napnij brzuch, odepchnij podłogę i wstań ze sztangą blisko nóg. Odłóż ją tak samo.",
+  "Plecy są proste przez cały czas. Jeśli się zaokrąglają, weź mniej."
+ ],
+ "noop:face-pull": [
+  "Ustaw linę mniej więcej na wysokości twarzy i cofnij się o krok z prostymi ramionami.",
+  "Przyciągnij linę do twarzy, łokcie na boki, i pozwól jej powoli wrócić.",
+  "Weź mały ciężar i trzymaj barki nisko."
+ ],
+ "noop:farmer-carry": [
+  "Podnieś z prostymi plecami po ciężkim hantlu w każdej ręce i stań prosto.",
+  "Idź krótkimi, równymi krokami przez zaplanowany dystans lub czas.",
+  "Barki nisko, brzuch napięty. Odłóż ciężary z kontrolą."
+ ],
+ "noop:front-squat": [
+  "Połóż sztangę z przodu na barkach, łokcie wysoko, stopy na szerokość barków.",
+  "Zejdź prosto w dół, dopóki plecy są proste, i wstań.",
+  "Trzymaj łokcie wysoko, żeby sztanga się nie zsunęła. Pięty zostają na podłodze."
+ ],
+ "noop:hip-thrust": [
+  "Oprzyj górę pleców o ławkę i połóż sztangę z osłoną na biodrach, stopy płasko na podłodze.",
+  "Unieś biodra, aż ciało będzie proste od barków do kolan, i powoli je opuść.",
+  "Na górze napnij pośladki i nie wyginaj dolnych pleców."
+ ],
+ "noop:incline-dumbbell-press": [
+  "Ustaw ławkę lekko skośnie i trzymaj po hantlu w każdej ręce na wysokości klatki.",
+  "Wyciśnij oba hantle, aż ramiona będą proste, i powoli je opuść.",
+  "Plecy zostają na ławce. Schodź tylko do momentu, gdy łokcie są tuż pod nią."
+ ],
+ "noop:lat-pulldown": [
+  "Usiądź z udami pod wałkiem i chwyć drążek szerzej niż barki.",
+  "Ściągnij drążek do górnej części klatki i powoli puść go w górę, aż ramiona będą proste.",
+  "Odchyl się tylko trochę i nie ściągaj drążka za kark."
+ ],
+ "noop:lateral-raise": [
+  "Stań prosto z hantlem w każdej ręce, łokcie lekko ugięte.",
+  "Unieś ramiona bokiem do wysokości barków i powoli je opuść.",
+  "Mały ciężar i bez zamachu. Barki z dala od uszu."
+ ],
+ "noop:leg-curl": [
+  "Ustaw wałek tuż nad piętami, a kolana na wysokości osi maszyny.",
+  "Zegnij kolana tak mocno, jak możesz, i powoli wróć.",
+  "Biodra zostają na poduszce. Nie pozwól ciężarowi opaść."
+ ],
+ "noop:leg-extension": [
+  "Usiądź z plecami na oparciu, wałek na dole goleni, kolana na wysokości osi.",
+  "Wyprostuj nogi, przytrzymaj chwilę i powoli je opuść.",
+  "Bez zamachu, uda zostają na siedzisku."
+ ],
+ "noop:leg-press": [
+  "Usiądź z plecami płasko na oparciu, stopy na płycie na szerokość bioder.",
+  "Zwolnij blokadę, powoli ugnij kolana i odepchnij płytę.",
+  "Dolna część pleców zostaje na oparciu. Nie blokuj kolan na górze."
+ ],
+ "noop:overhead-press": [
+  "Stań ze stopami na szerokość bioder i trzymaj sztangę przy barkach, dłonie tuż obok nich.",
+  "Napnij brzuch i wyciśnij sztangę prosto w górę, aż ramiona będą proste. Potem opuść ją z kontrolą.",
+  "Nie odchylaj się. Cofnij lekko głowę, żeby sztanga mogła przejść."
+ ],
+ "noop:plank": [
+  "Oprzyj się na przedramionach i palcach stóp, łokcie pod barkami.",
+  "Utrzymuj linię od głowy do pięt, napnij brzuch i pośladki i wytrzymaj.",
+  "Oddychaj dalej. Skończ, gdy biodra zaczną opadać."
+ ],
+ "noop:pull-up": [
+  "Zawiśnij na drążku nachwytem, dłonie trochę szerzej niż barki.",
+  "Ściągaj łokcie w dół, aż broda będzie nad drążkiem, i powoli się opuść.",
+  "Nie bujaj się. Każde powtórzenie zaczynaj z prawie prostymi ramionami."
+ ],
+ "noop:push-up": [
+  "Oprzyj dłonie trochę szerzej niż barki. Ciało tworzy linię od głowy do pięt.",
+  "Opuść klatkę tuż nad podłogę i odepchnij się w górę.",
+  "Biodra nie opadają. Za trudno? Oprzyj dłonie na ławce albo stole."
+ ],
+ "noop:romanian-deadlift": [
+  "Stań prosto ze sztangą przed udami, kolana lekko ugięte.",
+  "Cofnij biodra i prowadź sztangę wzdłuż nóg, aż poczujesz ciągnięcie z tyłu ud. Potem się wyprostuj.",
+  "Sztanga zostaje blisko nóg, a plecy proste."
+ ],
+ "noop:seated-cable-row": [
+  "Usiądź ze stopami na płycie, kolana lekko ugięte, plecy proste, i chwyć uchwyt.",
+  "Przyciągnij uchwyt do brzucha, ściągnij łopatki i pozwól mu powoli wrócić.",
+  "Tułów prawie się nie rusza. Nie zaokrąglaj pleców z przodu."
+ ],
+ "noop:triceps-pushdown": [
+  "Stań przed wyciągiem z uchwytem na wysokości klatki, łokcie blisko ciała.",
+  "Ściągnij uchwyt w dół, aż ramiona będą proste, i pozwól mu powoli wrócić.",
+  "Ruszają się tylko przedramiona. Łokcie zostają na miejscu."
+ ],
+ "noop:weighted-pull-up": [
+  "Zawieś ciężar na pasie i zawiśnij na drążku nachwytem.",
+  "Ściągaj łokcie w dół, aż broda będzie nad drążkiem, i powoli się opuść.",
+  "Dodaj ciężar dopiero wtedy, gdy kilka czystych podciągnięć bez niego jest łatwe."
+ ]
+}

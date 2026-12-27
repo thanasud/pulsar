@@ -23,8 +23,6 @@ enum ChatGPTAccount {
     /// The account's email, kept beside the client id as the `login_hint` of the next sign-in.
     static let lastEmailKey = "ai.chatgpt.lastEmail"
 
-    static let knownModelsKey = "ai.chatgpt.models"
-
     /// Counts every save and forget this process made, a refresh and a sign-out included. Android keeps its own
     /// encrypted copy of the sign-in (`AiKeyStore`) and reads this after each coach call, so a rotated refresh
     /// token or a sign-in OpenAI ended reaches that copy even when no screen asked for the state.
@@ -33,10 +31,14 @@ enum ChatGPTAccount {
     static var revision: Int { revisionLock.lock(); defer { revisionLock.unlock() }; return _revision }
     private static func bumpRevision() { revisionLock.lock(); _revision += 1; revisionLock.unlock() }
 
-    /// The plan's models as last loaded, in OpenAI's order.
-    static var knownModels: [String] {
-        get { UserDefaults.standard.stringArray(forKey: knownModelsKey) ?? [] }
-        set { UserDefaults.standard.set(newValue, forKey: knownModelsKey) }
+    static func migrateModels() {
+        let key = "ai.chatgpt.models"
+        guard let ids = UserDefaults.standard.stringArray(forKey: key) else { return }
+        var catalogue = CoachCatalogue.load(owner)
+        if catalogue.models.isEmpty, catalogue.update(ids, recommended: ChatGPTSignIn.newestChatModel(in: ids)) {
+            catalogue.save(owner)
+        }
+        UserDefaults.standard.removeObject(forKey: key)
     }
 
     /// This installation's `ext_agent_host_id`, made once.

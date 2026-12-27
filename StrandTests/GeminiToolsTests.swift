@@ -147,7 +147,7 @@ final class GeminiToolsTests: XCTestCase {
     // MARK: - Request body and URL
 
     func testToolsAreOfferedUnderFunctionDeclarations() {
-        let body = GeminiClient.requestBody(systemPrompt: "sys", contents: [],
+        let body = GeminiClient.requestBody(model: "gemini-pro-latest", systemPrompt: "sys", contents: [],
                                             tools: [.readiness, .chargeDrivers])
         let tools = body["tools"] as? [[String: Any]]
         let declarations = tools?.first?["functionDeclarations"] as? [[String: Any]]
@@ -157,16 +157,27 @@ final class GeminiToolsTests: XCTestCase {
     }
 
     func testNoToolsKeyWhenThereAreNoTools() {
-        let body = GeminiClient.requestBody(systemPrompt: "sys", contents: [], tools: [])
+        let body = GeminiClient.requestBody(model: "gemini-pro-latest", systemPrompt: "sys", contents: [], tools: [])
         XCTAssertNil(body["tools"], "an empty tools array is not the same as omitting it")
     }
 
-    func testOutputBudgetStaysAtGeminisOwnCeiling() {
-        let config = GeminiClient.requestBody(systemPrompt: "s", contents: [],
+    func testOutputBudgetStaysAtTheSharedCeiling() {
+        let config = GeminiClient.requestBody(model: "gemini-pro-latest", systemPrompt: "s", contents: [],
                                               tools: [])["generationConfig"] as? [String: Any]
-        XCTAssertEqual(config?["maxOutputTokens"] as? Int, 4096,
+        XCTAssertEqual(config?["maxOutputTokens"] as? Int, CoachOutputBudget.maxTokens,
                        "Gemini counts THINKING tokens against this cap; a smaller visible-reply budget "
                        + "starves a thinking model into an empty answer")
+        XCTAssertNil(config?["thinkingConfig"], "only Gemini 2.5 ids take a numeric thinking budget")
+    }
+
+    func testGemini25GetsAThinkingBudgetBelowTheCeiling() {
+        let config = GeminiClient.requestBody(model: "gemini-2.5-pro", systemPrompt: "s", contents: [],
+                                              tools: [])["generationConfig"] as? [String: Any]
+        let thinking = config?["thinkingConfig"] as? [String: Any]
+        let budget = thinking?["thinkingBudget"] as? Int
+        XCTAssertEqual(budget, CoachOutputBudget.geminiThinkingBudget)
+        XCTAssertLessThan(budget ?? .max, CoachOutputBudget.maxTokens / 2,
+                          "the reply keeps at least half of the ceiling")
     }
 
     func testStreamingUsesTheSSEEndpointWithAnUnescapedColon() {

@@ -225,11 +225,11 @@ struct IntelligenceView: View {
                 // The Charge model made concrete — the five weighted inputs, each its own metric accent.
                 VStack(alignment: .leading, spacing: NoopMetrics.cardInnerSpacing) {
                     Text("Charge model").strandOverline()
-                    weightRow(String(localized: "Heart-rate variability"), "~55%", fraction: 0.55, color: StrandPalette.metricPurple)
-                    weightRow(String(localized: "Resting heart rate"), "~20%", fraction: 0.20, color: StrandPalette.metricRose)
-                    weightRow(String(localized: "Rest quality"), "~15%", fraction: 0.15, color: StrandPalette.metricCyan)
-                    weightRow(String(localized: "Respiration"), "~5%", fraction: 0.05, color: StrandPalette.accent)
-                    weightRow(String(localized: "Skin-temperature deviation"), "~5%", fraction: 0.05, color: StrandPalette.metricAmber)
+                    weightRow(String(localized: "Heart-rate variability"), UnitFormatter.percentText("~55"), fraction: 0.55, color: StrandPalette.metricPurple)
+                    weightRow(String(localized: "Resting heart rate"), UnitFormatter.percentText("~20"), fraction: 0.20, color: StrandPalette.metricRose)
+                    weightRow(String(localized: "Rest quality"), UnitFormatter.percentText("~15"), fraction: 0.15, color: StrandPalette.metricCyan)
+                    weightRow(String(localized: "Respiration"), UnitFormatter.percentText("~5"), fraction: 0.05, color: StrandPalette.accent)
+                    weightRow(String(localized: "Skin-temperature deviation"), UnitFormatter.percentText("~5"), fraction: 0.05, color: StrandPalette.metricAmber)
                     HStack {
                         Text(String(localized: "Effort")).font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
                         Spacer()
@@ -292,7 +292,7 @@ struct IntelligenceView: View {
                                 tint: d.source == .computed ? StrandPalette.chargeColor : StrandPalette.accent)
                 }
                 HStack(spacing: NoopVisualStyle.skin == .forge ? 6 : 0) {
-                    stat(String(localized: "Charge"), d.recovery.map { "\(Int($0.rounded()))%" } ?? "—",
+                    stat(String(localized: "Charge"), d.recovery.map { UnitFormatter.percent($0) } ?? "—",
                          d.recovery.map { StrandPalette.recoveryColor($0) } ?? StrandPalette.textSecondary)
                     stat(String(localized: "Effort"), d.strain.map { UnitFormatter.effortDisplay($0, scale: effortScale) } ?? "—",
                          d.strain.map { StrandPalette.strainColor($0) } ?? StrandPalette.textSecondary)

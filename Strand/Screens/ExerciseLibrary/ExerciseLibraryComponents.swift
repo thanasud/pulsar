@@ -37,6 +37,8 @@ struct ExerciseLibraryRow: View {
     let mode: ExerciseLibraryMode
     let onOpen: () -> Void
     let onAction: (() -> Void)?
+    /// Stars or unstars the exercise right in the list, so the ones used often gather on top without opening each.
+    let onToggleFavorite: () -> Void
     @ObservedObject private var media = ExerciseMediaStore.shared
 
     var body: some View {
@@ -55,14 +57,20 @@ struct ExerciseLibraryRow: View {
                             .lineLimit(1)
                     }
                     Spacer(minLength: 4)
-                    if isFavorite {
-                        Image(systemName: "star.fill").foregroundStyle(StrandPalette.metricAmber)
-                            .accessibilityLabel(Text("Favorite"))
-                    }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            Button(action: onToggleFavorite) {
+                Image(systemName: isFavorite ? "star.fill" : "star")
+                    .foregroundStyle(isFavorite ? StrandPalette.metricAmber : StrandPalette.textTertiary)
+                    .frame(width: 36, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Favorite"))
+            .accessibilityValue(Text(ExerciseNameText.title(exercise)))
+            .accessibilityAddTraits(isFavorite ? .isSelected : [])
             if let onAction, let title = mode.actionTitle ?? (mode == .browse ? String(localized: "Add") : nil) {
                 Button(action: onAction) {
                     Label(title, systemImage: mode.actionSymbol)
@@ -103,6 +111,8 @@ struct ExerciseMusclePickerView: View {
     let mode: ExerciseLibraryMode
     let onPick: ((TrainingExercise) -> Void)?
     let onOpen: (TrainingExercise) -> Void
+    let favorites: Set<String>
+    let onToggleFavorite: (String) -> Void
     @State private var selection: ExerciseMuscleGroup?
     @State private var query = ""
     @State private var counts: [ExerciseMuscleGroup: Int] = [:]
@@ -208,8 +218,9 @@ struct ExerciseMusclePickerView: View {
     private func row(_ exercise: TrainingExercise, involvement: String) -> some View {
         ExerciseLibraryRow(exercise: exercise,
                            subtitle: "\(involvement) · \(TrainingDisplayNames.muscle(exercise.primaryMuscleId))",
-                           isFavorite: false, mode: mode,
+                           isFavorite: favorites.contains(exercise.id), mode: mode,
                            onOpen: { onOpen(exercise) },
-                           onAction: onPick.map { pick in { pick(exercise) } })
+                           onAction: onPick.map { pick in { pick(exercise) } },
+                           onToggleFavorite: { onToggleFavorite(exercise.id) })
     }
 }

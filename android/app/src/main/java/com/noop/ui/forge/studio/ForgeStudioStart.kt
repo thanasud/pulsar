@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.noop.core.CoreStudio
 import com.noop.core.CoreStudio.objects
+import com.noop.core.CoreStudio.str
 import com.noop.core.StudioText
 import com.noop.ui.NoopPrefs
 import com.noop.ui.forge.Forge
@@ -162,7 +163,7 @@ private sealed interface StartPage {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StudioStartSheet(hasCoach: Boolean, offerWalk: Boolean, offerRun: Boolean, onDismiss: () -> Unit,
+fun StudioStartSheet(hasCoach: Boolean, offerWalk: Boolean, offerRun: Boolean, onDismiss: () -> Unit, offerSingle: Boolean = true,
                      onPick: (choice: JSONObject) -> Unit) {
     var stack by remember { mutableStateOf(listOf<StartPage>(StartPage.Start)) }
     val push: (StartPage) -> Unit = { stack = stack + it }
@@ -173,7 +174,7 @@ fun StudioStartSheet(hasCoach: Boolean, offerWalk: Boolean, offerRun: Boolean, o
         BackHandler(enabled = stack.size > 1) { pop() }
         Box(Modifier.fillMaxSize().imePadding()) {
             when (val page = stack.last()) {
-                StartPage.Start -> StartContent(hasCoach, offerWalk, offerRun, onPick, push)
+                StartPage.Start -> StartContent(hasCoach, offerWalk, offerRun, offerSingle, onPick, push)
                 StartPage.Systems -> StudioSystemsList(onPick = onPick, onOpen = { push(StartPage.System(it)) }, onBack = pop)
                 is StartPage.System -> StudioSystemDetail(systemId = page.id, onPick = onPick, onBack = pop)
                 StartPage.Import -> StudioImportView(onPick = onPick, onBack = pop)
@@ -183,8 +184,8 @@ fun StudioStartSheet(hasCoach: Boolean, offerWalk: Boolean, offerRun: Boolean, o
 }
 
 @Composable
-private fun StartContent(hasCoach: Boolean, offerWalk: Boolean, offerRun: Boolean, onPick: (JSONObject) -> Unit,
-                         push: (StartPage) -> Unit) {
+private fun StartContent(hasCoach: Boolean, offerWalk: Boolean, offerRun: Boolean, offerSingle: Boolean,
+                         onPick: (JSONObject) -> Unit, push: (StartPage) -> Unit) {
     val context = LocalContext.current
     val colors = Forge.colors
     val accent = studioTint("trainingAccent")
@@ -245,7 +246,8 @@ private fun StartContent(hasCoach: Boolean, offerWalk: Boolean, offerRun: Boolea
                 }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The plans of one kind only; the Studio's own page leaves them to the Training tab.
+        if (offerSingle) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(StudioText.t("Just one kind"), style = Forge.type.title2, color = colors.text,
                  modifier = Modifier.semantics { heading() })
             ForgeCard(Modifier.fillMaxWidth(), radius = studioCardRadius, contentPadding = 0.dp) {
@@ -429,7 +431,7 @@ fun StudioSystemDetail(systemId: String, onPick: (JSONObject) -> Unit, onBack: (
                 Text(StudioText.t("A usual week"), style = Forge.type.title2, color = colors.text,
                      modifier = Modifier.semantics { heading() })
                 WeekStrip(m)
-                Text(StudioText.t("You change the days and minutes on the next step."),
+                Text(StudioText.t("The figures are minutes. You change the days and minutes on the next step."),
                      style = Forge.type.caption, color = colors.textSecondary)
             }
         }
@@ -656,17 +658,21 @@ internal object StudioImportReader {
 /**
  * iOS `StudioDemoPage` (DEBUG only): the Intent string extra `demo_studio` (iOS `--demo-studio <page>`) opens one
  * Studio page over the Training tab once the followed plan has loaded, so a photo round needs no taps. Pages: plan,
- * audit, forecast, profile, guided, builder, completion (the screen after a guided session) and strength (a strength
- * session's editor). Release builds never read the extra; it opens once per launch.
+ * audit, forecast, profile, guided, builder, completion (the screen after a guided session), strength (a strength
+ * session's editor), triathlon (the plan of one) and triathlonRace (the race page of one in nine days), both
+ * written when they are asked for, and of a plan with a race: race, raceSetup, shoes, sweat and weather. Release builds never read the extra; it opens once per launch.
  */
 object StudioDemoPage {
     const val EXTRA = "demo_studio"
-    val pages = setOf("plan", "audit", "forecast", "profile", "guided", "builder", "completion", "strength")
+    val pages = setOf("plan", "audit", "forecast", "profile", "guided", "builder", "completion", "strength",
+                      "triathlon", "triathlonRace", "race", "raceSetup", "shoes", "sweat", "weather")
+    /** These pages need a race; the demo's is written when they are asked for. */
+    val racePages = setOf("triathlonRace", "race", "raceSetup", "shoes", "sweat", "weather")
     private var opened = false
 
     /** The requested page, once per launch; null in a release build, without the extra or for an unknown name. */
     fun requested(context: Context): String? {
-        if (!com.noop.BuildConfig.DEBUG || opened) return null
+        if (!com.noop.BuildConfig.DEMO_ROUTES || opened) return null
         var c: Context? = context
         while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
         val name = (c as? android.app.Activity)?.intent?.getStringExtra(EXTRA) ?: return null
@@ -679,17 +685,19 @@ object StudioDemoPage {
 @Composable
 fun StudioDemoPageView(page: String, onClose: () -> Unit, heartRate: () -> Int? = { null }) {
     val context = LocalContext.current
+    var race by remember { mutableStateOf<String?>(null) }
     val model by produceState<JSONObject?>(null) {
-        value = withContext(Dispatchers.IO) { CoreStudio.call(context, "studio.entry.demoPage") }
+        if (page in StudioDemoPage.racePages) race = com.noop.core.CoreRace.call(context, "demo", JSONObject().put("page", page))?.str("goalId")
+        value = withContext(Dispatchers.IO) { CoreStudio.call(context, "studio.entry.demoPage", JSONObject().put("page", page)) }
     }
     val m = model ?: return
     val plan = m.optJSONObject("plan") ?: return
     when (page) {
-        "plan" -> StudioPlanView(plan, onClose = onClose, heartRate = heartRate)
+        "plan", "triathlon" -> com.noop.ui.forge.ForgeOverlayHost { StudioPlanView(plan, onClose = onClose, heartRate = heartRate) }
         "audit" -> m.optJSONObject("audit")?.let { StudioAuditView(plan, it, experience = m.optString("experience"), onClose = onClose) }
         "forecast" -> StudioForecastPage(plan, onClose = onClose)
         "profile" -> m.optJSONObject("profile")?.let {
-            StudioAthleteProfileView(it, detailed = m.optBoolean("detailed"), onClose = onClose)
+            StudioAthleteProfileView(it, detailed = m.optBoolean("detailed"), setup = plan.optJSONObject("setup"), onClose = onClose)
         }
         "guided" -> m.optJSONObject("endurance")?.let { session ->
             StudioGuidedSessionView(JSONObject().put("session", session).put("profile", m.optJSONObject("profile"))
@@ -714,6 +722,11 @@ fun StudioDemoPageView(page: String, onClose: () -> Unit, heartRate: () -> Int? 
             StudioSessionSheet(session, detailed = m.optBoolean("detailed"), onSave = {}, onRemove = {},
                                setup = plan.optJSONObject("setup"), onDismiss = onClose)
         }
+        "race", "triathlonRace" -> RacePageView(plan, race, onClose = onClose)
+        "raceSetup" -> race?.let { RaceSetupPage(JSONObject().put("plan", plan).put("goalId", it), onClose = onClose, onSaved = { onClose() }) }
+        "shoes" -> RaceShoesPage(onClose)
+        "sweat" -> RaceSweatPage(onClose)
+        "weather" -> Box(Modifier.fillMaxSize().background(Forge.colors.canvas)) { com.noop.ui.forge.WeatherSettingsPage(onClose) }
         // iOS shows nothing for the builder page (`EmptyView`).
         else -> Unit
     }

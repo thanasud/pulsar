@@ -90,7 +90,7 @@ object ImportProgress {
      */
     val problems: StateFlow<List<Problem>> = _problems.asStateFlow()
 
-    private const val CHANNEL_ID = "noop_import_progress"
+    internal const val CHANNEL_ID = "noop_import_progress"
     private const val NOTIF_ID = 4215
 
     /**
@@ -163,7 +163,7 @@ object ImportProgress {
         slotHeld.set(false)
         if (_state.value == null) return
         _state.value = null
-        runCatching { NotificationManagerCompat.from(context).cancel(NOTIF_ID) }
+        runCatching { com.noop.notif.WristNotifications.cancel(context, NOTIF_ID, CHANNEL_ID) }
     }
 
     /**
@@ -212,7 +212,7 @@ object ImportProgress {
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .build()
-            manager.notify(NOTIF_ID, notification)
+            com.noop.notif.WristNotifications.post(context, CHANNEL_ID, NOTIF_ID, notification)
         }
     }
 

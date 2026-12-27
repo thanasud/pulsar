@@ -36,7 +36,8 @@ import Foundation
 //
 // Confidence (reuses ScoreConfidence): a sport with fewer than minSessions tagged
 // next-morning pairs is OMITTED entirely (too thin to say anything honest);
-// minSessions…<solidSessions → .building; ≥ solidSessions → .solid.
+// minSessions…<solidSessions → .building; ≥ solidSessions → .solid, provided the shared baseline
+// itself stands on at least solidRestDays untouched days.
 //
 // Ranking: biggest |delta| first (the sports that move you most), .solid ahead of
 // .building on a tie, then sport name ascending — a fully deterministic, stable order.
@@ -76,24 +77,6 @@ public struct ActivityCost: Equatable, Sendable {
         self.n = n
         self.confidence = confidence
     }
-
-    /// Plain-English summary of this sport's recovery cost. Degrades gracefully: drops
-    /// the bounce-back clause when `daysToBaseline` is nil, and says "barely move" when
-    /// the cost is under a point in either direction.
-    public func sentence() -> String {
-        let mag = abs(delta)
-        let points = ActivityCostEngine.roundToInt(mag)
-        if mag < ActivityCostEngine.barelyMovesPoints {
-            return "Sessions like this barely move your next-day Charge (n=\(n))."
-        }
-        let direction = delta >= 0 ? "cost you" : "lift"
-        let head = "Sessions like this usually \(direction) about \(points) Charge "
-            + "point\(points == 1 ? "" : "s") the next morning"
-        if let days = daysToBaseline {
-            return head + " and take about \(days) day\(days == 1 ? "" : "s") to bounce back (n=\(n))."
-        }
-        return head + " (n=\(n))."
-    }
 }
 
 // MARK: - Engine
@@ -106,11 +89,15 @@ public enum ActivityCostEngine {
     public static let minSessions: Int = 4
     /// Pairs at/above which a sport's confidence is `.solid` (else `.building`).
     public static let solidSessions: Int = 8
+    /// Untouched days a `.solid` figure needs under its baseline. The cost is a difference of two means, so it is no
+    /// surer than the thinner one: someone who trains most days can have a dozen sessions and two untouched days.
+    /// An assumption, not a published figure: the same bar as `solidSessions`.
+    public static let solidRestDays: Int = 8
     /// How many days forward the bounce-back trajectory is probed (D+1 … D+maxLookahead).
     public static let maxLookahead: Int = 7
     /// Charge points within the baseline that count as "recovered" for daysToBaseline.
     public static let tolerance: Double = 3.0
-    /// |delta| under this (points) reads as "barely moves" in `sentence()`.
+    /// |delta| under this (points) reads as "barely moves" wherever the cost is worded.
     public static let barelyMovesPoints: Double = 1.0
 
     // MARK: - Evaluate
@@ -171,7 +158,8 @@ public enum ActivityCostEngine {
             let daysToBaseline = forwardDaysToBaseline(taggedDays: taggedDays,
                                                        recoveryByDay: recoveryByDay,
                                                        baselineMean: baselineMean)
-            let confidence: ScoreConfidence = n >= solidSessions ? .solid : .building
+            let confidence: ScoreConfidence =
+                n >= solidSessions && restValues.count >= solidRestDays ? .solid : .building
 
             results.append(ActivityCost(sport: sport, delta: delta,
                                         meanNextMorning: meanNextMorning,
@@ -228,16 +216,10 @@ public enum ActivityCostEngine {
         }
     }
 
-    // MARK: - Stats (self-contained so the Kotlin mirror is line-for-line)
+    // MARK: - Stats
 
     static func mean(_ values: [Double]) -> Double {
         guard !values.isEmpty else { return 0 }
         return values.reduce(0, +) / Double(values.count)
-    }
-
-    /// Round half away from zero to an Int — matches Kotlin's roundToInt for the
-    /// non-negative magnitudes used in `sentence()`.
-    static func roundToInt(_ x: Double) -> Int {
-        Int(x.rounded())
     }
 }

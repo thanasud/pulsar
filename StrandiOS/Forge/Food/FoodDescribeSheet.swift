@@ -93,7 +93,8 @@ struct FoodDescribeSheet: View {
                 failed = true
                 return
             }
-            lines = result.lines.map { FoodCartLine(item: $0.item, grams: $0.grams) }
+            // Amounts read off a photo are estimates, and stay marked as such on the saved entries.
+            lines = result.lines.map { FoodCartLine(item: $0.item, grams: $0.grams, estimatedGrams: image == nil ? nil : $0.grams) }
             unmatched = result.unmatched.map { "\($0.name), \(FoodText.grams($0.grams)) g" }
         }
     }

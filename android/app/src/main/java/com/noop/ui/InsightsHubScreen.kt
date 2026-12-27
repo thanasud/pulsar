@@ -1,5 +1,8 @@
 package com.noop.ui
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -277,21 +280,34 @@ private fun DamageForecast(
             color = Palette.textSecondary,
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+        val perUnitCaption = StudioText.t(if (r.priorDominated) "typical" else "your data")
+        val projectedCaption = if (projected != null) StudioText.t("projected · %@", stepLabel) else StudioText.t("needs a recent day")
+        val tiles: @Composable (Modifier) -> Unit = { tile ->
             StatTile(
-                modifier = Modifier.weight(1f),
+                modifier = tile,
                 label = uiString(R.string.l10n_insights_hub_screen_per_extra_card_unitnoun_a92a5e91, card.unitNoun),
                 value = signed(r.perUnit, card.outcomeSuffix),
-                caption = StudioText.t(if (r.priorDominated) "typical" else "your data"),
+                caption = perUnitCaption,
                 accent = if (r.perUnit < 0) Palette.statusCritical else Palette.statusPositive,
             )
             StatTile(
-                modifier = Modifier.weight(1f),
+                modifier = tile,
                 label = uiString(R.string.l10n_insights_hub_screen_tomorrow_s_card_outcomename_ad70b7f9, card.outcomeName),
                 value = projected?.let { "${it.roundToInt()}${card.outcomeSuffix}" } ?: "—",
-                caption = if (projected != null) StudioText.t("projected · %@", stepLabel) else StudioText.t("needs a recent day"),
+                caption = projectedCaption,
                 accent = domain.color,
             )
+        }
+        // Side by side only where both captions fit on their one line, as iOS; else each tile takes the full width.
+        val measurer = rememberTextMeasurer()
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // The tile pads its text by 14 dp on each side.
+            val room = with(LocalDensity.current) { ((maxWidth - Metrics.gap) / 2 - 28.dp).toPx() }
+            val fits = listOf(perUnitCaption, projectedCaption).all {
+                measurer.measure(it, NoopType.footnote, maxLines = 1).size.width <= room
+            }
+            if (fits) Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) { tiles(Modifier.weight(1f)) }
+            else Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) { tiles(Modifier.fillMaxWidth()) }
         }
     }
 }
@@ -619,7 +635,7 @@ private fun ForgeMoverCard(r: InsightsHubViewModel.Mover, outcome: InsightsOutco
 
 /** A behaviour's colour by what it is about (iOS `BehaviourLook.of`), matched on its id and its name. */
 @Composable
-private fun behaviourTint(question: String): Color {
+internal fun behaviourTint(question: String): Color {
     val q = question.lowercase(Locale.ROOT)
     fun has(vararg words: String) = words.any { q.contains(it) }
     return when {

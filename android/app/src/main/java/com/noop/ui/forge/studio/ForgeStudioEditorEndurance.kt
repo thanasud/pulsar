@@ -185,6 +185,7 @@ private fun StepRow(row: JSONObject, tint: Color, onOpen: () -> Unit, onDelete: 
                      color = colors.text)
                 Text(row.optString("target"), style = Forge.type.footnote.copy(fontWeight = FontWeight.Medium),
                      color = colors.textSecondary)
+                row.str("tip")?.let { Text(it, style = Forge.type.caption, color = colors.textSecondary) }
             }
             Spacer(Modifier.width(8.dp))
             Text(row.optString("length"), style = Forge.type.title2.merge(editorRounded).copy(fontWeight = FontWeight.Bold),

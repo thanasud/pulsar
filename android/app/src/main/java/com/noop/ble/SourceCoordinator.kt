@@ -343,7 +343,15 @@ class SourceCoordinator(
         // the exact underlying throw, and reset lastSeenId so the user can retry after switching away.
         return try {
             val devices = registry.all()
-            if (isWhoop(id, devices)) switchToWhoop(id, devices) else switchToStrap(id, devices)
+            when {
+                // A watch read through Health Connect has no Bluetooth link: its data arrives with the
+                // Health Connect import. Leave the WHOOP alone and only stop a strap that was streaming,
+                // as Apple's `switchToAppleWatch` does.
+                devices.firstOrNull { it.id == id }?.sourceKind == SourceKind.healthConnectWatch.name ->
+                    switchToHealthPlatform()
+                isWhoop(id, devices) -> switchToWhoop(id, devices)
+                else -> switchToStrap(id, devices)
+            }
             true
         } catch (t: Throwable) {
             lastSeenId = null
@@ -420,6 +428,14 @@ class SourceCoordinator(
      * Active device is a generic strap. Pause WHOOP (once, on the WHOOP→strap edge) and run the isolated
      * [StandardHrSource] for this strap's deviceId. Re-running for the SAME id is a no-op.
      */
+    private fun switchToHealthPlatform() {
+        if (onStrap) {
+            tearDownNonWhoopSource()
+            activeStrapId = null
+            onStrap = false
+        }
+    }
+
     private fun switchToStrap(id: String, devices: List<PairedDeviceRow>) {
         if (activeStrapId == id) return   // already streaming this source → no churn
         if (!onStrap) stopWhoop()         // leaving WHOOP for the first non-WHOOP source → pause its BLE

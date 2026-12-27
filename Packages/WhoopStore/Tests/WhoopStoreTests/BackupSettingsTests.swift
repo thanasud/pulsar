@@ -219,6 +219,19 @@ final class BackupSettingsTests: XCTestCase {
         XCTAssertEqual(off["activity.detect"] as? Bool, false, "an explicit off restores as off")
     }
 
+    /// The food block's "log sure blocks without a preview" switch (plan "Topf aus Zutaten", N7) crosses a backup
+    /// as a JSON boolean under the same key on both platforms.
+    func testFoodBlockPreviewSwitchSurvivesARestore() throws {
+        let source = try freshDefaults()
+        source.set(true, forKey: "food.blockSkipPreview")
+        let encoded = try XCTUnwrap(BackupSettings.encode(BackupSettings.snapshot(from: source)))
+        let json = try XCTUnwrap(String(data: encoded, encoding: .utf8))
+        XCTAssertTrue(json.contains(#""food.blockSkipPreview":true"#), json)
+        let destination = try freshDefaults()
+        BackupSettings.apply(BackupSettings.decode(encoded), to: destination)
+        XCTAssertEqual(destination.object(forKey: "food.blockSkipPreview") as? Bool, true)
+    }
+
     func testApplyWritesPlatformKeysAndLeavesUntouchedKeysAlone() throws {
         let defaults = try freshDefaults()
         defaults.set(175.0, forKey: "profile.heightCm") // pre-existing target value, not in payload

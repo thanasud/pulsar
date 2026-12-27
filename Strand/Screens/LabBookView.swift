@@ -83,6 +83,7 @@ struct LabBookView: View {
                     headerCard
                     importCard
                 }
+                BloodPressureCard()
                 if !loaded {
                     ComingSoon.loading("Reading your logbook…", title: "Reading your logbook", symbol: "books.vertical")
                 } else if markers.isEmpty {
@@ -122,7 +123,8 @@ struct LabBookView: View {
             case .success(let urls):
                 if let url = urls.first { importMarkersCsv(url: url) }
             case .failure(let error):
-                NSLog("Import: markers CSV picker failed - \(error.localizedDescription)")
+                lastNotice = said(ImportFailure(error))
+                lastNoticeFailed = true
             }
         }
         .fileImporter(isPresented: $showingReportImporter,
@@ -132,7 +134,7 @@ struct LabBookView: View {
             case .success(let urls):
                 if let url = urls.first { prepareLabReport(url: url) }
             case .failure(let error):
-                reportSummary = String(localized: "Couldn't choose that PDF: \(error.localizedDescription)")
+                reportSummary = said(ImportFailure(error))
                 reportFailed = true
             }
         }
@@ -474,9 +476,9 @@ struct LabBookView: View {
                     reportSummary = String(localized: "Found \(result.candidates.count) readings to review. Nothing has been saved yet.")
                 }
             } catch {
-                reportSummary = String(localized: "Couldn't read that PDF locally: \(error.localizedDescription)")
+                // The two readers name their own causes; anything else is the file's.
+                reportSummary = (error as? LocalizedError)?.errorDescription ?? said(ImportFailure(error))
                 reportFailed = true
-                logImport("Lab Book PDF review failed")
             }
             reportImporting = false
         }
@@ -509,6 +511,12 @@ struct LabBookView: View {
         }
     }
 
+    /// The words for a failed import, with its technical text put in the log.
+    private func said(_ failure: ImportFailure) -> String {
+        logImport("Lab Book failed: \(failure.problem.rawValue) (\(failure.technical))")
+        return ImportProblemText.message(failure.problem, .markers)
+    }
+
     /// Parse a markers CSV (LabMarkerCsvImport) and upsert the readings into the Lab Book
     /// under this device id with the `lab-csv` provenance tag; the daily `lab-book`
     /// projection rides the store's upsert, then a refresh lets Compare/Explore/Coach see
@@ -530,20 +538,20 @@ struct LabBookView: View {
                                      : LabMarkerCsvImport.parse(data: data)
                 let sourceId = isWhoop ? WhoopBiomarkerExportParser.sourceId : LabMarkerCsvImport.sourceId
                 guard !result.fileTooLarge else {
-                    lastNotice = String(localized: "That file is too large for a markers CSV import.")
+                    lastNotice = ImportProblemText.message(.tooLarge, .markers)
                     lastNoticeFailed = true
                     csvImporting = false
                     return
                 }
                 guard result.importedReadings > 0 else {
-                    lastNotice = String(localized: "No usable rows found. Check the file has date, marker and value columns.")
+                    lastNotice = ImportProblemText.message(.nothingUsable, .markers)
                     lastNoticeFailed = true
                     logImport("Lab Book CSV: no usable rows (\(result.skippedRows) skipped)")
                     csvImporting = false
                     return
                 }
                 guard let store = await repo.storeHandle() else {
-                    lastNotice = String(localized: "Couldn't open the local store.")
+                    lastNotice = said(ImportFailure(problem: .storeUnavailable, technical: "store not open"))
                     lastNoticeFailed = true
                     csvImporting = false
                     return
@@ -590,9 +598,8 @@ struct LabBookView: View {
                 lastNoticeFailed = false
                 logImport("Lab Book CSV: \(result.importedReadings) readings, \(result.distinctMarkers) markers, \(result.skippedRows) rejected")
             } catch {
-                lastNotice = String(localized: "Import failed: \(error.localizedDescription)")
+                lastNotice = said(ImportFailure(error))
                 lastNoticeFailed = true
-                logImport("Lab Book CSV failed: \(error.localizedDescription)")
             }
             csvImporting = false
         }
@@ -781,7 +788,7 @@ struct LabBookView: View {
         // Read by category so we cover them all; markers are stored under the strap device id.
         var all: [LabMarkerRow] = []
         for category in LabMarkerCategory.allCases {
-            let rows = (try? await store.labMarkers(deviceId: repo.deviceId, category: category.rawValue)) ?? []
+            let rows = (try? await store.labRecords(deviceId: repo.deviceId, category: category.rawValue)) ?? []
             all.append(contentsOf: rows)
         }
         markers = all.sorted { $0.takenAt < $1.takenAt }
@@ -1107,6 +1114,12 @@ private struct MarkerDetailView: View {
         }
     }
 
+    /// The health store a reading came from; nil for one entered in NOOP.
+    private static func importedFrom(_ row: LabMarkerRow) -> LocalizedStringKey? {
+        guard WhoopStore.healthMarkerSources.contains(row.source) else { return nil }
+        return row.source == "health-connect" ? "From Health Connect" : "From Apple Health"
+    }
+
     private func historyRow(_ row: LabMarkerRow) -> some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
@@ -1124,15 +1137,22 @@ private struct MarkerDetailView: View {
                 }
             }
             Spacer(minLength: 8)
-            Button(role: .destructive) {
-                Task { await onDelete(row.id) }
-            } label: {
-                Image(systemName: "trash")
-                    .font(.system(size: 13))
-                    .foregroundStyle(StrandPalette.statusCritical)
+            // A reading from the phone's health store is changed there; deleting it here would bring it back.
+            if let origin = Self.importedFrom(row) {
+                Text(origin)
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textTertiary)
+            } else {
+                Button(role: .destructive) {
+                    Task { await onDelete(row.id) }
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 13))
+                        .foregroundStyle(StrandPalette.statusCritical)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Delete this reading")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Delete this reading")
         }
         .padding(.vertical, 9)
         .accessibilityElement(children: .combine)
@@ -1220,7 +1240,7 @@ enum LabBookSignals {
     }
 
     static func signedR(_ r: Double) -> String {
-        (r >= 0 ? "+" : "−") + String(format: "%.2f", abs(r))
+        (r >= 0 ? "+" : "−") + UnitFormatter.localizedMark(String(format: "%.2f", abs(r)))
     }
 
     static func strengthWord(_ r: Double) -> String {

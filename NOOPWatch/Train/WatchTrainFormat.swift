@@ -14,8 +14,11 @@ enum WatchTrainFormat {
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
     }
 
-    /// Distances and paces follow the watch's region: kilometres, or miles where miles are used.
-    static var usesMiles: Bool { Locale.current.measurementSystem != .metric }
+    /// Distances and paces follow the unit chosen on the phone; until it has said, the watch's region.
+    static var usesMiles: Bool {
+        if let unit = WatchLink.shared.bundle?.profile?.distanceUnit { return unit == "mi" }
+        return Locale.current.measurementSystem != .metric
+    }
 
     static let metersPerMile = 1609.344
     static let feetPerMeter = 3.28084

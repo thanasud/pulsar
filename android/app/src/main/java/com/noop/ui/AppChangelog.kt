@@ -6,6 +6,7 @@ import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.Watch
 import androidx.compose.ui.graphics.vector.ImageVector
 
 // MARK: - AppChangelog (ported byte-for-byte from Strand/System/AppChangelog.swift)
@@ -26,7 +27,7 @@ object AppChangelog {
      * Bump this when you add a release below. The "What's New" sheet shows automatically when the
      * stored last-seen version is behind this. (Decoupled from the bundle version on purpose.)
      */
-    const val CURRENT_VERSION = "13.1.1"
+    const val CURRENT_VERSION = "13.2.0"
 
     data class Release(
         val version: String,
@@ -37,6 +38,18 @@ object AppChangelog {
 
     /** Newest first. */
     val releases: List<Release> = listOf(
+        Release(
+            version = "13.2.0",
+            title = uiString(R.string.l10n_app_changelog_beyond_the_strap_309d99d9),
+            date = "December 2026",
+            items = listOf(
+                "**NOOP without a strap (Beta).** An Apple Watch, or a watch or ring through Health Connect on Android, can stand in for the strap: its heart rate, HRV and sleep are scored like a strap's.",
+                "**intervals.icu.** Send your workouts and morning wellness there, bring its activities back and train its planned workouts as guided intervals.",
+                "**Train first, plan later.** Three questions give you a workout for today, four gentle weeks can follow, and a guided view shows one set at a time.",
+                "**Food in fewer taps.** Paste a list of what you ate, log a pot once and eat it in portions, and undo any delete from the bar at the bottom.",
+                "**Snappier pages.** Sleep, Health and Training open without the long pauses, and a page reloads only when its own data changed.",
+            ),
+        ),
         Release(
             version = "13.1.1",
             title = uiString(R.string.l10n_app_changelog_calmer_with_your_phone_s_alarm_4314197a),
@@ -2781,6 +2794,12 @@ object AppChangelog {
             icon = Icons.Outlined.VerifiedUser,
             title = uiString(R.string.l10n_app_changelog_whoop_4_0_is_the_supported_16893d9d),
             body = uiString(R.string.onboarding_expectation_whoop_support_body),
+        ),
+        // NOOP without a strap (2026-12-09): a watch is a full device, and its scores are close, not equal.
+        Expectation(
+            icon = Icons.Outlined.Watch,
+            title = uiString(R.string.onboarding_expectation_watch_title),
+            body = uiString(R.string.onboarding_expectation_watch_body),
         ),
         Expectation(
             icon = Icons.Outlined.HourglassEmpty,

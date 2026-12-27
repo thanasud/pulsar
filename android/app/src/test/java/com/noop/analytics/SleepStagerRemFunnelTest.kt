@@ -20,7 +20,6 @@ import org.junit.Test
  * mirror of the REM-funnel cases in SleepStagerTests.swift.
  */
 class SleepStagerRemFunnelTest {
-
     private val dev = "test"
 
     /** 2025-06-10 00:00:00 UTC — an arbitrary fixed midnight (ref % 86400 == 0). */
@@ -109,19 +108,6 @@ class SleepStagerRemFunnelTest {
             d.blockedNoCardiacActivation + d.blockedRespRegular + d.blockedNoRespFallbackBar
         assertEquals("per-epoch reasons must partition the sleep epochs", d.sleepEpochs, attributed)
         assertTrue("summary surfaces the absent resp channel", d.summary.contains("resp=ABSENT"))
-    }
-
-    @Test
-    fun diagnosticIsReadOnly() {
-        // The diagnostic must not perturb the hypnogram stageSession produces for the same window.
-        val start = startAtHour(2)
-        val dur = 90 * 60
-        val grav = stillGravity(start, dur)
-        val hr = hrStream(start, dur, 50)
-        val before = SleepStager.stageSession(start, start + dur, grav, hr, emptyList(), emptyList())
-        SleepStager.remFunnelDiagnostic(start, start + dur, grav, hr, emptyList(), emptyList())
-        val after = SleepStager.stageSession(start, start + dur, grav, hr, emptyList(), emptyList())
-        assertEquals("remFunnelDiagnostic must not change the staged hypnogram", before, after)
     }
 
     // ── #705: PPG-derived / sparse-cardiac WAKE over-report ────────────────────

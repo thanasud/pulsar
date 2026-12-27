@@ -67,6 +67,7 @@ internal fun AcknowledgementsPage(onBack: () -> Unit) {
         val c = credits
         if (c == null) {
             if (failed) Text(stringResource(R.string.fsp6_ack_unavailable), style = Forge.type.subhead, color = colors.textSecondary)
+            else ForgePageLoading()
             return@SettingsColumn
         }
         SettingsCard(title = null, blurb = null) {

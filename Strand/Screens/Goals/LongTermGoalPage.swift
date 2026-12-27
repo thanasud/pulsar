@@ -101,6 +101,7 @@ struct LongTermGoalPage: View {
     @ObservedObject private var tracking = GoalTrackingStore.shared
     @ObservedObject private var goals = CoachGoalStore.shared
     @State private var showJourney = false
+    @State private var editWeightGoal = false
     @State private var showRaise = false
     @State private var raisedTarget: Double = 0
     @State private var allMilestones: [MilestoneTrack.Point]?
@@ -158,6 +159,9 @@ struct LongTermGoalPage: View {
         #endif
         .task { await tracking.refresh(repo: repo) }
         .task { await loadAgeLessWeek() }
+        .sheet(isPresented: $editWeightGoal, onDismiss: { refresh() }) {
+            CoachGoalEditorView(isOnboarding: false, editingGoalId: goalId)
+        }
         .sheet(isPresented: $showJourney) { JourneyView(goalId: goalId) }
         .sheet(isPresented: $showRaise) { raiseSheet }
         .sheet(isPresented: Binding(get: { allMilestones != nil }, set: { if !$0 { allMilestones = nil } })) {
@@ -377,6 +381,13 @@ struct LongTermGoalPage: View {
             sectionHeader(String(localized: "Manage"))
             NoopCard(padding: 0) {
                 VStack(spacing: 0) {
+                    if snapshot.goal.kind == .weight, snapshot.goal.measure?.band == nil {
+                        Button { editWeightGoal = true } label: {
+                            manageRow("Edit goal", icon: "pencil", chevron: true)
+                        }
+                        .buttonStyle(.plain)
+                        rowDivider
+                    }
                     Button { showJourney = true } label: {
                         manageRow("Details and history", icon: "clock.arrow.circlepath", chevron: true)
                     }
@@ -511,7 +522,7 @@ private struct LongTermGoalTipCard: View {
                 .accessibilityHint("Opens the AI coach with this goal's figures.")
             }
         }
-        .task(id: stateKey) {
+        .taskEvenWhileEmpty(id: stateKey) {
             guard coachEnabled else { return }
             await tips.refreshIfNeeded(goal: goal, reading: reading, coach: coach)
         }

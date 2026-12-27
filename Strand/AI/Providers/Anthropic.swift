@@ -31,7 +31,8 @@ struct AnthropicClient: AIProviderClient {
                   .trimmingCharacters(in: .whitespacesAndNewlines) as String?, !text.isEmpty else {
             throw emptyReplyError(json)
         }
-        return text
+        return CoachOutputBudget.marked(
+            text, stoppedAtLimit: SseDeltas.anthropicStoppedAtLimit(stopReason: json["stop_reason"] as? String))
     }
 
     func send(
@@ -68,7 +69,8 @@ struct AnthropicClient: AIProviderClient {
                   .trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
             throw emptyReplyError(json)   // #1074: surface the provider's real error if the 200 body has one
         }
-        return text
+        return CoachOutputBudget.marked(
+            text, stoppedAtLimit: SseDeltas.anthropicStoppedAtLimit(stopReason: json["stop_reason"] as? String))
     }
 
     /// K1: Stream via `stream: true`. Anthropic SSE uses typed events; we extract `content_block_delta`
@@ -87,7 +89,7 @@ struct AnthropicClient: AIProviderClient {
 
         let body: [String: Any] = [
             "model": model,
-            "max_tokens": 4096,
+            "max_tokens": CoachOutputBudget.maxTokens,
             "system": systemPrompt,
             "messages": wire,
             "stream": true
@@ -100,28 +102,36 @@ struct AnthropicClient: AIProviderClient {
         req.setValue("application/json", forHTTPHeaderField: "content-type")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
 
+        var stoppedAtLimit = false
         try await performStreamingRequest(req, session: session) { payload in
             if let delta = SseDeltas.anthropicDelta(payload) {
                 onDelta(delta)
             }
+            if SseDeltas.anthropicStoppedAtLimit(stopReason: SseDeltas.anthropicStopReason(payload: payload)) {
+                stoppedAtLimit = true
+            }
         }
+        if stoppedAtLimit { onDelta(CoachOutputBudget.cutoffNote) }
     }
 
-    func fetchModels(key: String, session: URLSession) async throws -> [String] {
-        var req = URLRequest(url: AIProvider.anthropic.modelsEndpoint)
-        req.httpMethod = "GET"
+    func fetchModels(key: String, session: URLSession) async throws -> ModelListing {
+        let url = AIProvider.anthropic.modelsEndpoint.appending(queryItems: [URLQueryItem(name: "limit", value: "1000")])
+        var req = URLRequest(url: url)
         req.setValue(key, forHTTPHeaderField: "x-api-key")
         req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
-
-        return parseModels(try await performRequest(req, session: session))
+        return parseListing(try await ModelPages.anthropic.fetch(req, session: session))
     }
 
-    /// Pure: unwrap the `/models` body into ids (Anthropic keeps all non-empty). No network — unit-tested.
-    func parseModels(_ json: [String: Any]) -> [String] {
-        guard let list = json["data"] as? [[String: Any]] else { return [] }
-        return list.compactMap { row in
-            guard let id = row["id"] as? String, !id.isEmpty else { return nil }
+    /// Anthropic lists newest first. Deprecated models remain callable, but never become a recommendation.
+    func parseListing(_ rows: [[String: Any]]) -> ModelListing {
+        var pick: String?
+        let ids = rows.compactMap { row -> String? in
+            guard let id = row["id"] as? String, !id.isEmpty, row["lifecycle"] as? String != "retired" else { return nil }
+            if pick == nil, row["line"] as? String == "sonnet", row["lifecycle"] as? String == "active" {
+                pick = id
+            }
             return id
         }
+        return ModelListing(ids: ids, recommended: pick)
     }
 }

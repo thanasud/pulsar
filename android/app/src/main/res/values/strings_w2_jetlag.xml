@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Forge wave 2: the jet-lag plan (iOS ForgeJetLag.swift). English only; the translation pass adds the languages. -->
+<resources>
+    <string name="w2_jetlag_title">Time zone change</string>
+    <string name="w2_jetlag_all_in">Plan a time zone change</string>
+    <string name="w2_jetlag_all_in_sub">Light and sleep times for a trip</string>
+    <plurals name="w2_jetlag_hours_ahead">
+        <item quantity="one">%d hour ahead</item>
+        <item quantity="other">%d hours ahead</item>
+    </plurals>
+    <plurals name="w2_jetlag_hours_behind">
+        <item quantity="one">%d hour behind</item>
+        <item quantity="other">%d hours behind</item>
+    </plurals>
+    <string name="w2_jetlag_hm_ahead">%1$d h %2$d min ahead</string>
+    <string name="w2_jetlag_hm_behind">%1$d h %2$d min behind</string>
+    <string name="w2_jetlag_card_day">Day %1$d of %2$d: %3$s compared with before.</string>
+    <string name="w2_jetlag_card_today">Today: daylight %1$s to %2$s, keep the light low %3$s to %4$s, bed around %5$s.</string>
+    <string name="w2_jetlag_see_plan">See the plan</string>
+    <string name="w2_jetlag_not_this_trip">Not for this trip</string>
+    <string name="w2_jetlag_not_this_trip_hint">stop offering the plan for this trip</string>
+    <string name="w2_jetlag_notification_title">New time zone</string>
+    <string name="w2_jetlag_notification_body">Your phone is now %1$s. Forge has a plan for light and sleep to help your body clock follow.</string>
+    <string name="w2_jetlag_channel">Time zone changes</string>
+    <string name="w2_jetlag_day_of">Day %1$d of %2$d of your plan</string>
+    <string name="w2_jetlag_starts">Starts %1$s, %2$d days</string>
+    <string name="w2_jetlag_ended">This plan has ended. Your body clock should be on local time by now.</string>
+    <string name="w2_jetlag_pace">Your body clock moves about an hour a day. This plan moves your sleep from your old time to local time over %1$d days.</string>
+    <string name="w2_jetlag_basis_standard">It starts from a standard night, %1$s to %2$s, because the strap has not seen enough of your nights yet.</string>
+    <string name="w2_jetlag_basis_nights">It starts from your usual sleep before the trip, %1$s to %2$s, read from your last %3$d nights.</string>
+    <string name="w2_jetlag_guidance">General guidance from body clock research on light and sleep timing, not a measurement of your body clock. Times are local time where you are going.</string>
+    <string name="w2_jetlag_day">Day %1$d</string>
+    <string name="w2_jetlag_today">Today</string>
+    <string name="w2_jetlag_light">Seek daylight %1$s to %2$s</string>
+    <string name="w2_jetlag_dim">Keep the light low %1$s to %2$s</string>
+    <string name="w2_jetlag_bed">Bed around %1$s, up around %2$s</string>
+    <string name="w2_jetlag_coffee">If you drink coffee, the last one by %1$s</string>
+    <string name="w2_jetlag_no_plan_needed">Your body clock is off by less than an hour and follows within a day, no plan needed.</string>
+    <string name="w2_jetlag_plan_different">Plan a different trip</string>
+    <string name="w2_jetlag_decline">Don\'t offer it for this trip</string>
+    <string name="w2_jetlag_decline_sub">No card on Today and no notification</string>
+    <string name="w2_jetlag_remove">Remove trip</string>
+    <string name="w2_jetlag_remove_confirm">Remove this trip?</string>
+    <string name="w2_jetlag_cancel">Cancel</string>
+    <string name="w2_jetlag_empty_title">No trip planned</string>
+    <string name="w2_jetlag_empty_body">Crossing time zones? Enter where you are going and when, and Forge plans light and sleep day by day from your usual nights. When your phone changes time zone by two hours or more, Forge offers this by itself.</string>
+    <string name="w2_jetlag_plan_trip">Plan a trip</string>
+    <string name="w2_jetlag_difference">Time difference</string>
+    <string name="w2_jetlag_same_time">Same time as here</string>
+    <string name="w2_jetlag_of_here">%1$s of here</string>
+    <string name="w2_jetlag_travel_day">Travel day</string>
+    <string name="w2_jetlag_only_difference">Only the time difference is kept, never where you are going.</string>
+    <string name="w2_jetlag_make_plan">Make the plan</string>
+    <string name="w2_jetlag_choose">Choose</string>
+</resources>

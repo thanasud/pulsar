@@ -159,7 +159,8 @@ fun ForgeExerciseLibrary(onClose: () -> Unit, multiple: Boolean = false,
     }
     if (musclePicker) catalog?.let { cat ->
         ForgeExerciseMusclePicker(cat, onClose = { musclePicker = false }, onOpen = { selected = it },
-            onPick = if (onPicked != null) ({ id: String -> choose(id) }) else null, picked = picked.toSet())
+            onPick = if (onPicked != null) ({ id: String -> choose(id) }) else null, picked = picked.toSet(),
+            favorites = favorites, onFavorite = ::toggleFavorite)
         return
     }
     if (importResult != null || importFailed) AlertDialog(onDismissRequest = { importResult = null; importFailed = false },
@@ -177,12 +178,18 @@ fun ForgeExerciseLibrary(onClose: () -> Unit, multiple: Boolean = false,
     }
     val muscleLabels = c?.muscles.orEmpty().associateWith { muscleName(it) }
     val equipmentLabels = c?.equipment.orEmpty().associateWith { equipmentName(it) }
-    val shown = remember(c, query, region, muscle, equipment, mode, favoritesOnly, favorites, muscleLabels, equipmentLabels) {
+    // The core's search beside the plain one: "RDL", words in any order, a letter off. Kept while the next answer comes.
+    var found by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(query, c, done) {
+        found = if (query.isBlank() || c == null) emptyList()
+                else core(context) { com.noop.core.CoreStrengthRound.search(query.trim(), done.map { it.id }) }.orEmpty()
+    }
+    val shown = remember(c, query, region, muscle, equipment, mode, favoritesOnly, favorites, muscleLabels, equipmentLabels, found) {
         ExerciseLibraryFilters(query, region, muscle, equipment, mode, favoritesOnly)
-            .apply(c?.exercises.orEmpty(), favorites, muscleLabels, equipmentLabels, c?.availableExerciseIds.orEmpty().toSet())
+            .apply(c?.exercises.orEmpty(), favorites, muscleLabels, equipmentLabels, c?.availableExerciseIds.orEmpty().toSet(), found)
     }
     val filtersActive = region != null || muscle != null || mode != null || equipment != null || favoritesOnly
-    val favoriteRows = remember(c, favorites) { c?.exercises.orEmpty().filter { it.id in favorites } }
+    val favoriteRows = remember(c, favorites) { c?.exercises.orEmpty().filter { it.id in favorites }.sortedBy { it.title.lowercase() } }
     val showFavorites = !favoritesOnly && favoriteRows.isNotEmpty() && query.isBlank() && !filtersActive
     val doneRows = remember(c, done) {
         val byId = c?.exercises.orEmpty().associateBy { it.id }
@@ -228,7 +235,8 @@ fun ForgeExerciseLibrary(onClose: () -> Unit, multiple: Boolean = false,
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) }, colors = forgeFieldColors(Forge.colors.surface),
                 shape = RoundedCornerShape(ForgeMetrics.groupedRadius))
         }
-        if (!loaded || importing) section { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        if (!loaded && c == null) section { ForgePageLoading(cards = 3) }
+        else if (!loaded || importing) section { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if (loaded && c == null) section { ForgeCard(Modifier.fillMaxWidth()) {
             ReportNote(stringResource(R.string.forge_library_unavailable))
             TextButton(onClick = { revision++ }) { Text(stringResource(R.string.forge_report_retry)) }
@@ -265,7 +273,7 @@ fun ForgeExerciseLibrary(onClose: () -> Unit, multiple: Boolean = false,
                 itemsIndexed(favoriteRows, key = { _, row -> "fav-" + row.id }) { index, row ->
                     LibraryRow(row, libraryMetadata(row, muscleLabels, equipmentLabels), true, index, favoriteRows.size,
                         onOpen = { selected = row.id }, onPick = if (onPicked != null) ({ choose(row.id) }) else null,
-                        picked = row.id in picked)
+                        picked = row.id in picked, onFavorite = { toggleFavorite(row.id) })
                 }
             }
             // What this wearer has done before, with their own record instead of the catalogue's description.
@@ -276,7 +284,7 @@ fun ForgeExerciseLibrary(onClose: () -> Unit, multiple: Boolean = false,
                                    ?: com.noop.core.StudioText.t("%lld sessions", record.sessions),
                         row.id in favorites, index, doneRows.size,
                         onOpen = { selected = row.id }, onPick = if (onPicked != null) ({ choose(row.id) }) else null,
-                        picked = row.id in picked)
+                        picked = row.id in picked, onFavorite = { toggleFavorite(row.id) })
                 }
             }
             section { LibrarySectionTitle(stringResource(R.string.forge_library_all_exercises), stringResource(R.string.forge_library_count, shown.size)) }
@@ -287,7 +295,7 @@ fun ForgeExerciseLibrary(onClose: () -> Unit, multiple: Boolean = false,
             itemsIndexed(shown, key = { _, row -> row.id }) { index, row ->
                 LibraryRow(row, libraryMetadata(row, muscleLabels, equipmentLabels), row.id in favorites, index, shown.size,
                     onOpen = { selected = row.id }, onPick = if (onPicked != null) ({ choose(row.id) }) else null,
-                    picked = row.id in picked)
+                    picked = row.id in picked, onFavorite = { toggleFavorite(row.id) })
             }
             section { Spacer(Modifier.height(ForgeMetrics.space3)) }
             section { ForgeCard(Modifier.fillMaxWidth()) {
@@ -376,7 +384,7 @@ private val libraryRowTextInset = libraryRowPadding + libraryRowPicture + librar
 /** One exercise as `ExerciseLibraryRow` draws it, a segment of the grouped card it belongs to. */
 @Composable
 internal fun LibraryRow(row: CoreTrainingLibrary.Row, subtitle: String, favorite: Boolean, index: Int, count: Int,
-                        onOpen: () -> Unit, onPick: (() -> Unit)?, picked: Boolean = false) {
+                        onOpen: () -> Unit, onPick: (() -> Unit)?, picked: Boolean = false, onFavorite: () -> Unit) {
     val colors = Forge.colors
     Column(Modifier.fillMaxWidth().clip(groupedShape(index, count)).background(colors.surface)) {
         // The separator meets the title, so its inset follows the row's own leading geometry rather
@@ -394,8 +402,13 @@ internal fun LibraryRow(row: CoreTrainingLibrary.Row, subtitle: String, favorite
                 Text(row.title, style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold), color = colors.text)
                 Text(subtitle, style = Forge.type.caption, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (favorite) Icon(Icons.Rounded.Star, stringResource(R.string.forge_library_favorites),
-                tint = ForgeTokens.Color.systemYellow.resolve(), modifier = Modifier.size(16.dp))
+            // Stars or unstars right in the list (iOS `ExerciseLibraryRow`), so the ones used often gather on top.
+            Box(Modifier.size(width = 36.dp, height = 44.dp)
+                    .clickable(role = Role.Button, onClick = onFavorite),
+                contentAlignment = Alignment.Center) {
+                Icon(if (favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, stringResource(if (favorite) R.string.forge_library_unfavorite else R.string.forge_library_favorite) + ", " + row.title,
+                     tint = if (favorite) ForgeTokens.Color.systemYellow.resolve() else colors.textTertiary, modifier = Modifier.size(20.dp))
+            }
             if (onPick != null) {
                 Row(Modifier.clip(CircleShape).background(colors.accent.copy(alpha = 0.14f)).clickable(role = Role.Button, onClick = onPick)
                         .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -507,9 +520,25 @@ private fun LibraryFilterSheet(c: CoreTrainingLibrary.Catalog, region: String?, 
     }
 }
 
+/** One exercise's library page (the movement, its muscles and the wearer's history of it) from outside the library,
+ *  as the logger's "Exercise history" opens it. */
+@Composable
+fun ForgeExerciseDetailPage(id: String, onClose: () -> Unit, instructionsFirst: Boolean = false) {
+    val context = LocalContext.current
+    val prefs = remember(context) { NoopPrefs.of(context) }
+    var payload by remember { mutableStateOf(prefs.getString(FAVORITES, "").orEmpty()) }
+    val favorites = remember(payload) { payload.lineSequence().filter { it.isNotBlank() }.toSet() }
+    LibraryExercisePage(id, id in favorites, {
+        val values = favorites.toMutableSet()
+        if (!values.add(id)) values.remove(id)
+        payload = values.sorted().joinToString("\n")
+        prefs.edit().putString(FAVORITES, payload).apply()
+    }, onClose, onPick = null, onAdded = null, instructionsFirst = instructionsFirst)
+}
+
 @Composable
 private fun LibraryExercisePage(id: String, favorite: Boolean, toggleFavorite: () -> Unit, onClose: () -> Unit,
-                                onPick: (() -> Unit)?, onAdded: (() -> Unit)?) {
+                                onPick: (() -> Unit)?, onAdded: (() -> Unit)?, instructionsFirst: Boolean = false) {
     val context = LocalContext.current
     val units = strengthUnits()
     val scope = rememberCoroutineScope()
@@ -527,7 +556,7 @@ private fun LibraryExercisePage(id: String, favorite: Boolean, toggleFavorite: (
     BackHandler { if (!adding) onClose() }
     SettingsColumn {
         PageTitle(stringResource(R.string.forge_report_exercise), onClose)
-        if (!loaded) { LinearProgressIndicator(Modifier.fillMaxWidth()); return@SettingsColumn }
+        if (!loaded) { ForgePageLoading(cards = 3); return@SettingsColumn }
         val d = detail ?: run {
             ForgeCard(Modifier.fillMaxWidth()) {
                 ReportNote(stringResource(R.string.forge_library_unavailable))
@@ -537,6 +566,8 @@ private fun LibraryExercisePage(id: String, favorite: Boolean, toggleFavorite: (
         }
         val e = d.exercise
         ForgeLocalExerciseMedia(e.id, e.title)
+        // Whoever asked how the exercise goes reads that first.
+        if (instructionsFirst) ExerciseInstructions(d.instructions)
         ForgeCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(e.title, style = Forge.type.title2, color = Forge.colors.text, modifier = Modifier.weight(1f))
@@ -562,16 +593,7 @@ private fun LibraryExercisePage(id: String, favorite: Boolean, toggleFavorite: (
             ForgeBodyMap(if (ProfileStore.from(context).sex == "female") "female" else "male", side, fills,
                 Modifier.fillMaxWidth().height(ForgeMetrics.chartHeight), e.title)
         }
-        OverlineHeader(stringResource(R.string.forge_library_how), stringResource(R.string.forge_library_instructions))
-        ForgeCard(Modifier.fillMaxWidth()) {
-            if (d.instructions.isEmpty()) ReportNote(stringResource(R.string.forge_library_no_instructions))
-            d.instructions.forEachIndexed { index, text ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
-                    Text((index + 1).toString(), style = Forge.type.headline, color = Forge.colors.accent)
-                    Text(text, style = Forge.type.subhead, color = Forge.colors.text, modifier = Modifier.weight(1f))
-                }
-            }
-        }
+        if (!instructionsFirst) ExerciseInstructions(d.instructions)
         OverlineHeader(stringResource(R.string.forge_library_your_history), stringResource(R.string.forge_library_this_exercise))
         ForgeCard(Modifier.fillMaxWidth()) {
             if (d.records.sessions == 0) ReportNote(stringResource(R.string.forge_library_no_history))
@@ -611,6 +633,20 @@ private fun LibraryExercisePage(id: String, favorite: Boolean, toggleFavorite: (
         }) { Text(stringResource(R.string.forge_library_add_workout)) }
         if (failed) ReportNote(stringResource(R.string.forge_library_add_failed))
         Spacer(Modifier.height(ForgeMetrics.space4))
+    }
+}
+
+@Composable
+private fun ExerciseInstructions(steps: List<String>) {
+    OverlineHeader(stringResource(R.string.forge_library_how), stringResource(R.string.forge_library_instructions))
+    ForgeCard(Modifier.fillMaxWidth()) {
+        if (steps.isEmpty()) ReportNote(stringResource(R.string.forge_library_no_instructions))
+        steps.forEachIndexed { index, text ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
+                Text((index + 1).toString(), style = Forge.type.headline, color = Forge.colors.accent)
+                Text(text, style = Forge.type.subhead, color = Forge.colors.text, modifier = Modifier.weight(1f))
+            }
+        }
     }
 }
 

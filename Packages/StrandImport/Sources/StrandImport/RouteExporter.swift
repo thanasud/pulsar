@@ -314,7 +314,7 @@ public enum RouteExporter {
     /// numbers. Strava and Garmin pick the activity type from this pair, so a strength session goes out as
     /// training / strength_training rather than generic. Matched on the name with case, spaces and
     /// punctuation removed, the same key `ActivityMETCatalog` uses; anything unknown is generic.
-    static func fitSportPair(_ sport: String?) -> (sport: Int, subSport: Int) {
+    public static func fitSportPair(_ sport: String?) -> (sport: Int, subSport: Int) {
         let key = (sport ?? "").lowercased().filter { $0.isLetter }
         switch key {
         case "run", "running", "jog", "jogging": return (1, 0)

@@ -358,9 +358,19 @@ public enum TrainingLoad {
     public static func relativeLoad(dailyByDay: [String: Double], through day: String,
                                     unknownDays: Set<String> = [],
                                     coverage: ComparisonCoverage = .complete) -> RelativeLoadReading {
-        guard let firstDay = (Set(dailyByDay.keys).union(unknownDays)).min() else {
-            return relativeLoad(daily: [], coverage: coverage)
-        }
+        relativeLoad(dailyByDay: dailyByDay, through: day, unknownDays: unknownDays,
+                     firstDay: firstLoadDay(dailyByDay: dailyByDay, unknownDays: unknownDays), coverage: coverage)
+    }
+
+    /// The first load or explicitly unknown training day of a dated series, nil for an empty one. It walks the whole
+    /// history, so a caller that reads many days of one series asks once and hands the answer on.
+    static func firstLoadDay(dailyByDay: [String: Double], unknownDays: Set<String>) -> String? {
+        [dailyByDay.keys.min(), unknownDays.min()].compactMap { $0 }.min()
+    }
+
+    static func relativeLoad(dailyByDay: [String: Double], through day: String, unknownDays: Set<String>,
+                             firstDay: String?, coverage: ComparisonCoverage) -> RelativeLoadReading {
+        guard let firstDay else { return relativeLoad(daily: [], coverage: coverage) }
         let available = max(0, StrengthSession.daysBetween(firstDay, and: day)) + 1
         let count = min(personalBaselineWeeks * recentWindow, available)
         var cursor = WeeklyDigestEngine.addDays(day, -(count - 1))

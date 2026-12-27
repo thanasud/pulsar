@@ -362,6 +362,14 @@ struct EnergyHeroCard: View {
         }
     }
 
+    /// With no figure on the page there is no estimate to explain, only the strap that has not synced. Nil once
+    /// there is a figure, or when no sync is awaited.
+    var figurelessNote: LocalizedStringKey? {
+        guard summary.totalBurnedSoFar == nil else { return nil }
+        let waiting: LocalizedStringKey = "Your strap hasn't synced today yet — this is an estimate until it does."
+        return qualityNote == waiting ? "Your strap hasn't synced today yet." : nil
+    }
+
     /// Same wording, same rules as the Today card — including the one that stops NOOP blaming a
     /// strap that simply has not synced (`EnergyCard.unmeasuredNote`).
     var qualityNote: LocalizedStringKey? {

@@ -1,13 +1,11 @@
 #if os(iOS)
 import SwiftUI
+import StrandCore
 import StrandDesign
 import StrandAnalytics
 
 /// Pushes inside the redesign's Settings sheet that are not a `MoreDestination`.
 enum ForgeSettingsRoute: Hashable {
-    /// The full former More index (every screen, with search). No longer listed in Settings, where the one
-    /// search covers every screen; kept as a route for deep links.
-    case allFeatures
     /// How Charge, Effort and Rest are scored: the guide and the model, as one page.
     case scoringGuide
     /// The grouped Strap page and the Devices and data sources page.
@@ -31,6 +29,11 @@ struct ForgeSettingsView<DeviceRow: View>: View {
     @ViewBuilder var deviceRow: () -> DeviceRow
 
     @EnvironmentObject private var profile: ProfileStore
+<<<<<<< HEAD
+=======
+    @EnvironmentObject private var watch: WatchSessionBridge
+    @EnvironmentObject private var repo: Repository
+>>>>>>> v13.2.0-dx
     @Environment(\.dismiss) private var dismiss
     @AppStorage(CoachFeaturePrefs.enabledKey) private var coachEnabled = false
 
@@ -59,10 +62,12 @@ struct ForgeSettingsView<DeviceRow: View>: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    NavigationLink(value: ForgeSettingsRoute.strap) {
-                        ForgeStrapRow()
+                    StrapOnly {
+                        NavigationLink(value: ForgeSettingsRoute.strap) {
+                            ForgeStrapRow()
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
                 // Goals live on the "You" page since 2026-12-05; one home, not two.
                 SettingsList {
@@ -71,6 +76,7 @@ struct ForgeSettingsView<DeviceRow: View>: View {
                     hubRow(.alerts, icon: SettingsPage.notifications.icon, tint: SettingsPage.notifications.forgeTint,
                            title: "Alerts and shortcuts", subtitle: "Alerts, reminders and Siri")
                 }
+<<<<<<< HEAD
                 SettingsList {
                     hubRow(.look, icon: SettingsPage.appearance.icon, tint: SettingsPage.appearance.forgeTint,
                            title: "Look and language", subtitle: "Theme, Today cards, language and units")
@@ -78,6 +84,58 @@ struct ForgeSettingsView<DeviceRow: View>: View {
                            title: "Data and scores", subtitle: "Backup, Apple Health, storage and calculations")
                     hubRow(.help, icon: SettingsPage.help.icon, tint: SettingsPage.help.forgeTint,
                            title: "Help and about", subtitle: "Guides, diagnostics and version")
+=======
+                // One "Strap" entry above holds the strap, its actions, battery and recording and the devices
+                // (navigation round 2026-12-17); the watch keeps its own row while one is paired or is the wearer's
+                // device. The row is the NOOP app on the watch, named so, because the watch can be the data source
+                // (through Apple Health) while that app is not installed: when this installation cannot use it, the
+                // row is greyed out with the one reason `AppleWatchAvailability` gives (signature, bundle, pairing).
+                if watch.hasPairedWatch || repo.activeDeviceIsAppleWatch {
+                    SettingsList {
+                    if case .unusable(let reason) = AppleWatchAvailability.watchApp(
+                        AppleWatchAvailabilityReader.facts(watch: watch)) {
+                        // Grey says the watch app cannot be used here: a status, not a topic.
+                        ForgeHubRowLabel(icon: SettingsIcon("applewatch", tint: .gray),
+                                         title: Text("NOOP on Apple Watch"),
+                                         subtitle: Text(verbatim: AppleWatchAvailabilityReader.text(reason)))
+                            .opacity(0.5)
+                            .accessibilityElement(children: .combine)
+                    } else {
+                        NavigationLink(value: ForgeSettingsRoute.appleWatch) {
+                            ForgeHubRowLabel(icon: SettingsIcon("applewatch", topic: .device),
+                                             title: Text("NOOP on Apple Watch"),
+                                             subtitle: Text("Start page, zones, splits, animations"))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    }
+                }
+                group("Look and language") {
+                    pageRow(.appearance, value: profileValue)
+                    pageRow(.todayTrends)
+                    pageRow(.languageUnits, value: languageValue)
+                }
+                group("Reminders and shortcuts") {
+                    pageRow(.notifications, title: "Alerts and reminders")
+                    pageRow(.siri)
+                }
+                group("Data and calculation") {
+                    pageRow(.dataBackup)
+                    NavigationLink(value: ForgeSettingsRoute.devicesSources) {
+                        // Data sources are the water topic, which Data & Backup holds here; mint is free.
+                        ForgeHubRowLabel(icon: SettingsIcon("square.and.arrow.down", hue: .mint),
+                                         title: Text("Data sources"),
+                                         subtitle: Text("Imports, Apple Health and where steps come from"))
+                    }
+                    .buttonStyle(.plain)
+                    pageRow(.calculations)
+                }
+                group("Help and more") {
+                    pageRow(.help)
+                    pageRow(.roadmap)
+                    pageRow(.lab)
+                    pageRow(.about)
+>>>>>>> v13.2.0-dx
                 }
             }
             .padding(.horizontal, NoopMetrics.screenPadding)
@@ -114,7 +172,7 @@ struct ForgeSettingsView<DeviceRow: View>: View {
     /// line the Settings search shows, so the two never describe a page differently).
     private func pageRow(_ page: SettingsPage, title: LocalizedStringKey? = nil, value: String? = nil) -> some View {
         NavigationLink(value: MoreDestination.settingsPage(page)) {
-            ForgeHubRowLabel(icon: SettingsIcon(page.icon, tint: page.forgeTint),
+            ForgeHubRowLabel(icon: page.menuIcon,
                              title: title.map { Text($0) } ?? Text(page.title),
                              subtitle: Text(page.subtitle), value: value)
         }
@@ -173,7 +231,9 @@ struct ForgeHubRowLabel: View {
 
 /// The strap's row at the head of the index with its state under the name. Its own view, so the strap's
 /// ticks redraw only this row. The state is the one strap battery status (`StrapBatteryStatusReader`)
-/// the battery page and the strap settings show, so this row cannot claim a level they do not.
+/// the battery page and the strap settings show, so this row cannot claim a level they do not. The row carries
+/// the strap page's device tile like every other row (owner, 2026-12-18); the level and how fresh it is are in
+/// the line under the name, which is where the ring beside it used to repeat them.
 private struct ForgeStrapRow: View {
     var body: some View {
         StrapBatteryStatusReader { status, _ in
@@ -182,22 +242,8 @@ private struct ForgeStrapRow: View {
     }
 
     private func row(_ status: StrapBatteryStatus) -> some View {
-        let fraction = status.strapIsActive ? status.percent.map { CGFloat($0 / 100) } : nil
-        return HStack(spacing: SettingsListMetrics.gap) {
-            ZStack {
-                Circle().strokeBorder(ForgeColor.fill, lineWidth: NoopMetrics.space1)
-                if let fraction {
-                    // Full colour for a level from the live link; a level from an earlier link is drawn
-                    // quieter, so the ring never looks like a current reading it is not.
-                    Circle().trim(from: 0, to: fraction)
-                        .stroke(ForgeColor.charge.opacity(status.isLive ? 1 : 0.4),
-                                style: StrokeStyle(lineWidth: NoopMetrics.space1, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .padding(NoopMetrics.spaceHalf)
-                }
-            }
-            .frame(width: SettingsListMetrics.tile, height: SettingsListMetrics.tile)
-            .accessibilityHidden(true)
+        HStack(spacing: SettingsListMetrics.gap) {
+            SettingsTile(icon: SettingsPage.strap.menuIcon)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Strap").font(.system(.body, weight: .medium)).foregroundStyle(ForgeColor.text)
                 Text(StrapBatteryCopy.summary(status)).font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)

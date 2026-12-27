@@ -41,8 +41,8 @@ extension WhoopStore {
     /// An unreadable muscle name is skipped rather than dropped into `.other`: a row written by a
     /// build that knew a group this one does not is evidence about a muscle we cannot name, and
     /// filing it under "other" would put it in the wrong muscle's fit.
-    public func muscleRecoveryFeedback(since from: Int = 0) async throws -> [MuscleRecoveryFeedback] {
-        try syncRead { db in
+    public nonisolated func muscleRecoveryFeedback(since from: Int = 0) async throws -> [MuscleRecoveryFeedback] {
+        try await asyncRead { db in
             try Row.fetchAll(db, sql: """
                 SELECT muscleGroup, ts, feeling FROM muscleRecoveryFeedback
                 WHERE ts >= ? ORDER BY ts ASC

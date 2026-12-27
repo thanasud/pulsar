@@ -47,6 +47,22 @@ struct BackupSyncView: View {
     // Import of a file from outside the folder that is over the size NOOP restores without asking (#1807).
     @State private var showOversizeImport = false
     @State private var oversizeImportMessage = ""
+    /// "Undo restore" from the safety copy written before the last restore (package E), or nil.
+    @State private var undoOffer: RestoreSafetyNet.Record?
+    @State private var confirmUndo = false
+    @State private var confirmKeep = false
+    /// A restore that stopped because the safety copy could not be written, to offer it without one.
+    @State private var safetyStop: SafetyStop?
+    @State private var safetyStopMessage = ""
+    @State private var lastImportOversize = false
+    /// After a restore: the database changed under the running app, which has to start again.
+    @State private var showRestart = false
+    @State private var restartTitle = ""
+
+    private enum SafetyStop: Equatable {
+        case folder(FolderBackup.Snapshot)
+        case file(allowOversize: Bool)
+    }
 
     var body: some View {
         ScreenScaffold(
@@ -69,7 +85,10 @@ struct BackupSyncView: View {
         .alert(alertTitle, isPresented: $showAlert) {
             Button("OK", role: .cancel) {}
         } message: { Text(alertMessage) }
-        .task { reloadList() }
+        .task {
+            reloadList()
+            undoOffer = RestoreSafetyCopy.offer()
+        }
         .onChangeCompat(of: folderLabel) { _ in reloadList() }
         // What to do with one backup in the list.
         .confirmationDialog(chosen.map { primaryLabel($0) } ?? "", isPresented: Binding(
@@ -97,15 +116,53 @@ struct BackupSyncView: View {
                 if chosen != nil { confirmRestore = true }
             }
         }
-        // Explicit in-app destructive confirmation BEFORE any overwrite (must-fix #2).
+        // Explicit in-app destructive confirmation BEFORE any overwrite (must-fix #2). NOOP saves a copy of what it
+        // holds first, so the restore can be undone from this page (package E).
         .alert("Restore this backup?", isPresented: $confirmRestore, presenting: pendingRestore) { snap in
             Button("Replace all data", role: .destructive) { runRestore(snap) }
             Button("Cancel", role: .cancel) { pendingRestore = nil }
         } message: { snap in
             // A hand-named file with no resolved date (timeMs 0) confirms by NAME, not "1 Jan 1970".
             Text(snap.timeMs > 0
-                ? "Replace all current data with the backup from \(absoluteTime(snap.timeMs))? This cannot be undone."
-                : "Replace all current data with the backup \(snap.name)? This cannot be undone.")
+                ? "Replace all current data with the backup from \(absoluteTime(snap.timeMs))? NOOP saves a copy of your current data first, so you can undo it here."
+                : "Replace all current data with the backup \(snap.name)? NOOP saves a copy of your current data first, so you can undo it here.")
+        }
+        // The copy could not be written: the restore did not run. It can still run without one, said plainly.
+        .alert("No copy of your current data", isPresented: Binding(
+            get: { safetyStop != nil }, set: { if !$0 { safetyStop = nil } }
+        ), presenting: safetyStop) { stop in
+            Button("Restore without a copy", role: .destructive) {
+                safetyStop = nil
+                switch stop {
+                case .folder(let snap): runRestore(snap, withSafetyCopy: false)
+                case .file(let allowOversize): runImport(allowOversize: allowOversize, withSafetyCopy: false)
+                }
+            }
+            Button("Cancel", role: .cancel) { safetyStop = nil }
+        } message: { _ in
+            Text("\(safetyStopMessage)\n\nWithout a copy the restore cannot be undone.")
+        }
+        // The database changed under the running app; a fresh start opens it (`AppRestart`).
+        .alert(restartTitle, isPresented: $showRestart) {
+            Button { AppRestart.now() } label: { AppRestart.buttonTitle }
+            Button("Later", role: .cancel) {}
+        } message: {
+            AppRestart.explanation
+        }
+        .alert("Undo the restore?", isPresented: $confirmUndo) {
+            Button("Undo restore", role: .destructive) { runUndo() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This puts back what NOOP held before the restore and replaces what the restore brought.")
+        }
+        .alert("Keep the restored data?", isPresented: $confirmKeep) {
+            Button("Remove the copy", role: .destructive) {
+                RestoreSafetyCopy.discard()
+                undoOffer = nil
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The copy from before the restore is removed, and the restore can no longer be undone.")
         }
     }
 
@@ -117,6 +174,11 @@ struct BackupSyncView: View {
     private var forgeBody: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
             forgeStateCard
+            // A sideloaded build near the end of its signing: back up before installing it again (package E).
+            ReinstallReminderLine()
+            if let offer = undoOffer {
+                undoGroup(offer)
+            }
             SettingsSubGroup(title: "Backup folder") {
                 Text(folderLabel ?? String(localized: "No folder chosen yet."))
                     .foregroundStyle(StrandPalette.textPrimary)
@@ -185,12 +247,37 @@ struct BackupSyncView: View {
                 title: "Other files",
                 note: Text("Import replaces everything on \(Platform.deviceNounPhrase). The file is not encrypted.")
             ) {
+<<<<<<< HEAD
                 backupActionRow("Export…", .exporting, "Exporting…", systemImage: "square.and.arrow.up") { runExport() }
                 backupActionRow("Import…", .importing, "Importing…", systemImage: "square.and.arrow.down") { runImport() }
                 backupActionRow("Export CSV…", .exportingCSV, "Exporting…", systemImage: "tablecells") { runCsvExport() }
+=======
+                // Every action here is the water topic, so each but the first names a free hue: no colour twice.
+                backupActionRow("Export…", systemImage: "square.and.arrow.up") { runExport() }
+                backupActionRow("Import…", systemImage: "square.and.arrow.down", hue: .blue) { runImport() }
+                // Everything as readable files, for keeping and reading rather than for moving (package E).
+                NavigationLink(destination: ExportEverythingView()) {
+                    SettingsLinkLabel(icon: SettingsIcon("doc.zipper", hue: .indigo), title: Text("Export everything"),
+                                      info: Text("Every kind of record as a file you can open, in one ZIP."))
+                }
+                .buttonStyle(.plain)
+                backupActionRow("Export CSV…", systemImage: "tablecells", hue: .green) { runCsvExport() }
+>>>>>>> v13.2.0-dx
             }
             .disabled(busy)
         }
+    }
+
+    /// "Undo restore": what NOOP held before the last restore, saved just before it (package E).
+    private func undoGroup(_ offer: RestoreSafetyNet.Record) -> some View {
+        SettingsSubGroup(
+            title: "Undo restore",
+            note: Text("NOOP saved a copy of your data just before the restore on \(absoluteTime(Int(offer.madeAt.timeIntervalSince1970 * 1000))). It stays here for 30 days.")
+        ) {
+            backupActionRow("Undo restore", systemImage: "arrow.uturn.backward", hue: .orange) { confirmUndo = true }
+            backupActionRow("Keep the restored data", systemImage: "checkmark", hue: .mint) { confirmKeep = true }
+        }
+        .disabled(busy)
     }
 
     /// Every backup in the folder, newest first, each with its state. A tap offers the thorough check and
@@ -269,6 +356,7 @@ struct BackupSyncView: View {
     }
 
     /// One action row at the bottom, as Settings listed them before they moved here.
+<<<<<<< HEAD
     private func backupActionRow(_ title: LocalizedStringKey, _ kind: BusyAction, _ word: LocalizedStringKey,
                                  systemImage: String, action: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space1) {
@@ -277,6 +365,12 @@ struct BackupSyncView: View {
             }
             .buttonStyle(.plain)
             if busyAction == kind { runningNote }
+=======
+    private func backupActionRow(_ title: LocalizedStringKey, systemImage: String, hue: AppleInspiredColorRole? = nil,
+                                 action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            SettingsLinkLabel(icon: SettingsIcon(systemImage, hue: hue), title: Text(title))
+>>>>>>> v13.2.0-dx
         }
     }
 
@@ -295,7 +389,11 @@ struct BackupSyncView: View {
         return SettingsList {
             VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                 HStack(alignment: .center, spacing: SettingsListMetrics.gap) {
-                    SettingsTile(icon: SettingsIcon(failing ? "exclamationmark.shield.fill" : (lastMs > 0 ? "checkmark.shield.fill" : "externaldrive.fill")), size: 40)
+                    // A status, not a topic: the shield says how the backups stand in the status colours.
+                    SettingsTile(icon: SettingsIcon(failing ? "exclamationmark.shield.fill" : (lastMs > 0 ? "checkmark.shield.fill" : "externaldrive.fill"),
+                                                    tint: failing ? Optional(StrandPalette.statusCritical)
+                                                        : (lastMs > 0 ? Optional(StrandPalette.statusPositive) : nil)),
+                                 size: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Last backup")
                             .font(StrandFont.footnote)
@@ -642,11 +740,25 @@ struct BackupSyncView: View {
         }
     }
 
-    private func runRestore(_ snap: FolderBackup.Snapshot) {
+    private func runRestore(_ snap: FolderBackup.Snapshot, withSafetyCopy: Bool = true) {
         pendingRestore = nil
         begin(.restoring(snap.name))
         Task {
+<<<<<<< HEAD
             defer { busyAction = nil }   // any exit, incl. cancellation — see chooseFolder
+=======
+            defer { busy = false }   // any exit, incl. cancellation — see chooseFolder
+            // The copy of what NOOP holds now, before anything is replaced (package E). Without it nothing runs
+            // unless the wearer says so.
+            if withSafetyCopy,
+               case .failed(let why) = await RestoreSafetyCopy.write(checkpoint: { await model.repo.checkpointForBackup() }) {
+                safetyStopMessage = RestoreSafetyCopy.stoppedText(why)
+                safetyStop = .folder(snap)
+                return
+            }
+            // No copy for this restore: one an earlier attempt left must not become its undo.
+            if !withSafetyCopy { RestoreSafetyCopy.dropUnused() }
+>>>>>>> v13.2.0-dx
             // The restore is synchronous file I/O; run it off the main actor so the UI stays responsive
             // for a large store, then report on the main actor.
             let result = await Task.detached(priority: .userInitiated) {
@@ -655,8 +767,11 @@ struct BackupSyncView: View {
             await MainActor.run {
                 switch result {
                 case .imported:
-                    alertTitle = String(localized: "Restored")
-                    alertMessage = String(localized: "Fully quit and reopen NOOP to load it.")
+                    reloadList()
+                    undoOffer = RestoreSafetyCopy.offer()
+                    restartTitle = String(localized: "Restored")
+                    showRestart = true
+                    return
                 case .failure(let m):
                     alertTitle = String(localized: "Restore problem"); alertMessage = m
                 case .restoreTooLarge(let name, let limit):
@@ -669,6 +784,8 @@ struct BackupSyncView: View {
                 case .cancelled, .exported, .exportedOversize:
                     alertTitle = String(localized: "Restore problem"); alertMessage = String(localized: "Couldn't restore that backup.")
                 }
+                // Nothing was restored: a copy written for this attempt undoes nothing.
+                RestoreSafetyCopy.dropUnused()
                 reloadList()
                 showAlert = true
             }
@@ -725,11 +842,42 @@ struct BackupSyncView: View {
         }
     }
 
+<<<<<<< HEAD
     private func runImport(allowOversize: Bool = false) {
         begin(.importing)
+=======
+    private func runImport(allowOversize: Bool = false, withSafetyCopy: Bool = true) {
+        busy = true
+        lastImportOversize = allowOversize
         Task {
-            let result = await DataBackup.runImport(allowOversize: allowOversize)
+            let result = await DataBackup.runImport(
+                allowOversize: allowOversize,
+                safetyCheckpoint: withSafetyCopy ? { await model.repo.checkpointForBackup() } : nil)
             handleFileResult(result)
+        }
+    }
+
+    /// Puts back the copy from before the last restore.
+    private func runUndo() {
+        busy = true
+>>>>>>> v13.2.0-dx
+        Task {
+            defer { busy = false }
+            let result = await Task.detached(priority: .userInitiated) { RestoreSafetyCopy.undo() }.value
+            undoOffer = RestoreSafetyCopy.offer()
+            switch result {
+            case .imported:
+                restartTitle = String(localized: "Restore undone")
+                showRestart = true
+            case .failure(let message):
+                alertTitle = String(localized: "Restore problem")
+                alertMessage = message
+                showAlert = true
+            case .cancelled, .exported, .exportedOversize, .restoreTooLarge:
+                alertTitle = String(localized: "Restore problem")
+                alertMessage = String(localized: "Couldn't restore that backup.")
+                showAlert = true
+            }
         }
     }
 
@@ -772,9 +920,16 @@ struct BackupSyncView: View {
             showOversizeImport = true
             return
         case .imported:
-            alertTitle = String(localized: "Backup imported")
-            alertMessage = String(localized: "Your data has been restored. Quit and reopen NOOP for it to take effect.")
+            undoOffer = RestoreSafetyCopy.offer()
+            restartTitle = String(localized: "Backup imported")
+            showRestart = true
+            return
         case .failure(let message):
+            if message == RestoreSafetyCopy.lastStop {
+                safetyStopMessage = message
+                safetyStop = .file(allowOversize: lastImportOversize)
+                return
+            }
             alertTitle = String(localized: "Backup problem")
             var text = message
             // A file from outside the folder that turns out damaged: point at the newest whole one in the folder.

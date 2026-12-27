@@ -48,6 +48,47 @@ final class BaselineEpochDiagnosticTests: XCTestCase {
         XCTAssertFalse(state.usable, "3 < minNightsSeed(4) → Charge stays nil, exactly as reported")
     }
 
+    /// The drop rule against the calendar it stands for: the night's UTC day, read by a `DateFormatter`, starts
+    /// before the epoch. Every day of 2000 to 2100, a second either side of its start, and keys that name no day.
+    func testNightPredatesAgreesWithTheCalendar() {
+        let fmt = DateFormatter()
+        fmt.calendar = Calendar(identifier: .gregorian)
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.timeZone = TimeZone(secondsFromGMT: 0)
+        fmt.dateFormat = "yyyy-MM-dd"
+        var start = 946_684_800.0   // 2000-01-01 00:00 UTC
+        while start < 4_133_980_800 {   // 2101-01-01
+            let key = fmt.string(from: Date(timeIntervalSince1970: start))
+            XCTAssertFalse(Baselines.nightPredates(key, epoch: start - 1), key)
+            XCTAssertFalse(Baselines.nightPredates(key, epoch: start), key)
+            XCTAssertTrue(Baselines.nightPredates(key, epoch: start + 1), key)
+            start += 86_400
+        }
+        for key in ["", "bad", "2026-13-01", "2026-00-10", "2024-2-3", "2024-02-29"] {
+            XCTAssertEqual(Baselines.nightPredates(key, epoch: 4_133_980_800), fmt.date(from: key) != nil, key)
+        }
+        // A `DateFormatter` reads these as 1 and 2 March. No writer makes such a key; like `isoEpochDay`'s other
+        // readers, the cut takes it for no day.
+        for key in ["2025-02-29", "2026-02-30"] {
+            XCTAssertFalse(Baselines.nightPredates(key, epoch: 4_133_980_800), key)
+        }
+    }
+
+    /// Fold, trace and diagnostic drop the same nights, a key that names no day included (it is kept).
+    func testFoldTraceAndDiagnosticShareOneCut() {
+        let keys = ["2024-02-28", "2024-02-29", "bad", "2024-03-01"]
+        let values: [Double?] = [44, 53, 47, 49]
+        let cfg = ChargeBaselines.hrvCfg
+        for (epoch, dropped) in [(1_709_164_800.0, 1), (1_709_164_801, 2), (1_709_337_600, 3)] {
+            let fold = Baselines.foldHistory(values, dayKeys: keys, cfg: cfg, baselineEpoch: epoch)
+            let kept = values.enumerated().filter { !Baselines.nightPredates(keys[$0.offset], epoch: epoch) }
+            XCTAssertEqual(fold, Baselines.foldHistory(kept.map(\.element), cfg: cfg))
+            XCTAssertEqual(fold, Baselines.foldHistoryTrace(values, dayKeys: keys, cfg: cfg, metric: "hrv",
+                                                            baselineEpoch: epoch).state)
+            XCTAssertEqual(Baselines.epochDropDiagnostic(dayKeys: keys, baselineEpoch: epoch).dropped, dropped)
+        }
+    }
+
     /// `firstNightAfterRecalibration` is the fold's own cut written as a day key: every night the fold
     /// drops sorts below it, every night it keeps sorts at or above it.
     func testFirstNightAfterRecalibrationMatchesTheFoldsCut() {

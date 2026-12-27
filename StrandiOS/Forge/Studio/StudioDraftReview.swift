@@ -21,7 +21,16 @@ struct StudioDraftReview: View {
     @State private var working = false
     @State private var saveFailed = false
 
-    private var checked: (plan: StudioPlan, findings: [StudioFinding]) { studio.validated(plan, limits: limits) }
+    @State private var begins = StudioBegin.week
+
+    /// The draft begun today, nil when there is nothing to choose.
+    private var begun: StudioBuilderReview? {
+        StudioBeginLogic.today(plan, today: studio.today, catalogue: studio.exercises) { studio.validated($0, limits: limits) }
+    }
+    private var checked: (plan: StudioPlan, findings: [StudioFinding]) {
+        if begins == .today, let begun { return (begun.plan, begun.findings) }
+        return studio.validated(plan, limits: limits)
+    }
 
     var body: some View {
         ScrollView {
@@ -32,10 +41,13 @@ struct StudioDraftReview: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !plan.critiques.isEmpty { critiques }
-                StudioSeasonBand(weeks: StudioSeasonWeek.weeks(of: plan), currentWeek: nil,
-                                 eventWeek: StudioPlanLogic.eventWeek(plan, today: studio.today),
+                let begun = begun
+                let shown = begins == .today ? begun?.plan ?? plan : plan
+                if begun != nil { StudioBeginPicker(begins: $begins, later: plan, plan: shown) }
+                StudioSeasonBand(weeks: StudioSeasonWeek.weeks(of: shown), currentWeek: nil,
+                                 eventWeek: StudioPlanLogic.eventWeek(shown, today: studio.today),
                                  selected: $selected)
-                StudioWeekBoard(days: StudioPlanLogic.days(plan, week: selected), canMove: { _, _ in false }, exerciseName: studio.exerciseName,
+                StudioWeekBoard(days: StudioPlanLogic.days(shown, week: min(selected, max(shown.totalWeeks - 1, 0))), canMove: { _, _ in false }, exerciseName: studio.exerciseName,
                                 today: studio.today)
                 adjusted
                 NavigationLink {
@@ -139,6 +151,32 @@ struct StudioDraftReview: View {
         .disabled(working)
         .padding(.horizontal, 16).padding(.vertical, 10)
         .background(.bar)
+    }
+}
+
+/// "When do you start?": today with the rest of this week, or with the plan's own first day.
+struct StudioBeginPicker: View {
+    @Binding var begins: StudioBegin
+    let later: StudioPlan
+    /// The plan as chosen, for the line below.
+    let plan: StudioPlan
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(StudioBeginLogic.title).font(ForgeFont.section).foregroundStyle(ForgeColor.text)
+                .accessibilityAddTraits(.isHeader)
+            Picker(StudioBeginLogic.title, selection: $begins) {
+                Text(String(localized: "Today")).tag(StudioBegin.today)
+                Text(StudioBeginLogic.laterLabel(later)).tag(StudioBegin.week)
+            }
+            .pickerStyle(.segmented)
+            if let line = StudioBeginLogic.line(plan) {
+                Text(line).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .forgeCard()
     }
 }
 

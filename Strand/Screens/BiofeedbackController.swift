@@ -220,7 +220,7 @@ final class BiofeedbackController: ObservableObject {
             }
             let bpm = paces[index]
             session = .resonanceSweep(bpm: bpm, paceIndex: index, paceCount: paces.count)
-            sweepLabel = String(localized: "Testing \(String(format: "%.1f", bpm)) br/min…")
+            sweepLabel = String(localized: "Testing \(UnitFormatter.localizedMark(String(format: "%.1f", bpm))) br/min…")
 
             // Collect this pace's R-R from the live feed for the pace's duration.
             let startTs = Int(Date().timeIntervalSince1970)
@@ -268,7 +268,7 @@ final class BiofeedbackController: ObservableObject {
     /// floor + max-Δ + timeout; user-stoppable. Honest outcome on stop (settled vs held steady).
     func startCalmMe(config: HRDownPacer.Config = .default) {
         stop()
-        guard canBuzz, let h0 = model.bpm, h0 >= 55, h0 <= 120 else {
+        guard canBuzz, let h0 = model.liveBPM, h0 >= 55, h0 <= 120 else {
             // Haptic-first: needs a bonded strap + a resting-band HR. Don't fake it.
             calmOutcome = String(localized: "Couldn't start. Needs a connected strap and a resting heart rate.")
             calmDidNotFall = false
@@ -288,7 +288,7 @@ final class BiofeedbackController: ObservableObject {
     /// the next step at that interval. Recomputes from the latest smoothed HR each time.
     private func scheduleCalmStep(config: HRDownPacer.Config) {
         guard running, case .calmMe = session else { return }
-        let hr = Double(model.bpm ?? 0)
+        let hr = Double(model.liveBPM ?? 0)
         let step = HRDownPacer.next(currentHR: hr, elapsed: Double(elapsedSeconds), config: config)
 
         if step.stop {
@@ -296,7 +296,11 @@ final class BiofeedbackController: ObservableObject {
             return
         }
         calmTargetBpm = step.targetBpm
+<<<<<<< HEAD
         fireBuzz(loops: 1)   // one light pulse every second target beat — a felt metronome, not a shock
+=======
+        fireBuzz(loops: 1)   // one light pulse every second beat: a felt metronome, not a shock
+>>>>>>> v13.2.0-dx
 
         let interval = (step.intervalMs ?? 1_000) * HRDownPacer.beatsPerPulse
         let next = DispatchWorkItem { [weak self] in self?.scheduleCalmStep(config: config) }
@@ -308,7 +312,7 @@ final class BiofeedbackController: ObservableObject {
     /// compare start vs current and say plainly whether it fell or held steady (no fabricated success).
     private func finishCalm(reason: HRDownPacer.StopReason?, config: HRDownPacer.Config) {
         let start = calmStartHR
-        let end = model.bpm
+        let end = model.liveBPM
         let dur = elapsedSeconds
         let mmss = String(format: "%d:%02d", dur / 60, dur % 60)
 

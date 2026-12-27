@@ -85,7 +85,7 @@ authoritative for every migration's exact SQL.
 | Group | Tables | Origin |
 | --- | --- | --- |
 | **Device registry** | `device`, `pairedDevice`, `dayOwnership` | BLE pairing; which device's scores a day shows |
-| **Decoded streams** (durable) | `hrSample`, `rrInterval`, `event`, `battery`, `spo2Sample`, `skinTempSample`, `respSample`, `gravitySample`, `stepSample` (v10), `ppgHrSample` (v12), `sleepStateSample` (v21), `v18AuxSample` (v31), `ppgWaveformSample` (v27, unconsumed instrumentation), `ecgWaveformSample` (v81, unconsumed instrumentation) | Decoded from strap frames on-device |
+| **Decoded streams** (durable) | `hrSample`, `rrInterval`, `event`, `battery`, `spo2Sample`, `skinTempSample`, `respSample`, `gravitySample`, `stepSample` (v10), `ppgHrSample` (v12), `sleepStateSample` (v21), `v18AuxSample` (v31), `spo2PctSample` (v133), `ppgWaveformSample` (v27, unconsumed instrumentation), `ecgWaveformSample` (v81, unconsumed instrumentation) | Decoded from strap frames on-device |
 | **Raw outbox** (transient) | `rawBatch` | Compressed raw BLE frames, prunable |
 | **Bookkeeping** | `cursors`, `analysisInputRevision`, `analysisDeviceRevision`, `dayScanFingerprint` | Highwater marks, the analysis recipe cursors, and exact analysis-cache invalidation |
 | **Metric caches** | `sleepSession`, `dailyMetric`, `journal`, `workout`, `appleDaily`, `appleStepHour` (v41), `bodyWeightEntry` (v43), `labMarker` (v17), `liveSession` (v22), `metricSeries`, `scoreInputProvenance` | Derived metrics + their input-provider provenance + CSV / Apple-Health imports + the wearer's own entries |
@@ -381,7 +381,7 @@ inserts, identical range-read shape).
 | --- | --- | --- |
 | `deviceId` | TEXT NOT NULL | Part of PK. |
 | `ts` | INTEGER NOT NULL | Unix seconds. Part of PK. |
-| `samples` | BLOB NOT NULL | The raw optical waveform for this second. |
+| `samples` | BLOB NOT NULL | The raw optical waveform for this second: 24 i16 deltas from `baseCode`. A 5/MG v26 record, or a WHOOP 4.0 v25 record, whose windows are 0.96 s apart: two that share a second keep the first. |
 | `burstIndex` | INTEGER | *(v42)* Per-burst counter beside the waveform it segments (#979). Nullable — pre-v42 rows can't be reconstructed. |
 
 **Primary key:** `(deviceId, ts)`. **Deliberately has zero production readers** — the writer is
@@ -917,6 +917,7 @@ derived tables are rebuilt by the analysis recipe (below).
 | `sleepStateSample` | v21 | `(deviceId, ts)` | Band-banked per-second sleep state (+ `rawByte`, v31). |
 | `liveSession` | v22 | `(deviceId, startTs)` | Live coaching sessions: HR band, time in/below/above band, pushes and eases, HR source. |
 | `v18AuxSample` | v31 | `(deviceId, ts)` | Auxiliary channels of the v18 record layout, newest-N retention. |
+| `spo2PctSample` | v133 | `(deviceId, ts)` | The in-band (70–100) `@82` SpO2 percentage, raw, filled by a trigger on `v18AuxSample` and never pruned, so the readings outlive the aux table's newest-N retention. No reader scores from it yet. |
 | `workoutSourceMetadata`, `workoutHeartRateBucket` | v60 (+v73) | `componentKey`; `(componentKey, bucketStart)` | Per-recording source metadata and heart-rate buckets used to fuse recordings. |
 | `trainingSessionLink`, `trainingSessionPairDecision`, `trainingSessionPreference` | v60 | `componentKey`; `(leftKey, rightKey)`; `sessionId` | How recordings group into one training session and which one leads. |
 | `trainingExerciseDefinition`, `trainingRoutineNative`, `trainingRoutineExercise`, `trainingRoutineSetPlan` | v61 (+v64, v67, v90) | `id` | Native exercise definitions, routines and set plans. |

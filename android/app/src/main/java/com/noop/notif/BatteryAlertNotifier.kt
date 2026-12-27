@@ -3,14 +3,12 @@ package com.noop.notif
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.noop.R
 import com.noop.ui.NoopPrefs
-import com.noop.ui.appLaunchIntent
 
 /**
  * Whether a strap NOBODY has heard from is worth warning about (#2556).
@@ -145,7 +143,7 @@ internal object BatteryAlertPolicy {
  * With thanks to @ujix (#368) for the original notification copy and channel.
  */
 object BatteryAlertNotifier {
-    private const val CHANNEL_ID = "noop_battery_alert"
+    internal const val CHANNEL_ID = "noop_battery_alert"
     // #297: each notifier posts under a DISTINCT id (notify() is tagless, so a shared id silently
     // replaces an undismissed notification). Full map: 4201 connection, 4202 illness, 4203 inactivity,
     // 4204 smart alarm, 4205/4206/4207 battery (runtime/low/full), 4208/4209 scheduled report,
@@ -167,24 +165,28 @@ object BatteryAlertNotifier {
      * safety net for straps with no usable estimate (null skips here). Same gating discipline as
      * #368: persisted flag advances even when delivery is deferred; no-ops when battery alerts are
      * off. iOS/macOS twin: BatteryNotifier.onRuntimeEstimate.
+     *
+     * Like the other live checks here it returns whether it is settled: false when the core did not answer or
+     * something threw. The persisted flag then stays as it was, so the next run raises the alert again.
      */
     @SuppressLint("MissingPermission") // guarded by areNotificationsEnabled() + runCatching
-    fun onRuntimeEstimate(context: Context, remainingHours: Double?, charging: Boolean?) {
-        if (remainingHours == null) return
-        if (!NoopPrefs.batteryAlerts(context)) return
-        if (!NoopPrefs.predictiveBatteryAlerts(context)) return
-        runCatching {
+    fun onRuntimeEstimate(context: Context, remainingHours: Double?, charging: Boolean?): Boolean {
+        if (remainingHours == null) return true
+        if (!NoopPrefs.batteryAlerts(context)) return true
+        if (!NoopPrefs.predictiveBatteryAlerts(context)) return true
+        return runCatching {
             val decision = com.noop.analytics.BatteryEstimator.runtimeAlert(
                 remainingHours = remainingHours,
                 charging = charging,
                 alerted = NoopPrefs.batteryRuntimeAlerted(context),
             )
-            // ALWAYS persist the updated gate — re-arming must stick even when nothing fired.
-            NoopPrefs.setBatteryRuntimeAlerted(context, decision.newAlerted)
-            if (!decision.fire) return
             // The page, the words and the day's budget come from the core's message list (messages page step A).
-            AppMessageNotifier.raise(context, "battery-runtime", mapOf("hours" to remainingHours), NOTIF_ID_RUNTIME)
-        }
+            val settled = !decision.fire ||
+                AppMessageNotifier.raise(context, "battery-runtime", mapOf("hours" to remainingHours), NOTIF_ID_RUNTIME)
+            // Persist the updated gate even when nothing fired (re-arming must stick), but not an alert nobody got.
+            if (settled) NoopPrefs.setBatteryRuntimeAlerted(context, decision.newAlerted)
+            settled
+        }.getOrDefault(false)
     }
 
     /**
@@ -226,33 +228,32 @@ object BatteryAlertNotifier {
     }
 
     @SuppressLint("MissingPermission") // guarded by areNotificationsEnabled() + runCatching
-    fun onBatteryUpdate(context: Context, currPct: Int?, charging: Boolean?) {
-        if (currPct == null) return
-        if (!NoopPrefs.batteryAlerts(context)) return
+    fun onBatteryUpdate(context: Context, currPct: Int?, charging: Boolean?): Boolean {
+        if (currPct == null) return true
+        if (!NoopPrefs.batteryAlerts(context)) return true
         // Defensive: never let a notify() throw (revoked POST_NOTIFICATIONS, OEM quirk) crash a collector.
-        runCatching {
+        return runCatching {
             val decision = BatteryAlertPolicy.evaluate(
                 pct = currPct,
                 charging = charging,
                 lowAlerted = NoopPrefs.batteryLowAlerted(context),
                 fullAlerted = NoopPrefs.batteryFullAlerted(context),
             )
-            if (decision.fireLow) {
+            val lowSettled = !decision.fireLow ||
                 AppMessageNotifier.raise(context, "battery-low", mapOf("pct" to currPct), NOTIF_ID_LOW)
-            }
             // A full strap is information: it lands on the page only, never as a notification.
-            if (decision.fireFull) {
+            val fullSettled = !decision.fireFull ||
                 AppMessageNotifier.raise(context, "battery-full", mapOf("pct" to currPct), NOTIF_ID_FULL)
-            }
             // #514: the strap has dropped below 100% — pull the stale "fully charged" note (an old notification
             // from before the page, and the message) so it can't linger after the cell discharges.
             if (decision.clearFull) {
                 AppMessageNotifier.withdraw(context, "battery-full", NOTIF_ID_FULL)
             }
-            // ALWAYS persist the updated flags — re-arming must stick even when nothing fired.
-            NoopPrefs.setBatteryLowAlerted(context, decision.newLowAlerted)
-            NoopPrefs.setBatteryFullAlerted(context, decision.newFullAlerted)
-        }
+            // Persist the updated flags even when nothing fired (re-arming must stick), but not an alert nobody got.
+            if (lowSettled) NoopPrefs.setBatteryLowAlerted(context, decision.newLowAlerted)
+            if (fullSettled) NoopPrefs.setBatteryFullAlerted(context, decision.newFullAlerted)
+            lowSettled && fullSettled
+        }.getOrDefault(false)
     }
 
     /**
@@ -272,26 +273,27 @@ object BatteryAlertNotifier {
      * crossing like the 15% alert, not a forecast.
      */
     @SuppressLint("MissingPermission") // guarded by areNotificationsEnabled() + runCatching
-    fun onCriticalBattery(context: Context, currPct: Int?, charging: Boolean?) {
-        if (currPct == null) return
-        if (!NoopPrefs.batteryAlerts(context)) return
-        runCatching {
+    fun onCriticalBattery(context: Context, currPct: Int?, charging: Boolean?): Boolean {
+        if (currPct == null) return true
+        if (!NoopPrefs.batteryAlerts(context)) return true
+        return runCatching {
             val decision = com.noop.analytics.BatteryEstimator.criticalAlert(
                 pct = currPct,
                 charging = charging,
                 alerted = NoopPrefs.batteryCriticalAlerted(context),
             )
-            // ALWAYS persist the updated gate — re-arming must stick even when nothing fired.
-            NoopPrefs.setBatteryCriticalAlerted(context, decision.newAlerted)
-            if (!decision.fire) return
             // Android's nearest equivalent of the Swift `.timeSensitive` interruption level is
                 // channel importance, and the shared battery channel is already IMPORTANCE_HIGH, so
                 // both escalation alerts heads-up like the rest. There is no per-notification
                 // time-sensitive flag: actually piercing Do Not Disturb needs channel setBypassDnd(),
                 // which requires user-granted notification-policy access — not something an alert may
             // take for itself. So: same channel, PRIORITY_HIGH, no DND bypass (`AppMessageNotifier.deliver`).
-            AppMessageNotifier.raise(context, "battery-critical", mapOf("pct" to currPct), NOTIF_ID_CRITICAL)
-        }
+            val settled = !decision.fire ||
+                AppMessageNotifier.raise(context, "battery-critical", mapOf("pct" to currPct), NOTIF_ID_CRITICAL)
+            // Persist the updated gate even when nothing fired (re-arming must stick), but not an alert nobody got.
+            if (settled) NoopPrefs.setBatteryCriticalAlerted(context, decision.newAlerted)
+            settled
+        }.getOrDefault(false)
     }
 
     /**
@@ -314,10 +316,10 @@ object BatteryAlertNotifier {
         typicalSleepHours: Double?,
         usableRemainingHours: Double?,
         charging: Boolean?,
-    ) {
-        if (!NoopPrefs.batteryAlerts(context)) return
-        if (!NoopPrefs.predictiveBatteryAlerts(context)) return
-        runCatching {
+    ): Boolean {
+        if (!NoopPrefs.batteryAlerts(context)) return true
+        if (!NoopPrefs.predictiveBatteryAlerts(context)) return true
+        return runCatching {
             val decision = com.noop.analytics.BatteryEstimator.bedtimeAlert(
                 nowSecOfDay = nowSecOfDay,
                 habitualMidsleepSec = habitualMidsleepSec,
@@ -326,17 +328,18 @@ object BatteryAlertNotifier {
                 charging = charging,
                 alerted = NoopPrefs.batteryBedtimeAlerted(context),
             )
-            // ALWAYS persist the updated gate — the nightly re-arm must stick even when nothing fired.
-            NoopPrefs.setBatteryBedtimeAlerted(context, decision.newAlerted)
             val runway = decision.runway
-            if (!decision.fire || runway == null) return
             // See onCriticalBattery: IMPORTANCE_HIGH channel is the Android stand-in for the Swift `.timeSensitive`
             // request; no DND bypass is taken.
-            AppMessageNotifier.raise(
+            val settled = !decision.fire || runway == null || AppMessageNotifier.raise(
                 context, "battery-bedtime", mapOf("left" to runway.usableHours, "needed" to runway.requiredHours),
                 NOTIF_ID_BEDTIME,
             )
-        }
+            // Persist the updated gate even when nothing fired (the nightly re-arm must stick), but not an alert
+            // nobody got.
+            if (settled) NoopPrefs.setBatteryBedtimeAlerted(context, decision.newAlerted)
+            settled
+        }.getOrDefault(false)
     }
 
     /** The battery channel, made or renamed for the current language; its id. */
@@ -344,15 +347,6 @@ object BatteryAlertNotifier {
         ensureChannel(context)
         return CHANNEL_ID
     }
-
-    internal fun openIntent(context: Context): PendingIntent = openAppIntent(context)
-
-    private fun openAppIntent(context: Context): PendingIntent =
-        PendingIntent.getActivity(
-            context, 3,
-            appLaunchIntent(context),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
 
     private fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

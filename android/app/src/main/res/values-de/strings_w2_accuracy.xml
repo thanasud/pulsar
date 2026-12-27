@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w2_accuracy_title">Wie genau ist Forge?</string>
+    <string name="w2_accuracy_settings_detail">Was in einem Schlaflabor geprüft wurde und was nicht.</string>
+    <string name="w2_accuracy_onboarding_link">Wie genau ist das? Hier mehr lesen</string>
+</resources>

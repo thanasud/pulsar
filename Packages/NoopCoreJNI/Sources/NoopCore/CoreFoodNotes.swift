@@ -47,6 +47,19 @@ enum CoreFoodNotes {
         switch op {
         case "food.meals":
             return CoreRead.json(["meals": ((try? await store.foodMeals()) ?? []).map(MealWire.init)])
+        case "food.ideas":
+            // The wearer's own pots and kept meals that fit what today still leaves (`FoodIdeas`).
+            struct Wire: Encodable {
+                var kind: String, sourceId: String, name: String, servings: Double, kcal: Double, proteinG: Double, motif: String?
+            }
+            let today = (try? await store.foodLogEntries(from: string("day"), to: string("day"))) ?? []
+            let ideas = FoodIdeas.fitting(pots: (try? await store.foodRecipes()) ?? [], meals: (try? await store.foodMeals()) ?? [],
+                                          leftKcal: double("leftKcal"), leftProteinG: double("leftProteinG"),
+                                          today: today)
+            return CoreRead.json(["ideas": ideas.map {
+                Wire(kind: $0.kind.rawValue, sourceId: $0.sourceId, name: $0.name, servings: $0.servings, kcal: $0.kcal,
+                     proteinG: $0.proteinG, motif: $0.motif?.rawValue)
+            }])
         case "food.saveMeal":
             // From the builder (`items`), from logged entries (`entryIds`) or from the cart (`cart`).
             let name = string("name")

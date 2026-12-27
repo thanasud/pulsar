@@ -20,6 +20,18 @@ object CoreTrainingReminders {
         parse(SwiftCore.call("training.sessionReminders", args.toString()) ?: error("coreUnavailable"))
     }.getOrNull()
 
+    /**
+     * The session a "Rate workout" shortcut rates (`training.latestToRate`, iOS `RateWorkoutIntent`): the id of the one
+     * that ended last within a day and a half, or null when none did, so a shortcut never rates an old session.
+     */
+    fun latestToRate(context: Context, dismissed: List<String>): String? {
+        CoreRead.open(context)
+        val json = SwiftCore.call("training.latestToRate", JSONObject().put("dismissedWorkouts", JSONArray(dismissed)).toString())
+            ?: return null
+        if (json == "null") return null
+        return runCatching { JSONObject(json).optString("sessionId").takeIf { it.isNotEmpty() } }.getOrNull()
+    }
+
     internal fun parse(json: String): List<Candidate> {
         val rows = JSONArray(json)
         return (0 until rows.length()).map { index ->

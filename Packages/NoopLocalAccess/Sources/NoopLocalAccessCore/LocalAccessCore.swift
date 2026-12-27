@@ -359,6 +359,8 @@ public final class ReadonlyNoopStore {
                 "hrSample", "rrInterval", "event", "battery", "spo2Sample",
                 "skinTempSample", "respSample", "gravitySample", "ppgHrSample", "stepSample",
                 "sleepStateSample", "ppgWaveformSample", "v18AuxSample", "whoop4AuxSample",
+                // v133: the in-band `@82` SpO2 percentages, the one table here exempt from every prune.
+                "spo2PctSample",
             ]
             var decodedRows = 0
             for table in decodedTables where tableNames.contains(table) {
@@ -371,12 +373,6 @@ public final class ReadonlyNoopStore {
                 ? (try Int.fetchOne(db, sql: "SELECT COALESCE(SUM(byteSize), 0) FROM rawBatch") ?? 0)
                 : 0
             return StorageStats(decodedRows: decodedRows, rawBatches: rawBatches, rawBytes: rawBytes)
-        }
-    }
-
-    internal func writeProbeForTest() throws {
-        try dbQueue.write { db in
-            try db.execute(sql: "CREATE TABLE __noop_local_access_write_probe(id INTEGER)")
         }
     }
 

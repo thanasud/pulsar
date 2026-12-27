@@ -18,23 +18,25 @@ struct ForgeGroup<Content: View>: View {
 }
 
 /// The inset hairline between two `ForgeRow`s, aligned with the row titles: 66 beside the tinted circle, 56 beside a
-/// plain mark (16 of padding, its 28, 12 of gap).
+/// plain mark (16 of padding, its 28, 12 of gap), `menuInset` beside a menu tile.
 struct ForgeRowDivider: View {
     var inset: CGFloat = 66
+
+    /// Beside a menu row's tile: 16 of padding, the tile, 12 of gap.
+    static let menuInset: CGFloat = 16 + MenuSymbolTile.rowSize + 12
 
     var body: some View {
         Rectangle().fill(ForgeColor.separator).frame(height: 0.5).padding(.leading, inset)
     }
 }
 
-/// The iOS Settings tile: a glyph on a rounded square of its colour, for Settings rows and page badges. The glyph
-/// is white, or ink on a colour too bright for white to reach 3:1 (mint, yellow, cyan and the like), decided from
-/// the colour itself in the current appearance.
+/// The iOS Settings tile: a glyph on a rounded square of its colour, for Settings rows and page badges. Drawn by the
+/// one menu tile (`MenuSymbolTile`), so these tiles and the menus' cannot drift apart; a quiet page shows the symbol
+/// alone in its colour.
 struct ForgeSymbolTile: View {
     let symbol: String
     let tint: Color
     var size: CGFloat = 34
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.forgeQuietSymbols) private var quiet
 
     var body: some View {
@@ -45,23 +47,8 @@ struct ForgeSymbolTile: View {
                 .frame(width: size * 0.8)
                 .accessibilityHidden(true)
         } else {
-            Image(systemName: symbol)
-                .font(.system(size: size * 0.5, weight: .semibold))
-                .foregroundStyle(Self.glyph(on: tint, dark: scheme == .dark))
-                .frame(width: size, height: size)
-                .background(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(tint.gradient))
-                .accessibilityHidden(true)
+            MenuSymbolTile(symbol: symbol, tint: tint, size: size, followsColourSwitch: false)
         }
-    }
-
-    /// White on a colour dark enough for it, ink otherwise (relative luminance above 0.45 needs ink).
-    static func glyph(on tint: Color, dark: Bool) -> Color {
-        let resolved = UIColor(tint).resolvedColor(with: UITraitCollection(userInterfaceStyle: dark ? .dark : .light))
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        guard resolved.getRed(&r, green: &g, blue: &b, alpha: &a) else { return .white }
-        func lin(_ c: CGFloat) -> CGFloat { c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
-        let luminance = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
-        return luminance > 0.45 ? StrandPalette.inkOnBright : .white
     }
 }
 
@@ -78,6 +65,9 @@ struct ForgeRow: View {
     var compact = false
     /// The symbol alone in its colour, as the Health tab's focus tiles above it (owner, 2026-11-28).
     var plainMark = false
+    /// A menu row (owner, 2026-12-18): the symbol on the shared menu tile in this hue, which also follows the "App
+    /// icon colours" switch, in place of `tint`.
+    var menuRole: AppleInspiredColorRole? = nil
     /// The plain mark's symbol and frame, grown with the text size beside them. Not private: a private stored
     /// property would make the memberwise initialiser every caller uses private too.
     @ScaledMetric(relativeTo: .callout) var plainMarkSize: CGFloat = 20
@@ -90,7 +80,9 @@ struct ForgeRow: View {
             // in every row read as generated art). Settings rows keep the iOS Settings tile. The tinted circle is
             // gone; `plainMark` is now every list row's look and stays only so callers need not change.
             Group {
-                if compact {
+                if let menuRole {
+                    MenuSymbolTile(symbol: systemImage, role: menuRole)
+                } else if compact {
                     ForgeSymbolTile(symbol: systemImage, tint: tint, size: 28)
                 } else {
                     Image(systemName: systemImage)
@@ -103,12 +95,13 @@ struct ForgeRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(.callout, weight: compact ? .regular : .semibold))
                     .foregroundStyle(ForgeColor.text)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let subtitle {
                     Text(subtitle).font(.system(compact ? .caption : .footnote)).foregroundStyle(ForgeColor.secondary)
-                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .multilineTextAlignment(.leading)
             Spacer(minLength: 8)
             if let value {
                 VStack(alignment: .trailing, spacing: 0) {
@@ -148,12 +141,24 @@ struct ForgeBadge: View {
         case .attention: ForgeColor.effort.opacity(ForgeOpacity.wash)
         case .neutral: ForgeColor.fill
         }
+        // The verdict is never cut (review 2026-12-17: "Abseits der …" at the largest text size). It stays one capsule
+        // while it fits and wraps onto more lines in a rounded box once it does not; the figure above it may shrink,
+        // the verdict may not.
+        ViewThatFits(in: .horizontal) {
+            label(color).lineLimit(1).fixedSize()
+                .padding(.horizontal, quiet ? 0 : 8).padding(.vertical, quiet ? 0 : 4)
+                .background(Capsule().fill(quiet ? Color.clear : fill))
+            label(color).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, quiet ? 0 : 8).padding(.vertical, quiet ? 0 : 4)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(quiet ? Color.clear : fill))
+        }
+    }
+
+    private func label(_ color: Color) -> some View {
         Text(text)
             .font(.system(.caption, weight: .semibold))
             .foregroundStyle(color)
-            .lineLimit(1)
-            .padding(.horizontal, quiet ? 0 : 8).padding(.vertical, quiet ? 0 : 4)
-            .background(Capsule().fill(quiet ? Color.clear : fill))
+            .multilineTextAlignment(.leading)
     }
 }
 
@@ -173,18 +178,27 @@ struct ForgeMetricTile: View {
     var minHeight: CGFloat = 132
     /// A quiet line under the figure: which night it is from, or the last figure and its night under a dash.
     var note: String? = nil
+    /// The tile's first read has not finished (W2-7): a quiet bar stands in the figure's place, not a dash.
+    var loading = false
 
     var body: some View {
+        let phase = LoadPhase.of(read: !loading, hasValue: value != nil)
         VStack(alignment: .leading, spacing: 6) {
             // Two lines before an ellipsis: a long German name ("Herzfrequenzvariabilität") read cut in a half-width
             // tile (design review 2026-11-28).
             Text(label).font(.system(.footnote, weight: .medium)).foregroundStyle(ForgeColor.secondary)
                 .lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value ?? "–").font(ForgeFont.figure(28)).foregroundStyle(ForgeColor.text)
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                if value != nil {
-                    Text(unit).font(.system(.footnote, weight: .medium)).foregroundStyle(ForgeColor.secondary)
+            if phase == .loading {
+                LoadingBar(width: 64, height: 24).padding(.vertical, 5)
+                    .accessibilityElement()
+                    .accessibilityLabel(Text("loading"))
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(value ?? "–").font(ForgeFont.figure(22)).foregroundStyle(ForgeColor.text)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                    if value != nil {
+                        Text(unit).font(.system(.footnote, weight: .medium)).foregroundStyle(ForgeColor.secondary)
+                    }
                 }
             }
             if let note {
@@ -207,7 +221,7 @@ struct ForgeMetricTile: View {
             } else if value != nil, let trend, trend.count > 1 {
                 // No curve under a missing value: "No data" over a drawn line says two things at once.
                 Sparkline(values: trend, gradient: Gradient(colors: [tint.opacity(0.55), tint]),
-                          lineWidth: 1.8, showsArea: true)
+                          lineWidth: 1.5, showsArea: true)
                     .frame(height: 30)
                     .accessibilityHidden(true)
             } else {
@@ -272,40 +286,40 @@ struct ForgeDirection: View {
     }
 }
 
-/// Heart-rate zones of a session as one bar with each zone's name and minutes underneath, from the zone
-/// shares the session stored.
+/// Heart-rate zones of a session as one bar over the full width, from the zone shares the session stored, and the zone
+/// it stayed in longest in words. Five names never fitted under parts of such different widths, so the others are on the
+/// workout's page and read out here.
 struct ForgeZoneBar: View {
     let percents: [Double]
     let minutes: Double
 
     var body: some View {
-        let total = max(percents.reduce(0, +), 1)
-        VStack(alignment: .leading, spacing: 4) {
-            GeometryReader { geo in
-                HStack(spacing: 4) {
-                    ForEach(Array(percents.enumerated()), id: \.offset) { i, p in
-                        Capsule().fill(StrandPalette.hrZoneColor(i + 1))
-                            .frame(width: max(4, (geo.size.width - 12) * p / total))
-                    }
+        // A zone the session never reached has no part.
+        let parts = percents.enumerated().filter { $0.element > 0 }.map { (zone: $0.offset + 1, share: $0.element) }
+        VStack(alignment: .leading, spacing: 6) {
+            ForgeShareRow(shares: parts.map(\.share), spacing: 3, minimum: 4) {
+                ForEach(parts, id: \.zone) { part in
+                    Capsule().fill(StrandPalette.hrZoneColor(part.zone)).frame(maxWidth: .infinity).frame(height: 7)
                 }
             }
-            .frame(height: 7)
-            HStack(spacing: 4) {
-                ForEach(Array(percents.enumerated()), id: \.offset) { i, p in
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(LiveHeartRateStyle.zoneName(i + 1)).lineLimit(1).minimumScaleFactor(0.6)
-                        Text("\(Int((minutes * p / total).rounded()))")
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            if let longest = parts.max(by: { $0.share < $1.share }) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Circle().fill(StrandPalette.hrZoneColor(longest.zone)).frame(width: 7, height: 7)
+                    Text("Longest zone: \(LiveHeartRateStyle.zoneName(longest.zone)), \(time(longest.share)) min")
+                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .font(.system(.caption2))
-            .foregroundStyle(ForgeColor.secondary)
         }
-        .padding(.horizontal, 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Heart rate zones"))
+        .accessibilityValue(Text(verbatim: parts.map {
+            LiveHeartRateStyle.zoneName($0.zone) + " " + String(localized: "\(time($0.share)) min")
+        }.joined(separator: ", ")))
     }
+
+    /// The minutes of a share: shares are of the whole session, so time under the first zone stays out.
+    private func time(_ share: Double) -> Int { Int((minutes * share / 100).rounded()) }
 }
 
 /// A night's stage shares as one strip in the stage colours (deep, light, REM, awake).

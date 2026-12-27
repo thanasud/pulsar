@@ -1,0 +1,167 @@
+import Foundation
+import WhoopStore
+
+/// The fasting timer (Forge wave 2, 2026-12-18): a plain clock the wearer starts and stops. No streaks, no badges, no
+/// phases and nothing said about what a fast does to the body; it counts the time and, when the wearer picked a
+/// length, the time left. One rule for both phones: the iPhone calls it directly, Android through `fasting.*`.
+///
+/// Starting and stopping are the wearer's own actions, so nothing here speaks on its own. The one question it asks
+/// (whether a meal logged during a fast ends it) is the answer to that logging, asked once per fast.
+public enum FastingTimer {
+    /// The lengths offered, in hours. Plain choices: none is recommended over another.
+    public static let targetHours: [Int] = [12, 14, 16, 18, 20, 24]
+
+    /// A fast stopped within this many seconds of its start was a slip of the finger and is not kept.
+    public static let minimumSeconds = 60
+
+    /// A meal logged up to this long after "now" still counts as eaten now (a clock a little ahead on the entry).
+    static let mealSlackSeconds = 300
+
+    /// Where a running fast stands at `now`.
+    public struct Status: Equatable, Codable, Sendable {
+        public let id: String
+        public let startTs: Int
+        public let targetMinutes: Int?
+        public let elapsedSeconds: Int
+        /// The moment the chosen length is reached; nil without a length.
+        public let targetEndTs: Int?
+        /// Time left to the chosen length, 0 once reached; nil without a length.
+        public let remainingSeconds: Int?
+        public let targetReached: Bool
+        /// "16 h 05", for the elapsed time.
+        public let elapsedText: String
+        /// "3 h 55" left, nil without a length or once reached.
+        public let remainingText: String?
+    }
+
+    public static func status(_ fast: FastingWindow, now: Int) -> Status {
+        let elapsed = max(0, now - fast.startTs)
+        let targetEnd = fast.targetMinutes.map { fast.startTs + $0 * 60 }
+        let remaining = targetEnd.map { max(0, $0 - now) }
+        let reached = remaining == 0
+        return Status(id: fast.id, startTs: fast.startTs, targetMinutes: fast.targetMinutes, elapsedSeconds: elapsed,
+                      targetEndTs: targetEnd, remainingSeconds: remaining, targetReached: reached,
+                      elapsedText: durationText(seconds: elapsed),
+                      remainingText: remaining.flatMap { $0 > 0 ? durationText(seconds: $0) : nil })
+    }
+
+    /// A length as hours and two-digit minutes, "16 h 05". The same figure on both phones and in the timeline.
+    public static func durationText(seconds: Int) -> String {
+        let total = max(0, seconds) / 60
+        return "\(total / 60) h " + String(format: "%02d", total % 60)
+    }
+
+    /// One ended fast as the day's timeline shows it: "Fasted 16 h 10", at the moment it ended.
+    public struct Line: Equatable, Codable, Sendable, Identifiable {
+        public let id: String
+        public let startTs: Int
+        public let endTs: Int
+        public let seconds: Int
+        /// "16 h 10".
+        public let durationText: String
+    }
+
+    /// The timeline line for `fast`; nil while it runs.
+    public static func line(_ fast: FastingWindow) -> Line? {
+        guard let end = fast.endTs else { return nil }
+        let seconds = max(0, end - fast.startTs)
+        return Line(id: fast.id, startTs: fast.startTs, endTs: end, seconds: seconds,
+                    durationText: durationText(seconds: seconds))
+    }
+
+    // MARK: - Starting and stopping
+
+    /// The length the next fast offers: the one chosen for the fast before, or none.
+    public static func lastTargetMinutes(store: WhoopStore) async -> Int? {
+        (try? await store.latestFast())?.targetMinutes
+    }
+
+    /// Starts a fast at `now` aiming for `targetMinutes` (nil: no length). A fast that already runs is returned as
+    /// it is: there is one clock, never two.
+    @discardableResult
+    public static func start(store: WhoopStore, now: Int, targetMinutes: Int?) async throws -> FastingWindow {
+        if let running = try await store.runningFast() { return running }
+        let fast = FastingWindow(startTs: now, targetMinutes: targetMinutes.flatMap { $0 > 0 ? $0 : nil },
+                                 createdTs: now)
+        try await store.saveFastingWindow(fast)
+        return fast
+    }
+
+    /// Changes the length of the running fast. Nil when no fast runs.
+    @discardableResult
+    public static func setTarget(store: WhoopStore, minutes: Int?) async throws -> FastingWindow? {
+        guard var running = try await store.runningFast() else { return nil }
+        running.targetMinutes = minutes.flatMap { $0 > 0 ? $0 : nil }
+        try await store.saveFastingWindow(running)
+        return running
+    }
+
+    /// How stopping went.
+    public enum StopOutcome: Equatable, Sendable {
+        /// The fast is kept, with its end.
+        case kept(FastingWindow)
+        /// Stopped within `minimumSeconds` of its start: removed, as if it never began.
+        case dropped
+        /// No fast ran.
+        case none
+    }
+
+    /// Ends the running fast at `at` (never before its start).
+    @discardableResult
+    public static func stop(store: WhoopStore, at: Int) async throws -> StopOutcome {
+        guard var running = try await store.runningFast() else { return .none }
+        let end = max(at, running.startTs)
+        guard end - running.startTs >= minimumSeconds else {
+            try await store.deleteFastingWindow(id: running.id)
+            return .dropped
+        }
+        running.endTs = end
+        running.mealAt = nil
+        try await store.saveFastingWindow(running)
+        return .kept(running)
+    }
+
+    // MARK: - A meal during a fast
+
+    /// Called after meals were saved (`FoodLog.save`): the first one eaten during a running fast whose question was
+    /// not asked yet is kept, so the next screen asks once whether it ended the fast. A meal from before the fast
+    /// started, or a fast already asked about, changes nothing.
+    public static func noteMeal(store: WhoopStore, loggedAt: [Int], now: Int) async {
+        guard let running = try? await store.runningFast(), !running.endAsked, running.mealAt == nil else { return }
+        let during = loggedAt.filter { $0 >= running.startTs && $0 <= now + mealSlackSeconds }
+        guard let first = during.min() else { return }
+        var next = running
+        next.mealAt = min(first, now)
+        try? await store.saveFastingWindow(next)
+    }
+
+    /// The running fast whose meal question waits to be asked, if any.
+    public static func pendingQuestion(store: WhoopStore) async -> FastingWindow? {
+        guard let running = try? await store.runningFast(), !running.endAsked, running.mealAt != nil else { return nil }
+        return running
+    }
+
+    /// The wearer's answer: `endFast` ends the fast when the meal was eaten; either way the fast is not asked again.
+    @discardableResult
+    public static func answer(store: WhoopStore, endFast: Bool, now: Int) async throws -> StopOutcome {
+        guard var running = try await store.runningFast() else { return .none }
+        let mealAt = running.mealAt ?? now
+        running.endAsked = true
+        running.mealAt = nil
+        try await store.saveFastingWindow(running)
+        guard endFast else { return .kept(running) }
+        return try await stop(store: store, at: min(mealAt, now))
+    }
+
+    // MARK: - Reading back
+
+    /// Fasts that ended in the last `days` days up to `now`, newest first.
+    public static func ended(store: WhoopStore, now: Int, days: Int) async -> [FastingWindow] {
+        (try? await store.endedFasts(from: now - max(1, days) * 86_400, to: now)) ?? []
+    }
+
+    /// Removes a fast; the undo bar calls this once it has gone. True when it was removed.
+    public static func delete(store: WhoopStore, id: String) async -> Bool {
+        (try? await store.deleteFastingWindow(id: id)) ?? false
+    }
+}

@@ -131,7 +131,9 @@ struct SleepHRChart: View {
             .overlay {
                 hoverLayer(buckets: buckets, nightStartTs: nightStartTs, lo: lo, hi: hi)
             }
-            .accessibilityLabel(Text("Sleeping heart rate through the night"))
+            .spokenChart(String(localized: "Sleeping heart rate through the night"), .dated(nightHR.filter { $0.bpm > 0 }.map {
+            (date: Date(timeIntervalSince1970: TimeInterval($0.ts)), value: $0.bpm)
+        }, as: .time), as: .number(unit: "bpm"))
         } else {
             Text("No heart-rate detail for this night")
                 .font(StrandFont.footnote)

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forge_b_undo">撤销</string>
+    <string name="forge_b_deleted">已删除：%1$s</string>
+    <string name="forge_b_removed">已移除：%1$s</string>
+    <string name="forge_b_not_deleted_entry">未删除。你的条目还在。</string>
+    <string name="forge_b_not_deleted_meal">未删除。你的餐食还在。</string>
+    <string name="forge_b_not_deleted_weigh_in">未删除。你的称重记录还在。</string>
+    <string name="forge_b_not_deleted_workout">未删除。你的训练还在。</string>
+    <string name="forge_b_not_deleted_workouts">未删除。你的训练都还在。</string>
+    <string name="forge_b_not_removed_intake">未移除。你的条目还在。</string>
+    <string name="forge_b_delete_meal_title">删除%1$s？</string>
+    <plurals name="forge_b_delete_meal_body">
+        <item quantity="other">这一餐的全部 %d 种食物都会被删除。删除后可立即撤销。</item>
+    </plurals>
+    <string name="forge_b_amount_estimated">%1$s，估算值</string>
+    <string name="forge_b_quick_not_saved">未保存。你的条目还在，请重试。</string>
+    <plurals name="forge_b_discard_items">
+        <item quantity="other">放弃 %d 项？</item>
+    </plurals>
+    <string name="forge_b_discard_body">购物篮中的内容还没有记录。</string>
+    <string name="forge_b_discard">放弃</string>
+    <string name="forge_b_keep_adding">继续添加</string>
+    <plurals name="forge_b_delete_workouts_title">
+        <item quantity="other">删除 %d 次训练？</item>
+    </plurals>
+    <string name="forge_b_delete_workouts_body">删除后可立即撤销。</string>
+    <plurals name="forge_b_workouts_count">
+        <item quantity="other">%d 次训练</item>
+    </plurals>
+    <string name="forge_b_rating_not_saved">未保存。你的回答保持原样，请再点一次重试。</string>
+</resources>

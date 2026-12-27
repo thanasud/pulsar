@@ -100,6 +100,15 @@ class PuffinExperiment(
             prefs.edit().putString(KEY_SLEEP_STAGING_RECIPE, v).apply()
         }
 
+    /** A restore's sleep choices (`sleep.stagerMethod`, `sleep.stagingRecipe`), each only when known, written
+     *  synchronously: the app restarts right after a restore and can drop an asynchronous write. */
+    fun applyRestoredSleep(method: String?, recipe: String?) {
+        val editor = prefs.edit()
+        method?.takeIf { it in SLEEP_METHODS }?.let { editor.putString(KEY_SLEEP_STAGER_METHOD, it) }
+        recipe?.takeIf { it in SLEEP_RECIPES }?.let { editor.putString(KEY_SLEEP_STAGING_RECIPE, it) }
+        editor.commit()
+    }
+
     /** Complete shared-core pipeline. Explicit new choices override the legacy phase-engine flag. */
     var sleepStagerMethod: String
         get() = prefs.getString(KEY_SLEEP_STAGER_METHOD, null)?.takeIf { it in SLEEP_METHODS }
@@ -123,7 +132,7 @@ class PuffinExperiment(
         set(v) = prefs.edit().putBoolean(KEY_PPG_HR_SUBLAG_INTERP, v).apply()
 
     /** True if the user opted in to the experimental "HRV readiness (Plews/Altini)" tier readout (default
-     *  false): a read-only Test Centre readout of the SWC log-HRV tier ([com.noop.analytics.HRVReadiness]).
+     *  false): a read-only Test Centre readout of the SWC log-HRV tier ([com.noop.core.CoreHrvWeek]).
      *  It changes NOTHING downstream — the Charge ring stays byte-identical whether on or off; it only
      *  surfaces the tier + baseline band in the Experimental algorithms card. Rough / early (n=1, not yet
      *  validated against varying real data). Mirrors the macOS `PuffinExperiment.hrvReadinessKey`. */

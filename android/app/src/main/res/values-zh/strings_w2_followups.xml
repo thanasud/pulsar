@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w2_hc_import_done">导入完成。</string>
+    <plurals name="w2_hc_import_done_days">
+        <item quantity="other">导入完成。NOOP 现在有这段时间内 %d 天的 Health Connect 数据。</item>
+    </plurals>
+    <string name="w2_age_today">今天</string>
+    <string name="w2_age_yesterday">昨天</string>
+    <plurals name="w2_age_days_ago">
+        <item quantity="other">%d 天前</item>
+    </plurals>
+    <string name="w2_age_just_now">刚刚</string>
+    <string name="w2_age_minutes">%d 分钟前</string>
+    <string name="w2_age_hours">%d 小时前</string>
+    <string name="w2_age_days">%d 天前</string>
+    <string name="w2_scores_from">%s 的评分</string>
+    <string name="w2_shortcut_water">记录饮水</string>
+    <string name="w2_shortcut_water_long">记录 250 毫升水</string>
+    <string name="w2_shortcut_rate">评价训练</string>
+    <string name="w2_shortcut_rate_long">评价你上一次训练</string>
+    <string name="w2_shortcut_water_done">已记录 %1$d 毫升水。今天：%2$d 毫升。</string>
+    <string name="w2_shortcut_rate_none">最近一天半内没有结束的训练。</string>
+    <string name="w2_shortcut_not_saved">未保存。请打开 NOOP 后重试。</string>
+    <string name="w2_lab_note">来自实验室：%s</string>
+    <string name="w2_lab_note_hint">打开实验室，可以在那里关闭这项</string>
+    <string name="w2_missed_title">最近几天仍未完成</string>
+    <string name="w2_missed_all">全部（%d）</string>
+    <string name="w2_missed_yes">是</string>
+    <string name="w2_missed_no">否</string>
+    <string name="w2_missed_answered">已回答：%s</string>
+    <string name="w2_missed_not_saved">未保存。你的回答仍待处理。</string>
+    <!-- The first nights on the home screen, before there is a Recovery: when it comes. -->
+    <plurals name="fw_in_nights">
+        <item quantity="other">%1$d 晚后</item>
+    </plurals>
+    <!-- %1$s is the name of the score. -->
+    <plurals name="fw_score_in_nights">
+        <item quantity="other">%1$s：%2$d 晚后</item>
+    </plurals>
+    <!-- The Tonight widget: bedtime, the next alarm and the note to charge the strap. -->
+    <string name="fw_name_tonight">NOOP 今晚</string>
+    <string name="fw_desc_tonight">睡满一整晚的就寝时间、下一个闹钟，以及需要先给手环充电时的提醒。</string>
+    <string name="fw_tonight">今晚</string>
+    <string name="fw_tonight_full">睡满一整晚的就寝时间</string>
+    <string name="fw_tonight_now">该睡觉了</string>
+    <string name="fw_tonight_alarm">闹钟 %1$s</string>
+    <string name="fw_tonight_charge">睡前给手环充电</string>
+</resources>

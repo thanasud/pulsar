@@ -44,6 +44,10 @@ public enum WorkoutSource: Equatable, Sendable {
     public static let ouraSource = "oura-api"
     /// The source of workouts synced from the Hevy API (`HevySource.id` in the app).
     public static let hevySource = "hevy"
+    /// The `source` column of an activity file fetched from the wearer's intervals.icu account. It is stored in the
+    /// activity-file namespace and classified as one; the source only records where it came from, so it is never
+    /// uploaded back (`IntervalsICUWorkoutExport`).
+    public static let intervalsICUSource = "intervals"
     /// The namespace of workouts Android imports from Health Connect (`HealthConnectImporter.HC_DEVICE`). Apple never
     /// writes it.
     public static let healthConnectSource = "health-connect"
@@ -63,6 +67,7 @@ public enum WorkoutSource: Equatable, Sendable {
         // silently overwriting the other's history.
         if s == hevySource { return .hevy }
         if s == "activity-file" { return .activityFile } // imported GPX / TCX / FIT activity file
+        if s == intervalsICUSource { return .activityFile } // an activity file fetched from intervals.icu
         if isAppleHealth(s) { return .apple }          // both spellings → Apple Health
         if s.contains("whoop") { return .whoop }
         return .apple
@@ -72,7 +77,30 @@ public enum WorkoutSource: Equatable, Sendable {
     /// rows cannot be removed.
     public static func removableImport(_ source: String) -> String? {
         if isAppleHealth(source) { return appleHealthSource }
-        return source.lowercased() == healthConnectSource ? healthConnectSource : nil
+        switch source.lowercased() {
+        case healthConnectSource: return healthConnectSource
+        case hevySource: return hevySource
+        case "lifting": return "lifting"
+        // An activity fetched from intervals.icu is stored in the activity-file namespace.
+        case "activity-file", intervalsICUSource: return "activity-file"
+        default: return nil
+        }
+    }
+
+    /// The session's own recorded active energy when the active device is the watch that recorded it: an Apple
+    /// Health workout while the Apple Watch is active, a Health Connect workout while the Health Connect watch is.
+    /// Nil for every other pairing, and always nil while a strap is active, so a strap wearer's sessions keep
+    /// the energy model's price. Both platforms store a workout's ACTIVE energy (energy above resting).
+    public static func watchRecordedActiveKcal(_ row: WorkoutRow, activeDeviceId: String) -> Double? {
+        guard let kcal = row.energyKcal, kcal.isFinite, kcal > 0 else { return nil }
+        switch activeDeviceId {
+        case HealthPlatformDevice.appleWatch:
+            return isAppleHealth(row.source) ? kcal : nil
+        case HealthPlatformDevice.healthConnectWatch:
+            return row.source.lowercased() == healthConnectSource ? kcal : nil
+        default:
+            return nil
+        }
     }
 
     /// True for an Apple Health workout row regardless of which spelling it was stored under —
@@ -212,7 +240,7 @@ public enum WorkoutSource: Equatable, Sendable {
     /// The time-overlap half of `sameActivity`: the two windows overlap by more than half of the shorter
     /// session. Sport equality is checked separately — `collapseCrossSource` buckets rows by sport, so within
     /// a bucket only this (allocation-free) half remains, which is what makes the collapse walk near-linear.
-    private static func overlapsInTime(_ a: WorkoutRow, _ b: WorkoutRow) -> Bool {
+    static func overlapsInTime(_ a: WorkoutRow, _ b: WorkoutRow) -> Bool {
         let overlap = min(a.endTs, b.endTs) - max(a.startTs, b.startTs)
         guard overlap > 0 else { return false }
         let shorter = max(1, min(a.endTs - a.startTs, b.endTs - b.startTs))

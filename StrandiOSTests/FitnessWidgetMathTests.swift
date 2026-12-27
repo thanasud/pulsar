@@ -57,7 +57,9 @@ final class FitnessWidgetMathTests: XCTestCase {
         XCTAssertEqual(FitnessWidgetLink(url: URL(string: "noop://weight")!), .detail(.weight))
         XCTAssertEqual(FitnessWidgetLink(url: URL(string: "noop://workouts")!), .detail(.workouts))
         XCTAssertEqual(FitnessWidgetLink(url: URL(string: "noop://trainingLoad")!), .detail(.trainingLoad))
-        XCTAssertEqual(FitnessWidgetLink(url: URL(string: "noop://health")!), .detail(.health))
+        XCTAssertEqual(FitnessWidgetLink(url: URL(string: "noop://health")!), .healthTab)
+        XCTAssertEqual(FitnessWidgetLink(url: URL(string: "noop://heart")!), .detail(.fullDayChart))
+        XCTAssertEqual(FitnessWidgetLink(url: URL(string: "noop://stress")!), .detail(.stress))
         XCTAssertNil(FitnessWidgetLink(url: URL(string: "noop://metric")!))
         XCTAssertNil(FitnessWidgetLink(url: URL(string: "noop://goals")!))
     }

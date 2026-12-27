@@ -8,13 +8,6 @@ enum HevyFormat {
     static func groupedKg(_ kg: Double) -> String {
         guard kg.isFinite, kg >= 0, kg < 1e12 else { return "0" }
         let n = Int(kg.rounded())
-        return groupedFormatter.string(from: NSNumber(value: n)) ?? "\(n)"
+        return n.formatted(.number.grouping(.automatic).locale(AppLanguage.activeLocale))
     }
-
-    private static let groupedFormatter: NumberFormatter = {
-        let f = NumberFormatter()
-        f.numberStyle = .decimal
-        f.maximumFractionDigits = 0
-        return f
-    }()
 }

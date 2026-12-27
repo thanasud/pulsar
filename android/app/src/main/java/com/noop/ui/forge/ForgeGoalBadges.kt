@@ -166,7 +166,7 @@ private fun steps(value: Int): String = java.text.NumberFormat.getIntegerInstanc
 
 /** Every badge, by family: earned ones filled with their date, the rest as outlines; records first. */
 @Composable
-internal fun GoalBadgesPage(motivation: CoreGoals.Motivation?, onBack: () -> Unit) {
+internal fun GoalBadgesPage(motivation: CoreGoals.Motivation?, read: Boolean, onBack: () -> Unit) {
     // Opening the page counts as seeing every earned badge, as on iOS.
     LaunchedEffect(motivation?.earnedIds) {
         val ids = motivation?.earnedIds.orEmpty()
@@ -175,7 +175,7 @@ internal fun GoalBadgesPage(motivation: CoreGoals.Motivation?, onBack: () -> Uni
     SettingsColumn {
         PageTitle(stringResource(R.string.forge_gm_achievements), onBack)
         Text(stringResource(R.string.forge_gm_page_subtitle), style = Forge.type.subhead, color = Forge.sceneInk.secondary)
-        val m = motivation ?: return@SettingsColumn
+        val m = motivation ?: run { if (!read) ForgePageLoading(); return@SettingsColumn }
         GoalSectionHeader(stringResource(R.string.forge_gm_records))
         ForgeCard(Modifier.fillMaxWidth(), radius = ForgeMetrics.groupedRadius) {
             m.bestStepDay?.let { RecordLine(stringResource(R.string.forge_gm_best_day),

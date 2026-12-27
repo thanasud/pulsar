@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import com.noop.core.StudioText
 import com.noop.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
@@ -65,8 +66,8 @@ object StepsCalibrationFormat {
      *  coefficient is confidence 1.0 → "High". */
     fun confidenceLabel(confidence: Double): String = when {
         confidence < 0.34 -> "Low"
-        confidence < 0.67 -> "Medium"
-        else -> "High"
+        confidence < 0.67 -> StudioText.t("Medium")
+        else -> StudioText.t("High")
     }
 }
 
@@ -197,7 +198,7 @@ private fun Header(onClose: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Overline("Steps estimate", color = Palette.textTertiary)
+            Overline(uiString(R.string.l10n_settings_screen_steps_estimate_ce7a604d), color = Palette.textTertiary)
             Text(uiString(R.string.l10n_steps_calibration_screen_calibrate_your_steps_38b4e814), style = NoopType.display(26f), color = Palette.textPrimary)
             Text(uiString(R.string.l10n_steps_calibration_screen_whoop_4_0_motion_steps_a63239dc), style = NoopType.caption, color = Palette.textSecondary)
         }
@@ -285,7 +286,7 @@ private fun NoMotionNote() {
 private fun CurrentFitCard(profile: ProfileStore, matchedDays: Int) {
     NoopCard(padding = 20.dp, tint = Palette.accent) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Overline("Current calibration")
+            Overline(uiString(R.string.l10n_steps_calibration_screen_current_calibration))
             if (profile.stepsCalibrationCoefficient > 0 || profile.stepsManualCoefficient > 0) {
                 val coeff = if (profile.stepsManualCoefficient > 0) {
                     profile.stepsManualCoefficient
@@ -297,12 +298,12 @@ private fun CurrentFitCard(profile: ProfileStore, matchedDays: Int) {
                     Text(uiString(R.string.l10n_steps_calibration_screen_steps_per_motion_unit_a2c2ac56), style = NoopType.footnote, color = Palette.textTertiary, modifier = Modifier.padding(bottom = 4.dp))
                 }
                 if (profile.stepsManualCoefficient > 0) {
-                    StatLine("Source", "Manual (you set this by hand)")
+                    StatLine(StudioText.t("Source"), StudioText.t("Manual (you set this by hand)"))
                 } else {
                     val days = profile.stepsCalibrationSampleDays
-                    StatLine("Fitted from", "$days day${if (days == 1) "" else "s"} your phone also counted")
+                    StatLine(StudioText.t("Fitted from"), "$days day${if (days == 1) "" else "s"} your phone also counted")
                     StatLine(
-                        "Confidence",
+                        StudioText.t("Confidence"),
                         "${StepsCalibrationFormat.confidenceLabel(profile.stepsCalibrationConfidence)} · " +
                             "${(profile.stepsCalibrationConfidence * 100).roundToInt()}%",
                     )
@@ -347,7 +348,7 @@ private fun stepsCalibrationHeadline(headline: StepsEstimateEngine.CalibrationSt
 private fun ComparisonCard(rows: List<StepsComparisonRow>) {
     NoopCard(padding = 20.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Overline("Estimated vs your phone")
+            Overline(uiString(R.string.l10n_steps_calibration_screen_estimated_vs_your_phone))
             if (rows.isEmpty()) {
                 Text(
                     uiString(R.string.l10n_steps_calibration_screen_no_days_yet_where_both_noop_71d6005b),
@@ -375,7 +376,7 @@ private fun ComparisonCard(rows: List<StepsComparisonRow>) {
                         Text(
                             String.format(Locale.US, "%+.0f%%", row.errorPct),
                             style = NoopType.captionNumber,
-                            color = if (abs(row.errorPct) <= 15) Palette.metricCyan else Palette.statusWarning,
+                            color = if (abs(row.errorPct) <= 15) Palette.metricCyan else Palette.statusWarningForeground,
                             textAlign = TextAlign.End,
                             modifier = Modifier.width(52.dp),
                         )
@@ -420,7 +421,7 @@ private fun ManualAdjustCard(
 
     NoopCard(padding = 20.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Overline("Adjust manually")
+            Overline(uiString(R.string.l10n_steps_calibration_screen_adjust_manually))
             Text(
                 uiString(R.string.l10n_steps_calibration_screen_override_the_automatic_fit_with_your_36a7b6fa),
                 style = NoopType.footnote,
@@ -457,7 +458,7 @@ private fun ManualAdjustCard(
             if (sampleMotion != null && effective > 0) {
                 val preview = (sampleMotion * effective).roundToInt()
                 StatLine(
-                    "A typical recent day",
+                    StudioText.t("A typical recent day"),
                     "≈ ${grouped(preview)} steps${if (manual > 0) " at this setting" else " (auto)"}",
                 )
             }
@@ -489,5 +490,5 @@ private fun grouped(n: Int): String =
 
 /** "yyyy-MM-dd" → "EEE d MMM" for the table's day column. */
 private fun shortDay(key: String): String = runCatching {
-    LocalDate.parse(key).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.US))
+    LocalDate.parse(key).format(DateTimeFormatter.ofPattern(displayDatePattern("EEEdMMM"), Locale.getDefault()))
 }.getOrDefault(key)

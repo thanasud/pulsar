@@ -69,8 +69,8 @@ public struct PlanHistory: Equatable, Sendable {
         return total / weeks
     }
 
-    /// Built from the sessions the wearer has actually logged, through the same muscle projection the
-    /// plan is measured with.
+    /// Built from the sessions the wearer has actually logged, counted by region the way the plan is
+    /// (`TrainingMuscleProjection.routineRegions`).
     public static func from(workouts: [NativeWorkout], exercises: [String: TrainingExercise],
                             windowDays: Int = 28, now: Int = Int(Date().timeIntervalSince1970))
         -> PlanHistory {
@@ -80,8 +80,8 @@ public struct PlanHistory: Equatable, Sendable {
         // "how many weeks of this did they actually train" is read off the sessions themselves.
         var trained = Set<Int>()
         for workout in workouts where workout.startedAt >= cutoff && workout.startedAt <= now {
-            for (muscleId, sets) in TrainingMuscleProjection.workout(workout, exercises: exercises) {
-                totals[TrainingBodyRegion.forMuscle(muscleId), default: 0] += sets
+            for (region, sets) in TrainingMuscleProjection.workoutRegions(workout, exercises: exercises) {
+                totals[region, default: 0] += sets
             }
             trained.insert((now - workout.startedAt) / (7 * 86_400))
         }
@@ -128,8 +128,8 @@ extension PlanReview {
             for id in program.schedule[weekday] ?? [] {
                 guard let routine = byId[id] else { continue }
                 sessions += 1
-                for (muscleId, sets) in TrainingMuscleProjection.routine(routine, exercises: exercises) {
-                    weekly[TrainingBodyRegion.forMuscle(muscleId), default: 0] += sets
+                for (region, sets) in TrainingMuscleProjection.routineRegions(routine, exercises: exercises) {
+                    weekly[region, default: 0] += sets
                 }
             }
         }

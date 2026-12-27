@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
 import com.noop.R
 import androidx.compose.ui.window.Dialog
@@ -82,7 +81,11 @@ internal fun ForgeEcgPage(viewModel: AppViewModel, onBack: () -> Unit) {
     // A reading still running (the page was left by a rotation or a tab) is shown again at once.
     var capture by remember { mutableStateOf(viewModel.ble.ecgReading.active) }
     val enabled = remember { PuffinExperiment.from(context).ecgEnabled }
-    LaunchedEffect(reload) { withContext(Dispatchers.IO) { CoreRead.open(context); CoreEcg.readings() }?.let { readings = it } }
+    var read by remember { mutableStateOf(false) }
+    LaunchedEffect(reload) {
+        withContext(Dispatchers.IO) { CoreRead.open(context); CoreEcg.readings() }?.let { readings = it }
+        read = true
+    }
     androidx.activity.compose.BackHandler(enabled = open != null) { open = null }
     val infoButton: @Composable () -> Unit = {
         IconButton(onClick = { info = true }) {
@@ -96,7 +99,7 @@ internal fun ForgeEcgPage(viewModel: AppViewModel, onBack: () -> Unit) {
         EcgDetail(current, readings.orEmpty(), onBack = { open = null }, infoButton)
     } else {
         SettingsColumn {
-            PageTitle(stringResource(R.string.forge_ecg_page_title), onBack, infoButton)
+            PageTitle(stringResource(R.string.forge_ecg_page_title), onBack, trailing = infoButton)
             if (enabled) {
                 ForgeCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(ForgeMetrics.groupedRadius)).clickable { capture = true },
                           radius = ForgeMetrics.groupedRadius, contentPadding = ForgeMetrics.space4) {
@@ -107,7 +110,7 @@ internal fun ForgeEcgPage(viewModel: AppViewModel, onBack: () -> Unit) {
                     }
                 }
             }
-            val list = readings ?: return@SettingsColumn
+            val list = readings ?: run { if (!read) ForgePageLoading(cards = 1); return@SettingsColumn }
             EcgSection(stringResource(R.string.forge_ecg_whoop_mg)) {
                 if (list.isEmpty()) {
                     EcgCard {
@@ -257,7 +260,7 @@ private fun EcgDetail(reading: CoreEcg.Reading, all: List<CoreEcg.Reading>, onBa
     if (choosing) {
         androidx.activity.compose.BackHandler { choosing = false }
         SettingsColumn {
-            PageTitle(stringResource(R.string.forge_ecg_choose), onBack = { choosing = false }, infoButton)
+            PageTitle(stringResource(R.string.forge_ecg_choose), onBack = { choosing = false }, trailing = infoButton)
             EcgReadingRows(all.filter { it.id != reading.id }, onOpen = { other = it })
         }
         return
@@ -307,10 +310,14 @@ private fun EcgDetail(reading: CoreEcg.Reading, all: List<CoreEcg.Reading>, onBa
 @Composable
 private fun EcgComparisonPage(reading: CoreEcg.Reading, other: CoreEcg.Reading, onBack: () -> Unit, infoButton: @Composable () -> Unit) {
     var result by remember(reading.id, other.id) { mutableStateOf<CoreEcg.Comparison?>(null) }
-    LaunchedEffect(reading.id, other.id) { result = withContext(Dispatchers.IO) { CoreEcg.compare(reading.id, other.id) } }
+    var read by remember(reading.id, other.id) { mutableStateOf(false) }
+    LaunchedEffect(reading.id, other.id) {
+        result = withContext(Dispatchers.IO) { CoreEcg.compare(reading.id, other.id) }
+        read = true
+    }
     SettingsColumn {
-        PageTitle(stringResource(R.string.forge_ecg_compare_title), onBack, infoButton)
-        val r = result ?: return@SettingsColumn
+        PageTitle(stringResource(R.string.forge_ecg_compare_title), onBack, trailing = infoButton)
+        val r = result ?: run { if (!read) ForgePageLoading(); return@SettingsColumn }
         val second = ForgeTokens.Color.systemOrange.resolve()
         Column {
             Text(stringResource(R.string.forge_ecg_this, dateTime(reading.startTs)), style = Forge.type.footnote, color = Forge.colors.accent)
@@ -527,7 +534,7 @@ internal fun EcgPrintout(samples: List<Int?>, beats: List<Double>) {
                 val lo = row * perRow
                 if (lo >= samples.size) break
                 trace(samples.subList(lo, minOf(samples.size, lo + perRow)), 0f, row * rowH + rowH / 2, ppm, ink)
-                drawText(measurer, "${row * seconds} s", Offset(4.dp.toPx(), row * rowH + 2.dp.toPx()), label)
+                chartLabel(measurer, "${row * seconds} s", Offset(4.dp.toPx(), row * rowH + 2.dp.toPx()), label)
             }
             beats.forEach { beat ->
                 val row = (beat / perRow).toInt()
@@ -572,11 +579,11 @@ private fun IntervalChart(a: CoreEcg.Analysis) {
         fun y(ms: Double) = top + ((a.intervalHighMs - ms) / span * height).toFloat()
         listOf(lo, lo + span / 2, a.intervalHighMs).forEach { ms ->
             drawLine(grid, Offset(left, y(ms)), Offset(left + width, y(ms)))
-            drawText(measurer, "${ms.roundToInt()} ms", Offset(0f, y(ms) - 8.dp.toPx()), label)
+            chartLabel(measurer, "${ms.roundToInt()} ms", Offset(0f, y(ms) - 8.dp.toPx()), label)
         }
         var s = 0
         while (s <= end) {
-            drawText(measurer, "$s s", Offset(x(s.toDouble()) - 6.dp.toPx(), size.height - 18.dp.toPx()), label)
+            chartLabel(measurer, "$s s", Offset(x(s.toDouble()) - 6.dp.toPx(), size.height - 18.dp.toPx()), label)
             s += 10
         }
         a.intervals.forEach { drawCircle(if (it.irregular) orange else accent, 3.dp.toPx(), Offset(x(it.seconds), y(it.ms))) }
@@ -618,7 +625,7 @@ private fun AverageBeat(a: CoreEcg.Analysis, other: List<Double>? = null, firstI
             val x = ((a.templateRIndex + ms / 1000 * 100) * pxPerSample).toFloat()
             drawLine(accent, Offset(x, 18.dp.toPx()), Offset(x, size.height), strokeWidth = 1.dp.toPx(),
                      pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)))
-            drawText(measurer, name, Offset(x - 4.dp.toPx(), 2.dp.toPx()), label)
+            chartLabel(measurer, name, Offset(x - 4.dp.toPx(), 2.dp.toPx()), label)
         }
     }
 }

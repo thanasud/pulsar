@@ -3,24 +3,6 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Token-by-token streaming for the OpenAI-shaped providers — OpenAI, OpenRouter and Custom.
-///
-/// Until now only Anthropic conformed to `StreamingToolClient`, so everyone else waited on a spinner for
-/// the whole reply. That is worst exactly where it hurts most: `Custom` points at a local server
-/// (Ollama, LM Studio, llama.cpp) generating at a handful of tokens a second, where a full answer can
-/// take minutes and, without streaming, shows nothing at all until it is finished. The engine already
-/// casts generically (`provider.client as? StreamingToolClient`), so conforming here is all that's
-/// needed — no engine change.
-///
-/// Why this is a separate protocol from `OpenAICompatibleToolClient` rather than an extension of it:
-/// **Custom streams but deliberately does not get tools.** That exclusion is a real decision, not an
-/// oversight — tool support on a local server depends on both the server and the model, and many local
-/// models fail silently or emit malformed JSON instead of a clean error. Streaming carries no such risk:
-/// a server that ignores `stream: true` simply returns one chunk. Binding the two protocols together
-/// would have forced Custom to take tools to get streaming.
-///
-/// Mirrors `AnthropicStreaming.swift`: same round cap, same tool loop, same forcing final call when the
-/// cap is hit, and the same refusal to let a cut-off stream pass as a complete answer.
 /// A tool call reassembled from its streamed fragments. `arguments` arrives as a JSON *string* split
 /// across chunks, so it is accumulated as text and decoded only once the round ends. File scope rather
 /// than nested in the protocol extension below — Swift doesn't allow types nested there.
@@ -44,7 +26,8 @@ struct StreamedRound {
     var usage: CoachUsageLog.Round?
 }
 
-protocol OpenAICompatibleStreamingClient: StreamingToolClient, OpenAICompatibleSystemMessaging {
+protocol OpenAICompatibleStreamingClient: StreamingToolClient {
+    func systemMessage(_ systemPrompt: String, model: String) -> [String: Any]
     var streamChatEndpoint: URL { get }
     func authorizeStreamRequest(_ req: inout URLRequest, key: String)
     /// Runs before any egress. Custom uses it for the #321 cleartext-base-URL guard; the fixed-URL
@@ -56,15 +39,11 @@ protocol OpenAICompatibleStreamingClient: StreamingToolClient, OpenAICompatibleS
 }
 
 extension OpenAICompatibleStreamingClient {
+    func systemMessage(_ systemPrompt: String, model: String) -> [String: Any] {
+        ["role": "system", "content": systemPrompt]
+    }
     func preflightStream() throws {}
     func lengthCutoffNote() -> String? { nil }
-}
-
-extension OpenAIClient: OpenAICompatibleStreamingClient {
-    var streamChatEndpoint: URL { AIProvider.openAI.endpoint }
-    func authorizeStreamRequest(_ req: inout URLRequest, key: String) {
-        req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-    }
 }
 
 extension OpenRouterClient: OpenAICompatibleStreamingClient {
@@ -74,6 +53,7 @@ extension OpenRouterClient: OpenAICompatibleStreamingClient {
     }
 }
 
+/// Custom servers can stream text without supporting function tools.
 extension CustomClient: OpenAICompatibleStreamingClient {
     var streamChatEndpoint: URL { AIProvider.custom.endpoint }
     /// The same resolver as `CustomClient.chat` and the model list: the user's chosen header
@@ -134,7 +114,7 @@ extension OpenAICompatibleStreamingClient {
                 // `CoachOutputBudget`). The user would otherwise see "(no reply)" for a request they
                 // paid for, with nothing to act on. Say what happened instead.
                 if fullText.isEmpty, round.sawReasoning {
-                    let note = Self.reasoningWithoutAnswerNote
+                    let note = CoachOutputBudget.reasoningWithoutAnswerNote
                     await onDelta(note)
                     fullText += note
                 }
@@ -157,7 +137,7 @@ extension OpenAICompatibleStreamingClient {
         // on what "answer using the data gathered above" is allowed to mean. Its text streams like any
         // other round, so the return value carries nothing `fullText` doesn't already hold.
         _ = try await streamRound(
-            key: key, model: model, wire: OpenAIClient.closingWire(from: wire), tools: [],
+            key: key, model: model, wire: ChatCompletions.closingWire(from: wire), tools: [],
             modernParams: &modernParams, session: session
         ) { delta in
             fullText += delta
@@ -289,7 +269,7 @@ extension OpenAICompatibleStreamingClient {
     static func parseChunk(_ obj: [String: Any])
         -> (text: String?, toolCallDeltas: [[String: Any]], finishReason: String?,
             sawReasoning: Bool, usage: CoachUsageLog.Round?) {
-        let usage = (obj["usage"] as? [String: Any]).map(parseOpenAIUsage)
+        let usage = (obj["usage"] as? [String: Any]).map(ChatCompletions.parseOpenAIUsage)
         guard let choices = obj["choices"] as? [[String: Any]], let first = choices.first else {
             return (nil, [], nil, false, usage)
         }
@@ -302,27 +282,6 @@ extension OpenAICompatibleStreamingClient {
                 first["finish_reason"] as? String,
                 !(reasoning ?? "").isEmpty,
                 usage)
-    }
-
-    /// Token counts from an OpenAI-shaped `usage` object. `prompt_tokens` INCLUDES cached tokens, so the
-    /// cached part is subtracted out to match Anthropic's split, where `input_tokens` excludes them —
-    /// otherwise the same turn would report a different total depending on the provider.
-    static func parseOpenAIUsage(_ usage: [String: Any]) -> CoachUsageLog.Round {
-        let prompt = usage["prompt_tokens"] as? Int ?? 0
-        let cached = ((usage["prompt_tokens_details"] as? [String: Any])?["cached_tokens"] as? Int) ?? 0
-        return CoachUsageLog.Round(
-            inputTokens: max(0, prompt - cached),
-            cacheReadTokens: cached,
-            cacheWriteTokens: 0,   // no OpenAI-shaped provider reports a separate cache-WRITE count
-            outputTokens: usage["completion_tokens"] as? Int ?? 0
-        )
-    }
-
-    /// Shown when a round produced reasoning but no visible answer — see the call site for why a bare
-    /// "(no reply)" is the wrong outcome there.
-    static var reasoningWithoutAnswerNote: String {
-        "*The model spent its whole reply budget on internal reasoning and never got to an answer. "
-            + "Ask something narrower, or pick a model that reasons less.*"
     }
 
     /// Fold one `tool_calls` delta into the accumulator. Only the FIRST chunk of a call carries `id` and

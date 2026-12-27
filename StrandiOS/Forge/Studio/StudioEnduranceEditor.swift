@@ -129,6 +129,13 @@ struct StudioEnduranceEditor: View {
                     Text(StudioStepText.target(step.target, detailed: detailed))
                         .font(.system(.footnote, weight: .medium))
                         .foregroundStyle(ForgeColor.secondary)
+                    if let tip = StudioStepText.tip(step.cue) {
+                        Text(tip)
+                            .font(ForgeFont.caption)
+                            .foregroundStyle(ForgeColor.secondary)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 8)
                 Text(StudioStepText.length(step.length))

@@ -1,14 +1,46 @@
 import Foundation
+import StrandCore
 
 /// Deterministic local guard between model suggestions and the plan book. It turns repeated feedback
 /// into a concrete change even when the external model overlooks context: a short cool-down prevents
 /// immediate re-pitches, repeated negative effects block the same activity until the coach asks, and
 /// repeatedly helpful completion times become the default time for an otherwise untimed suggestion.
+///
+/// The wearer can call each rule untrue on "What Forge learned" (`LearnedAboutYouText.planLines`, line ids
+/// `plan.<rule>.<sport>`). Such a mark discards the evidence before it: the rule only counts sessions decided after the
+/// mark (`cuts`), so it stays quiet until new feedback of the same kind arrives. Analysis migration required: no.
 enum CoachRecommendationAdaptation {
     struct Advice: Equatable {
         let blockReason: String?
         let preferredTime: Date?
         let evidenceNote: String?
+        /// The rule that decided this advice (`Rule.rawValue`): the one that held it back or chose its time.
+        var rule: String? = nil
+        /// For the cool-down: the moment it ends, so the chat can say until when.
+        var until: Date? = nil
+        /// How many decisions the rule rests on ("you turned it down twice").
+        var evidenceCount: Int? = nil
+    }
+
+    /// The rules, named as the learned page's line ids name them.
+    enum Rule: String, CaseIterable {
+        case coolDown, feltWorse, weekend, time
+    }
+
+    /// How long the cool-down holds after the latest of the negative decisions.
+    static let coolDownSeconds: TimeInterval = 3 * 86_400
+
+    /// The learned-page line id of a rule for a sport.
+    static func lineId(_ rule: Rule, sport: String) -> String { "plan.\(rule.rawValue).\(normalize(sport))" }
+
+    /// The evidence cut of each rule for `sport` from the wearer's marks (`LearnedAboutYou.cut`), as dates.
+    static func cuts(sport: String, marks: [String: LearnedAboutYou.Mark], times: [String: Int]) -> [Rule: Date] {
+        var out: [Rule: Date] = [:]
+        for rule in Rule.allCases {
+            guard let cut = LearnedAboutYou.cut(lineId(rule, sport: sport), marks: marks, times: times) else { continue }
+            out[rule] = cut == Int.max ? .distantFuture : Date(timeIntervalSince1970: TimeInterval(cut))
+        }
+        return out
     }
 
     static func advice(sport: String,
@@ -16,11 +48,17 @@ enum CoachRecommendationAdaptation {
                        day: String,
                        proposedTime: Date?,
                        history: [PlanProposal],
-                       now: Date = Date()) -> Advice {
+                       now: Date = Date(),
+                       cuts: [Rule: Date] = [:]) -> Advice {
         let sportKey = normalize(sport)
-        let sameSport = history.filter { normalize($0.sport) == sportKey && $0.status.isDecided }
+        let decided = history.filter { normalize($0.sport) == sportKey && $0.status.isDecided }
+        /// The decisions a rule still counts: the ones after the wearer's "Not true" on it.
+        func sameSport(_ rule: Rule) -> [PlanProposal] {
+            guard let cut = cuts[rule] else { return decided }
+            return decided.filter { ($0.decidedAt ?? $0.createdAt) > cut }
+        }
         let recentCutoff = now.addingTimeInterval(-14 * 86_400)
-        let recentNegative = sameSport.filter {
+        let recentNegative = sameSport(.coolDown).filter {
             ($0.decidedAt ?? $0.createdAt) >= recentCutoff
                 && ($0.status == .declined || $0.status == .skipped
                     || $0.effectFeedback == .negativeEffect)
@@ -28,16 +66,19 @@ enum CoachRecommendationAdaptation {
 
         if recentNegative.count >= 2, let latest = recentNegative.max(by: {
             ($0.decidedAt ?? $0.createdAt) < ($1.decidedAt ?? $1.createdAt)
-        }), now.timeIntervalSince(latest.decidedAt ?? latest.createdAt) < 3 * 86_400 {
+        }), now.timeIntervalSince(latest.decidedAt ?? latest.createdAt) < coolDownSeconds {
             return Advice(
                 blockReason: "The user recently rejected, skipped, or felt worse after \(sport). "
                     + "Do not immediately re-pitch it; ask what should change or offer a different activity.",
                 preferredTime: nil,
-                evidenceNote: "Local 3-day feedback cool-down."
+                evidenceNote: "Local 3-day feedback cool-down.",
+                rule: Rule.coolDown.rawValue,
+                until: (latest.decidedAt ?? latest.createdAt).addingTimeInterval(coolDownSeconds),
+                evidenceCount: recentNegative.count
             )
         }
 
-        let rated = sameSport.filter { $0.effectFeedback != nil }.prefix(5)
+        let rated = sameSport(.feltWorse).filter { $0.effectFeedback != nil }.prefix(5)
         let negativeEffects = rated.filter { $0.effectFeedback == .negativeEffect }.count
         if rated.count >= 3, negativeEffects * 3 >= rated.count * 2,
            intent == .moderate || intent == .hard {
@@ -45,19 +86,23 @@ enum CoachRecommendationAdaptation {
                 blockReason: "\(negativeEffects) of the last \(rated.count) effect ratings for \(sport) "
                     + "said the user felt worse. Ask before proposing another moderate or hard version.",
                 preferredTime: nil,
-                evidenceNote: "Repeated negative effect feedback."
+                evidenceNote: "Repeated negative effect feedback.",
+                rule: Rule.feltWorse.rawValue,
+                evidenceCount: rated.count
             )
         }
 
         if isWeekend(day) {
-            let weekend = sameSport.filter { isWeekend($0.day) }.prefix(6)
+            let weekend = sameSport(.weekend).filter { isWeekend($0.day) }.prefix(6)
             let rejected = weekend.filter { $0.status == .declined || $0.status == .skipped }.count
             if weekend.count >= 3, rejected * 3 >= weekend.count * 2 {
                 return Advice(
                     blockReason: "\(rejected) of the last \(weekend.count) weekend \(sport) suggestions "
                         + "were declined or not completed. Ask about timing or offer a different form.",
                     preferredTime: nil,
-                    evidenceNote: "Repeated weekend non-adherence."
+                    evidenceNote: "Repeated weekend non-adherence.",
+                    rule: Rule.weekend.rawValue,
+                    evidenceCount: weekend.count
                 )
             }
         }
@@ -65,7 +110,7 @@ enum CoachRecommendationAdaptation {
         guard proposedTime == nil else {
             return Advice(blockReason: nil, preferredTime: nil, evidenceNote: nil)
         }
-        let helpfulTimes = sameSport.filter {
+        let helpfulTimes = sameSport(.time).filter {
             $0.status == .completed && $0.effectFeedback == .helpful && $0.time != nil
         }.compactMap(\.time)
         guard helpfulTimes.count >= 2,
@@ -77,11 +122,13 @@ enum CoachRecommendationAdaptation {
         return Advice(
             blockReason: nil,
             preferredTime: preferred,
-            evidenceNote: "Used the most common time among \(helpfulTimes.count) helpful completions."
+            evidenceNote: "Used the most common time among \(helpfulTimes.count) helpful completions.",
+            rule: Rule.time.rawValue,
+            evidenceCount: helpfulTimes.count
         )
     }
 
-    private static func normalize(_ text: String) -> String {
+    static func normalize(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 

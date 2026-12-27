@@ -33,7 +33,7 @@ enum CoreYourData {
             coachRunsOnSchedule: coach.proactiveLevel != .off,
             backupFolderChosen: flag("backupFolderChosen"), autoBackup: flag("autoBackup"),
             hevyConnected: flag("hevyConnected"), hevyAutoSync: flag("hevyAutoSync"),
-            projectSharing: flag("projectSharing"), updateCheck: flag("updateCheck"))
+            projectSharing: flag("projectSharing"), updateCheck: flag("updateCheck"), weather: flag("weather"))
         let records = Group(title: String(localized: "What the strap records"), note: nil, rows: [
             fact("heart", "Heart rate", "For Effort, your heart rate zones and your resting heart rate."),
             fact("beats", "Time between beats", "How much it varies tells how rested you are. Charge and sleep stages rest on it."),
@@ -105,6 +105,9 @@ enum CoreYourData {
         case .updateCheck:
             title = String(localized: "Update check")
             detail = String(localized: "Once a day NOOP reads the newest version number. Nothing about you is sent.")
+        case .weather:
+            title = String(localized: "Weather")
+            detail = String(localized: "A place rounded to about 10 km and dates go to Open-Meteo. Nothing about you is sent.")
         case .manualExport:
             title = String(localized: "Export and CSV")
             detail = String(localized: "A file you save or share yourself, from Data & backup.")

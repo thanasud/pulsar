@@ -59,7 +59,8 @@ class NoopGlanceWidget : GlanceAppWidget() {
         // separate process so it can't see the in-app snapshot state). System resolves off the device's
         // night-mode config. Any failure degrades to dark (the historical default).
         val dark = WidgetTheme.isDark(context)
-        provideContent { WidgetContent(WidgetSnapshotStore.current(), dark) }
+        val first = WidgetSnapshotStore.first(context)
+        provideContent { WidgetContent(WidgetSnapshotStore.current(first), dark) }
     }
 
     /** Defence-in-depth, NOT a crash fix: Glance 1.1.0's default already contains composition errors
@@ -102,6 +103,7 @@ private fun effortColor(dark: Boolean): ColorProvider =
 
 @Composable
 private fun WidgetContent(snap: WidgetSnapshot, dark: Boolean) {
+    val context = androidx.glance.LocalContext.current
     val surface = widgetSurface(dark)
     val textPrimary = widgetTextPrimary(dark)
     val textSecondary = widgetTextSecondary(dark)
@@ -130,7 +132,7 @@ private fun WidgetContent(snap: WidgetSnapshot, dark: Boolean) {
                 color = snap.restPct?.let { bandColor(it, dark) } ?: textSecondary,
                 valueSize = 22.sp,
                 textSecondary = textSecondary,
-                modifier = GlanceModifier.defaultWeight(),
+                modifier = GlanceModifier.defaultWeight().clickable(openScoreAction(context, "rest")),
             )
             ScoreCell(
                 label = uiString(R.string.fw_charge),
@@ -138,7 +140,7 @@ private fun WidgetContent(snap: WidgetSnapshot, dark: Boolean) {
                 color = snap.recoveryPct?.let { bandColor(it, dark) } ?: textSecondary,
                 valueSize = 30.sp,
                 textSecondary = textSecondary,
-                modifier = GlanceModifier.defaultWeight(),
+                modifier = GlanceModifier.defaultWeight().clickable(openScoreAction(context, "charge")),
             )
             ScoreCell(
                 label = uiString(R.string.fw_effort),
@@ -147,7 +149,7 @@ private fun WidgetContent(snap: WidgetSnapshot, dark: Boolean) {
                 color = snap.effortPct?.let { effortColor(dark) } ?: textSecondary,
                 valueSize = 22.sp,
                 textSecondary = textSecondary,
-                modifier = GlanceModifier.defaultWeight(),
+                modifier = GlanceModifier.defaultWeight().clickable(openScoreAction(context, "effort")),
             )
         }
         Spacer(modifier = GlanceModifier.height(8.dp))
@@ -193,7 +195,8 @@ private fun WidgetContent(snap: WidgetSnapshot, dark: Boolean) {
         }
         if (roomForStatus) Spacer(modifier = GlanceModifier.height(2.dp))
         if (roomForStatus) Text(
-            text = when {
+            // In the first nights this line says when Charge comes; the empty score alone read as a fault.
+            text = snap.chargeWait(context) ?: when {
                 snap.connected -> uiString(R.string.forge_strap_connected)
                 snap.updatedAtMs > 0L ->
                     java.text.SimpleDateFormat(   // #1821: the reader's chosen clock

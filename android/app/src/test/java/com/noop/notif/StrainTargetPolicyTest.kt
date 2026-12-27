@@ -69,8 +69,8 @@ class StrainTargetPolicyTest {
 
     @Test fun copyUsesNoopWordingAndTheTarget() {
         val (title, body) = StrainTargetPolicy.copy(target = 14, text = EnglishNotifText)
-        // NOOP's own copy — must NOT reproduce WHOOP's decompiled strings.
-        assertTrue(title.contains("Optimal strain"))
+        // NOOP's own copy — must NOT reproduce WHOOP's decompiled strings. The score keeps its name as the app says it.
+        assertTrue(title.startsWith("Strain"))
         assertFalse(title.contains("Target Strain Reached"))
         assertTrue(body.contains("14"))
         assertFalse(body.contains("for this activity"))

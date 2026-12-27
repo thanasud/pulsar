@@ -78,9 +78,9 @@ class CoachVoiceInput(
     /**
      * Begin a recognition session. The on-device SpeechRecognizer is created on the main thread
      * (per its contract). Uses [createOnDeviceSpeechRecognizer] so audio is guaranteed to stay
-     * on-device — no server fallback is possible.
+     * on-device — no server fallback is possible. [language] is the coach's reply language when one is chosen.
      */
-    fun start() {
+    fun start(language: String? = null) {
         if (isRecording) return
         if (!isAvailable()) {
             onError(context.getString(R.string.coach_voice_error_unavailable))
@@ -106,7 +106,7 @@ class CoachVoiceInput(
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             // The coach's language when one is chosen in the Chat settings, else the device's.
             putExtra(RecognizerIntent.EXTRA_LANGUAGE,
-                     com.noop.core.CoreCoach.chatPrefs()?.replyLanguage ?: java.util.Locale.getDefault().toLanguageTag())
+                     language ?: java.util.Locale.getDefault().toLanguageTag())
         }
 
         recognizer?.setRecognitionListener(object : RecognitionListener {

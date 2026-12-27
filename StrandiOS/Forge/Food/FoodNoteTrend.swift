@@ -22,7 +22,9 @@ struct FoodNoteTrend: View {
         .chartYAxis { AxisMarks(values: [0, 5, 10]) }
         .frame(height: 160)
         .padding(.vertical, 8)
-        .accessibilityLabel(Text("Food note of the last weeks"))
+        .spokenChart(String(localized: "Food note of the last weeks"), .dated(notes.compactMap { note in
+            WeightSeries.date(forDay: note.day).map { (date: $0, value: note.score) }
+        }), as: .number(decimals: 1))
     }
 
     private func label(_ day: String) -> String {

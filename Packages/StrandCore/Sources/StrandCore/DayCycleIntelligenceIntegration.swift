@@ -331,6 +331,7 @@ public actor DayCycleIntelligenceIntegration {
                     + "|rhr=\(restingHR)/\(energyRestingHR)|max=\(effectiveMaxHR.map { "\($0)" } ?? "nil")|curve2438|beat84|\(spanKey)"
                     + "|\(profile.cacheKey)"
                     + (strengthLoad > 0 ? "|strength=\(strengthLoad.bitPattern)" : "")
+                    + (SparseHeartRateFill.isEnabled ? "|fill" : "")
                 let load: CachedLoad
                 if let hit = cache.loads[window.sleepId], hit.key == loadKey,
                    !hrWitness.contains(where: { $0.hasSuffix("=unread") }) {
@@ -352,9 +353,18 @@ public actor DayCycleIntelligenceIntegration {
                         ? await StoreReader.beatSupportedHRSamples(store: store, ids: owners, from: window.onset,
                                                                    to: hrEndInclusive, limit: 200_000)
                         : []
+                    // A watch cycle's gaps filled from its movement, as the calendar day's Effort fills them.
+                    var effortActivity: [SparseHeartRateFill.Activity]?
+                    if let watch = owners.first(where: { HealthPlatformDevice.isHealthPlatform($0) }),
+                       hrEndInclusive >= window.onset {
+                        effortActivity = await WatchEffortActivity.read(store: store, owner: watch,
+                                                                        from: window.onset, to: hrEndInclusive + 1)
+                    }
+                    let filledHR = SparseHeartRateFill.effortHeartRate(effortHR, activity: effortActivity,
+                                                                       restingHR: restingHR, maxHR: effectiveMaxHR)
                     load = CachedLoad(
                         key: loadKey,
-                        strain: StrainScorer.strain(effortHR, maxHR: effectiveMaxHR, restingHR: restingHR,
+                        strain: StrainScorer.strain(filledHR, maxHR: effectiveMaxHR, restingHR: restingHR,
                                                     lowIntensity: .day(workouts: effortSpans), strengthLoad: strengthLoad),
                         calories: cycleHR.isEmpty ? nil : Calories.estimateDayCalories(
                             cycleHR, profile: profile, hrmax: effectiveMaxHR, restingHR: energyRestingHR))

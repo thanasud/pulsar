@@ -66,8 +66,8 @@ public struct BlockReport: Equatable, Sendable {
             days.insert(TrainingBlockState.dayKey(
                 Date(timeIntervalSince1970: TimeInterval(workout.startedAt))))
             if let rpe = workout.sessionRPE { efforts.append(rpe) }
-            for (muscleId, credit) in TrainingMuscleProjection.workout(workout, exercises: exercises) {
-                regions[TrainingBodyRegion.forMuscle(muscleId), default: 0] += credit
+            for (region, credit) in TrainingMuscleProjection.workoutRegions(workout, exercises: exercises) {
+                regions[region, default: 0] += credit
             }
             for exercise in workout.exercises {
                 // An assisted movement records the help it got, not load moved: it stays unpriced.

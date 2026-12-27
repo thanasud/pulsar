@@ -64,7 +64,7 @@ final class HevyConnectModel: ObservableObject {
             }
             guard HevyCredentials.save(trimmed) else {
                 phase = .idle
-                report(String(localized: "Couldn't store the key in the Keychain."), failed: true)
+                report(String(localized: "Couldn't save the key to the Keychain. The key was not stored, so try again."), failed: true)
                 return
             }
             isConnected = true

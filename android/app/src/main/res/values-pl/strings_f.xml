@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="f_all_in_today">Więcej o Twoim dniu</string>
+    <string name="f_all_in_training">Więcej o Twoim treningu</string>
+    <string name="f_all_in_nutrition">Więcej o Twoim odżywianiu</string>
+    <string name="f_all_in_sleep">Więcej o Twoim śnie</string>
+    <string name="f_all_in_health">Więcej o Twoim zdrowiu</string>
+    <string name="f_heart_rate_day">Tętno w ciągu dnia</string>
+    <string name="f_cycle">Cykl</string>
+    <string name="f_messages">Wiadomości</string>
+    <string name="f_log">Zapisz</string>
+    <string name="f_you_help">Pomoc</string>
+    <string name="f_lab_experimental_devices">Urządzenia eksperymentalne</string>
+    <string name="f_lab_experimental_devices_detail">Przy dodawaniu urządzenia oferuje Oura, Amazfit i Zepp, Mi Band oraz Garmin. Działa w miarę możliwości i nie na każdym modelu sprawdzono. Już dodane urządzenie działa dalej, gdy to jest wyłączone.</string>
+    <string name="f_journal_experiments">Eksperymenty i co z czym szło</string>
+    <string name="f_journal_experiments_sub">Twoje eksperymenty, z czym szedł każdy wpis, koszt każdej aktywności i kofeina</string>
+    <string name="f_energy_plan">Plan energii</string>
+    <string name="f_fitness_progress">Kondycja i postępy</string>
+    <string name="forge_page_race">Zawody</string>
+</resources>

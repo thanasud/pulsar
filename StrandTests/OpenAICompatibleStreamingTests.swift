@@ -1,17 +1,13 @@
 import XCTest
 @testable import Strand
 
-/// SSE parsing for the OpenAI-shaped providers. Only Anthropic streamed before, so OpenAI, OpenRouter
-/// and Custom users waited on a spinner for the whole reply — worst on a local Ollama model generating
-/// at a few tokens a second, where nothing appeared for minutes.
-///
 /// The pure parsing is what's testable without a network, and it is also where this format is genuinely
 /// tricky: a tool call is split across chunks, and only the FIRST one carries `id` and `function.name`.
 /// Reassembling that wrong silently produces a nameless call, i.e. a tool that never runs.
 @MainActor
 final class OpenAICompatibleStreamingTests: XCTestCase {
 
-    private let client = OpenAIClient()
+    private let client = OpenRouterClient()
 
     private func chunk(_ json: String) -> [String: Any] {
         (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] ?? [:]
@@ -20,25 +16,25 @@ final class OpenAICompatibleStreamingTests: XCTestCase {
     // MARK: - SSE framing
 
     func testDataLineIsUnwrapped() {
-        XCTAssertEqual(OpenAIClient.ssePayload("data: {\"a\":1}"), "{\"a\":1}")
+        XCTAssertEqual(OpenRouterClient.ssePayload("data: {\"a\":1}"), "{\"a\":1}")
     }
 
     func testTerminatorIsSurfacedVerbatim() {
-        XCTAssertEqual(OpenAIClient.ssePayload("data: [DONE]"), "[DONE]",
+        XCTAssertEqual(OpenRouterClient.ssePayload("data: [DONE]"), "[DONE]",
                        "the loop breaks on this exact token")
     }
 
     func testNonDataLinesAreIgnored() {
-        XCTAssertNil(OpenAIClient.ssePayload(""))
-        XCTAssertNil(OpenAIClient.ssePayload(": keep-alive"))
-        XCTAssertNil(OpenAIClient.ssePayload("event: message"))
-        XCTAssertNil(OpenAIClient.ssePayload("data:"), "an empty payload carries nothing to parse")
+        XCTAssertNil(OpenRouterClient.ssePayload(""))
+        XCTAssertNil(OpenRouterClient.ssePayload(": keep-alive"))
+        XCTAssertNil(OpenRouterClient.ssePayload("event: message"))
+        XCTAssertNil(OpenRouterClient.ssePayload("data:"), "an empty payload carries nothing to parse")
     }
 
     // MARK: - Chunk decomposition
 
     func testTextDeltaIsExtracted() {
-        let parsed = OpenAIClient.parseChunk(chunk("""
+        let parsed = OpenRouterClient.parseChunk(chunk("""
         {"choices":[{"delta":{"content":"Hallo"},"finish_reason":null}]}
         """))
         XCTAssertEqual(parsed.text, "Hallo")
@@ -46,7 +42,7 @@ final class OpenAICompatibleStreamingTests: XCTestCase {
     }
 
     func testFinishReasonIsExtracted() {
-        let parsed = OpenAIClient.parseChunk(chunk("""
+        let parsed = OpenRouterClient.parseChunk(chunk("""
         {"choices":[{"delta":{},"finish_reason":"stop"}]}
         """))
         XCTAssertEqual(parsed.finishReason, "stop")
@@ -55,7 +51,7 @@ final class OpenAICompatibleStreamingTests: XCTestCase {
     /// Keep-alive chunks carry no choices at all. Returning nils rather than throwing is what keeps a
     /// stream alive across them.
     func testChunkWithoutChoicesIsInert() {
-        let parsed = OpenAIClient.parseChunk(chunk("""
+        let parsed = OpenRouterClient.parseChunk(chunk("""
         {"id":"x","object":"chat.completion.chunk"}
         """))
         XCTAssertNil(parsed.text)
@@ -68,7 +64,7 @@ final class OpenAICompatibleStreamingTests: XCTestCase {
     /// The usage chunk carries NO choices. Guarding on choices first — as the parser originally did —
     /// discards every token count, which is exactly how this would have shipped broken.
     func testUsageIsReadFromTheChoicelessFinalChunk() {
-        let parsed = OpenAIClient.parseChunk(chunk("""
+        let parsed = OpenRouterClient.parseChunk(chunk("""
         {"choices":[],"usage":{"prompt_tokens":1200,"completion_tokens":300,
          "prompt_tokens_details":{"cached_tokens":1000}}}
         """))
@@ -79,7 +75,7 @@ final class OpenAICompatibleStreamingTests: XCTestCase {
     /// `prompt_tokens` INCLUDES cached tokens here, while Anthropic's `input_tokens` excludes them.
     /// Without the subtraction the same turn would report a different total per provider.
     func testCachedTokensAreSubtractedFromTheInputCount() {
-        let round = OpenAIClient.parseOpenAIUsage([
+        let round = ChatCompletions.parseOpenAIUsage([
             "prompt_tokens": 1200, "completion_tokens": 300,
             "prompt_tokens_details": ["cached_tokens": 1000]
         ])
@@ -90,7 +86,7 @@ final class OpenAICompatibleStreamingTests: XCTestCase {
     }
 
     func testUsageWithoutCacheDetailsStillCounts() {
-        let round = OpenAIClient.parseOpenAIUsage(["prompt_tokens": 500, "completion_tokens": 120])
+        let round = ChatCompletions.parseOpenAIUsage(["prompt_tokens": 500, "completion_tokens": 120])
         XCTAssertEqual(round.inputTokens, 500)
         XCTAssertEqual(round.cacheReadTokens, 0)
         XCTAssertEqual(round.outputTokens, 120)
@@ -99,7 +95,7 @@ final class OpenAICompatibleStreamingTests: XCTestCase {
     // MARK: - Reasoning: tracked, never rendered as the answer
 
     func testReasoningDeltaIsNotedButNotTreatedAsAnswerText() {
-        let parsed = OpenAIClient.parseChunk(chunk("""
+        let parsed = OpenRouterClient.parseChunk(chunk("""
         {"choices":[{"delta":{"reasoning":"Let me weigh the HRV trend…"}}]}
         """))
         XCTAssertTrue(parsed.sawReasoning)
@@ -110,21 +106,21 @@ final class OpenAICompatibleStreamingTests: XCTestCase {
     /// OpenRouter normalises to `reasoning`; gateways fronting DeepSeek-style models emit
     /// `reasoning_content`. Both have to count, or the empty-answer explanation misfires on half of them.
     func testReasoningContentSpellingAlsoCounts() {
-        let parsed = OpenAIClient.parseChunk(chunk("""
+        let parsed = OpenRouterClient.parseChunk(chunk("""
         {"choices":[{"delta":{"reasoning_content":"…"}}]}
         """))
         XCTAssertTrue(parsed.sawReasoning)
     }
 
     func testEmptyReasoningStringDoesNotCountAsThinking() {
-        let parsed = OpenAIClient.parseChunk(chunk("""
+        let parsed = OpenRouterClient.parseChunk(chunk("""
         {"choices":[{"delta":{"reasoning":""}}]}
         """))
         XCTAssertFalse(parsed.sawReasoning)
     }
 
     func testOrdinaryTextChunkIsNotMistakenForReasoning() {
-        let parsed = OpenAIClient.parseChunk(chunk("""
+        let parsed = OpenRouterClient.parseChunk(chunk("""
         {"choices":[{"delta":{"content":"Deine HRV liegt unter Baseline."}}]}
         """))
         XCTAssertFalse(parsed.sawReasoning)
@@ -134,7 +130,7 @@ final class OpenAICompatibleStreamingTests: XCTestCase {
     /// A model that spends its entire budget thinking returns no text. "(no reply)" for a request the
     /// user paid for is the wrong outcome; the note says what happened and what to do.
     func testReasoningWithoutAnswerNoteExplainsItself() {
-        let note = OpenAIClient.reasoningWithoutAnswerNote
+        let note = CoachOutputBudget.reasoningWithoutAnswerNote
         XCTAssertTrue(note.lowercased().contains("reasoning"))
         XCTAssertTrue(note.lowercased().contains("narrower") || note.lowercased().contains("model"),
                       "a dead end must come with a way out")
@@ -146,31 +142,31 @@ final class OpenAICompatibleStreamingTests: XCTestCase {
         var partial: [Int: StreamedToolCall] = [:]
 
         // First chunk: id + name + the opening of the arguments.
-        OpenAIClient.merge(chunk("""
+        OpenRouterClient.merge(chunk("""
         {"index":0,"id":"call_1","type":"function",
          "function":{"name":"get_readiness","arguments":"{\\"da"}}
         """), into: &partial)
         // Later chunks: arguments fragments ONLY — no id, no name.
-        OpenAIClient.merge(chunk("""
+        OpenRouterClient.merge(chunk("""
         {"index":0,"function":{"arguments":"ys\\": 7"}}
         """), into: &partial)
-        OpenAIClient.merge(chunk("""
+        OpenRouterClient.merge(chunk("""
         {"index":0,"function":{"arguments":"}"}}
         """), into: &partial)
 
         XCTAssertEqual(partial[0]?.id, "call_1")
         XCTAssertEqual(partial[0]?.name, "get_readiness",
                        "only the first chunk names the call — a later empty name must not blank it")
-        XCTAssertEqual(OpenAIClient.decodeArguments(partial[0]?.arguments ?? "") as? [String: Int],
+        XCTAssertEqual(OpenRouterClient.decodeArguments(partial[0]?.arguments ?? "") as? [String: Int],
                        ["days": 7])
     }
 
     func testParallelToolCallsAreKeptApartByIndex() {
         var partial: [Int: StreamedToolCall] = [:]
-        OpenAIClient.merge(chunk("""
+        OpenRouterClient.merge(chunk("""
         {"index":0,"id":"a","function":{"name":"get_readiness","arguments":"{}"}}
         """), into: &partial)
-        OpenAIClient.merge(chunk("""
+        OpenRouterClient.merge(chunk("""
         {"index":1,"id":"b","function":{"name":"get_charge_drivers","arguments":"{}"}}
         """), into: &partial)
 
@@ -181,23 +177,23 @@ final class OpenAICompatibleStreamingTests: XCTestCase {
 
     func testMissingIndexDefaultsToTheFirstSlot() {
         var partial: [Int: StreamedToolCall] = [:]
-        OpenAIClient.merge(chunk("""
+        OpenRouterClient.merge(chunk("""
         {"id":"a","function":{"name":"get_readiness","arguments":"{}"}}
         """), into: &partial)
         XCTAssertEqual(partial[0]?.name, "get_readiness", "some gateways omit index for a single call")
     }
 
     func testMalformedArgumentsDecodeToEmptyRatherThanThrowing() {
-        XCTAssertTrue(OpenAIClient.decodeArguments("{\"days\": ").isEmpty,
+        XCTAssertTrue(OpenRouterClient.decodeArguments("{\"days\": ").isEmpty,
                       "a truncated argument stream must not abort the reply — the tool then reports "
                       + "what it needs, which the model can recover from")
-        XCTAssertTrue(OpenAIClient.decodeArguments("").isEmpty)
+        XCTAssertTrue(OpenRouterClient.decodeArguments("").isEmpty)
     }
 
     // MARK: - The echoed assistant turn
 
     func testAssistantTurnCarriesTheCallsBackInWireShape() {
-        let turn = OpenAIClient.assistantToolCallTurn(
+        let turn = OpenRouterClient.assistantToolCallTurn(
             text: "",
             calls: [StreamedToolCall(id: "call_1", name: "get_readiness", arguments: "{}")])
 
@@ -212,7 +208,7 @@ final class OpenAICompatibleStreamingTests: XCTestCase {
     }
 
     func testAssistantTurnKeepsTextEmittedAlongsideTheCalls() {
-        let turn = OpenAIClient.assistantToolCallTurn(
+        let turn = OpenRouterClient.assistantToolCallTurn(
             text: "Ich schaue kurz nach.",
             calls: [StreamedToolCall(id: "c", name: "get_readiness", arguments: "{}")])
         XCTAssertEqual(turn["content"] as? String, "Ich schaue kurz nach.")
@@ -235,7 +231,7 @@ final class OpenAICompatibleStreamingTests: XCTestCase {
     }
 
     func testStreamRoundCapMatchesTheNonStreamingLoop() {
-        XCTAssertEqual(OpenAIClient.maxStreamToolRounds, OpenAIClient.maxToolRounds,
+        XCTAssertEqual(OpenRouterClient.maxStreamToolRounds, OpenRouterClient.maxToolRounds,
                        "a model that loops must be stopped at the same point either way")
     }
 }

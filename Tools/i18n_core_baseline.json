@@ -14,10 +14,6 @@
       "This draft is no longer waiting for review.",
       "You already have %lld active goals. Close or set one aside first."
     ],
-    "Packages/StrandAnalytics/Sources/StrandAnalytics/ActivityCostEngine.swift": [
-      "Sessions like this barely move your next-day Charge (n=\\(…)).",
-      "Sessions like this usually \\(…) about \\(…) Charge "
-    ],
     "Packages/StrandAnalytics/Sources/StrandAnalytics/BehaviorInsights.swift": [
       "On days you logged ‘\\(…)’, \\(…) was \\(…) "
     ],
@@ -175,7 +171,6 @@
     ],
     "Packages/StrandCore/Sources/StrandCore/Acknowledgements.swift": [
       "Absolute skin temperature on import, beat-to-beat intervals and nightly vitals in Apple Health",
-      "Charge and Effort translations",
       "Cheaper strap clock readout",
       "Config read-back check",
       "Connect failure message",
@@ -203,7 +198,6 @@
       "Respiratory-rate grid, off-wrist sleep cut, an offload data-loss path",
       "Restore rollback through the WAL",
       "SQLite database layer. Copyright (C) 2015-2024 Gwendal Roué.",
-      "Sleep efficiency, Explore ranges, Rest in What works",
       "Sleep marks through Shortcuts, DST tests, gravity witness, workout edits shown before the rescore",
       "Strap model stamped only after a scan accepts it",
       "The WHOOP MG ECG reading flow, ported from release v0.10.0. Copyright (c) 2026 OpenStrap.",
@@ -239,11 +233,7 @@
       "Backfill: this sync banked nothing and the strap's newest stored record is about \\(…) day(s) old. If you have worn it since then, it has stopped saving history to its flash. NOOP already re-sends the clock on every connect, so charging alone may not be enough: charge to 100% and reconnect, then use Restart strap in Devices, and if that does not help forget and re-pair. If the official WHOOP app is also missing these days, the strap is the cause and not NOOP.",
       "Backfill: unmapped type \\(…) first frame \\(…)B: \\(…)",
       "Historical records use firmware layout v\\(…), which NOOP doesn't decode yet: those records carry no heart rate or motion, so any night made only of them can't be staged from the strap. A strap emitting a mix of layouts still stages the nights it can. Please report this (issue #1992).",
-      "Historical records use firmware layout v\\(…). NOOP decodes it, but these records carry no per-second heart rate and no motion (they hold raw sensor channels nothing scores yet), so any night made only of them can't be staged from the strap. A strap emitting a mix of layouts still stages the nights it can. Please report this (issue #1992).",
-      "Historical records use firmware layout v\\(…): a flash-banked ECG reading. NOOP stores these records whole and reads nothing from them (issue #752) - no rhythm interpretation, no alerts. Nothing is missing and nothing needs reporting.",
-      "Synced, but your strap had no stored history to hand over - only its diagnostic output. This usually means its clock has lost sync, so it isn't saving data to flash. Fully charge it to 100%, then reconnect, and it should start banking again.",
-      "Synced, but your strap handed over no sensor records - only its diagnostic output. The strap's flash cursor is valid and advancing, so this is not a clock problem; it points at the sensor front-end or power state. If this persists across reconnects, please share a strap log so the cause can be identified.",
-      "Synced, but your strap handed over no stored history, and its newest saved record is about \\(…) day(s) old. If you have been wearing it since then, it has stopped saving to flash. Charge it to 100% and reconnect; NOOP already re-sets its clock every connect, so if that does not help, try Restart strap in Devices, then forget and re-pair. If the official WHOOP app is missing these days too, the strap is the cause and not NOOP."
+      "Historical records use firmware layout v\\(…): a flash-banked ECG reading. NOOP stores these records whole and reads nothing from them (issue #752) - no rhythm interpretation, no alerts. Nothing is missing and nothing needs reporting."
     ],
     "Packages/StrandCore/Sources/StrandCore/BackupArchive.swift": [
       "Couldn't create the rollback copy.",
@@ -258,8 +248,7 @@
       "Dedup(#1284): dropped \\(…) kept \\(…) - heal",
       "Dedup(#899): removed \\(…) overlapping duplicate sleep ",
       "Dedup(#899): swept \\(…) device id(s), removed ",
-      "Heal(#547): purged \\(…) raw + \\(…) computed row(s) with implausible (bad-clock) timestamps; rescoring the real days.",
-      "No scored nights yet. Wear the strap with NOOP connected overnight and the engine will score your charge, effort and rest itself, no WHOOP cloud required."
+      "Heal(#547): purged \\(…) raw + \\(…) computed row(s) with implausible (bad-clock) timestamps; rescoring the real days."
     ],
     "Packages/StrandCore/Sources/StrandCore/ExerciseDBProviderClient.swift": [
       "Exercise data: ExerciseDB V1 / AscendAPI — oss.exercisedb.dev."
@@ -304,12 +293,7 @@
     ],
     "Packages/StrandImport/Sources/StrandImport/WearableExportImporter.swift": [
       "CSV, and import that instead.",
-      "No readable JSON/CSV in \\(…)",
-      "Not an Oura, Fitbit or Garmin data export",
       "That file is Oura's raw heart-rate log, which has no daily sleep or recovery values to "
-    ],
-    "Packages/StrandImport/Sources/StrandImport/XiaomiBandImporter.swift": [
-      "No Mi Fitness health rows found in \\(…)"
     ],
     "Packages/StrandTraining/Sources/StrandTraining/ExerciseAnatomyCatalog.swift": [
       "Barbell Bench Press",

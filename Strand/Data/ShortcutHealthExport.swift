@@ -106,7 +106,7 @@ enum ShortcutHealthExport {
             defaults.set(span.end, forKey: watermarkKey)   // only after the write landed
             return .written(lines: windows.count)
         } catch {
-            return .failure("Shortcut export failed: \(error.localizedDescription)")
+            return .failure(BackupProblemText.say(BackupProblemText.code(writing: error), restoring: false))
         }
     }
 

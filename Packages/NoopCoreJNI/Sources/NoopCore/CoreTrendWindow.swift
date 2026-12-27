@@ -14,6 +14,12 @@ import StrandAnalytics
 /// - `trends.window.weekly`: the points as one mean per calendar week, dated at the week's first reading, with the
 ///   week starting on `firstWeekday` (1 Sunday, 2 Monday), as the iPhone's `ForgeTrendsView.weeklyMeans` draws a
 ///   range of three months or more. Display only: answers `[[day, value], ...]`.
+/// - `trends.window.buckets`: the line of a range as the iPhone draws it (`TrendLongView.line`): every day under three
+///   months, weekly means up to two years, monthly means beyond, chosen from the range's `spanDays` (omitted for all
+///   history: the span the points reach to `today`).
+///   Answers `{"granularity": "day|week|month", "points": [{day, value, count}]}`.
+/// - `trends.window.jump`: the week step of "Week by week" that holds `day` (`TrendLongView.weekOffset`), and whether
+///   the two-year range is worth offering for the history's `earliest` day. Answers `{"offset": n, "twoYears": bool}`.
 enum CoreTrendWindow {
 
     static func run(_ op: String, _ args: [String: Any]) -> String? {
@@ -24,6 +30,23 @@ enum CoreTrendWindow {
         case "trends.window.weekly":
             return CoreRead.json(weeklyMeans(points(args), firstWeekday: (args["firstWeekday"] as? NSNumber)?.intValue ?? 2)
                 .map { WeekPoint(day: $0.day, value: $0.value) })
+        case "trends.window.buckets":
+            let line = TrendLongView.line(points(args), today: args["today"] as? String ?? "",
+                                          spanDays: (args["spanDays"] as? NSNumber)?.intValue,
+                                          firstWeekday: (args["firstWeekday"] as? NSNumber)?.intValue ?? 2)
+            struct Line: Encodable { let granularity: String; let points: [TrendLongView.Bucket] }
+            return CoreRead.json(Line(granularity: line.granularity.rawValue, points: line.buckets))
+        case "trends.window.jump":
+            let today = args["today"] as? String ?? ""
+            let earliest = args["earliest"] as? String
+            struct Jump: Encodable { let offset: Int; let twoYears: Bool }
+            let offset = (args["day"] as? String).map {
+                TrendLongView.weekOffset(to: $0, today: today,
+                                         firstWeekday: (args["firstWeekday"] as? NSNumber)?.intValue ?? 2,
+                                         earliestDay: earliest)
+            } ?? 0
+            return CoreRead.json(Jump(offset: offset,
+                                      twoYears: TrendLongView.offersTwoYears(earliestDay: earliest, today: today)))
         case "trends.window.span":
             return answer(WhatChanged.change(series: points(args),
                                              span: (args["span"] as? NSNumber)?.intValue ?? 0,
@@ -33,19 +56,9 @@ enum CoreTrendWindow {
         }
     }
 
+    /// One mean per calendar week through the long view's one rule (`TrendLongView.buckets`).
     static func weeklyMeans(_ pts: [(day: String, value: Double)], firstWeekday: Int) -> [(day: String, value: Double)] {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "UTC") ?? .current
-        cal.firstWeekday = firstWeekday
-        var groups: [Date: [(date: Date, day: String, value: Double)]] = [:]
-        for p in pts {
-            guard let date = utc.date(from: p.day), let start = cal.dateInterval(of: .weekOfYear, for: date)?.start else { continue }
-            groups[start, default: []].append((date, p.day, p.value))
-        }
-        return groups.keys.sorted().compactMap { key in
-            guard let g = groups[key], let first = g.min(by: { $0.date < $1.date }) else { return nil }
-            return (day: first.day, value: g.map(\.value).reduce(0, +) / Double(g.count))
-        }
+        TrendLongView.buckets(pts, granularity: .week, firstWeekday: firstWeekday).map { (day: $0.day, value: $0.value) }
     }
 
     private struct WeekPoint: Encodable {

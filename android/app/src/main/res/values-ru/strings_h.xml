@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="forge_h_usual_from_nights">
+        <item quantity="one">обычно %1$s, на основе %2$d ночи</item>
+        <item quantity="few">обычно %1$s, на основе %2$d ночей</item>
+        <item quantity="many">обычно %1$s, на основе %2$d ночей</item>
+        <item quantity="other">обычно %1$s, на основе %2$d ночи</item>
+    </plurals>
+    <string name="forge_h_tomorrow_title">Завтра утром</string>
+    <string name="forge_h_tomorrow_range">%1$s вероятно от %2$d до %3$d</string>
+    <string name="forge_h_tomorrow_about">около</string>
+    <plurals name="forge_h_tomorrow_assumes_nights">
+        <item quantity="one">Если сегодня поспишь около %1$s, как в последнюю ночь (%2$d).</item>
+        <item quantity="few">Если сегодня поспишь около %1$s, как в последние ночи (%2$d).</item>
+        <item quantity="many">Если сегодня поспишь около %1$s, как в последние ночи (%2$d).</item>
+        <item quantity="other">Если сегодня поспишь около %1$s, как в последние ночи (%2$d).</item>
+    </plurals>
+    <string name="forge_h_tomorrow_assumes_last_night">Если сегодня поспишь около %1$s, как прошлой ночью.</string>
+    <string name="forge_h_tomorrow_assumes_need">Если сегодня поспишь около %1$s, то есть сколько тебе нужно.</string>
+    <plurals name="forge_h_tomorrow_estimate_from">
+        <item quantity="one">Оценка по сегодняшней нагрузке и последней оценённой ночи (%1$d), а не измерение.</item>
+        <item quantity="few">Оценка по сегодняшней нагрузке и последним оценённым ночам (%1$d), а не измерение.</item>
+        <item quantity="many">Оценка по сегодняшней нагрузке и последним оценённым ночам (%1$d), а не измерение.</item>
+        <item quantity="other">Оценка по сегодняшней нагрузке и последним оценённым ночам (%1$d), а не измерение.</item>
+    </plurals>
+    <string name="forge_h_tomorrow_estimate_from_last_night">Оценка по сегодняшней нагрузке и последней оценённой ночи, а не измерение.</string>
+    <string name="forge_h_tomorrow_building">Диапазон сужается по мере появления новых ночей.</string>
+    <string name="forge_h_tomorrow_spoken">%1$s, оценка. %2$s. %3$s</string>
+    <string name="forge_h_partly_measured">Измерено частично</string>
+    <string name="forge_h_partly_measured_body">Только у %1$d%% этой ночи есть данные о фазах. Итоги по фазам относятся лишь к этой части ночи.</string>
+    <string name="forge_h_may_be_incomplete">Может быть неполным</string>
+    <string name="forge_h_may_be_incomplete_body">Твой браслет записал за ночь мало движения, поэтому эта ночь может выглядеть короткой. Убедись, что браслет полностью синхронизировался; значения остаются как есть.</string>
+    <string name="forge_h_rough_stages">Движение этой ночью было неравномерным, поэтому фазы оценены приблизительно.</string>
+    <string name="forge_h_source_whoop_import">Из твоего экспорта WHOOP</string>
+    <string name="forge_h_source_device_stages">Фазы в том виде, как их записало твоё кольцо Oura</string>
+    <string name="forge_h_source_on_device">Рассчитано на этом телефоне по данным твоего браслета</string>
+    <string name="forge_h_hr_title">Пульс вокруг ночи</string>
+    <string name="forge_h_hr_before_sleep">Перед сном</string>
+    <string name="forge_h_hr_asleep">Во сне</string>
+    <plurals name="forge_h_hr_pre_about">
+        <item quantity="one">Примерно как обычно, %1$d, за полчаса до сна, на основе %2$d ночи.</item>
+        <item quantity="few">Примерно как обычно, %1$d, за полчаса до сна, на основе %2$d ночей.</item>
+        <item quantity="many">Примерно как обычно, %1$d, за полчаса до сна, на основе %2$d ночей.</item>
+        <item quantity="other">Примерно как обычно, %1$d, за полчаса до сна, на основе %2$d ночи.</item>
+    </plurals>
+    <plurals name="forge_h_hr_pre_above">
+        <item quantity="one">На %1$d выше твоего обычного значения (%2$d) за полчаса до сна, на основе %3$d ночи.</item>
+        <item quantity="few">На %1$d выше твоего обычного значения (%2$d) за полчаса до сна, на основе %3$d ночей.</item>
+        <item quantity="many">На %1$d выше твоего обычного значения (%2$d) за полчаса до сна, на основе %3$d ночей.</item>
+        <item quantity="other">На %1$d выше твоего обычного значения (%2$d) за полчаса до сна, на основе %3$d ночи.</item>
+    </plurals>
+    <plurals name="forge_h_hr_pre_below">
+        <item quantity="one">На %1$d ниже твоего обычного значения (%2$d) за полчаса до сна, на основе %3$d ночи.</item>
+        <item quantity="few">На %1$d ниже твоего обычного значения (%2$d) за полчаса до сна, на основе %3$d ночей.</item>
+        <item quantity="many">На %1$d ниже твоего обычного значения (%2$d) за полчаса до сна, на основе %3$d ночей.</item>
+        <item quantity="other">На %1$d ниже твоего обычного значения (%2$d) за полчаса до сна, на основе %3$d ночи.</item>
+    </plurals>
+    <string name="forge_h_hr_settling">Твоя норма ещё устанавливается.</string>
+    <plurals name="forge_h_hr_dip_lower">
+        <item quantity="one">На %1$d%% ниже, чем в предыдущие часы бодрствования (%2$d), когда в среднем было %3$d.</item>
+        <item quantity="few">На %1$d%% ниже, чем в предыдущие часы бодрствования (%2$d), когда в среднем было %3$d.</item>
+        <item quantity="many">На %1$d%% ниже, чем в предыдущие часы бодрствования (%2$d), когда в среднем было %3$d.</item>
+        <item quantity="other">На %1$d%% ниже, чем в предыдущие часы бодрствования (%2$d), когда в среднем было %3$d.</item>
+    </plurals>
+    <plurals name="forge_h_hr_dip_higher">
+        <item quantity="one">На %1$d%% выше, чем в предыдущие часы бодрствования (%2$d), когда в среднем было %3$d.</item>
+        <item quantity="few">На %1$d%% выше, чем в предыдущие часы бодрствования (%2$d), когда в среднем было %3$d.</item>
+        <item quantity="many">На %1$d%% выше, чем в предыдущие часы бодрствования (%2$d), когда в среднем было %3$d.</item>
+        <item quantity="other">На %1$d%% выше, чем в предыдущие часы бодрствования (%2$d), когда в среднем было %3$d.</item>
+    </plurals>
+    <string name="forge_h_hr_footnote">Это описывает ночь. Одна ночь не показывает, что её вызвало.</string>
+</resources>

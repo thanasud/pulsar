@@ -13,6 +13,8 @@ object CoreGoalEditor {
         val kind: String = "run", val title: String = "", val baseline: String = "", val target: String = "",
         val hasTargetDate: Boolean = true, val targetDateTouched: Boolean = false, val targetDate: Double = 0.0,
         val motivation: String = "", val tags: List<String> = emptyList(), val share: Boolean = false, val reason: String = "",
+        /** The day a weight goal counts from (`yyyy-MM-dd`), null while its start is typed in [baseline]. */
+        val startDay: String? = null,
     )
     data class State(
         val found: Boolean, val draft: Draft, val kinds: List<CoreGoalOnboarding.Kind>, val tags: List<Pair<String, String>>,
@@ -20,7 +22,9 @@ object CoreGoalEditor {
         val rangeIsUsable: Boolean, val canSave: Boolean,
         val warning: String?, val veryAggressive: Boolean, val needsReason: Boolean, val volumeWarning: String?,
         val limit: String?, val replaceId: String?, val hasRoom: Boolean, val limitText: String?,
-        val saved: Boolean, val labels: Map<String, String>,
+        val saved: Boolean, val labels: Map<String, String>, val allowsWeightStart: Boolean = false,
+        /** The weigh-in the start day supplies, and the core's sentence when the start cannot be saved. */
+        val startReadingKg: Double? = null, val startReadingDay: String? = null, val startProblem: String? = null,
     )
 
     /**
@@ -35,7 +39,7 @@ object CoreGoalEditor {
             args.put("draft", JSONObject().put("kind", it.kind).put("title", it.title).put("baseline", it.baseline)
                 .put("target", it.target).put("hasTargetDate", it.hasTargetDate).put("targetDateTouched", it.targetDateTouched)
                 .put("targetDate", it.targetDate).put("motivation", it.motivation).put("tags", JSONArray(it.tags))
-                .put("share", it.share).put("reason", it.reason))
+                .put("startDay", it.startDay).put("share", it.share).put("reason", it.reason))
         }
         to?.let { args.put("to", it) }
         replacing?.let { args.put("replacing", it) }
@@ -55,8 +59,9 @@ object CoreGoalEditor {
         val draft = Draft(
             d.getString("kind"), d.optString("title"), d.optString("baseline"), d.optString("target"),
             d.optBoolean("hasTargetDate"), d.optBoolean("targetDateTouched"), d.optDouble("targetDate"),
-            d.optString("motivation"), (0 until (tagsIn?.length() ?: 0)).map { tagsIn!!.getString(it) },
+            d.optString("motivation"), tagsIn.jsonStrings(),
             d.optBoolean("share"), d.optString("reason"),
+            if (d.isNull("startDay")) null else d.getString("startDay"),
         )
         val k = o.getJSONArray("kinds")
         val t = o.getJSONArray("tags")
@@ -72,6 +77,8 @@ object CoreGoalEditor {
             opt("warning"), o.optBoolean("veryAggressive"), o.optBoolean("needsReason"), opt("volumeWarning"),
             opt("limit"), opt("replaceId"), o.optBoolean("hasRoom", true), opt("limitText"),
             o.optBoolean("saved"), l.keys().asSequence().associateWith { l.getString(it) },
+            o.optBoolean("allowsWeightStart"), if (o.isNull("startReadingKg")) null else o.getDouble("startReadingKg"),
+            opt("startReadingDay"), opt("startProblem"),
         )
     }
 }

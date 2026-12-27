@@ -43,24 +43,3 @@ struct DailyGoalChips: View {
         onToggleManual?(occurrence)
     }
 }
-
-extension GoalActionOccurrence {
-    /// The chip's words: today's reading against the target where the goal has numbers, else its name.
-    var chipText: String {
-        guard let measured, let target = measuredTarget else { return action.title }
-        switch action.requirement {
-        case .steps:
-            return "\(Int(measured.rounded()).formatted()) / \(Int(target.rounded()).formatted())"
-        case .sleep:
-            let style = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...1))
-            return String(localized: "\(measured.formatted(style)) / \(target.formatted(style)) h")
-        case .activeCalories:
-            // Active energy is NOOP's own estimate from heart rate; it never reads like a measured count.
-            return String(localized: "≈ \(Int(measured.rounded()).formatted()) / \(Int(target.rounded()).formatted()) kcal")
-        case .workout:
-            return String(localized: "\(Int(measured.rounded())) / \(Int(target.rounded())) min")
-        case .manual, .journal:
-            return action.title
-        }
-    }
-}

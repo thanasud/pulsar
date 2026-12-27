@@ -352,12 +352,24 @@ fun SectionHeader(
 
 // MARK: - StrandTone (ported from StrandDesign/StatePill.swift)
 
-enum class StrandTone(val color: Color) {
-    Neutral(Palette.textSecondary),
-    Accent(Palette.accent),
-    Positive(Palette.statusPositive),
-    Warning(Palette.statusWarning),
-    Critical(Palette.statusCritical),
+enum class StrandTone {
+    Neutral, Accent, Positive, Warning, Critical;
+
+    /**
+     * Read on every use. As a constructor value the colour was taken once, from the appearance the app happened to
+     * open in, and a later change between light and dark left every pill and dot in the old one.
+     */
+    val color: Color
+        get() = when (this) {
+            Neutral -> Palette.textSecondary
+            Accent -> Palette.accent
+            Positive -> Palette.statusPositive
+            Warning -> Palette.statusWarning
+            Critical -> Palette.statusCritical
+        }
+
+    /** The tone for words: the warning yellow cannot be read as text on a light ground. */
+    val textColor: Color get() = if (this == Warning) Palette.statusWarningForeground else color
 }
 
 // MARK: - ConnectionDot — tiny status dot with optional breathing pulse halo
@@ -466,7 +478,7 @@ fun StatePill(
         // A pill is a single line: ellipsize a long title (e.g. a long custom model id) instead of
         // wrapping it, so it can't eat a whole Row and squeeze a sibling control to nothing (#1074).
         Text(
-            title, style = NoopType.overline.copy(letterSpacing = 0.4.sp), color = tone.color,
+            title, style = NoopType.overline.copy(letterSpacing = 0.4.sp), color = tone.textColor,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
@@ -1664,14 +1676,6 @@ fun StepperButton(symbol: String, onClick: () -> Unit, label: String, enabled: B
 
 // MARK: - Small interaction helper (clickable without ripple, for pill segments)
 
-@Composable
-private fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier =
-    this.clickable(
-        indication = null,
-        interactionSource = remember { MutableInteractionSource() },
-        onClick = onClick,
-    )
-
 // MARK: - Backup / restore failure
 
 /**
@@ -1743,6 +1747,11 @@ fun noopFieldColors() = androidx.compose.material3.OutlinedTextFieldDefaults.col
 @Composable
 @Suppress("DEPRECATION")
 fun NoopPageSurface(onDismissRequest: () -> Unit, content: @Composable () -> Unit) {
+    // Drawn by the overlay host, a page does not inherit the colours of the screen that opened it: a form from the
+    // workout history had the classic beige fields on the Forge ground (2026-12-23). It brings them itself.
+    val page: @Composable () -> Unit = if (com.noop.ui.forge.ForgeDesign.preview) {
+        { com.noop.ui.forge.ForgeHostedClassic { content() } }
+    } else content
     val ground = if (com.noop.ui.forge.ForgeDesign.preview) {
         com.noop.ui.forge.forgeColors(com.noop.ui.forge.forgeDark()).canvas
     } else {
@@ -1759,7 +1768,7 @@ fun NoopPageSurface(onDismissRequest: () -> Unit, content: @Composable () -> Uni
                     // Takes every touch, so nothing reaches the page underneath.
                     .pointerInput(Unit) { detectTapGestures {} }
                     .safeDrawingPadding(),
-            ) { content() }
+            ) { page() }
         }
         return
     }
@@ -1785,7 +1794,7 @@ fun NoopPageSurface(onDismissRequest: () -> Unit, content: @Composable () -> Uni
         }
         Box(
             Modifier.fillMaxSize().background(ground).safeDrawingPadding(),
-        ) { content() }
+        ) { page() }
     }
 }
 

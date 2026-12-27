@@ -14,7 +14,6 @@ import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalGlanceId
 import androidx.glance.LocalSize
-import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.cornerRadius
@@ -39,7 +38,6 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.noop.R
-import com.noop.ui.MainActivity
 import com.noop.ui.uiString
 import java.text.DateFormat
 import java.util.Date
@@ -61,7 +59,8 @@ class HrGlanceWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val dark = WidgetTheme.isDark(context)
-        provideContent { HrWidgetContent(WidgetSnapshotStore.current(), dark) }
+        val first = WidgetSnapshotStore.first(context)
+        provideContent { HrWidgetContent(WidgetSnapshotStore.current(first), dark) }
     }
 
     /** Same defence as [NoopGlanceWidget.onCompositionError]: swap Glance's built-in error layout for
@@ -129,7 +128,7 @@ private fun HrWidgetContent(snap: WidgetSnapshot, dark: Boolean) {
             .background(hrSurface(dark))
             .cornerRadius(16.dp)
             .padding(14.dp)
-            .clickable(actionStartActivity<MainActivity>()),
+            .clickable(openPageAction(LocalContext.current, WidgetPage.Heart)),
     ) {
         Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
             // The notification heart, reused. It is authored as a solid alpha mask for exactly this kind

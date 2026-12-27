@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w2_hc_import_done">Import fertig.</string>
+    <plurals name="w2_hc_import_done_days">
+        <item quantity="one">Import fertig. NOOP hat jetzt Health-Connect-Daten für %d Tag dieses Zeitraums.</item>
+        <item quantity="other">Import fertig. NOOP hat jetzt Health-Connect-Daten für %d Tage dieses Zeitraums.</item>
+    </plurals>
+    <string name="w2_age_today">Heute</string>
+    <string name="w2_age_yesterday">Gestern</string>
+    <plurals name="w2_age_days_ago">
+        <item quantity="one">vor %d Tag</item>
+        <item quantity="other">vor %d Tagen</item>
+    </plurals>
+    <string name="w2_age_just_now">gerade eben</string>
+    <string name="w2_age_minutes">vor %d Min.</string>
+    <string name="w2_age_hours">vor %d Std.</string>
+    <string name="w2_age_days">vor %d T</string>
+    <string name="w2_scores_from">Werte von %s</string>
+    <string name="w2_shortcut_water">Wasser eintragen</string>
+    <string name="w2_shortcut_water_long">250 ml Wasser eintragen</string>
+    <string name="w2_shortcut_rate">Workout bewerten</string>
+    <string name="w2_shortcut_rate_long">Dein letztes Workout bewerten</string>
+    <string name="w2_shortcut_water_done">%1$d ml Wasser eingetragen. Heute: %2$d ml.</string>
+    <string name="w2_shortcut_rate_none">In den letzten anderthalb Tagen hat kein Workout geendet.</string>
+    <string name="w2_shortcut_not_saved">Nicht gespeichert. Öffne NOOP und versuch es noch einmal.</string>
+    <string name="w2_lab_note">Aus dem Labor: %s</string>
+    <string name="w2_lab_note_hint">Das Labor öffnen, wo sich das ausschalten lässt</string>
+    <string name="w2_missed_title">Noch offen von den letzten Tagen</string>
+    <string name="w2_missed_all">Alle (%d)</string>
+    <string name="w2_missed_yes">Ja</string>
+    <string name="w2_missed_no">Nein</string>
+    <string name="w2_missed_answered">Beantwortet: %s</string>
+    <string name="w2_missed_not_saved">Nicht gespeichert. Deine Antwort ist noch offen.</string>
+    <!-- The first nights on the home screen, before there is a Recovery: when it comes. -->
+    <plurals name="fw_in_nights">
+        <item quantity="one">in %1$d Nacht</item>
+        <item quantity="other">in %1$d Nächten</item>
+    </plurals>
+    <!-- %1$s is the name of the score. -->
+    <plurals name="fw_score_in_nights">
+        <item quantity="one">%1$s in %2$d Nacht</item>
+        <item quantity="other">%1$s in %2$d Nächten</item>
+    </plurals>
+    <!-- The Tonight widget: bedtime, the next alarm and the note to charge the strap. -->
+    <string name="fw_name_tonight">NOOP Heute Nacht</string>
+    <string name="fw_desc_tonight">Schlafenszeit für eine volle Nacht, der nächste Wecker und ein Hinweis, wenn der Strap vorher geladen werden muss.</string>
+    <string name="fw_tonight">Heute Nacht</string>
+    <string name="fw_tonight_full">Schlafenszeit für eine volle Nacht</string>
+    <string name="fw_tonight_now">Zeit fürs Bett</string>
+    <string name="fw_tonight_alarm">Wecker %1$s</string>
+    <string name="fw_tonight_charge">Lade den Strap vor dem Schlafen</string>
+</resources>

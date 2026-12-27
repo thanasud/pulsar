@@ -59,7 +59,9 @@ struct BodyRenderer {
         )
     }
 
-    private let pathCache = PathCache()
+    /// Shared by every renderer: a renderer is a value built afresh on each render of the map, so a cache of its
+    /// own parsed every muscle outline again each time (the start-up hang in the iPhone trace of 2026-12-19).
+    private var pathCache: PathCache { PathCache.shared }
 
     func render(context: inout GraphicsContext, size: CGSize) {
         let viewBox = BodyPathProvider.viewBox(gender: gender, side: side)

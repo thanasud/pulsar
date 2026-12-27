@@ -13,6 +13,10 @@ hold).
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-22 | **Smart trainer control (FTMS) lives in one core state machine** (`FTMSTrainerControl`): control begins only with a fresh press on Start, watts stay in the range the trainer states, stop works in every phase and ends with a reset or, unanswered, with a disconnect; a lost connection never resumes by itself. Only six commands can be encoded; wheel size and spin-down calibration cannot | It moves hardware under a rider. Both platforms carry bytes only, so neither can add a way to start or skip a stop. Unchecked on a real trainer (G9, G32, G39) |
+| 2026-12-22 | **Strava data never reaches the coach** (G8), as a type: `CoachDataReading` answers `CoachWorkouts`, which can only be made through the filter. Held back: rows filed under Strava and Apple Health workouts Strava's app wrote; if the writers cannot be read, every Apple Health workout. Matching the plan on the device keeps all workouts (`planMatchingWorkouts`) | Strava's API agreement bars AI use. Open: Health Connect stores no writer app, and totals (training load, goals) still count such workouts |
+| 2026-12-17 | **The Kotlin scoring fallback leaves Android.** Without the Swift core Android shows no scores: `IntelligenceEngine` and the Kotlin analytics that ran only while `coreOwnsScores` was false (no core in the build) are deleted with their Kotlin unit tests, and no caller falls back to a Kotlin copy. Presentation helpers stay Kotlin. Answers question 1 of the code-health reports of 2026-12-08, 2026-12-14 and 2026-12-17 | Since 2026-11-01 (`android/CORE-ONLY-PLAN.md`) the core scores every day and the Kotlin engine stood down whenever the core was loaded, which is every shipped build. The copy never ran but invited changes to the wrong side, against "logic lives in the core, never in Kotlin" (`AGENT_RULES.md`) |
+| 2026-12-16 | Agent bridge ([`AGENT_BRIDGE.md`](../AGENT_BRIDGE.md)): the self-hosted push (protocol 1.1) may read one thing back, food blocks from `<endpoint>/inbox`, handed only to the food block preview and never straight into the diary, behind its own switch, default off, only while push is set up; this is the one accepted exception to #1314's "never read data back" (`AGENTS.md`, scope; `SCOPE.md`). Plain HTTP goes only to numeric loopback, private LAN and Tailscale addresses (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`); every host name, `*.ts.net` included, needs HTTPS. The push also sends the day's nutrition score as the `foodScore` stream | The owner wants a personal agent to read the food diary and suggest meals; the preview keeps the wearer in charge of every entry, and everything else an inbox carries is discarded. A `.ts.net` name can be published to the internet by Tailscale Funnel and says nothing about where it resolves, while a tailnet address cannot leave WireGuard. The score is the figure the wearer sees per day, so the agent can talk about the same number |
 | 2026-12-14 | Calm chrome for the whole app ([`design/calm-chrome-2026-12-14.md`](design/calm-chrome-2026-12-14.md)): neutral tiles and cards, symbols in the secondary colour instead of coloured squares, no glow except the score rings, no tracked capitals, a calmer Today scene. Area colour moves to symbols, charts and the tab. Supersedes the tile glow (2026-12-07) and the glowing bell (2026-11-28) | The owner found Today dated; the audit traced it to photo, frosted cards, icon squares, washes, tracked capitals and glow, all in shared components |
 | 2026-07-23 | iOS/macOS-only; stop necessarily tracking upstream | Android target dropped; the fork is 779 commits ahead / 0 behind and diverges freely now |
 | 2026-07-23 | Cross-platform parity contract (byte-identical analytics, FNV-1a hashing, Room/GRDB agreement) is **retired** | No Android reimplementation to stay in sync with. Offline / no-server / no-account / anonymous constraints are separate and still binding |
@@ -3514,3 +3518,543 @@ AI-40 as a new rebuild step, no second bump.
 | Decision | Why |
 |---|---|
 | A cycle's shift day is the first night after the period on which that night and the next two each carry a fused luteal index above the highest of the six nights before it, at least four of those six present (`CycleShiftRule` in StrandAnalytics, the one resolver for the cycle page, the phase, the luteal comparison, the fertile-days history, the training pattern and the illness offset; Android reads it through the shared core). A night without a reading inside the three is skipped (at most two within five nights). The cycle length comes only from logged period starts (`CyclePhaseEngine.loggedCycleLength`); without a logged start the engine names no cycle day and no next-period window. A logged cycle with no rise yet is read as before the rise, never as the engine's luteal guess. The engine's elevation edges stay as chart markers only. Analysis migration: yes, riding on the unreleased AI-40; nothing is stored, every reader computes it on read | With a known cycle injected into a real wearer's nightly noise, the old rule (the first single night half a spread above the median, after the period) put the shift more than two days early in 53 to 73 % of cycles and found a rise in 68 of 69 runs without one; three over six was early in 4 to 7 % and found a false rise in 17 of 69, at the price of "no rise yet" more often, the better failure for a screen that promises nothing. The onset-gap cycle length was found in none of the runs (`docs/fork/research/oura-algorithms-comparison.md`, last section). Owner approved building it |
+
+## 2026-12-17 — Forge as one counterpart ("lebendig")
+
+Concept page: claude.ai artifact "Forge als Gegenüber" (owner's account); working notes and plan in
+`docs/fork/lebendig/`. The owner said "Go mit deinen Empfehlungen" for all seven open questions and asked for
+everything on one branch (`feature/lebendig`), agents allowed.
+
+| Decision | Why |
+|---|---|
+| A conversation ledger in the core (`StrandCore`, a WhoopStore table) comes before any new kind of message. Every channel that speaks on its own (Momentum, timeline notices, inbox, coach notes and messages, letters, the lively moments, the notifiers) asks it before speaking: one admission path, one day budget across channels, one "seen", fatigue per topic (three dismissals in a row pause a topic for a week) | Today seven channels can speak on one morning, one Momentum message can stand in five places, five day budgets and four ways of dismissing know nothing of each other |
+| One voice per moment. In the morning: with the coach on, the morning letter; without it, the morning talk; never both. The sleep question is asked once a morning | The journal morning sheet and the morning talk both asked about the night and wrote the same scale |
+| The journal morning sheet no longer opens over the rings. Yesterday's journal becomes a card under the advice; the sheet stays as a setting for those who want it | A half-awake wearer saw a sheet before the scores |
+| Hidden patterns, suggestions and experiments open to every wearer, gated on a count on the owner's real data first (how many would be confirmed in a year, how many are trivial) | The strongest personal statistics were behind an owner-only switch |
+| Buttons on cards act at once with a five-second undo; they ask only on a conflict or when more than today changes | Open since the Momentum round of 2026-12-09 |
+| Food badges stay, with their own switch beside the goal motivation switch | The only game mechanic in the app; the wearer decides |
+| The ledger is in the backup, without coach texts | "Learns me" should survive a phone change |
+| Every question has a reader and a visible consequence; everything the app learns from answers is shown on one page ("What Forge learned about you") with "not true" and "forget" | The workout feel answer was stored and never read; plan adaptations were only told to the model |
+| Proactive statements only from the confirmed or clear stage of the newer engines, on a trusted baseline, worded as "went together with" | Scientific integrity; the older engines' normal approximations flatter small samples |
+
+**Analysis migration required: no** — presentation, new logs and a ledger; no derived value changes meaning.
+
+## 2026-12-17 — The app-wide review: all fourteen recommendations accepted
+
+The owner accepted every recommendation of the app-wide UX review and the navigation map. The list and
+the packages are in [`design/forge-rounds-2026-12-17.md`](design/forge-rounds-2026-12-17.md).
+
+| Decision | Why |
+|---|---|
+| One undo bar for every delete, a confirmation only for a whole meal or several workouts | Nothing is lost silently, without a dialog in every flow |
+| Every notification through the conversation ledger | The dial must govern everything Forge says, mornings may not repeat themselves |
+| Readable export of everything and "delete everything" | The wearer's data are theirs from the first to the last day |
+| Each function has one home and one page; the Health Monitor and the old duplicates go | Nothing has to be searched for, and nothing exists twice in two designs |
+| The coach thumb acts through the ledger | A button without effect deceives |
+
+**Analysis migration required: no** — presentation, routing, notifications and export.
+
+## 2026-12-17 — Heart rate does not move a night's edges; detection is now scored against the lab
+
+A WHOOP 4.0 tester (Discord, 2026-12-17) reported that wake-ups are missed, the morning wake time trails by 10
+to 15 minutes and time in bed reading counts as sleep. Detection sets a night's start and end from wrist
+stillness alone and confirms the whole run by heart rate, so lying still awake reads as sleep. A synthetic
+night reproduced it: 20 minutes awake and still after waking (68 bpm against 52 asleep) added 16 minutes of
+sleep; phone-like wrist movement and day sleep after a night shift were detected correctly.
+
+`Tools/SleepPSG --section edges` now replays `SleepStager.detectSleep` itself over the lab nights and scores
+onset, final awakening, wake share and sleep time against the hypnogram. Today's detector (V3, one gravity
+vector a second): the night starts a median 9 minutes before the lab's sleep onset on both sets with heart
+rate, the final awakening is right to the minute, sleep is over-counted by 22 minutes (sleep-accel, 31) and
+8 minutes (Wearanize+, 88).
+
+The candidate (`HeartRateEdgeTrim`, now in the tool only): a minute is awake-like above the night's median
+heart rate plus 10 % (at least 5 bpm); the night starts at the first 5 sleep-like minutes and ends after the
+last, moving an edge 5 to 60 minutes. On Wearanize+, which played no part in choosing it, the onset median
+moves from −9.2 to −0.8 minutes and the mean sleep over-count from +8.2 to −4.3, but per night nothing gets
+better: the mean absolute wake error 5.3 → 5.2 points, the absolute sleep-time error 25.1 → 25.2 minutes,
+and nights over-calling wake by more than 5 points rise from 8 to 19. In the lab, lying still awake often
+runs at the heart rate of early light sleep or of morning REM (sleep-accel 8530312: 41 minutes of REM before
+the final awakening cut; 1449548: awake after the final awakening at a lower rate than the REM before it).
+Trimming only the onset or only the end, looked at afterwards, does not change that picture.
+
+Decided: no default and no Lab entry. The rule removes the average bias but not the error of a night, and
+loosening the guard would buy a better mean, not a better night. Asked by the owner whether the benefit
+outweighs the guard: on these numbers it does not. The evidence that does separate "still and awake" is
+the phone: since 13.1.0 phone use counts as awake and ends a night the wearer lies in with the phone
+(`e51af4248`). Not measurable in a sleep lab; the tester's next log is the check.
+
+Analysis migration required: no (tool and documentation only; the app is unchanged)
+
+## 2026-12-18 — Hidden patterns stay in the Lab after the real-data count
+
+The owner's rule was: no patterns for everyone without a count on real data first. The count ran on the
+newest complete real copy (data through 2026-11-28; a fresh pull over Wi-Fi came back truncated), with the
+branch's own pass (`HiddenPatterns.findingsAndWatchList`, about 1,600 candidates per search,
+Benjamini-Hochberg q 0.10, effect at least 0.25 spread, morning-before check, five-occasion follow-up).
+Result: two hypotheses surfaced in early dated searches and both were rejected by their follow-up; nothing
+is confirmed, checking or watched on the full history (the best test would need q 0.26). A circular-shift
+null on the same data gives about one false "holds up" in 20 to 30 long histories, matching the code's own
+figure. Decision: the show switch stays in the Lab (default off); the pass keeps running for everyone. If it
+is ever shown to all, show only confirmed rows and suggest only from a pattern that held at two successive
+weekly searches. Recount after a clean USB pull once the in-app journal has a few months of answers.
+
+Analysis migration required: no
+
+## 2026-12-18 — intervals.icu lane
+
+The owner asked for an intervals.icu integration for every wearer, in all four directions (wellness up,
+workouts up, activities down, planned workouts down), with sending "automatic or on button press,
+selectable". Auth is the wearer's personal API key (the documented basic-auth scheme), because OAuth would
+need a client secret the open-source app cannot keep. Automatic sending is accepted as the second
+continuous outbound stream and the first to a third-party service; the button with a preview is the
+default. Forge Strain is never sent as training load, Recovery only as opt-in `readiness`. Plan:
+`docs/fork/intervals-icu/PLAN.md`; scope sentence in `docs/SCOPE.md`.
+
+Analysis migration required: no
+
+
+## 2026-12-09 — NOOP without a strap: the Apple Watch scores like a strap
+
+The owner asked for NOOP to work with an Apple Watch (or an Oura ring) and no WHOOP strap, with scores as close
+to the strap's as the hardware allows, and told the session to build every stage and decide open questions
+itself. The owner's own decisions (Apple's sleep and calories for the watch, Oura over Bluetooth, Android over
+Health Connect through the core, history carries on across a device change, the watch alarm last) are in the
+plan file of that session. The session decided these, each with its reason:
+
+| Decision | Why |
+|---|---|
+| The watch's own readings are stored as streams under a device of their own, `apple-watch`; Health's daily totals, workouts and body data stay under `apple-health` | The analysis then scores the watch with the strap's code. A separate id also means removing the watch as a device can never delete Health's imports, which the shared id `apple-health` risked |
+| The registry row moves from `apple-health` to `apple-watch` in GRDB v122 (v114 to v121 went to main's own tables in the merges of 2026-12-10 and 2026-12-16), only for `sourceKind = liveAppleWatch` | A one-time rename with a test; dayOwnership follows. Nothing else used the row id |
+| The watch owns a day only while it is the active device (`resolveDayOwner`) | Otherwise a strap wearer's day without strap data would be scored from the watch into `my-whoop-noop`, and the watch's SDNN would enter the strap's RMSSD baseline |
+| The comparison runs as a lean second pass (`WatchParallelScoring`), not as a second full `DailyAnalysis` pass | The full pass also detects workouts, learns the step calibration, refreshes the energy model and writes suggestions; running it twice would do all that twice for one device. The lean pass reuses `analyzeDay`, the provided-night path, `ChargeBaselines` and the recovery recompute, so the numbers come from the same code |
+| The watch's nights are taken as Apple reports them (the provided-night path, #804), never restaged | Owner decision 1; Apple's stager sees the watch's motion and HR, ours would see only sparse HR |
+| Night resting HR: the lowest mean of three consecutive readings, at least twelve readings in the night | The strap's rule (lowest five-minute stretch) needs dense HR; three readings of a watch's five-minute cadence span about the same time. Twelve keeps a night with a few stray readings out |
+| Night HRV: the mean of the watch's readings inside the night, RMSSD preferred, SDNN otherwise, never mixed; one reading is enough | Apple writes a handful of SDNN readings a night. The baseline is per device, so SDNN only meets SDNN. Since 2026-12-10 the watch's heartbeat series give true RMSSD, cleaned like the strap's beats (`HealthStreamMapping.rmssd`); a night with series uses only them, SDNN stands in only where there are none |
+| Effort reads the stream's cadence: a median gap of four minutes or more lets each reading count up to 1.5 times that gap, at most ten minutes; twelve readings at least | At Apple's daily cadence the strap's two-minute cap dropped more than half the day. The rule is derived from the stream itself, so every caller (day, live Today, workouts) agrees, and every strap stream keeps two minutes bit-identically |
+| Respiratory rate is stored as the device's own rate, like a ring's, and reaches the night, never the stager | It is Apple's per-night value, not a raw signal; the same path Oura uses (`OuraRespScale`) |
+| Wrist temperature: one value per night, laid once a minute over its span | The existing skin-temperature funnel then applies unchanged; the night's mean equals Apple's value |
+| SpO₂ is not mapped as a stream | Health's daily SpO₂ under `apple-health` already reaches the tile; a watch's few spot readings add nothing to a score |
+| Nights are replaced in their window on every sync (`replaceHealthPlatformSleepSessions`), corrected nights kept | Apple can move a night's start after a late sync; an upsert keyed by start would keep both versions |
+| While the watch is the active device, NOOP writes nothing back to Health | Every night, vital and heart rate NOOP holds then came from the watch's own samples; writing them would double them in Health under NOOP's name |
+| One sync reads at most 120 days of watch readings | Enough for the 90-night Charge baseline; the full-history import is otherwise unbounded |
+| The DEBUG simulator seed passes NOOP's "not written by NOOP" filter through its own marker | The seed is written by the app itself but stands in for a real watch; release builds do not contain it |
+| The Lab switch "Score the watch alongside" is off by default, iOS only, and scores 90 days on its first turn | The comparison needs history at once; Android has no watch streams until Health Connect follows (stage 8) |
+| Analysis migration: yes, carried by AI-40 (unreleased) | Effort's cadence rule and the watch's day ownership change derived values; the strap's days do not move |
+| A strap day is any day with a daily row under one of the strap's ids; only other days take the watch's scores (`MetricResolver.deviceFallbackSources`), in the one resolver every chart reads | Owner decision 5 (history carries on) within the 2026-08-25 rule: never two devices within a day. A day row is the cheapest test for "the strap was there"; a strap day with a missing Charge stays empty rather than borrowing the watch's |
+| Setup asks "What do you wear?" after the expectations; the Apple Watch skips Bluetooth, wearing and the scan and gets one step with Apple Health and three habits (wear it at night, let the watch track sleep, charge it by day) | The watch needs no pairing in NOOP; its data arrives through Health. The habits are what decides whether a night exists at all. The choice is greyed out with the reason where the signature forbids Health. Texts avoid the score names, which follow their own name table |
+| `AppleWatchAboutView` stays as written | With this branch its promises hold: Rest from Apple's own nights, Charge from the watch's HRV against its own baseline (calibrating first), wrist temperature in Charge, Effort from the watch's heart rate. Rewriting it would cost every language for no change in meaning. The one gap it does not name, stress, is said in setup |
+| The watch alarm is a plain alarm at the set time, ringing up to ten minutes, sent only while the Apple Watch is the active device | watchOS lets only the watch app schedule a smart-alarm session (`WKExtendedRuntimeSession`, at most 30 minutes, background mode `alarm`), and the app cannot read sleep stages during the night, so a "smart" moment would be invented. A strap wearer keeps the strap alarm, so one alarm never rings twice. The window travels in the application context the watch already reads and is scheduled again at every watch app launch. Not tested on a real watch |
+| Android reads a watch through Health Connect into `health-connect-watch` with the core's mapping (`healthPlatform.ingest`); Kotlin only collects | Owner decision 4; the core rule (logic only in the core). Heart rate is taken only from records whose device is a watch, so a phone's or a scale's readings never become a "watch night". Health Connect's HRV is RMSSD and is stored as such |
+| A Health Connect watch registers itself in the core (`healthConnectWatch` source kind) and becomes active only where the empty seeded WHOOP row is active; the rule is the core's `HealthPlatformIngest.autoActivates`, which the Apple Watch now uses too | Same behaviour as upstream's Apple Watch (it takes over a strapless install, never a real strap), stated once. No new screen was needed on Android, so no new strings |
+| A health-platform device owns a day only while it is active (both watches) | The rule of 2026-12-09 for the Apple Watch, extended by id so the Android watch's RMSSD never enters a strap's baseline |
+| Android's source coordinator opens no Bluetooth link for the Health Connect watch | Mirrors iOS `switchToAppleWatch`; without it the activation would have started a generic strap scan |
+| Without a strap the Settings hub hides the strap row and Strap Actions (iOS `StrapOnly`, Android the same check) | The owner's plan, stage 5. The Alarms page stays, since its time now drives the watch alarm. The BuzzStrap and SyncStrap shortcuts stay listed: App Shortcuts cannot be hidden per device, and without a strap they only open the app, with nothing sent |
+| Setup and expectations say the watch's scores "come close to a strap's, they are not the same" instead of "scores them the same way" | Same formulas, different sensors and cadence; until the strap-versus-watch comparison passed its fixed limits, a promise of equal scores would be untrue (2026-12-10) |
+| The watch-app row in Settings is named "NOOP on Apple Watch" | The watch can be the data source through Apple Health while the watch app is not installed; "Apple Watch" with "no Apple Watch paired" read as if the data source were missing (2026-12-10) |
+| Row lists and sleep pages name "Apple Watch" (Android: "Health Connect") for the watch's own rows and the scores computed from them, through one core resolver `ScoreProvenance.healthPlatformName` | "On-device" hid that the inputs came from a watch. One name per source for the hero and the rows (2026-12-10) |
+| The Explorer names a computed day "Apple Watch" from its stored input provenance, not from the active device | The pass writes watch scores under `my-whoop-noop`, so the row id alone cannot tell a watch day from a strap day; the active device would relabel old strap days after a switch (2026-12-10) |
+| Setup offers the Oura ring (Beta) beside strap and watch; its step opens the existing takeover (`AddDeviceWizard` at the Oura consent gate) instead of a second copy | The takeover with its irreversible-consent tick already exists and is parity-checked; a second flow would be a second readout of the same decision. No Oura subscription note: the direct Bluetooth path needs no Oura account, and what the ring yields without one is unverified (2026-12-10) |
+| Gadgetbridge's Oura Ring 4 draft (PR #6086) is used as a fact source only, through a separate reader that wrote a code-free description; nothing is ported, seven differences are listed as Ring 4 capture candidates in `docs/OURA_PROTOCOL.md` §10 | Gadgetbridge is AGPL-3.0, which cannot sit inside a PolyForm Noncommercial app; NOOP's own Oura decoder already covers more (own key install, the ring's own sleep phases, SpO₂), so a port would add little and change no decoder without a Ring 4 night (2026-12-10) |
+| Code from reverse-engineering repos may be adopted where its license allows, decompile-derived included (owner, 2026-12-10). open_oura (MIT since 2026) is adapted with its notice in ATTRIBUTION.md, starting with the hardware-family prefix table for the Oura generation; GPL (open_ring) and unlicensed repos stay facts only; Oura's decrypted models and the classifier trained from Oura's stager are not taken | The owner lifted the "no decompiled code" line for this fork. A license only grants what its author owns: MIT on open_oura covers Thomas Marchand's code, not Oura's model weights, and publishing those in a public repository invites a takedown. A Ring 4 reports `ORE_06`, which the old "`_NN` is the generation" rule left unresolved |
+| Effort 0 on the simulator seed is not changed in the scoring; the seed gets a midday walk instead | The seed's daytime pulse stayed below half the heart-rate reserve, where Edwards zones start, so a strap with the same pulse also scores 0. Workout days scored normally (2026-12-10) |
+
+## 2026-12-10 — The cycle's temperature rise is "three over six"
+
+| Decision | Why |
+|---|---|
+| A cycle's shift day is the first night after the period on which that night and the next two each carry a fused luteal index above the highest of the six nights before it, at least four of those six present (`CycleShiftRule` in StrandAnalytics, the one resolver for the cycle page, the phase, the luteal comparison, the fertile-days history, the training pattern and the illness offset; Android reads it through the shared core). A night without a reading inside the three is skipped (at most two within five nights). The cycle length comes only from logged period starts (`CyclePhaseEngine.loggedCycleLength`); without a logged start the engine names no cycle day and no next-period window. A logged cycle with no rise yet is read as before the rise, never as the engine's luteal guess. The engine's elevation edges stay as chart markers only. Analysis migration: yes, riding on the unreleased AI-40; nothing is stored, every reader computes it on read | With a known cycle injected into a real wearer's nightly noise, the old rule (the first single night half a spread above the median, after the period) put the shift more than two days early in 53 to 73 % of cycles and found a rise in 68 of 69 runs without one; three over six was early in 4 to 7 % and found a false rise in 17 of 69, at the price of "no rise yet" more often, the better failure for a screen that promises nothing. The onset-gap cycle length was found in none of the runs (`docs/fork/research/oura-algorithms-comparison.md`, last section). Owner approved building it |
+
+## 2026-12-10 — Apple Watch as near a strap as it gets: what is built, what stays honest
+
+| Decision | Why |
+|---|---|
+| Live heart rate from the watch comes **on demand only**: Live, a cardio workout or a Live Session asks the watch for a session (`startWatchApp`), which streams about once a second and ends when the last asker leaves, at the latest 75 s after the last keep-alive. A live-only session is discarded, so Health keeps no workout for it. Never all day. | A running workout session costs a watch about what a workout costs; all-day live would drain it. The owner asked for efficiency. |
+| Every live heart-rate reader goes through one core resolver: strap, then the watch session, then the latest Health reading with its age; each value carries its source, and a workout locks to its first live source. | `AGENTS.md`: two readouts of one fact must not disagree; a workout must not mix a strap's and a watch's pulse. |
+| Without the NOOP watch app the phone shows the latest Health reading with its age and one sentence, never "No live connection". | Honest, and a watch wearer is never told to pick a wearable they already wear. |
+| Hour-by-hour stress, the advanced stress card, workout auto-detection, nap check, the inactivity reminder, the sleep restlessness strip and the strap's sleep settings are hidden or explained for a watch wearer, not rebuilt. | They need beat-to-beat data or strap motion; the watch gives heart rate every few minutes and third-party apps get no live R-R. A watch motion recorder (CMSensorRecorder) is a later Lab item, after the first strap-versus-watch comparison shows what is missed. |
+| A watch workout's energy is the figure the watch recorded, spread over the buckets the watch measured; strap workouts keep the model's price. Rides on AI-40 through the existing energy rebuild. | The day's total and the workout's tile showed different numbers for the same workout. |
+| Health Connect skin temperature without a baseline is not stored. | A delta alone has no level; storing it as a temperature would fake one. Revisit if real watches only write deltas. |
+| Not in this round: blood pressure, NOOP's own ECG (Apple's ECG is already read), SpO₂ on watches without it, wrist temperature before Series 8, the cycle phase without a logged period. | Hardware or a separate question. |
+
+## 2026-12-16: Strapless to strap level, second round
+
+| Decision | Why |
+|---|---|
+| Hour-by-hour stress is shown for a watch, marked "estimated", where the wearable's movement is stored: six readings spread over 40 minutes score an hour, an hour that walked for 30 % of its five-minute movement buckets is masked. Supersedes the 2026-12-10 row that hid it. | The hourly score is heart rate above the calm floor with no beat-to-beat term, so sparse readings can carry it; the watch's readings lean to a still wrist, when stress shows. Without movement a walk would read as stress, so a wearable with none stays hidden. |
+| Effort between a watch's readings is estimated by a heart-rate model driven by movement, behind a default-off Lab switch. | Synthetic tests show it recovers walks between readings that wait for a still wrist; one method on synthetic data is not validation (AGENTS: track a varying input on real data first). |
+| Any wearable that writes heart rate and nights to Health or Health Connect counts, with a picker; one wearable is read at a time. | A ring or band is as much a strapless wearer's device as a watch; mixing two would blend two sensors in one night. |
+| Watch-only days take the watch's own active energy plus basal, under AI-41. | Owner's decision of 2026-12-09; the strap model has no strap data to price those days. |
+| Not rebuilt for a watch: minute HRV, the rhythm picture, blood pressure, raw-data donation, strap battery and offload, ECG on Android. | The watch gives no beat-to-beat stream or optical trace, and Health Connect holds no ECG. |
+
+
+## 2026-12-18: coloured menu symbols, no colour twice in one menu
+
+The owner found the menus colourless after the calm-chrome direction (2026-12-14) and the unslop round
+(2026-12-17). Every menu and submenu (Settings, You, the "More about …" lists, the log sheet, About,
+Notifications, Help, journal lists) draws its row symbols plain, without tile or disc, in the colour of
+its topic, the same everywhere, as Apple Health does: heart red, sleep indigo, training orange, food green,
+water and data teal, coach purple, body pink, device blue, mind mint, journal brown, goals yellow. No hue twice
+on one page: where two rows share one, the less central row gets a deliberate override. Destructive red and score
+colours keep their own. The "App icon colours" switch still turns them grey. iOS `MenuTopic` (StrandDesign) and Android `ForgeMenuHues.kt` hold the one table.
+Same evening, seen on the phone: plain symbols looked ragged next to Apple's (each symbol its own width and
+weight). The owner chose Apple's Settings look for every menu in the app: each menu symbol white and filled on a
+rounded square tile in its topic hue, 29 pt in list rows. Topics, overrides and the no-repeat rule are unchanged.
+This takes back the 2026-11-28 "no coloured squares in list rows" for menus.
+Exception, same evening: the log sheet (the Plus on Today) keeps its smaller round neutral discs with the symbol in
+its topic colour; the owner found them better than the large tiles there. Menu rows keep the tiles.
+
+## 2026-12-19 — The strap's lock state is read on every 5/MG connect
+
+The owner wants a locked strap named where an ordinary wearer looks (the Devices card, the set-up and the
+message list), not only in the strap log. So the 5/MG connect asks GET_HELLO (145) once more at revision 3,
+the revision that carries the lock state (`HelloLockState`, offsets re-derived from the public Strap Lab
+flasher). Why this is acceptable without a confirmation gate: it is the same read the static CLIENT_HELLO
+already makes at revision 1 on every connect, it writes nothing, and a strap that does not know the
+revision answers with a failure and nothing changes. Only that exact body passes the 5/MG send allow-list.
+Until a strap log confirms the reply, the state is shown and logged and gates nothing. The message list
+names only the strap's own "locked"; an empty-history streak keeps its neutral words, since an unset clock
+causes it too. The owner decided no issue is filed for it (2026-12-19): the fork's maintainer is the owner and this
+record is the justification the BLE contract's issue-first rule asks for.
+
+## 2026-12-20 — Health Connect skin temperature moves to 13.3
+
+Android does not read Health Connect's `SkinTemperatureRecord` in 13.2. The record needs a connect-client newer
+than 1.1.0-alpha07 and a new read permission, and neither has been on a device; a library change with a new
+permission request days before a release is the larger risk than a watch wearer on Android getting skin
+temperature one version later. The core side is ready (`CoreHealthPlatform.skinTemperature`,
+`HealthStreamMapping.skinTemperatureSpans`), so 13.3 adds only the library bump, the permission and the read in
+the Health Connect import. The readings table's per-day sources, the other half of that follow-up, shipped in
+94f92201e. Decided by the owner. Analysis migration required: no.
+
+## 2026-12-21 — Training Studio: a Studio plan lives beside the other plans
+
+The owner, after walking the Studio: a normal plan (strength, walking, running) made on the training page must stay
+visible and followed while a Studio plan runs, and a new normal plan must not rest the Studio plan. Several plans
+can be followed at once; the wearer answers for any overlap between them.
+
+- **O1** Reverses **S1** ("a Studio plan, once followed, stands down every other plan") in both directions.
+  `StudioPlanSync.activate` rests only another Studio plan (there is still one Studio plan at a time). Strength
+  programmes and the walking and running plans keep their coming days; `Activation` no longer carries
+  `stoodDownPrograms` and `ladderSettingKeysToClear`, and `activate` no longer takes the settings reader.
+- **O2** Creating a walking, running or strength plan no longer rests the followed Studio plan
+  (`studio.entry.restActive` is gone, iPhone and Android).
+- **O3** A Studio plan's strength sessions started from the plan, the logger, the watch pack and Android's
+  `startDraft` carry the plan's own session name in the wearer's language, not the engine's English title.
+
+**Analysis migration required: no** — plan wiring and display; no derived value changes.
+
+- **O4** A strength goal's coverage (`PlanAudit.coverage`) is the mean of two shares: how often each goal lift comes
+  up in the week against `strengthFrequencyPerPattern.lowerBound` (2), and the hard sets it gets against
+  `strengthSetsPerPattern.lowerBound` (4; Ralston 2017). Without named lifts: strength sessions against 2, and all hard
+  sets against four patterns times 4. Before, only the frequency counted, so two sessions of one set each covered the
+  goal fully and the recommendation (near ties go to the shortest week) gave the quick start "3 days, 45 minutes, get
+  stronger" two 20-minute sessions. Now Balanced wins there. Persona goldens: only the coverage lines and the
+  "gives up" lists of hybrid, lifter and littleTime change, no persona's plan. `StudioEngine.version` 2 to 3; stored
+  plans keep their weeks (S27). Coverage is computed when a plan is built or checked and never stored, so
+  **Analysis migration required: no**, no recipe bump (AI-41 has not shipped either way). The Studio's own minimum
+  stays reachable: the "minimal" way still plans one set per lift twice a week (Androulakis-Korakakis 2020), it
+  reads as three quarters covered instead of whole.
+
+
+## 2026-12-22 — Strength planner: the week by body region counts sets, and the last wizard card fits its screen
+
+Found in the Studio walk-through: the Kraftplan board showed 42 to 48 "sets" on the legs of a beginner's four-day plan
+that holds 20, in a bar built for 6 to 10.
+
+- **O5** `PlanReview.weeklySetsByRegion` and `PlanHistory` count a set once for every body region it trains: in
+  full where a primary muscle of the exercise lies, by half where only a secondary one does
+  (`TrainingMuscleProjection.routineRegions` and `workoutRegions`). Before, the per-muscle credits were added up per
+  region, so one squat set counted for the quadriceps, the glutes and the hamstrings and the legs read 2.1 times
+  their sets. The band is one group's range (`VolumeTargets.range`, 6 to 10 for a beginner) times the groups the
+  region holds (`VolumeTargets.groups(in:)`: legs 3; back, shoulders, arms 2; chest, core 1), so legs read
+  18 to 30. The band note names the per-group range and says that legs, back, shoulders and arms get a wider one
+  (one catalogue string replaced). Android gets the bands in `regionRanges` of the preview. The plan itself is
+  unchanged: the same exercises and sets are built. `BlockReport`, the leg-heavy day checks and the hybrid week still
+  add muscle credits (their thresholds are written against that figure); they are not changed here.
+- **O6** The eating card, step 6 of the wizard, uses one-line tiles (equal height per row), so its suggestion and
+  its note stand above the buttons instead of under them. iPhone and Android.
+
+**Analysis migration required: no** — a figure shown while a plan is built or reviewed, nothing stored.
+
+## 2026-12-22 — Week list names the run and walk plans' days; the proven plans' week says its numbers are minutes
+
+- **O7** `StudioWeekSessions.titles` (the one function the iPhone and Android read for "This week's plan") now also
+  lists the open days of the walking and running plans, after the Studio plan's. Their rows keep a step id for a title
+  ("run-7"), so they were left out; the list names them by plan and length ("Running plan · 30 min"), as the plan
+  screen does. Rest days and finished days stay out. No new core call: the Android week page already reads this one.
+- **O8** The week strip on a proven plan's detail ("A usual week") shows bare numbers; its caption now says they are
+  minutes (one catalogue string replaced, ten locales; iPhone and Android read the same key).
+
+**Analysis migration required: no** — words and a list of planned days, nothing stored or derived.
+
+### 2026-12-22 — Today's Health Connect steps are read again when the Android app opens
+
+An import is a snapshot, and the catch-up runs every twelve hours by default. The classic Today topped up the day's
+steps on every visit (#150); the call went with that screen on 2026-12-08 (`66a6c6bb3`), so the count stood still
+between two imports or pulls. `AppViewModel.topUpTodaySteps` calls the same importer function on every return to the
+foreground, at most every five minutes, never beside an import, only with the steps permission. It writes nothing when
+the count is unchanged, when the read did not finish, or when the stored row cannot be read. The iPhone reads Apple
+Health on its own and is not changed. Agent decision.
+
+The block report counts sets by region the way the plan board does since O5 (a squat set is one set for the legs).
+
+Analysis migration required: no
+
+### 2026-12-22 — Free-hand round: pages open on what they can show, and what a photo round of fifty pages found
+
+The owner asked for continued improvement with a free hand, merging where it makes sense, with minimal checks until
+they say stop. Agent decisions, owner checks:
+
+- **"Your vitals" is back on Android** (owner's yes). `test_android_ios_parity.py` now covers every `ForgeRoute` and
+  wants the Android page opened somewhere, not just present.
+- **Strength and Cardio open on last week until this one holds a session** (`WeeklyDigestEngine.openingWeekOffset`,
+  read by iPhone, Mac and Android). Every Monday they opened on zeros. A week the wearer steps to always wins, and a
+  longer break stays visible as an empty week. Training Load keeps the current week, because it shows the plan. The
+  weekly report already starts from the week that ended.
+- **Two energy pages, two names.** The planning page is called "Energy plan" on both phones, and each page links to
+  the other.
+- **Dates a person reads follow the phone's language.** Several labels were pinned to English. Stored day keys and the
+  coach's tool output stay as they are.
+- **Warning text uses `statusWarningForeground`**; the bright yellow stays for fills and symbols. New on Android.
+- The inbox stands on the page's plain ground in the new design instead of the day-cycle photograph, which made its
+  letters unreadable. The wearer's own photo still shows, veiled.
+
+Analysis migration required: no
+
+### 2026-12-22 — Idle work, launch work, and figures that say what they count
+
+- **Decoration comes to rest.** The page picture (`CoachPicture`, `ForgeCoachPicture`) floats three times as a page
+  opens, then stands still. Endless, it kept Today at 18 to 20 % of a core while nothing on the screen moved (Debug
+  build in the simulator, `ps` over 8 s); afterwards 0 %. The wearer's own "Coach animation" is untouched.
+- **Launch.** The workout voice is built by its first announcement. Without the watch app on a paired watch, the watch
+  bundle and training pack are not built. `CausalWeightHistory` prepares weigh-ins once for a whole range of days; its
+  answers equal the old calculation (2,400 random cases). `performance.md` named the saved conversations as a launch
+  cost; sampled, they do not show up.
+- **Windows count back from now.** "All sessions" counted seven days back from the newest session and printed "last 7
+  days" nine days after it; its figures also covered only the ten newest. Both now count the whole window.
+- **A measure's row reads the first source that holds something.** Weight said "Nothing measured yet" because Apple
+  Health led the group.
+- "Logged in NOOP" was translated as "signed in to NOOP" in all nine languages.
+
+Analysis migration required: no
+
+### 2026-12-22 — Android: a hang that outlived every page, and texts that were never connected
+
+- **The data layer has threads of its own (`CoreThreads`).** Screens reach the store through blocking adapters
+  (`CoreUserInputs.ensure`, `goalLastSync`) from `Dispatchers.IO`, and the work inside asked for a thread of the same
+  pool. With all 64 waiting, no page loaded again until the process ended; seen after about thirty openings in one
+  process, which a strap connection keeps alive. Never let work behind `runBlocking` ask for `Dispatchers.IO`;
+  `CoreThreadsTest` fails when it does.
+- **Nothing waits for the core while the app opens.** The interrupted workout is read back in the background, and
+  `startWorkout` alone waits for that read. The ChatGPT change counter is read directly (`SwiftCore.chatGptRevision`)
+  instead of as a queued core operation after every coach call.
+- **"You are recovered enough" needs a measured night** (`MorningAdvice`, both phones). With a session planned and no
+  night, the advice said it over a recovery twenty days old. The plan stands, the reason names the missing night.
+- **Loading is not empty.** Workouts, Today's latest workout and Training Load say nothing about the store before it was
+  read. "Your vitals" names the last reading instead of "No readings yet" when older ones exist.
+- **Legacy Android pages read the iPhone's catalogue** (`StudioText.t`) or `strings.xml`: about 450 English literals.
+  Without the core the English key is shown with its places filled. `StrandTone.color` is read on every use; as an enum
+  value it kept the colours of the appearance the app opened in. Warning text uses `statusWarningForeground`.
+
+Analysis migration required: no
+
+### 2026-12-22 — Android: the main thread asks nobody, identical reads are asked once, loading is not empty
+
+- **No core call on the main thread while the app opens.** The inbox (`UpdateStore`) is read on its own thread and the
+  bell uses the last known count until then; the strap alarm's plan is read in the background and only the latest
+  request arms, still from the main thread; widgets, battery alerts and the morning nudges ask off it. A notification,
+  a call or a Quick Settings tile no longer builds the Bluetooth client in a cold process (`bleIfBuilt`). Left as it
+  is: `CoreShadow.ensureStarted` on every connect (`WhoopBleClient`), which needs a real strap to change.
+- **`CoreSharedReads`.** The same read asked by several cards at once goes to the core once. Every operation not known
+  to only read counts as a change and separates the reads before it from those after it, so a new operation costs
+  sharing, never a stale answer. Nothing is cached once the answer is out.
+- **Loading placeholders** on about forty Forge pages (`ForgePageLoading`, `ForgeLinesLoading`).
+- **Ember is a light look only**, so the status bar follows the page (`forgeDark`), not the phone's dark mode.
+- iPhone: energy summaries, workout de-duplication and activity suggestions work off the main actor, the daily rows are
+  read once per refresh, and an unchanged training guidance is not published again.
+
+Analysis migration required: no
+
+### 2026-12-22 — Percentages follow the app language; store reads run side by side
+
+- iPhone and Mac write a percentage through `UnitFormatter.percent` / `percentText`: "30 %" in German, "30%" in English,
+  by the language alone, not the device's region. An unusable figure is a dash.
+- Fifteen reads of the training, food and metric-series stores use `asyncRead` like the rest: they no longer wait for each
+  other on the store's actor. Within one task a read still follows the write before it.
+
+Analysis migration required: no
+
+### 2026-12-22 — iPhone: loading is not empty, and pages do not redraw with every heart rate
+
+- **Loading placeholders** (`ForgePageLoading`, `ForgeLinesLoading` in `ForgeTileKit.swift`, named as on Android). "Nothing
+  yet", a zero or an invitation shows only after the first read has finished. A page that reads the repository's
+  memory (`repo.days`, `repo.sleeps`) also waits for `repo.loaded`, because that memory is empty before the first refresh.
+- **`UnobservedAppModel`** (`SleepPresentationStore.swift`). `AppModel` publishes about once a second while a strap sends
+  its pulse. A view that only calls it or hands it on takes it this way; a view that shows a published value keeps
+  `@EnvironmentObject`, best in a small leaf (`ForgeSleepBodyClock`).
+- The Test Centre watches `Repository`; the four illness values in `AppModel` publish only a real change.
+- A caption wraps rather than being cut off. Two tiles side by side stand under each other at the accessibility text
+  sizes, or where `ViewThatFits` finds no room.
+- Not changed: views that watch `Repository` for its store alone. It publishes per refresh and not per second, so they
+  gain little and each needs its own check.
+
+Analysis migration required: no
+
+### 2026-12-22 — Android: no page asks the core while it draws or in a tap, and a beat redraws the beat
+
+- **Helpers to use, instead of a new pattern per page.** `ForgeCorePrefs` / `rememberCorePrefs` hold the core's settings
+  as state (loading until read once, a change shows at once); `ForgeWrites.run` stores what a tap changes, in the order
+  of the taps and outside the page; `rememberCoreWords` keeps texts of the core; `CoreTable` holds fixed tables, asked
+  for at launch; `WorkoutEditing.shownSport` never waits and stays blank until the name is known. `localizedSport` may
+  wait and is for work off the main thread. Still allowed on the main thread: `StudioText.t` (cached) and the wrist
+  channel rules.
+- **A changed app language drops every kept word of the core** (`AppLanguagePrefs.applyToCore`), after the core has the
+  new language and before the activity is built again.
+- **Battery alerts run on a change** (`BatteryCheckGate`): a new percentage, the charger or an alert switch. A run the core
+  did not answer comes back after a minute, and an alert counts as given only once the core took it. Before, the key was
+  compared but never stored, so the checks ran with every live second.
+- **`rememberLive` for facts of the strap link.** `AppViewModel.live` is published with every heartbeat; a page that
+  collects it whole is composed again each second. Only surfaces that show the pulse collect it.
+- **Long lists**: `SettingsLazyColumn` for pages that grow with the history, `ForgeLongRows` for many rows in one card.
+
+Unverified: written without a Gradle build; the new JVM tests (`BatteryCheckGateTest`, `ForgeLiveFactsTest`) have not run.
+
+Analysis migration required: no
+
+### 2026-12-22 — Charts speak, Training pages swipe, Android captions wrap
+
+- **One sentence for every chart, from the core.** `ChartSpeech.summary` (range, latest value, direction) is what both
+  phones read out; Android asks for it with `read.chartSpeech`. Up or down is said only where a Mann-Kendall test finds
+  a trend (`SeriesDirection`), otherwise the sentence does not claim one. A new chart uses `spokenChart` (both phones); on the iPhone
+  `chartAudio` adds the audio graph. On Android the sentence is asked for only while a screen reader is on
+  (`rememberScreenReaderOn`).
+- **Small controls**: `tapArea` widens the touch on the iPhone without changing the drawing. Compose widens a small
+  clickable to 48 dp by itself.
+- **A page picker's swipe is `PageSwipe` / `Modifier.pageSwipe`**: one page per swipe, no wrap, 50 pt and clearly sideways.
+  Only the open page exists; its scroll place is kept. On Android the modifier goes outside the vertical scroll, so
+  whatever on the page takes the drag keeps it. On the iPhone a sideways row on such a page says so with
+  `forgeKeepsSideSwipe`. With "swipe between tabs" on, the iPhone changes the tab only past the
+  first or last page.
+- **Android captions** follow the iPhone's rule: wrap, at least two lines, side by side only where it fits.
+
+Unverified: neither app was built; the swipe was not tried on a phone, nor VoiceOver or TalkBack listened to.
+### 2026-12-22: One operation asks the store the same question once
+
+- `CoreCall` opens a read scope (`WhoopStore.sharingReads`) for Today, goals, momentum, food, weight, training, sleep, journal,
+  widgets and long view. Inside it a repeated query, or a range inside one already read in full, is answered from the
+  first read. Every commit of any table ends that, so nobody sees a stale row; outside a scope nothing changed.
+- A new store read joins by using `sharedRead` or `sharedRange` instead of `asyncRead`. Its name and arguments must hold
+  everything the answer depends on.
+- `CoreReadSharingTests` holds every operation's answer against the plain reads and sets a ceiling on the number of
+  queries, so a query inside a loop is noticed. No index was needed. Figures: `performance.md`.
+
+Analysis migration required: no
+
+### 2026-12-23: Triathlon, duathlon and open water in the Studio (closes S59)
+
+- **One goal, not three.** A race goal carries `multisport` (format and weak side) and no family or distance of its own, so
+  no reader takes it for one long run. `StudioGoal.families` names the sports it is trained in.
+- **The week is divided first, then searched.** `MultisportWeek` picks the sessions by the format's shares and the
+  solver's own rules place them; other goals fill what is left. A run follows the long ride every week from the first
+  one (a weekly habit was chosen over every second week), linked by `StudioSession.brickAfter`: moving the ride moves
+  the run, moving the run alone unlinks it.
+- **A limit stops the sport it is about, not the week.** A session or a sport at its limit waits or starts shorter while
+  the others grow; the weak side counts twice when the growth is chosen. Swims grow by repeats (`StudioGrowth.repeatsGrow`,
+  written only for these plans). A day with two sessions holds two sports.
+- **Race day** is one linked session for each leg. Only the season's main race shapes the weeks; a triathlon ranked B or
+  C on the way to something else is raced, not trained for.
+- **One result for the race page:** `MultisportRace.plan(MultisportRaceInput) -> MultisportRacePlan?`. What it lacks it
+  names in `missing`; it never fills a gap with a guess.
+- **Stored plans do not change.** The new fields are optional and nothing is planned again by itself.
+- **Recipe ideas** (`FoodIdeas`) come only from the wearer's own pots and kept meals. No recipe collection, no online
+  service, no advice what to eat.
+
+Numbers and what is assumed: `training-studio/science.md`, topics 40 to 44. Not tried on a device.
+### 2026-12-23: What training sensors measure, and who may say it
+
+- **Training sensors have a Bluetooth connection of their own** (`TrainingSensorHub` on both phones), apart from the
+  strap's. They connect while a workout, their page or a test needs them. A heart rate strap stays under Devices.
+- **One recording belongs to one session.** The packets go to the core (`SensorRecording`) and are saved with the
+  workout. For values from the phone's health store each workout is read once and what NOOP wrote is skipped.
+- **Apple Health and Health Connect are asked for power, form and lengths only when the wearer turns it on** under
+  Training sensors. Health Connect knows no running form and no swim strokes, so Android shows none from there.
+- **A Health Connect workout without a known writer does not reach the coach** (G8). New rows store the app that wrote
+  them; older ones stay in the wearer's own lists and get their writer when they are imported again.
+- **The words are shared** (`SensorCards.swift`, `SensorWords.swift`): both phones draw the same card values.
+- **Trainer control** is described in [`TRAINER_CONTROL.md`](TRAINER_CONTROL.md).
+- **The plan goes to intervals.icu only after its preview** (G33): the switch opens what would be sent, Send turns it on.
+  Later runs change and remove only what Forge sent. The sending is the core's on Android too
+  (`intervals-icu/PLAN.md`, direction 5).
+- **A planned session as a file says what it lost** on the way (`SessionFileOffers.swift`), or why there is none.
+
+Unverified: no sensor, trainer or treadmill was connected, no file was opened on a device, nothing was sent to the live
+service; neither app was built for this entry.
+### 2026-12-23: The race page has one finishing time, and the weather is the app's one outside request for training
+
+- **One finishing time.** `EnduranceRace` over the course says how long a race takes, everywhere. `PlanSimulation`'s own
+  outlook, about 3 % faster on a marathon, is replaced by it wherever the wearer sees a race time (`raceTimes` in
+  `StudioController`).
+- **A race's answers live with its goal** (`RaceSetup` in the plan, course file by its hash), as the Studio stores its
+  other answers. Shoes, sweat tests, courses, the weather and its consent are not part of one plan and sit in
+  `raceRecord` (migration v131).
+- **All out is offered only where it is safe**: the wearer's training safety settings and age decide it in the core, and
+  the page says why it is missing.
+- **Weather comes from Open-Meteo** (G15, G25 to G27), off until the wearer said yes once. The core builds the addresses
+  (place rounded to about 10 km, dates) and names what is due; each phone only fetches. The consent is stored in the
+  database, so both phones and a backup find it. Before the forecast reaches the day, the page shows what the day was
+  like in earlier years and says so. Privacy text: `PRIVACY_SECURITY.md` §1.1j.
+- **No event library** (G5): a race is the wearer's own GPX file or a flat distance.
+- **A usual week is asked per sport.** The builder shows the recorded minutes a week of each endurance sport in the
+  goals and lets the wearer put them right. A corrected amount counts before the recorded one for four weeks, the window
+  the recorded amount is read over; after that recorded weeks win again (`StudioSetup.effectiveProfile`).
+
+Unverified: neither app was built with it, and no request was made from a phone.
+
+**How fresh the race starts** (same day, after the first photo round). The demo page said "you would start tired" in a
+taper. The curve was right, the comparison was not: demo workouts without heart rate leave the cardio record unknown, so
+the comparison ran against the empty days since, where every planned run lowers form. `RaceDayForm` now leaves the last
+two weeks before the race out of "usual", calls a start tired only with more fatigue than fitness and fresh only with
+more fitness than fatigue, and says nothing with fewer than one training day a week on record.
+
+Analysis migration required: no
+### 2026-12-23: A triathlon or duathlon has the same race page, asked and answered in its own parts
+
+- **One page, two plans behind it.** `RaceWork.snapshot` gives a race of several sports a `MultisportRacePlan`, every
+  other race an `EnduranceRacePlan`. What both have (time, food, week, day, recovery) is `RaceBasics`, so the cards are
+  written once in `RacePage`. It is never timed as a run (`RaceSetup.sport(of:)` stays nil).
+- **Four questions pages instead of five**: the race (open water or pool, wetsuit, both changes), day and start, one
+  value for each sport with the bicycle, food and habits. No course file, aid stations or way to race: the ride's share
+  of threshold follows from the distance.
+- **A missing value is named, not guessed.** The page then lists everything it lacks at once and still shows how to pace
+  the parts it knows.
+- **The radar reads a triathlon with a target time**, shared between its parts by the planner's round paces. A duathlon
+  has no radar card, because the radar reads swim, ride and run together.
+
+Open: the ride is worked out for a flat course; a GPX file of the bike leg is not read.
+
+Unverified: neither app was built with it.
+
+Analysis migration required: no
+### 2026-12-23: The Trends page answers one question, how am I developing
+
+- **One model, three pages.** `TrendsPageRead` reads the stored values once, `TrendsPageModel` turns them into every
+  figure, sentence and spoken line, and the iPhone, the Mac and Android (`trends.page`) draw it. No score is recalculated.
+- **Three scores on one axis from 0 to 100**, not ranks. Ranks against the last 90 days stay in the arithmetic (what is
+  usual, the weekly balance) and are never drawn. A wearer who reads Effort from 0 to 21 is told so beside the chart.
+- **What changed means moved further than usual**: more than two spreads, against the stretch before or the average of the
+  year before, each move measured by how much earlier stretches of the same length differ. Two is a display choice, not a
+  finding. Nothing moved is an answer and is said. The advice sentences of the old rows are gone, because they claimed causes.
+- **Under 28 days with a Charge** the page shows what is there and says from when on it can speak of usual.
+- **Changed from the October plan**: no pager for periods (the weeks and "Jump to date" cover it); from ranges over 90
+  days the headline names a direction, because a long range compared with a part of itself always reads as usual; the
+  stored sleep consistency stands in for a spread of bedtimes; ill comes only from the journal; a gap is three days or
+  more; the week rings stay; the marks in the chart are not a setting.
+- **The unfinished day is not judged.** Strain and steps grow until midnight, so their averages, comparisons, balance and
+  weekdays end with yesterday, over stretches as long as the others. The chart still shows today's point and the page
+  says so once. Stress stays: it comes from the night and is written once.
+- **Every measure opens its own page**, on Android too, there and from Today's "What changed".
+
+Unverified: the three apps were not built with it here, and nothing was seen on a phone.
+
+Analysis migration required: no

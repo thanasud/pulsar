@@ -57,7 +57,8 @@ import com.noop.ui.ProfileStore
  */
 @Composable
 internal fun ForgeExerciseMusclePicker(catalog: CoreTrainingLibrary.Catalog, onClose: () -> Unit, onOpen: (String) -> Unit,
-                                       onPick: ((String) -> Unit)?, picked: Set<String>) {
+                                       onPick: ((String) -> Unit)?, picked: Set<String>,
+                                       favorites: Set<String>, onFavorite: (String) -> Unit) {
     val context = LocalContext.current
     val colors = Forge.colors
     var selection by rememberSaveable { mutableStateOf<String?>(null) }
@@ -140,8 +141,9 @@ internal fun ForgeExerciseMusclePicker(catalog: CoreTrainingLibrary.Catalog, onC
                     // Equipment is dropped here, as on iOS: the muscle filter already narrows the list.
                     val involvement = stringResource(if (main) R.string.forge_library_main_target else R.string.forge_library_also_trains)
                     val muscle = row.primaryMuscle?.let { muscleLabels[it] ?: it }
-                    LibraryRow(row, listOfNotNull(involvement, muscle).joinToString(" · "), false, index, all.size,
-                        onOpen = { onOpen(row.id) }, onPick = onPick?.let { pick -> { pick(row.id) } }, picked = row.id in picked)
+                    LibraryRow(row, listOfNotNull(involvement, muscle).joinToString(" · "), row.id in favorites, index, all.size,
+                        onOpen = { onOpen(row.id) }, onPick = onPick?.let { pick -> { pick(row.id) } }, picked = row.id in picked,
+                        onFavorite = { onFavorite(row.id) })
                 }
             }
             section { Spacer(Modifier.height(ForgeMetrics.tabBarClearance)) }

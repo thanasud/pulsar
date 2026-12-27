@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The intervals.icu lane (docs/fork/intervals-icu/PLAN.md): the page, the Data sources card, the workout action and
+     the start sheet's mark. English source text; the other languages are added by the translation round. -->
+<resources>
+    <string name="icu_title" translatable="false">intervals.icu</string>
+    <string name="icu_intro">Send your values and workouts to your own intervals.icu account, and bring activities and your plan back.</string>
+    <string name="icu_ds_subtitle">Send values and workouts to your own intervals.icu account, and bring activities and your plan back.</string>
+    <string name="icu_open">Open intervals.icu</string>
+
+    <!-- Connection -->
+    <string name="icu_connection_section">Connection</string>
+    <string name="icu_not_connected">Not connected</string>
+    <string name="icu_connected">Connected</string>
+    <string name="icu_connected_as">Connected as %1$s</string>
+    <string name="icu_athlete_id">Athlete ID</string>
+    <string name="icu_api_key">API key</string>
+    <string name="icu_key_hint">In intervals.icu under Settings, Developer Settings.</string>
+    <string name="icu_connect">Connect</string>
+    <string name="icu_connecting">Connecting…</string>
+    <string name="icu_disconnect">Disconnect</string>
+    <string name="icu_disconnect_title">Disconnect intervals.icu?</string>
+    <string name="icu_disconnect_body">The key and the list of what was sent are removed from this phone. Data already in intervals.icu and activities already imported stay.</string>
+
+    <!-- Errors, by the core's error key -->
+    <string name="icu_error_unauthorized">The key or the athlete ID is not right.</string>
+    <string name="icu_error_network">No connection. Try again later.</string>
+    <string name="icu_error_rate_limited">intervals.icu asks for a pause. Forge tries again next time.</string>
+    <string name="icu_error_server">intervals.icu did not answer.</string>
+    <string name="icu_error_not_connected">Not connected to intervals.icu.</string>
+    <string name="icu_error_busy">Another send is still running. Try again in a moment.</string>
+    <string name="icu_error_other">That did not work. Try again later.</string>
+
+    <!-- Modes and status -->
+    <string name="icu_mode_label">Send</string>
+    <string name="icu_mode_runs">Runs</string>
+    <string name="icu_mode_button">On button press</string>
+    <string name="icu_mode_morning">Every morning automatically</string>
+    <string name="icu_mode_automatic">Automatically</string>
+    <string name="icu_last_sent">Last sent %1$s</string>
+    <string name="icu_last_checked">Last checked %1$s</string>
+    <string name="icu_last_run">Last run %1$s</string>
+    <string name="icu_last_error">Last attempt: %1$s</string>
+    <string name="icu_failing_days">This has not worked for three days. Check the connection above.</string>
+    <string name="icu_inbox_title">intervals.icu has not worked for three days</string>
+    <string name="icu_inbox_message">%1$s has kept failing. Open Data sources, intervals.icu to see why.</string>
+    <string name="icu_inbox_wellness">Sending your values</string>
+    <string name="icu_inbox_upload">Uploading workouts</string>
+    <string name="icu_inbox_download">Fetching activities</string>
+    <string name="icu_inbox_plan">Fetching your plan</string>
+    <string name="icu_today">Today</string>
+    <string name="icu_yesterday">Yesterday</string>
+
+    <!-- Values up (wellness) -->
+    <string name="icu_wellness_section">Send values</string>
+    <string name="icu_wellness_switch">Send values</string>
+    <string name="icu_wellness_blurb">One record per day. Only values Forge has and that are switched on go; nothing you typed in intervals.icu is overwritten.</string>
+    <string name="icu_field_hrv">HRV</string>
+    <string name="icu_field_resting_hr">Resting heart rate</string>
+    <string name="icu_field_sleep_duration">Sleep duration</string>
+    <string name="icu_field_sleeping_hr">Heart rate during sleep</string>
+    <string name="icu_field_spo2">Blood oxygen</string>
+    <string name="icu_field_respiration">Respiratory rate</string>
+    <string name="icu_field_weight">Weight</string>
+    <string name="icu_field_steps">Steps</string>
+    <string name="icu_field_readiness">%1$s as Readiness</string>
+    <string name="icu_field_kcal_consumed">Calories eaten</string>
+    <string name="icu_preview_and_send">Preview and send</string>
+
+    <!-- The preview -->
+    <string name="icu_preview_title">What will be sent</string>
+    <string name="icu_preview_two_days">Yesterday and today</string>
+    <string name="icu_preview_last7">Last 7 days</string>
+    <string name="icu_preview_nothing_day">Nothing to send for this day.</string>
+    <string name="icu_preview_empty">Nothing to send for these days.</string>
+    <string name="icu_send">Send</string>
+    <string name="icu_sending">Sending…</string>
+    <string name="icu_already_sent">Already up to date. Nothing new to send.</string>
+    <plurals name="icu_sent_days">
+        <item quantity="one">Sent: %d day</item>
+        <item quantity="other">Sent: %d days</item>
+    </plurals>
+
+    <!-- Workouts up -->
+    <string name="icu_upload_section">Upload workouts</string>
+    <string name="icu_upload_switch">Upload workouts</string>
+    <string name="icu_upload_note">Only workouts Forge recorded itself go up automatically.</string>
+    <string name="icu_upload_result">%1$d uploaded, %2$d skipped</string>
+
+    <!-- Activities down -->
+    <string name="icu_download_section">Fetch activities</string>
+    <string name="icu_download_switch">Fetch activities</string>
+    <string name="icu_fetch_now">Fetch now</string>
+    <string name="icu_download_result">%1$d fetched, %2$d skipped</string>
+    <string name="icu_strava_note">intervals.icu does not hand out activities that came from Strava.</string>
+
+    <!-- Plan down -->
+    <string name="icu_plan_section">Plan</string>
+    <string name="icu_plan_switch">Fetch plan</string>
+    <string name="icu_fetch_plan">Fetch plan</string>
+    <string name="icu_plan_empty">No planned workouts in the next 14 days.</string>
+    <string name="icu_plan_guided">Forge guides by heart rate</string>
+    <string name="icu_minutes">%1$d min</string>
+    <string name="icu_reason_power">Power targets only. Forge does not measure power.</string>
+    <string name="icu_reason_pace">Pace targets only.</string>
+    <string name="icu_reason_hr_unresolved">Heart-rate targets Forge cannot convert.</string>
+    <string name="icu_reason_no_zones">Forge does not know your heart-rate zones yet.</string>
+    <string name="icu_reason_shape">A structure Forge cannot guide.</string>
+    <string name="icu_reason_open_ended">No fixed duration.</string>
+    <string name="icu_reason_too_long">Too many repeats.</string>
+    <string name="icu_reason_sport">Forge does not guide this sport.</string>
+    <string name="icu_reason_unreadable">No readable steps.</string>
+    <string name="icu_from_intervals">From intervals.icu</string>
+
+    <!-- What was sent -->
+    <string name="icu_ledger_section">What was sent</string>
+    <string name="icu_ledger_empty">Nothing sent yet.</string>
+
+    <string name="icu_footer">Data goes only to your own intervals.icu account. Forge runs no server for it.</string>
+
+    <!-- The workout page -->
+    <string name="icu_workout_send">Send to intervals.icu</string>
+    <string name="icu_workout_sent_on">Sent to intervals.icu on %1$s</string>
+    <string name="icu_refused_from_intervals">Came from intervals.icu.</string>
+    <string name="icu_refused_window">Too short or too long to send.</string>
+    <string name="icu_refused_no_data">No heart-rate data for this workout.</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forge_lv_2y_short">2 年</string>
+    <string name="forge_lv_last_2_years">最近 2 年</string>
+    <string name="forge_lv_jump">跳转到日期</string>
+    <string name="forge_lv_today">今天</string>
+    <string name="forge_lv_nothing_recorded">这一天没有任何记录。</string>
+    <string name="forge_lv_sleep">睡眠</string>
+    <string name="forge_lv_your_year">你的这一年</string>
+    <string name="forge_lv_your_year_sub">一封关于这一年的信，依据 Forge 保存的数据</string>
+    <string name="forge_lv_your_year_inbox">一封写给你这一年的信</string>
+    <string name="forge_lv_not_enough_title">天数还不够</string>
+    <plurals name="forge_lv_not_enough_body">
+        <item quantity="other">写一封关于你这一年的信，今年至少需要 %d 天有数据。</item>
+    </plurals>
+    <string name="forge_lv_hrr_title">训练后心率</string>
+    <plurals name="forge_lv_hrr_recent">
+        <item quantity="other">第一分钟下降约 %1$d 次，这是最近 %2$d 次训练的中间值。</item>
+    </plurals>
+    <plurals name="forge_lv_hrr_earlier">
+        <item quantity="other">之前的 %1$d 次训练：约 %2$d 次。</item>
+    </plurals>
+    <string name="forge_lv_hrr_note">只有结束时足够吃力、且紧接着记录了脉搏的训练才会计入。Forge 不会据此对你的体能下结论。</string>
+</resources>

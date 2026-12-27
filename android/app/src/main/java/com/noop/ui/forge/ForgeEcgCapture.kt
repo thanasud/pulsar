@@ -55,7 +55,7 @@ internal fun ForgeEcgCapturePage(viewModel: AppViewModel, onSaved: () -> Unit, o
         }
     }
     SettingsColumn {
-        PageTitle(stringResource(R.string.forge_ecg_reading), onBack = { if (state.running) session.cancel() else close() }, infoButton)
+        PageTitle(stringResource(R.string.forge_ecg_reading), onBack = { if (state.running) session.cancel() else close() }, trailing = infoButton)
         if (state.cleanupIncomplete && !state.running) {
             Text(stringResource(R.string.forge_ecg_cleanup), style = Forge.type.subhead, color = ForgeTokens.Color.systemOrange.resolve())
         }

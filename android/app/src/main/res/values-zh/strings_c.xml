@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="c_rating_easy">轻松，%1$d</string>
+    <string name="c_rating_moderate">适中，%1$d</string>
+    <string name="c_rating_hard">吃力，%1$d</string>
+    <string name="c_rating_very_hard">非常吃力，%1$d</string>
+    <string name="c_rating_max">全力以赴，%1$d</string>
+    <string name="c_strain_target_title">已达成 Strain 目标</string>
+    <string name="c_strain_target_body">你达成了今天的 Strain 目标 %1$d。</string>
+</resources>

@@ -53,7 +53,7 @@ public enum PlanValidator {
             return (plan, [StudioFinding(code: .unsafeForLimits, severity: .blocking, values: ["limit": "stop"])])
         }
         var context = context
-        context.profile = context.profile.map(plan.setup.effectiveProfile)
+        context.profile = context.profile.map(plan.setup.effectiveProfile)?.read(forEngine: plan.engineVersion)
         var run = PlanRepair(plan: plan, context: context)
         run.repairExercises()
         run.holdBackMaxStrength()
@@ -458,6 +458,7 @@ struct PlanRepair {
     mutating func repairWeek(_ i: Int) {
         fitDays(i)
         enduranceJumps(i)
+        legLoad(i)
         doubles(i)
         hardDays(i)
         heavyLegs(i)
@@ -490,13 +491,13 @@ struct PlanRepair {
     /// days (four plan weeks, or the profile's longest while the plan is that young), are cut to the limit.
     private mutating func enduranceJumps(_ i: Int) {
         let week = plan.week(i)
-        let previous = (max(0, i - 4)..<i).map { plan.week($0) }
+        let previous = PlanStart.weeksBefore(i, in: plan).map { plan.week($0) }
         var families: [PlannedDay.Family] = []
         for s in week where Self.grows(s) && !families.contains(s.family) { families.append(s.family) }
         for f in families {
             let weekly = familyMinutes(i, f)
             guard let limit = StudioGrowthCaps.limits(family: f, previous: previous, daysAhead: daysAhead(i),
-                                                      profile: context.profile).week,
+                                                      profile: context.profile, engine: plan.engineVersion).week,
                   weekly > limit + 0.5 else { continue }
             var changed = false
             for s in plan.week(i) where Self.grows(s) && s.family == f {
@@ -510,13 +511,46 @@ struct PlanRepair {
         for s in plan.week(i) where Self.grows(s) {
             let now = minutes(s)
             guard let limit = StudioGrowthCaps.limits(family: s.family, previous: previous, daysAhead: daysAhead(i),
-                                                      profile: context.profile).session,
+                                                      profile: context.profile, engine: plan.engineVersion).session,
                   now > limit + 0.5 else { continue }
             let values = ["kind": "session", "family": s.family.rawValue, "value": "\(Int(now.rounded()))",
                           "limit": "\(Int(limit.rounded()))"]
             if fit(s.id, week: i, to: limit) { fixed(.enduranceJumpCapped, week: i, session: s.id, values) }
             else { notice(.enduranceJumpCapped, week: i, session: s.id, values) }
         }
+    }
+
+    /// Whether the plan was made under the rules that count every sport together (engine 4). A plan from before keeps
+    /// the rules it was built with, so checking it again never changes a week that is already running.
+    private var sharesTheLegs: Bool { plan.engineVersion >= 4 }
+
+    /// A heavy leg day by the validator's older reading, and from engine 4 also by the shared count of leg lifts.
+    private func heavyLegs(_ s: StudioSession) -> Bool {
+        catalogue.heavyLegs(s) || (sharesTheLegs && StudioLegLoad.isHeavy(s, catalogue: catalogue))
+    }
+
+    /// A week that asks more of the legs than `StudioLegLoad.budget`: its endurance sessions give the difference, each
+    /// by the same share, the leg lifts stay as they are.
+    private mutating func legLoad(_ i: Int) {
+        guard sharesTheLegs else { return }
+        func points(_ s: StudioSession) -> Double {
+            s.isRace ? 0 : StudioLegLoad.points(s, catalogue: catalogue, profile: context.profile)
+        }
+        let previous = PlanStart.weeksBefore(i, in: plan).map { plan.week($0).map(points).reduce(0, +) }
+        let limit = StudioLegLoad.budget(previous: previous, daysAhead: daysAhead(i), profile: context.profile)
+        let week = plan.week(i)
+        let total = week.map(points).reduce(0, +)
+        guard total > limit + 0.5 else { return }
+        let movable = week.filter { Self.grows($0) && points($0) > 0 }
+        let share = movable.map(points).reduce(0, +)
+        let values = ["value": "\(Int(total.rounded()))", "limit": "\(Int(limit.rounded()))"]
+        let factor = share > 0 ? (limit - (total - share)) / share : 0
+        // Under half their length the sessions would be something else: the week is named instead.
+        guard factor >= 0.5 else { return notice(.legLoadSteep, week: i, session: nil, values) }
+        var changed = false
+        for s in movable { changed = fit(s.id, week: i, to: minutes(s) * factor) || changed }
+        if changed { fixed(.legLoadSteep, week: i, session: nil, values) }
+        else { notice(.legLoadSteep, week: i, session: nil, values) }
     }
 
     private func familyMinutes(_ i: Int, _ f: PlannedDay.Family) -> Double {
@@ -558,7 +592,8 @@ struct PlanRepair {
             search: for (x, a) in hard.enumerated() {
                 for b in hard[(x + 1)...] {
                     let h = StudioTimeline.hours(a, b)
-                    guard h < limit else { continue }
+                    // The legs of one race are one hard day.
+                    guard h < limit, !(a.day == b.day && StudioChain.linked(a.session, b.session)) else { continue }
                     // A fixed session (a club training, a match) never moves; two fixed ones are the wearer's own.
                     let aFixed = Self.isFixed(a.session), bFixed = Self.isFixed(b.session)
                     if aFixed && bFixed { continue }
@@ -581,10 +616,20 @@ struct PlanRepair {
     }
 
     /// A heavy leg session within `heavyLegsBeforeKeyRunHours` before a key endurance session moves to the next
-    /// day that keeps that distance from every key session.
+    /// day that keeps that distance from every key session; one on the day after a hard session moves too.
     private mutating func heavyLegs(_ i: Int) {
         let limit = Double(StudioConstants.heavyLegsBeforeKeyRunHours)
-        for inst in plan.week(i) where catalogue.heavyLegs(inst) {
+        for inst in plan.week(i) where heavyLegs(inst) {
+            if sharesTheLegs, let hard = events(around: i).first(where: { $0.session.id == inst.id && $0.week == i })
+                .flatMap({ me in events(around: i).first { PlanAudit.dayAfterHard(me, hard: $0) } }) {
+                let values = ["hardSession": hard.session.id]
+                if let to = move(inst.id, week: i) {
+                    fixed(.dayAfterHardNotEasy, week: i, session: inst.id,
+                          values.merging(["to": "\(to.rawValue)"]) { a, _ in a })
+                    continue
+                }
+                notice(.dayAfterHardNotEasy, week: i, session: inst.id, values)
+            }
             let all = events(around: i)
             guard let me = all.first(where: { $0.week == i && $0.session.id == inst.id }),
                   let key = all.first(where: { e in
@@ -692,10 +737,14 @@ struct PlanRepair {
     /// no day does.
     private mutating func move(_ id: String, week i: Int) -> TrainingWeekday? {
         guard let inst = session(id, week: i) else { return nil }
+        let needed = ([inst] + StudioChain.followers(of: id, in: plan.week(i))).map(minutes).reduce(0, +)
+        // A rest day stays empty: a move never takes the last day without a session.
+        let week = plan.week(i)
+        let taken = Set((week.filter { Self.isPlanned($0, fixedToo: true) } + plan.availability.fixed).map(\.weekday))
         for d in 1...6 {
             guard let w = TrainingWeekday(rawValue: (inst.weekday.rawValue - 1 + d) % 7 + 1),
-                  let day = plan.availability.day(w), Double(day.minutes) + 0.5 >= minutes(inst),
-                  isFree(w, week: i, except: id) else { continue }
+                  let day = plan.availability.day(w), Double(day.minutes) + 0.5 >= needed,
+                  isFree(w, week: i, except: id), taken.contains(w) || taken.count < 6 else { continue }
             var moved = inst
             moved.weekday = w
             if let start = day.preferredStart { moved.startMinute = start }
@@ -718,17 +767,25 @@ struct PlanRepair {
         let list = plan.week(i).map { $0.id == moved.id ? moved : $0 }
         let all = events(around: i, replacing: list)
         guard let me = all.first(where: { $0.week == i && $0.session.id == moved.id }) else { return true }
+        if sharesTheLegs {
+            let legs = heavyLegs(moved)
+            for e in all where e.session.id != moved.id || e.week != i {
+                if legs && PlanAudit.dayAfterHard(me, hard: e) { return false }
+                if heavyLegs(e.session) && PlanAudit.dayAfterHard(e, hard: me) { return false }
+            }
+        }
         let hardGap = Double(StudioConstants.hoursBetweenHardEndurance)
         let legsGap = Double(StudioConstants.heavyLegsBeforeKeyRunHours)
         for e in all where e.session.id != moved.id || e.week != i {
             if moved.isHardEndurance {
+                if StudioChain.linked(moved, e.session) { continue }
                 if e.session.anchorsKeyDay, abs(StudioTimeline.hours(me, e)) < hardGap { return false }
-                if catalogue.heavyLegs(e.session) {
+                if heavyLegs(e.session) {
                     let h = StudioTimeline.hours(e, me)
                     if h >= 0 && h < legsGap { return false }
                 }
             }
-            if catalogue.heavyLegs(moved), e.session.anchorsKeyDay {
+            if heavyLegs(moved), e.session.anchorsKeyDay {
                 let h = StudioTimeline.hours(me, e)
                 if h >= 0 && h < legsGap { return false }
             }
@@ -842,24 +899,31 @@ struct PlanRepair {
 // MARK: - Endurance growth limits, one reader
 
 /// The two endurance growth limits of a week, read by the validator's repair and by the solver's growth check, so
-/// the two cannot drift: a family's week may reach `weeklyCeiling` times the most of the four weeks before (for runs,
-/// the wearer's recent running week while the week starts within 28 days), and one session `singleSessionCap` times
+/// the two cannot drift: a family's week may reach `weeklyCeiling` times the most of the four weeks before (or
+/// the wearer's recent week in that sport while the week starts within 28 days), and one session `singleSessionCap` times
 /// the longest of about the last 30 days (the four weeks before, or the profile's longest while the week starts within
 /// 30 days). Minutes are `StudioDuration`'s; the race is not growth (`PlanRepair.grows`).
 enum StudioGrowthCaps {
     /// `previous` holds the up to four weeks before the week (oldest first), `daysAhead` the days from today to the
     /// week's start. Nil where there is nothing to measure against.
+    /// `engine` is the version the plan was made under: the two-week limit for runs came with engine 4.
     static func limits(family f: PlannedDay.Family, previous: [[StudioSession]], daysAhead: Int,
-                       profile: AthleteProfile?) -> (week: Double?, session: Double?) {
+                       profile: AthleteProfile?, engine: Int = StudioEngine.version)
+        -> (week: Double?, session: Double?) {
         let grown = previous.suffix(4).map { $0.filter { PlanRepair.grows($0) && $0.family == f } }
         let minutes = { (s: StudioSession) in StudioDuration.minutes(s, profile: profile) }
         var weekRef = grown.map { $0.map(minutes).reduce(0, +) }.max() ?? 0
-        if f == .running, let recent = profile?.recentRunMinutesPerWeek, daysAhead < 28 {
+        if let recent = profile?.weeklyMinutes(f), daysAhead < 28 {
             weekRef = max(weekRef, Double(recent))
+        }
+        var week = weekRef > 0 ? weekRef * StudioConstants.weeklyCeiling : nil
+        if f == .running, engine >= 4 {
+            var before = grown.dropLast().map { $0.map(minutes).reduce(0, +) }.max() ?? 0
+            if daysAhead < 28, let recent = profile?.weeklyMinutes(f) { before = max(before, Double(recent)) }
+            if before > 0 { week = min(week ?? .infinity, before * StudioConstants.twoWeekRunCeiling) }
         }
         var sessionRef = grown.flatMap { $0 }.map(minutes).max() ?? 0
         if let longest = profile?.longestRecentMinutes[f], daysAhead < 30 { sessionRef = max(sessionRef, Double(longest)) }
-        return (weekRef > 0 ? weekRef * StudioConstants.weeklyCeiling : nil,
-                sessionRef > 0 ? sessionRef * StudioConstants.singleSessionCap : nil)
+        return (week, sessionRef > 0 ? sessionRef * StudioConstants.singleSessionCap : nil)
     }
 }

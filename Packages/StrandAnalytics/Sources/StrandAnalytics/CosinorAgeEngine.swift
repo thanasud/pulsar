@@ -477,23 +477,4 @@ public enum CosinorAgeEngine {
 
     // MARK: - Display only (NOT the model input)
 
-    /// Fold the qualifying days to 24 per-clock-hour mean-activity bins, for the card's curve ONLY.
-    /// This is deliberately separate from the model, which fits the full minute-level series.
-    public static func hourlyChartBins(_ days: [DaySeries]) -> [CircadianEngine.ActivityBin] {
-        guard !days.isEmpty else { return [] }
-        var sum = [Double](repeating: 0, count: 24)
-        var cnt = [Int](repeating: 0, count: 24)
-        for day in days {
-            for slot in 0..<minutesPerDay {
-                guard let y = day.minutes[slot] else { continue }
-                let hour = slot / 60
-                sum[hour] += y; cnt[hour] += 1
-            }
-        }
-        var bins: [CircadianEngine.ActivityBin] = []
-        for h in 0..<24 where cnt[h] > 0 {
-            bins.append(CircadianEngine.ActivityBin(hour: Double(h), activity: sum[h] / Double(cnt[h])))
-        }
-        return bins
-    }
 }

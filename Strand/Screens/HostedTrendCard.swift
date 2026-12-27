@@ -4,10 +4,8 @@ import WhoopStore
 
 /// Resolving a metric's trend points from banked days.
 ///
-/// Extracted from `TrendsView` so the Today host cards resolve EXACTLY as the Trends tab does. It is
-/// shared rather than copied on purpose: the widening fallback is the part a wearer with two weeks of
-/// history actually depends on, and a second implementation of it would drift the moment either side
-/// was tuned. `TrendsView.resolve` calls this too.
+/// Used by the Today host cards, whose widening fallback is the part a wearer with two weeks of history actually
+/// depends on. The Trends page itself reads `TrendsPageModel` since 2026-12-23.
 enum HostedTrendData {
 
     /// Day strings are banked as `yyyy-MM-dd` in UTC; parsing them any other way shifts every point.

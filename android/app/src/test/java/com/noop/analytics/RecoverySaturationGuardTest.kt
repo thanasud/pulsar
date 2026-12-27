@@ -2,7 +2,6 @@ package com.noop.analytics
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.exp
@@ -175,50 +174,6 @@ class RecoverySaturationGuardTest {
     }
 
     // MARK: - Reporting: trace + driver breakdown surface the would-be easing
-
-    @Test fun traceReportsWouldBeEasingWithoutChangingTheScore() {
-        val hrvB = baseline(mean = 50.0, sigma = 6.265)
-        val rhrB = baseline(mean = 55.0, sigma = 5.0)
-
-        val (satScore, satLines) = RecoveryScorerTrace.recoveryTrace(
-            hrv = 41.0, rhr = 48.0, resp = null,
-            hrvBaseline = hrvB, rhrBaseline = rhrB, respBaseline = null, sleepPerf = null,
-        )
-        val plain = RecoveryScorer.recovery(
-            hrv = 41.0, rhr = 48.0, resp = null,
-            hrvBaseline = hrvB, rhrBaseline = rhrB, respBaseline = null, sleepPerf = null,
-        )
-        assertEquals(plain, satScore)
-
-        // The saturation line fires and reports the counterfactual.
-        val satLine = satLines.firstOrNull { it.contains("charge saturation active") }
-        assertNotNull("a firing night must emit the saturation diagnostic", satLine)
-        assertTrue("must report the would-be point delta", satLine!!.contains("wouldRaiseCharge="))
-        assertTrue("must report the would-be eased z", satLine.contains("wouldEaseHrvZTo="))
-        assertTrue("must state the easing was not applied", satLine.contains("not applied"))
-
-        // The reported would-be lift must be real and positive (this fixture: ~18 points).
-        val delta = satLine.split(" ").first { it.startsWith("wouldRaiseCharge=") }
-            .removePrefix("wouldRaiseCharge=").toDouble()
-        assertTrue(delta > 15.0)
-        assertTrue(delta < 21.0)
-
-        // ...and the HRV TERM in the trace is the RAW z, matching what was actually scored.
-        val hrvZRaw = RecoveryScorer.zScore(41.0, hrvB.baseline, hrvB.spread)
-        val hrvTerm = satLines.first { it.startsWith("charge term hrv ") }
-        assertTrue(
-            "trace HRV term must be the raw scored z, not the eased one: $hrvTerm",
-            hrvTerm.contains("z=${Math.round(hrvZRaw * 100.0) / 100.0}"),
-        )
-
-        // Real-fatigue night: NO saturation line (guard silent).
-        val (_, fatLines) = RecoveryScorerTrace.recoveryTrace(
-            hrv = 41.0, rhr = 62.0, resp = null,
-            hrvBaseline = hrvB, rhrBaseline = rhrB, respBaseline = null, sleepPerf = null,
-        )
-        assertFalse(fatLines.any { it.contains("charge saturation") })
-        for (l in satLines + fatLines) assertFalse("em-dash in: $l", l.contains("—"))
-    }
 
     @Test fun chargeDriversHRVPenaltyIsFullAndVerdictNamesSaturationWithoutClaimingEasing() {
         val hrvB = baseline(mean = 50.0, sigma = 6.265)

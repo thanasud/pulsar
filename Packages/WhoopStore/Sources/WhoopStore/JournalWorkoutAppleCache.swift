@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import WhoopProtocol
 
 // MARK: - v8 cache: journal entries, workouts, and Apple-Health daily aggregates
 // Mirrors the MetricsCache pattern: Codable structs, idempotent ON CONFLICT upserts keyed by
@@ -160,6 +161,107 @@ extension WhoopStore {
         }
     }
 
+    /// Upserts one workout and, in the SAME transaction, brings its source's step total for the day
+    /// (`changingDaySteps`) and the session's heart rate in line with it. Either every write lands or none does, so a
+    /// session, its day total and its trace cannot disagree. Returns the day's new total, nil when it has none.
+    ///
+    /// `heartRate` REPLACES what an earlier import of the same session (start and sport) left: a reading that moved
+    /// or is gone from the corrected file goes. A second that another of the source's sessions also spans keeps the
+    /// reading it has, because nothing says which file it came from. Empty means the file says nothing about heart
+    /// rate, and the stored trace stays, up to the session's new end: past it no session holds the readings, and
+    /// nothing could remove them later. A session the wearer removed is turned away with its trace.
+    @discardableResult
+    public func upsertWorkoutKeepingDaySteps(_ row: WorkoutRow, deviceId: String, day: String,
+                                             dayFrom: Int, dayTo: Int, heartRate: [HRSample] = []) async throws -> Int? {
+        try syncWrite { db in
+            func stored() throws -> Row? {
+                try Row.fetchOne(db, sql: "SELECT endTs, steps FROM workout WHERE deviceId = ? AND startTs = ? AND sport = ?",
+                                 arguments: [deviceId, row.startTs, row.sport])
+            }
+            let previous = try stored(), previousEnd = previous?["endTs"] as Int?
+            // The replaced session is one of those from before its own `steps`: its steps are in the day's total already.
+            let countedAlready = previous.map { $0["steps"] as Int? == nil } ?? false
+            let total = try Self.changingDaySteps(deviceId: deviceId, day: day, from: dayFrom, to: dayTo,
+                                                  countedAlready: countedAlready, in: db) {
+                try Self.writeWorkout(row, deviceId: deviceId, in: db)
+            }
+            if heartRate.isEmpty {
+                if let previousEnd, previousEnd > row.endTs {
+                    try Self.deleteSessionHeartRate(deviceId: deviceId, from: row.endTs + 1, to: previousEnd,
+                                                    startTs: row.startTs, sport: row.sport, in: db)
+                }
+            } else if try stored() != nil {
+                if let previousEnd {
+                    try Self.deleteSessionHeartRate(deviceId: deviceId, from: row.startTs, to: previousEnd,
+                                                    startTs: row.startTs, sport: row.sport, except: heartRate, in: db)
+                }
+                let insert = try db.cachedStatement(sql: """
+                    INSERT INTO hrSample (deviceId, ts, bpm) VALUES (?, ?, ?) ON CONFLICT(deviceId, ts) DO NOTHING
+                    """)
+                var changed: [Int] = []
+                for s in heartRate {
+                    try insert.execute(arguments: [deviceId, s.ts, s.bpm])
+                    if db.changesCount > 0 { changed.append(s.ts) }
+                }
+                try Self.markAnalysisInputsChanged(db, deviceId: deviceId, timestamps: changed)
+            }
+            return total
+        }
+    }
+
+    /// Runs `change` on `deviceId`'s sessions and moves its step total for `day` by what that changed: the total is
+    /// the sum over the sessions starting in [`from`, `to`), plus the steps no session accounts for. Those stay:
+    /// imports from before the session's own `steps` column kept steps on the day alone, a walk stored in another time
+    /// zone can lie outside this day's span, and an edited copy leaves its file's steps here. `countedAlready`: the
+    /// change gives a session its steps that the day's total already held.
+    ///
+    /// Only the `steps` column is written: a day with steps gets them (a row is created when there is none), a day left
+    /// without any has its stored total cleared, and a day that never had a row gets none.
+    @discardableResult
+    static func changingDaySteps(deviceId: String, day: String, from: Int, to: Int, countedAlready: Bool = false,
+                                 in db: Database, _ change: () throws -> Void) throws -> Int? {
+        func daySum() throws -> Int {
+            try Int.fetchOne(db, sql: """
+                SELECT COALESCE(SUM(steps), 0) FROM workout
+                WHERE deviceId = ? AND steps IS NOT NULL AND startTs >= ? AND startTs < ?
+                """, arguments: [deviceId, from, to]) ?? 0
+        }
+        let stored = try Int.fetchOne(db, sql: "SELECT steps FROM dailyMetric WHERE deviceId = ? AND day = ?",
+                                      arguments: [deviceId, day]) ?? 0
+        let unaccounted = max(0, stored - (try daySum()))
+        try change()
+        let sum = try daySum()
+        let total = countedAlready ? max(sum, stored) : sum + unaccounted
+        if total > 0 {
+            try db.execute(sql: """
+                INSERT INTO dailyMetric (deviceId, day, steps) VALUES (?, ?, ?)
+                ON CONFLICT(deviceId, day) DO UPDATE SET steps = excluded.steps
+                """, arguments: [deviceId, day, total])
+            return total
+        }
+        try db.execute(sql: "UPDATE dailyMetric SET steps = NULL WHERE deviceId = ? AND day = ? AND steps IS NOT NULL",
+                       arguments: [deviceId, day])
+        return nil
+    }
+
+    /// Deletes the heart rate the session at `startTs` left in [`from`, `to`], except the readings of `except` and
+    /// every second another of the source's sessions spans. For a source whose heart rate comes only with its sessions
+    /// (activity files); a strap's or a watch's is not a session's to delete.
+    static func deleteSessionHeartRate(deviceId: String, from: Int, to: Int, startTs: Int, sport: String,
+                                       except: [HRSample] = [], in db: Database) throws {
+        let kept = Dictionary(except.map { ($0.ts, $0.bpm) }, uniquingKeysWith: { first, _ in first })
+        let others = try Row.fetchAll(db, sql: """
+            SELECT startTs, endTs FROM workout WHERE deviceId = ? AND startTs <= ? AND endTs >= ? AND NOT (startTs = ? AND sport = ?)
+            """, arguments: [deviceId, to, from, startTs, sport]).map { ($0["startTs"] as Int)...max($0["startTs"], $0["endTs"]) }
+        let stale = try Row.fetchAll(db, sql: "SELECT ts, bpm FROM hrSample WHERE deviceId = ? AND ts >= ? AND ts <= ?",
+                                     arguments: [deviceId, from, to])
+            .filter { kept[$0["ts"]] != $0["bpm"] as Int }.map { $0["ts"] as Int }
+            .filter { ts in !others.contains { $0.contains(ts) } }
+        let delete = try db.cachedStatement(sql: "DELETE FROM hrSample WHERE deviceId = ? AND ts = ?")
+        for ts in stale { try delete.execute(arguments: [deviceId, ts]) }
+        try markAnalysisInputsChanged(db, deviceId: deviceId, timestamps: stale)
+    }
+
     /// Set the encoded GPS route (Google polyline, five decimals) on one stored workout. Android draws it on the
     /// workout's map; Apple keeps its routes in files and leaves the column null. A missing row changes nothing.
     public func setWorkoutRoutePolyline(_ polyline: String?, key: WorkoutKey) async throws {
@@ -265,46 +367,44 @@ extension WhoopStore {
         }
     }
 
-    /// How many answers each distinct question holds, across the given sources.
-    ///
-    /// For the duplicate review, which needs the weight behind each wording ("412 answers" vs "87") to
-    /// propose the survivor. Counted in SQL rather than by reading every row into memory: a multi-year
-    /// import is tens of thousands of rows and the caller only wants a tally per question.
-    public nonisolated func journalQuestionCounts(deviceIds: [String]) async throws -> [String: Int] {
-        guard !deviceIds.isEmpty else { return [:] }
-        let placeholders = Array(repeating: "?", count: deviceIds.count).joined(separator: ",")
-        return try await asyncRead { db in
-            var out: [String: Int] = [:]
-            let rows = try Row.fetchAll(db, sql: """
-                SELECT question, COUNT(*) AS n FROM journal
-                WHERE deviceId IN (\(placeholders))
-                GROUP BY question
-                """, arguments: StatementArguments(deviceIds))
-            // Summed across sources on the Swift side: the same question can be banked under the
-            // active strap id AND the canonical one.
-            for row in rows { out[row["question"], default: 0] += row["n"] as Int }
-            return out
-        }
-    }
-
     /// Workouts overlapping [from, to] (by startTs), oldest first.
     public nonisolated func workouts(deviceId: String, from: Int, to: Int,
                                      limit: Int, offset: Int = 0) async throws -> [WorkoutRow] {
         try await asyncRead { db in
-            try Row.fetchAll(db, sql: """
+            try Row.decodeAll(db, sql: """
                 SELECT startTs, endTs, sport, source, durationS, energyKcal, avgHr, maxHr,
                        strain, distanceM, zonesJSON, notes, steps FROM workout
                 WHERE deviceId = ? AND startTs >= ? AND startTs <= ?
                 ORDER BY startTs ASC LIMIT ? OFFSET ?
-                """, arguments: [deviceId, from, to, max(1, limit), max(0, offset)])
-                .map {
-                    WorkoutRow(startTs: $0["startTs"], endTs: $0["endTs"], sport: $0["sport"],
-                               source: $0["source"], durationS: $0["durationS"],
-                               energyKcal: $0["energyKcal"], avgHr: $0["avgHr"], maxHr: $0["maxHr"],
-                               strain: $0["strain"], distanceM: $0["distanceM"],
-                               zonesJSON: $0["zonesJSON"], notes: $0["notes"], steps: $0["steps"])
-                }
+                """, arguments: [deviceId, from, to, max(1, limit), max(0, offset)], Self.decodeWorkout)
         }
+    }
+
+    /// Every workout of several sources starting in [from, to], in one query: by device id, each oldest first and,
+    /// at the same second, by sport, the order `workouts(deviceId:…)` gives (its walk along the primary key).
+    public nonisolated func workouts(deviceIds: [String], from: Int, to: Int) async throws -> [String: [WorkoutRow]] {
+        let ids = Array(Set(deviceIds)).sorted()
+        guard !ids.isEmpty else { return [:] }
+        let rows = try await sharedRange("workouts", ids, from: from, to: to,
+                                         position: { (entry: (id: String, row: WorkoutRow)) in entry.row.startTs }) { db in
+            .init(rows: try Row.decodeAll(db, sql: """
+                SELECT deviceId, startTs, endTs, sport, source, durationS, energyKcal, avgHr, maxHr,
+                       strain, distanceM, zonesJSON, notes, steps FROM workout
+                WHERE deviceId IN (\(databaseQuestionMarks(count: ids.count))) AND startTs >= ? AND startTs <= ?
+                ORDER BY deviceId, startTs, sport
+                """, arguments: StatementArguments(ids) + [from, to]) { (id: $0["deviceId"], row: Self.decodeWorkout($0)) },
+                  complete: true)
+        }
+        var out: [String: [WorkoutRow]] = [:]
+        for entry in rows { out[entry.id, default: []].append(entry.row) }
+        return out
+    }
+
+    private static func decodeWorkout(_ row: Row) -> WorkoutRow {
+        WorkoutRow(startTs: row["startTs"], endTs: row["endTs"], sport: row["sport"], source: row["source"],
+                   durationS: row["durationS"], energyKcal: row["energyKcal"], avgHr: row["avgHr"],
+                   maxHr: row["maxHr"], strain: row["strain"], distanceM: row["distanceM"],
+                   zonesJSON: row["zonesJSON"], notes: row["notes"], steps: row["steps"])
     }
 
     /// #1058: sum per-session `steps` over one source's workouts whose startTs is in [from, to). Used to
@@ -322,18 +422,17 @@ extension WhoopStore {
 
     /// Apple-Health daily aggregates for days in [from, to] (lexicographic compare), oldest first.
     public nonisolated func appleDaily(deviceId: String, from: String, to: String) async throws -> [AppleDaily] {
-        try await asyncRead { db in
-            try Row.fetchAll(db, sql: """
+        try await sharedRange("appleDaily", [deviceId], from: from, to: to, position: \.day) { db in
+            .init(rows: try Row.decodeAll(db, sql: """
                 SELECT day, steps, activeKcal, basalKcal, vo2max, avgHr, maxHr, walkingHr, weightKg
                 FROM appleDaily
                 WHERE deviceId = ? AND day >= ? AND day <= ?
                 ORDER BY day ASC
-                """, arguments: [deviceId, from, to])
-                .map {
+                """, arguments: [deviceId, from, to]) {
                     AppleDaily(day: $0["day"], steps: $0["steps"], activeKcal: $0["activeKcal"],
                                basalKcal: $0["basalKcal"], vo2max: $0["vo2max"], avgHr: $0["avgHr"],
                                maxHr: $0["maxHr"], walkingHr: $0["walkingHr"], weightKg: $0["weightKg"])
-                }
+                }, complete: true)
         }
     }
 }

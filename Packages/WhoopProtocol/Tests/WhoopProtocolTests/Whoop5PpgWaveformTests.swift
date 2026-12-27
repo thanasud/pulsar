@@ -113,9 +113,8 @@ final class Whoop5PpgWaveformTests: XCTestCase {
     private let expectedBaseCode = 378_307
 
     /// The reconstruction, on the real captured window. Every absolute sample must land inside the
-    /// 20-bit ADC domain, which is the check that says the base and the deltas belong together: read as
-    /// absolute values the stored deltas are all NEGATIVE, and no optical reading can be. The excursion
-    /// is 4.2% of the base, an ordinary PPG perfusion index. Mirrored in Kotlin.
+    /// signed 20-bit ADC domain, which is the check that says the base and the deltas belong together. The
+    /// excursion is 4.2% of the base, an ordinary PPG perfusion index. Mirrored in Kotlin.
     func testTheWindowReconstructsIntoTheOpticalDomain() {
         let f = parseFrame(bytes(v26Hex), family: .whoop5)
         let streams = extractHistoricalStreams([f], deviceClockRef: 1_780_917_232,
@@ -125,8 +124,8 @@ final class Whoop5PpgWaveformTests: XCTestCase {
         XCTAssertEqual(absolute.count, 25, "one absolute code plus 24 deltas is a 25-sample window")
         XCTAssertEqual(absolute.first, expectedBaseCode)
         XCTAssertEqual(absolute.last, 362_532)
-        XCTAssertTrue(absolute.allSatisfy { $0 >= 0 && $0 < (1 << 20) },
-                      "every sample must sit in the 20-bit ADC domain")
+        XCTAssertTrue(absolute.allSatisfy { $0 >= -(1 << 19) && $0 < (1 << 19) },
+                      "every sample must sit in the signed 20-bit ADC domain")
         // A legacy row, whose base was never stored, is honestly unreconstructable rather than silently
         // reconstructed from a fabricated zero.
         XCTAssertNil(ppgWaveformAbsolute(baseCode: nil, deltas: row.samples))
@@ -284,4 +283,57 @@ final class Whoop5BurstIndexWidthTests: XCTestCase {
             UInt8(s[s.index(s.startIndex, offsetBy: $0)...s.index(s.startIndex, offsetBy: $0 + 1)], radix: 16)!
         }
     }
+}
+
+/// #2019 follow-up: the absolute base is an i32, not a u32. Mirrored by the Kotlin `Whoop5PpgBaseSignTest`
+/// against the same synthetic frames.
+final class Whoop5PpgBaseSignTests: XCTestCase {
+
+    /// Codes on both sides of zero, the signed 20-bit rails, and the limits of the four-byte container. The
+    /// last pair is outside the ADC domain on purpose: it shows the read is a plain i32, with no mask or clamp.
+    private let codes = [378_307, 0, 524_287, -1, -24, -21_587, -98_433, -524_288,
+                         Int(Int32.max), Int(Int32.min)]
+
+    func testEveryInjectedBaseComesBackSigned() {
+        for code in codes {
+            let p = parseFrame(v26Frame(base: code), family: .whoop5)
+            XCTAssertEqual(p.crcOK, true)
+            XCTAssertEqual(p.parsed["ppg_base_code"]?.intValue, code)
+            XCTAssertEqual(row(base: code)?.baseCode, code, "the persisted row must carry the same code")
+        }
+    }
+
+    /// Consecutive windows are one running sum, so a window that starts above zero and ends below it has to
+    /// land on the next window's base. An unsigned read puts that next base about 4.29 billion away.
+    func testAWindowCrossingZeroMeetsTheNextBase() throws {
+        let first = try XCTUnwrap(row(base: 5_000))
+        let next = try XCTUnwrap(row(base: -10_775))
+        let absolute = try XCTUnwrap(ppgWaveformAbsolute(baseCode: first.baseCode, deltas: first.samples))
+        XCTAssertEqual(absolute.first, 5_000)
+        XCTAssertEqual(absolute.last, next.baseCode)
+    }
+
+    private func row(base: Int) -> PpgWaveformSample? {
+        extractHistoricalStreams([parseFrame(v26Frame(base: base), family: .whoop5)],
+                                 deviceClockRef: 1_780_917_232, wallClockRef: 1_780_917_232).ppgWaveform.first
+    }
+
+    /// The captured v26 frame with the base bytes planted, sealed exactly as a strap seals one.
+    private func v26Frame(base: Int) -> [UInt8] {
+        var f = stride(from: 0, to: v26Hex.count, by: 2).map {
+            UInt8(v26Hex[v26Hex.index(v26Hex.startIndex, offsetBy: $0)...v26Hex.index(v26Hex.startIndex, offsetBy: $0 + 1)],
+                  radix: 16)!
+        }
+        let raw = UInt32(bitPattern: Int32(base))
+        for b in 0..<4 { f[23 + b] = UInt8((raw >> (8 * UInt32(b))) & 0xFF) }
+        let payloadEnd = f.count - 4
+        let c = crc32(f, 8, payloadEnd)
+        for b in 0..<4 { f[payloadEnd + b] = UInt8((c >> (8 * UInt32(b))) & 0xFF) }
+        return f
+    }
+
+    private let v26Hex =
+        "aa015000010035412f1a80ad418401f0a3266aae470100c3c5050068faccfa8dfb46fc8bfd4c"
+        + "febafedafe6dff56ffd5fffbff37ff6afce5f9d7f8dffa5efc98fddbfe5afe84fe15ff5cff40"
+        + "5fb33c50080101006cb67c17"
 }

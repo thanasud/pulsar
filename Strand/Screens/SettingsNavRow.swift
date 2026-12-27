@@ -11,25 +11,33 @@ struct SettingsNavRow: View {
     }
 
     var icon: (symbol: String, id: String)?
+    /// The new design's colour of the symbol: its topic where the symbol alone is ambiguous, or a free hue
+    /// where the topic's colour is already on the page (`SettingsIcon`).
+    var topic: MenuTopic?
+    var hue: AppleInspiredColorRole?
     let title: LocalizedStringKey
     var subtitle: LocalizedStringKey?
     var accessibilityLabel: LocalizedStringKey?
     let link: Link
 
-    init(icon: (symbol: String, id: String)? = nil, title: LocalizedStringKey,
-         subtitle: LocalizedStringKey? = nil, accessibilityLabel: LocalizedStringKey? = nil,
-         route: SettingsSubpage) {
+    init(icon: (symbol: String, id: String)? = nil, topic: MenuTopic? = nil, hue: AppleInspiredColorRole? = nil,
+         title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil,
+         accessibilityLabel: LocalizedStringKey? = nil, route: SettingsSubpage) {
         self.icon = icon
+        self.topic = topic
+        self.hue = hue
         self.title = title
         self.subtitle = subtitle
         self.accessibilityLabel = accessibilityLabel
         self.link = .subpage(route)
     }
 
-    init(icon: (symbol: String, id: String)? = nil, title: LocalizedStringKey,
-         subtitle: LocalizedStringKey? = nil, accessibilityLabel: LocalizedStringKey? = nil,
-         page: SettingsPage) {
+    init(icon: (symbol: String, id: String)? = nil, topic: MenuTopic? = nil, hue: AppleInspiredColorRole? = nil,
+         title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil,
+         accessibilityLabel: LocalizedStringKey? = nil, page: SettingsPage) {
         self.icon = icon
+        self.topic = topic
+        self.hue = hue
         self.title = title
         self.subtitle = subtitle
         self.accessibilityLabel = accessibilityLabel
@@ -50,7 +58,7 @@ struct SettingsNavRow: View {
     @ViewBuilder
     private var label: some View {
         if NoopVisualStyle.skin == .forge {
-            SettingsLinkLabel(icon: icon.map { SettingsIcon($0.symbol) }, title: Text(title))
+            SettingsLinkLabel(icon: icon.map { SettingsIcon($0.symbol, topic: topic, hue: hue) }, title: Text(title))
         } else {
             classicLabel
         }

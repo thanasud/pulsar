@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forge_lv_2y_short">2 J.</string>
+    <string name="forge_lv_last_2_years">Letzte 2 Jahre</string>
+    <string name="forge_lv_jump">Zu Datum springen</string>
+    <string name="forge_lv_today">Heute</string>
+    <string name="forge_lv_nothing_recorded">An diesem Tag wurde nichts aufgezeichnet.</string>
+    <string name="forge_lv_sleep">Schlaf</string>
+    <string name="forge_lv_your_year">Dein Jahr</string>
+    <string name="forge_lv_your_year_sub">Ein Brief über das Jahr, aus dem, was Forge gespeichert hat</string>
+    <string name="forge_lv_your_year_inbox">Dein Jahr in einem Brief</string>
+    <string name="forge_lv_not_enough_title">Noch nicht genug Tage</string>
+    <plurals name="forge_lv_not_enough_body">
+        <item quantity="one">Ein Brief über dein Jahr braucht mindestens %d Tag mit Daten in diesem Jahr.</item>
+        <item quantity="other">Ein Brief über dein Jahr braucht mindestens %d Tage mit Daten in diesem Jahr.</item>
+    </plurals>
+    <string name="forge_lv_hrr_title">Puls nach dem Training</string>
+    <plurals name="forge_lv_hrr_recent">
+        <item quantity="one">Fällt in der ersten Minute um etwa %1$d Schläge, aus der letzten %2$d Einheit.</item>
+        <item quantity="other">Fällt in der ersten Minute um etwa %1$d Schläge, im Mittel der letzten %2$d Einheiten.</item>
+    </plurals>
+    <plurals name="forge_lv_hrr_earlier">
+        <item quantity="one">Die %1$d Einheit davor: etwa %2$d Schläge.</item>
+        <item quantity="other">Die %1$d Einheiten davor: etwa %2$d Schläge.</item>
+    </plurals>
+    <string name="forge_lv_hrr_note">Es zählen nur Einheiten, die hart genug endeten und bei denen der Puls direkt danach aufgezeichnet wurde. Forge liest daraus kein Urteil über deine Fitness.</string>
+</resources>

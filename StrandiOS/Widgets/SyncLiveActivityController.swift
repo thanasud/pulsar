@@ -6,8 +6,8 @@ import UIKit
 
 /// Starts, updates and ends the strap-sync Live Activity.
 ///
-/// Modelled on `LiveActivityController` (live HR) and `LiftLiveActivityController`, and separate from
-/// both for the same reason they are separate from each other. Attached once at launch to `LiveState`,
+/// Modelled on `LiveActivityController` (live HR), and separate from it for the same reason the removed Lift
+/// Log banner was separate from both. Attached once at launch to `LiveState`,
 /// rather than as a modifier on `StrandiOSApp.body` (that chain is past the type-checker's budget, and
 /// this must also run in a process the Sync Strap shortcut launched with no scene at all).
 ///

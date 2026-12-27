@@ -101,11 +101,7 @@ final class OpenRouterModelParsingTests: XCTestCase {
         XCTAssertTrue(client.parseModelDetails([:]).isEmpty)
     }
 
-    // MARK: - fetchModels reduces to plain ids (the AIProviderClient protocol surface)
-
-    func testFetchModelsShapeReducesToIdsOnly() {
-        // parseModelDetails is what fetchModels(key:session:) maps over; pin that the id order and
-        // values survive the reduction unchanged.
+    func testModelDetailsPreserveProviderOrder() {
         let ids = client.parseModelDetails(sampleBody).map { $0.id }
         XCTAssertEqual(ids, ["moonshotai/kimi-k3", "google/gemini-3.1-flash-lite-image", "tencent/hy3:free"])
     }

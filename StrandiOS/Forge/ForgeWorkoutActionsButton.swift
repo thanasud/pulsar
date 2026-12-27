@@ -35,6 +35,20 @@ struct ForgeWorkoutActionsButton: View {
     }
 }
 
+/// A list that shows the shared undo bar hands its delete in here (decision 7, 2026-12-17): the menu then leaves the
+/// delete to the list, which hides the row and writes it when the bar goes. Without one, the menu deletes at once,
+/// as on a workout's own page, which closes after it.
+private struct ForgeWorkoutDeleteKey: EnvironmentKey {
+    static let defaultValue: (@MainActor (WorkoutRow) -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    var forgeWorkoutDelete: (@MainActor (WorkoutRow) -> Void)? {
+        get { self[ForgeWorkoutDeleteKey.self] }
+        set { self[ForgeWorkoutDeleteKey.self] = newValue }
+    }
+}
+
 /// The menu's entries, shared by the "•••" button and a row's long press.
 struct ForgeWorkoutMenuItems: View {
     let row: WorkoutRow
@@ -42,6 +56,7 @@ struct ForgeWorkoutMenuItems: View {
     /// Shows the question before a workout with several parts goes; the menu itself is closed by then.
     let ask: (WorkoutRemoval) -> Void
     var removed: () -> Void = {}
+    @Environment(\.forgeWorkoutDelete) private var deleteWithUndo
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var intelligence: IntelligenceEngine
 
@@ -81,6 +96,7 @@ struct ForgeWorkoutMenuItems: View {
     }
 
     private func delete() {
+<<<<<<< HEAD
         WorkoutRemoval.run([row], repo: repo, ask: ask, remove: deleteNow)
     }
 
@@ -90,8 +106,14 @@ struct ForgeWorkoutMenuItems: View {
             await repo.deleteWorkout(row)
             await repo.refresh()
             removed()
+=======
+        if let deleteWithUndo { deleteWithUndo(row); return }
+        Task {
+            // The row first, its GPS route only once the row is gone: a failed delete keeps its route.
+            if await repo.deleteWorkout(row) { RouteStore.remove(startTs: row.startTs, sport: row.sport) }
+>>>>>>> v13.2.0-dx
             // A workout mutation is invisible to the per-day fingerprint, so the day is re-derived by saying so.
-            await intelligence.analyzeRecent(allowDayReuse: false)
+            await intelligence.analyzeRecent(editedWorkouts: [row])
             await repo.refresh()
         }
     }

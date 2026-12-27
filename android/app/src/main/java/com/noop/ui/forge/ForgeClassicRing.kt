@@ -69,7 +69,7 @@ enum class ScoreRingStyle(val raw: String) {
  */
 @Composable
 internal fun ClassicScoreRing(score: Double?, tint: Color, diameter: Dp, modifier: Modifier = Modifier,
-                              format: (Double) -> String = WHOLE_NUMBER) {
+                              format: (Double) -> String = WHOLE_NUMBER, loading: Boolean = false) {
     val colors = Forge.colors
     val still = rememberPoseStill()
     val ring = diameter * 0.76f
@@ -106,7 +106,7 @@ internal fun ClassicScoreRing(score: Double?, tint: Color, diameter: Dp, modifie
             }
         }
         val fontSize = with(LocalDensity.current) { (ring * 0.36f).toSp() }
-        Text(if (score == null) "–" else format(shown.toDouble()), style = Forge.type.heroNumber.copy(fontSize = fontSize),
+        Text(if (score == null) (if (loading) "" else "–") else format(shown.toDouble()), style = Forge.type.heroNumber.copy(fontSize = fontSize),
              color = colors.text, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.padding(horizontal = line))
     }
 }

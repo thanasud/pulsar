@@ -41,6 +41,7 @@ import com.noop.core.CoreFood
 import com.noop.core.CoreRead
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.noop.ui.logicalDayNow
 import java.time.LocalDate
 
 /** Set once the first-visit setup has been closed, by Done, Later or Back. Same key as iOS `FoodProductDataPrefs.setupDoneKey`. */
@@ -115,12 +116,14 @@ internal fun FoodTodayCard(onOpen: () -> Unit, onAdd: () -> Unit) {
     val context = LocalContext.current
     val colors = Forge.colors
     var summary by remember { mutableStateOf<CoreFood.Day?>(null) }
+    var read by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         summary = withContext(Dispatchers.IO) {
             CoreRead.open(context)
             CoreFood.prepare()
-            CoreFood.day(LocalDate.now().toString())
+            CoreFood.day(logicalDayNow().toString())
         }
+        read = true
     }
     val totals = summary?.totals.orEmpty()
     val logged = summary?.meals?.isNotEmpty() == true
@@ -132,9 +135,11 @@ internal fun FoodTodayCard(onOpen: () -> Unit, onAdd: () -> Unit) {
                         Text(stringResource(R.string.food_title), style = Forge.type.headline, color = colors.text)
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = colors.textTertiary, modifier = Modifier.size(18.dp))
                     }
-                    Text(if (logged) stringResource(R.string.food_card_kcal_today, kcalText(totals["energy_kcal"]))
+                    // "Nothing logged today" only once today's log was read.
+                    if (!read) ForgeLinesLoading(modifier = Modifier.padding(vertical = ForgeMetrics.space1))
+                    else Text(if (logged) stringResource(R.string.food_card_kcal_today, kcalText(totals["energy_kcal"]))
                          else stringResource(R.string.food_card_nothing), style = Forge.type.title2, color = colors.text)
-                    Text(if (logged) stringResource(R.string.food_card_macros, gramsText(totals["protein_g"] ?: 0.0),
+                    if (read) Text(if (logged) stringResource(R.string.food_card_macros, gramsText(totals["protein_g"] ?: 0.0),
                                                     gramsText(totals["carbs_g"] ?: 0.0), gramsText(totals["fat_g"] ?: 0.0))
                          else stringResource(R.string.food_card_empty_detail), style = Forge.type.caption, color = colors.textSecondary)
                 }

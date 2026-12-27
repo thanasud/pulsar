@@ -1,0 +1,60 @@
+import Foundation
+import StrandCore
+import WhoopStore
+
+/// The fasting timer on Android (Forge wave 2): every `fasting.*` operation over the shared `FastingTimer`, so the
+/// Compose card, the Log sheet, the ongoing notification and the timeline read the same clock the iPhone reads.
+enum CoreFasting {
+    struct StateWire: Encodable {
+        var running: FastingTimer.Status?
+        /// A meal was logged during the running fast and its question waits.
+        var asksToEnd: Bool
+        /// The length the next fast offers (the last one chosen), in minutes.
+        var lastTargetMinutes: Int?
+        var choicesHours: [Int]
+        /// Ended fasts of the last `days` days, newest first.
+        var ended: [FastingTimer.Line]
+    }
+    struct OutcomeWire: Encodable { var outcome: String; var line: FastingTimer.Line? }
+
+    static func run(_ op: String, _ args: [String: Any], store: WhoopStore) async -> String {
+        func int(_ key: String) -> Int? { (args[key] as? NSNumber)?.intValue }
+        let now = int("now") ?? Int(Date().timeIntervalSince1970)
+        func outcome(_ o: FastingTimer.StopOutcome) -> String {
+            switch o {
+            case .kept(let fast): return CoreRead.json(OutcomeWire(outcome: "kept", line: FastingTimer.line(fast)))
+            case .dropped: return CoreRead.json(OutcomeWire(outcome: "dropped", line: nil))
+            case .none: return CoreRead.json(OutcomeWire(outcome: "none", line: nil))
+            }
+        }
+        do {
+            switch op {
+            case "fasting.state":
+                let running = try await store.runningFast()
+                let ended = await FastingTimer.ended(store: store, now: now, days: int("days") ?? 2)
+                return CoreRead.json(StateWire(running: running.map { FastingTimer.status($0, now: now) },
+                                               asksToEnd: await FastingTimer.pendingQuestion(store: store) != nil,
+                                               lastTargetMinutes: await FastingTimer.lastTargetMinutes(store: store),
+                                               choicesHours: FastingTimer.targetHours,
+                                               ended: ended.compactMap(FastingTimer.line)))
+            case "fasting.start":
+                let fast = try await FastingTimer.start(store: store, now: now, targetMinutes: int("targetMinutes"))
+                return CoreRead.json(FastingTimer.status(fast, now: now))
+            case "fasting.setTarget":
+                guard let fast = try await FastingTimer.setTarget(store: store, minutes: int("minutes")) else { return "null" }
+                return CoreRead.json(FastingTimer.status(fast, now: now))
+            case "fasting.stop":
+                return outcome(try await FastingTimer.stop(store: store, at: int("at") ?? now))
+            case "fasting.answer":
+                return outcome(try await FastingTimer.answer(store: store, endFast: (args["end"] as? NSNumber)?.boolValue ?? false, now: now))
+            case "fasting.delete":
+                guard let id = args["id"] as? String else { return #"{"error":"args"}"# }
+                return CoreRead.json(["ok": await FastingTimer.delete(store: store, id: id)])
+            default:
+                return #"{"error":"unknownOp"}"#
+            }
+        } catch {
+            return #"{"error":"write"}"#
+        }
+    }
+}

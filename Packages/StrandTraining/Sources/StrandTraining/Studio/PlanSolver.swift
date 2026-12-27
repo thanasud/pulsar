@@ -11,8 +11,8 @@ import Foundation
 // Method (deterministic: no randomness, fixed orders, bounded loops):
 //
 //  a. Demand per goal and week (`SolverDemands`): what each goal could use and the least it needs.
-//     Race and endurance: weekly endurance minutes grown one `weeklyGrowth` step from the running minutes the
-//     wearer sustains, a long session within `singleSessionCap` of the longest recent one, key sessions up to
+//     Race and endurance: weekly endurance minutes grown one `weeklyGrowth` step from the minutes the wearer
+//     sustains in that sport, a long session within `singleSessionCap` of the longest recent one, key sessions up to
 //     `maxHardEnduranceSessions`. Strength: `strengthFrequencyPerPattern` sessions and `strengthSetsPerPattern`
 //     hard sets. Muscle: `hypertrophySetsPerMuscle`. Health: the WHO floor (`whoModerateMinutes`,
 //     `whoStrengthDays`). Mobility: two to three short sessions. Maintain and every lower-ranked goal: the
@@ -21,13 +21,14 @@ import Foundation
 //  b. Supply (`SolverContext`): the available days and their minutes, double days, the fixed sessions the plan
 //     works around. The calendar's busy times are the scheduler's job (`PlanScheduler`), not this one's.
 //  c. Allocation (`SolverSearch`): candidate session sets are scored by Σ goal weight × coverage(goal) − penalties
-//     (easy share under `easyShareFloor(weeklyEnduranceMinutes:)`, no rest day, a hard run the day before heavy
+//     (easy share under `easyShareFloor(weeklyEnduranceMinutes:)`, the wearer's own hard session the day before heavy
 //     legs, heavy legs 72 h before a key session, two sessions on one day). Sessions are added greedily by marginal
 //     value per minute, then a bounded local search removes or exchanges single sessions while the score rises.
 //     Every candidate set is placed on the days by a node-bounded exhaustive search that never breaks a hard rule:
 //     the day's minutes, one session a day unless the day allows two, `hoursBetweenHardEndurance` between key
-//     endurance sessions, `maxHardEnduranceSessions`, and no heavy-legs strength within
-//     `heavyLegsBeforeKeyRunHours` before a key session (the same day included).
+//     endurance sessions, `maxHardEnduranceSessions`, `maxHardSessions` with the heavy leg days counted in, no
+//     heavy-legs strength within `heavyLegsBeforeKeyRunHours` before a key session (the same day included), on the day
+//     after a hard one or next to another leg day, and one day of the week without a session.
 //     The strategies differ only in their weights: primaryFirst doubles the primary goal and counts the others only
 //     up to their maintenance floor; balanced weighs every goal by rank (`StudioGoalStack.weight(of:)`) and keeps
 //     the WHO floor as a lowest-ranked aim (science.md topic 11: the floor under every goal); minimal counts every
@@ -49,8 +50,8 @@ public enum PlanSolver {
     /// A goal counts as given up when it gets less than this share of what it could use. Set by the brief.
     public static let sacrificeBelow = 0.8
     /// Smyth & Muniz-Pumares 2020 (science.md topic 7): recreational marathoners ran at 84.8 ± 13.6 % of critical
-    /// speed. The only documented link from critical speed to a race time the engine uses; proposed for
-    /// StudioConstants.
+    /// speed. Only the calendar still uses it, to block enough time for a race; a race time that is shown comes from the
+    /// course model (`EnduranceRace.levelTime`). Proposed for StudioConstants.
     static let marathonShareOfCS = (mean: 0.848, sd: 0.136)
     public static let marathonDistance: ClosedRange<Double> = 42_000...42_400
     /// The distances a plan title names a half marathon.
@@ -130,6 +131,7 @@ public enum PlanSolver {
     static func name(_ goal: StudioGoal) -> String {
         switch goal.kind {
         case .race:
+            if let several = goal.multisport { return several.format.englishName }
             guard let d = goal.distanceM else { return "Race" }
             if marathonDistance.contains(d) { return "Marathon" }
             if halfMarathonDistance.contains(d) { return "Half marathon" }
@@ -164,21 +166,16 @@ public enum PlanSolver {
             let profile = request.profile
             // Critical speed is a running measure (the athlete model reads it from runs only): a ride, swim or row
             // goal shows no running number, only its coverage, until that sport has a model of its own.
-            let runs = (goal.family ?? .running) == .running
+            let runs = goal.multisport == nil && (goal.family ?? .running) == .running
             switch goal.kind {
             case .race where !runs, .endurance where !runs:
                 return StudioGoalOutlook(goalId: id, measure: .activeMinutesPerWeek, now: nil, expected: nil,
                                          coverage: coverage)
             case .race:
-                if let cs = profile.criticalSpeed, let distance = goal.distanceM, marathonDistance.contains(distance),
-                   cs.value > 0 {
-                    // Today's critical speed read through Smyth 2020; the plan's effect on it is not modelled.
-                    let m = marathonShareOfCS
-                    let time = distance / (cs.value * m.mean)
-                    let band = StudioEstimate(value: time, low: distance / (cs.value * (m.mean + m.sd)),
-                                              high: distance / (cs.value * (m.mean - m.sd)), basis: cs.basis,
-                                              observations: cs.observations)
-                    return StudioGoalOutlook(goalId: id, measure: .raceTimeS, now: time, expected: band,
+                // Today's speed through the course model on a level course; the plan's effect on it is not modelled.
+                if let time = EnduranceRace.levelTime(goal, profile: profile) {
+                    let band = EnduranceRace.estimate(time, goal: goal, profile: profile)
+                    return StudioGoalOutlook(goalId: id, measure: .raceTimeS, now: band.value, expected: band,
                                              coverage: coverage)
                 }
                 return StudioGoalOutlook(goalId: id, measure: .criticalSpeed, now: profile.criticalSpeed?.value,

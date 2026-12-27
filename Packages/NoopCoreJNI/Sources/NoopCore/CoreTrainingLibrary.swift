@@ -36,10 +36,11 @@ public enum CoreTrainingLibrary {
     }
 
     static func groups(_ exercises: [TrainingExercise]) -> [Group] {
-        ExerciseMuscleGroup.allCases.map { group in
+        let trained = exercises.map { (id: $0.id, muscles: ExerciseMuscleGroup.Muscles($0)) }
+        return ExerciseMuscleGroup.allCases.map { group in
             var primary: [String] = [], secondary: [String] = []
-            for exercise in exercises {
-                switch group.involvement(of: exercise) {
+            for exercise in trained {
+                switch group.involvement(of: exercise.muscles) {
                 case .primary: primary.append(exercise.id)
                 case .secondary: secondary.append(exercise.id)
                 case nil: break
@@ -127,7 +128,7 @@ public enum CoreTrainingLibrary {
         }
         let performance = await TrainingPerformanceHistory(native: native, resolved: history, exercises: exercises)
         let draft = try? await reader.store.workoutDraft()
-        return Detail(exercise: Row(exercise), instructions: exercise.instructions, attribution: exercise.attribution,
+        return Detail(exercise: Row(exercise), instructions: ExerciseInstructions.steps(exercise), attribution: exercise.attribution,
             unilateral: exercise.isUnilateral, hasDraft: draft != nil,
             records: Records(performance.records(for: id, mode: exercise.mode)),
             recent: performance.entries(for: id).reversed().prefix(5).map(Recent.init))

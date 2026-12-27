@@ -9,10 +9,12 @@ import StrandCore
 /// feed builds from a store, and the answer stored through the core op.
 final class LivelyMomentsCoreTests: XCTestCase {
     private func morning(delta: Int? = nil, answer: Int? = nil, yesterday: Int? = nil) -> LivelyMoments.Morning {
-        let night = LivelyMoments.Night(end: Date(timeIntervalSince1970: 1_765_526_400), asleepMinutes: 432)
+        // Woken at 08:00 local: a fixed UTC time was no morning in some zones, and the unwrap below ended the test run.
         let calendar = Calendar.current
-        let usual = delta.map { Array(repeating: 432.0 - Double($0), count: 10) } ?? []
-        return LivelyMoments.morning(latest: night, previousAsleep: usual, answer: answer, yesterdayAnswer: yesterday,
+        let end = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_765_526_400)).addingTimeInterval(8 * 3_600)
+        let night = LivelyMoments.Night(end: end, asleepMinutes: 432)
+        let usual = delta.map { 432.0 - Double($0) }
+        return LivelyMoments.morning(latest: night, usualAsleep: usual, answer: answer, yesterdayAnswer: yesterday,
                                      now: night.end.addingTimeInterval(3_600), calendar: calendar)!
     }
 
@@ -57,18 +59,25 @@ final class LivelyMomentsCoreTests: XCTestCase {
         XCTAssertEqual(LivelyMomentsText.workoutHeadlines(far)[0], "Cycling: your farthest in three months, \(distance) km.")
     }
 
-    func testTheWorkoutAsksHowItFeltAndThenKeepsIt() {
+    /// One question after a workout (owner 2026-12-17): the card asks the session rating 1 to 10, the value the
+    /// rating reminder and Training Load use; with rating switched off it only says what was special.
+    func testTheWorkoutAsksForTheSessionRatingAndThenKeepsIt() {
         let calmer = LivelyMoments.Workout(start: 42, sport: "running", minutes: 40, highlight: .calmer(bpm: 6, similar: 3),
                                            feel: nil)
         let m = LivelyMomentsText.message(calmer, headline: "x")
         XCTAssertEqual(m.kind, .workoutMoment)
         XCTAssertEqual(m.tone, .positive)
-        XCTAssertEqual(m.answerKey, "42")
-        XCTAssertEqual(m.answers.map(\.title), ["Easy", "Just right", "Hard"])
+        XCTAssertEqual(m.answerKey, "42:running")
+        XCTAssertEqual(m.answers.map(\.value), Array(1...10))
         XCTAssertTrue(m.detail.contains("6 beats a minute"), m.detail)
-        XCTAssertTrue(m.detail.hasSuffix("How did it feel?"), m.detail)
-        let felt = LivelyMoments.Workout(start: 42, sport: "running", minutes: 40, highlight: .longest(previous: 3), feel: 2)
-        XCTAssertEqual(LivelyMomentsText.workoutDetail(felt), "Noted. It stays with this session.")
+        XCTAssertTrue(m.detail.hasSuffix("10 is all you had."), m.detail)
+        let rated = LivelyMomentsText.message(calmer, headline: "x", rated: 7)
+        XCTAssertEqual(rated.answered, 7)
+        XCTAssertEqual(rated.detail, "Noted. It counts toward your training load.")
+        let silent = LivelyMomentsText.message(calmer, headline: "x", asks: false)
+        XCTAssertTrue(silent.answers.isEmpty)
+        XCTAssertFalse(silent.detail.contains("How hard"), silent.detail)
+        XCTAssertEqual(LivelyMomentsText.ledgerID(kind: .workoutMoment, key: "42:running"), "workoutMoment.42")
     }
 
     func testAnsweringMarksTheRowAndSaysWhatHappens() {
@@ -146,5 +155,48 @@ final class LivelyMomentsCoreTests: XCTestCase {
                                                         log: LivelyMoments.RepeatGuard.load(defaults), today: today),
                        LivelyMomentsText.workoutHeadlines(w)[1])
         _ = store
+    }
+
+    // Plan "lebendig" 2026-12-17: "Noted" says what the answer leads to.
+    func testTheAnswerSaysHowFarTheComparisonIsAndThenTheComparison() {
+        let waiting = LivelyMoments.FeltSleep(answered: 3, poorNights: 1, restedNights: 2, poorMinutes: nil, restedMinutes: nil)
+        XCTAssertTrue(LivelyMomentsText.feltLine(waiting).contains("5 poor and 5 rested mornings"))
+        let shorter = LivelyMoments.FeltSleep(answered: 12, poorNights: 5, restedNights: 6, poorMinutes: 380, restedMinutes: 450)
+        XCTAssertTrue(LivelyMomentsText.feltLine(shorter).contains("shorter"))
+        let same = LivelyMoments.FeltSleep(answered: 12, poorNights: 5, restedNights: 6, poorMinutes: 440, restedMinutes: 450)
+        XCTAssertTrue(LivelyMomentsText.feltLine(same).contains("about equally long"))
+    }
+
+    func testTheMorningTalkCarriesTheLetterUntilAnsweredThenYesterdaysJournal() {
+        XCTAssertEqual(LivelyMomentsText.morningAction(answered: false, letter: true, journalOpen: true)?.destination,
+                       .morningLetter)
+        XCTAssertEqual(LivelyMomentsText.morningAction(answered: true, letter: true, journalOpen: true)?.destination,
+                       .journalYesterday)
+        XCTAssertEqual(LivelyMomentsText.morningAction(answered: true, letter: true, journalOpen: false)?.destination,
+                       .morningLetter)
+        XCTAssertNil(LivelyMomentsText.morningAction(answered: false, letter: false, journalOpen: false))
+    }
+
+    func testTodaysMorningLetterIsFoundInTheList() {
+        var inbox = AppMessageInbox()
+        _ = inbox.upsert(kind: .morningLetter, id: "morning-letter:2026-12-16", title: "t", body: "b", now: 1)
+        _ = inbox.upsert(kind: .morningLetter, id: "morning-letter:2026-12-17", title: "t", body: "b", now: 2)
+        XCTAssertEqual(LivelyMomentsText.morningLetterID(in: inbox, today: "2026-12-17"), "morning-letter:2026-12-17")
+        XCTAssertNil(LivelyMomentsText.morningLetterID(in: inbox, today: "2026-12-18"))
+    }
+
+    /// The letter is keyed by its 04:00 day, so at 01:30 the morning talk still offers the evening's day letter, and
+    /// a dismissed letter is offered neither by the talk nor by the action that opens it (review 2026-12-18).
+    func testMorningLetterLookupUsesTheLogicalDayAndSkipsADismissedLetter() {
+        var inbox = AppMessageInbox()
+        _ = inbox.upsert(kind: .morningLetter, id: "morning-letter:2026-12-17", title: "t", body: "b", now: 1)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let night = calendar.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: 1, minute: 30))!
+        XCTAssertEqual(LivelyMomentsText.morningLetterID(in: inbox, now: night), "morning-letter:2026-12-17")
+        let morning = calendar.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: 4, minute: 30))!
+        XCTAssertNil(LivelyMomentsText.morningLetterID(in: inbox, now: morning))
+        inbox.dismiss("morning-letter:2026-12-17", now: 2)
+        XCTAssertNil(LivelyMomentsText.morningLetterID(in: inbox, now: night))
     }
 }

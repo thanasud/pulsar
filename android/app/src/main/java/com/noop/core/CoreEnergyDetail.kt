@@ -28,6 +28,8 @@ object CoreEnergyDetail {
         val digestion: Double? = null, val digestionFromLog: Boolean = false,
         /** A finished day's likely range (`EnergyRange.likely`), narrowed once the scale corrects the strap. */
         val likelyLow: Double? = null, val likelyHigh: Double? = null, val likelyByScale: Boolean = false,
+        /** A usual day's burn (`EnergyUsualDay`), only from [today]; the page reads its own from [Detail.usualTotal]. */
+        val usualTotal: Double? = null,
     )
     data class Point(val start: Double, val duration: Double, val kcalPerMinute: Double)
     data class Band(val start: Double, val end: Double, val sport: String)
@@ -101,7 +103,8 @@ object CoreEnergyDetail {
             s.getString("day"), s.dbl("total"), s.dbl("active"), s.dbl("basal"), s.dbl("bmr24h"), s.dbl("projectedLow"),
             s.dbl("projectedHigh"), s.dbl("projected"), s.optString("source"), s.optString("sourceLabel"), s.optString("confidence"),
             s.optString("confidenceLabel"), s.str("compactLine"), s.dbl("everyday"), s.dbl("digestion"),
-            s.optBoolean("digestionFromLog"), s.dbl("likelyLow"), s.dbl("likelyHigh"), s.optBoolean("likelyByScale"))
+            s.optBoolean("digestionFromLog"), s.dbl("likelyLow"), s.dbl("likelyHigh"), s.optBoolean("likelyByScale"),
+            s.dbl("usualTotal"))
         fun points(a: JSONArray?) = a.objects().map { Point(it.getDouble("start"), it.getDouble("duration"), it.getDouble("kcalPerMinute")) }
         return Detail(
             today = o.getString("today"), day = o.getString("day"), summaries = o.optJSONArray("summaries").objects().map(::summary),

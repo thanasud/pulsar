@@ -45,6 +45,28 @@ public enum MaverickHaptics {
     }
 }
 
+/// The preset buzz (RUN_HAPTICS_PATTERN, pattern 2) for a number of whole patterns, as each strap reads its count
+/// (PR #124 by @Partixel). The caller asks for `pulses` patterns, the first included.
+///
+/// A WHOOP 4.0 reads byte 1 as the repeats AFTER the first pattern, as the 5/MG reads its `overallLoop`
+/// (`MaverickHaptics.notificationBuzz`): writing the total there gave one pattern too many. Observed by @Partixel on a
+/// WHOOP 4.0 (one execution of pattern 2 is two short vibrations); not yet confirmed on the fork's own straps. On a
+/// 5/MG the body is rebuilt from byte 1 by `MaverickHaptics.notificationBuzz`, which subtracts the one itself, so the
+/// total goes there unchanged.
+///
+/// Kotlin reaches it through the core (`wrist.buzzPayload`); the iPhone calls it directly.
+public enum StrapBuzz {
+    /// The most whole patterns one command asks for (the 5/MG `overallLoop` 0...7).
+    public static let maxPulses = 8
+
+    /// The five-byte RUN_HAPTICS_PATTERN payload `[2, count, 0, 0, 0]` for `pulses` whole patterns on `family`.
+    public static func presetPayload(pulses: Int, family: DeviceFamily) -> [UInt8] {
+        let total = min(max(pulses, 1), maxPulses)
+        let count = family == .whoop4 ? total - 1 : total
+        return [2, UInt8(count), 0, 0, 0]
+    }
+}
+
 public enum AlarmPayload {
     /// SET_ALARM_TIME (cmd 66) REVISION_4 body — 20 bytes; the strap arms its own RTC and fires the
     /// wake haptic itself (a strap-driven wake event) even with the Mac asleep. Wire layout,

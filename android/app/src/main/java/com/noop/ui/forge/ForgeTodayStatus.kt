@@ -74,58 +74,6 @@ internal object ActivityStatusRevision {
 }
 
 /**
- * The line at the head of Today while the status is not active, the twin of iOS `ForgeActivityStatusLine`.
- *
- * A status nobody can see is a status nobody remembers setting, and it quietly suppresses the training
- * suggestions. Tapping the line OPENS the sheet; only the labelled button ends the status, because a tap on
- * a card body must not commit what the card does not say it commits.
- */
-@Composable
-internal fun ForgeActivityStatusLine() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val revision by ActivityStatusRevision.flow.collectAsState()
-    var status by remember { mutableStateOf<CoreTodayStatus.Activity?>(null) }
-    var editing by remember { mutableStateOf(false) }
-    LaunchedEffect(revision) {
-        status = withContext(Dispatchers.IO) { CoreRead.open(context); CoreTodayStatus.activity() }
-    }
-    val s = status
-    if (s != null && !s.isActive) {
-        val choice = ACTIVITY_CHOICES.firstOrNull { it.raw == s.state } ?: ACTIVITY_CHOICES.first()
-        val tint = choice.color.resolve()
-        Row(Modifier.fillMaxWidth()
-                .background(Forge.colors.surface, RoundedCornerShape(ForgeMetrics.cardRadius))
-                .clickable(role = Role.Button) { editing = true }
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Icon(choice.icon, null, tint = tint,
-                 modifier = Modifier.size(36.dp).background(tint.copy(alpha = 0.14f), CircleShape).padding(9.dp))
-            Spacer(Modifier.width(ForgeMetrics.space3))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(choice.title), style = Forge.type.body, color = Forge.colors.text)
-                Text(holdsUntilText(s), style = Forge.type.caption, color = Forge.colors.textSecondary)
-            }
-            Button(onClick = {
-                scope.launch {
-                    withContext(Dispatchers.IO) { CoreTodayStatus.setActivity("active", "untilChanged") }
-                    ActivityStatusRevision.bump()
-                }
-            }) { Text(stringResource(R.string.forge_as_end)) }
-        }
-    }
-    if (editing) {
-        ActivityStatusSheet(status?.state ?: "active", onDismiss = { editing = false }) { state, duration ->
-            scope.launch {
-                withContext(Dispatchers.IO) { CoreTodayStatus.setActivity(state, duration) }
-                editing = false
-                ActivityStatusRevision.bump()
-            }
-        }
-    }
-}
-
-/**
  * The wearer's status under Today's title (owner 2026-11-28), the twin of iOS `ForgeStatusChip`: always there so it can
  * be found, a quiet "Active" or the status in its colour with how long it holds. A tap opens the status sheet.
  */

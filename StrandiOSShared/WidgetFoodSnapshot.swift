@@ -1,4 +1,5 @@
 import Foundation
+import StrandDesign
 
 /// Today's eating for the Nutrition widget (owner, 2026-11-25): what was eaten, the day's goal and the three
 /// macronutrients. The app writes it whenever the Food page or the Today tile reads today; the widget only reads.
@@ -28,11 +29,17 @@ public struct WidgetFoodSnapshot: Codable, Equatable {
     /// What is left of today's goal, never below nothing.
     public var leftKcal: Int? { goalKcal.map { max(0, $0 - eatenKcal) } }
 
+    /// Whether these are today's figures at `now`. The app's day rolls at 04:00 (`WidgetDay`), so the evening's food
+    /// stays on the widget until then, as it stays on the Food page.
+    public func isCurrent(at now: Date, calendar: Calendar = .current) -> Bool {
+        day == WidgetDay.key(now, calendar: calendar)
+    }
+
     /// The snapshot to draw at `now`: yesterday's is no answer for today, so it reads as nothing eaten yet.
     public static func load(now: Date = Date()) -> WidgetFoodSnapshot? {
         guard let data = UserDefaults(suiteName: WidgetSnapshot.suiteName)?.data(forKey: storageKey),
               let snapshot = try? JSONDecoder().decode(WidgetFoodSnapshot.self, from: data),
-              snapshot.day == WidgetSnapshot.localDayKey(now) else { return nil }
+              snapshot.isCurrent(at: now) else { return nil }
         return snapshot
     }
 

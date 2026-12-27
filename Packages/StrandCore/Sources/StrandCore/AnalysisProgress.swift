@@ -88,6 +88,12 @@ public struct AnalysisProgress: Equatable, Sendable {
     /// two rather than being waited out.
     public static let stallSeconds: TimeInterval = 120
 
+    /// Sparse full-history passes can start with weeks of empty days or with dense recent
+    /// records. Keep the observed position and freshness, but only project a short, active scan.
+    public func showsEstimate(now: Date) -> Bool {
+        stage == .scanning && totalDays > 0 && totalDays <= 30 && !looksStalled(now: now)
+    }
+
     /// Seconds still to go, or nil when there is not yet enough evidence to say (see the two gates above,
     /// and the stages, which have no day rate to extrapolate from).
     ///
@@ -96,7 +102,7 @@ public struct AnalysisProgress: Equatable, Sendable {
     /// confidently wrong. The mean converges as the pass runs, which is the honest behaviour — the number
     /// moves as it learns.
     public func estimatedSecondsRemaining(now: Date) -> TimeInterval? {
-        guard stage == .scanning, totalDays > 0, completedDays >= Self.minDaysForEstimate else { return nil }
+        guard showsEstimate(now: now), completedDays >= Self.minDaysForEstimate else { return nil }
         let elapsed = now.timeIntervalSince(startedAt)
         guard elapsed >= Self.minElapsedForEstimate else { return nil }
         let remaining = totalDays - completedDays

@@ -222,9 +222,9 @@ final class CompactSampleLayoutTests: XCTestCase {
             XCTAssertEqual(try CompactSampleLayout.compactRemaining(queue, freeBytes: { _ in 1_000 }), [],
                            "still no room: nothing converts")
             // Every listed stream still in the old layout converts, the push-paged ones of v106 to v113 included.
-            // A v99 store has no `whoop4AuxSample` yet: v114 creates it, already compact.
+            // A v99 store has no `whoop4AuxSample` or `spo2PctSample` yet: v114 and v133 create them, already compact.
             XCTAssertEqual(try CompactSampleLayout.compactRemaining(queue, freeBytes: { _ in nil }),
-                           CompactSampleLayout.tables.filter { $0 != "whoop4AuxSample" })
+                           CompactSampleLayout.tables.filter { $0 != "whoop4AuxSample" && $0 != "spo2PctSample" })
             XCTAssertEqual(try CompactSampleLayout.compactRemaining(queue, freeBytes: { _ in nil }), [],
                            "a compact store has nothing left to convert")
             try queue.read { db in

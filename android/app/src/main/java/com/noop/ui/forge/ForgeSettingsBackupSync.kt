@@ -1,5 +1,6 @@
 package com.noop.ui.forge
 
+import com.noop.ui.TimeChip
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -53,6 +54,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.noop.R
+import com.noop.core.BackupFailures
 import com.noop.core.CoreBackupChecks
 import com.noop.data.DataBackup
 import com.noop.ingest.WhoopCsvExporter
@@ -80,13 +82,16 @@ internal fun BackupSyncSettingsPage(viewModel: AppViewModel, onBack: () -> Unit)
     // The page's words come from the core (`backup.texts`), the same catalogue strings the iPhone page uses.
     var words by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     LaunchedEffect(Unit) { words = withContext(Dispatchers.IO) { CoreBackupChecks.texts() } }
+    // "Export everything" opens over this page, as a pushed page does on the iPhone.
+    var exportOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (exportOpen) { ExportEverythingPage(onBack = { exportOpen = false }); return }
     SettingsColumn {
         PageTitle(words["title"] ?: stringResource(R.string.fsw4_backup_group), onBack)
         words["subtitle"]?.let {
             Text(it, style = Forge.type.subhead, color = Forge.sceneInk.secondary,
                  modifier = Modifier.padding(horizontal = ForgeMetrics.space1))
         }
-        BackupSyncSettings(viewModel, words)
+        BackupSyncSettings(viewModel, words, onExportEverything = { exportOpen = true })
     }
 }
 
@@ -94,7 +99,7 @@ internal fun BackupSyncSettingsPage(viewModel: AppViewModel, onBack: () -> Unit)
 private data class ListedBackup(val doc: BackupSync.SnapshotDoc, val state: String)
 
 @Composable
-private fun BackupSyncSettings(viewModel: AppViewModel, words: Map<String, String>) {
+private fun BackupSyncSettings(viewModel: AppViewModel, words: Map<String, String>, onExportEverything: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val colors = Forge.colors
@@ -109,6 +114,8 @@ private fun BackupSyncSettings(viewModel: AppViewModel, words: Map<String, Strin
     var keepMenu by remember { mutableStateOf(false) }
     var backupMinute by remember { mutableStateOf(BackupSyncPrefs.backupMinute(context)) }
     var listed by remember { mutableStateOf<List<ListedBackup>>(emptyList()) }
+    // Whether the chosen folder was listed: before that an empty list is not "no backups".
+    var listRead by remember { mutableStateOf(false) }
     var usable by remember { mutableStateOf<BackupSync.SnapshotDoc?>(null) }
     var failing by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<ListedBackup?>(null) }
@@ -116,6 +123,13 @@ private fun BackupSyncSettings(viewModel: AppViewModel, words: Map<String, Strin
     var pendingRestore by remember { mutableStateOf<Pair<String, ListedBackup?>?>(null) }
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
     var result by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // "Undo restore" from the copy written before the last restore (package E), and the restore that stopped
+    // because that copy could not be written.
+    var undoOffer by remember { mutableStateOf<Pair<File, Long>?>(null) }
+    var confirmUndo by remember { mutableStateOf(false) }
+    var confirmKeep by remember { mutableStateOf(false) }
+    var safetyStop by remember { mutableStateOf<Triple<Uri, ListedBackup?, String>?>(null) }
+    LaunchedEffect(Unit) { undoOffer = withContext(Dispatchers.IO) { com.noop.core.CoreBackup.undoOffer() } }
 
     fun whenLabel(doc: BackupSync.SnapshotDoc): String =
         if (doc.timeMs > 0L) DateUtils.formatDateTime(context, doc.timeMs,
@@ -131,8 +145,9 @@ private fun BackupSyncSettings(viewModel: AppViewModel, words: Map<String, Strin
         listed = docs.mapIndexed { i, doc -> ListedBackup(doc, listing?.states?.getOrNull(i) ?: "notChecked") }
         usable = docs.firstOrNull { it.name == listing?.usable }
         failing = listing?.failing ?: false
+        listRead = true
     }
-    LaunchedEffect(treeUri) { reload() }
+    LaunchedEffect(treeUri) { listRead = false; reload() }
 
     /** "Your newest checked backup is from …", or null when there is none other than [except]. */
     suspend fun suggestion(except: String?): String? {
@@ -140,13 +155,42 @@ private fun BackupSyncSettings(viewModel: AppViewModel, words: Map<String, Strin
         return withContext(Dispatchers.IO) { CoreBackupChecks.texts(whenText = whenLabel(other)) }["suggestion"]
     }
 
-    fun runRestore(uri: Uri, from: ListedBackup?) {
+    /** The database changed: the process starts again to open it (#57). NonCancellable: leaving the page must not stop it. */
+    suspend fun restartAfterRestore() {
+        Toast.makeText(context, uiString(R.string.fsw2_bk_restored), Toast.LENGTH_LONG).show()
+        withContext(NonCancellable) {
+            delay(800)
+            val ctx = context.applicationContext
+            ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                ?.let { ctx.startActivity(it) }
+            Runtime.getRuntime().exit(0)
+        }
+    }
+
+    fun runUndo() {
+        busy = true
+        scope.launch {
+            try {
+                when (val r = withContext(Dispatchers.IO) { com.noop.core.CoreBackup.undoRestore(context) }) {
+                    com.noop.core.CoreBackup.Result.Imported -> restartAfterRestore()
+                    is com.noop.core.CoreBackup.Result.Failed -> backupFailure = BackupFailures.say(context, r.why, restoring = true)
+                    else -> backupFailure = BackupFailures.say(context, "write", restoring = true)
+                }
+                undoOffer = withContext(Dispatchers.IO) { com.noop.core.CoreBackup.undoOffer() }
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun runRestore(uri: Uri, from: ListedBackup?, withSafetyCopy: Boolean = true) {
         busy = true
         scope.launch {
             // Cleared in a `finally` so it clears on any exit; the NeedsRestart branch exits the process first, which is
             // wanted: the page stays disabled through the restart instead of taking taps against a swapped database.
             try {
-                when (val r = withContext(Dispatchers.IO) { DataBackup.importFrom(context, uri) }) {
+                when (val r = withContext(Dispatchers.IO) { DataBackup.importFrom(context, uri, withSafetyCopy = withSafetyCopy) }) {
                     is DataBackup.ImportResult.NeedsRestart -> {
                         // #57: the restore closed and swapped the database file, so the process is relaunched to
                         // re-open it. NonCancellable: leaving the page must not cancel the restart.
@@ -160,7 +204,9 @@ private fun BackupSyncSettings(viewModel: AppViewModel, words: Map<String, Strin
                             Runtime.getRuntime().exit(0)
                         }
                     }
-                    is DataBackup.ImportResult.Failed -> {
+                    is DataBackup.ImportResult.Failed -> if (r.safetyStop) {
+                        safetyStop = Triple(uri, from, r.message)
+                    } else {
                         // A refused file from the list is read once more against its fingerprint, so the list marks
                         // it and the message can point at the newest backup known to be whole.
                         var message = r.message
@@ -225,11 +271,13 @@ private fun BackupSyncSettings(viewModel: AppViewModel, words: Map<String, Strin
                 runCatching { WhoopCsvExporter.exportZip(context, uri, viewModel.repo, viewModel.activeStrapId) }
             }
             written.fold(
-                onSuccess = { msg ->
-                    Toast.makeText(context, "$msg Re-import it via Data sources → WHOOP import, on Android or Mac.",
+                onSuccess = {
+                    Toast.makeText(context, com.noop.core.StudioText.t("CSV exported"), Toast.LENGTH_LONG).show()
+                },
+                onFailure = { e ->
+                    Toast.makeText(context, BackupFailures.say(context, BackupFailures.code(e), restoring = false),
                                    Toast.LENGTH_LONG).show()
                 },
-                onFailure = { e -> Toast.makeText(context, "CSV export problem: ${e.message}", Toast.LENGTH_LONG).show() },
             )
         }
     }
@@ -347,7 +395,9 @@ private fun BackupSyncSettings(viewModel: AppViewModel, words: Map<String, Strin
     if (hasFolder) {
         SettingsCard(title = words["listTitle"], blurb = null,
                      footer = words["listFooter"]?.let { note -> { MarkedNote(note, warning = false) } }) {
-            if (listed.isEmpty()) {
+            if (listed.isEmpty() && !listRead) {
+                ForgeLinesLoading(modifier = Modifier.padding(vertical = ForgeMetrics.space2))
+            } else if (listed.isEmpty()) {
                 Text(words["listEmpty"] ?: "", style = Forge.type.footnote, color = colors.textSecondary,
                      modifier = Modifier.heightIn(min = ForgeMetrics.minHitTarget).padding(vertical = ForgeMetrics.space2))
             }
@@ -355,6 +405,24 @@ private fun BackupSyncSettings(viewModel: AppViewModel, words: Map<String, Strin
                 if (i > 0) RowDivider()
                 Gated(!busy) {
                     BackupRow(item, whenLabel(item.doc), words, checking == item.doc.name) { chosen = item }
+                }
+            }
+        }
+    }
+
+    // "Undo restore": what NOOP held before the last restore, saved just before it (package E, as on the iPhone).
+    undoOffer?.let { (_, madeAtMs) ->
+        SettingsCard(title = stringResource(R.string.e_undo_title), blurb = null, footer = {
+            MarkedNote(stringResource(R.string.e_undo_note,
+                                      DateUtils.formatDateTime(context, madeAtMs,
+                                                               DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)),
+                       warning = false)
+        }) {
+            Gated(!busy) {
+                Column {
+                    ActionRow(null, stringResource(R.string.e_undo_title)) { confirmUndo = true }
+                    RowDivider()
+                    ActionRow(null, stringResource(R.string.e_undo_keep)) { confirmKeep = true }
                 }
             }
         }
@@ -372,6 +440,10 @@ private fun BackupSyncSettings(viewModel: AppViewModel, words: Map<String, Strin
                 ActionRow(Icons.Rounded.IosShare, stringResource(R.string.fsw4_export), onClick = backup.export)
                 RowDivider()
                 ActionRow(Icons.Rounded.Download, stringResource(R.string.fsw4_import), onClick = backup.import)
+                RowDivider()
+                // Everything as readable files, for keeping and reading rather than for moving (package E).
+                LinkRow(stringResource(R.string.e_export_title), stringResource(R.string.e_export_row_detail),
+                        onClick = onExportEverything)
                 RowDivider()
                 ActionRow(Icons.Rounded.TableChart, stringResource(R.string.fsw4_csv)) {
                     csvExport.launch("noop-export-${java.time.LocalDate.now()}.zip")
@@ -420,7 +492,7 @@ private fun BackupSyncSettings(viewModel: AppViewModel, words: Map<String, Strin
             containerColor = Forge.colors.surface,
             title = { Text(stringResource(R.string.l10n_backup_sync_screen_replace_all_current_data_e9244799), style = Forge.type.title2, color = colors.text) },
             text = {
-                Text(stringResource(R.string.l10n_backup_sync_screen_replace_all_current_data_with_label_b7799a16, label),
+                Text(stringResource(R.string.e_restore_confirm_text, label),
                      style = Forge.type.subhead, color = colors.textSecondary)
             },
             confirmButton = {
@@ -431,6 +503,51 @@ private fun BackupSyncSettings(viewModel: AppViewModel, words: Map<String, Strin
             },
             dismissButton = {
                 TextButton(onClick = { pendingRestore = null }) {
+                    Text(stringResource(R.string.l10n_backup_sync_screen_cancel_77dfd213), color = colors.textSecondary)
+                }
+            },
+        )
+    }
+
+    safetyStop?.let { (uri, item, message) ->
+        SafetyStopDialog(message, onWithoutCopy = { runRestore(uri, item, withSafetyCopy = false) },
+                         onDismiss = { safetyStop = null })
+    }
+    if (confirmUndo) {
+        AlertDialog(
+            onDismissRequest = { confirmUndo = false },
+            containerColor = Forge.colors.surface,
+            title = { Text(stringResource(R.string.e_undo_confirm_title), style = Forge.type.title2, color = colors.text) },
+            text = { Text(stringResource(R.string.e_undo_confirm_text), style = Forge.type.subhead, color = colors.textSecondary) },
+            confirmButton = {
+                TextButton(onClick = { confirmUndo = false; runUndo() }) {
+                    Text(stringResource(R.string.e_undo_title), color = ForgeTokens.StrandPalette.statusCritical.resolve())
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmUndo = false }) {
+                    Text(stringResource(R.string.l10n_backup_sync_screen_cancel_77dfd213), color = colors.textSecondary)
+                }
+            },
+        )
+    }
+    if (confirmKeep) {
+        AlertDialog(
+            onDismissRequest = { confirmKeep = false },
+            containerColor = Forge.colors.surface,
+            title = { Text(stringResource(R.string.e_undo_keep_title), style = Forge.type.title2, color = colors.text) },
+            text = { Text(stringResource(R.string.e_undo_keep_text), style = Forge.type.subhead, color = colors.textSecondary) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmKeep = false
+                    scope.launch {
+                        withContext(Dispatchers.IO) { com.noop.core.CoreBackup.keepRestored() }
+                        undoOffer = null
+                    }
+                }) { Text(stringResource(R.string.e_undo_remove_copy), color = ForgeTokens.StrandPalette.statusCritical.resolve()) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmKeep = false }) {
                     Text(stringResource(R.string.l10n_backup_sync_screen_cancel_77dfd213), color = colors.textSecondary)
                 }
             },

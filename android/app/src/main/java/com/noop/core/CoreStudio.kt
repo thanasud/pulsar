@@ -80,9 +80,25 @@ object StudioText {
             SwiftCore.call("l10n.format", JSONObject().put("items", JSONArray().put(item)).toString())
                 ?.let { JSONObject(it).optJSONArray("texts")?.optString(0) }
         }.getOrNull() else null
-        val out = text ?: key
+        // Without the core the key is the English text; its places are still filled, never shown as "%lld". Not kept, so
+        // the translation appears as soon as the core answers.
+        val out = text ?: return filled(key, args)
         cache[id] = out
         return out
+    }
+
+    private val PLACE = Regex("%(?:(\\d+)\\$)?(?:@|lld|ld|d|[+]?\\.?\\d*f)|%%")
+
+    /** [key] with its places filled in order, or by their number (`%2$@`), as `String(format:)` does. */
+    internal fun filled(key: String, args: Array<out Any>): String {
+        var next = 0
+        return PLACE.replace(key) { m ->
+            if (m.value == "%%") return@replace if (args.isEmpty()) "%%" else "%"
+            val value = args.getOrNull(m.groupValues[1].toIntOrNull()?.minus(1) ?: next++) ?: return@replace m.value
+            if (value is Number && m.value.endsWith("f")) {
+                String.format(java.util.Locale.ROOT, m.value.replace(Regex("\\d+\\$"), ""), value.toDouble())
+            } else value.toString()
+        }
     }
 
     private fun arg(value: Any): Arg = when (value) {

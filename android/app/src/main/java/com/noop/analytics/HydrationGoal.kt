@@ -35,6 +35,22 @@ object HydrationGoal {
     const val SIP_ML: Int = 30
     const val CUP_ML: Int = 237
     const val BOTTLE_ML: Int = 500
+    /** A metric glass, the cup outside the regions that measure drinks in US customary units. */
+    const val METRIC_CUP_ML: Int = 250
+
+    /** CLDR's "US" measurement system: the United States, Liberia, Myanmar. Every other region is metric. */
+    val US_CUSTOMARY_REGIONS: Set<String> = setOf("US", "LR", "MM")
+
+    /**
+     * The cup for the reader's region (ISO 3166 code, any case), as Swift's `HydrationGoal.cupML(regionCode:)`:
+     * a US cup of 8 fl oz where drinks are measured in US customary units, a 250 ml glass everywhere else and when
+     * the region is unknown. A default only: an amount the wearer typed is never replaced by it.
+     */
+    fun cupMl(regionCode: String?): Int =
+        if (regionCode?.trim()?.uppercase(java.util.Locale.ROOT) in US_CUSTOMARY_REGIONS) CUP_ML else METRIC_CUP_ML
+
+    /** [cupMl] for the phone's own region. */
+    fun localCupMl(): Int = cupMl(java.util.Locale.getDefault().country)
 
     /**
      * The sex baseline (ml) for a profile `sex` tag. Anything that isn't "male" / "female" (i.e.

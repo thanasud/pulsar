@@ -1,5 +1,7 @@
 package com.noop.ui
 
+import com.noop.core.StudioText
+import androidx.compose.foundation.lazy.LazyColumn
 import com.noop.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
@@ -24,6 +26,8 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.TrackChanges
@@ -106,13 +110,8 @@ import kotlinx.coroutines.launch
 import com.noop.ai.CustomAiAuthHeader
 
 /**
- * AI Coach, the single opt-in, bring-your-own-key feature.
- *
- * Two states:
- *  - No key saved → a setup card: masked key field, provider choice, model dropdown, Save, and a
- *    one-line privacy note.
- *  - Key saved → the chat: transcript of user/assistant bubbles, suggested-prompt chips, an input
- *    row with Send (disabled while sending), an error line in red, and a reset-key affordance.
+ * Coach setup offers ChatGPT sign-in, a provider key or a custom server. Once connected,
+ * the chat shows the transcript, suggestions, composer and any newly available models.
  *
  * Everything is composed from the locked design system (ScreenScaffold / NoopCard / NoopType /
  * Palette / StatePill / SegmentedPillControl), dark Material3.
@@ -146,7 +145,8 @@ fun CoachScreen(vm: CoachViewModel = viewModel(), onOpenSettings: () -> Unit = {
             vm.send(context, handed)
         }
         val card = CoachHandoff.consumeCard()
-        if (card != null && configured) vm.askAboutCard(context, card.first, card.second)
+        val questions = CoachHandoff.consumeCardQuestions()
+        if (card != null && configured) vm.askAboutCard(context, card.first, card.second, questions)
         // Nothing handed over: the coach may open with what is due today, as on the iPhone.
         if (handed == null && card == null && configured) vm.runOpeningTurns(context)
     }
@@ -171,6 +171,8 @@ fun CoachScreen(vm: CoachViewModel = viewModel(), onOpenSettings: () -> Unit = {
         if (!configured) {
             CoachSetup(vm = vm)
         } else {
+            LaunchedEffect(provider) { vm.checkModels() }
+            NewModelNotice(vm)
             CoachChat(vm = vm, onOpenSettings = onOpenSettings, onOpenPlan = onOpenPlan, onOpenHistory = onOpenHistory,
                       onOpenBreathe = onOpenBreathe, onOpenLive = onOpenLive, onOpenGoals = onOpenGoals,
                       onGoalOnboarding = onGoalOnboarding, onReviewDraft = onReviewDraft)
@@ -185,8 +187,8 @@ internal fun CoachSetup(vm: CoachViewModel) {
     val context = LocalContext.current
     val provider by vm.provider.collectAsStateWithLifecycle()
     val model by vm.model.collectAsStateWithLifecycle()
-    val availableModels by vm.availableModels.collectAsStateWithLifecycle()
-    val refreshingModels by vm.refreshingModels.collectAsStateWithLifecycle()
+    val catalogue by vm.catalogue.collectAsStateWithLifecycle()
+    val refreshingModels by vm.refreshingModels.collectAsStateWithLifecycle(initialValue = false)
     val customBaseUrl by vm.customBaseUrl.collectAsStateWithLifecycle()
     val customAuthHeader by vm.customAuthHeader.collectAsStateWithLifecycle()
     // The setup card had no error line at all, so every way this screen can fail before a key is
@@ -194,8 +196,9 @@ internal fun CoachSetup(vm: CoachViewModel) {
     // auth. The wearer saw a button do nothing. The chat has had one since the beginning; this is the
     // half that was missing.
     val error by vm.error.collectAsStateWithLifecycle()
-    var keyInput by remember { mutableStateOf("") }
+    var keyInput by remember(provider) { mutableStateOf("") }
     val isCustom = provider == AiProvider.CUSTOM
+    val openAIKey = stringResource(R.string.coach_openai_key)
 
     NoopCard(padding = 20.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -203,7 +206,7 @@ internal fun CoachSetup(vm: CoachViewModel) {
                 Icon(Icons.Filled.Lock, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(18.dp))
                 Text(uiString(R.string.l10n_coach_screen_connect_a_provider_6967f288), style = NoopType.headline, color = Palette.textPrimary)
             }
-            Text(
+            if (provider != AiProvider.CHATGPT) Text(
                 stringResource(if (isCustom) R.string.coach_connect_custom
                                else R.string.coach_connect_key),
                 style = NoopType.subhead, color = Palette.textSecondary,
@@ -215,9 +218,9 @@ internal fun CoachSetup(vm: CoachViewModel) {
                 // Five providers do not fit one phone width: the row scrolls, so "Custom" stays reachable.
                 SegmentedPillControl(
                     modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-                    items = AiProvider.entries,
+                    items = listOf(AiProvider.CHATGPT) + AiProvider.entries.filter { it != AiProvider.CHATGPT },
                     selection = provider,
-                    label = { it.displayName },
+                    label = { if (it == AiProvider.OPENAI) openAIKey else it.displayName },
                     onSelect = { vm.selectProvider(context, it) },
                 )
             }
@@ -262,22 +265,21 @@ internal fun CoachSetup(vm: CoachViewModel) {
                 }
             }
 
-            // Model dropdown + live-list refresh.
-            if (provider != AiProvider.CHATGPT) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Only local servers can list models before a key is saved.
+            if (isCustom) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Overline(stringResource(R.string.coach_setup_model))
                     Spacer(Modifier.weight(1f))
                     RefreshModelsButton(
                         refreshing = refreshingModels,
-                        // Cloud providers need a saved key to fetch; a local server just needs a URL.
-                        enabled = if (isCustom) customBaseUrl.isNotBlank() else vm.hasKey(context),
-                        onClick = { vm.refreshModels(context) },
+                        enabled = customBaseUrl.isNotBlank(),
+                        onClick = vm::refreshModels,
                     )
                 }
-                ModelDropdown(
-                    models = availableModels,
+                ModelPicker(
+                    models = catalogue.models,
                     selected = model,
-                    onSelect = { vm.selectModel(context, it) },
+                    onSelect = vm::selectModel,
                 )
             }
 
@@ -739,6 +741,8 @@ private fun CoachChat(vm: CoachViewModel, onOpenSettings: () -> Unit, onOpenPlan
                 }
             }
         }
+        // What leaves the device with the photo, said while it is about to leave (iOS `sendingNotice`).
+        if (pendingPhoto != null) SendingHint(chrome.sendingHints["photo"])
 
         // A6: one pill: plus (photos), the field, the mic (voice message or dictation), and send, stop or queue.
         MicComposerRow(
@@ -1100,6 +1104,7 @@ private fun ChatBubble(msg: ChatMsg, vm: CoachViewModel, groupStart: Boolean = t
             }
             if (msg.evidence.isNotEmpty()) EvidenceChain(msg, Modifier.padding(start = 48.dp))
             if (msg.saved.isNotEmpty()) MemoryReceipt(msg, vm, receiptLabels, Modifier.padding(start = 48.dp))
+            if (msg.receipts.isNotEmpty()) WriteReceipts(msg, vm, Modifier.padding(start = 48.dp))
             // A4: the icon row under every finished reply.
             if (msg.text.isNotBlank() && !(sending && isLastAssistant) && msg.chart == null && msg.card == null) {
                 CoachReplyActionsAndroid(msg, chrome, vm, canRegenerate = isLastAssistant && !sending,
@@ -1168,6 +1173,27 @@ private fun MemoryReceipt(msg: ChatMsg, vm: CoachViewModel, labels: Map<String, 
             },
             dismissButton = { TextButton(onClick = { editing = null }) { Text(labels["cancel"].orEmpty()) } },
         )
+    }
+}
+
+/**
+ * What this reply wrote into the wearer's data (a weigh-in, a journal answer, a coffee, a lab value) or held back
+ * because of their feedback, one line each with its one control, as iOS `writeReceipts`. Undo removes exactly that
+ * entry; a taken back line stays and says so. Words from the shared core (`CoachReceiptText`).
+ */
+@Composable
+private fun WriteReceipts(msg: ChatMsg, vm: CoachViewModel, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        msg.receipts.forEach { r ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(if (r.held) Icons.Rounded.PauseCircleOutline else Icons.Rounded.CheckCircleOutline, contentDescription = null,
+                     tint = Palette.textTertiary, modifier = Modifier.size(14.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(if (r.undone) r.undoneLine else r.line, style = NoopType.caption, color = Palette.textTertiary)
+                    if (!r.undone) ReceiptControl(r.action, Palette.accent) { vm.actOnReceipt(msg.id, r.id) }
+                }
+            }
+        }
     }
 }
 
@@ -1321,39 +1347,6 @@ private fun RetryButton(waitSeconds: Int?, enabled: Boolean, onRetry: () -> Unit
     }
 }
 
-/** Three dots beside the coach's avatar until the first words of the reply arrive. */
-@Composable
-private fun ThinkingBubble() {
-    val still = rememberPoseStill()
-    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "typing")
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .semantics { contentDescription = uiString(R.string.l10n_coach_screen_coach_is_thinking_aaf91547) },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CoachAvatar(size = 26.dp, breathing = true)
-        Row(
-            Modifier.clip(RoundedCornerShape(50)).background(Palette.surfaceBase.copy(alpha = 0.6f))
-                .border(1.dp, Palette.textPrimary.copy(alpha = 0.16f), RoundedCornerShape(50))
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            repeat(3) { i ->
-                // Three steady dots under battery saver or reduced motion; a pulse otherwise.
-                val alpha = if (still) 0.7f else transition.animateFloat(
-                    initialValue = 0.25f, targetValue = 1f,
-                    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                        androidx.compose.animation.core.tween(600, delayMillis = i * 180),
-                        androidx.compose.animation.core.RepeatMode.Reverse),
-                    label = "dot$i",
-                ).value
-                Box(Modifier.size(7.dp).graphicsLayer { this.alpha = alpha }.clip(CircleShape).background(Palette.accent))
-            }
-        }
-    }
-}
-
 // MARK: - Suggested prompts
 
 /**
@@ -1392,18 +1385,19 @@ private fun SuggestedPrompts(prompts: List<String>, onPick: (String) -> Unit) {
     }
 }
 
-// MARK: - Model dropdown
+// MARK: - Model picker
 
 @Composable
-internal fun ModelDropdown(
+internal fun ModelPicker(
     models: List<String>,
     selected: String,
     onSelect: (String) -> Unit,
+    acceptsModel: (String) -> Boolean = String::isNotBlank,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var showCustom by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
     val triggerInteraction = remember { MutableInteractionSource() }
+    val label = selected.ifBlank { stringResource(R.string.coach_choose_model) }
     Box {
         Row(
             modifier = Modifier
@@ -1414,68 +1408,25 @@ internal fun ModelDropdown(
                 .liquidPress(triggerInteraction)
                 .clickable(interactionSource = triggerInteraction, indication = null) { expanded = true }
                 .padding(horizontal = 14.dp, vertical = 12.dp)
-                .semantics { contentDescription = uiString(R.string.l10n_coach_screen_model_selected_tap_to_change_043056c1, selected) },
+                .semantics { contentDescription = uiString(R.string.l10n_coach_screen_model_selected_tap_to_change_043056c1, label) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(selected, style = NoopType.body, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+            Text(label, style = NoopType.body, color = Palette.textPrimary, modifier = Modifier.weight(1f))
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = Palette.textSecondary)
         }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.background(Palette.surfaceOverlay),
-        ) {
-            models.forEach { m ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            m,
-                            style = NoopType.body,
-                            color = if (m == selected) Palette.accent else Palette.textPrimary,
-                        )
-                    },
-                    onClick = {
-                        onSelect(m)
-                        expanded = false
-                    },
-                )
-            }
-            // Free-text escape hatch, any model id the provider accepts can be entered.
-            DropdownMenuItem(
-                text = { Text(uiString(R.string.l10n_coach_screen_custom_dce04fd3), style = NoopType.body, color = Palette.textSecondary) },
-                onClick = {
-                    expanded = false
-                    showCustom = true
-                },
-            )
-        }
     }
+    if (!expanded) return
 
-    if (showCustom) {
-        CustomModelDialog(
-            initial = selected,
-            onDismiss = { showCustom = false },
-            onConfirm = { id ->
-                showCustom = false
-                if (id.isNotBlank()) onSelect(id)
-            },
-        )
+    var text by remember { mutableStateOf("") }
+    val matches = models.filter { it.contains(text.trim(), ignoreCase = true) }
+    fun choose(id: String) {
+        onSelect(id)
+        expanded = false
     }
-}
-
-// MARK: - Custom model dialog (free-text id)
-
-@Composable
-private fun CustomModelDialog(
-    initial: String,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit,
-) {
-    var text by remember { mutableStateOf(initial) }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { expanded = false },
         containerColor = Palette.surfaceOverlay,
-        title = { Text(uiString(R.string.l10n_coach_screen_custom_model_2e3bedea), style = NoopType.headline, color = Palette.textPrimary) },
+        title = { Text(stringResource(R.string.coach_setup_model), style = NoopType.headline, color = Palette.textPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -1488,25 +1439,34 @@ private fun CustomModelDialog(
                     onValueChange = { text = it },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { contentDescription = uiString(R.string.l10n_coach_screen_custom_model_id_6ffe2740) },
-                    placeholder = { Text(uiString(R.string.l10n_coach_screen_e_g_gpt_4o_1da2e4d2), style = NoopType.body, color = Palette.textTertiary) },
+                        .semantics { contentDescription = uiString(R.string.forge_hub_search) },
+                    placeholder = { Text(stringResource(R.string.forge_hub_search), style = NoopType.body, color = Palette.textTertiary) },
                     textStyle = NoopType.mono(13f),
                     singleLine = true,
                     colors = coachFieldColors(),
                     shape = RoundedCornerShape(14.dp),
                 )
+                LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                    items(matches.size) { index ->
+                        val id = matches[index]
+                        Text(
+                            id, color = if (id == selected) Palette.accent else Palette.textPrimary,
+                            modifier = Modifier.fillMaxWidth().clickable { choose(id) }.padding(vertical = 14.dp),
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(text.trim()) },
-                enabled = text.isNotBlank(),
+                onClick = { choose(text.trim()) },
+                enabled = acceptsModel(text.trim()),
             ) {
                 Text(uiString(R.string.l10n_coach_screen_use_model_8d558ce2), style = NoopType.headline, color = Palette.accent)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = { expanded = false }) {
                 Text(uiString(R.string.l10n_coach_screen_cancel_77dfd213), style = NoopType.subhead, color = Palette.textSecondary)
             }
         },
@@ -1677,10 +1637,16 @@ private fun MicComposerRow(
         onDispose { voiceInput.destroy(); recorder.cancel() }
     }
 
+    val dictationScope = androidx.compose.runtime.rememberCoroutineScope()
+    var dictationStart by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     fun startDictation() {
         dictationBase = latestInput.value
-        voiceInput.start()
         isRecording = true
+        // The coach's language comes from the core, asked off the main thread before listening starts.
+        dictationStart = dictationScope.launch {
+            val language = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CoreCoach.chatPrefs()?.replyLanguage }
+            voiceInput.start(language)
+        }
     }
     fun startVoiceMessage() {
         if (recorder.start()) { recordingMessage = true; recordStart = System.currentTimeMillis() }
@@ -1712,6 +1678,11 @@ private fun MicComposerRow(
         androidx.activity.result.contract.ActivityResultContracts.TakePicture(),
     ) { ok -> if (ok && cameraUri != null) coachJpeg(context, cameraUri)?.let(onPhoto) }
     var plusMenu by remember { mutableStateOf(false) }
+
+    // What leaves the device while recording: a voice message goes to the provider, dictation stays here (iOS
+    // `sendingNotice`), as a visible line and not only for TalkBack.
+    if (recordingMessage) SendingHint(chrome.sendingHints["voiceMessage"])
+    else if (isRecording) SendingHint(chrome.sendingHints["dictation"])
 
     // A6: one floating pill: plus leading, the field, the mic, and one round button that sends, queues or stops.
     Row(
@@ -1754,6 +1725,11 @@ private fun MicComposerRow(
                 Icon(Icons.Filled.Add, contentDescription = chrome.w(CW.addPhoto), tint = Palette.textSecondary,
                      modifier = Modifier.size(36.dp).clip(CircleShape).clickable(enabled = !sending) { plusMenu = true }.padding(7.dp))
                 DropdownMenu(expanded = plusMenu, onDismissRequest = { plusMenu = false }) {
+                    // Where the photo goes, over the choices (iOS: the section's header).
+                    chrome.sendingHints["photo"]?.let { hint ->
+                        DropdownMenuItem(text = { Text(hint, style = NoopType.caption, color = Palette.textTertiary) },
+                                         onClick = {}, enabled = false)
+                    }
                     DropdownMenuItem(text = { Text(chrome.w(CW.photoLibrary)) },
                                      leadingIcon = { Icon(Icons.Filled.PhotoLibrary, null) },
                                      onClick = {
@@ -1801,6 +1777,8 @@ private fun MicComposerRow(
                 onClick = {
                     voiceStatus = null
                     if (isRecording) {
+                        // Stopped before listening began: it must not begin afterwards.
+                        dictationStart?.cancel()
                         voiceInput.stop()
                         isRecording = false
                     } else if (!voiceInput.isPermissionGranted()) {
@@ -1832,6 +1810,14 @@ private fun MicComposerRow(
     }
 }
 
+/** One line saying where a photo or a recording goes (`CoachSendingText` in the shared core). */
+@Composable
+private fun SendingHint(text: String?) {
+    if (text.isNullOrEmpty()) return
+    Text(text, style = NoopType.caption, color = Palette.textTertiary,
+         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp))
+}
+
 /** The voice button as iOS draws it: a plain microphone glyph, the waveform in Charge while recording. */
 @Composable
 private fun MicButton(
@@ -1841,7 +1827,7 @@ private fun MicButton(
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val desc = if (isRecording) "Stop voice input" else "Voice input"
+    val desc = if (isRecording) StudioText.t("Stop voice input") else StudioText.t("Voice input")
     val statusSuffix = statusMessage?.let { stringResource(R.string.coach_status_suffix, it) } ?: ""
     Box(
         modifier = Modifier

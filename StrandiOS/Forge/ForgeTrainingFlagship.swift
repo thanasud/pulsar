@@ -23,9 +23,19 @@ struct ForgeTrainingFlagship: View {
     var onAsk: ((String) -> Void)? = nil
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var profileStore: ProfileStore
+<<<<<<< HEAD
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var walk: TrainingLadderState?
     @State private var run: TrainingLadderState?
+=======
+    /// The walking and running plans as the last read in this run found them (`ForgeLastValues`), so the section
+    /// built again draws its cards at once; read again behind them.
+    @State private var walk: TrainingLadderState? = ForgeLastValues.value(ForgeTrainingFlagship.ladderKey(.walk))
+    @State private var run: TrainingLadderState? = ForgeLastValues.value(ForgeTrainingFlagship.ladderKey(.run))
+    /// Every kind of plan has been read once: before that the section must not read as "no plan" or offer to plan the
+    /// day over a plan it has not found yet.
+    @State private var plansRead = false
+>>>>>>> v13.2.0-dx
     @State private var setup: LadderPlan.Kind?
     @State private var editingLadder: LadderPlan.Kind?
     @State private var choosingPlan = false
@@ -35,9 +45,16 @@ struct ForgeTrainingFlagship: View {
     @State private var openProgram: OpenedProgram?
     /// The Training Studio: the one plan for every kind of training, shown first while one is followed.
     @StateObject private var studio = StudioController()
+    /// The strength offers of today, under the plans they belong to.
+    @StateObject private var round = StrengthRoundModel()
     /// The Studio builder to open, with the system it starts from. An item, not a flag: a flag's sheet can read the
     /// system from before it was set.
     @State private var buildingStudio: StudioBuildRequest?
+    /// The way in: three questions and one workout, then the plan it was accepted as and the walk or run it starts.
+    @State private var findingFirst = false
+    @State private var firstPicked: StudioPlan?
+    @State private var firstGuided: StudioSession?
+    @EnvironmentObject private var appModel: AppModel
     #if DEBUG
     @State private var demoPage: StudioDemoPage?
     #endif
@@ -46,9 +63,11 @@ struct ForgeTrainingFlagship: View {
     private var stopped: Bool { guidance?.safety.stop ?? false }
     private var todayRoutines: [TrainingRoutine] { hub.loaded ? hub.openRoutines(on: Date()) : [] }
     /// The followed strength programme, unless it is the holder of a Studio plan's routines: the Studio card shows
-    /// those sessions, so they never appear twice.
+    /// those sessions, so they never appear twice. The empty holder every store starts with is no plan either.
     private var strengthProgram: TrainingProgram? {
-        hub.activeStrengthProgram.flatMap { StudioPlanSync.isCarrier($0) ? nil : $0 }
+        hub.activeStrengthProgram.flatMap {
+            StudioPlanSync.isCarrier($0) || $0.isUntouchedHolder(among: hub.plan.routines) ? nil : $0
+        }
     }
     private var hasStrength: Bool { strengthProgram != nil || (!todayRoutines.isEmpty && studio.active == nil) }
 
@@ -95,12 +114,17 @@ struct ForgeTrainingFlagship: View {
                 }
                 .padding(.horizontal, 4).padding(.top, 12)
             }
-            if let plan = studio.active {
-                StudioActiveCard(studio: studio, plan: plan, limits: limits, todayRoutines: todayRoutines,
+            if let plan = studio.active, let first = studio.firstSteps, StudioFirstCard.stands(first, for: plan) {
+                StudioFirstCard(studio: studio, plan: plan, state: first, limits: limits,
+                                onStart: { Task { await startFirst(plan) } },
+                                onGoOn: { buildingStudio = StudioBuildRequest(system: nil, quick: true, after: plan) })
+            } else if let plan = studio.active, plan.firstSteps?.stage != .workout {
+                StudioActiveCard(studio: studio, plan: plan, limits: limits, todayRoutines: studio.todayRoutines,
                                  onStartRoutine: onStartRoutine, onStartRoutineFromSheet: onStartRoutineFromSheet,
                                  advice: guidance?.advice)
                     .softCardTransition()
             }
+<<<<<<< HEAD
             ForEach(studio.drafts) { draft in
                 NavigationLink {
                     StudioDraftReview(studio: studio, plan: draft, limits: limits, onAsk: onAsk)
@@ -122,6 +146,9 @@ struct ForgeTrainingFlagship: View {
                 }
                 .buttonStyle(LiquidPressStyle())
             }
+=======
+            StudioDraftRows(studio: studio, limits: limits, onAsk: onAsk)
+>>>>>>> v13.2.0-dx
             if hasStrength {
                 ForgeStrengthPlanCard(program: strengthProgram, todayRoutines: todayRoutines, next: nextStrength,
                                       muscles: (todayRoutines.first ?? nextStrength?.routine).map {
@@ -141,21 +168,35 @@ struct ForgeTrainingFlagship: View {
             if let run {
                 ForgePlanTodayCard(state: run, onSettings: { editingLadder = .run }) { reload() }.softCardTransition()
             }
+<<<<<<< HEAD
             newPlanButton
+=======
+            StrengthOffersCard(model: round)
+            if let walk { ForgePlanTodayCard(state: walk, onSettings: { editingLadder = .walk }) { reload() } }
+            if let run { ForgePlanTodayCard(state: run, onSettings: { editingLadder = .run }) { reload() } }
+            if !(plansRead && hub.loaded), studio.active == nil, walk == nil, run == nil, !hasStrength {
+                ForgeLinesLoading(lines: 3).forgeCard(radius: ForgeRadius.card, padding: 16)
+            }
+            if noPlanYet { firstPlanCard } else { newPlanButton }
+>>>>>>> v13.2.0-dx
             // Asking the coach for today belongs to every kind of training, so it sits under the plans, and only
             // while no plan has a session left today (design check 2026-12-02: it sat inside the strength card).
-            if let onAsk, !anythingToday {
+            if let onAsk, plansRead, hub.loaded, !anythingToday {
                 ForgeChip(title: String(localized: "Plan today with the coach"), systemImage: "sparkles") {
                     onAsk(String(localized: "Look at my Charge, this week's training and my routines, and suggest what I should train today."))
                 }
             }
             if guidance?.offerDetailedMode == true { ForgeModeOfferLine() }
         }
+<<<<<<< HEAD
         .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: plansShown)
         .task(id: "\(repo.refreshSeq)|\(guidance?.today ?? "")|\(guidance?.safety.noProgression ?? false)") { await load() }
+=======
+        // A strength session moves the plan's rows without a refresh of the repository, so the key counts them too.
+        .task(id: "\(repo.reloadKeyWithCaches(.strength, .workouts))|\(guidance?.today ?? "")|\(guidance?.safety.noProgression ?? false)") { await load() }
+>>>>>>> v13.2.0-dx
         .sheet(item: $setup) { kind in
-            // A new walking or running plan takes over from a followed Studio plan, which rests (its done days stay).
-            TrainingLadderSetupSheet(kind: kind) { restStudioThenReload() }
+            TrainingLadderSetupSheet(kind: kind) { reload() }
         }
         .sheet(item: $editingLadder) { kind in
             TrainingLadderSetupSheet(kind: kind, existing: kind == .walk ? walk?.plan : run?.plan) { reload() }
@@ -186,14 +227,41 @@ struct ForgeTrainingFlagship: View {
         #endif
         .sheet(item: $buildingStudio) { request in
             StudioBuilderView(studio: studio, limits: limits, system: request.system, onFinished: { reload() },
-                              quick: request.quick)
+                              quick: request.quick, after: request.after)
                 .environmentObject(repo)
+        }
+        // The one workout: its sheet closes first, then the plan is taken up and the workout starts.
+        .sheet(isPresented: $findingFirst, onDismiss: {
+            guard let plan = firstPicked else { return }
+            firstPicked = nil
+            Task {
+                await studio.activate(plan, repo: repo)
+                if let followed = studio.active, followed.id == plan.id { await startFirst(followed) }
+            }
+        }) {
+            StudioFirstWorkoutSheet(studio: studio, limits: limits) { firstPicked = $0 }
+        }
+        .fullScreenCover(item: $firstGuided) { session in
+            StudioGuidedSessionView(session: session,
+                                    profile: studio.active?.setup.effectiveProfile(studio.profile) ?? studio.profile,
+                                    heartRate: { appModel.bpm },
+                                    recap: { player in
+                                        guard let plan = studio.active else { return nil }
+                                        return await studio.recap(session, plan: plan, player: player, repo: repo)
+                                    },
+                                    onFinish: { finish in
+                                        Task {
+                                            await studio.recordGuided(session, plan: studio.active, finish: finish, repo: repo)
+                                            await studio.loadFirstSteps(repo: repo)
+                                        }
+                                    },
+                                    exerciseName: studio.exerciseName)
         }
         .sheet(isPresented: $buildingStrength) {
             NavigationStack {
                 TrainingPlanBuilderView(model: hub) { saved in
                     buildingStrength = false
-                    restStudioThenReload()
+                    reload()
                     openProgram = OpenedProgram(id: saved.id)
                 }
                 .environmentObject(repo)
@@ -221,13 +289,49 @@ struct ForgeTrainingFlagship: View {
         case .system(let system):
             buildingStudio = StudioBuildRequest(system: system)
         case .coach:
-            onAsk?(String(localized: "Let us build a new training plan in the Training Studio together. Look at my data first and only ask me what you cannot find there."))
+            onAsk?(StudioCoachTexts.build)
         case .importText(let text):
-            onAsk?(String(localized: "Import this training plan into the Training Studio as a draft:") + "\n\n" + text)
+            onAsk?(StudioCoachTexts.importing(text))
         case .strength: buildingStrength = true
         case .walk: setup = .walk
         case .run: setup = .run
         }
+    }
+
+    /// Everything has been read, no plan is followed or drafted, hardly any training lately, and none is stopped.
+    private var noPlanYet: Bool {
+        plansRead && hub.loaded && studio.newcomer && studio.active == nil && studio.drafts.isEmpty && walk == nil && run == nil
+            && !hasStrength && nextStrength == nil && !stopped
+    }
+
+    /// Starts the followed first workout, today's even when it was made for another day.
+    private func startFirst(_ plan: StudioPlan) async {
+        let plan = await studio.firstWorkoutToday(plan, repo: repo)
+        guard let session = plan.sessions(on: studio.today).first else { return }
+        guard session.family.isStrength else { firstGuided = session; return }
+        if let routine = await studio.firstRoutine(of: session, in: plan, repo: repo) { onStartRoutine(routine) }
+    }
+
+    /// The first-run moment of the tab: one workout now, with a planned week and every other way behind it.
+    private var firstPlanCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(StudioFirstText.cardTitle).font(.system(.title3, weight: .bold))
+                    .foregroundStyle(ForgeColor.text)
+                Text(StudioFirstText.cardBody).font(.system(.subheadline))
+                    .foregroundStyle(ForgeColor.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            StudioFirstButton(title: StudioFirstText.cardStart) { findingFirst = true }
+            VStack(spacing: 0) {
+                Button(TrainingFlagshipText.firstPlanStart) { buildingStudio = StudioBuildRequest(system: nil, quick: true) }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                Button(TrainingFlagshipText.firstPlanOther) { choosingPlan = true }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.trainingAccent)
+            .buttonStyle(.plain)
+        }
+        .forgeCard(radius: ForgeRadius.card, padding: 16)
     }
 
     /// One plain, clearly placed way to a new plan, under the plans there are.
@@ -254,21 +358,33 @@ struct ForgeTrainingFlagship: View {
 
     private func reload() { Task { await load() } }
 
-    private func restStudioThenReload() {
-        Task {
-            if let plan = studio.active { await studio.rest(plan, repo: repo) }
-            await load()
-        }
-    }
+    /// Where a plan's last read is kept in memory, by day: today's session belongs to today.
+    static func ladderKey(_ kind: LadderPlan.Kind) -> String { ForgeLastValues.dayKey("training.ladder." + kind.rawValue) }
 
+    /// The two plans and the Studio read side by side; none depends on another.
     private func load() async {
         let hold = guidance?.safety.noProgression ?? false
-        walk = await TrainingLadderState.read(repo: repo, kind: .walk, hold: hold)
-        run = await TrainingLadderState.read(repo: repo, kind: .run, hold: hold)
-        await studio.load(repo: repo)
-        await studio.loadAgeLess(repo: repo, age: profileStore.exactAge, sexValue: profileStore.sex)
+        let repo = repo, studio = studio, age = profileStore.exactAge, sex = profileStore.sex
+        async let walkRead = TrainingLadderState.read(repo: repo, kind: .walk, hold: hold)
+        async let runRead = TrainingLadderState.read(repo: repo, kind: .run, hold: hold)
+        async let studioRead: Void = studio.load(repo: repo)
+        async let ageLessRead: Void = studio.loadAgeLess(repo: repo, age: age, sexValue: sex)
+        let (walkState, runState) = await (walkRead, runRead)
+        if !Task.isCancelled {
+            walk = walkState
+            run = runState
+            ForgeLastValues.keep(walkState, Self.ladderKey(.walk))
+            ForgeLastValues.keep(runState, Self.ladderKey(.run))
+        }
+        await studioRead
+        if !Task.isCancelled { plansRead = true }
+        if !Task.isCancelled { await round.load(repo: repo) }
+        await ageLessRead
         #if DEBUG
         if let page = StudioDemoPage.requested {
+            if page == .triathlon { await studio.seedDemoTriathlon(repo: repo) }
+            if page == .triathlonRace { await studio.seedDemoTriathlonRace(repo: repo) }
+            if page.showsRace { await studio.seedDemoRace(repo: repo) }
             if page == .builder { buildingStudio = StudioBuildRequest(system: nil) } else { demoPage = page }
         }
         #endif
@@ -448,8 +564,14 @@ struct ForgeLadderPlanPage: View {
     let kind: LadderPlan.Kind
     @EnvironmentObject private var repo: Repository
     @Environment(\.dismiss) private var dismiss
+    /// The plan as the Training tab last read it, so the page opens drawn; read again behind it.
     @State private var state: TrainingLadderState?
     @State private var confirmEnd = false
+
+    init(kind: LadderPlan.Kind) {
+        self.kind = kind
+        _state = State(initialValue: ForgeLastValues.value(ForgeTrainingFlagship.ladderKey(kind)))
+    }
 
     var body: some View {
         ScrollView {
@@ -488,6 +610,17 @@ struct ForgeLadderPlanPage: View {
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .padding(.top, 8)
                     }
+<<<<<<< HEAD
+=======
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .forgeCard(radius: ForgeRadius.card, padding: 16)
+                    Button(TrainingFlagshipText.endPlan, role: .destructive) { confirmEnd = true }
+                        .font(.system(.body, weight: .semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .padding(.top, 8)
+                } else {
+                    ForgePageLoading(cards: 3)
+>>>>>>> v13.2.0-dx
                 }
             }
             .padding(16)
@@ -505,7 +638,10 @@ struct ForgeLadderPlanPage: View {
 
     private func load() async {
         let hold = repo.trainingGuidance?.safety.noProgression ?? false
-        state = await TrainingLadderState.read(repo: repo, kind: kind, hold: hold)
+        let read = await TrainingLadderState.read(repo: repo, kind: kind, hold: hold)
+        guard !Task.isCancelled else { return }
+        state = read
+        ForgeLastValues.keep(read, ForgeTrainingFlagship.ladderKey(kind))
     }
 
     /// How far the plan has come, 0 to 1: the race plan with the weeks gone, a ladder with its stages. One rule for
@@ -684,6 +820,10 @@ struct ForgeStrengthPlanCard: View {
                         // 2026-12-05): legs day and push day read apart at a glance.
                         if let muscles, !muscles.isEmpty {
                             TrainingMusclePicture(values: muscles, showsBack: true, height: 52)
+                        } else if program != nil {
+                            GoalHeroImage(name: "strengthPlanPhoto")
+                                .frame(width: 56, height: 44)
+                                .clipShape(RoundedRectangle(cornerRadius: ForgeRadius.inner))
                         } else {
                             ForgeSymbolTile(symbol: "dumbbell.fill", tint: TrainingLane.strength.color, size: 44)
                         }
@@ -847,8 +987,12 @@ struct ForgeNewPlanSheet: View {
 /// ago (`FitnessProfile`), the biggest real change as the headline, no total and no comparison with others.
 struct ForgeFitnessProfileCard: View {
     let history: ResolvedStrengthHistory
+    /// False while the strength history is still being read: the card keeps what it shows until it is there.
+    var historyReady = true
     @EnvironmentObject private var repo: Repository
-    @State private var profile: FitnessProfile.Profile?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The profile as the last read in this run found it (`ForgeLastValues`), kept while the next read runs.
+    @State private var profile: FitnessProfile.Profile? = ForgeLastValues.value(ForgeLastValues.dayKey("training.fitnessProfile"))
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -863,7 +1007,10 @@ struct ForgeFitnessProfileCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                     // The areas as compact tiles side by side (design round 2026-12-02, third pass): three short
                     // answers read at a glance, where three full-width rows made a list of them.
-                    HStack(alignment: .top, spacing: 8) {
+                    // Under each other at the accessibility text sizes, where a third of the width breaks the words.
+                    let areas = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+                    areas {
                         ForEach(profile.changes, id: \.dimension) { c in dimensionTile(c) }
                     }
                     .fixedSize(horizontal: false, vertical: true)
@@ -873,9 +1020,14 @@ struct ForgeFitnessProfileCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .forgeCard(radius: ForgeRadius.card, padding: 16)
+            } else {
+                ForgeLinesLoading(lines: 3).forgeCard(radius: ForgeRadius.card, padding: 16)
             }
         }
-        .task(id: "\(repo.refreshSeq)|\(history.workouts.count)") { await load() }
+        .task(id: "\(repo.refreshSeq)|\(history.workouts.count)|\(historyReady)") {
+            guard historyReady else { return }
+            await load()
+        }
     }
 
     /// The dimension's symbol and the colour of its measure.
@@ -926,9 +1078,12 @@ struct ForgeFitnessProfileCard: View {
         let offset = TimeZone.current.secondsFromGMT()
         let lifts = ids.map { StrengthSession.exerciseHistory(templateId: $0, workouts: history.workouts,
                                                               templates: history.templates, tzOffsetSeconds: offset) }
-        profile = FitnessProfile.profile([FitnessProfile.endurance(vo2, today: today),
-                                          FitnessProfile.strength(lifts, today: today),
-                                          FitnessProfile.movement(steps, today: today)])
+        guard !Task.isCancelled else { return }
+        let read = FitnessProfile.profile([FitnessProfile.endurance(vo2, today: today),
+                                           FitnessProfile.strength(lifts, today: today),
+                                           FitnessProfile.movement(steps, today: today)])
+        profile = read
+        ForgeLastValues.keep(read, ForgeLastValues.dayKey("training.fitnessProfile"))
     }
 }
 
@@ -943,8 +1098,16 @@ extension LadderPlan.Kind: @retroactive Identifiable {
 /// both shared with Android.
 struct ForgeWhatWorksCard: View {
     let history: ResolvedStrengthHistory
+    /// False while the strength history is still being read: the card keeps what it shows until it is there.
+    var historyReady = true
     @EnvironmentObject private var repo: Repository
+<<<<<<< HEAD
     @State private var findings: [WhatWorks.Finding] = []
+=======
+    /// The findings as the last read in this run found them (`ForgeLastValues`), kept while the next read runs.
+    @State private var findings: [WhatWorks.Finding] = ForgeLastValues.value(ForgeLastValues.dayKey("training.whatWorks")) ?? []
+    @State private var explaining = false
+>>>>>>> v13.2.0-dx
     @State private var expanded = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -982,7 +1145,10 @@ struct ForgeWhatWorksCard: View {
                 .softCardTransition()
             }
         }
-        .task(id: "\(repo.refreshSeq)|\(history.workouts.count)") { await load() }
+        .task(id: "\(repo.refreshSeq)|\(history.workouts.count)|\(historyReady)") {
+            guard historyReady else { return }
+            await load()
+        }
     }
 
     /// The pair's symbol and the colour of the measure it is about (Charge, training, sleep).
@@ -1027,7 +1193,7 @@ struct ForgeWhatWorksCard: View {
         // Plain words, the clear stage in the measure's colour (design round 2026-12-02): no capsule, no symbol.
         return Text(WhatWorksText.stage(stage))
             .font(.system(.caption, weight: .semibold))
-            .lineLimit(1)
+            .lineLimit(2).multilineTextAlignment(.trailing)
             .foregroundStyle(clear ? tint : ForgeColor.secondary)
     }
 
@@ -1088,6 +1254,7 @@ struct ForgeWhatWorksCard: View {
     private func load() async {
         let today = Repository.localDayKey(Date())
         let days = repo.days.map { WhatWorksFeed.Day(day: $0.day, recovery: $0.recovery, sleepMinutes: $0.totalSleepMin) }
+<<<<<<< HEAD
         let journal = await repo.journalEntries(days: 365).filter(\.answeredYes)
             .map { (day: $0.day, question: $0.question, notes: $0.notes) }
         let offset = TimeZone.current.secondsFromGMT()
@@ -1110,6 +1277,33 @@ struct ForgeWhatWorksCard: View {
         }.value
         guard !Task.isCancelled, found != findings else { return }
         withAnimation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion)) { findings = found }
+=======
+        // The journal, the workouts and the food log are read side by side; none depends on another.
+        let repo = repo
+        async let journalRead = repo.journalEntries(days: 365)
+        async let workoutsRead = repo.workoutRows(days: 365)
+        async let foodRead: [WhatWorksFeed.CarbIntake] = Self.carbs(repo: repo, today: today)
+        let ids = Set(history.workouts.flatMap { $0.exercises.compactMap(\.templateId) })
+        let offset = TimeZone.current.secondsFromGMT()
+        let lifts = ids.map { StrengthSession.exerciseHistory(templateId: $0, workouts: history.workouts,
+                                                              templates: history.templates, tzOffsetSeconds: offset) }
+        let journal = await journalRead.filter(\.answeredYes)
+            .map { (day: $0.day, question: $0.question, notes: $0.notes) }
+        let cardio = CardioSession.sessions(await workoutsRead, tzOffsetSeconds: offset)
+        let carbs = await foodRead
+        guard !Task.isCancelled else { return }
+        findings = WhatWorksFeed.displayOrder(WhatWorksFeed.findings(days: days, journal: journal, lifts: lifts,
+                                                                      cardio: cardio, carbs: carbs,
+                                                                      tzOffsetSeconds: offset, today: today))
+        ForgeLastValues.keep(findings, ForgeLastValues.dayKey("training.whatWorks"))
+    }
+
+    /// The year's carbohydrate intakes from the food log, empty without a store.
+    private static func carbs(repo: Repository, today: String) async -> [WhatWorksFeed.CarbIntake] {
+        guard let store = await repo.storeHandle() else { return [] }
+        let from = WeeklyDigestEngine.addDays(today, -365)
+        return FoodCarbIntake.intakes((try? await store.foodLogEntries(from: from, to: today)) ?? [])
+>>>>>>> v13.2.0-dx
     }
 }
 
@@ -1183,7 +1377,7 @@ struct ForgeEnoughWeekCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 ForgeSymbolTile(symbol: symbol, tint: tint, size: 28)
-                Text(label).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).lineLimit(1)
+                Text(label).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).lineLimit(2)
             }
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(verbatim: "\(value)").font(.system(.title2, design: .rounded, weight: .semibold))
@@ -1315,4 +1509,8 @@ struct StudioBuildRequest: Identifiable {
     let id = UUID()
     let system: StudioSystem?
     var quick = false
+    /// Starts with a race as its goal.
+    var race = false
+    /// The first four weeks it goes on from.
+    var after: StudioPlan? = nil
 }

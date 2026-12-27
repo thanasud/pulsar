@@ -5,9 +5,11 @@ import UserNotifications
 import UIKit
 import StrandAnalytics
 import StrandCore
+import StrandPush
 import StrandTraining
 import WhoopStore
 import WhoopProtocol
+import HealthKit
 
 /// Owns the long-lived iOS services without forwarding their high-frequency `objectWillChange` streams
 /// into the `App` scene. Live HR, repository snapshots and HealthKit progress are observed by the small
@@ -60,8 +62,15 @@ struct StrandiOSApp: App {
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.hundred.rawValue
 
     init() {
+<<<<<<< HEAD
         // Before any locale read: English in a Buddhist region gets Gregorian. Thai keeps its year.
         AppLanguage.applyProcessLocale()
+=======
+        // Cold start to Today's first values, for Instruments' Points of Interest (`NoopSignposts`, W2-7).
+        NoopSignposts.launchBegan()
+        // "Delete everything" (package E) erases here, before anything below opens a file or reads a setting.
+        FullErase.runPendingIfPresent()
+>>>>>>> v13.2.0-dx
         // The scores' translated names, when the wearer chose them, before anything reads a string (`ScoreNaming`).
         ScoreNamesBundle.installIfChosen()
         #if os(iOS)
@@ -151,6 +160,10 @@ struct StrandiOSApp: App {
             model.session.strength?.adjustRestFromActivity(sessionId: sessionId,
                                                            expectedEnd: end, seconds: seconds)
         }
+        // The Control Center controls (iOS 18) run in this process too, also when iOS launches NOOP just for one.
+        ControlCenterBridge.install(model: model)
+        // The Log widget's taps as well.
+        QuickLogWidgetBridge.install(repo: model.repo)
         SemanticMemoryBackgroundTask.attach(coach: model.coach)
         // The scheduled morning brief's BGTask handler, registered before launch finishes for the same
         // reason as the three above: iOS only delivers a task whose identifier was registered at launch
@@ -227,24 +240,25 @@ struct StrandiOSApp: App {
         model.strengthWorkoutWatchStateSink = { [weak services] state in
             services?.watch.sendStrengthWorkoutState(state)
         }
+        services.watch.importsHealthWorkouts = { [weak bridge] in bridge?.auth == .authorized }
         model.isStrengthCompanionReachable = { [weak services] in
             services?.watch.isWatchReachable == true
+        }
+        // The Apple Watch's live heart rate, on demand (Live, a cardio workout, a Live Session), and the newest
+        // Apple Health reading for a watch wearer when no session streams (`LiveHeartRateHub`).
+        let heartRateStore = HKHealthStore()
+        model.liveHeartRate.driver = WatchLiveHeartRateDriver(bridge: services.watch, store: heartRateStore)
+        model.liveHeartRate.fetchHealthRecent = {
+            await WatchLiveHeartRateDriver.latestHealthHeartRate(store: heartRateStore)
         }
         // Live cardio runs as a system workout session where the OS offers one (iOS 26+). Reattach one the
         // system kept alive across a relaunch, or end it if NOOP restored no workout to go with it.
         model.systemWorkoutSession = PhoneWorkoutSession()
         Task { @MainActor in await model.recoverSystemWorkoutSession() }
-        // Tapping a scheduled morning-brief notification routes to Coach through the SAME NavRouter the
-        // shell observes — the services box owns it, so the closure captures that one rather than
-        // building a second router nothing is listening to.
-        NotificationPresenter.shared.onCoachBriefTapped = { [weak services] in
-            services?.router.openCoach()
-        }
-        NotificationPresenter.shared.onGoalTapped = { [weak services] in
-            services?.router.openGoals()
-        }
-        NotificationPresenter.shared.onJournalTapped = { [weak services] in
-            services?.router.openJournal()
+        // A tapped notification opens its page through the SAME NavRouter the shell observes: the services box owns
+        // it, so the closure captures that one rather than building a second router nothing is listening to.
+        NotificationPresenter.shared.onTapped = { [weak services] tap in
+            Task { @MainActor in services?.router.open(notification: tap) }
         }
         JournalReminder.refresh()
         // The pull gesture's sources, set once here for the same reason `AppModel.healthWriteBack` is a
@@ -311,9 +325,18 @@ struct StrandiOSApp: App {
             })
         ForgeConnectedRefresh.shared.strap = (
             isReady: { model.live.connected && model.live.bonded },
+<<<<<<< HEAD
             ask: { model.ble.syncNow() },
             note: { StrapRefreshNote.resolve(hasStrap: model.ble.strapLinkFacts.hasStrap, ready: model.live.connected,
                                              syncing: model.live.backfilling) })
+=======
+            isPaired: {
+                guard let registry = model.deviceRegistry,
+                      let active = registry.devices.first(where: { $0.id == registry.activeDeviceId }) else { return false }
+                return SourceIdentity.isWhoop(active) && active.peripheralId?.isEmpty == false
+            },
+            ask: { model.ble.syncNow() })
+>>>>>>> v13.2.0-dx
         // One line per pull, always on, so the next report does not need an evening of guessing: it was
         // the Android log that made the same feature provable there within seconds.
         ForgeConnectedRefresh.shared.log = { line in model.live.append(log: line, domain: nil) }
@@ -335,8 +358,20 @@ struct StrandiOSApp: App {
         // scenePhase pass below starts the offload and wrote to Health in parallel with it, so a night
         // synced on open only reached Health at the next launch. Weak so the scene owns the bridge's
         // lifetime; the bridge no-ops unless Health was authorized.
+        // Self-hosted push (Experimental, off by default): reads the same store, runs after an offload, on open
+        // and from its own best-effort background refresh. It does nothing while push is not set up.
+        SelfHostedPushRunner.shared.storeProvider = { [weak model] in await model?.repo.storeHandle() }
+        // Food blocks from the agent inbox join the Food page's queue (`FoodBlockInbox`, the app group's defaults),
+        // which the shortcut fills too; the page opens each in the preview. Installing hands over any waiting ones.
+        // A text the queue could not keep (no app-group defaults) stays in the push inbox's own queue (`deferred`).
+        PushFoodInbox.shared.install { text in
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .rejected(reason: "empty") }
+            return FoodBlockInbox.put(text) ? .accepted : .deferred
+        }
+        SelfHostedPushBackgroundScheduler.register()
         model.healthWriteBack = { [weak bridge, weak model] in
             _ = await bridge?.writeBackAfterNewData()
+            await SelfHostedPushRunner.shared.runIfReady()
             // New data is also the moment a workout note or the evening recap may be due (new design only).
             await model?.coach.runForgeNotesInBackground()
             // A night that just arrived takes "last night is missing" back off the page.
@@ -348,6 +383,7 @@ struct StrandiOSApp: App {
         WindowGroup {
             iOSRootView(model: model)
                 .environmentObject(model)
+                .environmentObject(model.liveHR)
                 .environmentObject(model.ble)   // #334: Today pull-to-sync reads BLEManager (no HR churn)
                 .environmentObject(model.live)
                 .environmentObject(model.repo)
@@ -479,7 +515,7 @@ struct StrandiOSApp: App {
                 // `HRPublishThrottle` (60 s, mirroring Android's PushGate HR cadence). `publishLive` then
                 // updates the saved live fields without re-reading the full Rest series, while the throttle
                 // still bounds the App-Group writes + WidgetKit timeline reloads.
-                .onReceive(model.$bpm.dropFirst()) { _ in
+                .onReceive(model.liveHR.$bpm.dropFirst()) { _ in
                     guard scenePhase == .active else { return }
                     guard WidgetSnapshot.HRPublishThrottle.admit() else { return }
                     Task { await WidgetSnapshot.publishLive(from: model) }
@@ -522,6 +558,8 @@ struct StrandiOSApp: App {
                         router.openEnergy()
                     } else if url.scheme == "noop", url.host == "food" {
                         router.openFood()
+                    } else if url.scheme == "noop", url.host == "coach" {
+                        router.openCoach()
                     } else if url.scheme == "noop", url.host == "goals" {
                         // noop://goals or noop://goals/<uuid> from the goal widget and accessories.
                         router.openGoals(goalId: UUID(uuidString: url.lastPathComponent))
@@ -530,6 +568,7 @@ struct StrandiOSApp: App {
                         switch link {
                         case .sleep: router.openSleep()
                         case .detail(let route): router.openTodayDetail(route)
+                        case .healthTab: router.requestedDestination = .healthTab
                         }
                     }
                 }
@@ -556,6 +595,9 @@ struct StrandiOSApp: App {
                     watch.activate()
                     await watch.pushLatest(from: model)
                 }
+                #if DEBUG
+                .task { await health.debugSeedIfRequested() }
+                #endif
         }
         // HealthKit authorization is intentionally NOT requested on launch. The system permission
         // dialog without prior in-app rationale violates Apple HIG / App Review guidance — the user
@@ -567,6 +609,8 @@ struct StrandiOSApp: App {
         // safe no-op until the user opts in.
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .background { model.saveStressState() }
+            // An entry made in the app shows on the Log widget too, and a new medication in its choices.
+            if phase != .background { Task { @MainActor in await QuickLogWidgetBridge.refresh(repo: model.repo) } }
             if phase == .active {
                 model.traceAppState("foreground")
                 // The weight widgets' dates count down and a weigh-in may have arrived from Apple Health.
@@ -616,6 +660,9 @@ struct StrandiOSApp: App {
                 // the check-in is on and set to .afterWake; keeps the repeating trigger in step with the
                 // user's actual wake time rather than a clock time that drifts out of sync.
                 Task { await CoachCheckIn.refreshDynamicScheduleIfNeeded(repo: model.repo) }
+                // The dial "How much should Forge say?" governs every notification (decision 3): read it, plan the
+                // reminders again when it changed, and count the planned ones that arrived while the app was away.
+                Task { await VoiceGate.refresh() }
                 // The food reminders are single notifications planned with their words; plan them again from
                 // the log as it now stands, so they keep coming without the Nutrition tab being opened.
                 Task { await FoodReminders.replan(repo: model.repo, profile: Repository.analyticsProfile(model.profile)) }
@@ -651,6 +698,7 @@ struct StrandiOSApp: App {
                         }
                     )
                     await PlanReconciliationCoordinator.reconcile(repo: model.repo)
+                    await SelfHostedPushRunner.shared.runIfReady()
                     await GoalTrackingStore.shared.refresh(repo: model.repo)
                     await WidgetSnapshot.publish(from: model)
                     // Push the wrist on the SAME refresh as the Home-screen widget so the watch, the
@@ -669,6 +717,8 @@ struct StrandiOSApp: App {
                 // Leaving the screen is the last moment NOOP is sure to be running: a swipe away ends it from
                 // here. Three hours on, with no sync since, the reminder shows.
                 model.rearmSyncReminder()
+                // A dial changed on the way out (a pause, "quiet") reaches the reminders planned ahead now.
+                Task { await VoiceGate.refresh() }
                 // Re-submit on every transition because iOS may discard an old best-effort request.
                 Task {
                     HealthWritebackBackgroundScheduler.updateSchedule(
@@ -681,6 +731,7 @@ struct StrandiOSApp: App {
                 // or the next launch to drain it. Re-submitting on the way out costs nothing when
                 // nothing is owed, because it is skipped entirely.
                 if RescoreBackgroundScheduler.isRescoreOwed { RescoreBackgroundScheduler.schedule() }
+                SelfHostedPushBackgroundScheduler.schedule()
                 // #114: capture the LAST in-app live state on the way out so the Home widget matches what
                 // the user just saw — its battery/HR/score otherwise lag to the last FOREGROUND refreshSeq
                 // bump. One reload per app-exit is low-frequency and well within WidgetKit's daily budget.
@@ -771,6 +822,8 @@ private struct iOSRootView: View {
             if !onboarded && !demoBypass {
                 OnboardingWizard(onFinished: {
                     onboarded = true
+                    // The watch chosen in setup is the device from now on, not only after the first Health import.
+                    Task { await model.applySetupDeviceChoice() }
                     // A brand-new user just saw the expectations in onboarding — don't also pop the
                     // changelog at them; mark them current.
                     lastSeenChangelog = AppChangelog.currentVersion
@@ -828,9 +881,12 @@ private struct iOSRootView: View {
 
     /// DEBUG: launched with --demo-seed or --demo-data (the shared demo account Android seeds), skip the first-run gates (onboarding / terms / What's New) so the
     /// FULL shell with the tab bar renders populated for verification + screenshots. No-op in Release.
+    /// `--demo-fresh` skips the same gates and seeds nothing (every seeder keys on the other two arguments), so a fresh
+    /// install shows each page's empty state (docs/fork/demo-capture.md).
     private var demoBypass: Bool {
         #if DEBUG
-        return CommandLine.arguments.contains("--demo-seed") || CommandLine.arguments.contains("--demo-data")
+        let args = CommandLine.arguments
+        return args.contains("--demo-seed") || args.contains("--demo-data") || args.contains("--demo-fresh")
         #else
         return false
         #endif
@@ -945,7 +1001,6 @@ enum DemoScreens {
         case "bodysite": return AnyView(BodySiteDemoHost())
         case "strengthsession": return AnyView(StrengthSessionDemoHost())
         case "energyplan": return AnyView(EnergyPlanView())
-        case "health":   return AnyView(HealthView())
         case "insights": return AnyView(InsightsView())
         case let route where route.hasPrefix("journal-"):
             return AnyView(ForgeJournalDemo(part: String(route.dropFirst("journal-".count))))

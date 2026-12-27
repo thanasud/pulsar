@@ -1,5 +1,6 @@
 import Foundation
 import StrandCore
+import StrandTraining
 import WhoopStore
 
 /// The settings the Android Settings pages read and write through `prefs.read` and `prefs.write` (Android parity plan
@@ -11,7 +12,17 @@ import WhoopStore
 /// goal image (`CoreGoalState`), so they live there and nowhere else; the training and unit keys stay in the core's
 /// UserDefaults, where their readers look.
 enum CorePrefs {
-    private enum Kind { case int(ClosedRange<Int>), bool, weekdays, string(Set<String>) }
+    /// `json`: a setting the core stores as one JSON string; the closure answers whether it reads it.
+    private enum Kind { case int(ClosedRange<Int>), bool, weekdays, string(Set<String>), json(@Sendable (Data) -> Bool) }
+
+    private static func reads<T: Decodable>(_ type: T.Type) -> @Sendable (Data) -> Bool {
+        { (try? JSONDecoder().decode(T.self, from: $0)) != nil }
+    }
+
+    /// The strength settings the core keeps in its own UserDefaults and writes itself (an accepted offer changes one),
+    /// so the backup takes them from here and a restore puts them back here (`CoreBackup`). Apple keeps the same keys.
+    static let strengthKeys = [WarmupSteps.settingsKey, RestTimerRules.settingsKey, OwnedWeights.settingsKey,
+                               StrengthAdjustments.settingsKey]
 
     private static let keys: [String: Kind] = [
         "goals.limit.longTerm": .int(1...10),
@@ -29,6 +40,10 @@ enum CorePrefs {
         "units.system": .string(["metric", "imperial"]),
         "training.effortScale": .string(["off", "rir", "rpe"]),
         StepsSource.defaultsKey: .string(Set(StepsSource.allCases.map(\.rawValue))),
+        WarmupSteps.settingsKey: .json(reads([WarmupStep].self)),
+        RestTimerRules.settingsKey: .json(reads(RestTimerRules.self)),
+        OwnedWeights.settingsKey: .json(reads(OwnedWeights.self)),
+        StrengthAdjustments.settingsKey: .json(reads(StrengthAdjustments.self)),
     ]
 
     /// The goal settings: what the goal code reads through `GoalPreferences.standard`, and the goal pages' hints
@@ -125,6 +140,9 @@ enum CorePrefs {
         case .string(let allowed):
             guard let s = value as? String, allowed.contains(s) else { return nil }
             return s
+        case .json(let reads):
+            guard let s = value as? String, reads(Data(s.utf8)) else { return nil }
+            return s
         }
     }
 
@@ -137,24 +155,19 @@ enum CorePrefs {
         case .int: return (value as? NSNumber)?.intValue
         case .bool: return (value as? Bool) ?? (value as? NSNumber)?.boolValue
         case .weekdays: return (value as? [Any])?.compactMap { ($0 as? NSNumber)?.intValue }
-        case .string: return value as? String
+        case .string, .json: return value as? String
         }
     }
 
-    /// Commits `change` to the goal image. A conflict with another writer (the goal screens commit too) is tried again
-    /// on the newer image, so a tap is not lost to a refresh that saved a moment earlier. False when the store fails.
+    /// Commits `change` to the goal image; `CoreGoalState.change` tries again when another writer was faster, so a tap
+    /// is not lost to a refresh that saved a moment earlier. False when the store fails.
     @MainActor
     private static func commit(store: WhoopStore, _ change: (GoalPreferenceImage) -> Void) async -> Bool {
-        for _ in 0..<3 {
-            do {
-                try await CoreGoalState.change(store: store) { change($0.preferences) }
-                return true
-            } catch CoreGoalState.Failure.concurrentChange {
-                continue
-            } catch {
-                return false
-            }
+        do {
+            try await CoreGoalState.change(store: store) { change($0.preferences) }
+            return true
+        } catch {
+            return false
         }
-        return false
     }
 }

@@ -26,6 +26,10 @@ struct StudioSessionSheet: View {
     var onRate: ((String, Bool) -> Void)? = nil
     /// The session's one nutrition line (round-2 plan C.P3.4), nil when none applies.
     var nutrition: StudioNutrition.SessionLine? = nil
+    /// The thresholds the other rides aim at and a file of this session is written with (`SessionFileSheet`); nil offers
+    /// neither.
+    var profile: AthleteProfile? = nil
+    @State private var filesOpen = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -46,6 +50,9 @@ struct StudioSessionSheet: View {
                     }
                 }
                 .safeAreaInset(edge: .bottom) { actions }
+        }
+        .sheet(isPresented: $filesOpen) {
+            SessionFileSheet(session: session, profile: profile, poolLengthM: setup?.poolLengthM ?? 25)
         }
         // Training's one control colour, as on the Training page; the kinds keep their colours for data.
         .tint(ForgeColor.trainingAccent)
@@ -115,6 +122,15 @@ struct StudioSessionSheet: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 8) {
             dayAndLength
+            variants
+            if let tip = StudioSessionText.tip(session) {
+                Label {
+                    Text(tip).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "lightbulb.fill").foregroundStyle(ForgeColor.trainingAccent)
+                }
+            }
             if let nutrition {
                 Label {
                     Text(StudioNutritionText.line(nutrition)).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
@@ -123,10 +139,48 @@ struct StudioSessionSheet: View {
                     Image(systemName: "fork.knife").foregroundStyle(ForgeColor.nutritionInk)
                 }
             }
+            if profile != nil, !SessionFile.formats(for: session).isEmpty {
+                Button { filesOpen = true } label: {
+                    HStack {
+                        Text("Save as a file").foregroundStyle(ForgeColor.text)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
             .padding(.horizontal, 16).padding(.vertical, 12)
             .frame(maxWidth: .infinity)
             .background(ForgeColor.card, in: RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous))
+    }
+
+    /// The same session another way: another ride of its kind, or the run on a treadmill.
+    @ViewBuilder private var variants: some View {
+        let rides = profile.map { StudioSessionSheetLogic.rides(for: session, profile: $0) } ?? []
+        if !rides.isEmpty {
+            HStack {
+                Text(String(localized: "Another ride"))
+                Spacer()
+                Menu {
+                    ForEach(rides, id: \.label) { ride in
+                        Button(ride.label) { session = ride.session }
+                    }
+                } label: {
+                    Label(String(localized: "Choose"), systemImage: "chevron.up.chevron.down")
+                        .frame(minHeight: 44)
+                }
+                .tint(ForgeColor.trainingAccent)
+            }
+        }
+        if let onTreadmill = StudioSessionSheetLogic.treadmill(session) {
+            Toggle(String(localized: "On a treadmill"), isOn: Binding { onTreadmill } set: {
+                session = StudioSessionSheetLogic.setTreadmill(session, $0)
+            })
+        }
     }
 
     private var dayAndLength: some View {

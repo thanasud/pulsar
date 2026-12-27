@@ -1,12 +1,13 @@
 package com.noop.data
 
+import com.noop.core.BackupFailures
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /**
- * Fork (DX23876), Android without Room: the classic backup screens go through the core (`CoreBackup`), and these are
- * the sentences they show for the core's result codes. The archive checks themselves are the Swift `BackupArchive`'s
+ * Fork (DX23876), Android without Room: the classic backup screens go through the core (`CoreBackup`), and the
+ * core words its result codes. The archive checks themselves are the Swift `BackupArchive`'s
  * and are tested there (`BackupArchiveTests`).
  */
 class DataBackupFacadeTest {
@@ -16,18 +17,10 @@ class DataBackupFacadeTest {
     }
 
     @Test
-    fun aRoomBackupIsNoLongerForeignButOtherFilesStillAre() {
-        // The core converts a Room backup, so "foreignBackup" now only reaches here for another app's database.
-        assertTrue(DataBackup.importFailure("foreignBackup").startsWith("That file is not a NOOP backup"))
-        assertTrue(DataBackup.importFailure("damaged").startsWith("This backup file is damaged"))
-        assertTrue(DataBackup.importFailure("contentDamaged").startsWith("This backup file is damaged"))
-        assertEquals("The backup archive doesn't contain a database file.", DataBackup.importFailure("noDatabaseEntry"))
-    }
-
-    @Test
-    fun anUnknownCodeIsShownRatherThanHidden() {
-        assertEquals("Import failed, your data is unchanged: copyFailedKept:disk",
-                     DataBackup.importFailure("copyFailedKept:disk"))
-        assertEquals("Couldn't export: write:disk full", DataBackup.exportFailure("write:disk full"))
+    fun aFailureIsNamedByItsKindAndNeverByItsMessage() {
+        // The words for a code are the core's (`ImportProblemTextTests` and `BackupProblemTextTests` there).
+        assertEquals("write:IOException", BackupFailures.code(java.io.IOException("/storage/anna.noopbak")))
+        assertFalse(BackupFailures.text("write:EIO", restoring = false).contains("EIO"))
+        assertFalse(BackupFailures.text("importFailed:EIO", restoring = true).contains("EIO"))
     }
 }

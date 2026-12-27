@@ -3,28 +3,6 @@ import UIKit
 import StrandCore
 import StrandDesign
 
-/// "Fetch now" on every tab a connected source feeds: pull down, and each of them is asked.
-///
-/// The gesture is not new to this app — the classic Today screen has synced the strap on a pull for a
-/// long time. What the new design lost is not the gesture on this phone but its MEANING: all four Forge
-/// tabs still pull, and all four only re-read the store, so the spinner turned and nothing was fetched.
-/// (That is also why this is wired into each tab's existing `.refreshable` rather than added above it:
-/// an outer one never fires, the inner gesture wins, and five pulls on the owner's iPhone proved it.)
-/// So a pull asks the SOURCES, not the store and not the strap alone, because a wearer does not know
-/// which of them feeds the card they are looking at.
-///
-/// Who may be asked, how often, and what the one line says is `ConnectedSourceRefresh` in the shared
-/// core, so this phone and the other cannot come to different conclusions about the same pull. What is
-/// this side's is the wording and the wiring: the sources are closures, set once by the app scene, for
-/// the same reason `AppModel.healthWriteBack` is one — HealthKit and the strap live in iOS-only types
-/// this view layer should not reach into.
-enum ForgeRefreshTab: String, CaseIterable, Sendable {
-    case today
-    case training
-    case sleep
-    case health
-}
-
 @MainActor
 final class ForgeConnectedRefresh: ObservableObject {
     static let shared = ForgeConnectedRefresh()
@@ -58,9 +36,15 @@ final class ForgeConnectedRefresh: ObservableObject {
 
     var health: Hook?
     var hevy: Hook?
+<<<<<<< HEAD
     /// The strap is asked and not awaited: an offload runs for minutes behind its own progress. `note` is what a pull
     /// says about it beside the verdict on the others.
     var strap: (isReady: @MainActor () -> Bool, ask: @MainActor () -> Void, note: @MainActor () -> StrapRefreshNote?)?
+=======
+    /// The strap is asked and not awaited: an offload runs for minutes behind its own progress.
+    /// `isPaired` tells a strap that is only out of reach from having none at all.
+    var strap: (isReady: @MainActor () -> Bool, isPaired: @MainActor () -> Bool, ask: @MainActor () -> Void)?
+>>>>>>> v13.2.0-dx
 
     /// One line per pull for the strap log, always on. A pull is a handful of taps a day, so the line
     /// costs nothing, and its absence is what turned one wrong source check into an evening of guessing
@@ -123,8 +107,16 @@ final class ForgeConnectedRefresh: ObservableObject {
             log?("Pull: connected \(names(connected).isEmpty ? "none" : names(connected)) — asked none")
             // Said, not swallowed: a pull that cannot reach anything is the one case where silence
             // reads exactly like a broken gesture.
+<<<<<<< HEAD
             if let strapLine { setLine(strapLine) }
             else if connected.isEmpty { setLine(String(localized: "No source is connected.")) }
+=======
+            if connected.isEmpty {
+                setLine(strap?.isPaired() == true
+                    ? String(localized: "Your strap isn't connected yet. It syncs as soon as it is.")
+                    : String(localized: "No source is connected."))
+            }
+>>>>>>> v13.2.0-dx
             return
         }
         for source in askable { lastAsked[source] = now }

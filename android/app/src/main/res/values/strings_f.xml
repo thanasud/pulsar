@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Navigation round 2026-12-17 (package F): one home per function. English only; translations follow in the catalogue round. -->
+<resources>
+    <string name="f_all_in_today">More about your day</string>
+    <string name="f_all_in_training">More about your training</string>
+    <string name="f_all_in_nutrition">More about your nutrition</string>
+    <string name="f_all_in_sleep">More about your sleep</string>
+    <string name="f_all_in_health">More about your health</string>
+    <string name="f_heart_rate_day">Heart rate through the day</string>
+    <string name="f_cycle">Cycle</string>
+    <string name="f_messages">Messages</string>
+    <string name="f_log">Log</string>
+    <string name="f_you_help">Help</string>
+    <string name="f_lab_experimental_devices">Experimental devices</string>
+    <string name="f_lab_experimental_devices_detail">Offers Oura, Amazfit and Zepp, Mi Band and Garmin when you add a device. Best effort and not checked on every model. A device you already added keeps working when this is off.</string>
+    <string name="f_journal_experiments">Experiments and what went with what</string>
+    <string name="f_journal_experiments_sub">Your experiments, what each entry went with, the cost of each activity and caffeine</string>
+    <string name="f_energy_plan">Energy plan</string>
+    <string name="f_fitness_progress">Fitness and progress</string>
+    <string name="forge_page_studio" translatable="false">Training Studio</string>
+    <string name="forge_page_race">Race</string>
+</resources>

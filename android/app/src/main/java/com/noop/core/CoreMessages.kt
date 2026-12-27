@@ -27,7 +27,52 @@ object CoreMessages {
         val paragraphs: List<String>, val figures: List<Figure>, val signature: String,
         /** The evening letter's journal question, its answer once given, and the button words. */
         val question: String? = null, val answer: Boolean? = null, val yes: String = "", val no: String = "",
+        /** The letter's kind (`AppMessageKind` raw value), for "Doesn't fit". */
+        val kind: String = "",
+        /** The year letter's page, drawn in place of the paragraphs; null for every other letter. */
+        val year: YearPage? = null,
     )
+
+    /** The year letter as its page lays it out (Swift `YearLetterPage`): every word and figure is the core's. */
+    data class YearPage(
+        val year: String, val heading: String, val tiles: List<YearTile>, val sections: List<YearSection>,
+        val change: YearChange?, val goals: List<YearFact>, val basis: String,
+    )
+    data class YearTile(val label: String, val value: String)
+    data class YearFact(val label: String, val value: String, val detail: String?)
+    /** One month: its letter and its height as a share of the scale, null for a gap. */
+    data class YearBar(val label: String, val share: Float?, val highest: Boolean)
+    /** [axis] holds the scale's marks from the top to nought, [spoken] the months in words. */
+    data class YearChart(val caption: String, val bars: List<YearBar>, val axis: List<String>, val spoken: String)
+    data class YearSection(val id: String, val title: String, val chart: YearChart?, val facts: List<YearFact>)
+    data class YearChange(val title: String, val measure: String, val fromMonth: String, val from: String,
+                          val toMonth: String, val to: String, val unit: String)
+
+    private fun JSONObject.objects(key: String): List<JSONObject> =
+        optJSONArray(key)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
+
+    private fun yearPage(o: JSONObject): YearPage {
+        fun facts(from: JSONObject, key: String) = from.objects(key).map {
+            YearFact(it.optString("label"), it.optString("value"), if (it.isNull("detail")) null else it.optString("detail"))
+        }
+        return YearPage(
+            o.optString("year"), o.optString("heading"),
+            o.objects("tiles").map { YearTile(it.optString("label"), it.optString("value")) },
+            o.objects("sections").map { s ->
+                YearSection(s.optString("id"), s.optString("title"), s.optJSONObject("chart")?.let { c ->
+                    YearChart(c.optString("caption"), c.objects("bars").map { b ->
+                        YearBar(b.optString("label"), if (b.isNull("share")) null else b.optDouble("share").toFloat(),
+                                b.optBoolean("highest"))
+                    }, c.optJSONArray("axis").jsonStrings(), c.optString("spoken"))
+                }, facts(s, "facts"))
+            },
+            o.optJSONObject("change")?.let {
+                YearChange(it.optString("title"), it.optString("measure"), it.optString("fromMonth"), it.optString("from"),
+                           it.optString("toMonth"), it.optString("to"), it.optString("unit"))
+            },
+            facts(o, "goals"), o.optString("basis"),
+        )
+    }
     data class Figure(val label: String, val valueText: String, val share: Float, val beforeShare: Float?, val changeText: String?)
 
     /** What adding a message answers: the new list, its id and words, and the budget kind for `notify.decide`. */
@@ -94,7 +139,7 @@ object CoreMessages {
         val fs = o.optJSONArray("figures")
         return Letter(
             id, o.optString("from"), o.optString("date"), o.optString("openLabel"), o.optString("title"),
-            (0 until (ps?.length() ?: 0)).map { ps!!.getString(it) },
+            ps.jsonStrings(),
             (0 until (fs?.length() ?: 0)).mapNotNull { i ->
                 fs?.optJSONObject(i)?.let { f ->
                     Figure(f.optString("label"), f.optString("valueText"), f.optDouble("share").toFloat(),
@@ -104,7 +149,8 @@ object CoreMessages {
             },
             o.optString("signature"),
             question = opt("question"), answer = if (o.has("answer") && !o.isNull("answer")) o.optBoolean("answer") else null,
-            yes = o.optString("yes"), no = o.optString("no"),
+            yes = o.optString("yes"), no = o.optString("no"), kind = o.optString("kind"),
+            year = o.optJSONObject("year")?.let { yearPage(it) },
         ).takeIf { opt("title") != null }
     }
 
@@ -124,6 +170,27 @@ object CoreMessages {
             ?: return null
         val id = if (o.isNull("id") || !o.has("id")) return null else o.optString("id")
         return o.optString("inbox") to id
+    }
+
+    /** Today's morning letter, which the morning talk card carries since it no longer opens by itself. */
+    fun morningLetter(inbox: String?): String? {
+        val o = call("messages.morningLetter", JSONObject().put("inbox", inbox ?: "")) ?: return null
+        return if (o.isNull("id") || !o.has("id")) null else o.optString("id")
+    }
+
+    /** Where a tapped notification leads (`NotificationRoute.Page`), a tip's own place, and whether the message it
+     *  announced still stands in the list and came from the coach. */
+    data class Route(val page: String, val helpTarget: String?, val inList: Boolean, val coach: Boolean)
+
+    fun route(inbox: String?, tap: com.noop.notif.NotificationOpen.Tap, letterMode: String): Route? {
+        val a = JSONObject().put("inbox", inbox ?: "").put("letters", letterMode)
+        tap.kind?.let { a.put("kind", it) }
+        tap.messageId?.let { a.put("id", it) }
+        tap.voice?.let { a.put("voice", it) }
+        tap.identifier?.let { a.put("identifier", it) }
+        val o = call("messages.route", a) ?: return null
+        return Route(o.optString("page"), if (o.isNull("helpTarget") || !o.has("helpTarget")) null else o.optString("helpTarget"),
+                     o.optBoolean("inList"), o.optBoolean("coach"))
     }
 
     /** Stores the coach's own words for a letter (`AppMessage.letter`). */

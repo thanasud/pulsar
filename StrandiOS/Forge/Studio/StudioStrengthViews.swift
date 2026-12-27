@@ -164,6 +164,53 @@ struct StudioStrengthPrefsCard: View {
 // MARK: - Why
 
 /// The reason chip under an exercise's name: its first reason, a tap opens the rest.
+/// The exercises the wearer asks for by hand (`StudioSetup.wanted`). The plan is built around each one where it fits
+/// the week; the coach picks the rest. Without any, the plan chooses all of them, as before.
+struct StudioWantedExercisesCard: View {
+    @Binding var wanted: [String]
+    let exercises: [TrainingExercise]
+    let name: (String) -> String
+    @State private var adding = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(String(localized: "Your exercises")).font(ForgeFont.section).foregroundStyle(ForgeColor.text)
+                .accessibilityAddTraits(.isHeader)
+            Text(String(localized: "The plan keeps these in your sessions where they fit your week. The coach picks the rest."))
+                .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(wanted, id: \.self) { id in
+                HStack(spacing: 12) {
+                    Text(name(id)).font(ForgeFont.body).foregroundStyle(ForgeColor.text)
+                    Spacer(minLength: 8)
+                    Button { wanted.removeAll { $0 == id } } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(ForgeColor.secondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(String(localized: "Remove \(name(id))")))
+                }
+            }
+            Button { adding = true } label: {
+                Label(String(localized: "Add exercise"), systemImage: "plus.circle.fill")
+                    .font(.system(.callout, weight: .semibold))
+                    .frame(minHeight: 44)
+            }
+        }
+        .forgeCard()
+        .sheet(isPresented: $adding) {
+            NavigationStack {
+                TrainingExerciseLibraryView(exercises: exercises, mode: .addToRoutine, onPick: { e in
+                    adding = false
+                    if !wanted.contains(e.id) { wanted.append(e.id) }
+                })
+            }
+            .tint(ForgeColor.trainingAccent)
+        }
+    }
+}
+
 struct StudioReasonChip: View {
     let exercise: StudioExercise
     let action: () -> Void

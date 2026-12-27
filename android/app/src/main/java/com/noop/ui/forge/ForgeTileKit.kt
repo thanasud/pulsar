@@ -56,7 +56,7 @@ internal fun ForgeTileHeader(title: String, icon: ImageVector?, tint: Color, tra
             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(ForgeMetrics.space2))
         }
-        Text(title, style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold), color = colors.text, maxLines = 1,
+        Text(title, style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold), color = colors.text, maxLines = 2,
              modifier = Modifier.weight(1f))
         trailing?.let {
             Text(it, style = Forge.type.caption.copy(fontWeight = FontWeight.Medium), color = colors.textSecondary, maxLines = 1)
@@ -150,13 +150,16 @@ internal fun ForgeWeekStrip(days: List<ForgeWeekDay>, tint: Color) {
 
 /** What an empty widget says, as iOS's `ForgeTileEmpty`: its symbol on a soft disc of its colour and one line. */
 @Composable
-internal fun ForgeTileEmpty(icon: ImageVector, text: String, tint: Color) {
+internal fun ForgeTileEmpty(icon: ImageVector?, text: String, tint: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        // In the measure's colour without a disc (calm-chrome round, 2026-12-14, as iOS).
-        Box(Modifier.size(width = 24.dp, height = 36.dp), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        // No symbol where the tile's header already shows the same one right above (unslop round 2026-12-18, as iOS).
+        if (icon != null) {
+            // In the measure's colour without a disc (calm-chrome round, 2026-12-14, as iOS).
+            Box(Modifier.size(width = 24.dp, height = 36.dp), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.width(ForgeMetrics.space3))
         }
-        Spacer(Modifier.width(ForgeMetrics.space3))
         Text(text, style = Forge.type.caption, color = Forge.colors.textSecondary, modifier = Modifier.weight(1f))
     }
 }
@@ -164,13 +167,15 @@ internal fun ForgeTileEmpty(icon: ImageVector, text: String, tint: Color) {
 /** A small coloured word for a state, as iOS's `ForgeStateChip`: its colour washed behind it. */
 @Composable
 internal fun ForgeStateChip(text: String, tint: Color, icon: ImageVector? = null) {
-    Row(Modifier.background(tint.copy(alpha = 0.16f), CircleShape).padding(horizontal = 8.dp, vertical = 4.dp),
+    // Never cut at a large font scale (review 2026-12-17): the word wraps in a rounded box instead.
+    Row(Modifier.background(tint.copy(alpha = 0.16f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp))
             Spacer(Modifier.width(4.dp))
         }
-        Text(text, style = Forge.type.caption.copy(fontWeight = FontWeight.SemiBold), color = tint, maxLines = 1)
+        Text(text, style = Forge.type.caption.copy(fontWeight = FontWeight.SemiBold), color = tint)
     }
 }
 
@@ -180,50 +185,5 @@ internal fun ForgeStateChip(text: String, tint: Color, icon: ImageVector? = null
 internal fun ForgeCategoryMark(icon: ImageVector, tint: Color, size: Dp = 36.dp) {
     Box(Modifier.size(width = size * 0.8f, height = size), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.55f))
-    }
-}
-
-/** A goal on Today in the new design, as iOS's `ForgeGoalRingRow`: a small glowing ring filled as far as the goal has
- *  come with its symbol inside; beside it the name, the state as a chip, the figure and what is left. */
-@Composable
-internal fun ForgeGoalRingRow(icon: ImageVector, tint: Color, title: String, state: String, stateTint: Color, value: String,
-                              caption: String, fraction: Double?, modifier: Modifier = Modifier) {
-    val colors = Forge.colors
-    Row(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        ForgeGlowRing(fraction ?: 0.0, tint, 52.dp) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-        }
-        Spacer(Modifier.width(ForgeMetrics.space4))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold), color = colors.text, maxLines = 1,
-                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(4.dp))
-                ForgeStateChip(state, stateTint)
-            }
-            Row(verticalAlignment = Alignment.Bottom) {
-                if (value.isNotEmpty()) {
-                    Text(value, style = Forge.type.bodyNumber.copy(fontWeight = FontWeight.SemiBold), color = colors.text, maxLines = 1)
-                    Spacer(Modifier.width(6.dp))
-                }
-                Text(caption, style = Forge.type.caption, color = colors.textSecondary, maxLines = 2,
-                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-/** Today's daily goals head in the new design (iOS `ForgeDailyGoalsHead`): "Today", how many are done, a glowing bar. */
-@Composable
-internal fun ForgeDailyGoalsHead(title: String, count: String, done: Int, total: Int, tint: Color, modifier: Modifier = Modifier) {
-    val colors = Forge.colors
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold), color = colors.text)
-            Spacer(Modifier.width(8.dp))
-            Text(count, style = Forge.type.caption, color = colors.textSecondary, modifier = Modifier.weight(1f))
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.textTertiary)
-        }
-        ForgeGlowBar(if (total > 0) done.toDouble() / total else 0.0, tint)
     }
 }

@@ -339,6 +339,20 @@ final class DeviceFamilyFramingTests: XCTestCase {
         }
     }
 
+    /// PR #124: the preset buzz counts whole patterns on both families. A 4.0 reads byte 1 as repeats after the
+    /// first, so the total minus one goes there; a 5/MG gets the total, which `notificationBuzz` turns into repeats.
+    func testStrapBuzzCountsWholePatternsOnBothFamilies() {
+        for pulses in 1...8 {
+            XCTAssertEqual(StrapBuzz.presetPayload(pulses: pulses, family: .whoop4), [2, UInt8(pulses - 1), 0, 0, 0])
+            let five = StrapBuzz.presetPayload(pulses: pulses, family: .whoop5)
+            XCTAssertEqual(five, [2, UInt8(pulses), 0, 0, 0])
+            XCTAssertEqual(MaverickHaptics.notificationBuzz(loops: Int(five[1])).last, UInt8(pulses - 1))
+        }
+        XCTAssertEqual(StrapBuzz.presetPayload(pulses: 0, family: .whoop4), [2, 0, 0, 0, 0])
+        XCTAssertEqual(StrapBuzz.presetPayload(pulses: 99, family: .whoop4), [2, 7, 0, 0, 0])
+        XCTAssertEqual(StrapBuzz.presetPayload(pulses: 99, family: .whoop5), [2, 8, 0, 0, 0])
+    }
+
     func testPuffinAlarmFramesMatchKotlinParityGoldens() {
         // Cross-platform parity pins: the Android FramingTest asserts these SAME three full-frame
         // hexes, so both platforms are locked to identical alarm bytes (the same pipeline whose

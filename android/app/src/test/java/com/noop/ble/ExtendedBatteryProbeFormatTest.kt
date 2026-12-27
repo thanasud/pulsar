@@ -17,6 +17,15 @@ class ExtendedBatteryProbeFormatTest {
     // The exact frame captured on a real WHOOP 4.0 (cmd byte 0x62=98 @6; total 40 B, len field 0x24=36).
     private val realFrame = "aa2400fa24c6620d010165006bff820f0c0128000f05e90321120200010100001a0000004675fe58"
 
+    /** A REALTIME_DATA frame with a synthetic timestamp ending in 0x62, the shape reported in issue 165. It is
+     *  not an answer to the probe; the captured reply is. */
+    @Test fun aLiveFrameWhoseTimestampReads98IsNoReply() {
+        val live = ByteArray(28).also { it[0] = 0xAA.toByte(); it[1] = 0x18; it[4] = 0x28; it[6] = 98 }
+        assertFalse(WhoopBleClient.isExtendedBatteryReply(live, cmdOff = 6))
+        assertTrue(WhoopBleClient.isExtendedBatteryReply(hexToBytes(realFrame), cmdOff = 6))
+        assertFalse(WhoopBleClient.isExtendedBatteryReply(byteArrayOf(0x24), cmdOff = 6))
+    }
+
     @Test fun whoop4_realCapture_acceptedWithVoltageAndGrid() {
         val (text, payHex) = WhoopBleClient.formatExtendedBatteryProbe(hexToBytes(realFrame), cmdOff = 6, isWhoop5 = false, prevPayloadHex = null)
         assertTrue(text.contains("WHOOP 4.0"))

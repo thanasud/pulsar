@@ -54,19 +54,47 @@ extension CoreWorkoutGuideTests {
 }
 
 extension CoreWorkoutGuideTests {
+    private func route(_ seconds: Int, metresPerSecond: Double, height: (Int) -> Double? = { _ in nil })
+        -> [WorkoutRecordingTimeline.RouteFix] {
+        (0...seconds).map { .init(seconds: Double(1_000_000 + $0), lat: 50 + Double($0) * metresPerSecond / 111_195, lon: 8,
+                                  heightM: height($0)) }
+    }
+
     func testSplitsFromAStoredRoute() {
-        var pts: [(ms: Double, lat: Double, lon: Double)] = []
-        for i in 0...600 {
-            let ms: Double = Double(1_000_000 + i) * 1000
-            let lat: Double = 50 + Double(i) * 4 / 111_195
-            pts.append((ms: ms, lat: lat, lon: 8.0))
-        }
-        let out = CoreWorkoutSplits.splits(points: pts, heartRate: [(seconds: 1_000_100, bpm: 150)], imperial: false)
+        let out = CoreWorkoutSplits.splits(fixes: route(600, metresPerSecond: 4),
+                                           heartRate: [(seconds: 1_000_100, bpm: 150)], imperial: false)
         XCTAssertEqual(out.title, "Distance splits")
         XCTAssertEqual(out.rows.count, 3)
         XCTAssertEqual(out.rows[0].distance, "1 km")
         XCTAssertEqual(out.rows[0].pace, "4:10 /km")
         XCTAssertEqual(out.rows[0].bpm, "150 bpm")
         XCTAssertEqual(out.rows[2].note, "Last section")
+        XCTAssertNil(out.elevation, "no barometer, no height")
+        XCTAssertNil(out.rows[0].climb)
+    }
+
+    func testAHillyRunSaysItsClimbAndItsPaceOnTheFlat() throws {
+        let out = CoreWorkoutSplits.splits(fixes: route(600, metresPerSecond: 3) { 200 + Double($0) * 0.15 },
+                                           heartRate: [], sport: "Running", imperial: false)
+        let e = try XCTUnwrap(out.elevation)
+        XCTAssertEqual(e.steepest, "5 %")
+        XCTAssertEqual(e.low, "0 m")
+        XCTAssertEqual(e.high, "90 m")
+        XCTAssertEqual(e.descended, "0 m")
+        XCTAssertNotNil(e.flat)
+        XCTAssertEqual(e.points.first?.first, 0)
+        XCTAssertEqual(e.points.last?.first ?? 0, 1, accuracy: 1e-9)
+        XCTAssertEqual(e.said.count, e.points.count)
+        XCTAssertTrue(e.said.last?.hasSuffix("8 km · 90 m · 5 %") ?? false, e.said.last ?? "nil")
+        XCTAssertNotNil(out.rows[0].flat)
+        XCTAssertTrue(out.rows[0].climb?.hasPrefix("↑ ") ?? false)
+    }
+
+    func testARideReadsInSpeedAndHasNoPaceOnTheFlat() {
+        let out = CoreWorkoutSplits.splits(fixes: route(600, metresPerSecond: 7) { 200 + Double($0) * 0.1 },
+                                           heartRate: [], sport: "Cycling", imperial: false)
+        XCTAssertTrue(out.rows[0].pace?.hasSuffix("km/h") ?? false, out.rows[0].pace ?? "nil")
+        XCTAssertNil(out.rows[0].flat)
+        XCTAssertNotNil(out.elevation)
     }
 }

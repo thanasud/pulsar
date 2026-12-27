@@ -34,10 +34,14 @@ enum CoreWidgets {
     static func fitness(_ args: [String: Any], reader: StoreReader, now: Date = Date()) async -> String {
         let calendar = Calendar.current
         let dismissed = args["dismissedWorkouts"] as? [String] ?? []
-        let keys = dayKeys(endingAt: now, count: 14, calendar: calendar)
-        let month = dayKeys(endingAt: now, count: 30, calendar: calendar)
+        // The calendar's days: workouts, weigh-ins and goals are kept by them.
         let longest = dayKeys(endingAt: now, count: 84, calendar: calendar)
-        let rowsAll = await CoreRead.dailyRows(from: longest.first ?? "", to: keys.last ?? "", reader: reader)
+        let localToday = longest.last ?? ""
+        let rowsAll = await CoreRead.dailyRows(from: longest.first ?? "", to: localToday, reader: reader)
+        // The day Today is about for the day series: until 04:00 the evening's Effort and steps are today's.
+        let anchor = TodaySnapshot.anchorDate(days: rowsAll, now: now)
+        let keys = dayKeys(endingAt: anchor, count: 14, calendar: calendar)
+        let month = dayKeys(endingAt: anchor, count: 30, calendar: calendar)
         let byDay = Dictionary(rowsAll.map { ($0.day, $0) }, uniquingKeysWith: { _, last in last })
         let rows = keys.map { byDay[$0] }
         let monthRows = month.map { byDay[$0] }
@@ -57,7 +61,7 @@ enum CoreWidgets {
                           deepMin: row.deepMin, remMin: row.remMin, lightMin: row.lightMin, efficiency: row.efficiency)
         }
 
-        let weight = await WeightSeries.series(reader: reader, from: month.first ?? "", to: keys.last ?? "")
+        let weight = await WeightSeries.series(reader: reader, from: longest.suffix(30).first ?? "", to: localToday)
             .filter { $0.value > 10 }.map { Reading(day: $0.day, kg: $0.value) }
 
         // The list without its heart-rate overlay: the widgets need starts, lengths and sports, and the overlay
@@ -85,9 +89,8 @@ enum CoreWidgets {
             return day < firstRecord ? nil : false
         }
 
-        let today = keys.last ?? ""
         let actions = (try? await CoreGoalState.read(store: reader.store) { $0.actions.actions }) ?? []
-        let stepsGoal = actions.filter { $0.isActive && !$0.hasEnded(today: today) }
+        let stepsGoal = actions.filter { $0.isActive && !$0.hasEnded(today: localToday) }
             .compactMap { action -> Int? in
                 if case .steps(let minimum) = action.requirement { return minimum }
                 return nil

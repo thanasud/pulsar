@@ -10,6 +10,7 @@ struct FoodDataSettingsView: View {
     /// Asks the food log to show its first-visit setup once these settings have closed.
     var openSetup: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var repo: Repository
     @AppStorage(FoodProductDataPrefs.modeKey) private var modeRaw = FoodProductDataMode.none.rawValue
     @AppStorage(FoodProductDataPrefs.unknownBarcodesOnlineKey) private var unknownBarcodesOnline = false
     @AppStorage(FoodHealthSync.enabledKey) private var writeHealth = true
@@ -23,7 +24,9 @@ struct FoodDataSettingsView: View {
     @AppStorage(DietPlan.storageKey) private var planRaw = ""
     @AppStorage(CoachFeaturePrefs.enabledKey) private var coachFeatureEnabled = false
     @State private var packs = FoodPacksModel()
-    @AppStorage(FoodTargets.Keys.calories) private var fixedKcal = 0.0
+    /// The fixed calorie goal lives in the core (`CalorieGoal`, D2), read when the page opens and written on change.
+    @State private var fixedKcal = 0.0
+    @State private var goalLoaded = false
     @AppStorage(FoodTargets.Keys.proteinPercent) private var proteinPercent = FoodTargets.defaultSplit.protein
     @AppStorage(FoodTargets.Keys.carbsPercent) private var carbsPercent = FoodTargets.defaultSplit.carbs
     @AppStorage(FoodTargets.Keys.fatPercent) private var fatPercent = FoodTargets.defaultSplit.fat
@@ -33,7 +36,7 @@ struct FoodDataSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if DietPlan.decode(planRaw) == nil {
+                if !FoodGoalAuthority.planSetsGoals(planRaw: planRaw) {
                     FoodGoalsSection(fixedKcal: $fixedKcal, protein: $proteinPercent, carbs: $carbsPercent, fat: $fatPercent)
                 } else {
                     Section("Goals") {
@@ -120,6 +123,25 @@ struct FoodDataSettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) } }
             .task(id: modeRaw) { await packs.refresh(fetchManifest: mode != .none) }
+            .task { await loadGoal() }
+            .onChange(of: fixedKcal) { _, kcal in saveGoal(kcal) }
+        }
+    }
+
+    private func loadGoal() async {
+        guard let store = await repo.storeHandle() else { return }
+        let legacy = UserDefaults.standard.double(forKey: FoodTargets.Keys.calories)
+        fixedKcal = await CalorieGoal.read(store: store, adopting: legacy) ?? 0
+        goalLoaded = true
+    }
+
+    private func saveGoal(_ kcal: Double) {
+        guard goalLoaded else { return }
+        Task {
+            guard let store = await repo.storeHandle() else { return }
+            await CalorieGoal.set(store: store, kcal: kcal)
+            // Only the backup's echo: settings.json still carries the goal for older apps; nothing reads it here.
+            UserDefaults.standard.set(kcal, forKey: FoodTargets.Keys.calories)
         }
     }
 

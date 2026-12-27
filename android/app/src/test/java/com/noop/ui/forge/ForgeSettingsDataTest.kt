@@ -20,6 +20,16 @@ class ForgeSettingsDataTest {
         assertNull(s.failure)
     }
 
+    @Test fun aLongScanShowsPositionWithoutAnEstimate() {
+        val s = CoreAnalysisMaintenance.parseStatus(JSONObject(
+            """{"phase":"working","task":"background","progress":{"stage":"scanning","fraction":0.1,
+                "day":11,"totalDays":100,"showsEstimate":false}}"""))
+        val p = requireNotNull(s.progress)
+        assertFalse(p.showsEstimate)
+        assertNull(p.eta)
+        assertEquals(11, p.day)
+    }
+
     @Test fun aRunningPassCarriesTheCoresEstimateAndStallVerdict() {
         val s = CoreAnalysisMaintenance.parseStatus(JSONObject(
             """{"phase":"working","task":"recent","progress":{"stage":"scanning","fraction":0.25,"day":6,"totalDays":21,
@@ -27,6 +37,7 @@ class ForgeSettingsDataTest {
         assertTrue(s.working)
         assertEquals("recent", s.task)
         val p = s.progress!!
+        assertTrue(p.showsEstimate)
         assertEquals(6, p.day)
         assertEquals(21, p.totalDays)
         assertEquals(2, p.unchanged)

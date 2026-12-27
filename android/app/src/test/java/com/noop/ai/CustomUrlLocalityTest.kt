@@ -48,15 +48,20 @@ class CustomUrlLocalityTest {
     }
 
     @Test
+    fun `OpenAI uses only the shared core`() {
+        for (provider in listOf(AiProvider.OPENAI, AiProvider.CHATGPT)) {
+            assertTrue(provider.requiresCore)
+            assertTrue(provider.endpoint.isEmpty())
+            assertTrue(provider.defaultModel.isEmpty())
+        }
+    }
+
+    @Test
     fun `built in cloud provider endpoints are https only`() {
-        // ChatGPT has no endpoint of its own here: the shared core (`Providers/ChatGPT.swift`) sends its requests.
-        assertTrue("CHATGPT must not carry an endpoint", AiProvider.CHATGPT.endpoint.isEmpty() &&
-            AiProvider.CHATGPT.modelsEndpoint.isEmpty())
         AiProvider.entries
-            .filter { it != AiProvider.CUSTOM && it != AiProvider.CHATGPT }
+            .filter { it != AiProvider.CUSTOM && !it.requiresCore }
             .forEach { provider ->
                 assertTrue("${provider.name} chat endpoint must be HTTPS", provider.endpoint.startsWith("https://"))
-                assertTrue("${provider.name} models endpoint must be HTTPS", provider.modelsEndpoint.startsWith("https://"))
             }
     }
 }

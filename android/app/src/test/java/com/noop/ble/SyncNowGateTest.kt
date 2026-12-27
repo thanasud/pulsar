@@ -40,6 +40,15 @@ class SyncNowGateTest {
     }
 
     @Test
+    fun aStrapThatIsAlreadySyncingStillAnswersAPull() {
+        // The gate stays shut for a second kick, and the pull must not read that as "no source is connected".
+        assertFalse(WhoopBleClient.canRequestSync(connected = true, bonded = true, backfilling = true))
+        assertTrue(WhoopBleClient.answersPull(connected = true, bonded = true))
+        assertFalse(WhoopBleClient.answersPull(connected = false, bonded = true))
+        assertFalse(WhoopBleClient.answersPull(connected = true, bonded = false))
+    }
+
+    @Test
     fun blocksSync_whenDisconnectedMidBackfill() {
         // A dropout mid-backfill: every precondition that matters is false — still a no-op.
         assertFalse(WhoopBleClient.canRequestSync(connected = false, bonded = false, backfilling = true))

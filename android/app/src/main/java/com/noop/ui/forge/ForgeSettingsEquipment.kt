@@ -30,7 +30,11 @@ internal fun EquipmentSettingsPage(onBack: () -> Unit) {
     var selected by remember {
         mutableStateOf(prefs.getString(AVAILABLE_EQUIPMENT_KEY, "").orEmpty().lineSequence().filter { it.isNotBlank() }.toSet())
     }
-    LaunchedEffect(Unit) { choices = withContext(Dispatchers.IO) { CoreProfile.equipmentChoices() }.orEmpty() }
+    var read by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        choices = withContext(Dispatchers.IO) { CoreProfile.equipmentChoices() }.orEmpty()
+        read = true
+    }
     BackHandler(onBack = onBack)
 
     // Q73: today's other place and the saved places, with the core's words.
@@ -92,6 +96,7 @@ internal fun EquipmentSettingsPage(onBack: () -> Unit) {
             }
         }
         SettingsCard(null, null) {
+            if (!read) ForgeLinesLoading(lines = 5)
             choices.forEachIndexed { index, id ->
                 if (index > 0) RowDivider()
                 ToggleRow(equipmentName(id), null, id in selected) { value ->

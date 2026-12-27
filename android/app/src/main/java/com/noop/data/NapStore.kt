@@ -1,6 +1,10 @@
 package com.noop.data
 
 import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import com.noop.analytics.NapCandidate
 import org.json.JSONArray
 import org.json.JSONObject
@@ -52,6 +56,17 @@ object NapStore {
         ids.filter { endTsOf(it)?.let { e -> e >= cutoff } ?: false }.toSet()
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Detection can enqueue a nap after the sync timestamp has already changed. */
+    fun observePending(context: Context): Flow<List<NapCandidate>> = callbackFlow {
+        val store = prefs(context)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == KEY_PENDING) trySend(pending(context))
+        }
+        store.registerOnSharedPreferenceChangeListener(listener)
+        trySend(pending(context))
+        awaitClose { store.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     /** The pending nap candidates awaiting review, newest window first, stale entries pruned. */
     fun pending(context: Context, nowEpochSec: Long = System.currentTimeMillis() / 1000L): List<NapCandidate> {

@@ -62,8 +62,12 @@ struct ForgeSleepHead: View {
     /// "Asleep last night" or "Asleep, Thu to Fri": the night the figures belong to.
     let overline: String
     let rest: Double?
+    @EnvironmentObject private var repo: Repository
     let gap: SleepNeedGap?
+    @Environment(\.dynamicTypeSize) private var typeSize
     let typicalAsleepMin: Double?
+    /// How many nights that usual stands on (`NightSummaryFacts.typicalAsleepNights`).
+    var typicalNights: Int = 0
     /// The newest night's wake time, for the status line (nil when no night is known).
     let latestWakeTs: Int?
     /// Held off until the page has read its nights, so the status never flashes on open.
@@ -74,16 +78,32 @@ struct ForgeSleepHead: View {
             if showsStatus {
                 SleepFreshnessNote(latestWakeTs: latestWakeTs) { words in statusLine(words) }
             }
-            HStack(alignment: .center, spacing: 16) {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: NoopMetrics.gap))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: NoopMetrics.cardPadding))
+            layout {
                 NavigationLink(value: TabRoute.metric("sleep_total_min")) { durationBlock }
                     .buttonStyle(LiquidPressStyle())
-                Spacer(minLength: 8)
-                NavigationLink(value: ForgeRoute.rest(rest)) { ForgeHeadRestRing(rest: rest) }
+                if !typeSize.isAccessibilitySize { Spacer(minLength: NoopMetrics.space2) }
+                NavigationLink(value: restRoute) { ForgeHeadRestRing(rest: rest) }
                     .buttonStyle(LiquidPressStyle())
+            }
+            if rest != nil, case .short = gap, !repo.activeDeviceIsOura, !repo.activeDeviceIsAppleWatch {
+                Text("Your score also reflects sleep efficiency, regularity, and time in deep and REM sleep.")
+                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .forgeCard(radius: ForgeRadius.card, padding: 16)
+    }
+
+    /// An earlier night opens its own day; the page of the newest one describes last night.
+    private var restRoute: ForgeRoute {
+        func day(_ ts: Int) -> String { Repository.localDayKey(Date(timeIntervalSince1970: TimeInterval(ts))) }
+        let wake = day(night.session.endTs)
+        guard let latestWakeTs, wake < day(latestWakeTs) else { return .rest(rest) }
+        return .scoreDay(.rest, day: wake)
     }
 
     private func statusLine(_ words: SleepFreshnessWords) -> some View {
@@ -122,6 +142,12 @@ struct ForgeSleepHead: View {
                         .contentTransition(.numericText())
                     Text("h").font(.system(.title3, weight: .medium)).foregroundStyle(ForgeColor.secondary)
                 }
+                let needMinutes = ForgeNightNeed.needMin(night, repo: repo)
+                if needMinutes.isFinite, needMinutes > 0 {
+                    Text("\(ForgeNightNeed.durationWords(Int(needMinutes.rounded()))) needed")
+                        .font(ForgeFont.body.weight(.medium)).foregroundStyle(ForgeColor.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let gap {
                     // A chip under the duration: the night's verdict against its need, read before anything else.
                     Text(ForgeNightNeed.sentence(gap))
@@ -132,8 +158,9 @@ struct ForgeSleepHead: View {
                         .background(Capsule().fill(ForgeColor.restInk.opacity(0.14)))
                 }
                 if let typicalAsleepMin {
-                    Text("usually \(ForgeSleepView.durationText(typicalAsleepMin))")
+                    Text(ForgeSleepView.usualText(typicalAsleepMin, nights: typicalNights))
                         .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 Text("No sleep was measured for this night.")

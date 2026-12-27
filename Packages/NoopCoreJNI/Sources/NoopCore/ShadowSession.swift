@@ -59,7 +59,7 @@ public enum ShadowSession {
         var analysisPassForTesting: (@MainActor @Sendable () async -> Void)?
         /// The running session's offload watch, so work started outside its pass queue waits as a pass does.
         var offload: OffloadWatch?
-        /// Set by a restore immediately before it swaps the store file; never cleared in this process.
+        /// Set by a restore as it swaps the store file; never cleared in this process.
         var storeReplaced = false
     }
     private static let state = State()
@@ -198,7 +198,8 @@ public enum ShadowSession {
         state.lock.withLock { state.storeReplaced }
     }
 
-    /// Latches `storeReplaced`; the restore calls it immediately before the first byte of the store file moves.
+    /// Latches `storeReplaced`; the restore calls it once the store file is replaced, before anyone can commit to the
+    /// old one again. A restore that fails with the store as it was never does.
     static func markStoreReplaced() {
         state.lock.withLock { state.storeReplaced = true }
     }
@@ -262,6 +263,8 @@ public enum ShadowSession {
             })
         // A restore swaps the store file under this session (`Bridge.importBackup`); from then on every ack is held.
         backfiller.storeReplaced = { ShadowSession.storeReplaced }
+        // The one line about records from before the pairing, into the strap log Kotlin keeps.
+        backfiller.olderRecordsLog = { CoreAnalysis.PassLog.append($0) }
         let passForTesting = state.lock.withLock { state.analysisPassForTesting }
         // While the strap is handing history over, the daily pass waits: it would otherwise hold this actor
         // for longer than the client waits for a chunk to be banked (#53, finding 1).

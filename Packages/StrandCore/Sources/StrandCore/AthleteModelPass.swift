@@ -50,8 +50,15 @@ public enum AthleteModelPass {
         return (row ?? nil) == nil
     }
 
-    /// The newest stored profile on or before `day` (default: the newest of all), nil without one.
+    /// The newest profile on or before `day` (default: the newest of all) with the thresholds the wearer accepted in it,
+    /// nil without a stored one. The accepted values are laid over when read: the stored row stays what was computed.
     public static func latest(store: WhoopStore, onOrBefore day: String? = nil) async -> AthleteProfile? {
+        guard let profile = await stored(store: store, onOrBefore: day) else { return nil }
+        return ThresholdOffers.applied((try? await store.thresholdDecisions()) ?? [], to: profile)
+    }
+
+    /// The stored row alone, without the wearer's accepted thresholds.
+    static func stored(store: WhoopStore, onOrBefore day: String?) async -> AthleteProfile? {
         let json = try? await store.registryWriter.read { db -> String? in
             if let day {
                 return try String.fetchOne(db, sql: """

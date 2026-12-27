@@ -11,12 +11,15 @@ final class FoodPacksModel {
     private(set) var manifest: FoodPackManifest?
     private(set) var manifestFailed = false
     private(set) var installed: [InstalledFoodPack] = []
+    /// What is installed has been read once.
+    private(set) var installedRead = false
     private(set) var downloading: String?
     private(set) var progress = 0.0
     private(set) var failure: String?
 
     func refresh(fetchManifest: Bool) async {
         installed = await FoodCatalog.shared.installedPacks()
+        installedRead = true
         guard fetchManifest, manifest == nil else { return }
         do {
             var request = URLRequest(url: FoodPackManifest.manifestURL, timeoutInterval: 20)

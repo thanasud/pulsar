@@ -1,5 +1,9 @@
 package com.noop.ui.forge
 
+import com.noop.ui.NoopPrefs
+import com.noop.core.StudioText
+import com.noop.core.CoreWorkoutDetail
+import com.noop.core.ChartFigure
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
@@ -37,20 +41,20 @@ import java.util.Locale
 @Composable
 fun ForgeTrainingSessionDetailPage(id: String, onClose: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val massUnits = strengthUnits()
     val distanceUnits = UnitPrefs.distanceSystem(context)
     var output by remember { mutableStateOf<CoreTrainingSession.Output?>(null) }
     var goalLines by remember { mutableStateOf<List<String>>(emptyList()) }
     var splits by remember { mutableStateOf<CoreTrainingSession.Splits?>(null) }
+    var measures by remember { mutableStateOf<org.json.JSONObject?>(null) }
     var loaded by remember { mutableStateOf(false) }
     var revision by remember { mutableIntStateOf(0) }
-    var editing by rememberSaveable { mutableStateOf(false) }
-    var draft by rememberSaveable { mutableFloatStateOf(7f) }
-    var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf(false) }
+    var sharing by rememberSaveable { mutableStateOf(false) }
+    // The guided level shows a strength session's figures and what was lifted, and the rest on a tap (`WorkoutDetail`).
+    var everything by rememberSaveable { mutableStateOf(NoopPrefs.of(context).getString(CoreWorkoutDetail.KEY, null) != CoreWorkoutDetail.GUIDED) }
     LaunchedEffect(id, revision) {
-        loaded = false
+        // A new rating reads the page again under the wearer's finger: what stands there stays until the answer is in.
+        loaded = output != null
         output = withContext(Dispatchers.IO) {
             CoreRead.open(context)
             val profile = ProfileStore.from(context)
@@ -63,32 +67,31 @@ fun ForgeTrainingSessionDetailPage(id: String, onClose: () -> Unit) {
         splits = output?.let { o ->
             withContext(Dispatchers.IO) {
                 com.noop.location.RoutePointStore.loadAny(context, o.startTs)?.let { pts ->
-                    CoreTrainingSession.splits(pts, o.heartRate, distanceUnits == UnitSystem.IMPERIAL)
+                    CoreTrainingSession.splits(pts, o.heartRate, o.title, distanceUnits == UnitSystem.IMPERIAL)
                 }
             }
         }
         loaded = true
+        // What sensors measured, after the page stands: it reads many earlier sessions for the comparison.
+        measures = output?.takeIf { it.kind != "strength" }?.let { o ->
+            withContext(Dispatchers.IO) { com.noop.core.CoreSensors.workoutCard(context, o.startTs) }
+        }
         goalLines = withContext(Dispatchers.IO) {
             CoreGoals.lines(context, dismissedTrainingWorkouts(context), workoutId = id)?.workout.orEmpty()
         }
     }
-    fun save(remove: Boolean) = scope.launch {
-        saving = true; error = false
-        val ok = withContext(Dispatchers.IO) { CoreTrainingSession.rate(id, draft.toDouble(), remove, dismissedTrainingWorkouts(context)) }
-        saving = false
-        if (ok) { editing = false; revision++ } else error = true
-    }
-    BackHandler { if (editing) editing = false else onClose() }
+    BackHandler { onClose() }
+    val echo = rememberSessionEcho(output?.startTs, revision)
     SettingsColumn {
         PageTitle(output?.title ?: stringResource(R.string.forge_session_title), onClose)
-        if (!loaded) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (!loaded) return@SettingsColumn
+        if (!loaded) { ForgePageLoading(cards = 3); return@SettingsColumn }
         val s = output ?: run {
             ReportNote(stringResource(R.string.forge_report_session_unavailable))
             TextButton(onClick = { revision++ }) { Text(stringResource(R.string.forge_report_retry)) }
             return@SettingsColumn
         }
         ReportNote(sessionDate(s.startTs) + " – " + sessionTime(s.endTs))
+        s.takeaway?.let { Text(it, style = Forge.type.headline, color = Forge.sceneInk.text) }
         ForgeGoalLines(goalLines)
         ForgeCard(Modifier.fillMaxWidth()) {
             s.durationS?.let { ReportFact(stringResource(R.string.forge_report_duration), sessionDuration(it)) }
@@ -112,42 +115,33 @@ fun ForgeTrainingSessionDetailPage(id: String, onClose: () -> Unit) {
             }
             ReportFact(stringResource(R.string.forge_report_source), if (s.kind == "strength" && s.summary != null) strengthSource(s.source) else s.source)
         }
+        measures?.let { WorkoutMeasuresCards(it) }
+        echo?.let { ForgeCard(Modifier.fillMaxWidth()) { SessionEchoContent(it) } }
+        // What only a session logged here has: a tap per muscle, what the routine could keep, and its picture.
+        if (s.source == "noop_native") {
+            StrengthAfterSessionCards(s.id)
+            StrengthButton(com.noop.core.StudioText.t("Share as a picture"), Modifier.fillMaxWidth(), tinted = false) { sharing = true }
+            if (sharing) StrengthPictureSheet(s.id, s.startTs, onDismiss = { sharing = false })
+        }
         // A session logged in NOOP can become a routine; one from Hevy or an import has no stored
         // sets of ours to turn into a prescription.
-        if (s.source == "noop_native") {
+        val brief = !everything && s.kind == "strength"
+        if (s.source == "noop_native" && !brief) {
             KeepSessionAsRoutineCard(s.id, s.title)
         }
         splits?.let { sp ->
-            OverlineHeader(sp.title, stringResource(R.string.forge_session_recorded_route))
-            ForgeCard(Modifier.fillMaxWidth()) {
-                sp.rows.forEachIndexed { i, r ->
-                    if (i > 0) androidx.compose.material3.HorizontalDivider(color = Forge.colors.divider)
-                    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text(r.index.toString(), style = Forge.type.subhead, color = Forge.colors.textSecondary,
-                             modifier = Modifier.width(28.dp))
-                        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                            Text(r.distance, style = Forge.type.body, color = Forge.colors.text)
-                            r.note?.let { Text(it, style = Forge.type.caption, color = Forge.colors.textSecondary) }
-                        }
-                        androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                            Text(r.pace ?: r.time, style = Forge.type.body, color = Forge.colors.text)
-                            Text(listOfNotNull(r.time.takeIf { r.pace != null }, r.bpm).joinToString(" · "),
-                                 style = Forge.type.caption, color = Forge.colors.textSecondary)
-                        }
-                    }
-                }
-            }
+            sp.elevation?.let { RouteElevationCard(it) }
+            RouteSplitsCard(sp)
         }
-        OverlineHeader(stringResource(R.string.forge_session_heart_rate), stringResource(R.string.forge_session_body_response))
-        ForgeCard(Modifier.fillMaxWidth()) {
+        if (!brief) OverlineHeader(stringResource(R.string.forge_session_heart_rate), stringResource(R.string.forge_session_body_response))
+        if (!brief) ForgeCard(Modifier.fillMaxWidth()) {
             if (s.heartRate.isEmpty()) ReportNote(stringResource(R.string.forge_session_no_hr))
             else {
                 SessionHeartChart(s)
                 ReportNote(stringResource(R.string.forge_session_hr_note))
             }
         }
-        s.zoneMinutes?.takeIf { it.size == 5 && it.sum() > 0 }?.let { zones ->
+        s.zoneMinutes?.takeIf { !brief && it.size == 5 && it.sum() > 0 }?.let { zones ->
             OverlineHeader(stringResource(R.string.forge_report_time_in_zone), stringResource(R.string.forge_session_recorded_hr))
             ForgeCard(Modifier.fillMaxWidth()) {
                 val colors = listOf(ForgeTokens.StrandPalette.cZone1, ForgeTokens.StrandPalette.cZone2,
@@ -160,39 +154,7 @@ fun ForgeTrainingSessionDetailPage(id: String, onClose: () -> Unit) {
                 ReportNote(stringResource(R.string.forge_session_zone_note))
             }
         }
-        OverlineHeader(stringResource(R.string.forge_tl_session_load), stringResource(R.string.forge_session_perception))
-        ForgeCard(Modifier.fillMaxWidth()) {
-            val rating = s.rating
-            if (editing) {
-                ReportHeading(stringResource(R.string.forge_session_whole_rpe))
-                ReportFact(stringResource(R.string.forge_session_rating), sessionNumber(draft.toDouble()) + " / 10")
-                Slider(value = draft, onValueChange = { draft = it }, valueRange = 1f..10f, steps = 17, enabled = !saving,
-                    modifier = Modifier.semantics { contentDescription = context.getString(R.string.forge_session_whole_rpe) })
-                TextButton(onClick = { save(false) }, enabled = !saving) { Text(stringResource(R.string.forge_session_save_rating)) }
-                if (rating != null) TextButton(onClick = { save(true) }, enabled = !saving) { Text(stringResource(R.string.forge_session_remove_rating)) }
-                TextButton(onClick = { editing = false }, enabled = !saving) { Text(stringResource(R.string.forge_th_cancel)) }
-            } else if (rating == null) {
-                ReportHeading(stringResource(R.string.forge_session_question))
-                ReportNote(stringResource(R.string.forge_session_rating_note))
-                TextButton(onClick = { draft = 7f; editing = true }) { Text(stringResource(R.string.forge_session_rate)) }
-            } else {
-                ReportFact(stringResource(R.string.forge_session_whole_rpe), sessionNumber(rating.rpe))
-                rating.loadAU?.let { ReportFact(stringResource(R.string.forge_tl_session_load), sessionNumber(it, 0) + " AU") }
-                // Whole minutes, as on iOS: "0,33 Min." was the arithmetic, not a duration anyone reads.
-                rating.durationMinutes?.let { ReportNote(stringResource(R.string.forge_session_rating_formula, sessionNumber(rating.rpe),
-                    sessionMinutes(kotlin.math.max(1.0, Math.rint(it))))) }
-                    ?: ReportNote(stringResource(R.string.forge_session_duration_missing))
-                ReportNote(stringResource(when (rating.timing) {
-                    "about30Minutes" -> R.string.forge_session_rated_delayed
-                    "immediately" -> R.string.forge_session_rated_immediate
-                    "later" -> R.string.forge_session_rated_later
-                    else -> R.string.forge_session_rated_unknown
-                }))
-                TextButton(onClick = { draft = rating.rpe.toFloat(); editing = true }) { Text(stringResource(R.string.forge_th_edit)) }
-            }
-            if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (error) ReportNote(stringResource(R.string.forge_session_save_failed))
-        }
+        SessionRatingCard(id, s.rating) { revision++ }
         if (s.groups.isNotEmpty()) OverlineHeader(stringResource(R.string.forge_session_what), stringResource(R.string.forge_session_exercises))
         s.groups.forEach { group -> ForgeCard(Modifier.fillMaxWidth()) {
             if (group.size > 1) ReportHeading(stringResource(R.string.forge_session_superset))
@@ -208,7 +170,61 @@ fun ForgeTrainingSessionDetailPage(id: String, onClose: () -> Unit) {
             OverlineHeader(stringResource(R.string.forge_session_notes), stringResource(R.string.forge_session_log))
             ForgeCard(Modifier.fillMaxWidth()) { ReportNote(note) }
         }
-        if (s.groups.isNotEmpty()) ReportNote(stringResource(R.string.forge_session_estimate_note))
+        if (brief) StrengthButton(StudioText.t("Show everything"), Modifier.fillMaxWidth(), tinted = false) { everything = true }
+        else if (s.groups.isNotEmpty()) ReportNote(stringResource(R.string.forge_session_estimate_note))
+    }
+}
+
+/**
+ * How demanding the whole session felt, with its load (iOS `SessionRPECard`), for the session [id] names. [onChanged]
+ * runs after a rating was stored or removed.
+ */
+@Composable
+internal fun SessionRatingCard(id: String, rating: CoreTrainingSession.Rating?, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var editing by rememberSaveable(id) { mutableStateOf(false) }
+    var draft by rememberSaveable(id) { mutableFloatStateOf(7f) }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf(false) }
+    fun save(remove: Boolean) = scope.launch {
+        saving = true; error = false
+        val ok = withContext(Dispatchers.IO) { CoreTrainingSession.rate(id, draft.toDouble(), remove, dismissedTrainingWorkouts(context)) }
+        saving = false
+        if (ok) { editing = false; onChanged() } else error = true
+    }
+    BackHandler(enabled = editing) { editing = false }
+    OverlineHeader(stringResource(R.string.forge_tl_session_load), stringResource(R.string.forge_session_perception))
+    ForgeCard(Modifier.fillMaxWidth()) {
+        if (editing) {
+            ReportHeading(stringResource(R.string.forge_session_whole_rpe))
+            ReportFact(stringResource(R.string.forge_session_rating), sessionNumber(draft.toDouble()) + " / 10")
+            Slider(value = draft, onValueChange = { draft = it }, valueRange = 1f..10f, steps = 17, enabled = !saving,
+                modifier = Modifier.semantics { contentDescription = context.getString(R.string.forge_session_whole_rpe) })
+            TextButton(onClick = { save(false) }, enabled = !saving) { Text(stringResource(R.string.forge_session_save_rating)) }
+            if (rating != null) TextButton(onClick = { save(true) }, enabled = !saving) { Text(stringResource(R.string.forge_session_remove_rating)) }
+            TextButton(onClick = { editing = false }, enabled = !saving) { Text(stringResource(R.string.forge_th_cancel)) }
+        } else if (rating == null) {
+            ReportHeading(stringResource(R.string.forge_session_question))
+            ReportNote(stringResource(R.string.forge_session_rating_note))
+            TextButton(onClick = { draft = 7f; editing = true }) { Text(stringResource(R.string.forge_session_rate)) }
+        } else {
+            ReportFact(stringResource(R.string.forge_session_whole_rpe), sessionNumber(rating.rpe))
+            rating.loadAU?.let { ReportFact(stringResource(R.string.forge_tl_session_load), sessionNumber(it, 0) + " AU") }
+            // Whole minutes, as on iOS: "0,33 Min." was the arithmetic, not a duration anyone reads.
+            rating.durationMinutes?.let { ReportNote(stringResource(R.string.forge_session_rating_formula, sessionNumber(rating.rpe),
+                sessionMinutes(kotlin.math.max(1.0, Math.rint(it))))) }
+                ?: ReportNote(stringResource(R.string.forge_session_duration_missing))
+            ReportNote(stringResource(when (rating.timing) {
+                "about30Minutes" -> R.string.forge_session_rated_delayed
+                "immediately" -> R.string.forge_session_rated_immediate
+                "later" -> R.string.forge_session_rated_later
+                else -> R.string.forge_session_rated_unknown
+            }))
+            TextButton(onClick = { draft = rating.rpe.toFloat(); editing = true }) { Text(stringResource(R.string.forge_th_edit)) }
+        }
+        if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (error) ReportNote(stringResource(R.string.forge_session_save_failed))
     }
 }
 
@@ -243,8 +259,8 @@ private fun SessionHeartChart(s: CoreTrainingSession.Output) {
     val padding = maxOf(5.0, (high - low) * 0.15)
     val lower = low - padding; val upper = high + padding
     val tint = ForgeTokens.StrandPalette.metricRose.resolve()
-    val text = points.joinToString("; ") { sessionTime(it.ts) + " " + sessionNumber(it.bpm, 0) + " bpm" }
-    Canvas(Modifier.fillMaxWidth().height(ForgeMetrics.chartHeight * 0.65f).semantics { contentDescription = text }) {
+    Canvas(Modifier.fillMaxWidth().height(ForgeMetrics.chartHeight * 0.65f)
+               .spokenChart(stringResource(R.string.forge_session_heart_rate), points.map { it.bpm }, ChartFigure.Number(unit = "bpm"))) {
         var previous: Offset? = null
         var previousTs: Long? = null
         points.forEach { point ->

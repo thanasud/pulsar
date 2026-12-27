@@ -124,10 +124,17 @@ protocol DaytimeStressSource {
     func gravitySamplesUnion(from: Int, to: Int, limit: Int) async -> [GravitySample]
     /// `hrSamples` with each source's WHOOP 4.0 seconds that have no beats behind them left out (#84).
     func beatSupportedHRSamples(from: Int, to: Int, limit: Int) async -> [HRSample]
+    /// The watch's movement while a watch is the active device (`WatchMovement`), nil for a strap or ring: it makes
+    /// the day a watch day for `DaytimeStress.analyze`.
+    func stressMovement(from: Int, to: Int) async -> [SparseHeartRateFill.Activity]?
 }
 
 extension StoreReader: DaytimeStressSource {
     var stressSourceId: String { activeDeviceId }
+
+    func stressMovement(from: Int, to: Int) async -> [SparseHeartRateFill.Activity]? {
+        await WatchMovement.forStress(store: store, owner: activeDeviceId, from: from, to: to)
+    }
 }
 
 /// Today's inputs to `DaytimeStress.analyze`, read the way `StressDayCurve` reads them: heart rate, and past the
@@ -138,6 +145,8 @@ enum DaytimeStressDay {
         let hr: [HRSample], rr: [RRInterval], gravity: [GravitySample]
         let tzOffsetSeconds: Int
         let mode: DaytimeStress.ScoringMode
+        /// The watch's movement on a watch day, nil otherwise (`DaytimeStressSource.stressMovement`).
+        let movement: [SparseHeartRateFill.Activity]?
     }
 
     /// Nil when today has too few heart-rate samples to score an hour: the answer is then an EMPTY result.
@@ -148,7 +157,8 @@ enum DaytimeStressDay {
         let from = Int(startOfDay.timeIntervalSince1970)
         let to = Int(now.timeIntervalSince1970)
         let hr = await source.hrSamples(from: from, to: to, limit: 200_000)
-        guard hr.count >= DaytimeStress.minHourHRSamples else { return nil }
+        let movement = await source.stressMovement(from: from, to: to)
+        guard DaytimeStress.hasEnoughForAnHour(hr, watchDay: movement != nil) else { return nil }
         let rr = await source.rrIntervals(from: from, to: to, limit: 200_000)
         // #84: a WHOOP 4.0 HR second with no beats behind it reads high on a loose strap; it is not stress.
         // Gated per source, so imported HR without R-R is never judged by the strap's beats.
@@ -159,6 +169,6 @@ enum DaytimeStressDay {
         let mode = await DaytimeStressMode.selected(repo: source, startOfToday: startOfDay, calendar: calendar,
                                                     personalBaseline: personalBaseline)
         return Inputs(hr: hrScored, rr: rr, gravity: gravity, tzOffsetSeconds: TimeZone.current.secondsFromGMT(for: now),
-                      mode: mode)
+                      mode: mode, movement: movement)
     }
 }

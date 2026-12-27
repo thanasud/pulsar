@@ -140,101 +140,23 @@ public struct WatchScoreSnapshot: Codable, Equatable, Sendable {
     // the numbers it's holding can quietly go stale. These two helpers let the watch UI stay honest about
     // that: degrade a too-old snapshot to a dash, and always show a short recency label next to the rings.
 
-    /// How old a snapshot may be before the watch should stop presenting it as the current day's scores.
-    /// ~36h, not 24h: scores anchor on a logical day and Rest in particular lands the morning after, so a
-    /// little past a full day is normal. Beyond this it's almost certainly a phone the watch lost touch with.
-    private static let stalenessThreshold: TimeInterval = 36 * 3600
-
     /// True when this snapshot is too old to present as current. Callers degrade the rings + number to a
     /// dash (and lean on `freshnessText` to explain why) rather than drawing a confidently wrong figure.
     /// The placeholder (asOf at the epoch) always reads stale, which is what we want for a never-synced watch.
+    /// The rule is `ScoreFreshness`, which the phone's widgets read too.
     public func isStale(now: Date = Date()) -> Bool {
-        now.timeIntervalSince(asOf) > Self.stalenessThreshold
-    }
-
-    /// The semantic freshness buckets behind `freshnessText`. Display code that needs to REASON about
-    /// recency (e.g. "the label adds nothing while the scores are current, hide it") goes through
-    /// `isFreshToday`, which switches on this classification. It must never compare the localized
-    /// display string ("Today" / "just now") instead: that reads fine in English and silently breaks
-    /// in every translated language.
-    private enum FreshnessKind {
-        case today
-        case yesterday
-        case weekday(Date)
-        case daysAgo(Int)
-        case builtJustNow
-        case builtMinutesAgo(Int)
-        case builtHoursAgo(Int)
-        case builtDaysAgo(Int)
-    }
-
-    /// Classify this snapshot's recency. Prefers `scoreDay` (the day the scores are ABOUT) when the
-    /// phone supplied it, so the label can read "Today" / "Yesterday" / a weekday rather than implying
-    /// live numbers. Falls back to the `asOf` build age for older payloads that predate `scoreDay`.
-    private func freshnessKind(now: Date) -> FreshnessKind {
-        let cal = Calendar.current
-
-        // Preferred path: we know which day the scores describe. Compare day keys against "now" so the
-        // label tracks the actual calendar day, not the build clock.
-        if let scoreDay, let scored = Self.dayKeyFormatter.date(from: scoreDay) {
-            if cal.isDateInToday(scored) { return .today }
-            if cal.isDateInYesterday(scored) { return .yesterday }
-            let days = cal.dateComponents([.day], from: cal.startOfDay(for: scored),
-                                          to: cal.startOfDay(for: now)).day ?? 0
-            // Within the last week a weekday name ("Mon") is the most readable; past that, a plain count.
-            if days >= 2 && days <= 6 { return .weekday(scored) }
-            return .daysAgo(max(days, 0))
-        }
-
-        // Fallback: no scoreDay (an older snapshot). Describe the build age of the snapshot itself.
-        let age = now.timeIntervalSince(asOf)
-        if age < 60 { return .builtJustNow }
-        if age < 3600 { return .builtMinutesAgo(Int(age / 60)) }
-        if age < 86_400 { return .builtHoursAgo(Int(age / 3600)) }
-        return .builtDaysAgo(Int(age / 86_400))
+        ScoreFreshness.isStale(asOf: asOf, now: now)
     }
 
     /// A short, honest recency label for the glance + complication ("Today" / "Yesterday" / "2h ago").
-    /// Rendered off `freshnessKind` so the words and the semantics (`isFreshToday`) can never drift.
     public func freshnessText(now: Date = Date()) -> String {
-        switch freshnessKind(now: now) {
-        case .today:                  return String(localized: "Today", bundle: .module)
-        case .yesterday:              return String(localized: "Yesterday", bundle: .module)
-        case .weekday(let scored):
-            let f = DateFormatter()
-            f.dateFormat = "EEE"
-            return f.string(from: scored)
-        case .daysAgo(let days):      return String(localized: "\(days) days ago", bundle: .module)
-        case .builtJustNow:           return String(localized: "just now", bundle: .module)
-        case .builtMinutesAgo(let m): return String(localized: "\(m)m ago", bundle: .module)
-        case .builtHoursAgo(let h):   return String(localized: "\(h)h ago", bundle: .module)
-        case .builtDaysAgo(let d):    return String(localized: "\(d)d ago", bundle: .module)
-        }
+        ScoreFreshness.text(scoreDay: scoreDay, asOf: asOf, now: now)
     }
 
-    /// True when the scores read as CURRENT: they describe today's local day, or (for older payloads
-    /// without `scoreDay`) the snapshot was built under a minute ago. This is the semantic twin of
-    /// `freshnessText` returning "Today" / "just now", and it is what display code must key off when it
-    /// appends the freshness label only where it adds information. Never compare the localized display
-    /// text for that decision: it breaks the moment a string catalog translates "Today". Derived at
-    /// read time from fields already on the wire (`scoreDay` + `asOf`), so the encoded payload is
-    /// unchanged and a snapshot from an older phone build classifies exactly as before.
+    /// True when the scores read as CURRENT (`ScoreFreshness.isFreshToday`).
     public func isFreshToday(now: Date = Date()) -> Bool {
-        switch freshnessKind(now: now) {
-        case .today, .builtJustNow: return true
-        default:                    return false
-        }
+        ScoreFreshness.isFreshToday(scoreDay: scoreDay, asOf: asOf, now: now)
     }
-
-    /// Shared "YYYY-MM-DD" parser/formatter for `scoreDay`. Fixed locale + POSIX so it round-trips the
-    /// phone's `Repository.localDayKey` keys identically regardless of the watch's region settings.
-    private static let dayKeyFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
 
     /// Decode the last snapshot the phone wrote into the shared app group, if any.
     public static func load(from defaults: UserDefaults? = UserDefaults(suiteName: appGroupId)) -> WatchScoreSnapshot? {

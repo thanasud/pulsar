@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forge_lv_2y_short">2 anos</string>
+    <string name="forge_lv_last_2_years">Últimos 2 anos</string>
+    <string name="forge_lv_jump">Ir para a data</string>
+    <string name="forge_lv_today">Hoje</string>
+    <string name="forge_lv_nothing_recorded">Nada foi registado neste dia.</string>
+    <string name="forge_lv_sleep">Sono</string>
+    <string name="forge_lv_your_year">O teu ano</string>
+    <string name="forge_lv_your_year_sub">Uma carta sobre o ano, com base no que o Forge guardou</string>
+    <string name="forge_lv_your_year_inbox">O teu ano numa carta</string>
+    <string name="forge_lv_not_enough_title">Ainda não há dias suficientes</string>
+    <plurals name="forge_lv_not_enough_body">
+        <item quantity="one">Uma carta sobre o teu ano precisa de pelo menos %d dia com dados neste ano.</item>
+        <item quantity="many">Uma carta sobre o teu ano precisa de pelo menos %d dias com dados neste ano.</item>
+        <item quantity="other">Uma carta sobre o teu ano precisa de pelo menos %d dias com dados neste ano.</item>
+    </plurals>
+    <string name="forge_lv_hrr_title">Frequência cardíaca após o treino</string>
+    <plurals name="forge_lv_hrr_recent">
+        <item quantity="one">Desce cerca de %1$d batimentos no primeiro minuto, com base em %2$d sessão.</item>
+        <item quantity="many">Desce cerca de %1$d batimentos no primeiro minuto, o valor central das últimas %2$d sessões.</item>
+        <item quantity="other">Desce cerca de %1$d batimentos no primeiro minuto, o valor central das últimas %2$d sessões.</item>
+    </plurals>
+    <plurals name="forge_lv_hrr_earlier">
+        <item quantity="one">A %1$d sessão anterior: cerca de %2$d batimentos.</item>
+        <item quantity="many">As %1$d sessões anteriores: cerca de %2$d batimentos.</item>
+        <item quantity="other">As %1$d sessões anteriores: cerca de %2$d batimentos.</item>
+    </plurals>
+    <string name="forge_lv_hrr_note">Só contam as sessões que terminaram com esforço suficiente e com o pulso registado logo a seguir. O Forge não tira daqui nenhum veredicto sobre a tua condição física.</string>
+</resources>

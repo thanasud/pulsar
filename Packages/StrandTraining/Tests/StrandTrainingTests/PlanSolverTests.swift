@@ -72,7 +72,8 @@ final class PlanSolverTests: XCTestCase {
                 + availability.fixed.filter { $0.weekday == day && $0.countsTowardDayLimit }.count
             if sessions > (avail.allowsDouble ? 2 : 1) { out.append("\(day) holds \(sessions) sessions") }
         }
-        let keys = week.filter(keyEndurance)
+        // The legs of one race are one hard day.
+        let keys = week.filter { keyEndurance($0) && !(isRace($0) && $0.brickAfter != nil) }
         for (i, a) in keys.enumerated() {
             for b in keys.dropFirst(i + 1) where SolverRules.distance(a.weekday, b.weekday) * 24
                 < StudioConstants.hoursBetweenHardEndurance {

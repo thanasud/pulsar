@@ -17,7 +17,6 @@ import com.noop.data.SleepSession
  * directly. Faithful twin of the Swift `WhoopStore.SleepSessionDedup`.
  */
 object SleepSessionDedup {
-
     /**
      * Absolute overlap (seconds) at or above which two sessions are copies of the same night.
      * On one honest timeline two REAL sleeps can never overlap at all; material overlap only
@@ -103,49 +102,6 @@ object SleepSessionDedup {
             .thenByDescending { it.endTs - it.effectiveStartTs }
             .thenByDescending { it.endTs }
             .thenByDescending { it.startTs }
-
-    /**
-     * Collapse overlapping duplicates to one canonical survivor per night, deterministically.
-     *
-     * Canonical preference, highest first:
-     *   1. [SleepSession.userEdited]: a hand-corrected night is never dropped (matching the
-     *      engine's existing edited-window upsert guard, where the user's correction always
-     *      outranks re-detection).
-     *   2. Bank recency: startTs in [freshStarts]. The row model has no banked-at column, so
-     *      recency is witnessed by the CALLER passing the keys it banked this pass; the freshly
-     *      detected copy reflects the strap's current timebase and is the truth to keep.
-     *   3. Longest effective duration: the fullest capture of the night.
-     *   4. Latest endTs, then latest startTs: a stable total order so ties break the same way on
-     *      every run and platform.
-     *
-     * Greedy sweep in preference order: a session is kept unless it overlap-duplicates an
-     * already-kept one (edited rows are exempt and always kept). Both outputs are sorted by
-     * startTs. Read-side callers with no bank witness pass no [freshStarts].
-     */
-    fun dedupe(sessions: List<SleepSession>, freshStarts: Set<Long> = emptySet()): Result {
-        if (sessions.size < 2) return Result(sessions, emptyList())
-        val ordered = sessions.sortedWith(rankComparator(freshStarts))
-        val kept = ArrayList<SleepSession>()
-        val dropped = ArrayList<SleepSession>()
-        for (s in ordered) {
-            if (!s.userEdited && kept.any { isDuplicate(it, s) }) dropped.add(s) else kept.add(s)
-        }
-        return Result(kept.sortedBy { it.startTs }, dropped.sortedBy { it.startTs })
-    }
-
-    /**
-     * The bank-recency witness the post-upsert heal may hand [dedupe] for ONE device id's rows.
-     *
-     * [keptStarts] are the startTs of the sessions the analyze pass just banked under [computedId]. They
-     * witness recency ONLY there: on a day scored from a device-provided hypnogram (an Oura ring) the pass's
-     * sessions are that device's own stored rows with startTs copied verbatim, so the same keys name the row
-     * the pass READ in the device's own table — the stalest row of the night by the time the heal runs, not
-     * the freshest. Handing them to that sweep ranked the read row above every fuller re-serve banked while
-     * the pass was in flight, and the heal deleted the full night. Every id but [computedId] therefore gets
-     * no witness and falls back to longest-wins, the read-side default. Twin of Swift's `healWitness`.
-     */
-    fun healWitness(healId: String, computedId: String, keptStarts: Set<Long>): Set<Long> =
-        if (healId == computedId) keptStarts else emptySet()
 
     // ── #1284 residual 3: generation-side 0x49-onset keying (at-persist, no schema migration) ─────
 

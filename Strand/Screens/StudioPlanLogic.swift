@@ -107,6 +107,40 @@ enum StudioSessionSheetLogic {
         return out
     }
 
+    /// Other rides of the same kind for this one (`StudioRides.alternatives`), each with what it asks for: "5 × 3:00".
+    /// Two that read the same are one choice.
+    static func rides(for session: StudioSession, profile: AthleteProfile) -> [(label: String, session: StudioSession)] {
+        let own = work(session)
+        var seen = Set([own].compactMap { $0 }), out: [(label: String, session: StudioSession)] = []
+        for ride in StudioRides.alternatives(for: session, profile: profile) {
+            guard let work = work(ride) else { continue }
+            let label = ride.title == session.title ? work : "\(StudioSessionText.title(ride)): \(work)"
+            if seen.insert(label).inserted { out.append((label, ride)) }
+        }
+        return out
+    }
+
+    /// The hard part of a ride in figures, nil when it has none.
+    private static func work(_ session: StudioSession) -> String? {
+        guard case .endurance(let e) = session.content else { return nil }
+        let parts = e.steps.compactMap { step -> String? in
+            if step.children.isEmpty { return step.role == .work ? StudioStepText.length(step.length) : nil }
+            guard let main = step.children.first(where: { $0.role == .work }) ?? step.children.first else { return nil }
+            return "\(max(1, step.repeats)) × \(StudioStepText.length(main.length))"
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " + ")
+    }
+
+    /// Whether this run is on a treadmill; nil where the question makes no sense (no run, or a race).
+    static func treadmill(_ session: StudioSession) -> Bool? {
+        if StudioRuns.isOnTreadmill(session) { return true }
+        return StudioRuns.onTreadmill(session) == session ? nil : false
+    }
+
+    static func setTreadmill(_ session: StudioSession, _ on: Bool) -> StudioSession {
+        on ? StudioRuns.onTreadmill(session) : StudioRuns.outside(session)
+    }
+
     /// An exercise's or a drill's name: the catalogue's, else the drill key's, else the id.
     static func exerciseName(_ id: String, exercises: [TrainingExercise]) -> String {
         exercises.first { $0.id == id }.map { ExerciseNameText.title($0) } ?? StudioDrillText.keyName(id) ?? id
@@ -117,9 +151,10 @@ enum StudioSessionSheetLogic {
 enum StudioAuditLogic {
     static let effortCodes: Set<StudioFinding.Code> = [.easyShareLow, .easyShareHigh, .monotonousWeek]
     static let hardSetCodes: Set<StudioFinding.Code> = [.regionUnderTarget, .regionOverTolerance, .tooManyHardSetsForRegion]
-    static let rampCodes: Set<StudioFinding.Code> = [.loadRampSteep, .noLighterWeek, .enduranceJumpCapped]
+    static let rampCodes: Set<StudioFinding.Code> = [.loadRampSteep, .noLighterWeek, .enduranceJumpCapped,
+                                                     .legLoadSteep]
     static let spacingCodes: Set<StudioFinding.Code> = [.hardDaysTooClose, .legsBeforeKeySession, .interferenceSameDay,
-                                                        .noRestDay]
+                                                        .noRestDay, .dayAfterHardNotEasy, .tooManyHardSessions]
     static let coverageCodes: Set<StudioFinding.Code> = [.goalUncovered]
     /// Every code a section above holds; the rest go under "Adjusted for you".
     static var shownCodes: Set<StudioFinding.Code> {

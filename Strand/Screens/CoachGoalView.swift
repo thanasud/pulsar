@@ -1,5 +1,6 @@
 import SwiftUI
 import StrandDesign
+import StrandCore
 
 /// The goal editor — used both from Coach settings and as the (skippable) first-run onboarding.
 ///
@@ -23,6 +24,16 @@ struct CoachGoalEditorView: View {
 
     @State private var kind: CoachGoal.Kind = .run
     @State private var title = ""
+    @EnvironmentObject private var repo: Repository
+    /// The day a weight goal counts from (`yyyy-MM-dd`), nil while its start is typed.
+    @State private var startDay: String?
+    /// The weigh-ins a start day is looked up in, nil until they are read.
+    @State private var weightHistory: [WeightEntry]?
+    private var start: WeightGoalStartEdit {
+        WeightGoalStartEdit(existing: editingGoalId.flatMap(store.goal(id:)), kind: kind, startDay: startDay,
+                            entry: WeightGoalStart.entry(onDay: startDay, history: weightHistory ?? []),
+                            currentKg: WeightGoalStart.currentKg(history: weightHistory ?? []))
+    }
     @State private var baselineText = ""
     @State private var targetText = ""
     /// Defaults ON for a kind NOOP can actually measure (`isQuantified`) and follows the kind picker
@@ -55,18 +66,20 @@ struct CoachGoalEditorView: View {
 
     /// The goal as currently typed, so the gates can judge it live.
     private var draft: CoachGoal {
-        CoachGoal(kind: kind,
+        let start = self.start
+        return CoachGoal(kind: kind,
                   title: title,
-                  baseline: Double(baselineText.replacingOccurrences(of: ",", with: ".")).map(kind.stored(fromShown:)),
-                  target: Double(targetText.replacingOccurrences(of: ",", with: ".")).map(kind.stored(fromShown:)),
+                  baseline: start.baseline(text: baselineText),
+                  target: CoachGoalRange.stored(targetText, kind: kind,
+                                                keeping: start.existing?.kind == kind ? start.existing?.target : nil),
                   targetDate: hasTargetDate ? targetDate : nil,
                   motivation: motivation,
                   motivationTags: CoachGoal.MotivationTag.allCases.filter { motivationTags.contains($0) },
-                  shareMotivation: shareMotivation)
+                  shareMotivation: shareMotivation, measure: start.measure)
     }
 
     private var safety: GoalSafetyGate.Assessment {
-        GoalSafetyGate.assess(goal: draft, bodyWeightKg: bodyWeightKg)
+        GoalSafetyGate.assess(goal: draft, bodyWeightKg: bodyWeightKg, currentWeightKg: start.currentKg)
     }
 
     /// Combined training-volume plausibility (#R-multi-goal list item 2) across every active goal —
@@ -79,11 +92,23 @@ struct CoachGoalEditorView: View {
     /// A range worth saving: both ends have to differ, or the goal is arithmetically incapable of ever
     /// showing progress. See `CoachGoalRange`.
     private var rangeIsUsable: Bool {
-        CoachGoalRange.isUsable(kind: kind, baselineText: baselineText, targetText: targetText)
+        guard start.usesDay else {
+            return CoachGoalRange.isUsable(kind: kind, baselineText: baselineText, targetText: targetText)
+        }
+        let goal = draft
+        return goal.baseline == nil || goal.baseline != goal.target
+    }
+
+    /// Why the start of a weight goal cannot be saved, in words; nil while the weigh-ins are still being read.
+    private var startProblem: String? {
+        guard rangeIsUsable, weightHistory != nil else { return nil }
+        let goal = draft
+        return start.problem(baseline: goal.baseline, target: goal.target)?.text(startKg: goal.baseline, targetKg: goal.target)
     }
 
     private var canSave: Bool {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && rangeIsUsable
+            && startProblem == nil && (kind != .weight || weightHistory != nil)
     }
 
     var body: some View {
@@ -94,6 +119,7 @@ struct CoachGoalEditorView: View {
                     kindCard
                     detailsCard
                     if !rangeIsUsable { sameRangeCard }
+                    if let startProblem { startProblemCard(startProblem) }
                     if safety.warning != nil { paceCard }
                     if volume.warning != nil { volumeCard }
                     motivationCard
@@ -139,6 +165,9 @@ struct CoachGoalEditorView: View {
                 Text("You already have \(CoachGoalStore.maxActiveGoals) active goals — set one aside or close one out before adding another.")
             }
             .onAppear(perform: load)
+            .task(id: kind == .weight) {
+                if kind == .weight { weightHistory = await repo.weightEntries() }
+            }
         }
     }
 
@@ -193,8 +222,9 @@ struct CoachGoalEditorView: View {
             VStack(alignment: .leading, spacing: 10) {
                 field("Goal", placeholder: placeholderTitle, text: $title)
                 if kind.isQuantified {
+                    if start.isOffered { WeightGoalStartPicker(day: $startDay, entry: start.entry) }
                     HStack(spacing: 10) {
-                        field("From (\(kind.shownUnit))", placeholder: "now", text: $baselineText, numeric: true)
+                        if !start.usesDay { field("From (\(kind.shownUnit))", placeholder: "now", text: $baselineText, numeric: true) }
                         field("To (\(kind.shownUnit))", placeholder: "target", text: $targetText, numeric: true)
                     }
                 }
@@ -232,6 +262,24 @@ struct CoachGoalEditorView: View {
                     Text("Start and target are the same").strandOverline()
                     // Single literal — see the localization note above.
                     Text("With the same number in both fields there's nothing to move toward: no progress, no route, no arrival date. Give the target a different value.")
+                        .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    /// A weight goal whose start contradicts its target, or whose start day has no weigh-in: Save waits, and this
+    /// says what to change.
+    private func startProblemCard(_ text: String) -> some View {
+        NoopCard(padding: 14, tint: StrandPalette.chargeColor) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(StrandPalette.statusWarningForeground)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("This start does not work").strandOverline()
+                    Text(text)
                         .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -363,9 +411,10 @@ struct CoachGoalEditorView: View {
     private func load() {
         guard let id = editingGoalId, let g = store.goal(id: id) else { return }
         kind = g.kind
+        startDay = g.kind == .weight ? g.measure?.startDay : nil
         title = g.title
-        baselineText = g.baseline.map { String(format: "%g", (g.kind.shown($0) * 10).rounded() / 10) } ?? ""
-        targetText = g.target.map { String(format: "%g", (g.kind.shown($0) * 10).rounded() / 10) } ?? ""
+        baselineText = CoachGoalRange.text(g.baseline, kind: g.kind)
+        targetText = CoachGoalRange.text(g.target, kind: g.kind)
         // An existing goal's own answer always wins, and counts as the user's own choice — the kind
         // default must never quietly add a date to a goal that was saved without one.
         hasTargetDate = g.targetDate != nil

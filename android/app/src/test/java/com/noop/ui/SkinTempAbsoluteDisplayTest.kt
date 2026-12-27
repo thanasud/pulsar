@@ -14,8 +14,7 @@ import org.junit.Test
  * like nothing, against 96.4 °F on a 94.4 °F mean. Both numbers are needed and neither is sufficient.
  *
  * `vitalsFor` resolves strings through `NoopApplication` and cannot run in a JVM test at all, so the
- * BRANCH and the FORMATTING are asserted through their pure seams — the arrangement
- * `Spo2MissingCaptionTest` already uses for the same reason. Twin of Swift `SkinTempAbsoluteDisplayTests`.
+ * BRANCH and the FORMATTING are asserted through their pure seams. Twin of Swift `SkinTempAbsoluteDisplayTests`.
  */
 class SkinTempAbsoluteDisplayTest {
 

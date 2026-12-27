@@ -1,5 +1,6 @@
 package com.noop.ui.forge
 
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.EventAvailable
@@ -29,6 +32,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +49,7 @@ import com.noop.R
 import com.noop.core.CoreRead
 import com.noop.core.CoreShadow
 import com.noop.core.CoreTraining
+import com.noop.core.StudioText
 import com.noop.ui.NoopPrefs
 import java.time.Instant
 import java.time.LocalDate
@@ -67,32 +72,44 @@ internal fun ForgeStrengthHub(onClose: () -> Unit, onStart: (String) -> Unit, on
     var sub by rememberSaveable { mutableStateOf<String?>(null) }
     val revision by CoreShadow.dataRevision.collectAsState()
     val sunday = WeekStartPrefs.sundayFirst(context)
+    var read by remember { mutableStateOf(false) }
     val snapshot by produceState<CoreTraining.Snapshot?>(null, revision, sunday) {
         value = withContext(Dispatchers.IO) {
             CoreRead.open(context)
             CoreTraining.snapshot(dismissedTrainingWorkouts(context), weekStartsOn = if (sunday) "sunday" else "monday")
         }
+        read = true
     }
     when (sub) {
         SUB_DETAILS -> { BackHandler { sub = null }; ForgeStrengthPage(onClose = { sub = null }); return }
+        SUB_CHANGES -> { ForgeStrengthChangesPage(onClose = { sub = null }); return }
+        SUB_ENDURANCE -> { ForgeStrengthEndurancePage(onClose = { sub = null }); return }
         SUB_MUSCLES -> snapshot?.let { BackHandler { sub = null }; MuscleAnalyticsPage(it.muscles, onClose = { sub = null }); return }
     }
     BackHandler(onBack = onClose)
-    ForgeStrengthOverview(snapshot, onClose, onStart, onOpenPlan, onOpenMuscles = { sub = SUB_MUSCLES },
-                          onOpenDetails = { sub = SUB_DETAILS })
+    ForgeStrengthOverview(snapshot, read, onClose, onStart, onOpenPlan, onOpenMuscles = { sub = SUB_MUSCLES },
+                          onOpenDetails = { sub = SUB_DETAILS }, onOpenChanges = { sub = SUB_CHANGES },
+                          onOpenEndurance = { sub = SUB_ENDURANCE })
 }
 
 private const val SUB_DETAILS = "details"
 private const val SUB_MUSCLES = "muscles"
+private const val SUB_CHANGES = "changes"
+private const val SUB_ENDURANCE = "endurance"
 
 @Composable
-private fun ForgeStrengthOverview(snapshot: CoreTraining.Snapshot?, onClose: () -> Unit, onStart: (String) -> Unit,
-                                  onOpenPlan: () -> Unit, onOpenMuscles: () -> Unit, onOpenDetails: () -> Unit) {
+private fun ForgeStrengthOverview(snapshot: CoreTraining.Snapshot?, read: Boolean, onClose: () -> Unit,
+                                  onStart: (String) -> Unit, onOpenPlan: () -> Unit, onOpenMuscles: () -> Unit, onOpenDetails: () -> Unit,
+                                  onOpenChanges: () -> Unit, onOpenEndurance: () -> Unit) {
+    val round = rememberStrengthRound()
     val colors = Forge.colors
     SettingsColumn {
-        PageTitle(stringResource(R.string.forge_so_strength), onClose)
-        val s = snapshot ?: return@SettingsColumn
+        PageTitle(stringResource(R.string.forge_so_strength), onClose,
+                  picture = PagePicture(Icons.Rounded.FitnessCenter, Icons.Rounded.LocalFireDepartment, ForgeTokens.StrandPalette.trainingData.resolve()))
+        val s = snapshot ?: run { if (!read) ForgePageLoading(cards = 3); return@SettingsColumn }
         NextUp(s, onStart, onOpenPlan)
+        StrengthOffersCard(round)
+        round.cards?.week?.let { StrengthWeekCard(it) }
         Volume(s.weeklyTonnes, s.fourWeekChange)
         val recent = s.sessions.sortedByDescending { it.startTs }.take(3)
         if (recent.isNotEmpty()) {
@@ -112,6 +129,12 @@ private fun ForgeStrengthOverview(snapshot: CoreTraining.Snapshot?, onClose: () 
             HubDivider()
             HubRow(Icons.Rounded.Accessibility, colors.effort, stringResource(R.string.forge_so_muscles),
                    stringResource(R.string.forge_so_muscles_detail), onOpenMuscles)
+            HubDivider()
+            HubRow(Icons.AutoMirrored.Rounded.DirectionsRun, colors.effort, StudioText.t("Strength for endurance"),
+                   StudioText.t("For runners and cyclists, up to the race"), onOpenEndurance)
+            HubDivider()
+            HubRow(Icons.AutoMirrored.Rounded.Undo, colors.effort, StudioText.t("Changes to your plan"),
+                   StudioText.t("See what changed and undo it"), onOpenChanges)
             HubDivider()
             HubRow(Icons.Rounded.BarChart, colors.effort, stringResource(R.string.forge_so_all_details),
                    stringResource(R.string.forge_so_all_details_detail), onOpenDetails)

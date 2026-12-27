@@ -1,5 +1,6 @@
 package com.noop.core
 
+import com.noop.notif.WristAlertPolicy
 import android.content.Context
 import com.noop.ui.NoopPrefs
 import org.json.JSONObject
@@ -29,32 +30,56 @@ object CoreRhythm {
     data class Quiet(val enabled: Boolean, val start: Int, val end: Int, val quiet: Boolean?, val followsSleep: Boolean)
     /**
      * [settles]: the core's `Decision.settles`, whether a once-a-day notifier may mark the message done (sent, or
-     * ruled out by the budget or the mode). A message held or dropped for the night, the wind-down or the quiet
-     * hours is asked again later.
+     * ruled out by the budget or the mode). A message held or dropped for the night, the wind-down is asked again later.
      */
     data class Decision(val kind: String, val until: Long?, val reason: String?, val settles: Boolean = kind == "send") {
         val sends: Boolean get() = kind == "send"
         val holds: Boolean get() = kind == "hold"
     }
 
-    /** The settings every rhythm op reads: the alarm's wake time and the sleep need, the quiet hours, the mode. */
-    private fun args(context: Context): JSONObject {
-        val notif = context.applicationContext.getSharedPreferences(NOTIF_FILE, Context.MODE_PRIVATE)
-        val noop = NoopPrefs.of(context)
+    private fun tomorrowWake(context: Context): Int? = runCatching {
         val tomorrow = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
-        val wake = runCatching {
-            com.noop.alarm.SmartAlarmStore.from(context).targetFor(tomorrow.get(Calendar.DAY_OF_WEEK))
-        }.getOrNull()
+        com.noop.alarm.SmartAlarmStore.from(context).targetFor(tomorrow.get(Calendar.DAY_OF_WEEK))
+    }.getOrNull()
+
+    /** Phone notifications keep their own sleep, wind-down and budget rules. */
+    internal fun notificationArgs(context: Context): JSONObject {
+        val noop = NoopPrefs.of(context)
         return JSONObject().apply {
-            wake?.let { put("alarmWakeMinute", it) }
+            tomorrowWake(context)?.let { put("alarmWakeMinute", it) }
             put("sleepNeedMinutes", com.noop.alarm.WindDownStore.from(context).sleepNeedMinutes)
-            put("quietEnabled", notif.getBoolean(QUIET, false))
-            if (notif.contains(QUIET_START)) put("quietStart", notif.getInt(QUIET_START, 22 * 60))
-            if (notif.contains(QUIET_END)) put("quietEnd", notif.getInt(QUIET_END, 7 * 60))
-            noop.getString(KEY_QUIET_TIMES, null)?.let { put("quietTimes", it) }
             noop.getString(KEY_MODE, null)?.let { put("mode", it) }
             put("ledger", noop.getString(KEY_LEDGER, "") ?: "")
         }
+    }
+
+    // Preserve missing start/end values: the core distinguishes unset times from explicit defaults.
+    private data class QuietKey(
+        val times: String?, val start: Int?, val end: Int?, val wake: Int?, val sleepNeed: Int,
+    )
+
+    private fun quietKey(context: Context): QuietKey {
+        val notif = context.applicationContext.getSharedPreferences(NOTIF_FILE, Context.MODE_PRIVATE)
+        return QuietKey(
+            NoopPrefs.of(context).getString(KEY_QUIET_TIMES, null),
+            if (notif.contains(QUIET_START)) notif.getInt(QUIET_START, 22 * 60) else null,
+            if (notif.contains(QUIET_END)) notif.getInt(QUIET_END, 7 * 60) else null,
+            tomorrowWake(context),
+            com.noop.alarm.WindDownStore.from(context).sleepNeedMinutes,
+        )
+    }
+
+    /** Only the wrist window resolver receives the Android Quiet hours settings. */
+    internal fun wristArgs(context: Context): JSONObject = wristArgs(context, quietKey(context))
+
+    private fun wristArgs(context: Context, key: QuietKey): JSONObject = JSONObject().apply {
+        val notif = context.applicationContext.getSharedPreferences(NOTIF_FILE, Context.MODE_PRIVATE)
+        put("quietEnabled", notif.getBoolean(QUIET, false))
+        key.start?.let { put("quietStart", it) }
+        key.end?.let { put("quietEnd", it) }
+        key.times?.let { put("quietTimes", it) }
+        key.wake?.let { put("alarmWakeMinute", it) }
+        put("sleepNeedMinutes", key.sleepNeed)
     }
 
     private fun call(op: String, args: JSONObject): JSONObject? {
@@ -66,32 +91,32 @@ object CoreRhythm {
     /** The usual bedtime and wake time (`SleepWindow`). */
     fun sleepWindow(context: Context): Window? {
         CoreRead.open(context)
-        val o = call("sleep.window", args(context)) ?: return null
+        val o = call("sleep.window", notificationArgs(context)) ?: return null
         return Window(o.optInt("bedtime"), o.optInt("wake"), o.optString("source"), o.optInt("morning"))
     }
 
     /** The quiet hours in force, and whether [minute] (of the local day) falls in them. */
-    fun quiet(context: Context, minute: Int? = null): Quiet? {
+    fun quiet(context: Context, minute: Int? = null): Quiet? = quiet(context, minute, quietKey(context))
+
+    private fun quiet(context: Context, minute: Int?, key: QuietKey): Quiet? {
         CoreRead.open(context)
-        val a = args(context).apply { minute?.let { put("minute", it) } }
+        val a = wristArgs(context, key).apply { minute?.let { put("minute", it) } }
         val o = call("notify.quiet", a) ?: return null
         return Quiet(o.optBoolean("enabled"), o.optInt("start"), o.optInt("end"),
                      if (o.has("quiet") && !o.isNull("quiet")) o.optBoolean("quiet") else null,
                      o.optString("times") == "sleep")
     }
 
-    @Volatile private var cachedTimes: Triple<String, Long, Pair<Int, Int>>? = null
+    @Volatile private var cachedTimes: Triple<QuietKey, Long, Pair<Int, Int>>? = null
 
     /**
      * The quiet hours' start and end (minutes of the day) whether or not they are on: the sleep window's unless the
-     * wearer set their own. Kept for ten minutes per setting, since every phone notification asks; null when the
+     * wearer set their own. Kept for ten minutes per setting, since wrist alerts can arrive in bursts; null when the
      * core cannot answer.
      */
     fun quietTimes(context: Context): Pair<Int, Int>? {
-        val a = args(context)
-        val key = listOf("quietTimes", "quietStart", "quietEnd", "alarmWakeMinute", "sleepNeedMinutes")
-            .joinToString("|") { a.opt(it)?.toString() ?: "" }
-        val now = System.currentTimeMillis()
+        val key = quietKey(context)
+        val now = android.os.SystemClock.elapsedRealtime()
         val cached = cachedTimes
         if (cached != null && cached.first == key && now - cached.second < 10 * 60_000L) return cached.third
         // Never a blocking core call on the main thread (the BLE looper and Compose ask from there): the last
@@ -101,19 +126,19 @@ object CoreRhythm {
             refreshQuietTimes(context.applicationContext, key)
             return cached?.takeIf { it.first == key }?.third
         }
-        val q = quiet(context) ?: return null
+        val q = quiet(context, null, key) ?: return null
         val times = q.start to q.end
         cachedTimes = Triple(key, now, times)
         return times
     }
 
-    @Volatile private var refreshingQuietKey: String? = null
+    @Volatile private var refreshingQuietKey: QuietKey? = null
 
-    private fun refreshQuietTimes(context: Context, key: String) {
+    private fun refreshQuietTimes(context: Context, key: QuietKey) {
         if (refreshingQuietKey == key) return
         refreshingQuietKey = key
         Thread {
-            runCatching { quiet(context)?.let { cachedTimes = Triple(key, System.currentTimeMillis(), it.start to it.end) } }
+            runCatching { quiet(context, null, key)?.let { cachedTimes = Triple(key, android.os.SystemClock.elapsedRealtime(), it.start to it.end) } }
             refreshingQuietKey = null
         }.apply { isDaemon = true; name = "noop-quiet-times" }.start()
     }
@@ -124,11 +149,8 @@ object CoreRhythm {
         cachedTimes = null
     }
 
-    /** Whether now falls in the quiet hours; false when the core cannot answer. */
-    fun isQuietNow(context: Context): Boolean {
-        val now = Calendar.getInstance()
-        return quiet(context, now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE))?.quiet ?: false
-    }
+    /** Include the Android alert lead without moving the underlying sleep window. */
+    fun isQuietNow(context: Context): Boolean = WristAlertPolicy.inQuietHours(context)
 
     /**
      * Whether a training notification of [kind] ("morningAdvice", "trainingLoad", "strainTarget",
@@ -140,7 +162,7 @@ object CoreRhythm {
     fun decide(context: Context, kind: String, id: String, atSeconds: Long = System.currentTimeMillis() / 1000,
                followUp: Boolean = false, record: Boolean = true): Decision? {
         CoreRead.open(context)
-        val a = args(context).put("kind", kind).put("id", id).put("at", atSeconds).put("followUp", followUp)
+        val a = notificationArgs(context).put("kind", kind).put("id", id).put("at", atSeconds).put("followUp", followUp)
             .put("record", record)
         val o = call("notify.decide", a) ?: return null
         if (record) NoopPrefs.of(context).edit().putString(KEY_LEDGER, o.optString("ledger")).apply()
@@ -153,13 +175,13 @@ object CoreRhythm {
     @Synchronized
     fun opened(context: Context, id: String) {
         if (!SwiftCore.available) return
-        val o = call("notify.opened", args(context).put("id", id)) ?: return
+        val o = call("notify.opened", notificationArgs(context).put("id", id)) ?: return
         NoopPrefs.of(context).edit().putString(KEY_LEDGER, o.optString("ledger")).apply()
     }
 
     /** "Stay on it" only: the ignored notification of today that may be followed up once, as (id, kind). */
     fun followUpCandidate(context: Context): Pair<String, String>? {
-        val o = call("notify.followUp", args(context)) ?: return null
+        val o = call("notify.followUp", notificationArgs(context)) ?: return null
         val id = o.optString("id").takeIf { !o.isNull("id") && it.isNotEmpty() } ?: return null
         return id to o.optString("kind")
     }
@@ -174,7 +196,7 @@ object CoreRhythm {
      */
     fun nightCheck(context: Context): Pair<Boolean, NightFinding?> {
         CoreRead.open(context)
-        val o = call("messages.nightCheck", args(context)) ?: return false to null
+        val o = call("messages.nightCheck", notificationArgs(context)) ?: return false to null
         if (o.isNull("kind")) return true to null
         val n = o.optJSONObject("numbers")
         val numbers = n?.keys()?.asSequence()?.associateWith { n.optDouble(it) } ?: emptyMap()
@@ -187,7 +209,7 @@ object CoreRhythm {
      */
     fun streakCheck(context: Context): NightFinding? {
         CoreRead.open(context)
-        val o = call("messages.streakCheck", args(context)) ?: return null
+        val o = call("messages.streakCheck", notificationArgs(context)) ?: return null
         if (o.isNull("kind")) return null
         val n = o.optJSONObject("numbers")
         val numbers = n?.keys()?.asSequence()?.associateWith { n.optDouble(it) } ?: emptyMap()
@@ -200,7 +222,7 @@ object CoreRhythm {
     /** The weekly review on the first day of the week, null on other days, for a thin week or without the core. */
     fun weekRecap(context: Context, firstWeekday: Int): WeekRecap? {
         CoreRead.open(context)
-        val o = call("messages.weekRecap", args(context).put("firstWeekday", firstWeekday)) ?: return null
+        val o = call("messages.weekRecap", notificationArgs(context).put("firstWeekday", firstWeekday)) ?: return null
         if (o.isNull("kind")) return null
         val n = o.optJSONObject("numbers")
         val numbers = n?.keys()?.asSequence()?.associateWith { n.optDouble(it) } ?: emptyMap()
@@ -218,7 +240,7 @@ object CoreRhythm {
      */
     fun sleepDebtCheck(context: Context, lastPushDay: String?): Pair<Boolean, SleepDebtFinding?> {
         CoreRead.open(context)
-        val a = args(context)
+        val a = notificationArgs(context)
         if (lastPushDay != null) a.put("lastPushDay", lastPushDay)
         val o = call("messages.sleepDebtCheck", a) ?: return false to null
         if (o.isNull("kind")) return true to null
@@ -231,7 +253,7 @@ object CoreRhythm {
     /** The food reminders' minutes of the day from the sleep window: (morning, evening, evening allowed). */
     fun foodReminderTimes(context: Context): Triple<Int, Int, Boolean>? {
         CoreRead.open(context)
-        val o = call("food.reminderTimes", args(context)) ?: return null
+        val o = call("food.reminderTimes", notificationArgs(context)) ?: return null
         return Triple(o.optInt("morning", 7 * 60 + 30), o.optInt("evening", 20 * 60), o.optBoolean("eveningAllowed", true))
     }
 }

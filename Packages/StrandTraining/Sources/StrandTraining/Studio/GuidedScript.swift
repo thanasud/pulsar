@@ -150,7 +150,7 @@ public enum GuidedScript {
 
     /// The effort an untargeted step stands for: warm-up, cool-down and recovery very easy (`StudioEffort.recovery`),
     /// strides as sprints (`StudioEffort.sprint`), work and steady at the session's effort. No band is made for it.
-    private static func defaultEffort(_ role: StudioStep.Role, session: StudioSession) -> StudioEffort {
+    static func defaultEffort(_ role: StudioStep.Role, session: StudioSession) -> StudioEffort {
         switch role {
         case .warmup, .cooldown, .recover: return .recovery
         case .strides: return .sprint

@@ -162,7 +162,8 @@ internal fun ForgeKeyMetrics(model: TodayModel?, revision: Int, onEdit: () -> Un
                 else -> Modifier
             }
             MetricTile(metric.icon, tint, metric.tileLabel(), t.value, t.unit, noData, modifier.then(tap), t.delta,
-                       below = sparks[metric]?.let { values -> @Composable { KeyTileSpark(values, tint) } })
+                       below = sparks[metric]?.let { values -> @Composable {
+                           KeyTileSpark(values, forgeTabTint(ForgeTab.Today), lineWidth = 1.5.dp) } })
         }
         gridded.chunked(columns).forEach { row ->
             Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
@@ -185,8 +186,12 @@ internal fun ForgeKeyMetrics(model: TodayModel?, revision: Int, onEdit: () -> Un
     }
 }
 
-/** The tiles' figures and, for detailed tiles, their trend lines: one reading for Key Metrics and Today's widgets. */
-internal class KeyTiles(val tiles: Map<KeyMetric, KeyTile>, val sparks: Map<KeyMetric, List<Double>>)
+/**
+ * The tiles' figures and, for detailed tiles, their trend lines: one reading for Key Metrics and Today's widgets.
+ * [read] is false until the day and its latest values have come back once (W2-7): an empty tile is loading until then.
+ */
+internal class KeyTiles(val tiles: Map<KeyMetric, KeyTile>, val sparks: Map<KeyMetric, List<Double>>,
+                        val read: Boolean = true)
 
 /**
  * Reads every [KeyMetric]'s tile for [model]'s day: the value, unit, change against the week before and where a tap
@@ -311,7 +316,11 @@ internal fun rememberKeyTiles(model: TodayModel?, metrics: Collection<KeyMetric>
             }
         }
     }
-    return KeyTiles(tiles, sparks)
+    // Read once the day is here and, where the latest values fill it, they are too (`ForgeLoadPhase`).
+    val read = model != null && (!latestFallback || ForgeTabCache.isRead("$tilesKey.latest")) &&
+        (KeyMetric.WEIGHT !in metrics || ForgeTabCache.isRead("$tilesKey.weight")) &&
+        (KeyMetric.CALORIES !in metrics || ForgeTabCache.isRead("$tilesKey.energy"))
+    return KeyTiles(tiles, sparks, read)
 }
 
 /**
@@ -411,7 +420,8 @@ internal fun KeyMetric.tileTint(): Color = when (this) {
  * instead of cut by the canvas edge. [height] is 22 dp in three columns, 28 dp otherwise, as on iOS.
  */
 @Composable
-internal fun KeyTileSpark(values: List<Double>, tint: Color, height: androidx.compose.ui.unit.Dp = 28.dp) {
+internal fun KeyTileSpark(values: List<Double>, tint: Color, height: androidx.compose.ui.unit.Dp = 28.dp,
+                          lineWidth: androidx.compose.ui.unit.Dp = 2.5.dp) {
     Canvas(Modifier.fillMaxWidth().height(height)) {
         val lo = values.min(); val hi = values.max()
         val span = (hi - lo).takeIf { it > 0 } ?: 1.0
@@ -421,7 +431,7 @@ internal fun KeyTileSpark(values: List<Double>, tint: Color, height: androidx.co
         fun at(i: Int, v: Double) = androidx.compose.ui.geometry.Offset(pad + i * step, pad + h - ((v - lo) / span).toFloat() * h)
         val path = Path()
         values.forEachIndexed { i, v -> val p = at(i, v); if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
-        drawPath(path, tint, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawPath(path, tint, style = Stroke(width = lineWidth.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
         drawCircle(tint, radius = 2.5.dp.toPx(), center = at(values.lastIndex, values.last()))
     }
 }

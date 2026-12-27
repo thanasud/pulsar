@@ -302,12 +302,42 @@ extension WhoopStore {
         let day: String
     }
 
+    /// Blood pressure comes from two places, the wearer and the phone's health store, and both land in the one
+    /// `lab-book` series. The day's value is the last reading entered by hand, and only without one the last imported
+    /// one, so an import never replaces what the wearer typed.
+    func reprojectBloodPressure(_ db: Database, days: Set<String>) throws {
+        for day in days {
+            for key in [Self.systolicKey, Self.diastolicKey] {
+                let value = try Double.fetchOne(db, sql: """
+                    SELECT value FROM labMarker
+                    WHERE markerKey = ? AND day = ? AND value IS NOT NULL
+                    ORDER BY source IN ('apple-health', 'health-connect'), takenAt DESC
+                    LIMIT 1
+                    """, arguments: [key, day])
+                if let value {
+                    try db.execute(sql: """
+                        INSERT INTO metricSeries (deviceId, day, key, value)
+                        VALUES (?, ?, ?, ?)
+                        ON CONFLICT(deviceId, day, key) DO UPDATE SET value = excluded.value
+                        """, arguments: [WhoopStore.labBookSourceId, day, key, value])
+                } else {
+                    try db.execute(sql: "DELETE FROM metricSeries WHERE deviceId = ? AND day = ? AND key = ?",
+                                   arguments: [WhoopStore.labBookSourceId, day, key])
+                }
+            }
+        }
+    }
+
     /// Recompute the `metricSeries` projection (under `lab-book`) for each touched cell
     /// from the CURRENT `labMarker` rows. Latest-numeric-per-day wins; if no numeric
     /// reading remains for a cell, its projected day is deleted (so a removed/last
     /// reading never leaves a stale projected value behind).
     private func reprojectCells(_ db: Database, cells: Set<DayCell>) throws {
         for cell in cells {
+            if cell.markerKey == Self.systolicKey || cell.markerKey == Self.diastolicKey {
+                try reprojectBloodPressure(db, days: [cell.day])
+                continue
+            }
             // Latest NUMERIC reading for this (markerKey, day): greatest takenAt with a
             // non-null value. Matches LabBookProjection.project(.latest) on numeric rows.
             let latest = try Double.fetchOne(db, sql: """

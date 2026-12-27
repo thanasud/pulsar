@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wave 2, the long view: two years in Trends, jump to a date, the year letter, heart rate after training.
+     English only; the translations follow in their own pass. -->
+<resources>
+    <!-- Trends ranges -->
+    <string name="forge_lv_2y_short">2 anni</string>
+    <string name="forge_lv_last_2_years">Ultimi 2 anni</string>
+    <!-- Jump to a date -->
+    <string name="forge_lv_jump">Vai a una data</string>
+    <string name="forge_lv_today">Oggi</string>
+    <string name="forge_lv_nothing_recorded">In questo giorno non è stato registrato nulla.</string>
+    <string name="forge_lv_sleep">Sonno</string>
+    <!-- The year letter -->
+    <string name="forge_lv_your_year">Il tuo anno</string>
+    <string name="forge_lv_your_year_sub">Una lettera sull\'anno, da ciò che Forge ha salvato</string>
+    <string name="forge_lv_your_year_inbox">Il tuo anno in una lettera</string>
+    <string name="forge_lv_not_enough_title">Ancora pochi giorni</string>
+    <plurals name="forge_lv_not_enough_body">
+        <item quantity="one">Una lettera sul tuo anno richiede almeno %d giorno con dati in quest\'anno.</item>
+        <item quantity="many">Una lettera sul tuo anno richiede almeno %d giorni con dati in quest\'anno.</item>
+        <item quantity="other">Una lettera sul tuo anno richiede almeno %d giorni con dati in quest\'anno.</item>
+    </plurals>
+    <!-- Heart rate after training -->
+    <string name="forge_lv_hrr_title">Frequenza cardiaca dopo l\'allenamento</string>
+    <plurals name="forge_lv_hrr_recent">
+        <item quantity="one">Scende di circa %1$d battiti nel primo minuto, nell\'ultima sessione (%2$d).</item>
+        <item quantity="many">Scende di circa %1$d battiti nel primo minuto, il valore centrale delle ultime %2$d sessioni.</item>
+        <item quantity="other">Scende di circa %1$d battiti nel primo minuto, il valore centrale delle ultime %2$d sessioni.</item>
+    </plurals>
+    <plurals name="forge_lv_hrr_earlier">
+        <item quantity="one">La %1$d sessione precedente: circa %2$d battiti.</item>
+        <item quantity="many">Le %1$d sessioni prima: circa %2$d battiti.</item>
+        <item quantity="other">Le %1$d sessioni prima: circa %2$d battiti.</item>
+    </plurals>
+    <string name="forge_lv_hrr_note">Contano solo le sessioni finite abbastanza intense, con il battito registrato subito dopo. Forge non ne ricava alcun giudizio sulla tua forma fisica.</string>
+</resources>

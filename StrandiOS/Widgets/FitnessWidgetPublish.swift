@@ -15,7 +15,9 @@ enum FitnessWidgetPublisher {
         let calendar = Calendar.current
         let repo = model.repo
         let byDay = Dictionary(repo.days.map { ($0.day, $0) }, uniquingKeysWith: { _, last in last })
-        let keys = FitnessWidgetMath.dayKeys(endingAt: now, count: 14, calendar: calendar)
+        // The day Today is about, not the calendar's: until 04:00 the evening's Effort and steps are today's.
+        let anchor = TodaySnapshot.anchorDate(days: repo.days, now: now)
+        let keys = FitnessWidgetMath.dayKeys(endingAt: anchor, count: 14, calendar: calendar)
         let rows = keys.map { byDay[$0] }
         let letters = keys.map { key -> String in
             guard let date = dayDate(key, calendar: calendar) else { return "" }
@@ -34,7 +36,7 @@ enum FitnessWidgetPublisher {
         }
 
         // The usual range is read from the last 30 days, not only the 14 the charts draw.
-        let month = FitnessWidgetMath.dayKeys(endingAt: now, count: 30, calendar: calendar).map { byDay[$0] }
+        let month = FitnessWidgetMath.dayKeys(endingAt: anchor, count: 30, calendar: calendar).map { byDay[$0] }
         let hrvUsual = FitnessWidgetMath.usual(month.map { $0?.avgHrv })
         let rhrUsual = FitnessWidgetMath.usual(month.map { $0?.restingHr.map(Double.init) })
 
@@ -42,7 +44,8 @@ enum FitnessWidgetPublisher {
         let stepsByDay = GoalMotivationBuilder.stepsByDay(days: repo.days, apple: await repo.appleDailyRows(days: 20))
         let sleep = await lastNight(rows: rows, keys: keys, repo: repo)
         let weight = await weightReadings(repo: repo, now: now, calendar: calendar)
-        let workoutRows = await repo.workoutRows(days: 90)
+        // Only times, sport and length are read, so no heart rate is reconciled for the ninety days.
+        let workoutRows = await repo.workoutRows(days: 90, reconcileHrCap: 0)
         let workouts = workoutWeek(workoutRows, now: now, calendar: calendar)
 
         // Active days: a workout logged that day, from any source. Strap-detected movement alone does not
@@ -68,7 +71,7 @@ enum FitnessWidgetPublisher {
             steps: keys.map { stepsByDay[$0] },
             hrvUsual: hrvUsual, rhrUsual: rhrUsual,
             sleep: sleep,
-            stepsGoal: stepsGoal(today: keys.last ?? ""),
+            stepsGoal: stepsGoal(today: activeKeys.last ?? ""),
             weight: weight,
             workouts: workouts,
             activeDays: activeDays,
@@ -84,7 +87,7 @@ enum FitnessWidgetPublisher {
     // MARK: - Pieces
 
     private static func dayDate(_ key: String, calendar: Calendar) -> Date? {
-        let parts = key.split(separator: "-").compactMap { Int($0) }
+        let parts = DayKeyNumbers.of(key)
         guard parts.count == 3 else { return nil }
         return calendar.gregorianForDayKeys.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }

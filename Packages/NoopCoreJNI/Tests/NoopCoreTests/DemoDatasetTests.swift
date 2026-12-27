@@ -19,6 +19,19 @@ final class DemoDatasetTests: XCTestCase {
         XCTAssertEqual(a.whoopWorkouts.map(\.startTs), b.whoopWorkouts.map(\.startTs))
     }
 
+    /// "Changes to your plan" has one entry to take back, which works, and one that was.
+    func testTheDemoHasAChangeToTakeBackAndOneThatWas() async throws {
+        let store = try await WhoopStore.inMemory()
+        try await DemoDataset.seed(store: store, today: day)
+        var changes = try await store.trainingChanges()
+        XCTAssertEqual(changes.map(\.source), [.workout, .coach])
+        XCTAssertEqual(changes.map { $0.undoneAt != nil }, [false, true])
+        let undone = try await store.undoTrainingChange(id: try XCTUnwrap(changes.first?.id), now: Int(day.timeIntervalSince1970))
+        XCTAssertTrue(undone)
+        changes = try await store.trainingChanges()
+        XCTAssertEqual(changes.map { $0.undoneAt != nil }, [true, true])
+    }
+
     /// The whole point of the dataset: no tile may be left looking broken because its measure is missing.
     func testEveryMeasureATileReadsIsFilled() {
         let plan = DemoDataset.build(today: day)

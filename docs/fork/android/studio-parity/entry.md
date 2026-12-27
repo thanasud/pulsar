@@ -40,8 +40,7 @@ The start sheet, the draft review, the demo pages and the calendar are their own
 | New plan: `StudioStartSheet(hasCoach, offerWalk, offerRun)`; with training stopped only `ForgeNewPlanSheet` with strength | same split | done |
 | `openPicked`: compose, quick, system to the builder; coach and import as the coach prompts; strength, walk, run | same `when`, texts in `StudioCoachTexts` from the catalogue | done |
 | `StudioBuilderView(system, quick, onFinished: reload)` as a sheet | overlay `StudioBuilderView(onFinished, onClose, system, quick)` | done (builder group draws it) |
-| A new walk or run plan rests the followed Studio plan | `studio.entry.restActive` after `CoreTrainingFlagship.start` | done |
-| A new strength plan rests the followed Studio plan | `studio.entry.restActive` in `PlanBuilderFromHub.onSaved` (`ForgeTraining.kt`) | done |
+| A new walk, run or strength plan lives beside the followed Studio plan (it no longer rests it, 2026-12-21) | nothing to call | done |
 | DEBUG `StudioDemoPage.requested` opens a demo page | see `start.md` (demo pages) | start group |
 
 ## Outside the Training tab

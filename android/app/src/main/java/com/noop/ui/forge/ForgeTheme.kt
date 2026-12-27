@@ -45,6 +45,8 @@ data class ForgeColors(
     val accent: Color,
     val charge: Color, val effort: Color, val rest: Color, val missing: Color,
     val recoveryStops: List<Pair<Float, Color>>,
+    /** One colour per Charge band, low to high (`chargeRing`). */
+    val chargeBands: List<Color>,
     val sleepDeep: Color, val sleepLight: Color, val sleepRem: Color, val sleepAwake: Color,
     val heart: Color,
     // The food log's colours, the values of iOS `ForgeColor.food`/`protein`/`carbs`/`fat`.
@@ -59,6 +61,10 @@ data class ForgeColors(
     val onAccent: Color = Color.White,
     /** Charge's ink for words and small marks on a pale charge wash (iOS `ForgeColor.chargeInk`). */
     val chargeInk: Color = Color(0xFF0E5C4A),
+    /** Effort's ink for words on a card (iOS `ForgeColor.effortInk`). */
+    val effortInk: Color = Color(0xFF8C3911),
+    /** Text on a period-red fill, the cycle page's primary button (iOS `ForgeColor.onCyclePeriod`). */
+    val onCyclePeriod: Color = Color.White,
 )
 
 @Immutable
@@ -160,8 +166,8 @@ private object ForgeText {
     val tertiary = ForgeColor(light = 0xC43C3C43, dark = 0x94EBEBF5)
 }
 
-/** One appearance's sleep stage colours under the chosen chart style. */
-private fun sleepRamp(dark: Boolean) = com.noop.ui.ChartStyleTable.of(com.noop.ui.ChartStylePrefs.style, light = !dark)
+/** One appearance's data colours under the chosen chart style: the sleep stages and the Charge bands. */
+private fun styleRamp(dark: Boolean) = com.noop.ui.ChartStyleTable.of(com.noop.ui.ChartStylePrefs.style, light = !dark)
 
 /**
  * The palette for one appearance. The new design ([newDesign]) wears the chosen colour profile and iOS's forge text,
@@ -183,14 +189,12 @@ fun forgeColors(dark: Boolean, newDesign: Boolean = ForgeDesign.preview,
     accent = (c.accent?.takeIf { newDesign } ?: (if (newDesign) ForgeAccent.pair() else ForgeTokens.Color.systemBlue)).pick(dark),
     charge = P.chargeColor.pick(dark), effort = P.organicEffort.pick(dark), rest = P.organicRest.pick(dark),
     missing = P.organicMissing.pick(dark),
-    // The Signature style's recovery ramp, the stops `StrandPalette.recoveryStops` gives the score ring.
-    recoveryStops = listOf(
-        0.00f to P.recovery000.pick(dark), 0.30f to P.recovery030.pick(dark), 0.55f to P.recovery055.pick(dark),
-        0.78f to P.recovery078.pick(dark), 1.00f to P.recovery100.pick(dark),
-    ),
+    // Follows the chart style, as iOS's `StrandPalette.recoveryStops` and `chargeBandColor` do. Fixed to Signature
+    // before, so a Charge of 27 was red-orange here and the default style's orange on the iPhone.
+    recoveryStops = styleRamp(dark).recoveryStops, chargeBands = styleRamp(dark).chargeBands,
     // The sleep stages follow the chart style, as iOS's Forge pages read `StrandPalette.sleepStageColor`.
-    sleepDeep = sleepRamp(dark).sleepDeep, sleepLight = sleepRamp(dark).sleepLight, sleepRem = sleepRamp(dark).sleepREM,
-    sleepAwake = sleepRamp(dark).sleepAwake,
+    sleepDeep = styleRamp(dark).sleepDeep, sleepLight = styleRamp(dark).sleepLight, sleepRem = styleRamp(dark).sleepREM,
+    sleepAwake = styleRamp(dark).sleepAwake,
     heart = P.liquidHeart.pick(dark),
     food = FoodInk.food.pick(dark), protein = FoodInk.protein.pick(dark), carbs = FoodInk.carbs.pick(dark),
     fat = FoodInk.fat.pick(dark),
@@ -202,6 +206,8 @@ fun forgeColors(dark: Boolean, newDesign: Boolean = ForgeDesign.preview,
     trendSky = TrendInk.sky.pick(dark),
     onAccent = c.onAccent?.takeIf { newDesign }?.pick(dark) ?: Color.White,
     chargeInk = if (dark) Color(0xFF7FE3B4) else Color(0xFF0E5C4A),
+    effortInk = if (dark) Color(0xFFFFB07A) else Color(0xFF8C3911),
+    onCyclePeriod = CycleInk.onPeriod.pick(dark),
     )
 }
 
@@ -219,6 +225,8 @@ private object CycleInk {
     val follicular = ForgeColor(light = 0xFF21877B, dark = 0xFF5FD3C4)
     val shift = ForgeColor(light = 0xFFB07A0C, dark = 0xFFE8B64A)
     val fertile = ForgeColor(light = 0xFF4E9F2E, dark = 0xFF9BDB6B)
+    /** Text on the period red: white on the light red, black on the bright dark-mode pink (iOS `onCyclePeriod`). */
+    val onPeriod = ForgeColor(light = 0xFFFFFFFF, dark = 0xFF000000)
 }
 
 /** The food log's hues (iOS `ForgeTheme.swift`, decision 2026-11-08); hand-set there too, not design-system tokens. */
@@ -356,6 +364,13 @@ private val LocalForgeColors = staticCompositionLocalOf { forgeColors(dark = fal
 object Forge {
     val colors: ForgeColors @Composable get() = LocalForgeColors.current
     val type: ForgeType get() = forgeType
+    /**
+     * Secondary text on a see-through card, iOS's `secondaryOnPicture`: the card's own ink with the contrast the
+     * picture behind it takes. Not [sceneInk], which is white over a night scene and all but vanished on the light
+     * card in front of it.
+     */
+    val secondaryOnPicture: Color @Composable get() =
+        if (LocalForgeColors.current.dark) Color.White.copy(alpha = 0.78f) else Color.Black.copy(alpha = 0.72f)
     /** Ink for text straight on the scene (headers, section titles); the normal text colours off a scene. */
     val sceneInk: SceneInk @Composable get() = LocalSceneInk.current
         ?: colors.let { SceneInk(it.text, it.textSecondary, it.textTertiary, it.dark) }
@@ -378,12 +393,13 @@ else when (AppearancePrefs.mode) {
 @Composable
 fun ForgeTheme(dark: Boolean = forgeDark(), content: @Composable () -> Unit) {
     val colors = forgeColors(dark)
+    // No tint on raised surfaces: Material mixes the accent into every dialog and sheet otherwise, a blue no iOS sheet has.
     val material = if (dark) {
         darkColorScheme(primary = colors.accent, onPrimary = colors.onAccent, background = colors.canvas, surface = colors.surface,
-                        onBackground = colors.text, onSurface = colors.text, outline = colors.border)
+                        onBackground = colors.text, onSurface = colors.text, outline = colors.border, surfaceTint = colors.surface)
     } else {
         lightColorScheme(primary = colors.accent, onPrimary = colors.onAccent, background = colors.canvas, surface = colors.surface,
-                         onBackground = colors.text, onSurface = colors.text, outline = colors.border)
+                         onBackground = colors.text, onSurface = colors.text, outline = colors.border, surfaceTint = colors.surface)
     }
     CompositionLocalProvider(LocalForgeColors provides colors) {
         MaterialTheme(colorScheme = material, typography = forgeTypography, content = content)

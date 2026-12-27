@@ -15,6 +15,21 @@ enum CoreImport {
         let latest: String?
         let counts: [String: Int]
         let skippedSpans: Int
+        let message: String
+    }
+
+    /// A failed import: `message` for the screen, `detail` for the log.
+    struct Failure: Encodable {
+        let error: String
+        let message: String
+        let detail: String
+    }
+
+    /// The words for a cause the Android side saw itself, before the core had the file (`import.problemText`).
+    static func problemText(_ args: [String: Any]) -> String {
+        let source = (args["source"] as? String).flatMap(ImportProblemText.Source.init(rawValue:))
+        let problem = (args["problem"] as? String).flatMap(ImportProblem.init(rawValue:)) ?? .unknown
+        return CoreRead.json(["message": ImportProblemText.message(problem, source ?? .whoop)])
     }
 
     static func run(kind: String, path: String, deviceId: String, store: WhoopStore) async -> String {
@@ -32,9 +47,14 @@ enum CoreImport {
             try? await store.checkpointWAL()
             return CoreRead.json(Wire(source: summary.sourceKind.rawValue, recordCount: summary.recordCount,
                                       earliest: summary.earliest.map(day), latest: summary.latest.map(day),
-                                      counts: summary.countsByCategory, skippedSpans: summary.skippedSpans))
+                                      counts: summary.countsByCategory, skippedSpans: summary.skippedSpans,
+                                      message: ImportProblemText.done(summary)))
         } catch {
-            return CoreRead.json(["error": "importFailed", "detail": String(describing: error)])
+            let failure = ImportFailure(error, file: url)
+            let source = ImportProblemText.Source(rawValue: kind) ?? .whoop
+            return CoreRead.json(Failure(error: failure.problem.rawValue,
+                                         message: ImportProblemText.message(failure.problem, source),
+                                         detail: failure.technical))
         }
     }
 

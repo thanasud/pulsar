@@ -19,10 +19,11 @@ import org.junit.Test
  *
  * This guard pins, against the three REAL v25 frames already in the repo (Whoop4HistoricalV25Test):
  *   1. At ryanbr's start offset (15) the bare autocorrelation's bpm tracks `1440/N` exactly — the artifact.
- *   2. The #194-proposed span (start 25, before gravity@73) yields NO HR through the shipped lane, but the
+ *   2. The #194-proposed span (start 25) yields NO HR through the shipped lane, but the
  *      SAME lane reading from offset 15 still emits a fabricated 60 bpm (the per-record waveforms are
  *      near-identical there, so the boundary jump the notch keys on never fires). So the start byte is
- *      load-bearing and v25→HR must not ship on an unpinned span — held pending a known-HR-≠-60 corpus.
+ *      load-bearing. The span is settled since (DX23876/noop_forge#87: base @19, deltas @23..70), but heart
+ *      rate from it still needs a known-HR-≠-60 corpus, so the windows are stored and never reach the lane.
  */
 class Whoop4HistoricalV25PpgTest {
     private fun bytes(s: String): ByteArray =

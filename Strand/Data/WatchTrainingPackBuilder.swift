@@ -60,12 +60,26 @@ enum WatchTrainingPackBuilder {
         let plan = await repo.nativeTrainingPlan(weekStartsOn: TrainingPreferences.weekStart)
         let catalog = await repo.nativeTrainingExercises()
         let workouts = await repo.nativeWorkouts(days: 365)
-        let routines = plan.routines
+        // The active Studio plan's strength routines of today live in a resting program of their own, so
+        // `TrainingPlan` never holds them: they are read from the core as the phone's plan card reads them
+        // (`StudioPlanSync.todayRoutines`) and carried next to the followed program's routines.
+        var studioToday: [TrainingRoutine] = []
+        if let store = await repo.storeHandle() {
+            studioToday = StudioSessionText.routines(
+                await StudioPlanSync.todayRoutines(store: store, today: Repository.localDayKey(now),
+                                                   now: Int(now.timeIntervalSince1970)),
+                of: (try? await store.activeStudioPlan())?.plan)
+        }
+        let known = Set(plan.routines.map(\.id))
+        let routines = plan.routines + studioToday.filter { !known.contains($0.id) }
 
         let plannedToday = TrainingHubModel.routines(in: plan, on: now)
-        let openIds = PlannedToday.openRoutineIds(plannedToday.map(\.id), day: TrainingHubModel.dayString(now),
-                                                  workouts: workouts)
-        let openToday = openIds.compactMap { id in plannedToday.first { $0.id == id } }
+        let planOpenIds = PlannedToday.openRoutineIds(plannedToday.map(\.id), day: TrainingHubModel.dayString(now),
+                                                      workouts: workouts)
+        let planOpen = planOpenIds.compactMap { id in plannedToday.first { $0.id == id } }
+        // Studio routines come after the followed program's, each once.
+        let openToday = planOpen + studioToday.filter { routine in !planOpen.contains { $0.id == routine.id } }
+        let openIds = openToday.map(\.id)
 
         // The exercises worth carrying, in media priority order.
         var order: [String] = []
@@ -126,7 +140,8 @@ enum WatchTrainingPackBuilder {
                                         workouts: workouts, definitions: catalog, exerciseIds: used, now: now,
                                         oneRepMax: LiftMetrics.estimatedOneRepMaxKg),
                                      studioDay: studioDay, studioSessions: studioSessions,
-                                     athleteProfile: athleteProfile).stamped()
+                                     athleteProfile: athleteProfile,
+                                     plannedDay: openIds.isEmpty ? nil : Repository.localDayKey(now)).stamped()
         return Output(pack: pack, openToday: openToday, mediaOrder: mediaOrder)
     }
 

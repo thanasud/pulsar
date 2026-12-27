@@ -1,5 +1,6 @@
 package com.noop.notif
 
+import com.noop.notif.NotificationOpen.opensVoice
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -30,11 +31,11 @@ object CyclePagePrefs {
     private const val FILE = "noop_cycle_page"
     private const val LEARNING = "learning"
     private const val SHOW_FERTILE = "showFertile"
-    private const val REMINDER = "fertileReminder"
+    internal const val REMINDER = "fertileReminder"
     private const val DISCREET = "fertileDiscreet"
     private const val WINDOW_START = "fertileWindowStart"
 
-    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    internal fun prefs(c: Context) = c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     fun learning(c: Context) = prefs(c).getBoolean(LEARNING, true)
     fun setLearning(c: Context, on: Boolean) = prefs(c).edit().putBoolean(LEARNING, on).apply()
     fun showFertile(c: Context) = prefs(c).getBoolean(SHOW_FERTILE, true)
@@ -67,7 +68,7 @@ class FertileReminderWorker(context: Context, parameters: WorkerParameters) : Co
     }
 
     companion object {
-        private const val CHANNEL = "noop_cycle"
+        internal const val CHANNEL = "noop_cycle"
         private const val KEY_EVE = "eve"
         private const val EVE = "cycle-fertile-eve"
         private const val START = "cycle-fertile-start"
@@ -97,6 +98,10 @@ class FertileReminderWorker(context: Context, parameters: WorkerParameters) : Co
             runCatching {
                 val notifications = NotificationManagerCompat.from(context)
                 if (!notifications.areNotificationsEnabled()) return
+                // The dial, a pause and its own switch govern it (decision 3, `ConversationGate`), asked when it fires.
+                val answer = ConversationGate.voice("cycle",
+                    "cycle.${if (eve) "eve" else "start"}.${java.time.LocalDate.now()}")
+                if (!answer.speak) return
                 val localized = AppLanguagePrefs.wrap(context)
                 val quiet = CyclePagePrefs.discreet(context)
                 context.getSystemService(NotificationManager::class.java).createNotificationChannel(
@@ -107,15 +112,15 @@ class FertileReminderWorker(context: Context, parameters: WorkerParameters) : Co
                     else -> R.string.forge_cy_likely_fertile_from_today
                 }
                 val body = if (quiet) R.string.forge_cy_open_noop_to_see_your else R.string.forge_cy_a_rough_estimate_from_your
-                val pending = PendingIntent.getActivity(context, 0, appLaunchIntent(context),
+                val pending = PendingIntent.getActivity(context, 0, appLaunchIntent(context).opensVoice("cycle"),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                 val notification = NotificationCompat.Builder(context, CHANNEL)
                     .setSmallIcon(R.drawable.ic_stat_heart)
                     .setContentTitle(localized.getString(title)).setContentText(localized.getString(body))
                     .setVisibility(if (quiet) NotificationCompat.VISIBILITY_PRIVATE else NotificationCompat.VISIBILITY_PUBLIC)
                     .setContentIntent(pending).setAutoCancel(true)
-                    .setCategory(NotificationCompat.CATEGORY_REMINDER).build()
-                notifications.notify(if (eve) EVE else START, 0, notification)
+                    .setCategory(NotificationCompat.CATEGORY_REMINDER).stage(answer).build()
+                WristNotifications.post(context, if (eve) EVE else START, 0, notification)
             }
         }
     }

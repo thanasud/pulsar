@@ -22,7 +22,7 @@ object CoreSleepDebt {
         if (!o.has("nightCount")) return null
         val d = o.optJSONArray("deltas")
         return Ledger(o.getInt("nightCount"), o.optBoolean("onTarget"), o.optBoolean("isDebt"),
-                      (0 until (d?.length() ?: 0)).map { d!!.getDouble(it) }, o.optString("headline"), o.optString("tag"),
+                      d.jsonDoubles(), o.optString("headline"), o.optString("tag"),
                       o.optString("read"), o.optString("balanceText"), o.optString("needText"), o.optString("tone"))
     }
 }

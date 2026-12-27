@@ -386,6 +386,7 @@ struct MenstrualCycleHomeCard: View {
                 .accessibilityElement(children: .contain)
             }
         }
+        // empty-card: opened from the card itself
         .sheet(isPresented: $showingTracker) {
             Group {
                 if let result = model.cyclePhase {

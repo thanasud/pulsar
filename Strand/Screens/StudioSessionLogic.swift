@@ -2,6 +2,7 @@ import Foundation
 import StrandCore
 import StrandAnalytics
 import StrandTraining
+import WhoopStore
 
 // The rules behind the Training Studio's session screens, shared by the iPhone and Android (moved out of the iPhone
 // views 2026-12-11 so the Android core runs the same code instead of a second copy): the running guided session around
@@ -10,6 +11,36 @@ import StrandTraining
 // and the screens; nothing here draws.
 //
 // Analysis migration required: no. Nothing derived changes; plans and answers are the wearer's input.
+
+/// The open sessions of the followed Studio plan by day, named as the plan names them, for the pages that list a week
+/// next to the routines and the coach's sessions ("This week's plan"). A Studio plan lives beside the other plans, so
+/// its days belong in every list of the week; the iPhone and Android read them through this one function. The walking
+/// and running plans' days stand after them: their rows keep a step id for a title ("run-7"), so the list names them
+/// by plan and minutes instead, as the plan screen does.
+enum StudioWeekSessions {
+    static func titles(store: WhoopStore, from: String, to: String) async -> [String: [String]] {
+        var out: [String: [String]] = [:]
+        if let rows = try? await store.plannedDays(from: from, to: to, source: .studio) {
+            for row in rows.sorted(by: { $0.id < $1.id }) where row.status.isOpen {
+                out[row.day, default: []].append(StudioMaterialize.session(of: row).map(StudioSessionText.title) ?? row.title)
+            }
+        }
+        for source in [PlannedDay.Source.walkPlan, .runPlan] {
+            guard let rows = try? await store.plannedDays(from: from, to: to, source: source) else { continue }
+            for row in rows.sorted(by: { $0.id < $1.id }) where row.status.isOpen && row.intent != .rest {
+                out[row.day, default: []].append(ladderTitle(row))
+            }
+        }
+        return out
+    }
+
+    /// "Running plan · 30 min": the plan's name and the session's length, which is all a ladder day has to say.
+    static func ladderTitle(_ row: PlannedDay) -> String {
+        let plan = TrainingFlagshipText.planName(row.source == .walkPlan ? .walk : .run)
+        guard let minutes = row.durationMin else { return plan }
+        return "\(plan) · \(String(localized: "\(minutes) min"))"
+    }
+}
 
 /// A guided session while it runs: the player, the wall-clock window it really ran and the profile bar each step lights.
 /// The screens feed it one-second ticks and the strap's pulse, then show, buzz and speak what it returns.
@@ -24,9 +55,18 @@ struct StudioGuidedRun: Equatable {
     private(set) var finishedAt: Date?
     /// Bar index of each guided step (endurance only; strength steps draw no profile).
     private let barOfStep: [Int: Int]
+    /// The sensors around this session are recorded for it and not for a workout running beside it.
+    private(set) var ownsSensors = false
+    /// Ahead or behind so far, and what the last ticks measured.
+    private var ledger = LivePacing.Ledger()
+    private var reading = LivePacing.Reading()
+    private let criticalPower: Double?
+    /// The last speeds in metres per second. One reading of a foot pod jumps, ten seconds of them do not.
+    private var speeds: [Double] = []
 
     init(session: StudioSession, profile: AthleteProfile?) {
         self.session = session
+        criticalPower = profile?.criticalPower?.value
         let steps = GuidedScript.make(session: session, profile: profile)
         let player = GuidedPlayer(steps: steps)
         if case .endurance(let e) = session.content {
@@ -45,20 +85,38 @@ struct StudioGuidedRun: Equatable {
     /// One second on: the events to show and say, in order.
     /// `seconds` is the wall-clock time since the last tick: 1 under the iPhone's fixed-rate timer, more when a host's
     /// ticks arrive late (Android waits for each core call), so the session keeps real time instead of stretching.
-    mutating func tick(heartRate: Int?, seconds: Int = 1, now: Date = Date()) -> [GuidedPlayer.Event] {
+    /// `sensors` is what the power meter, foot pod or treadmill says now; its speed also counts the metres of a step.
+    mutating func tick(heartRate: Int?, sensors: SensorRecorder.Live? = nil, seconds: Int = 1,
+                       now: Date = Date()) -> [GuidedPlayer.Event] {
         let seconds = max(seconds, 1)
         if startedAt == nil, !player.paused, !player.isFinished {
             startedAt = now.addingTimeInterval(-TimeInterval(seconds))
         }
         // One second at a time, so a step that ends inside a late tick hands its remaining seconds to the next step.
         var events: [GuidedPlayer.Event] = []
+        let speed = note(sensors, heartRate: heartRate)
         for _ in 0..<seconds where !player.isFinished {
-            events += player.tick(seconds: 1, heartRate: heartRate)
+            // Without a speed there is no ahead or behind: time alone would only ever read as behind.
+            if let speed, !player.paused { ledger.add(seconds: 1, meters: speed, step: player.step) }
+            events += player.tick(seconds: 1, meters: speed ?? 0, heartRate: heartRate, paceSecondsPerKm: reading.paceSecondsPerKm)
         }
         noteEnd(now)
         if let last = events.last { lastCue = last.cue }
         return events
     }
+
+    /// Takes in the latest values and returns the measured speed. One counted from a wheel of unknown size is no pace.
+    private mutating func note(_ sensors: SensorRecorder.Live?, heartRate: Int?) -> Double? {
+        let speed = sensors?.speedFromWheel == true ? nil : sensors?.speed
+        speeds = speed.map { Array((speeds + [$0]).suffix(10)) } ?? []
+        let mean = speeds.isEmpty ? 0 : speeds.reduce(0, +) / Double(speeds.count)
+        reading = LivePacing.Reading(watts: sensors?.watts.map { Int($0.rounded()) },
+                                     paceSecondsPerKm: mean > 0.5 ? 1000 / mean : nil, heartRate: heartRate)
+        return speed
+    }
+
+    /// What to hold now and where the wearer is in it (`LivePacing`).
+    var pacing: LivePacing { LivePacing.now(player, reading: reading, ledger: ledger, criticalPower: criticalPower) }
 
     /// Ends the current step now (the wearer pressed Skip).
     mutating func next(now: Date = Date()) -> [GuidedPlayer.Event] {
@@ -68,10 +126,26 @@ struct StudioGuidedRun: Equatable {
         return events
     }
 
-    mutating func togglePause() { player.setPaused(!player.paused) }
+    mutating func togglePause() {
+        player.setPaused(!player.paused)
+        if ownsSensors { SensorRecording.shared.setPaused(player.paused, at: Date().timeIntervalSince1970) }
+    }
+
+    /// Records the sensors for this session, unless a workout already does.
+    mutating func recordSensors() {
+        guard !ownsSensors, !SensorRecording.shared.isRecording else { return }
+        SensorRecording.shared.begin(startTs: Int(Date().timeIntervalSince1970), file: nil)
+        ownsSensors = true
+    }
+
+    /// The session was left without saving.
+    func dropSensors() { if ownsSensors { SensorRecording.shared.discard() } }
 
     private mutating func noteEnd(_ now: Date) {
-        if player.isFinished, finishedAt == nil { finishedAt = now }
+        guard player.isFinished, finishedAt == nil else { return }
+        finishedAt = now
+        // What comes while the wearer answers the questions belongs to no session.
+        if ownsSensors { SensorRecording.shared.setPaused(true, at: now.timeIntervalSince1970) }
     }
 
     /// What is said for the last of `events`, or nil when nothing happened.
@@ -87,7 +161,7 @@ struct StudioGuidedRun: Equatable {
                                   startTs: Int((startedAt ?? end).timeIntervalSince1970),
                                   endTs: Int(end.timeIntervalSince1970), effort: answers.effort,
                                   feeling: answers.feeling, length: answers.length, sore: answers.sore,
-                                  liked: answers.liked)
+                                  liked: answers.liked, sensors: ownsSensors)
     }
 
     /// The share of a timed step that has run; nil for a step that ends by distance or by hand.

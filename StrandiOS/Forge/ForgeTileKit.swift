@@ -33,7 +33,7 @@ struct ForgeTileHeader: View {
             Text(verbatim: title)
                 .font(.system(.subheadline, weight: .semibold))
                 .foregroundStyle(ForgeColor.text)
-                .lineLimit(1)
+                .lineLimit(2)
             Spacer(minLength: 8)
             if let trailing {
                 Text(verbatim: trailing)
@@ -46,29 +46,6 @@ struct ForgeTileHeader: View {
                     .font(.system(.footnote, weight: .semibold))
                     .foregroundStyle(ForgeColor.tertiary)
                     .accessibilityHidden(true)
-            }
-        }
-    }
-}
-
-/// A figure with its unit: large and light, the unit small beside it, as the rings write theirs.
-struct ForgeTileFigure: View {
-    let value: String
-    var unit: String = ""
-    var size: CGFloat = 34
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(verbatim: value)
-                .font(ForgeFont.figure(size))
-                .foregroundStyle(ForgeColor.text)
-                .lineLimit(1)
-                .contentTransition(.numericText())
-            if !unit.isEmpty {
-                Text(verbatim: unit)
-                    .font(.system(.footnote, weight: .medium))
-                    .foregroundStyle(ForgeColor.secondary)
-                    .lineLimit(1)
             }
         }
     }
@@ -145,72 +122,6 @@ struct ForgeGlowBar: View {
     }
 }
 
-/// A short series as a soft area: the line in the tile's colour with its glow, a fill fading to nothing under it,
-/// and the newest point marked. For a tile, not a chart: no axes, the figures beside it carry the numbers.
-struct ForgeGlowArea: View {
-    let values: [Double]
-    let tint: Color
-    var height: CGFloat = 44
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        GeometryReader { proxy in
-            let points = Self.points(values, in: proxy.size)
-            if points.count > 1 {
-                ZStack {
-                    Self.area(points, height: proxy.size.height)
-                        .fill(LinearGradient(colors: [tint.opacity(0.30), tint.opacity(0)], startPoint: .top, endPoint: .bottom))
-                    Self.line(points)
-                        .stroke(tint, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                        .shadow(color: tint.opacity(ForgeGlow.opacity(scheme)), radius: ForgeGlow.radius)
-                    if let last = points.last {
-                        Circle().fill(tint).frame(width: 7, height: 7)
-                            .overlay(Circle().strokeBorder(ForgeColor.card, lineWidth: 1.5))
-                            .shadow(color: tint.opacity(ForgeGlow.opacity(scheme)), radius: 4)
-                            .position(last)
-                    }
-                }
-            }
-        }
-        .frame(height: height)
-        .accessibilityHidden(true)
-    }
-
-    static func points(_ values: [Double], in size: CGSize) -> [CGPoint] {
-        guard values.count > 1, let lo = values.min(), let hi = values.max() else { return [] }
-        let span = max(hi - lo, abs(hi) * 0.02, 1e-9)
-        let inset: CGFloat = 4
-        let h = size.height - inset * 2
-        return values.enumerated().map { i, v in
-            CGPoint(x: inset + (size.width - inset * 2) * CGFloat(i) / CGFloat(values.count - 1),
-                    y: inset + h * (1 - CGFloat((v - lo) / span)))
-        }
-    }
-
-    /// A smooth path through the points (a Catmull-Rom curve as Bézier segments), so a week reads as a movement.
-    static func line(_ p: [CGPoint]) -> Path {
-        var path = Path()
-        guard let first = p.first else { return path }
-        path.move(to: first)
-        for i in 1..<p.count {
-            let p0 = p[max(i - 2, 0)], p1 = p[i - 1], p2 = p[i], p3 = p[min(i + 1, p.count - 1)]
-            let c1 = CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6)
-            let c2 = CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6)
-            path.addCurve(to: p2, control1: c1, control2: c2)
-        }
-        return path
-    }
-
-    static func area(_ p: [CGPoint], height: CGFloat) -> Path {
-        var path = line(p)
-        guard let first = p.first, let last = p.last else { return path }
-        path.addLine(to: CGPoint(x: last.x, y: height))
-        path.addLine(to: CGPoint(x: first.x, y: height))
-        path.closeSubpath()
-        return path
-    }
-}
-
 /// One day of a week strip: done glows in the colour, planned is ringed in it, today carries a dot under its letter.
 struct ForgeWeekDay: Identifiable {
     enum State { case done, planned, open }
@@ -262,24 +173,66 @@ struct ForgeWeekStrip: View {
 /// What an empty tile says: its symbol on a soft disc of its colour and one line, so an empty tile reads as waiting
 /// rather than as broken.
 struct ForgeTileEmpty: View {
-    let symbol: String
+    /// nil where the tile's header already shows the same symbol right above the line (unslop round 2026-12-18).
+    let symbol: String?
     let text: String
     let tint: Color
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(.subheadline, weight: .semibold))
-                // In the measure's colour without a disc (calm-chrome round, 2026-12-14).
-                .foregroundStyle(tint)
-                .frame(width: 24, height: 36)
-                .accessibilityHidden(true)
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.system(.subheadline, weight: .semibold))
+                    // In the measure's colour without a disc (calm-chrome round, 2026-12-14).
+                    .foregroundStyle(tint)
+                    .frame(width: 24, height: 36)
+                    .accessibilityHidden(true)
+            }
             Text(verbatim: text)
                 .font(ForgeFont.caption)
                 .foregroundStyle(ForgeColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
+    }
+}
+
+/// Lines of text that are still being read, as quiet bars in a card that is already there. Never a sentence: a card
+/// says "nothing yet" only once its read has finished (`LoadPhase`). Android draws the same (`ForgeLinesLoading`).
+struct ForgeLinesLoading: View {
+    var lines = 2
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(0..<max(1, lines), id: \.self) { i in
+                LoadingBar(width: i.isMultiple(of: 2) ? 240 : 180, height: 12)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement()
+        .accessibilityLabel(Text("loading"))
+    }
+}
+
+/// The cards of a page that is still being read: each holds its place with a title's bar and two lines' bars, so the
+/// page keeps its shape and nothing on it claims to be empty. Android draws the same (`ForgePageLoading`).
+struct ForgePageLoading: View {
+    var cards = 2
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(0..<max(1, cards), id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 12) {
+                    LoadingBar(width: 150, height: 18)
+                    LoadingBar(width: 260, height: 12)
+                    LoadingBar(width: 200, height: 12)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .forgeCard(radius: ForgeRadius.card, padding: 16)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(Text("loading"))
     }
 }
 
@@ -291,15 +244,23 @@ struct ForgeStateChip: View {
     let tint: Color
 
     var body: some View {
-        HStack(spacing: 4) {
+        // Never cut: one capsule while the word fits, wrapped in a rounded box at large text sizes (review 2026-12-17).
+        ViewThatFits(in: .horizontal) {
+            content.lineLimit(1).fixedSize()
+                .background(Capsule().fill(tint.opacity(ForgeOpacity.wash)))
+            content.fixedSize(horizontal: false, vertical: true)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(tint.opacity(ForgeOpacity.wash)))
+        }
+    }
+
+    private var content: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
             if let symbol { Image(systemName: symbol).font(.system(.caption2, weight: .bold)) }
-            Text(verbatim: text).font(.system(.caption, weight: .semibold))
+            Text(verbatim: text).font(.system(.caption, weight: .semibold)).multilineTextAlignment(.leading)
         }
         .foregroundStyle(tint)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(Capsule().fill(tint.opacity(ForgeOpacity.wash)))
-        .lineLimit(1)
     }
 }
 #endif

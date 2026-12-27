@@ -24,8 +24,7 @@ enum GoalNotifier {
     @MainActor
     static func reschedule(_ snapshots: [PeriodGoalSnapshot], now: Date = Date()) {
         #if canImport(UserNotifications)
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [weekStartId, midWeekId, reviewId])
+        NotificationQueue.removePending([weekStartId, midWeekId, reviewId])
         guard UserDefaults.standard.object(forKey: "notif.masterEnabled") as? Bool ?? true else { return }
         // What to say and when is `PeriodGoalNoticePlan`, which the Android app reads as well.
         let kinds = Set(GoalPrefs.NotificationKind.allCases.filter { GoalPrefs.notifies($0) })
@@ -50,15 +49,16 @@ enum GoalNotifier {
 
     #if canImport(UserNotifications)
     private static func schedule(_ id: String, title: String, body: String, at date: Date) {
-        guard !isQuiet(date), !body.isEmpty else { return }
+        // The dial, a pause running then and the goals' own switch (decision 3, `VoiceGate`).
+        guard !isQuiet(date), !body.isEmpty, VoiceGate.mayPlan(.goals, at: date) else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = .default
         content.threadIdentifier = "goals"
+        VoiceGate.dress(content, .goals, id: "goal.\(id)", planned: true)
         let comps = Calendar.autoupdatingCurrent.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+        NotificationQueue.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
     #endif
 }

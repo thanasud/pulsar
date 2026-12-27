@@ -128,7 +128,7 @@ enum GoalMeasurements {
     }
 
     static func parseDay(_ day: String) -> Date? {
-        let parts = day.split(separator: "-").compactMap { Int($0) }
+        let parts = DayKeyNumbers.of(day)
         guard parts.count == 3 else { return nil }
         return Calendar.autoupdatingCurrent.gregorianForDayKeys.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
     }

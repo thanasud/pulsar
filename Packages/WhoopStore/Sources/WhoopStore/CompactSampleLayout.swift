@@ -37,7 +37,9 @@ enum CompactSampleLayout {
                          "spo2Sample", "respSample", "battery", "event",
                          "hrSample", "skinTempSample", "gravitySample", "rrInterval",
                          // v114, created compact (#85): last, since it is new and empty when its migration runs.
-                         "whoop4AuxSample"]
+                         "whoop4AuxSample",
+                         // v133, created compact; a store from another lineage may hold it in the rowid layout.
+                         "spo2PctSample"]
 
     /// The streams the self-hosted push pages (`RawPushCursor`), which keep a bucket log beside the counter.
     static let pushedTables: Set<String> = ["spo2Sample", "respSample", "battery", "event",
@@ -273,7 +275,18 @@ enum CompactSampleLayout {
             """)
         try db.execute(sql: "INSERT INTO \(staging) (\(names)) SELECT \(names) FROM \(table) ORDER BY \(keyList)")
         try db.execute(sql: "DROP TABLE \(table)")
-        try db.execute(sql: "ALTER TABLE \(staging) RENAME TO \(table)")
+        try renameUnchecked(db, from: staging, to: table)
         for sql in dependents { try db.execute(sql: sql) }
+    }
+
+    /// Renames a table while a trigger on another table still names `to`, which was just dropped. SQLite otherwise
+    /// checks every trigger in the schema on a rename and refuses for the missing table: Android's and Linux's
+    /// build do, Apple's has `legacy_alter_table` on and does not. Nothing refers to `from`, so there is no
+    /// reference for the check to rewrite. The connection's setting is put back, also after a failure.
+    private static func renameUnchecked(_ db: Database, from: String, to: String) throws {
+        let legacy = try Int.fetchOne(db, sql: "PRAGMA legacy_alter_table") ?? 0
+        try db.execute(sql: "PRAGMA legacy_alter_table = ON")
+        defer { try? db.execute(sql: "PRAGMA legacy_alter_table = \(legacy)") }
+        try db.execute(sql: "ALTER TABLE \(from) RENAME TO \(to)")
     }
 }

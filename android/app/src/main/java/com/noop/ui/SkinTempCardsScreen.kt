@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import com.noop.core.StudioText
 import com.noop.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
@@ -125,7 +126,7 @@ fun CycleAwarenessCard(
             // Header: overline + confidence pill.
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Overline("Cycle awareness")
+                    Overline(uiString(R.string.l10n_skin_temp_cards_screen_cycle_awareness_ffb94783))
                     Text(
                         uiString(R.string.l10n_skin_temp_cards_screen_from_your_nightly_temperature_ff8cca1a),
                         style = NoopType.footnote,
@@ -231,7 +232,7 @@ fun BodyClockCard(
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Overline("Body clock")
+                    Overline(uiString(R.string.l10n_body_clock_dial_card_body_clock_b0b9b988))
                     Text(uiString(R.string.l10n_skin_temp_cards_screen_light_sleep_timing_only_df2a1552), style = NoopType.footnote, color = Palette.textTertiary)
                 }
                 StatePill(bodyClockConfidenceLabel(estimate.confidence), tone = bodyClockConfidenceTone(estimate.confidence))
@@ -254,7 +255,7 @@ fun BodyClockCard(
             if (plan != null && plan.direction != CircadianEngine.ShiftDirection.NONE && firstDay != null) {
                 HorizontalDivider(color = Palette.hairline)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Overline("Plan · ${plan.estimatedDays}-day shift")
+                    Overline(StudioText.t("Plan · %lld-day shift", plan.estimatedDays))
                     Text(
                         uiString(R.string.l10n_skin_temp_cards_screen_day_1_bright_light_clockstring_firstday_43b5fe87, clockString(firstDay.brightLightStartHour), clockString(firstDay.brightLightEndHour), clockString(firstDay.targetSleepHour)),
                         style = NoopType.subhead,
@@ -313,11 +314,11 @@ fun HeadsUpCard(
 
             // The visible "why": which signals fired.
             if (result.firedSignals.isNotEmpty()) {
-                WhyRow("Signals up", result.firedSignals, hue)
+                WhyRow(StudioText.t("Signals up"), result.firedSignals, hue)
             }
             // ...and what was ruled out (the differentiating part vs a black-box warning).
             if (result.suppressedBy.isNotEmpty()) {
-                WhyRow("Explained by", result.suppressedBy, Palette.textTertiary)
+                WhyRow(StudioText.t("Explained by"), result.suppressedBy, Palette.textTertiary)
             }
             // Optional confidence read from the parallel Mahalanobis distance, only when the level is
             // raised. Subtle by design: it augments, never gates (the engine already decided to raise).
@@ -344,7 +345,7 @@ private fun headsUpConfidenceLine(
 ): String? {
     if (level != IllnessSignalEngine.Level.RAISED) return null
     val d = distance ?: return null
-    return "Confidence: ${illnessConfidenceBand(d.distance)} (distance ${illnessConfidenceFormatted(d.distance)})"
+    return StudioText.t("Confidence: %@ (distance %@)", illnessConfidenceBand(d.distance), illnessConfidenceFormatted(d.distance))
 }
 
 /**
@@ -353,14 +354,14 @@ private fun headsUpConfidenceLine(
  * moderate, else slight. Identical to the Swift twin (IllnessConfidence.band).
  */
 private fun illnessConfidenceBand(distance: Double): String = when {
-    distance >= 3.5 -> "strong"
-    distance >= 2.5 -> "moderate"
-    else -> "slight"
+    distance >= 3.5 -> StudioText.t("strong")
+    distance >= 2.5 -> StudioText.t("moderate")
+    else -> StudioText.t("slight")
 }
 
-/** One-decimal display value for the distance, locale-independent. Mirrors iOS String(format: "%.1f"). */
+/** One-decimal display value for the distance, in the app's number format as on iOS. */
 private fun illnessConfidenceFormatted(distance: Double): String =
-    String.format(java.util.Locale.US, "%.1f", distance)
+    String.format(java.util.Locale.getDefault(), "%.1f", distance)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -405,9 +406,9 @@ private fun cycleDayText(r: CycleTypes.Result): String? {
 }
 
 private fun cycleConfidenceLabel(c: CycleTypes.Confidence): String = when (c) {
-    CycleTypes.Confidence.LEARNING -> "Learning"
-    CycleTypes.Confidence.BUILDING -> "Building"
-    CycleTypes.Confidence.SOLID -> "Solid"
+    CycleTypes.Confidence.LEARNING -> StudioText.t("Learning")
+    CycleTypes.Confidence.BUILDING -> StudioText.t("Building")
+    CycleTypes.Confidence.SOLID -> StudioText.t("Solid")
 }
 
 private fun cycleConfidenceTone(c: CycleTypes.Confidence): StrandTone = when (c) {
@@ -418,17 +419,17 @@ private fun cycleConfidenceTone(c: CycleTypes.Confidence): StrandTone = when (c)
 
 /** "About 25 min later than your schedule" — a plain, skimmable headline. */
 private fun bodyClockOffsetTitle(e: CircadianEngine.PhaseEstimate): String {
-    if (e.confidence == CircadianEngine.PhaseConfidence.UNREADABLE) return "Hard to read right now"
+    if (e.confidence == CircadianEngine.PhaseConfidence.UNREADABLE) return StudioText.t("Hard to read right now")
     val mins = abs(e.offsetVsScheduleMinutes).roundToInt()
-    if (mins <= 20) return "About in sync with your schedule"
-    val dir = if (e.offsetVsScheduleMinutes > 0) "later" else "earlier"
-    return "About $mins min $dir than your schedule"
+    if (mins <= 20) return StudioText.t("About in sync with your schedule")
+    return if (e.offsetVsScheduleMinutes > 0) StudioText.t("About %lld min later than your schedule", mins)
+    else StudioText.t("About %lld min earlier than your schedule", mins)
 }
 
 private fun bodyClockConfidenceLabel(c: CircadianEngine.PhaseConfidence): String = when (c) {
-    CircadianEngine.PhaseConfidence.UNREADABLE -> "Calibrating"
-    CircadianEngine.PhaseConfidence.WIDE -> "Building"
-    CircadianEngine.PhaseConfidence.SOLID -> "Solid"
+    CircadianEngine.PhaseConfidence.UNREADABLE -> StudioText.t("Calibrating")
+    CircadianEngine.PhaseConfidence.WIDE -> StudioText.t("Building")
+    CircadianEngine.PhaseConfidence.SOLID -> StudioText.t("Solid")
 }
 
 private fun bodyClockConfidenceTone(c: CircadianEngine.PhaseConfidence): StrandTone = when (c) {
@@ -454,10 +455,10 @@ private fun headsUpGlyph(level: IllnessSignalEngine.Level): ImageVector = when (
 
 private fun headsUpTitle(level: IllnessSignalEngine.Level): String = when (level) {
     IllnessSignalEngine.Level.RAISED -> "Heads-up"
-    IllnessSignalEngine.Level.ALREADY_UNWELL -> "Rest up"
-    IllnessSignalEngine.Level.SUPPRESSED -> "Probably not illness"
-    IllnessSignalEngine.Level.MILD -> "A few signals are up"
-    IllnessSignalEngine.Level.QUIET -> "Nothing notable"
+    IllnessSignalEngine.Level.ALREADY_UNWELL -> StudioText.t("Rest up")
+    IllnessSignalEngine.Level.SUPPRESSED -> StudioText.t("Probably not illness")
+    IllnessSignalEngine.Level.MILD -> StudioText.t("A few signals are up")
+    IllnessSignalEngine.Level.QUIET -> StudioText.t("Nothing notable")
 }
 
 // MARK: - Formatting helpers (locale-free, matching the engine's own helpers)

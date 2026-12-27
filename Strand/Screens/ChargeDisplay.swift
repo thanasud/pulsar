@@ -1,6 +1,7 @@
 import Foundation
 import StrandAnalytics
 import WhoopStore
+import StrandCore
 
 // MARK: - Charge display state (pure, testable)
 //
@@ -117,23 +118,24 @@ enum ChargeDisplay: Equatable {
     /// Today does.
     static func resolve(days: [DailyMetric], displayDay: DailyMetric?,
                         selectedDayKey: String, isToday: Bool) -> ChargeDisplay {
-        // The SAME `RecoveryScorer` helper `TodayView.computeCalibration` and Liquid's load() read, so
-        // the screens agree on when a wearer is genuinely mid-calibration rather than simply lacking a
-        // scored night.
-        let calNights = isToday
-            ? RecoveryScorer.calibrationNights(nightlyHrv: days.map(\.avgHrv),
-                                               dayKeys: days.map(\.day),
-                                               hasRecovery: displayDay?.recovery != nil)
-            : nil
-        // Liquid's `tkey`: today's OWN banked key when there is a row, so neither the selection bound
-        // nor the caption's recency anchor can echo the still-forming row or drift past it (#304).
-        let tkey = displayDay?.day ?? selectedDayKey
-        let priorScored = TodayView.lastScoredRecoveryDay(days: days,
-                                                          selectedDayKey: tkey,
-                                                          isToday: isToday,
-                                                          todayScored: displayDay?.recovery != nil,
-                                                          isCalibrating: calNights != nil)
-        return resolve(todayRecovery: displayDay?.recovery, priorScored: priorScored,
-                       calibrationNights: calNights, todayKey: tkey)
+        // The composition is the core's (`TodaySnapshot.resolveCharge`): the SAME `RecoveryScorer` calibration
+        // count `TodayView.computeCalibration` and Liquid's load() read, then the carried row anchored on
+        // today's OWN banked key (#304), so neither the selection bound nor the caption's recency anchor can
+        // echo the still-forming row or drift past it, and never from before a recalibration (the snapshot's
+        // floor). Only the caption is added here.
+        ChargeDisplay(TodaySnapshot.resolveCharge(days: days, displayDay: displayDay,
+                                                  selectedDayKey: selectedDayKey, isToday: isToday,
+                                                  carryFloor: TodaySnapshot.storedRecalibrationFloor()))
+    }
+
+    /// The core's Charge state with the carried night's caption, anchored on the day the core carried against.
+    init(_ charge: TodaySnapshot.Charge) {
+        switch charge {
+        case .scored(let pct): self = .scored(pct: pct)
+        case .carried(let pct, let day, let anchorDay):
+            self = .carried(pct: pct, caption: TodayView.carriedCaption(priorDayKey: day, todayKey: anchorDay))
+        case .calibrating(let nights): self = .calibrating(nights: nights)
+        case .noData: self = .noData
+        }
     }
 }

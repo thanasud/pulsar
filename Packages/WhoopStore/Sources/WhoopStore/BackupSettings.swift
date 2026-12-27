@@ -121,6 +121,8 @@ public enum BackupSettings {
         // a fixed calorie goal (0 follows the energy plan) and its split. Lost in a restore, the Food page fell
         // back to the energy plan's figures and the plan the wearer built was gone (found 2026-11-28).
         "food.plan": .string,
+        // The fixed calorie goal lives in the core's database since v123 (`CalorieGoal`); this key is its echo, kept
+        // so a backup still restores into an older app, and handed to the core once when the database holds no goal.
         "food.goal.kcal": .double,
         "food.goal.proteinPercent": .double,
         "food.goal.carbsPercent": .double,
@@ -133,6 +135,9 @@ public enum BackupSettings {
         // "irregular"; "" for none). Strings on both platforms, under the same storage keys.
         "notif.training.mode": .string,
         "notif.quietTimes": .string,
+        // Food blocks from a cooking chat (plan "Topf aus Zutaten", N7): whether a block whose every line is sure is
+        // logged without its preview. Off by default; the same key on both platforms.
+        "food.blockSkipPreview": .bool,
         "cycle.context": .string,
         // The safety record (`TrainingSafety`, Q67, Q68) as one JSON string: open warning signs, pregnancy or the
         // postpartum period, the health check and the pulse-medication answer (never a medication's name).
@@ -148,8 +153,18 @@ public enum BackupSettings {
         "training.jointPainReports": .string,
         "fitness.selfTests": .string,
         "training.equipmentProfiles": .string,
+        // The second strength round's settings, each one JSON string: own warm-up steps, the rest timer's rules, the
+        // weights the wearer owns and what they accepted on top of their plan.
+        "training.warmupSteps": .string,
+        "training.restRules": .string,
+        "training.ownedWeights": .string,
+        "training.strengthAdjustments": .string,
+        // The exercises the wearer starred, one id per line, so a new phone keeps the short list.
+        "training.favoriteExerciseIds": .string,
         // The wearer's own weekly goal for "Enough this week" (`OwnWeeklyGoal`, Q33) as one JSON string.
         "trainingLoad.ownWeeklyGoal": .string,
+        // The weekdays the wearer has off (`FreeDaySleep.settingsKey`), for people whose weekend is not theirs.
+        "sleep.freeDays": .string,
         // A new wearer's two AgeLess answers (`StudioAgeLess.Answers`, round 2 C.P2.4) as one JSON string.
         "studio.agelessAnswers": .string,
         // Activity detection (`ActivitySuggestions`): whether it runs, whether walks are asked about and how often
@@ -202,6 +217,7 @@ public enum BackupSettings {
         "units.skinTempDisplay": "units.skinTempDisplay",
         "notif.training.mode": "notif.training.mode",
         "notif.quietTimes": "notif.quietTimes",
+        "food.blockSkipPreview": "food.blockSkipPreview",
         "cycle.context": "cycle.context",
         "training.safety": "training.safety",
         "training.walkPlan": "training.walkPlan",
@@ -212,8 +228,14 @@ public enum BackupSettings {
         "training.jointPainReports": "training.jointPainReports",
         "fitness.selfTests": "fitness.selfTests",
         "training.equipmentProfiles": "training.equipmentProfiles",
+        "training.warmupSteps": "training.warmupSteps",
+        "training.restRules": "training.restRules",
+        "training.ownedWeights": "training.ownedWeights",
+        "training.strengthAdjustments": "training.strengthAdjustments",
+        "training.favoriteExerciseIds": "training.favoriteExerciseIds",
         "studio.agelessAnswers": "studio.agelessAnswers",
         "trainingLoad.ownWeeklyGoal": "trainingLoad.ownWeeklyGoal",
+        "sleep.freeDays": "sleep.freeDays",
         // Spelled out rather than read from `ActivitySuggestions`, which lives in StrandCore above this package.
         "activity.detect": "noopAutoDetectWorkouts",
         "activity.walks": "noop.activityDetection.walks",

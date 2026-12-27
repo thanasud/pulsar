@@ -31,12 +31,14 @@ data class ImportSummary(
     val columnCoverageRows: Int = 0,
     /** The import could not be done; [message] says why. An import that found nothing new did not fail. */
     val failed: Boolean = false,
+    /** Why the import failed in technical words, for the log alone; never a path or a file name. */
+    val logDetail: String? = null,
 ) {
     val totalRows: Int get() = counts.values.sum()
 
     companion object {
-        /** A failed/empty import carrying a reason. */
-        fun failure(source: String, reason: String) =
-            ImportSummary(source = source, counts = emptyMap(), message = reason, failed = true)
+        /** A failed import: [reason] is what the screen says, [logDetail] what the log keeps. */
+        fun failure(source: String, reason: String, logDetail: String? = null) =
+            ImportSummary(source = source, counts = emptyMap(), message = reason, failed = true, logDetail = logDetail)
     }
 }

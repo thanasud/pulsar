@@ -67,19 +67,26 @@ extension PeriodGoalSnapshot {
     /// The day strip for count and hit-day goals.
     func dayDots(diameter: CGFloat = 14, withSymbols: Bool = false) -> [DayDotStrip.Day] {
         periodDays.enumerated().map { index, day in
-            let value = dayValues[index]
-            let isToday = index == todayIndex
-            let met = (value ?? 0) > 0
-            let state: DayDotStrip.DayState
-            if isToday { state = met ? .todayMet : .today }
-            else if index > todayIndex { state = restDays.contains(day) ? .rest : .future }
-            else if value == nil { state = .noData }
-            else if met { state = .met }
-            else { state = restDays.contains(day) ? .rest : .missed }
+            let state = DayDotStrip.DayState(dayState(at: index))
+            let met = state == .met || state == .todayMet
             let symbol: String? = withSymbols && met && goal.metric.isWorkoutBased
                 ? counted.first(where: { $0.day == day }).map { sportSymbol($0.title) } : nil
             return .init(id: day, state: state,
                          label: goal.period == .week ? GoalFormat.weekdayInitial(day) : "", symbol: symbol)
+        }
+    }
+}
+
+extension DayDotStrip.DayState {
+    init(_ shared: GoalDayState) {
+        switch shared {
+        case .met: self = .met
+        case .missed: self = .missed
+        case .today: self = .today
+        case .todayMet: self = .todayMet
+        case .future: self = .future
+        case .rest: self = .rest
+        case .noData: self = .noData
         }
     }
 }

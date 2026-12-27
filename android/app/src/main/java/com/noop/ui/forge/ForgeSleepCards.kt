@@ -1,5 +1,6 @@
 package com.noop.ui.forge
 
+import com.noop.core.ChartFigure
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -150,7 +151,8 @@ internal fun AsleepDurationCard(days: List<DailyMetric>) {
                 val hi = maxOf(points.max() + 1, lo + 1)
                 val bar = colors.rest
                 val line = colors.text.copy(alpha = 0.5f)
-                Canvas(Modifier.fillMaxWidth().height(ForgeMetrics.chartHeight)) {
+                Canvas(Modifier.fillMaxWidth().height(ForgeMetrics.chartHeight)
+                           .spokenChart(stringResource(R.string.forge_sl_asleep_duration), points.map { it * 60 }, ChartFigure.Duration)) {
                     val slot = size.width / points.size
                     val w = slot * 0.62f
                     points.forEachIndexed { i, v ->

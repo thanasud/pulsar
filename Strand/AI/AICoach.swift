@@ -98,6 +98,10 @@ struct ChatMessage: Identifiable, Equatable, Codable {
     /// fact is the store's to own, so an edit made later never leaves a stale copy in the transcript.
     /// Empty for user turns, for replies that wrote nothing, and for transcripts predating this field.
     let memoryWrites: [UUID]
+    /// What this reply wrote into the wearer's data (a weigh-in, a journal answer, a coffee, a lab value) or held back
+    /// because of their feedback, each with its undo (`CoachWriteReceipt`). Empty for nearly every message and for
+    /// transcripts predating this field.
+    let receipts: [CoachWriteReceipt]
     /// The workout an unprompted note is about ("start|sport"), so a screen can show the two as one thing.
     let workoutId: String?
     /// Answers the coach offered with this note, written for it. Empty for nearly every message.
@@ -124,7 +128,8 @@ struct ChatMessage: Identifiable, Equatable, Codable {
 
     init(id: UUID = UUID(), role: Role, text: String, date: Date = Date(),
          toolsUsed: [String] = [], localContextUsed: [LocalContextCategory] = [], origin: Origin = .reply,
-         memoryWrites: [UUID] = [], workoutId: String? = nil, replies: [String] = [], basis: String? = nil,
+         memoryWrites: [UUID] = [], receipts: [CoachWriteReceipt] = [], workoutId: String? = nil,
+         replies: [String] = [], basis: String? = nil,
          anchor: String? = nil, rating: Int? = nil, versions: [String] = [], photoFile: String? = nil,
          voiceFile: String? = nil, voiceOnDevice: Bool = false) {
         self.id = id
@@ -135,6 +140,7 @@ struct ChatMessage: Identifiable, Equatable, Codable {
         self.localContextUsed = localContextUsed
         self.origin = origin
         self.memoryWrites = memoryWrites
+        self.receipts = receipts
         self.workoutId = workoutId
         self.replies = replies
         self.basis = basis
@@ -148,7 +154,7 @@ struct ChatMessage: Identifiable, Equatable, Codable {
 
     private enum CodingKeys: String, CodingKey {
         case id, role, text, date, toolsUsed, localContextUsed, origin, memoryWrites, workoutId, replies, basis, anchor
-        case rating, versions, photoFile, voiceFile, voiceOnDevice
+        case rating, versions, photoFile, voiceFile, voiceOnDevice, receipts
     }
 
     init(from decoder: Decoder) throws {
@@ -161,6 +167,7 @@ struct ChatMessage: Identifiable, Equatable, Codable {
         localContextUsed = try c.decodeIfPresent([LocalContextCategory].self, forKey: .localContextUsed) ?? []
         origin = try c.decodeIfPresent(Origin.self, forKey: .origin) ?? .reply
         memoryWrites = try c.decodeIfPresent([UUID].self, forKey: .memoryWrites) ?? []
+        receipts = (try? c.decodeIfPresent([CoachWriteReceipt].self, forKey: .receipts)) ?? []
         workoutId = try c.decodeIfPresent(String.self, forKey: .workoutId)
         replies = try c.decodeIfPresent([String].self, forKey: .replies) ?? []
         basis = try c.decodeIfPresent(String.self, forKey: .basis)
@@ -175,10 +182,12 @@ struct ChatMessage: Identifiable, Equatable, Codable {
     /// The one field-preserving copy every `replacing…` helper goes through, so a new field can never be
     /// dropped by a helper that forgot to list it.
     private func copy(text: String? = nil, toolsUsed: [String]? = nil, memoryWrites: [UUID]? = nil,
+                      receipts: [CoachWriteReceipt]? = nil,
                       rating: Int?? = nil, versions: [String]? = nil) -> ChatMessage {
         ChatMessage(id: id, role: role, text: text ?? self.text, date: date,
                     toolsUsed: toolsUsed ?? self.toolsUsed, localContextUsed: localContextUsed, origin: origin,
-                    memoryWrites: memoryWrites ?? self.memoryWrites, workoutId: workoutId, replies: replies,
+                    memoryWrites: memoryWrites ?? self.memoryWrites, receipts: receipts ?? self.receipts,
+                    workoutId: workoutId, replies: replies,
                     basis: basis, anchor: anchor, rating: rating ?? self.rating,
                     versions: versions ?? self.versions, photoFile: photoFile, voiceFile: voiceFile,
                     voiceOnDevice: voiceOnDevice)
@@ -210,9 +219,13 @@ struct ChatMessage: Identifiable, Equatable, Codable {
 
     /// The same message with the evidence chain attached — what a finished turn knows and a streaming
     /// placeholder could not.
-    func attaching(toolsUsed newTools: [String], memoryWrites newWrites: [UUID]) -> ChatMessage {
-        copy(toolsUsed: newTools, memoryWrites: newWrites)
+    func attaching(toolsUsed newTools: [String], memoryWrites newWrites: [UUID],
+                   receipts newReceipts: [CoachWriteReceipt] = []) -> ChatMessage {
+        copy(toolsUsed: newTools, memoryWrites: newWrites, receipts: receipts + newReceipts)
     }
+
+    /// The same message with its receipts replaced (one taken back).
+    func withReceipts(_ all: [CoachWriteReceipt]) -> ChatMessage { copy(receipts: all) }
 
     /// Pure: unique tool names from `toolsUsed`, in FIRST-call order — a tool called twice across rounds
     /// (e.g. re-checking readiness after a swap) only needs to be listed once in the evidence chain
@@ -569,30 +582,20 @@ final class AICoachEngine: ObservableObject {
             // re-pointed underneath it — cancel first, keeping whatever already streamed.
             stop()
             UserDefaults.standard.set(provider.rawValue, forKey: Self.providerKey)
-            // Reset the model list to the new provider's built-in options.
-            availableModels = provider.modelOptions
-            // Remember the model the old provider had, so switching back finds it again; a model typed for a
-            // custom endpoint was lost on the first look at another provider (photo round 2026-12-08).
             UserDefaults.standard.set(model, forKey: Self.modelKey + "." + oldValue.rawValue)
-            let remembered = UserDefaults.standard.string(forKey: Self.modelKey + "." + provider.rawValue) ?? ""
-            // Keep the model valid for the newly-selected provider.
-            if !remembered.isEmpty, provider == .custom || provider == .openRouter || provider.modelOptions.contains(remembered) {
-                model = remembered
-                // Custom and OpenRouter start from an empty or short built-in list; without the remembered
-                // id in it the picker reads "Custom…" with an empty field until the next model refresh.
-                if !availableModels.contains(remembered) { availableModels.insert(remembered, at: 0) }
-            } else if !provider.modelOptions.contains(model) {
-                model = provider.defaultModel
+            let remembered = UserDefaults.standard.string(forKey: Self.modelKey + "." + provider.rawValue)
+            catalogueRequest = nil
+            currentCatalogue = CoachCatalogue.load(provider.rawValue)
+            model = provider.restoredModel(remembered) ?? provider.chatDefault(in: catalogue)
+            // Role overrides belong to their provider, including IDs absent from today's catalogue.
+            func role(_ key: String, _ previous: String) -> String {
+                UserDefaults.standard.set(previous, forKey: key + "." + oldValue.rawValue)
+                let saved = UserDefaults.standard.string(forKey: key + "." + provider.rawValue)
+                return provider.restoredModel(saved ?? (availableModels.contains(previous) ? previous : "")) ?? ""
             }
-            // The role models are overrides too, and they were NOT corrected here. An id left over
-            // from the old provider was rejected by every request the background roles make, and
-            // `cheapComplete` returns nil on any failure, so chat summaries, fact distillation, card
-            // reads and the tool routing outside English and German simply stopped, for good, with
-            // nothing anywhere saying so. Cleared rather than translated, which makes `model(for:)`
-            // fall back to this provider's own cheap model.
-            if !memoryModel.isEmpty, !provider.modelOptions.contains(memoryModel) { memoryModel = "" }
-            if !cardModel.isEmpty, !provider.modelOptions.contains(cardModel) { cardModel = "" }
-            if !deepModel.isEmpty, !provider.modelOptions.contains(deepModel) { deepModel = "" }
+            memoryModel = role(Self.memoryModelKey, memoryModel)
+            cardModel = role(Self.cardModelKey, cardModel)
+            deepModel = role(Self.deepModelKey, deepModel)
             // A failure recorded against the old provider's model says nothing about this one.
             lastBackgroundFailure = nil
             resetConnectionTest()   // the previous verdict described a different provider
@@ -621,9 +624,8 @@ final class AICoachEngine: ObservableObject {
             if model != oldValue { resetConnectionTest() }
         }
     }
-    /// The model ids offered in the picker. Seeded from `provider.modelOptions`, reset when the
-    /// provider changes, and optionally extended by `refreshModels()` with the provider's live list.
-    @Published var availableModels: [String] = []
+    /// Last successful catalogue or offline defaults, plus the selected model.
+    var availableModels: [String] { catalogue.picker(fallback: provider.modelOptions, selected: model) }
     /// OpenRouter model ids confirmed to support tool-calling (from `/models`' `supported_parameters`),
     /// populated by `refreshModels()` / `ensureOpenRouterCapabilities()`. `toolCallingActive`
     /// (`CoachTools.swift`) reads this to gate the tool path per model — not every model behind
@@ -848,7 +850,7 @@ final class AICoachEngine: ObservableObject {
     /// Defaults to `provider.cheapModel`; editable in settings. Empty falls back to the coaching model.
     /// This is the `.summary` role's override (see `CoachModelRole` / `model(for:)`).
     @Published var memoryModel: String {
-        didSet { UserDefaults.standard.set(memoryModel, forKey: Self.memoryModelKey) }
+        didSet { saveBackgroundModel(memoryModel, role: .summary) }
     }
     /// The cheap/fast model used for short one-off CARD analyses (the `.cardAnalysis` role). Empty →
     /// falls back to `provider.cheapModel`, then the coaching model. Configured in settings; consumed by
@@ -867,8 +869,13 @@ final class AICoachEngine: ObservableObject {
     }
 
     @Published var cardModel: String {
-        didSet { UserDefaults.standard.set(cardModel, forKey: Self.cardModelKey) }
+        didSet { saveBackgroundModel(cardModel, role: .cardAnalysis) }
     }
+    private func saveBackgroundModel(_ id: String, role: CoachModelRole) {
+        guard let key = role.overrideDefaultsKey else { return }
+        UserDefaults.standard.set(id, forKey: key)
+    }
+
     /// Whether the coach auto-summarises a conversation (via the optional cheap model) when the user
     /// moves on from it, feeding cross-conversation memory. Off by default: the durable fact memory and
     /// all normal coach tools work without a background-model request.
@@ -922,6 +929,8 @@ final class AICoachEngine: ObservableObject {
 
     private static let providerKey = "ai.provider"
     private static let modelKey = "ai.model"
+
+
     private static let consentKey = "ai.dataConsent"
     private static let customConnectedKey = "ai.customConnected"
     /// True once the user has explicitly tapped Disconnect on a CLOUD provider — kept separate from
@@ -1149,6 +1158,8 @@ final class AICoachEngine: ObservableObject {
         if let clause = (activeConversation?.verbosity ?? verbosity).promptClause { prompt += "\n\n" + clause }
         // A chat the wearer gave a topic stays on it unless they move it themselves.
         if let topic = activeConversation?.topic { prompt += "\n\n" + topic.promptClause }
+        // The wearer's "Not helpful" ratings (decision 6): fewer unasked suggestions on those topics.
+        if !feedbackClause.isEmpty { prompt += "\n\n" + feedbackClause }
         // The app guide (onboarding round 7): where things are, from the one help source, so an answer about the
         // app names real places and can end with the marker the chat turns into "Show me".
         prompt += "\n\n" + HelpCatalog.coachClause
@@ -1259,28 +1270,17 @@ final class AICoachEngine: ObservableObject {
         self.memory = memory
         self.session = session
 
-        // Restore persisted provider / model (falling back to sane defaults).
-        let storedProvider = UserDefaults.standard.string(forKey: Self.providerKey)
-            .flatMap(AIProvider.init(rawValue:)) ?? .openAI
+        // Never migrate an unmarked legacy API key into the ChatGPT credential slot.
+        let saved = UserDefaults.standard.string(forKey: Self.providerKey).flatMap(AIProvider.init(rawValue:))
+        AIKeyStore.migrateLegacyKey(currentProvider: (saved ?? .openAI).rawValue)
+        let storedProvider = saved ?? (AIKeyStore.read(owner: AIProvider.openAI.rawValue) == nil ? .chatGPT : .openAI)
+        ChatGPTAccount.migrateModels()
         self.provider = storedProvider
-        // One slot per provider arrived after installs already had a key in the shared one. Moving it
-        // here, before anything reads a key, means `hasKey` and `resolvedKey` never see the gap.
-        AIKeyStore.migrateLegacyKey(currentProvider: storedProvider.rawValue)
+        let restoredCatalogue = CoachCatalogue.load(storedProvider.rawValue)
+        self.currentCatalogue = restoredCatalogue
 
         let storedModel = UserDefaults.standard.string(forKey: Self.modelKey)
-        // A persisted custom id is honoured even if it's not in the built-in list.
-        if let storedModel, !storedModel.isEmpty {
-            self.model = storedModel
-        } else {
-            self.model = storedProvider.defaultModel
-        }
-
-        // Seed the picker with the provider's built-in options; include any persisted custom id.
-        var seeded = storedProvider.modelOptions
-        if let storedModel, !storedModel.isEmpty, !seeded.contains(storedModel) {
-            seeded.insert(storedModel, at: 0)
-        }
-        self.availableModels = seeded
+        self.model = storedProvider.restoredModel(storedModel) ?? storedProvider.chatDefault(in: restoredCatalogue)
 
         // Restore which OpenRouter models are known tool-capable. Direct assignment in `init` doesn't
         // fire `didSet`, so this doesn't write straight back — same as `model`/`provider` above.
@@ -1301,9 +1301,9 @@ final class AICoachEngine: ObservableObject {
         // always matches the current provider (an earlier version baked the cheap model in at init, which
         // went stale across a provider switch). Auto-summarise is deliberately opt-in: facts and local
         // recall remain useful without sending a finished chat to a background model.
-        self.memoryModel = UserDefaults.standard.string(forKey: Self.memoryModelKey) ?? ""
-        self.cardModel = UserDefaults.standard.string(forKey: Self.cardModelKey) ?? ""
-        self.deepModel = UserDefaults.standard.string(forKey: Self.deepModelKey) ?? ""
+        self.memoryModel = storedProvider.restoredModel(UserDefaults.standard.string(forKey: Self.memoryModelKey)) ?? ""
+        self.cardModel = storedProvider.restoredModel(UserDefaults.standard.string(forKey: Self.cardModelKey)) ?? ""
+        self.deepModel = storedProvider.restoredModel(UserDefaults.standard.string(forKey: Self.deepModelKey)) ?? ""
         self.autoSummarize = (UserDefaults.standard.object(forKey: Self.autoSummarizeKey) as? Bool)
             ?? Self.defaultAutoSummarize
         self.proactiveLevel = UserDefaults.standard.string(forKey: ProactiveLevel.storageKey)
@@ -1356,7 +1356,7 @@ final class AICoachEngine: ObservableObject {
     // MARK: Conversation management (history)
 
     /// Start a new conversation and switch to it. If the active one is already empty, reuse it rather
-    /// than piling up blank threads. Preserved name `clearChat` as an alias so old call sites still work.
+    /// than piling up blank threads.
     func newConversation() {
         if let cur = activeConversation, cur.messages.isEmpty {
             stopReplyBeforeLeavingConversation()
@@ -1399,9 +1399,6 @@ final class AICoachEngine: ObservableObject {
         clearError()
         rebuildChartsForActive()
     }
-
-    /// Back-compat alias for the old "New chat" button.
-    func clearChat() { newConversation() }
 
     /// Switch the visible chat to another saved conversation, restoring its charts. Summarise the one
     /// being left first (cheap model, best-effort) so its content becomes cross-conversation memory.
@@ -1803,14 +1800,7 @@ final class AICoachEngine: ObservableObject {
         guard !url.isEmpty else { return }
         clearError()
         customConnected = true
-        // Pull the server's model list; if the user hasn't picked one yet, default to the first.
-        Task {
-            await refreshModels()
-            if model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-               let first = availableModels.first {
-                model = first
-            }
-        }
+        Task { await refreshModels() }
     }
 
     /// Disconnect: stop using the current provider WITHOUT touching the stored key (#P4 4.3 — disconnect
@@ -1853,12 +1843,10 @@ final class AICoachEngine: ObservableObject {
         explicitlyDisconnected = false
         clearError()
         objectWillChange.send() // `hasKey` is computed; nudge SwiftUI to re-read it.
-        // #288: do NOT auto-fetch the provider's model list on key-save. For a cloud provider that GET
-        // egresses to the provider the MOMENT a key is saved (IP + request timing + key-validity) — before
-        // any send, in an app that is zero-network by default. The picker shows the curated models; the
-        // LIVE list is pulled only when the user taps Refresh (an explicit action that is its own
-        // consent), or — for OpenRouter, whose tool support is per-model — on the first send, via
-        // `ensureOpenRouterCapabilities()`. Local Custom servers still refresh on Connect.
+        // A new credential starts a new catalogue: daily checks and following the model's own family are on by
+        // default (owner decision 2026-12-21). Saving the key itself still sends nothing (#288); the first check
+        // runs when the Coach settings or the Coach open.
+        resetCatalogue(connected: true)
     }
 
     /// Whether any provider other than the selected one still has a key stored. Gates the sweeping
@@ -1873,6 +1861,8 @@ final class AICoachEngine: ObservableObject {
     /// than a side effect nobody asked for.
     func clearAllKeys() {
         AIKeyStore.clearAll()
+        for other in AIProvider.allCases where other != provider { CoachCatalogue().save(other.rawValue) }
+        resetCatalogue()
         messages = []
         conversationDay = nil
         objectWillChange.send()
@@ -1882,6 +1872,7 @@ final class AICoachEngine: ObservableObject {
     /// slots; `clearAllKeys()` is the sweeping version, and it has to be asked for.
     func clearKey() {
         AIKeyStore.clear(owner: provider.rawValue)
+        resetCatalogue()
         // Same reasoning as `disconnect`: clearing the key returns the user to the setup screen, and
         // Kotlin empties the transcript when it does. Leaving it meant a "clear my key" on Apple removed
         // the credential and kept the conversation.
@@ -1892,35 +1883,21 @@ final class AICoachEngine: ObservableObject {
 
     // MARK: Live model list
 
-    /// Set a custom model id (any string). Adds it to the picker if it isn't already listed.
+    /// A manual choice, including an ID absent from the live list. Picking the newest of a family keeps following on,
+    /// so its newer versions follow later. Picking an older version while a newer one of its family is listed turns
+    /// following off: the wearer chose exactly that version, and the next check must not move it back.
     func setCustomModel(_ id: String) {
         let trimmed = id.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        if !availableModels.contains(trimmed) {
-            availableModels.insert(trimmed, at: 0)
+        guard provider.restoredModel(trimmed) != nil else { return }
+        if catalogue.follow, CoachModelFamily.newer(than: trimmed, in: catalogue.models) != nil {
+            catalogue.setFollow(false)
         }
         model = trimmed
     }
 
-    /// Test seam (DEBUG only): lets a test stand in for the live `fetchModels` network call so it can
-    /// control timing and which provider's ids come back. Production never sets this, so the real path
-    /// below is byte-identical in release builds.
     #if DEBUG
-    var fetchModelsOverride: ((_ provider: AIProvider, _ key: String) async throws -> [String])?
-    /// Test seam for OpenRouter's richer fetch (id list + per-model tool capability), separate from
-    /// `fetchModelsOverride` above since that one only carries plain ids.
-    var openRouterModelDetailsOverride: ((_ key: String) async throws -> [OpenRouterModel])?
+    var fetchModelsOverride: ((AIProvider, String) async throws -> ModelListing)?
     #endif
-
-    /// OpenRouter-only: `refreshModels()` needs BOTH the id list and per-model tool-support from the
-    /// SAME `/models` response — `toolCallingActive` (`CoachTools.swift`) gates P9's tool path per model,
-    /// not every model behind OpenRouter can take tool definitions.
-    private func fetchOpenRouterModelDetails(key: String) async throws -> [OpenRouterModel] {
-        #if DEBUG
-        if let override = openRouterModelDetailsOverride { return try await override(key) }
-        #endif
-        return try await OpenRouterClient().fetchModelDetails(key: key, session: session)
-    }
 
     /// USD-per-1M prices keyed by model id, from the `/models` rows already fetched for capabilities.
     ///
@@ -1956,7 +1933,7 @@ final class AICoachEngine: ObservableObject {
     private func ensureOpenRouterCapabilities() async {
         guard provider == .openRouter, openRouterToolCapableModels.isEmpty else { return }
         guard let key = resolvedKey, !key.isEmpty else { return }
-        guard let details = try? await fetchOpenRouterModelDetails(key: key) else { return }
+        guard let details = try? await OpenRouterClient().fetchModelDetails(key: key, session: session) else { return }
         // The user can switch providers while this is in flight (#873's concern, same shape): a set
         // fetched for OpenRouter is meaningless if they've moved on, and is only ever consulted for
         // OpenRouter anyway.
@@ -1970,6 +1947,7 @@ final class AICoachEngine: ObservableObject {
         openRouterToolCapableModels = capable
     }
 
+<<<<<<< HEAD
     /// Best-effort: GET the chosen provider's models endpoint with the saved key and merge the
     /// returned ids into `availableModels`. Never crashes; returns its result for the Settings button
     /// instead of touching the chat's `errorText`. Requires a saved key.
@@ -1984,35 +1962,92 @@ final class AICoachEngine: ObservableObject {
         // resume that it's still the live one, and merge against THIS same snapshot, so the guard and
         // the merge always use one consistent provider, never a stale/mixed list for the wrong one.
         let capturedProvider = provider
+=======
+    @Published private var currentCatalogue = CoachCatalogue()
+    private(set) var catalogue: CoachCatalogue {
+        get { currentCatalogue }
+        set {
+            currentCatalogue = newValue
+            if provider.supportsDiscovery { newValue.save(provider.rawValue) }
+        }
+    }
+    @Published private var catalogueRequest: UUID?
+    var checkingModels: Bool { catalogueRequest != nil }
+
+    /// `connected`: a credential was just saved or signed in, so the new catalogue starts with the defaults of a new
+    /// connection (`CoachCatalogue.newConnection`). Clearing a credential starts an empty one.
+    func resetCatalogue(connected: Bool = false) {
+        catalogueRequest = nil
+        catalogue = connected ? .newConnection : CoachCatalogue()
+    }
+
+    func dismissNewModels() { catalogue.dismiss() }
+
+    var checkDaily: Bool {
+        get { catalogue.daily }
+        set { catalogue.setDaily(newValue) }
+    }
+
+    /// "Use the newest version of this model": moves the chosen model, and each background model, to a newer
+    /// version of its own family when the list has one. Never to another family (Terra stays Terra).
+    var followRecommended: Bool {
+        get { catalogue.follow }
+        set {
+            catalogue.setFollow(newValue)
+            followFamilies()
+        }
+    }
+
+    /// Moves every chosen model to the newest version of its family in the current list, when following is on.
+    private func followFamilies() {
+        if let newer = catalogue.followed(from: model) { model = newer }
+        if let newer = catalogue.followed(from: memoryModel) { memoryModel = newer }
+        if let newer = catalogue.followed(from: cardModel) { cardModel = newer }
+        if let newer = catalogue.followed(from: deepModel) { deepModel = newer }
+    }
+
+    func checkModelsIfDue() async {
+        guard provider.supportsDiscovery, isConfigured, !checkingModels, catalogue.isDue() else { return }
+        await refreshModels(.daily)
+    }
+
+    private func fetchCatalogue(key: String) async throws -> ModelListing {
+        #if DEBUG
+        if let fetchModelsOverride { return try await fetchModelsOverride(provider, key) }
+        #endif
+        return try await provider.client.fetchModels(key: key, session: session)
+    }
+
+    enum ModelRefresh { case manual, daily, signIn }
+
+    func refreshModels(_ reason: ModelRefresh = .manual) async {
+        let silent = reason == .daily
+        guard let key = resolvedKey else {
+            if !silent { setError(AICoachError.noKey) }
+            return
+        }
+        if !silent { clearError() }
+        let request = UUID()
+        catalogueRequest = request
+        defer { if catalogueRequest == request { catalogueRequest = nil } }
+>>>>>>> v13.2.0-dx
 
         do {
-            let ids: [String]
-            // Carried past the #873 race guard below alongside `ids`, so a mid-flight provider switch
-            // discards a stale capability set exactly the same way it already discards stale ids.
-            var toolCapable: Set<String>?
-            /// Carried past the same race guard, for the same reason: prices fetched for OpenRouter say
-            /// nothing about a provider the wearer has since switched to.
-            var prices: [String: CoachUsageLog.ModelPrices]?
-            #if DEBUG
-            if let override = fetchModelsOverride {
-                ids = try await override(capturedProvider, key)
-            } else if capturedProvider == .openRouter {
-                let details = try await fetchOpenRouterModelDetails(key: key)
-                ids = details.map { $0.id }
-                toolCapable = Set(details.filter { $0.supportsTools }.map { $0.id })
-                prices = Self.modelPrices(from: details)
-            } else {
-                ids = try await capturedProvider.client.fetchModels(key: key, session: session)
+            let listing = try await fetchCatalogue(key: key)
+            guard catalogueRequest == request, !silent || (checkDaily && isConfigured) else { return }
+            guard catalogue.update(listing.ids, recommended: listing.recommended) else { throw AICoachError.decode }
+            let blank = model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            if (reason == .signIn && !catalogue.models.contains(model)) ||
+                (blank && (provider == .custom || provider == .chatGPT)) {
+                model = catalogue.models[0]
             }
-            #else
-            if capturedProvider == .openRouter {
-                let details = try await fetchOpenRouterModelDetails(key: key)
-                ids = details.map { $0.id }
-                toolCapable = Set(details.filter { $0.supportsTools }.map { $0.id })
-                prices = Self.modelPrices(from: details)
-            } else {
-                ids = try await capturedProvider.client.fetchModels(key: key, session: session)
+            followFamilies()
+            if let details = listing.details {
+                openRouterToolCapableModels = Set(details.filter(\.supportsTools).map(\.id))
+                let prices = Self.modelPrices(from: details)
+                if !prices.isEmpty { openRouterModelPrices = prices }
             }
+<<<<<<< HEAD
             #endif
 
             // The user switched providers while we were awaiting, so these ids belong to the old one.
@@ -2045,6 +2080,10 @@ final class AICoachEngine: ObservableObject {
             guard provider == capturedProvider else { return .success(0) }
             let coachError = (error as? AICoachError) ?? coachTransportError(error)
             return .failure(coachError)
+=======
+        } catch {
+            if !silent, catalogueRequest == request { setError(error) }
+>>>>>>> v13.2.0-dx
         }
     }
 
@@ -2128,15 +2167,6 @@ final class AICoachEngine: ObservableObject {
         conversationDay = nil
     }
 
-    /// K5: append an explicitly-generated brief (the Coach settings "Generate now" button) as a new
-    /// assistant message, unconditionally — unlike `surfaceScheduledBrief`, this always appends so a
-    /// mid-conversation tap still shows the fresh brief.
-    func appendGeneratedBrief(_ text: String) {
-        retireStaleConversationIfNeeded()
-        appendMessage(ChatMessage(role: .assistant, text: "Today's brief\n\n" + text))
-        conversationDay = Self.localEpochDay()
-    }
-
     /// Send a question: append it, build the metrics context, call the chosen provider with the
     /// system prompt + context + running history, parse the reply, append it. Never throws/crashes;
     /// failures land in `errorText`.
@@ -2175,7 +2205,7 @@ final class AICoachEngine: ObservableObject {
         // Sign in with ChatGPT takes its models from the plan. When that list did not load at sign-in, load it
         // now rather than asking the wearer to pick from an empty picker.
         if provider == .chatGPT, model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            await adoptChatGPTModel()
+            await refreshModels()
             guard !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 outcome = .failed
                 if isLiveTurn(turn), errorText == nil { setError(AICoachError.chatGPTNoModels) }
@@ -2219,10 +2249,20 @@ final class AICoachEngine: ObservableObject {
         // A memory write belongs to the reply that made it. Anything left over from a turn that errored
         // out before its message was built must not be attributed to this one.
         memoryWrites = []
+<<<<<<< HEAD
+=======
+        pendingReceipts = []
+        sending = true
+        // Only while this turn is the live one. A superseded turn running its own cleanup here is what
+        // turned the spinner off under the question that had replaced it.
+        defer { if isLiveTurn(turn) { sending = false } }
+>>>>>>> v13.2.0-dx
 
         // Before deciding whether tools are live: on OpenRouter that answer is per-model and we may not
         // know it yet. Silent no-op for every other provider, and after the first successful probe.
         await ensureOpenRouterCapabilities()
+        // The wearer's ratings as they stand now, for this turn's prompt (`systemPrompt`).
+        await refreshFeedbackClause()
 
         // A Siri shortcut right after launch can hit `send` before the initial repository refresh lands.
         if dataConsent, !repo.loaded, repo.days.isEmpty {
@@ -2361,14 +2401,14 @@ final class AICoachEngine: ObservableObject {
                     if pendingCharts.isEmpty {
                         messages[idx] = messages[idx]
                             .replacingText(String(localized: "(no reply)"))
-                            .attaching(toolsUsed: reply.toolsUsed, memoryWrites: takeMemoryWrites())
+                            .attaching(toolsUsed: reply.toolsUsed, memoryWrites: takeMemoryWrites(), receipts: takeReceipts())
                     } else {
                         messages.remove(at: idx)
                     }
                 } else if let idx = messages.firstIndex(where: { $0.id == replyId }),
                           !reply.toolsUsed.isEmpty || !memoryWrites.isEmpty {
                     messages[idx] = messages[idx].attaching(toolsUsed: reply.toolsUsed,
-                                                            memoryWrites: takeMemoryWrites())
+                                                            memoryWrites: takeMemoryWrites(), receipts: takeReceipts())
                 }
                 flushPendingArtifacts(ifStillOn: requestConversationID)
             } catch let e as AICoachError {
@@ -2433,7 +2473,7 @@ final class AICoachEngine: ObservableObject {
             appendMessage(ChatMessage(role: .assistant,
                                       text: clean.isEmpty ? String(localized: "(no reply)") : clean,
                                       toolsUsed: reply.toolsUsed, localContextUsed: localContextUsed,
-                                      memoryWrites: takeMemoryWrites()))
+                                      memoryWrites: takeMemoryWrites(), receipts: takeReceipts()))
             flushPendingCharts()
             flushPendingCards()
         } catch let e as AICoachError {
@@ -2520,6 +2560,10 @@ final class AICoachEngine: ObservableObject {
     /// Fact ids written by the memory tools during the turn currently in flight, drained onto the reply
     /// that caused them (`takeMemoryWrites`). Not `private`: `runCoachTool` lives in CoachTools.swift.
     var memoryWrites: [UUID] = []
+    /// What the write tools stored during the turn in flight, drained onto the reply (`takeReceipts`).
+    var pendingReceipts: [CoachWriteReceipt] = []
+    /// The wearer's "Less of this", worded for the prompt (`refreshFeedbackClause`); empty without any.
+    var feedbackClause: String = ""
     /// What the tools returned during the turn in flight: the only numbers a timeline note may repeat
     /// (`ForgeNoteFigures`). Reset with `memoryWrites` at the start of each unprompted turn.
     var noteSources: [String] = []
@@ -2714,8 +2758,10 @@ final class AICoachEngine: ObservableObject {
     func logCaffeineTool(mg: Double?, minutesAgo: Int) -> String {
         let mins = max(0, min(minutesAgo, 24 * 60))
         let at = Date().addingTimeInterval(-Double(mins) * 60)
-        CaffeineLogStore.shared.log(at: at, mg: mg)
-        let time = DateFormatter.localizedString(from: at, dateStyle: .none, timeStyle: .short)
+        let id = UUID()
+        CaffeineLogStore.shared.log(at: at, mg: mg, id: id)
+        pendingReceipts.append(CoachWriteReceipt(kind: .caffeine, at: at, value: mg, ref: id.uuidString))
+        let time = AppClock.hourMinute(at)
         let amount = mg.map { "\(Int($0.rounded())) mg" } ?? "an unspecified amount of"
         return "Logged \(amount) caffeine at \(time). It appears in the app's Caffeine card, where the user can correct or remove it."
     }
@@ -2726,13 +2772,31 @@ final class AICoachEngine: ObservableObject {
         let name = behavior.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return "No behaviour name given — nothing was logged." }
         let day = Self.normalizedDay(rawDay)
+        // The day's own entries before and after the write, so its receipt can take back exactly this write.
+        let store = await repo.storeHandle()
+        var before: [JournalEvent] = []
+        if let store { before = await JournalBook.ownEvents(store: store, day: day) }
+        let at = WeightSeries.date(forDay: day) ?? Date()
         if let value, value.isFinite {
             await repo.saveJournalNumeric(day: day, question: name, value: value)
+            await noteJournalReceipt(store: store, day: day, before: before, at: at, name: name, value: value, yes: true)
             return "Logged \(name) = \(value) for \(day) in the user's journal."
         }
         let yes = answeredYes ?? true
         await repo.saveJournalAnswer(day: day, question: name, answeredYes: yes)
+        await noteJournalReceipt(store: store, day: day, before: before, at: at, name: name, value: nil, yes: yes)
         return "Logged \(name): \(yes ? "yes" : "no") for \(day) in the user's journal."
+    }
+
+    /// The receipt of a journal write: only when the write changed the day, so a receipt never promises an undo
+    /// of nothing.
+    private func noteJournalReceipt(store: WhoopStore?, day: String, before: [JournalEvent], at: Date, name: String,
+                                    value: Double?, yes: Bool) async {
+        guard let store else { return }
+        let change = JournalBook.change(before: before, after: await JournalBook.ownEvents(store: store, day: day))
+        guard !change.isEmpty else { return }
+        pendingReceipts.append(CoachWriteReceipt(kind: .journal, at: at, day: day, value: value, name: name, yes: yes,
+                                                 ref: change.added.first ?? "", journal: change))
     }
 
     /// `log_lab_marker`: upsert one Lab Book row through the shared store (the same path the Lab Book
@@ -2768,6 +2832,8 @@ final class AICoachEngine: ObservableObject {
         do {
             _ = try await store.upsertLabMarkers([row])
             await repo.refresh()
+            pendingReceipts.append(CoachWriteReceipt(kind: .lab, at: Date(timeIntervalSince1970: TimeInterval(epoch)),
+                                                     day: day, value: value, name: name, unit: row.unit, ref: row.id))
             let unitPart = row.unit.isEmpty ? "" : " \(row.unit)"
             return "Logged \(name): \(value)\(unitPart) for \(day) in the user's Lab Book."
         } catch {
@@ -2859,7 +2925,7 @@ final class AICoachEngine: ObservableObject {
     }
 
     /// `log_weight`: persist a dated weigh-in through the same canonical path as the Weight screen.
-    func logWeightTool(kg: Double?, day rawDay: String?) async -> String {
+    func logWeightTool(kg: Double?, day rawDay: String?, confirmed: Bool = false) async -> String {
         guard let kg, kg.isFinite else {
             return "Need a numeric body weight in kilograms — nothing was logged."
         }
@@ -2868,11 +2934,14 @@ final class AICoachEngine: ObservableObject {
                 + "(\(Int(GoalMeasure.weightTrend.minVal))–\(Int(GoalMeasure.weightTrend.maxVal)) kg) "
                 + "— nothing was logged. If they gave pounds, convert first."
         }
+        // Far from the recent trend: asked back first, since a misheard digit moves the trend and every goal.
+        if !confirmed, let question = await weightAskBack(kg: kg) { return question }
         let day = Self.normalizedDay(rawDay)
         let at = WeightSeries.date(forDay: day) ?? Date()
-        guard await repo.logWeight(kg: kg, at: at) != nil else {
+        guard let row = await repo.logWeight(kg: kg, at: at) else {
             return "Couldn't save that weigh-in to the local store."
         }
+        pendingReceipts.append(CoachWriteReceipt(kind: .weight, at: at, day: day, value: kg, ref: row.id))
         return "Logged \(String(format: "%.1f", kg)) kg for \(day). It now counts toward the weight "
             + "trend and any weight goal."
     }
@@ -2892,7 +2961,7 @@ final class AICoachEngine: ObservableObject {
             guard !recent.isEmpty else { return "No caffeine logged in the last \(days) days." }
             var lines = ["CAFFEINE LOG (newest first, last \(days) days):"]
             for i in recent.prefix(30) {
-                let when = DateFormatter.localizedString(from: i.at, dateStyle: .short, timeStyle: .short)
+                let when = i.at.formatted(date: .numeric, time: .shortened)
                 let amount = i.mg.map { "\(Int($0.rounded())) mg" } ?? "unspecified amount"
                 lines.append("  • \(when): \(amount)")
             }
@@ -2932,7 +3001,7 @@ final class AICoachEngine: ObservableObject {
             guard let store = await repo.storeHandle() else { return "Couldn't open the local store." }
             var lines: [String] = []
             for category in LabMarkerCategory.allCases {
-                let rows = (try? await store.labMarkers(deviceId: repo.deviceId, category: category.rawValue)) ?? []
+                let rows = (try? await store.labRecords(deviceId: repo.deviceId, category: category.rawValue)) ?? []
                 for (key, kRows) in Dictionary(grouping: rows, by: { $0.markerKey }) {
                     guard let latest = kRows.sorted(by: { $0.takenAt < $1.takenAt }).last else { continue }
                     let name = MarkerCatalog.definition(for: key)?.displayName ?? key
@@ -3642,6 +3711,7 @@ final class AICoachEngine: ObservableObject {
         if await unconfirmedWakeNeedingReview() != nil { return spoken }
         guard !sending, !Task.isCancelled else { return spoken }
         memoryWrites = []
+        pendingReceipts = []
         noteSources = []
         let turn = beginTurn(asked: false)
         var outcome: CoachTurnOutcome = .completed
@@ -3650,6 +3720,9 @@ final class AICoachEngine: ObservableObject {
         // Same reason as in `send()`: on OpenRouter, whether tools are live is a per-model fact we may
         // not know yet, and the brief is exactly where a missing propose_plan hurts most.
         await ensureOpenRouterCapabilities()
+        // The wearer's ratings as they stand now, for the brief's prompt as for a reply's (`send()`): after a
+        // relaunch the clause is empty until read.
+        await refreshFeedbackClause()
 
         let context = toolCallingActive ? toolModeContext : await buildFullContext()
         // The new design shows the brief as a short note on Today's timeline, with the night and the
@@ -3690,7 +3763,7 @@ final class AICoachEngine: ObservableObject {
                 }
                 let message = ChatMessage(role: .assistant, text: String(localized: "Today's brief") + "\n\n" + note.text,
                                           toolsUsed: reply.toolsUsed, origin: .brief,
-                                          memoryWrites: takeMemoryWrites(), replies: note.replies,
+                                          memoryWrites: takeMemoryWrites(), receipts: takeReceipts(), replies: note.replies,
                                           basis: shortNote ? ForgeNoteBasis.current : nil)
                 appendMessage(message)
                 // The note explains the advice the app decided; Today shows it under that advice for as long as the
@@ -3800,9 +3873,15 @@ final class AICoachEngine: ObservableObject {
         guard isConfigured, dataConsent, !sending else { return }
         guard let key = resolvedKey else { return }
         memoryWrites = []
+<<<<<<< HEAD
         let turn = beginTurn(asked: false)
         var outcome: CoachTurnOutcome = .completed
         defer { endTurn(turn, outcome: outcome) }
+=======
+        pendingReceipts = []
+        sending = true
+        defer { sending = false }
+>>>>>>> v13.2.0-dx
 
         await ensureOpenRouterCapabilities()
 
@@ -3826,7 +3905,7 @@ final class AICoachEngine: ObservableObject {
             if !clean.isEmpty {
                 appendMessage(ChatMessage(role: .assistant, text: "Check-in\n\n" + clean,
                                           toolsUsed: reply.toolsUsed, origin: .checkIn,
-                                          memoryWrites: takeMemoryWrites()))
+                                          memoryWrites: takeMemoryWrites(), receipts: takeReceipts()))
                 UserDefaults.standard.set(LogicalDay.key(Date()), forKey: Self.lastCheckInDayKey)
             }
         } catch let e as AICoachError {
@@ -4095,12 +4174,16 @@ final class AICoachEngine: ObservableObject {
         guard isConfigured, dataConsent, !sending else { return spoke }
         guard let key = resolvedKey else { return spoke }
         memoryWrites = []
+        pendingReceipts = []
         noteSources = []
         let turn = beginTurn(asked: asked, inline: asked)
         var outcome: CoachTurnOutcome = .completed
         defer { endTurn(turn, outcome: outcome) }
 
         await ensureOpenRouterCapabilities()
+        // The wearer's ratings as they stand now: after a relaunch the clause is empty until read, and a seeded note
+        // must honour "Not helpful" as a reply does.
+        await refreshFeedbackClause()
 
         let context = toolCallingActive ? toolModeContext : await buildFullContext()
         let relevant = memoryContextAllowed ? CoachMemory.shared.relevantBlock(for: instruction, limit: 8) : ""
@@ -4145,7 +4228,7 @@ final class AICoachEngine: ObservableObject {
                     appendMessage(ChatMessage(role: .assistant, text: prefix.isEmpty ? note.text : prefix + "\n\n" + note.text,
                                               toolsUsed: reply.toolsUsed,
                                               localContextUsed: relevant.isEmpty ? [] : [.keywordMemory], origin: origin,
-                                              memoryWrites: takeMemoryWrites(), workoutId: workoutId,
+                                              memoryWrites: takeMemoryWrites(), receipts: takeReceipts(), workoutId: workoutId,
                                               replies: note.replies, basis: timelineNote ? ForgeNoteBasis.current : nil))
                     UserDefaults.standard.set(stampValue ?? LogicalDay.key(Date()), forKey: stampKey)
                     spoke = true
@@ -4279,9 +4362,15 @@ final class AICoachEngine: ObservableObject {
         guard context.isAllowed(by: toolConsent) else { return }
         clearError()
         memoryWrites = []
+<<<<<<< HEAD
         let turn = beginTurn(asked: true)
         var outcome: CoachTurnOutcome = .completed
         defer { endTurn(turn, outcome: outcome) }
+=======
+        pendingReceipts = []
+        sending = true
+        defer { sending = false }
+>>>>>>> v13.2.0-dx
 
         let system = Self.cardAnalysisSystem(persona: persona)
         let user = Self.cardAnalysisUserTurn(for: context)
@@ -4870,7 +4959,8 @@ final class AICoachEngine: ObservableObject {
         }
 
         // The rate verdict, decided in code before the model ever sees it.
-        let gate = GoalSafetyGate.assess(goal: goal, bodyWeightKg: profile.weightKg)
+        let gate = GoalSafetyGate.assess(goal: goal, bodyWeightKg: profile.weightKg, currentWeightKg:
+            goal.kind == .weight ? coachAppHooks().goalTracking.snapshot(for: goal.id)?.measurement?.value : nil)
         if let warning = gate.warning {
             lines.append("GOAL PACE (\(gate.verdict.rawValue)): \(warning)")
         }
@@ -4908,12 +4998,6 @@ final class AICoachEngine: ObservableObject {
     func currentReadiness() -> ReadinessEngine.Readiness {
         ReadinessEngine.evaluate(days: repo.days, today: LogicalDay.key(Date()),
                                  loadContext: repo.readinessLoadContext)
-    }
-
-    /// The most recent measured body weight (kg), resolving NOOP and Apple Health canonically. Kept
-    /// separate from `ProfileStore.weightKg`, which is a profile default, not a measurement.
-    func latestLoggedWeightKg() async -> Double? {
-        await repo.weightSeries(days: 365).last?.value
     }
 
     /// Mean Charge over a trailing window, counting ONLY days whose score the app itself trusts
@@ -5314,18 +5398,14 @@ final class AICoachEngine: ObservableObject {
         func firstNonEmpty(_ values: String...) -> String {
             values.first(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) ?? ""
         }
+        let chat = firstNonEmpty(model, provider.chatDefault(in: catalogue))
+        if provider.requiresModelChoice && chat.isEmpty { return "" }
         switch role {
-        case .chat:
-            return firstNonEmpty(model, provider.defaultModel)
-        case .summary:
-            return firstNonEmpty(memoryModel, provider.cheapModel, model, provider.defaultModel)
-        case .cardAnalysis:
-            return firstNonEmpty(cardModel, provider.cheapModel, model, provider.defaultModel)
-        case .deepAnalysis:
-            // Falls back to the chat model so a caller can never end up with an empty id, but callers
-            // are expected to check `hasDeepAnalysisModel` first — a "deep" run on the ordinary model
-            // is just the same answer at twice the cost.
-            return firstNonEmpty(deepModel, model, provider.defaultModel)
+        case .chat: return chat
+        case .summary, .cardAnalysis:
+            let cheap = provider == .chatGPT ? ChatGPTSignIn.recommendedCheapModel(in: catalogue.models) ?? "" : provider.cheapModel
+            return firstNonEmpty(role == .summary ? memoryModel : cardModel, cheap, chat)
+        case .deepAnalysis: return firstNonEmpty(deepModel, chat)
         }
     }
 
@@ -5625,7 +5705,7 @@ final class AICoachEngine: ObservableObject {
         if includeLabBook, let store = await repo.storeHandle() {
             var markerSummaries: [String] = []
             for category in LabMarkerCategory.allCases {
-                let rows = (try? await store.labMarkers(deviceId: repo.deviceId, category: category.rawValue)) ?? []
+                let rows = (try? await store.labRecords(deviceId: repo.deviceId, category: category.rawValue)) ?? []
                 let byKey = Dictionary(grouping: rows, by: { $0.markerKey })
                 for (key, kRows) in byKey {
                     guard let latest = kRows.sorted(by: { $0.takenAt < $1.takenAt }).last else { continue }

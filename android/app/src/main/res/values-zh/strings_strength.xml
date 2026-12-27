@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings pages of the strength logger. -->
+<resources>
+    <string name="strength_warmup_steps">热身步骤</string>
+    <string name="strength_rest_timer">休息计时器</string>
+    <string name="strength_owned_weights">我的重量</string>
+    <string name="strength_timed_done_title">本组完成</string>
+    <string name="strength_timed_done_body">你的计时组可以结束了。</string>
+</resources>

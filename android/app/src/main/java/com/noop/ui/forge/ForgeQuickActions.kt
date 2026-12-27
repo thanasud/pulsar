@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.ui.platform.LocalContext
 import com.noop.R
@@ -85,20 +86,32 @@ enum class QuickAction { Battery, Live, Workout, Journal, Food, Breathe, Goals, 
 internal fun TodayHeaderButtons(onProfile: () -> Unit, onQuickActions: () -> Unit, modifier: Modifier = Modifier,
                                 viewModel: AppViewModel? = null, onBattery: (() -> Unit)? = null,
                                 coach: (@Composable () -> Unit)? = null,
-                                bell: (@Composable () -> Unit)? = null,
+                                bell: (@Composable () -> Unit)? = null, search: (() -> Unit)? = null,
                                 quickLabelRes: Int = R.string.forge_qa_quick_actions) {
     val colors = Forge.colors
     val profileLabel = stringResource(R.string.forge_qa_profile_settings)
     val quickLabel = stringResource(quickLabelRes)
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.space3), verticalAlignment = Alignment.CenterVertically) {
+    // With the search six controls can stand beside the title, so they sit as close as the other tabs' do.
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (search != null) 0.dp else ForgeMetrics.space3), verticalAlignment = Alignment.CenterVertically) {
         if (viewModel != null && onBattery != null) TodayHeaderBattery(viewModel, onBattery)
         // Bell, add, coach, then the profile, as iOS's header orders them (owner 2026-11-28).
         bell?.invoke()
-        Box(Modifier.size(HEADER_BUTTON).background(colors.heroFill, CircleShape).border(1.dp, colors.heroBorder, CircleShape)
-                .clickable(role = Role.Button, onClick = onQuickActions)
+        // Search sits in the same place on every tab, Today included, as on iOS.
+        if (search != null) Box(Modifier.size(ForgeMetrics.minHitTarget).clickable(role = Role.Button, onClick = search),
+                                contentAlignment = Alignment.Center) {
+            HeaderCircle {
+                Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.forge_more_search),
+                     tint = colors.text, modifier = Modifier.size(HEADER_GLYPH))
+            }
+        }
+        // The plus on the same glass circle as the other controls, its glyph in the accent (calm round, 2026-12-18, as
+        // iOS), inside the 44 dp target.
+        Box(Modifier.size(ForgeMetrics.minHitTarget).clickable(role = Role.Button, onClick = onQuickActions)
                 .semantics { contentDescription = quickLabel },
             contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Add, contentDescription = null, tint = colors.text, modifier = Modifier.size(20.dp))
+            HeaderCircle {
+                Icon(Icons.Rounded.Add, contentDescription = null, tint = colors.accent, modifier = Modifier.size(HEADER_GLYPH + 2.dp))
+            }
         }
         coach?.invoke()
         // A gear rather than the wearer's picture (owner 2026-12-06), as iOS's header: the page it opens holds the
@@ -114,7 +127,7 @@ internal fun HeaderGearButton(label: String, onClick: () -> Unit) {
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center) {
         HeaderCircle {
-            Icon(Icons.Rounded.Settings, contentDescription = null, tint = Forge.colors.text, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Settings, contentDescription = null, tint = Forge.colors.text, modifier = Modifier.size(HEADER_GLYPH))
         }
     }
 }
@@ -131,7 +144,7 @@ internal fun HeaderGearButton(label: String, onClick: () -> Unit) {
 @Composable
 internal fun TodayHeaderBattery(viewModel: AppViewModel, onBattery: () -> Unit) {
     val colors = Forge.colors
-    val live by viewModel.live.collectAsState()
+    val live = rememberLive(viewModel) { it.steady() }
     val name by viewModel.activeDeviceName.collectAsState()
     val row = StrapRowStatus.of(named = name != null, onAir = live.connected || live.bonded,
                                 syncing = live.backfilling, charging = live.charging, batteryPct = live.batteryPct)
@@ -193,7 +206,7 @@ private val HEADER_BUTTON = 36.dp
 @Composable
 internal fun ForgeQuickActionSheet(viewModel: AppViewModel, onDismiss: () -> Unit, onPick: (QuickAction) -> Unit) {
     val colors = Forge.colors
-    val live by viewModel.live.collectAsState()
+    val live = rememberLive(viewModel) { it.steady() }
     val name by viewModel.activeDeviceName.collectAsState()
     // The device row's line as iOS resolves it (`StrapBatteryDisplayState`); no row without a strap. The
     // rule is [StrapRowStatus], shared with the device row behind the profile: this sheet counts a bonded

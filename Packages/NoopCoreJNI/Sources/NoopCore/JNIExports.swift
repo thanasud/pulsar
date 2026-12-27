@@ -34,6 +34,11 @@ public func jniMainActorProbeRuns(_ env: UnsafeMutablePointer<JNIEnv?>?, _ cls: 
 public func jniMainActorProbeOnMainThread(_ env: UnsafeMutablePointer<JNIEnv?>?, _ cls: jclass?) -> jboolean {
     jboolean(Bridge.mainActorProbeOnMainThread ? JNI_TRUE : JNI_FALSE)
 }
+/// `ChatGPTAccount.revision`, read without the `CoreCall` queue: Kotlin asks after every coach call.
+@_cdecl("Java_com_noop_core_SwiftCore_chatGptRevision")
+public func jniChatGptRevision(_ env: UnsafeMutablePointer<JNIEnv?>?, _ cls: jclass?) -> jint {
+    jint(truncatingIfNeeded: ChatGPTAccount.revision)
+}
 // MARK: - Shadow session (ShadowSession.swift)
 
 private func bytes(_ env: UnsafeMutablePointer<JNIEnv?>, _ array: jbyteArray) -> [UInt8] {

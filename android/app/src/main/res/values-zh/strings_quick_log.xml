@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Log widget (QuickLogWidget.kt), in the words of the iPhone widget. -->
+<resources>
+    <string name="ql_widget_name">记录</string>
+    <string name="ql_widget_desc">咖啡、水、心情、药物：轻点一下即可记录，最多四项。</string>
+    <string name="ql_widget_empty">打开一次 NOOP 即可填充此小组件。</string>
+    <string name="ql_logged">已记录</string>
+    <string name="ql_tap_to_log">点击以记录</string>
+    <string name="ql_choose_title">选择条目</string>
+    <string name="ql_choose_text">最多选择四项，轻点此小组件即可记录。</string>
+</resources>

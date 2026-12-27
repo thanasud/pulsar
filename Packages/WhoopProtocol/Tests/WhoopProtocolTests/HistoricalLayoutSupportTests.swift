@@ -89,8 +89,18 @@ final class HistoricalLayoutSupportTests: XCTestCase {
                                     hasGravity: false, hasPpgWaveform: false), .unmapped)
         for (hr, grav, ppg) in [(true, false, false), (false, true, false), (false, false, true)] {
             XCTAssertEqual(
-                historicalLayoutSupport(version: 25, family: .whoop4, hasHeartRate: hr,
+                historicalLayoutSupport(version: 24, family: .whoop4, hasHeartRate: hr,
                                         hasGravity: grav, hasPpgWaveform: ppg), .supported)
         }
+    }
+
+    /// A v25 record holds optical windows only, so a strap that writes nothing else hears why no night was staged.
+    func testWhoop4V25SaysThatItCarriesNothingToStageFrom() {
+        XCTAssertEqual(
+            historicalLayoutSupport(version: 25, family: .whoop4, hasHeartRate: false,
+                                    hasGravity: false, hasPpgWaveform: true), .decodesWithoutNamedSignal)
+        XCTAssertEqual(
+            historicalLayoutSupport(version: 25, family: .whoop4, hasHeartRate: false,
+                                    hasGravity: false, hasPpgWaveform: false), .unmapped)
     }
 }

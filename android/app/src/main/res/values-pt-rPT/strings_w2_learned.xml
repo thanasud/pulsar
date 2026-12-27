@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w2_learned_topic">Aprendido</string>
+    <string name="w2_what_works_header_sub">O que andou a par com as tuas pontuações</string>
+    <string name="w2_what_works_footnote">O que andou junto nos teus dias, não o que o causou.</string>
+</resources>

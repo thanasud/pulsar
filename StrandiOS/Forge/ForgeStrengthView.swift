@@ -3,6 +3,7 @@ import SwiftUI
 import StrandDesign
 import StrandAnalytics
 import StrandTraining
+import WhoopStore
 
 /// The redesign's Strength page (prototype board "StrengthHub"): the next planned routine ready to start,
 /// weekly volume, the latest sessions and the way into routines, muscles and the full strength analysis.
@@ -13,6 +14,7 @@ struct ForgeStrengthView: View {
     @EnvironmentObject private var session: ActiveSessionController
     @StateObject private var model = StrengthModel()
     @StateObject private var hub = TrainingHubModel()
+    @StateObject private var round = StrengthRoundModel()
     @AppStorage("training.weekStartsOn") private var weekStartRaw = TrainingWeekStart.monday.rawValue
     @State private var scrolledPast = false
 
@@ -23,6 +25,7 @@ struct ForgeStrengthView: View {
             VStack(alignment: .leading, spacing: 16) {
                 ForgeDetailHeader(overline: nil, title: String(localized: "Strength"),
                                   scrolledPast: $scrolledPast, picture: PagePicture(symbol: "dumbbell.fill", accent: "flame.fill", tint: ForgeColor.trainingData))
+<<<<<<< HEAD
                 LoadingFade(loaded: hub.loaded && model.loaded) {
                     PageLoading(what: "Loading your sessions…", title: "Reading your sessions", symbol: "dumbbell.fill")
                 } content: {
@@ -33,16 +36,35 @@ struct ForgeStrengthView: View {
                         library
                     }
                 }
+=======
+                nextUp
+                StrengthOffersCard(model: round)
+                if let week = round.cards?.week, !week.rows.isEmpty { StrengthWeekCard(week: week) }
+                if model.loaded {
+                    volume
+                    recent
+                } else {
+                    ForgePageLoading(cards: 2)
+                }
+                library
+>>>>>>> v13.2.0-dx
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 32)
         }
         .background(ForgeBackground(tab: .training))
         .forgeDetailBar(title: String(localized: "Strength"), showsTitle: scrolledPast)
+<<<<<<< HEAD
         .task(id: repo.refreshSeq) {
             async let planner: Void = hub.load(repo: repo, session: session, weekStartsOn: weekStart)
             async let sessions: Void = model.load(repo: repo)
             _ = await (planner, sessions)
+=======
+        .task(id: repo.reloadKey(.strength, .workouts, .soreness, .body, .profile, .daily)) {
+            await hub.load(repo: repo, session: session, weekStartsOn: weekStart)
+            await round.load(repo: repo)
+            await model.load(repo: repo)
+>>>>>>> v13.2.0-dx
         }
     }
 
@@ -162,7 +184,8 @@ struct ForgeStrengthView: View {
             ForgeGroup {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, s in
                     if index > 0 { ForgeRowDivider() }
-                    NavigationLink(value: TabRoute.strength) {
+                    // The session itself, not the old strength overview (navigation round 2026-12-17).
+                    NavigationLink(value: ForgeRoute.strengthSession(workoutId: s.workoutId)) {
                         ForgeRow(systemImage: "dumbbell.fill", tint: ForgeColor.trainingData, title: s.title,
                                  subtitle: Self.sessionDetail(s), value: "\(s.workingSetCount)", unit: String(localized: "sets"))
                     }
@@ -195,6 +218,16 @@ struct ForgeStrengthView: View {
                              title: String(localized: "Muscles"), subtitle: String(localized: "Balance, fatigue and strength on a body map"))
                 }
                 ForgeRowDivider()
+                NavigationLink(value: ForgeRoute.enduranceStrength) {
+                    ForgeRow(systemImage: "figure.run", tint: ForgeColor.trainingAccent, title: String(localized: "Strength for endurance"),
+                             subtitle: String(localized: "For runners and cyclists, up to the race"))
+                }
+                ForgeRowDivider()
+                NavigationLink(value: ForgeRoute.strengthChanges) {
+                    ForgeRow(systemImage: "arrow.uturn.backward", tint: ForgeColor.trainingAccent, title: String(localized: "Changes to your plan"),
+                             subtitle: String(localized: "See what changed and undo it"))
+                }
+                ForgeRowDivider()
                 NavigationLink(value: TabRoute.strength) {
                     ForgeRow(systemImage: "chart.bar.xaxis", tint: ForgeColor.trainingAccent, title: String(localized: "All strength details"),
                              subtitle: String(localized: "Sessions, records and load"))
@@ -218,8 +251,13 @@ struct ForgeMusclesView: View {
                 ForgeDetailHeader(overline: nil, title: String(localized: "Muscles"),
                                   scrolledPast: $scrolledPast,
                                   picture: PagePicture(symbol: "figure.strengthtraining.traditional", accent: "bolt.fill", tint: ForgeColor.trainingData))
-                MuscleAnalyticsSurface(history: model.resolvedHistory, compact: false)
-                    .forgeCard(radius: ForgeRadius.card, padding: 16)
+                if model.loaded {
+                    MuscleAnalyticsSurface(history: model.resolvedHistory, compact: false)
+                        .forgeCard(radius: ForgeRadius.card, padding: 16)
+                } else {
+                    // Over the empty history the map would say that no muscle has been trained.
+                    ForgePageLoading(cards: 1)
+                }
                 // The licence asks for the notice; it stays, quiet, not in the page's accent (design review 2026-11-28).
                 Link("Body geometry: MuscleMap · MIT License",
                      destination: URL(string: "https://github.com/melihcolpan/MuscleMap")!)
@@ -232,7 +270,7 @@ struct ForgeMusclesView: View {
         }
         .background(ForgeBackground(tab: .training))
         .forgeDetailBar(title: String(localized: "Muscles"), showsTitle: scrolledPast)
-        .task(id: repo.refreshSeq) { await model.load(repo: repo) }
+        .task(id: repo.reloadKey(.strength, .workouts, .soreness, .body, .profile, .daily)) { await model.load(repo: repo) }
     }
 }
 #endif

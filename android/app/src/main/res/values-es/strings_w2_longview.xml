@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wave 2, the long view: two years in Trends, jump to a date, the year letter, heart rate after training.
+     English only; the translations follow in their own pass. -->
+<resources>
+    <!-- Trends ranges -->
+    <string name="forge_lv_2y_short">2 años</string>
+    <string name="forge_lv_last_2_years">Últimos 2 años</string>
+    <!-- Jump to a date -->
+    <string name="forge_lv_jump">Ir a una fecha</string>
+    <string name="forge_lv_today">Hoy</string>
+    <string name="forge_lv_nothing_recorded">No se registró nada este día.</string>
+    <string name="forge_lv_sleep">Sueño</string>
+    <!-- The year letter -->
+    <string name="forge_lv_your_year">Tu año</string>
+    <string name="forge_lv_your_year_sub">Una carta sobre el año, a partir de lo que Forge guardó</string>
+    <string name="forge_lv_your_year_inbox">Tu año en una carta</string>
+    <string name="forge_lv_not_enough_title">Aún no hay suficientes días</string>
+    <plurals name="forge_lv_not_enough_body">
+        <item quantity="one">Una carta sobre tu año necesita al menos %d día con datos en este año.</item>
+        <item quantity="many">Una carta sobre tu año necesita al menos %d días con datos en este año.</item>
+        <item quantity="other">Una carta sobre tu año necesita al menos %d días con datos en este año.</item>
+    </plurals>
+    <!-- Heart rate after training -->
+    <string name="forge_lv_hrr_title">Frecuencia cardíaca tras el entrenamiento</string>
+    <plurals name="forge_lv_hrr_recent">
+        <item quantity="one">Baja unos %1$d latidos en el primer minuto, en tu última sesión (%2$d).</item>
+        <item quantity="many">Baja unos %1$d latidos en el primer minuto, el valor central de las últimas %2$d sesiones.</item>
+        <item quantity="other">Baja unos %1$d latidos en el primer minuto, el valor central de las últimas %2$d sesiones.</item>
+    </plurals>
+    <plurals name="forge_lv_hrr_earlier">
+        <item quantity="one">La %1$d sesión anterior: unos %2$d latidos.</item>
+        <item quantity="many">Las %1$d sesiones anteriores: unos %2$d latidos.</item>
+        <item quantity="other">Las %1$d sesiones anteriores: unos %2$d latidos.</item>
+    </plurals>
+    <string name="forge_lv_hrr_note">Solo cuentan las sesiones que terminaron con suficiente intensidad y con el pulso registrado justo después. Forge no saca de esto ningún veredicto sobre tu forma física.</string>
+</resources>

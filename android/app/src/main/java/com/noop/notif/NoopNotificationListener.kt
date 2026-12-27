@@ -1,104 +1,142 @@
 package com.noop.notif
 
 import android.app.Notification
+import android.content.Context
+import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.Log
+import androidx.core.app.NotificationCompat
 import com.noop.NoopApplication
-import com.noop.ui.NotifPrefs
+import com.noop.core.CoreWrist
 
-/**
- * Wrist alerts — mirror selected app notifications to a strap buzz.
- *
- * Declaring this service (with BIND_NOTIFICATION_LISTENER_SERVICE in the manifest) is what makes NOOP
- * appear in Android's **Notification Access** list at all (issue #52 — before this, the "Open
- * Notification Access" button opened a list NOOP wasn't in). When the user grants access, Android binds
- * this service and delivers [onNotificationPosted]; we gate on the persisted [NotifPrefs] settings the
- * Notifications screen already writes (master toggle, per-app opt-in, quiet hours, only-when-worn) and
- * buzz the strap with the app's chosen pattern.
- *
- * Everything stays on-device: we never read notification CONTENT — only which package posted, to decide
- * whether to tap the wrist. The buzz uses the same RUN_HAPTICS_PATTERN path as Test buzz, so it works on
- * WHOOP 4.0; on 5/MG the haptic command isn't honoured yet (issue #48).
- */
+/** Mirrors selected channels using notification metadata without reading message or caller text. */
 class NoopNotificationListener : NotificationListenerService() {
 
-    // #1115: notification keys we've already buzzed for a native timer/alarm (CATEGORY_ALARM). onNotification-
-    // Posted fires on every post AND update, and a ringing alarm re-posts repeatedly — so buzz ONCE per key
-    // and forget it on removal, so a re-ring buzzes again but an updating notification can't storm the strap.
-    private val buzzedAlarmKeys = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    private var alerts: WristAlertRepeater? = null
+    private val ringingKeys = mutableSetOf<String>()
+    // Posts already shown since the listener connected, so an update in place is told from a first post.
+    private val shownKeys = mutableSetOf<String>()
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) {
-        val ctx = applicationContext
-        val n = sbn.notification ?: return
-
-        if (VoipCallClassifier.isKnownVoipPackage(sbn.packageName)) {
-            val metadata = VoipCallClassifier.metadataOf(n, isOngoing = sbn.isOngoing)
-            if (VoipCallClassifier.isIncomingCallNotification(sbn.packageName, metadata)) {
-                // An incoming VoIP call is handled ONLY by the Calls path — never ALSO as a per-app
-                // alert. Always return: start() is a no-op when Calls is off, but either way a call
-                // notification must not fall through and double-buzz the same app's per-app alert.
-                CallAlertController.start(ctx, CallAlertSource.VOIP, sbn.key)
-                return
-            } else {
-                CallAlertController.stop(CallAlertSource.VOIP, sbn.key)
-            }
-        }
-
-        // Native Clock timer/alarm → wrist buzz (#1115 follow-up, Android-only — iOS can't observe another
-        // app's notifications). Matched by CATEGORY_ALARM (any clock app, no package list) so it also
-        // catches a RINGING alarm, whose ONGOING notification the per-app path below deliberately skips.
-        // Own opt-in (default OFF), still under the notification master + quiet-hours + only-when-worn.
-        // Only INTERCEPTS when the toggle is on (then returns, so it can't also double-buzz via per-app);
-        // with the toggle off a Clock notification falls through to the per-app path unchanged.
-        // EXCLUDE NOOP's OWN notifications: our SmartAlarmNotifier + SmartAlarmReceiver also set
-        // CATEGORY_ALARM, and this service receives its own app's posts — without this guard the toggle
-        // would buzz for NOOP's OWN smart alarm (a surprise for a "phone Clock" toggle, and a double-buzz
-        // with its firmware-alarm path). NOOP's alarm keeps its own settings; an app-buzz for it is a
-        // separate, deliberate feature, not this.
-        if (n.category == Notification.CATEGORY_ALARM &&
-            sbn.packageName != ctx.packageName &&
-            NotifPrefs.getBool(ctx, NotifPrefs.MASTER, false) &&
-            NotifPrefs.getBool(ctx, NotifPrefs.ALARM_TIMER, false)) {
-            val ble = (application as? NoopApplication)?.ble
-            // Buzz at most ONCE per notification key. `add()` is the LAST term, so a key is recorded only
-            // when we actually buzz (deliverable) — a re-posting/updating notification can't storm, and a
-            // genuine re-ring gets a fresh key (cleared in onNotificationRemoved) so it buzzes again.
-            if (ble != null && !NotifPrefs.inQuietHours(ctx) &&
-                (!NotifPrefs.getBool(ctx, NotifPrefs.WORN, true) || ble.state.value.worn) &&
-                buzzedAlarmKeys.add(sbn.key)) {
-                ble.buzz(3)   // a strong triple cue; send() no-ops if the strap isn't connected
-            }
-            return
-        }
-
-        // Master gate + per-app opt-in (both default off — nothing buzzes until the user turns it on).
-        // The "all other apps" catch-all (#168) lets anything outside the curated catalog through, since
-        // Android package-visibility limits mean we can't list every installed app for per-app opt-in.
-        if (!NotifPrefs.getBool(ctx, NotifPrefs.MASTER, false)) return
-        if (!NotifPrefs.appEnabled(ctx, sbn.packageName) &&
-            !NotifPrefs.getBool(ctx, NotifPrefs.ALL_OTHER, false)) return
-
-        // Skip noise: ongoing/foreground-service notifications and group summaries aren't user-facing alerts.
-        if (sbn.isOngoing) return
-        if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
-        if ((n.flags and Notification.FLAG_FOREGROUND_SERVICE) != 0) return
-
-        if (NotifPrefs.inQuietHours(ctx)) return
-
-        val ble = (application as? NoopApplication)?.ble ?: return
-        // Only-when-worn (default on): don't buzz an empty strap on the desk.
-        if (NotifPrefs.getBool(ctx, NotifPrefs.WORN, true) && !ble.state.value.worn) return
-
-        // Buzz with the app's chosen pattern. send() is a safe no-op if the strap isn't connected.
-        ble.buzz(NotifPrefs.appLoops(ctx, sbn.packageName))
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        WristNotifications.listenerConnected(true)
+        // Posts already on screen count as shown, so their next update in place is not taken for a first post.
+        runCatching { activeNotifications?.forEach { shownKeys.add(it.key) } }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (VoipCallClassifier.isKnownVoipPackage(sbn.packageName)) {
-            CallAlertController.stop(CallAlertSource.VOIP, sbn.key)
+        if (sbn.packageName == packageName) return WristNotifications.removed(sbn)
+        PhoneCallAlerts.priority.cancel(sbn.key)
+        ringingKeys.remove(sbn.key)
+        shownKeys.remove(sbn.key)
+        // "Until dismissed" ends here: the post went away.
+        alerts?.remove(AlertKey(AlertSource.External, sbn.key))
+    }
+
+    private fun clearExternal() {
+        PhoneCallAlerts.priority.clearPending()
+        ringingKeys.clear()
+        shownKeys.clear()
+        alerts?.clear(AlertSource.External)
+    }
+
+    override fun onListenerDisconnected() {
+        WristNotifications.listenerConnected(false)
+        clearExternal()
+        super.onListenerDisconnected()
+    }
+
+    override fun onDestroy() {
+        WristNotifications.listenerConnected(false)
+        clearExternal()
+        super.onDestroy()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) = onNotificationPosted(sbn, null)
+
+    override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap?) {
+        val ctx = applicationContext
+        if (sbn.packageName == ctx.packageName) return WristNotifications.observed(sbn)
+        val n = sbn.notification ?: return
+
+        if (!NotifPrefs.getBool(ctx, NotifPrefs.MASTER, false)) {
+            clearExternal()
+            return
         }
-        // #1115: the alarm/timer is dismissed → forget its key so a genuinely new alarm with a re-used key
-        // (some clock apps reuse ids) buzzes again. Cheap no-op for any non-alarm key.
-        buzzedAlarmKeys.remove(sbn.key)
+
+        // Discover every post, including calls, alarms, summaries and ongoing notifications.
+        val ranking = Ranking()
+        val channel = if (rankingMap?.getRanking(sbn.key, ranking) == true) ranking.channel else null
+        val channelId = channel?.id ?: n.channelId.orEmpty()
+        val app = sbn.packageName
+        val key = AlertKey(AlertSource.External, sbn.key)
+        val call = callNotification(n)
+        val incoming = call == CallNotification.INCOMING
+        // An answered call may reuse the ringing key even on a different channel.
+        if (!incoming && ringingKeys.remove(sbn.key)) alerts?.remove(key)
+        discoverChannel(ctx, app, channelId, channel?.name?.toString(), n, call)
+        // Android binds this listener as the process starts, so it never builds the client: that waits for the core on
+        // the main thread the opening app needs. Without one no strap is linked, and nothing below could buzz.
+        val ble = (application as? NoopApplication)?.bleIfBuilt
+        ble?.let { alerts = it.wristAlerts }
+        if (incoming) ringingKeys.add(sbn.key)
+        // The post's facts for the core: a group summary never buzzes, a status post or one that asked to alert once
+        // only when it first appears.
+        val post = CoreWrist.Post(
+            update = !shownKeys.add(sbn.key),
+            groupSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0,
+            ongoing = n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0,
+            onlyAlertOnce = n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0,
+        )
+        if (ble == null) return
+        when (WristAlertPolicy.arrival(ctx, app, channelId, ble.state.value, post)) {
+            "buzz" -> Unit
+            "keep" -> return
+            else -> return alerts?.remove(key) ?: Unit
+        }
+        // Call before message: a call post waits for the phone's own ringing alert (`WristAlertPolicy.waitsForPhone`).
+        val phoneAlerts = PhoneCallAlerts.enabled(ctx)
+        val waitForPhone = CoreWrist.waitsForPhone(incoming = incoming, untyped = n.untypedCall(call),
+                                                   phoneCallAlerts = phoneAlerts) ?: false
+        if (waitForPhone && PhoneCallAlerts.priority.ringing) alerts?.remove(key)
+        PhoneCallAlerts.priority.post(key.id, waitForPhone) {
+            ble.playChannelAlert(app, channelId, key = key, present = {
+                CoreWrist.mayBuzzBesideCall(waitForPhone, PhoneCallAlerts.priority.ringing,
+                                            PhoneCallAlerts.enabled(ctx)) ?: false
+            }, dismiss = {
+                try {
+                    cancelNotification(key.id)
+                } catch (_: SecurityException) {
+                    Log.w("WristAlerts", "Android denied notification dismissal")
+                }
+            })
+        }
     }
 }
+
+internal fun discoverChannel(
+    ctx: Context, app: String, channelId: String, channelName: String?,
+    n: Notification, call: CallNotification,
+) {
+    val legacyPattern = NotificationMigration.inheritedPattern(ctx, app, n, call)
+    NotifPrefs.rememberApp(ctx, app, channelId, channelName, legacyPattern)
+}
+
+internal enum class CallNotification { INCOMING, OTHER_CALL, NON_CALL }
+
+internal fun callNotification(notification: Notification): CallNotification {
+    val callType = if (Build.VERSION.SDK_INT >= 34) {
+        notification.extras?.getInt(Notification.EXTRA_CALL_TYPE) ?: Notification.CallStyle.CALL_TYPE_UNKNOWN
+    } else 0
+    if (Build.VERSION.SDK_INT >= 34 && callType == Notification.CallStyle.CALL_TYPE_INCOMING &&
+        notification.flags and Notification.FLAG_GROUP_SUMMARY == 0
+    ) return CallNotification.INCOMING
+    return if (callType != 0 || notification.category == Notification.CATEGORY_CALL) CallNotification.OTHER_CALL
+    else CallNotification.NON_CALL
+}
+
+// Some diallers share a channel and omit the call type: a call post without it. Explicit ongoing calls carry theirs.
+internal fun Notification.untypedCall(call: CallNotification): Boolean =
+    call == CallNotification.OTHER_CALL &&
+        extras?.getInt(NotificationCompat.EXTRA_CALL_TYPE) == NotificationCompat.CallStyle.CALL_TYPE_UNKNOWN

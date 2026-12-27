@@ -20,7 +20,12 @@ object CoreTrainingSession {
                       val startTs: Long, val endTs: Long, val durationS: Double?, val notes: String?, val avgHr: Int?,
                       val maxHr: Int?, val distanceM: Double?, val energyKcal: Double?, val summary: Summary?,
                       val groups: List<List<Exercise>>, val heartRate: List<HeartPoint>, val zoneMinutes: List<Double>?,
-                      val bucketSeconds: Int, val rating: Rating?)
+                      val bucketSeconds: Int, val rating: Rating?,
+                      /** The one sentence a session that has just ended closes on, null for an older one. */
+                      val takeaway: String? = null)
+
+    /** The id of a recording that has just been saved: the core finds the session that holds it by its start. */
+    fun startingAt(startTs: Long): String = "start:$startTs"
 
     fun read(id: String, maxHR: Double, zoneBpmEdges: List<Double>?, dismissed: List<String>): Output? {
         val args = arguments(id, dismissed).put("maxHR", maxHR)
@@ -58,7 +63,8 @@ object CoreTrainingSession {
             o.getLong("startTs"), o.getLong("endTs"), o.number("durationS"), o.text("notes"), o.integer("avgHr"),
             o.integer("maxHr"), o.number("distanceM"), o.number("energyKcal"), summary, groups,
             o.getJSONArray("heartRate").objects().map { HeartPoint(it.getLong("ts"), it.getDouble("bpm")) },
-            o.optJSONArray("zoneMinutes")?.let { a -> (0 until a.length()).map(a::getDouble) }, o.getInt("bucketSeconds"), rating)
+            o.optJSONArray("zoneMinutes")?.let { a -> (0 until a.length()).map(a::getDouble) }, o.getInt("bucketSeconds"), rating,
+            o.optString("takeaway").takeIf { it.isNotEmpty() && !o.isNull("takeaway") })
     }.getOrNull()
     private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map(::getJSONObject)
     private fun JSONObject.number(key: String): Double? = if (isNull(key)) null else getDouble(key)
@@ -66,9 +72,17 @@ object CoreTrainingSession {
     private fun JSONObject.long(key: String): Long? = if (isNull(key)) null else getLong(key)
     private fun JSONObject.text(key: String): String? = if (isNull(key)) null else getString(key)
 
+    /** [flat] is the pace this section's effort equals on level ground, [climb] the height it gained, both null without
+     *  a barometer. */
     data class SplitRow(val index: Int, val distance: String, val time: String, val pace: String?, val bpm: String?,
-                        val note: String?)
-    data class Splits(val title: String, val rows: List<SplitRow>)
+                        val note: String?, val flat: String? = null, val climb: String? = null)
+    /** One point of the height profile: its share of the distance, its height in metres, the grade there, and all of it
+     *  in the reader's units for a finger on the line. */
+    data class ProfilePoint(val share: Float, val heightM: Double, val grade: Double, val said: String)
+    data class Elevation(val climbed: String, val descended: String, val steepest: String?, val steepestGrade: Double,
+                         val flat: String?, val low: String, val high: String, val distance: String,
+                         val points: List<ProfilePoint>)
+    data class Splits(val title: String, val rows: List<SplitRow>, val elevation: Elevation? = null)
 
     /** The best split note of a finished recording (`workout.personalBest`): kind, id and figures, null when none. */
     data class PersonalBest(val kind: String, val id: String, val numbers: Map<String, Double>)
@@ -86,19 +100,36 @@ object CoreTrainingSession {
         return PersonalBest(o.getString("kind"), o.getString("id"), numbers)
     }
 
-    /** Distance splits of a stored GPS workout, from the core (`workout.splits`), as iOS's recorded sections. */
-    fun splits(points: List<com.noop.location.RoutePoint>, heartRate: List<HeartPoint>, imperial: Boolean): Splits? {
+    /**
+     * Distance splits and the height profile of a stored GPS workout, from the core (`workout.splits`), as iOS's
+     * recorded sections and elevation card. [sport] decides between pace and speed. Null when the route has neither.
+     */
+    fun splits(points: List<com.noop.location.RoutePoint>, heartRate: List<HeartPoint>, sport: String, imperial: Boolean): Splits? {
         if (points.size < 2) return null
         val args = JSONObject()
-            .put("points", JSONArray(points.map { JSONArray(listOf(it.tMs.toDouble(), it.lat, it.lon)) }))
+            .put("points", JSONArray(points.map { JSONArray(listOf(it.tMs.toDouble(), it.lat, it.lon, it.altitudeM ?: JSONObject.NULL)) }))
             .put("heartRate", JSONArray(heartRate.map { JSONArray(listOf(it.ts.toDouble(), it.bpm.toInt())) }))
-            .put("imperial", imperial)
-        val o = SwiftCore.call("workout.splits", args.toString())?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return null
-        val a = o.optJSONArray("rows") ?: return null
-        fun JSONObject.s(k: String) = optString(k).takeIf { has(k) && !isNull(k) }
-        val rows = (0 until a.length()).map { a.getJSONObject(it) }.map {
-            SplitRow(it.optInt("index"), it.optString("distance"), it.optString("time"), it.s("pace"), it.s("bpm"), it.s("note"))
-        }
-        return if (rows.isEmpty()) null else Splits(o.optString("title"), rows)
+            .put("sport", sport).put("imperial", imperial)
+        return SwiftCore.call("workout.splits", args.toString())?.let(::parseSplits)
     }
+
+    internal fun parseSplits(json: String): Splits? = runCatching {
+        val o = JSONObject(json)
+        val rows = o.getJSONArray("rows").objects().map {
+            SplitRow(it.getInt("index"), it.getString("distance"), it.getString("time"), it.optText("pace"), it.optText("bpm"),
+                     it.optText("note"), it.optText("flat"), it.optText("climb"))
+        }
+        val elevation = o.optJSONObject("elevation")?.let { e ->
+            val points = e.getJSONArray("points")
+            val said = e.getJSONArray("said")
+            Elevation(e.getString("climbed"), e.getString("descended"), e.optText("steepest"), e.optDouble("steepestGrade", 0.0),
+                      e.optText("flat"), e.getString("low"), e.getString("high"), e.getString("distance"),
+                      (0 until points.length()).map { i ->
+                          points.getJSONArray(i).let { ProfilePoint(it.getDouble(0).toFloat(), it.getDouble(1), it.getDouble(2), said.getString(i)) }
+                      })
+        }
+        if (rows.isEmpty() && elevation == null) null else Splits(o.optString("title"), rows, elevation)
+    }.getOrNull()
+
+    private fun JSONObject.optText(key: String): String? = optString(key).takeIf { has(key) && !isNull(key) }
 }

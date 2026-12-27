@@ -178,7 +178,7 @@ final class DecoderOracleTests: XCTestCase {
 
     /// Per-stream row counts + the emptiness verdict for each pinned batch. Frame decode agreeing does
     /// not imply assembly agrees: `extractHistoricalStreams` gates each stream separately (bpm 0 writes
-    /// no HR row, skin temp has a thermal gate, v25 carries gravity but no HR), and the emptiness verdict
+    /// no HR row, skin temp has a thermal gate, v25 carries an optical window and no HR), and the emptiness verdict
     /// is what `insert` early-returns on. Every stream is pinned INCLUDING the zeros, so a stream that
     /// materialises on one platform only is a failure rather than an unasserted extra.
     func testOracleStreamBatchesAssembleToExpectedShape() throws {

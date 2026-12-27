@@ -425,26 +425,8 @@ private struct AdditiveBloom: ViewModifier {
     }
 }
 
-/// Card / floating-surface elevation. Dark separates surfaces by a lighter FILL (no resting shadow);
-/// light separates white-on-paper by a soft DROP SHADOW. Reads the scheme itself and deepens on hover.
-private struct NoopElevation: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-    var hovering: Bool
-    func body(content: Content) -> some View {
-        let lightShadow = Color(hex: "#1A2230")
-        return content.shadow(
-            color: scheme == .light ? lightShadow.opacity(hovering ? 0.16 : 0.09)
-                                    : Color.black.opacity(hovering ? 0.45 : 0.0),
-            radius: scheme == .light ? (hovering ? 14 : 10) : (hovering ? 18 : 0),
-            x: 0, y: scheme == .light ? (hovering ? 5 : 3) : (hovering ? 8 : 0)
-        )
-    }
-}
-
 public extension View {
     /// Apply the additive glow only on dark; hide it on light. See `AdditiveBloom`.
     func additiveBloom() -> some View { modifier(AdditiveBloom()) }
 
-    /// Apply the per-scheme card/surface elevation (shadow on light, lighter-fill idiom on dark).
-    func noopElevation(hovering: Bool = false) -> some View { modifier(NoopElevation(hovering: hovering)) }
 }

@@ -8,7 +8,7 @@ import com.noop.R
 import com.noop.data.DailyMetric
 import com.noop.ui.NoopPrefs
 
-/** Small pure policy so the once-per-day gate is JVM-testable (CallAlertPolicy idiom). */
+/** Small pure policy so the once-per-day gate is JVM-testable. */
 internal object IllnessAlertPolicy {
     /**
      * Notify only on a genuine clear-to-raised transition, at most once a day.
@@ -34,7 +34,7 @@ internal object IllnessAlertPolicy {
  * The message is the on-device APPROXIMATE summary — informational, not a diagnosis.
  */
 object IllnessAlertNotifier {
-    private const val CHANNEL_ID = "noop_illness_watch"
+    internal const val CHANNEL_ID = "noop_illness_watch"
     private const val NOTIF_ID = 4202   // 4201 is the ongoing connection notification
 
     /** The watch averages the last two stored wake-days, so name both while either can keep it raised. */

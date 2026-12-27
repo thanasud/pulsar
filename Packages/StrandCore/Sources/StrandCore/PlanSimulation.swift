@@ -24,26 +24,19 @@ import StrandTraining
 //     weeks, mean minus one standard deviation). No usual range, no valleys: nothing is judged before the wearer's
 //     usual exists (Q10).
 //   - GOAL BANDS (`StudioGoalOutlook`), each a `StudioEstimate` with its basis and observations:
-//       race     -> a finishing-time band from critical speed (model below), nil without a critical speed;
+//       race     -> the course model's finishing time (below), nil without a critical speed or a known result;
 //       strength -> an estimated-1RM band from the wearer's own weekly gain rate over the plan's strength weeks,
 //                   nil without a personal rate;
 //       health   -> the WHO moderate-equivalent minutes a week the plan reaches, scaled by the wearer's own
 //                   adherence when it is known, else the plan's own range labelled as population (it assumes every
 //                   session is done, which no data of the wearer says).
 //
-// RACE-TIME MODEL. Critical speed (CS) is the highest speed held in a metabolic steady state; a runner can sustain it
-// for roughly 20 to 40 minutes (Jones & Vanhatalo 2017, Sports Med 47 Suppl 1:65-78; Poole et al. 2016, Med Sci
-// Sports Exerc 48:2320-34; the exact span is UNVERIFIED against a single primary source and kept as a band). The model
-// treats CS as a performance over `csHoldMinutes` and carries it to the race distance with Riegel's endurance relation
-// T2 = T1 (D2/D1)^1.06 (Riegel 1981), the same relation and the same 3.5 to 230 minute validity the running planner's
-// anchor uses (`RunAnchor.riegelSeconds`, `RunAnchor.shortestMinutes`/`longestMinutes`). D' is not used: from ordinary
-// runs it does not agree with tests (Hunter 2023; `StudioConstants.csUseDPrimeFromHabitualData`). The band joins
-// three spreads: the hold time (20 to 40 minutes), the critical speed's own range, and the error of CS from training
-// data (SEE up to 5.8 %, Karsten et al. 2015, Eur J Appl Physiol 115:197-204) shrinking with the square root of the
-// efforts beyond the minimum of three (`StudioConstants.csMinEfforts`). No change of CS over the plan is assumed: the
-// evidence gives no personal rate of CS gain, so the band is "at today's critical speed". Cross-check: for a 3:15
-// marathon the model holds about 90 % of CS, inside the 84.8 +/- 13.6 % Smyth & Muniz-Pumares (2020) observed in
-// 25,000 recreational marathoners. A predicted time is never a promise (science.md topic 7e).
+// RACE TIME. One model answers it, the course model behind the race page (`EnduranceRace`, science.md topics 17 to 19):
+// the host hands over the page's own time, and without one a running race is read on a level course
+// (`EnduranceRace.levelTime`). This file had a model of its own until 2026-12-22; it carried one exponent to every
+// distance and gave a marathon about 3 percent faster, so a wearer saw two times for one race. The error of critical
+// speed from training data went with it into `EnduranceRace.ability`. No change of critical speed over the plan is
+// assumed: the evidence gives no personal rate of gain, so the time is "at today's fitness" and never a promise.
 //
 // Analysis migration required: no. Computed on read from the plan, the stored profile and the lane history; nothing is
 // stored.
@@ -68,13 +61,6 @@ public enum PlanSimulation {
     public static let usualFormWindowDays = 42
     public static let minimumUsualFormDays = 14
 
-    /// The span critical speed is held for, minutes (Jones & Vanhatalo 2017; Poole 2016). The middle is the central
-    /// value, the ends widen the band.
-    public static let csHoldMinutes: ClosedRange<Double> = 20...40
-    public static let csHoldCentralMinutes = 30.0
-    /// Relative standard error of critical speed from training data at the minimum number of efforts (Karsten 2015).
-    public static let csTrainingDataError = 0.058
-
     // MARK: Running the plan forward
 
     /// The plan run forward on one lane from `from` (yyyy-MM-dd) to its last day.
@@ -84,8 +70,9 @@ public enum PlanSimulation {
     /// gap between the history and `from`, carry the wearer's usual daily load. The outlooks do not depend on the lane.
     public static func run(plan: StudioPlan, profile: AthleteProfile, history: [DailyLoad], from: String,
                            lane: TrainingLaneKind = .cardio, strengthRPEHistory: [Double] = [],
-                           catalog: [TrainingExercise] = []) -> StudioForecast {
-        let goalOutlooks = outlooks(plan: plan, profile: profile, from: from, catalog: catalog)
+                           catalog: [TrainingExercise] = [],
+                           raceTimes: [String: TimeRange] = [:]) -> StudioForecast {
+        let goalOutlooks = outlooks(plan: plan, profile: profile, from: from, catalog: catalog, raceTimes: raceTimes)
         let end = StudioDay.add(plan.startDay, plan.totalWeeks * 7 - 1)
         guard plan.totalWeeks > 0, let span = StudioDay.days(from: from, to: end), span >= 0 else {
             return StudioForecast(days: [], outlooks: goalOutlooks, valleys: [])
@@ -309,10 +296,12 @@ public enum PlanSimulation {
     /// sport, weight loss, maintain) are left out; a modelled goal without the data it needs has `expected` nil.
     /// `catalog` resolves a goal lift's id to the key the wearer's 1RM is stored under.
     public static func outlooks(plan: StudioPlan, profile: AthleteProfile, from: String,
-                                catalog: [TrainingExercise] = []) -> [StudioGoalOutlook] {
+                                catalog: [TrainingExercise] = [],
+                                raceTimes: [String: TimeRange] = [:]) -> [StudioGoalOutlook] {
         plan.goals.goals.compactMap { goal in
             switch goal.kind {
-            case .race: return raceOutlook(goal, plan: plan, profile: profile, from: from)
+            case .race: return raceOutlook(goal, plan: plan, profile: profile, from: from,
+                                                  time: raceTimes[goal.id])
             case .strength: return strengthOutlook(goal, plan: plan, profile: profile, from: from, catalog: catalog)
             case .health: return healthOutlook(goal, plan: plan, profile: profile, from: from)
             default: return nil
@@ -330,39 +319,23 @@ public enum PlanSimulation {
         }
     }
 
-    /// Finishing time in seconds at critical speed `cs` held for `holdMinutes`, carried to `meters` by Riegel.
-    static func raceSeconds(meters: Double, cs: Double, holdMinutes: Double) -> Double {
-        let hold = holdMinutes * 60
-        let reference = RunAnchor.Performance(day: "", meters: cs * hold, seconds: hold, source: .test)
-        return RunAnchor.riegelSeconds(from: reference, toMeters: meters)
-    }
-
+    /// `time` is the race page's own time, course and weather included, when the host knows it. Without it a running
+    /// race reads the same course model on a level course, so the forecast and the race page never disagree.
     static func raceOutlook(_ goal: StudioGoal, plan: StudioPlan, profile: AthleteProfile,
-                            from: String) -> StudioGoalOutlook {
-        let family = goal.family ?? .running
+                            from: String, time: TimeRange? = nil) -> StudioGoalOutlook {
+        let family = goal.family ?? .running, families = goal.families.isEmpty ? [family] : goal.families
         let raceWeeks = weeks(plan, from: from, through: goal.dueDay)
         let served = raceWeeks.filter { week in
-            week.sessions.filter { s in s.family == family && { if case .endurance = s.content { return true }
+            week.sessions.filter { s in families.contains(s.family) && { if case .endurance = s.content { return true }
                                                                  return false }() }.count
                 >= StudioConstants.maintainEnduranceSessions
         }.count
         let coverage = raceWeeks.isEmpty ? 0 : Double(served) / Double(raceWeeks.count)
-        guard family == .running, let meters = goal.distanceM, let cs = profile.criticalSpeed, cs.value > 0 else {
+        guard let time = time ?? EnduranceRace.levelTime(goal, profile: profile) else {
             return StudioGoalOutlook(goalId: goal.id, measure: .raceTimeS, now: nil, expected: nil, coverage: coverage)
         }
-        // Spread of CS: its own range, or the training-data error at its number of efforts, whichever is wider.
-        let efforts = Double(max(cs.observations, StudioConstants.csMinEfforts))
-        let error = cs.value * csTrainingDataError * (Double(StudioConstants.csMinEfforts) / efforts).squareRoot()
-        let slowCS = max(0.1, min(cs.low, cs.value - error)), fastCS = max(cs.high, cs.value + error)
-        let central = raceSeconds(meters: meters, cs: cs.value, holdMinutes: csHoldCentralMinutes)
-        let fastest = raceSeconds(meters: meters, cs: fastCS, holdMinutes: csHoldMinutes.upperBound)
-        let slowest = raceSeconds(meters: meters, cs: slowCS, holdMinutes: csHoldMinutes.lowerBound)
-        guard central / 60 >= RunAnchor.shortestMinutes, central / 60 <= RunAnchor.longestMinutes else {
-            return StudioGoalOutlook(goalId: goal.id, measure: .raceTimeS, now: nil, expected: nil, coverage: coverage)
-        }
-        let estimate = StudioEstimate(value: central, low: fastest, high: slowest, basis: cs.basis,
-                                      observations: cs.observations)
-        return StudioGoalOutlook(goalId: goal.id, measure: .raceTimeS, now: central, expected: estimate,
+        let estimate = EnduranceRace.estimate(time, goal: goal, profile: profile)
+        return StudioGoalOutlook(goalId: goal.id, measure: .raceTimeS, now: estimate.value, expected: estimate,
                                  coverage: coverage)
     }
 

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandCore
 import StrandDesign
 import StrandTraining
 
@@ -30,7 +31,7 @@ final class StudioGuidedModel: ObservableObject {
 
     func tick(heartRate: Int?) {
         var copy = run
-        let events = copy.tick(heartRate: heartRate)
+        let events = copy.tick(heartRate: heartRate, sensors: SensorRecording.shared.live(at: Date().timeIntervalSince1970))
         run = copy
         say(events)
     }
@@ -44,7 +45,24 @@ final class StudioGuidedModel: ObservableObject {
 
     /// How the session ended, for the caller that records it.
     func finish(_ answers: StudioCompletionAnswers = StudioCompletionAnswers()) -> StudioGuidedFinish {
-        run.finish(answers)
+        handedOver = true
+        return run.finish(answers)
+    }
+
+    /// The caller saves the session, so its sensor values are no longer this model's to drop.
+    private var handedOver = false
+
+    func begin() {
+        TrainingSensorHub.shared.need(.guided)
+        guard !handedOver else { return }
+        var copy = run
+        copy.recordSensors()
+        run = copy
+    }
+
+    func leave() {
+        TrainingSensorHub.shared.done(.guided)
+        if !handedOver { run.dropSensors() }
     }
 
     func togglePause() {
@@ -84,6 +102,10 @@ struct StudioGuidedSessionView: View {
     private var tint: Color { StudioKind.tint(model.session.family).color }
 
     var body: some View {
+        content.onAppear { model.begin() }.onDisappear { model.leave() }
+    }
+
+    @ViewBuilder private var content: some View {
         let player = model.player
         if player.isFinished {
             StudioCompletionView(session: model.session, seconds: player.totalSeconds, recap: finishedRecap, tint: tint,
@@ -193,6 +215,14 @@ struct StudioGuidedSessionView: View {
                         .monospacedDigit()
                         .foregroundStyle(.white)
                 }
+                if let tip = StudioStepText.tip(step.cueKey) {
+                    Text(tip)
+                        .font(.system(.subheadline))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let pacing = StudioPacingLine.make(model.run.pacing) { paceNow(pacing) }
                 pulse(step)
                 if let next = player.next, next.startCue != .done {
                     Text(String(localized: "Next: \(StudioGuidedText.title(next))"))
@@ -222,6 +252,19 @@ struct StudioGuidedSessionView: View {
             .padding(4)
             .accessibilityHidden(true)
         }
+    }
+
+    /// What the power meter or foot pod says against the step's range.
+    private func paceNow(_ line: StudioPacingLine) -> some View {
+        VStack(spacing: 2) {
+            Text(verbatim: "\(line.value) · \(line.advice)")
+                .font(.system(.title3, design: .rounded, weight: .bold)).monospacedDigit()
+                .foregroundStyle(.white)
+            if let standing = line.standing {
+                Text(verbatim: standing).font(.system(.footnote)).foregroundStyle(.white.opacity(0.7))
+            }
+        }
+        .multilineTextAlignment(.center)
     }
 
     /// The live pulse against the step's band (or the recovery's target), as a short gauge.

@@ -1,5 +1,5 @@
 # Persona beginner
-engine 2
+engine 5
 New to training, three short days, a health goal, strength offered and taken.
 
 ## primaryFirst: 93 min a week, 12 weeks

@@ -42,11 +42,11 @@ struct WeekBarsWidgetView: View {
         Group {
             if let index = series.lastIndex(where: { $0 != nil }), let figure = text(at: index) {
                 switch family {
-                case .accessoryInline: Text("\(Text(title)) \(figure)")
+                case .accessoryInline: Text("\(Text(title)) \(dated(figure, at: index))")
                 case .accessoryCircular: circular(series[index] ?? 0, figure: figure)
-                case .accessoryRectangular: rectangular(figure)
-                case .systemMedium: medium(figure, isToday: index == series.count - 1)
-                default: small(figure, isToday: index == series.count - 1)
+                case .accessoryRectangular: rectangular(figure, age: age(at: index))
+                case .systemMedium: medium(figure, isToday: isToday(index))
+                default: small(figure, isToday: isToday(index))
                 }
             } else {
                 FitnessNoData(title: title, symbol: symbol, tint: tint,
@@ -54,6 +54,20 @@ struct WeekBarsWidgetView: View {
             }
         }
         .widgetURL(link)
+    }
+
+    /// The last day of the series, unless the app wrote the payload on an earlier day.
+    private func isToday(_ index: Int) -> Bool { index == series.count - 1 && !entry.isStale }
+
+    /// "Yesterday" or a weekday for a figure that is not today's, in the score widgets' words; nil for today's.
+    private func age(at index: Int) -> String? {
+        guard !isToday(index), let snapshot = entry.snapshot, let day = snapshot.days[safe: index] else { return nil }
+        return ScoreFreshness.text(scoreDay: day, asOf: snapshot.updated, now: entry.date)
+    }
+
+    /// The figure with its day in brackets, for the one-line lock-screen size.
+    private func dated(_ figure: String, at index: Int) -> String {
+        age(at: index).map { "\(figure) (\($0))" } ?? figure
     }
 
     private var average: String? {
@@ -114,11 +128,12 @@ struct WeekBarsWidgetView: View {
         .widgetAccentable()
     }
 
-    private func rectangular(_ figure: String) -> some View {
+    private func rectangular(_ figure: String, age: String?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 4) {
                 Image(systemName: symbol)
                 Text(title)
+                if let age { Text(age).fontWeight(.regular).foregroundStyle(.secondary) }
                 Spacer(minLength: 4)
                 Text(figure).monospacedDigit()
             }

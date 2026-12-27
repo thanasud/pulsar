@@ -33,6 +33,10 @@ enum AppClock {
         _ = localeObserver
         cacheLock.lock(); defer { cacheLock.unlock() }
         if let cachedSystem24 { return cachedSystem24 }
+        #if os(Android)
+        // The wearer's choice or the phone's switch, resolved by the host; Foundation reads neither here.
+        if let host = CoreLocalization.uses24Hour { cachedSystem24 = host; return host }
+        #endif
         let template = DateFormatter.dateFormat(fromTemplate: "j", options: 0,
                                                 locale: Locale.autoupdatingCurrent) ?? "H"
         let v = !template.contains("a")

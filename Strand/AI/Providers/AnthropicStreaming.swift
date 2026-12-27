@@ -2,6 +2,7 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
+import StrandAnalytics
 
 /// Streaming tool-use loop for Anthropic's Messages API (SSE). Kept separate from `AnthropicClient`'s
 /// base file so it merges cleanly against upstream. Each round opens a streamed request; text deltas are
@@ -70,6 +71,10 @@ extension AnthropicClient: StreamingToolClient {
                 continue
             }
 
+            if SseDeltas.anthropicStoppedAtLimit(stopReason: round.stopReason) {
+                fullText += CoachOutputBudget.cutoffNote
+                await onDelta(CoachOutputBudget.cutoffNote)
+            }
             return CoachToolReply(text: fullText, toolsUsed: calledTools)
         }
 

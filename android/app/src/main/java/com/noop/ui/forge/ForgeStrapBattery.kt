@@ -1,5 +1,6 @@
 package com.noop.ui.forge
 
+import com.noop.core.ChartFigure
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -33,8 +34,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -123,18 +126,22 @@ internal object CoreStrapBattery {
 @Composable
 internal fun rememberStrapBatteryStatus(viewModel: AppViewModel, hoursLeft: Double? = null,
                                         tickSeconds: Long = 60): CoreStrapBattery.Status? {
-    val live by viewModel.live.collectAsState()
+    val live = rememberLive(viewModel) { it.steady() }
     val activeIsWhoop by viewModel.activeIsWhoop.collectAsState()
+    var storedRead by remember { mutableStateOf(false) }
     val stored by produceState<Pair<Long, Double>?>(null, live.connected, activeIsWhoop, live.batteryPct?.let { Math.round(it) }) {
         value = withContext(Dispatchers.IO) {
             runCatching { viewModel.repo.latestBattery(viewModel.activeStrapId)?.let { b -> b.soc?.let { b.ts to it } } }.getOrNull()
         }
+        storedRead = true
     }
     val tick by produceState(0L) {
         while (true) { kotlinx.coroutines.delay(tickSeconds * 1000); value += 1 }
     }
     val status by produceState<CoreStrapBattery.Status?>(null, live.connected, live.scanning, live.batteryPct, live.charging,
-                                                          live.wristThisLink, activeIsWhoop, stored, hoursLeft, tick) {
+                                                          live.wristThisLink, activeIsWhoop, stored, storedRead, hoursLeft, tick) {
+        // Without the stored reading the core can only say that no level is known, which is not yet a fact.
+        if (!storedRead && live.batteryPct == null) return@produceState
         value = withContext(Dispatchers.Default) {
             runCatching {
                 CoreStrapBattery.read(activeIsWhoop, live.connected, live.scanning && !live.connected, live.batteryPct,
@@ -156,7 +163,7 @@ internal fun strapBatteryTint(status: CoreStrapBattery.Status?): Color = when (s
 
 @Composable
 internal fun ForgeStrapBatteryPage(viewModel: AppViewModel, onBack: () -> Unit, onDevices: () -> Unit) {
-    val live by viewModel.live.collectAsState()
+    val live = rememberLive(viewModel) { it.steady() }
     // As iOS: a fresh reading is asked for when the page opens on a connected strap, and again once it connects.
     LaunchedEffect(live.connected) { if (live.connected) viewModel.getBattery() }
     val samples = rememberBatterySamples(viewModel)
@@ -169,7 +176,11 @@ internal fun ForgeStrapBatteryPage(viewModel: AppViewModel, onBack: () -> Unit, 
         PageTitle(status?.title ?: stringResource(R.string.forge_bat_title), onBack)
         Text(status?.subtitle ?: stringResource(R.string.forge_bat_subtitle), style = Forge.type.subhead,
              color = Forge.sceneInk.secondary)
-        val st = status ?: return@SettingsColumn
+        // With the core loaded, no status yet means it is still being read.
+        val st = status ?: run {
+            if (com.noop.core.SwiftCore.available) ForgePageLoading(cards = 1)
+            return@SettingsColumn
+        }
         ForgeCard(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = st.accessibility }) {
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -224,7 +235,7 @@ internal fun ForgeStrapBatteryPage(viewModel: AppViewModel, onBack: () -> Unit, 
  *  with the same window, `seedBatteryHistory`). */
 @Composable
 internal fun rememberBatterySamples(viewModel: AppViewModel): List<Pair<Long, Double>> {
-    val live by viewModel.live.collectAsState()
+    val live = rememberLive(viewModel) { it.steady() }
     val samples by produceState<List<Pair<Long, Double>>>(emptyList(), live.connected, live.batteryPct) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -240,7 +251,7 @@ internal fun rememberBatterySamples(viewModel: AppViewModel): List<Pair<Long, Do
 /** Hours of charge left from [samples], or null before an estimate can be trusted (#713). */
 @Composable
 internal fun rememberStrapHoursLeft(viewModel: AppViewModel, samples: List<Pair<Long, Double>>): Double? {
-    val live by viewModel.live.collectAsState()
+    val live = rememberLive(viewModel) { it.steady() }
     val rated = if (live.whoop5Detected) BatteryEstimator.ratedLifeHoursWhoop5 else BatteryEstimator.ratedLifeHoursWhoop4
     return remember(samples, rated) { BatteryEstimator.estimate(samples, rated)?.hoursRemaining }
 }
@@ -297,7 +308,8 @@ private fun BatteryHistory(samples: List<Pair<Long, Double>>, tint: Color) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.forge_bat_history), style = Forge.type.headline, color = Forge.colors.text)
             Row(Modifier.fillMaxWidth().height(140.dp)) {
-                Canvas(Modifier.weight(1f).fillMaxHeight()) {
+                Canvas(Modifier.weight(1f).fillMaxHeight()
+                           .spokenChart(stringResource(R.string.forge_bat_history), samples.map { it.second }, ChartFigure.Percent)) {
                     val first = samples.first().first.toDouble()
                     val span = (samples.last().first - samples.first().first).coerceAtLeast(1).toDouble()
                     fun point(s: Pair<Long, Double>) = Offset(((s.first - first) / span * size.width).toFloat(),
@@ -313,7 +325,7 @@ private fun BatteryHistory(samples: List<Pair<Long, Double>>, tint: Color) {
                     drawPath(area, Brush.verticalGradient(listOf(tint.copy(alpha = 0.35f), tint.copy(alpha = 0.02f))))
                     drawPath(line, tint, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
                 }
-                Column(Modifier.fillMaxHeight().padding(start = 6.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.fillMaxHeight().padding(start = 6.dp).clearAndSetSemantics { }, verticalArrangement = Arrangement.SpaceBetween) {
                     listOf(100, 50, 0).forEach { Text(stringResource(R.string.forge_ed_pct, it), style = Forge.type.caption, color = label) }
                 }
             }

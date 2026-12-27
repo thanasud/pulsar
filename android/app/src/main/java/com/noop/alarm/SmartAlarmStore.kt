@@ -23,9 +23,20 @@ class SmartAlarmStore(private val prefs: SharedPreferences) {
     /** Master enable. Default OFF (every automation in NOOP is opt-in). */
     var enabled: Boolean
         get() = prefs.getBoolean(KEY_ENABLED, false)
-        set(v) = prefs.edit().putBoolean(KEY_ENABLED, v).apply()
+        set(v) {
+            // The time on screen when it is switched on is the time meant, so it is kept from then on.
+            val target = targetMinutes
+            prefs.edit().putBoolean(KEY_ENABLED, v).apply { if (v) putInt(KEY_TARGET, target) }.apply()
+        }
 
-    /** Earliest acceptable wake time, minutes since midnight. Default 06:30. */
+    init {
+        // Until 13.2 an untouched wake time read 06:30. An alarm already on with it keeps ringing then.
+        if (prefs.getBoolean(KEY_ENABLED, false) && !prefs.contains(KEY_TARGET))
+            prefs.edit().putInt(KEY_TARGET, UNSET_TARGET_BEFORE_13_2).apply()
+    }
+
+    /** Earliest acceptable wake time, minutes since midnight. Default 07:00, as the iPhone's and the strap alarm's:
+     *  the bedtime counts back from it, and with 06:30 the two phones named two bedtimes for one night. */
     var targetMinutes: Int
         get() = prefs.getInt(KEY_TARGET, DEFAULT_TARGET).coerceIn(0, MINUTES_PER_DAY - 1)
         set(v) = prefs.edit().putInt(KEY_TARGET, v.coerceIn(0, MINUTES_PER_DAY - 1)).apply()
@@ -121,7 +132,8 @@ class SmartAlarmStore(private val prefs: SharedPreferences) {
         private const val KEY_WINDOW_START_MS = "alarm.scheduledWindowStartMs"
 
         const val MINUTES_PER_DAY = 24 * 60
-        const val DEFAULT_TARGET = 6 * 60 + 30   // 06:30
+        const val DEFAULT_TARGET = 7 * 60   // 07:00
+        private const val UNSET_TARGET_BEFORE_13_2 = 6 * 60 + 30
         const val DEFAULT_WINDOW = 30
         const val WINDOW_MIN = 5
         const val WINDOW_MAX = 60

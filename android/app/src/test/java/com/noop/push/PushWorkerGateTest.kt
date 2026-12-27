@@ -24,7 +24,7 @@ class PushWorkerGateTest {
     }
 
     @Test fun disallowedNetworkStopsBeforeKeystoreDatabaseAndHttp() = runBlocking {
-        val endpoint = (PushEndpointPolicy.validate("https://example.com/") as PushEndpointPolicy.Result.Valid).endpoint
+        val endpoint = PushEndpointPolicy.ValidEndpoint("https://example.com/", "example.com")
         var tokenCalls = 0
         var executeCalls = 0
 

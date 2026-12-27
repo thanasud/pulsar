@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="f_all_in_today">更多关于你的今天</string>
+    <string name="f_all_in_training">更多关于你的训练</string>
+    <string name="f_all_in_nutrition">更多关于你的饮食</string>
+    <string name="f_all_in_sleep">更多关于你的睡眠</string>
+    <string name="f_all_in_health">更多关于你的健康</string>
+    <string name="f_heart_rate_day">全天心率</string>
+    <string name="f_cycle">周期</string>
+    <string name="f_messages">消息</string>
+    <string name="f_log">记录</string>
+    <string name="f_you_help">帮助</string>
+    <string name="f_lab_experimental_devices">实验性设备</string>
+    <string name="f_lab_experimental_devices_detail">添加设备时提供 Oura、Amazfit 和 Zepp、小米手环以及 Garmin。尽力支持，并非每个型号都经过检验。关闭后，已添加的设备仍可继续使用。</string>
+    <string name="f_journal_experiments">实验以及各项之间的关联</string>
+    <string name="f_journal_experiments_sub">你的实验、每条记录的关联情况、每项活动和咖啡因的代价</string>
+    <string name="f_energy_plan">能量计划</string>
+    <string name="f_fitness_progress">体能与进展</string>
+    <string name="forge_page_race">比赛</string>
+</resources>

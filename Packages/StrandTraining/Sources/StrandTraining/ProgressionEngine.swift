@@ -47,6 +47,18 @@ public enum ProgressionReason: String, Codable, CaseIterable, Sendable {
     case lightWeek = "light_week"
     /// A date that matters (Q61): the last session was clearly easy, so the weight goes up two steps instead of one.
     case importantDate = "important_date"
+    /// The week of a training-max wave: the weights are shares of the training max.
+    case trainingMaxWeek = "training_max_week"
+    /// The first week of a wave after the training max went up.
+    case trainingMaxRaised = "training_max_raised"
+    /// The first week of a wave after two waves fell short and the training max went down.
+    case trainingMaxLowered = "training_max_lowered"
+    /// A lighter week for this muscle in a plan whose sets rise (`VolumeRamp`).
+    case lighterWeek = "lighter_week"
+    /// The wearer took a lighter spell for this exercise (`ExerciseStall`).
+    case exerciseEased = "exercise_eased"
+    /// The wearer took an easier day (`StrengthDayOffer`).
+    case easierDay = "easier_day"
 }
 
 public struct ProgressionPrescription: Codable, Equatable, Sendable {
@@ -67,6 +79,9 @@ public struct ProgressionPrescription: Codable, Equatable, Sendable {
 }
 
 public enum TrainingProgressionEngine {
+    /// The sets a triple progression adds before the weight goes up, unless the exercise says otherwise.
+    public static let defaultExtraSets = 1
+
     /// The prescription once the safety layer and the light week after a break have had their say (Q28, Q67, Q73).
     /// Neither ever raises anything: the weight, the repetitions and the time stay at most where they were (a
     /// deload the engine chose still goes down); the light week also offers about 60 % of the sets, at least one.
@@ -133,6 +148,12 @@ public enum TrainingProgressionEngine {
                 durationS: duration, reason: .repeatTarget)
         }
 
+        // A training max moves by its own wave; `TrainingMaxPlan` writes its sets (`StrengthDraftBuilder`).
+        if c.policy == .trainingMax {
+            return .init(weightKg: currentWeightKg, reps: currentReps, setCount: currentSets,
+                         reason: c.trainingMax == nil ? .disabled : .trainingMaxWeek)
+        }
+
         let failures = history.reversed().prefix { !succeeded($0, configuration: c) }.count
         if failures >= c.failuresBeforeDeload, let weight = last.weightKg ?? currentWeightKg {
             return .init(weightKg: min(weight, snap(weight * c.deloadFactor, step: c.weightIncrementKg)),
@@ -155,8 +176,26 @@ public enum TrainingProgressionEngine {
         }
 
         switch c.policy {
-        case .off:
+        case .off, .trainingMax:
             return .init(reason: .disabled)
+        case .tripleProgression:
+            let reps = last.completedReps.min() ?? currentReps ?? c.repsMin
+            let weight = last.weightKg ?? currentWeightKg
+            // The planned number of sets is the base; the sets earned so far are read from the last session.
+            let base = max(1, currentSets ?? last.workSetCount)
+            let ceiling = base + (c.extraSets ?? defaultExtraSets)
+            let sets = min(ceiling, max(base, last.workSetCount))
+            guard succeeded(last, configuration: c), last.workSetCount >= base else {
+                return .init(weightKg: weight, reps: max(c.repsMin, reps), setCount: sets, reason: .repeatTarget)
+            }
+            if reps < c.repsMax {
+                return .init(weightKg: weight, reps: reps + 1, setCount: sets, reason: .addRepetition)
+            }
+            if sets < ceiling {
+                return .init(weightKg: weight, reps: c.repsMin, setCount: sets + 1, reason: .addSet)
+            }
+            return .init(weightKg: weight.map { addingIncrement($0, increment: c.weightIncrementKg) },
+                         reps: c.repsMin, setCount: base, reason: .topOfRepRange)
         case .time:
             let duration = last.durationS ?? currentDurationS ?? 0
             return succeeded(last, configuration: c)

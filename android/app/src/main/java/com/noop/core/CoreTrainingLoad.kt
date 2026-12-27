@@ -15,6 +15,8 @@ object CoreTrainingLoad {
         val maturity: String, val isLowerBound: Boolean, val monotony: Double?, val strain: Double?,
         val weekOverWeek: Double?, val measuredCount: Int, val possibleCount: Int,
         val usualLow: Double? = null, val usualHigh: Double? = null,
+        /** Where the lane's dot stands on the four-part scale, 0 to 1 (`LaneScale` in the core); null without a band. */
+        val scalePosition: Double? = null,
     )
     data class Verdict(val kind: String, val value: String)
     data class Statement(val kind: String, val lane: String?, val verdict: Verdict?, val low: String?,
@@ -40,6 +42,8 @@ object CoreTrainingLoad {
         val exerciseVO2max: ExerciseVO2max? = null,
         /** Records that may be one session, for the "Are these the same session?" card; empty when none. */
         val ambiguous: List<Candidate> = emptyList(),
+        /** The shares of the scale's four parts, less to much more; empty from a core that does not name them. */
+        val scaleWidths: List<Double> = emptyList(),
     )
 
     /** One record of a possibly doubled session: its sport as named on screen, its start and its source kind. */
@@ -113,6 +117,7 @@ object CoreTrainingLoad {
             ambiguous = o.optJSONArray("ambiguous").objects().map {
                 Candidate(it.optString("id"), it.optString("sport"), it.optLong("startTs"), it.optString("source"))
             },
+            scaleWidths = o.optJSONArray("scaleWidths")?.let { a -> (0 until a.length()).map { a.getDouble(it) } }.orEmpty(),
         )
     }
 
@@ -120,7 +125,8 @@ object CoreTrainingLoad {
         x.getDouble("sevenDayTotal"), x.getInt("sevenDayWorkingSets"), x.dbl("percent"),
         x.str("band"), x.str("guardState"), x.optInt("daysBelowUsual"), x.str("readingDay"),
         x.optString("maturity", "immediate"), x.optBoolean("isLowerBound"), x.dbl("monotony"), x.dbl("strain"),
-        x.dbl("weekOverWeek"), x.optInt("measuredCount"), x.optInt("possibleCount"), x.dbl("usualLow"), x.dbl("usualHigh"))
+        x.dbl("weekOverWeek"), x.optInt("measuredCount"), x.optInt("possibleCount"), x.dbl("usualLow"), x.dbl("usualHigh"),
+        x.dbl("scalePosition"))
 
     private fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).map { getJSONObject(it) }
     private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else (0 until length()).map { getString(it) }

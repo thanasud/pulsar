@@ -31,14 +31,29 @@ object CoreBody {
     /** [days] is the history shown, [comparisonDays] how far "What changed" reaches back (iOS's 3 weeks to 3 months). */
     fun snapshot(context: Context, days: Int = 120, comparisonDays: Int = 42): Snapshot? {
         if (!SwiftCore.available) return null
-        CoreUserInputs.ensure(context)
         val profile = ProfileStore.from(context)
         // A non-binary profile carries the equation in its own field (iOS `BodyView.navyEquation`).
         val equation = profile.bodyEquation
+        // One read per data change, profile and day, shared: Today alone asked for it four times per refresh
+        // (weight tile, key metric, timeline, hint), each a full read and parse of the body history.
+        val key = MemoKey(days, comparisonDays, equation, profile.sex, profile.heightCm,
+                          CoreShadow.dataRevision.value, java.time.LocalDate.now().toString())
+        synchronized(memo) { memo[key]?.let { return it } }
+        CoreUserInputs.ensure(context)
         val json = SwiftCore.call("body.snapshot", JSONObject().put("days", days).put("comparisonDays", comparisonDays)
             .put("equation", equation).toString()) ?: return null
-        return parse(json)
+        val parsed = parse(json) ?: return null
+        synchronized(memo) {
+            // Entries of an older revision or day are never asked for again.
+            memo.keys.removeAll { it.revision != key.revision || it.day != key.day }
+            memo[key] = parsed
+        }
+        return parsed
     }
+
+    private data class MemoKey(val days: Int, val comparisonDays: Int, val equation: String?, val sex: String,
+                               val heightCm: Double, val revision: Long, val day: String)
+    private val memo = HashMap<MemoKey, Snapshot>()
 
     /** Writes one measurement session through the lab-marker lane; true when every row landed. */
     suspend fun record(context: Context, values: Map<String, Double>): Boolean = write(context, values, null, null)

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forge_b_undo">Отменить</string>
+    <string name="forge_b_deleted">Удалено: %1$s</string>
+    <string name="forge_b_removed">Убрано: %1$s</string>
+    <string name="forge_b_not_deleted_entry">Не удалено. Твоя запись всё ещё на месте.</string>
+    <string name="forge_b_not_deleted_meal">Не удалено. Твой приём пищи всё ещё на месте.</string>
+    <string name="forge_b_not_deleted_weigh_in">Не удалено. Твоё взвешивание всё ещё на месте.</string>
+    <string name="forge_b_not_deleted_workout">Не удалено. Твоя тренировка всё ещё на месте.</string>
+    <string name="forge_b_not_deleted_workouts">Не удалено. Твои тренировки всё ещё на месте.</string>
+    <string name="forge_b_not_removed_intake">Не убрано. Твоя запись всё ещё на месте.</string>
+    <string name="forge_b_delete_meal_title">Удалить %1$s?</string>
+    <plurals name="forge_b_delete_meal_body">
+        <item quantity="one">Удаляется %d продукт из этого приёма пищи. Сразу после этого можно отменить.</item>
+        <item quantity="few">Удаляются %d продукта из этого приёма пищи. Сразу после этого можно отменить.</item>
+        <item quantity="many">Удаляются %d продуктов из этого приёма пищи. Сразу после этого можно отменить.</item>
+        <item quantity="other">Удаляются %d продукта из этого приёма пищи. Сразу после этого можно отменить.</item>
+    </plurals>
+    <string name="forge_b_amount_estimated">%1$s, оценка</string>
+    <string name="forge_b_quick_not_saved">Не сохранено. Твоя запись всё ещё здесь, попробуй снова.</string>
+    <plurals name="forge_b_discard_items">
+        <item quantity="one">Отменить %d позицию?</item>
+        <item quantity="few">Отменить %d позиции?</item>
+        <item quantity="many">Отменить %d позиций?</item>
+        <item quantity="other">Отменить %d позиции?</item>
+    </plurals>
+    <string name="forge_b_discard_body">Из корзины пока ничего не записано.</string>
+    <string name="forge_b_discard">Отменить</string>
+    <string name="forge_b_keep_adding">Продолжить добавлять</string>
+    <plurals name="forge_b_delete_workouts_title">
+        <item quantity="one">Удалить %d тренировку?</item>
+        <item quantity="few">Удалить %d тренировки?</item>
+        <item quantity="many">Удалить %d тренировок?</item>
+        <item quantity="other">Удалить %d тренировки?</item>
+    </plurals>
+    <string name="forge_b_delete_workouts_body">Сразу после этого можно отменить.</string>
+    <plurals name="forge_b_workouts_count">
+        <item quantity="one">%d тренировка</item>
+        <item quantity="few">%d тренировки</item>
+        <item quantity="many">%d тренировок</item>
+        <item quantity="other">%d тренировки</item>
+    </plurals>
+    <string name="forge_b_rating_not_saved">Не сохранено. Твой ответ остался как был, нажми ещё раз, чтобы повторить.</string>
+</resources>

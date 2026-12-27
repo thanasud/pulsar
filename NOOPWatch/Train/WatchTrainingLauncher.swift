@@ -65,7 +65,7 @@ final class WatchTrainingLauncher {
     // MARK: Starting
 
     func startRoutines(_ routines: [TrainingRoutine]) {
-        guard !hasSessionOnScreen else { return }
+        guard !hasSessionOnScreen, clearForStart() else { return }
         let link = WatchLink.shared
         WatchStrengthSessionModel.shared.start(routines: routines, pack: link.trainingPack,
                                                unit: link.trainingPack?.settings.weightUnit ?? link.bundle?.profile?.weightUnit)
@@ -73,13 +73,21 @@ final class WatchTrainingLauncher {
                                   sportId: nil, outdoor: false))
     }
 
+    /// Makes way for a workout of the wearer's own. A session the phone only asked for (its live heart rate) is
+    /// dropped: the new one streams to the phone as well. A recording beside the phone's strength logger is not,
+    /// so nothing starts; before, a strength session started here then ran without any recording.
+    private func clearForStart() -> Bool {
+        let workout = WatchWorkoutSession.shared
+        if workout.descriptor?.purpose == .phoneRequested, workout.isBusy { workout.endPhoneRequested() }
+        return !workout.isBusy || workout.phase == .saved
+    }
+
     func startFree() { startRoutines([]) }
 
     func startCardio(_ sport: WatchCardioSport, outdoor: Bool) {
         guard !hasSessionOnScreen, !WatchStrengthSessionModel.shared.isFinishing else { return }
-        let workout = WatchWorkoutSession.shared
-        guard !workout.isBusy || workout.phase == .saved else { return }
-        workout.start(sport.descriptor(outdoor: outdoor))
+        guard clearForStart() else { return }
+        WatchWorkoutSession.shared.start(sport.descriptor(outdoor: outdoor))
         WatchSportListStore.shared.markUsed(sport.id)
         remember(WatchLastWorkout(kind: .cardio, routineIds: [], sportId: sport.id, outdoor: outdoor))
     }
@@ -89,12 +97,11 @@ final class WatchTrainingLauncher {
     /// workout: the plan names the session, not the watch.
     func startGuided(_ session: StudioSession) {
         guard !hasSessionOnScreen, !WatchStrengthSessionModel.shared.isFinishing else { return }
-        let workout = WatchWorkoutSession.shared
-        guard !workout.isBusy || workout.phase == .saved else { return }
+        guard clearForStart() else { return }
         let pack = WatchLink.shared.trainingPack
         let descriptor = WatchGuidedSessionModel.descriptor(for: session, sports: WatchCardioSport.available(pack: pack))
         WatchGuidedSessionModel.shared.begin(session, profile: pack?.athleteProfile, descriptorId: descriptor.id)
-        workout.start(descriptor)
+        WatchWorkoutSession.shared.start(descriptor)
     }
 
     /// Today's Studio endurance sessions the watch can guide, from the phone's pack.
@@ -143,7 +150,10 @@ final class WatchTrainingLauncher {
 
     /// The Action button / Siri: start what was asked, falling back to the list.
     func handle(_ choice: WatchWorkoutStartChoice) {
-        guard !hasSessionOnScreen else {
+        // The Training page shows whatever is running already, the phone's strength session included.
+        let workout = WatchWorkoutSession.shared
+        let besidePhone = workout.descriptor?.purpose == .companion && workout.isBusy && workout.phase != .saved
+        guard !hasSessionOnScreen, !besidePhone else {
             wantsTrainingPage = true
             return
         }
@@ -177,7 +187,7 @@ final class WatchTrainingLauncher {
             items.append(WatchPlannedItem(id: "next", title: next.title, symbol: next.symbol, at: next.at,
                                           target: target))
         }
-        for id in pack?.plannedRoutineIds ?? [] where !seen.contains(id) {
+        for id in pack?.plannedRoutineIds(on: today) ?? [] where !seen.contains(id) {
             guard let routine = pack?.routines.first(where: { $0.id == id }) else { continue }
             seen.insert(id)
             items.append(WatchPlannedItem(id: id.uuidString, title: routine.title, symbol: "dumbbell.fill", at: nil,

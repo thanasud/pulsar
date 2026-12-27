@@ -31,7 +31,11 @@ protocol CoachDataReading: AnyObject {
     func storeHandle() async -> WhoopStore?
     func refresh(days nDays: Int) async
 
-    func workoutRows(days: Int, reconcileHrCap: Int?) async -> [WorkoutRow]
+    /// The workouts the coach may speak about and send to its provider, Strava's held back (`CoachWorkouts`, G8). The
+    /// only reader of workouts for anything that reaches a prompt; `workoutRows` below is its rows.
+    func coachWorkouts(days: Int, reconcileHrCap: Int?) async -> CoachWorkouts
+    /// Every workout, for matching the plan to what was trained on this device. Never put these into a prompt.
+    func planMatchingWorkouts(days: Int) async -> [WorkoutRow]
     func workoutZoneMinutes(from: Int, to: Int, zoneSet: HRZoneSet, source: String) async -> [Double]?
     func strapSessionEnergy(for rows: [WorkoutRow], maxDays: Int) async -> [String: Double]
     func resolvedStrengthHistory(days: Int) async -> ResolvedStrengthHistory
@@ -83,6 +87,9 @@ protocol CoachDataReading: AnyObject {
     /// The journal's entries as the wearer has them, named in the app's language.
     func journalBookEntries() async -> [JournalBook.Entry]
     func logWeight(kg: Double, at: Date, note: String?, source: WeightSource) async -> BodyWeightRow?
+    /// Removes a weigh-in NOOP owns; false for an unknown id. The undo of a weigh-in the coach logged.
+    @discardableResult
+    func deleteWeight(id: String) async -> Bool
 
     /// The wearer's profile as the coach reads it (Apple's `ProfileStore`, Android's preferences).
     func coachProfile() -> CoachProfile
@@ -92,13 +99,20 @@ protocol CoachDataReading: AnyObject {
     func refreshCoachCheckIn() async
     func trainingLoadBrief() async -> String
 
-    func saveJournalAnswer(day: String, question: String, answeredYes: Bool, notes: String?) async
-    func saveJournalNumeric(day: String, question: String, value: Double, notes: String?) async
+    /// Answers whether the answer was stored, so a screen that let the question go can bring it back (wave 3).
+    @discardableResult
+    func saveJournalAnswer(day: String, question: String, answeredYes: Bool, notes: String?) async -> Bool
+    /// Answers whether the answer was stored.
+    @discardableResult
+    func saveJournalNumeric(day: String, question: String, value: Double, notes: String?) async -> Bool
 }
 
 /// Repository's default arguments, for callers holding the protocol.
 extension CoachDataReading {
     func refresh() async { await refresh(days: 120) }
+    func workoutRows(days: Int, reconcileHrCap: Int?) async -> [WorkoutRow] {
+        await coachWorkouts(days: days, reconcileHrCap: reconcileHrCap).rows
+    }
     func workoutRows(days: Int = 4000) async -> [WorkoutRow] { await workoutRows(days: days, reconcileHrCap: nil) }
     func workoutZoneMinutes(from: Int, to: Int, zoneSet: HRZoneSet) async -> [Double]? {
         await workoutZoneMinutes(from: from, to: to, zoneSet: zoneSet, source: "")
@@ -141,10 +155,12 @@ extension CoachDataReading {
     func logWeight(kg: Double, at: Date = Date()) async -> BodyWeightRow? {
         await logWeight(kg: kg, at: at, note: nil, source: .manual)
     }
-    func saveJournalAnswer(day: String, question: String, answeredYes: Bool) async {
+    @discardableResult
+    func saveJournalAnswer(day: String, question: String, answeredYes: Bool) async -> Bool {
         await saveJournalAnswer(day: day, question: question, answeredYes: answeredYes, notes: nil)
     }
-    func saveJournalNumeric(day: String, question: String, value: Double) async {
+    @discardableResult
+    func saveJournalNumeric(day: String, question: String, value: Double) async -> Bool {
         await saveJournalNumeric(day: day, question: question, value: value, notes: nil)
     }
 

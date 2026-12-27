@@ -331,11 +331,22 @@ public enum TrainingMuscleProjection {
         guard let primary = exercise.primaryMuscleId else { return nil }
         return ExerciseAnatomy(
             id: "exercise:\(exercise.id)", title: exercise.title, mode: exercise.mode,
-            movementPattern: .other, primaryMuscleIds: [primary],
+            movementPattern: bodyweightPatterns[exercise.id] ?? .other, primaryMuscleIds: [primary],
             secondaryMuscleIds: exercise.secondaryMuscleIds,
             equipmentIds: exercise.equipmentIds,
             confidence: exercise.source == .user ? .userConfirmed : .sourceFallback)
     }
+
+    /// The movement of the leg and push exercises that need no equipment. The catalogue names none for them, and
+    /// without one a session planned at home had nothing for the legs. Only the movement is added: the muscles, and so
+    /// what a finished set is credited with, stay the source's own.
+    static let bodyweightPatterns: [String: TrainingMovementPattern] = [
+        "exdb:1685": .squat,           // Squat to Overhead Reach
+        "exdb:3470": .lunge,           // Forward Lunge
+        "exdb:2368": .lunge,           // Split Squats
+        "exdb:3013": .hinge,           // Low Glute Bridge on Floor
+        "exdb:3211": .horizontalPush,  // Kneeling Push-Up
+    ]
 
     public static func routine(_ routine: TrainingRoutine,
                                exercises: [String: TrainingExercise]) -> [String: Double] {
@@ -359,6 +370,44 @@ public enum TrainingMuscleProjection {
             credit(anatomy, sets: sets, into: &result)
         }
         return result
+    }
+
+    /// A routine's hard sets by body region: a set counts once for every region it trains, in full where one of
+    /// the exercise's primary muscles lies and by half where only a secondary one does. This is what a wearer
+    /// counts ("how many sets did my legs get"). Adding the per-muscle figures of `routine` up per region is
+    /// not: one squat set credits the quadriceps, the glutes and the hamstrings, and the legs came out at 42
+    /// "sets" a week for a plan of 20, against a band meant for one muscle group.
+    public static func routineRegions(_ routine: TrainingRoutine,
+                                      exercises: [String: TrainingExercise]) -> [TrainingBodyRegion: Double] {
+        var result: [TrainingBodyRegion: Double] = [:]
+        for planned in routine.exercises {
+            guard let definition = exercises[planned.exerciseId],
+                  let anatomy = anatomy(for: definition) else { continue }
+            creditRegions(anatomy, sets: Double(planned.sets.filter { $0.phase == .work }.count), into: &result)
+        }
+        return result
+    }
+
+    /// The sets a logged workout completed, by body region, counted as `routineRegions` counts a plan's.
+    public static func workoutRegions(_ workout: NativeWorkout,
+                                      exercises: [String: TrainingExercise]) -> [TrainingBodyRegion: Double] {
+        var result: [TrainingBodyRegion: Double] = [:]
+        for logged in workout.exercises {
+            guard let definition = exercises[logged.exerciseId],
+                  let anatomy = anatomy(for: definition) else { continue }
+            creditRegions(anatomy, sets: Double(logged.sets.filter { $0.phase == .work && $0.isCompleted }.count),
+                          into: &result)
+        }
+        return result
+    }
+
+    private static func creditRegions(_ anatomy: ExerciseAnatomy, sets: Double,
+                                      into result: inout [TrainingBodyRegion: Double]) {
+        guard sets > 0 else { return }
+        let primary = Set(anatomy.primaryMuscleIds.map(TrainingBodyRegion.forMuscle))
+        let secondary = Set(anatomy.secondaryMuscleIds.map(TrainingBodyRegion.forMuscle)).subtracting(primary)
+        for region in primary { result[region, default: 0] += sets }
+        for region in secondary { result[region, default: 0] += sets * 0.5 }
     }
 
     private static func credit(_ anatomy: ExerciseAnatomy, sets: Double,

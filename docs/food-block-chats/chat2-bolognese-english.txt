@@ -1,0 +1,23 @@
+Me: Make me a high-protein bolognese for meal prep, whole wheat pasta.
+
+AI: 800 g lean ground beef (10 % fat), 1 onion, 2 carrots, 2 cloves garlic, 700 g passata,
+500 g Barilla integrale spaghetti (dry), 40 g parmesan ...
+
+Me: The pasta is only enough for 4 and a half portions, right?
+
+AI: Yes, with 500 g dry pasta that's 4.5 portions of about 110 g dry pasta each.
+
+Me: For NOOP please, grams only.
+
+AI:
+NOOP-FOOD v1
+Name: Bolognese Vollkorn
+Servings: 4.5
+- lean ground beef 10 % fat | Search: Rinderhackfleisch mager roh | 800 g | raw | per 100 g: 175 kcal
+- onion | Search: Zwiebel roh | 150 g | raw | per 100 g: 28 kcal
+- carrots | Search: Möhre roh | 160 g | raw | per 100 g: 36 kcal
+- garlic | Search: Knoblauch roh | 8 g | raw | per 100 g: 140 kcal
+- passata | Search: Tomaten passiert | 700 g | per 100 g: 30 kcal
+- spaghetti integrale | Search: Teigwaren Vollkorn trocken | 500 g | dry | Brand: Barilla | per 100 g: 350 kcal
+- parmesan | Search: Parmesan | 40 g | per 100 g: 390 kcal
+END

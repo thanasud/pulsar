@@ -87,6 +87,8 @@ internal val GOAL_CATALOG_TEXT: Map<String, Int> = mapOf(
     "Needs step data" to R.string.forge_gc_76,
     "Needs five nights in a row recorded by your strap" to R.string.forge_gc_77,
     "Needs nights recorded by your strap" to R.string.forge_gc_78,
+    "Needs five nights in a row recorded by your Apple Watch" to R.string.forge_gc_watch_77,
+    "Needs nights recorded by your Apple Watch" to R.string.forge_gc_watch_78,
     "Wear your Apple Watch on walks, or enter a lab value." to R.string.forge_gc_79,
     "Needs a body fat reading, from a smart scale or entered in Body" to R.string.forge_gc_80,
     "Needs a lean mass reading from a smart scale" to R.string.forge_gc_81,

@@ -1,0 +1,38 @@
+Ich: Gestern Abend gab's Nudelauflauf mit Schinken, hab für 3 gekocht. 2 Zwiebeln, 1 EL Öl, 1 Packung Feta, 300 g Kochschinken, 400 g Penne, 400 ml Milch, 100 g Gouda, Brokkoli. Für NOOP, gegessen gestern 19 Uhr.
+
+KI:
+NOOP-ESSEN v1
+Name: Nudelauflauf mit Schinken
+Portionen: 3
+Gegessen: gestern 19:00
+Mahlzeit: Abendessen
+- Zwiebeln | Suche: Zwiebel roh | 2 Stück | roh
+- Öl | Suche: Rapsöl | 1 EL
+- Feta | Suche: Feta | 1 Packung
+- Kochschinken | Suche: Kochschinken | 300 g
+- Penne | Suche: Teigwaren trocken | 400 g | trocken
+- Milch | Suche: Milch 3,5 % Fett | 400 ml
+- Gouda | Suche: Gouda | 100 g
+- Brokkoli | Suche: Brokkoli roh | roh
+ENDE
+
+Ich: Bitte alles in Gramm, Brokkoli waren 400 g.
+
+KI: Gerne, hier korrigiert:
+
+NOOP-ESSEN v1
+Name: Nudelauflauf mit Schinken
+Portionen: 3
+Gegessen: gestern 19:00
+Mahlzeit: Abend
+- Zwiebeln | Suche: Zwiebel roh | 160 g | roh
+- Öl | Suche: Rapsöl | 10 g
+- Feta | Suche: Feta | 200 g
+- Kochschinken | Suche: Kochschinken | 300 g
+- Penne | Suche: Teigwaren trocken | 400 g | trocken
+- Milch | Suche: Milch 3,5 % Fett | 400 g
+- Gouda | Suche: Gouda | 100 g
+- Brokkoli | Suche: Brokkoli roh | 400 g | roh
+ENDE
+
+Guten Appetit!

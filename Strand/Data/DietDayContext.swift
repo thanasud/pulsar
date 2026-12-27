@@ -53,7 +53,7 @@ enum DietDayContext {
         let today = StoreReader.localDayKey(now)
         let from = Calendar.current.date(byAdding: .day, value: -(DietExpenditure.windowDays - 1), to: now)
             .map(StoreReader.localDayKey) ?? today
-        let complete = (try? await store.foodCompleteDays(from: from, to: today)) ?? []
+        let complete = await FoodDayComplete.days(store: store, from: from, to: today, today: today)
         let intake = (await NutritionReads.nutritionByDay(store: store, from: from, to: today)).compactMapValues { $0.calories }
         let weighFrom = Calendar.current.date(byAdding: .day, value: -120, to: now).map(StoreReader.localDayKey) ?? today
         let weights = await WeightSeries.series(reader: reader, from: weighFrom, to: today).map { (day: $0.day, kg: $0.value) }

@@ -79,6 +79,14 @@ public enum CoreRead {
         public var minutes: Minutes?
         /// The stored rows behind this night, oldest first. Empty only when the night carries none.
         public var blocks: [Block] = []
+        /// Where the night came from (`NightRecord.Source`), nil when its rows do not say.
+        public var source: String? = nil
+        /// The share of the night's window with stage data, floored, only when the night is partial
+        /// (`NightRecord.partialPercent`).
+        public var partialPercent: Int? = nil
+        /// Whether the night was staged on patchy movement; how loudly that is said needs the wearer's usual
+        /// night, which `sleep.nightFacts` decides (`NightRecord.sparseNote`).
+        public var stagingSparse: Bool? = nil
     }
 
     /// A sleep block off a day's main night (`SleepNight.naps`), with its asleep minutes.
@@ -114,7 +122,7 @@ public enum CoreRead {
     }
 
     public static func day(_ day: String, reader: StoreReader) async -> Day? {
-        guard let row = await merged(from: day, to: day, reader: reader).first(where: { $0.day == day }) else {
+        guard let row = await dailyRows(from: day, to: day, reader: reader).first(where: { $0.day == day }) else {
             return nil
         }
         let rest = await restSeries(from: day, to: day, reader: reader).last?.value
@@ -171,7 +179,12 @@ public enum CoreRead {
                              .sorted { $0.effectiveStartTs < $1.effectiveStartTs }
                              .map { Night.Block(deviceId: $0.deviceId, startTs: $0.startTs,
                                                 endTs: $0.endTs, effectiveStartTs: $0.effectiveStartTs,
-                                                edited: $0.userEdited) })
+                                                edited: $0.userEdited) },
+                         // Where the night came from and how much of it was measured, as the iPhone's Sleep page
+                         // says it under the night (`NightRecord`).
+                         source: NightRecord.source(deviceIds: main.group.map(\.deviceId))?.rawValue,
+                         partialPercent: NightRecord.partialPercent(coverage: HypnogramCoverage.groupFraction(main.group)),
+                         stagingSparse: main.group.contains { $0.stagingSparse == true })
         }.sorted { $0.startTs < $1.startTs }
     }
 
@@ -225,7 +238,10 @@ public enum CoreRead {
     }
 
     private static func strapSeries(_ metric: Metric, from: String, to: String, reader: StoreReader) async -> [Point] {
-        await merged(from: from, to: to, reader: reader).compactMap { row in
+        // Only the sleep columns follow a corrected night; the others are read without its sessions.
+        let rows = metric == .sleepMinutes ? await dailyRows(from: from, to: to, reader: reader)
+            : await merged(from: from, to: to, reader: reader)
+        return rows.compactMap { row in
             let value: Double? = switch metric {
             case .charge: row.recovery
             case .effort: row.strain
@@ -328,16 +344,7 @@ public enum CoreRead {
     /// hand-edited night's sleep comes from the edit, and an activity file supplies steps a day lacks. What
     /// Android's classic screens read instead of Room's merge (parity plan 1.3).
     public static func dailyRows(from: String, to: String, reader: StoreReader) async -> [DailyMetric] {
-        let start = Int(WeightSeries.date(forDay: from)?.timeIntervalSince1970 ?? 0) - 86_400
-        let end = Int(WeightSeries.date(forDay: to)?.timeIntervalSince1970 ?? Date().timeIntervalSince1970) + 2 * 86_400
-        let sessions = await reader.allSleepSessions(from: start, to: end)
-        let merged = StoreReader.applyingEditedSleepSessions(sessions, to: StoreReader.mergeDaily(
-            imported: await reader.unionDailyMetrics(from: from, to: to),
-            computed: await reader.unionComputedDailyMetrics(from: from, to: to),
-            userEditedDays: StoreReader.userEditedDays(sessions)))
-        let activityFile = (try? await reader.store.dailyMetrics(deviceId: ScoreProvenance.activityFileSource,
-                                                                 from: from, to: to)) ?? []
-        return StoreReader.mergeActivityFileSteps(into: merged, activityFile)
+        await reader.dailyRows(from: from, to: to)
     }
 
     /// Imported days with the computed rows filling their gaps, one row per day (`Repository`'s daily cache).
@@ -346,14 +353,26 @@ public enum CoreRead {
                                computed: await reader.unionComputedDailyMetrics(from: from, to: to))
     }
 
-    /// Rest has no daily column: the imported series wins a day, the computed one fills it, the active strap
-    /// wins within each layer (`Repository.exploreSeries`' order).
+    /// Rest has no daily column: the imported series wins a day, then the day's row as Today's ring builds it
+    /// (`TodaySnapshot.restValue`), then the computed series, which follows a corrected night only with the next pass.
+    /// The rows carry the wearer's corrections (`dailyRows`): without them an imported night kept its old Rest here for
+    /// good while the ring showed the corrected one.
+    /// The active strap wins within each layer (`StoreReader.exploreSeries`' order).
     private static func restSeries(from: String, to: String, reader: StoreReader) async -> [Point] {
         var byDay: [String: Double] = [:]
-        for id in reader.computedReadIds.reversed() + reader.importedReadIds.reversed() {
-            for p in (try? await reader.store.metricSeries(deviceId: id, key: "sleep_performance", from: from,
-                                                           to: to)) ?? [] { byDay[p.day] = p.value }
+        func add(_ ids: [String]) async {
+            for id in ids.reversed() {
+                for p in (try? await reader.store.metricSeries(deviceId: id, key: "sleep_performance", from: from,
+                                                               to: to)) ?? [] { byDay[p.day] = p.value }
+            }
         }
+        await add(reader.computedReadIds)
+        let traits = await reader.restTraits(from: from, to: to)
+        for d in await dailyRows(from: from, to: to, reader: reader) where traits.hasOwnTraits(d.day) {
+            if let v = MetricResolver.dailyColumn(key: "sleep_performance", day: d,
+                                                  restInputs: traits.inputs(forDay: d.day)) { byDay[d.day] = v }
+        }
+        await add(reader.importedReadIds)
         return byDay.sorted { $0.key < $1.key }.map { Point(day: $0.key, value: $0.value) }
     }
 

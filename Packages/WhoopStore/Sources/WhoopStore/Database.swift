@@ -2623,6 +2623,7 @@ extension WhoopStore {
                 )
                 """)
         }
+<<<<<<< HEAD
         // Workout parts (fork, 2026-12-25): links separate `workout` rows that belong to one multi-part session
         // (for example, several football matches in one evening with rests between them). Kept in its own table
         // instead of `trainingSessionLink` because cross-source pairing and other writers overwrite that table.
@@ -2641,6 +2642,268 @@ extension WhoopStore {
                 CREATE INDEX idx_workoutPart_groupId ON workoutPart (groupId)
                 """)
         }
+=======
+
+        // Pots (fork, 2026-12-16, plan "Topf aus Zutaten"): a recipe keeps how many of its portions are left, so a
+        // meal-prep pot counts down as its portions are logged, and every ingredient entry of one logged portion
+        // carries that portion's id, so two portions of one pot stay apart and a portion is removed as a whole.
+        // Wearer input, two nullable columns; recipes and entries saved before read nil (a full pot, no portion).
+        // Analysis migration required: no.
+        migrator.registerMigration("v122-food-pot-portions") { db in
+            try db.execute(sql: "ALTER TABLE foodRecipe ADD COLUMN servingsLeft REAL")
+            try db.execute(sql: "ALTER TABLE foodLogEntry ADD COLUMN portionId TEXT")
+            try db.create(index: "idx_foodLogEntry_portionId", on: "foodLogEntry", columns: ["portionId"])
+            try db.create(index: "idx_foodLogEntry_recipeId", on: "foodLogEntry", columns: ["recipeId"])
+        }
+        // Wearer settings both platforms read and write through the core, keyed by their canonical names: one place,
+        // carried by the database in every backup. First the fixed calorie goal ("food.goal.kcal", owner decision
+        // 2026-12-16, D2), which day completeness falls back on. Analysis migration required: no.
+        migrator.registerMigration("v123-core-settings") { db in
+            try db.create(table: "coreSetting") { t in
+                t.column("key", .text).primaryKey()
+                t.column("value", .double).notNull()
+            }
+        }
+        // A single plate from a food block is kept as a recipe the lists leave out (owner decision 2026-12-16): one
+        // named dish in the diary and in Health, until the wearer keeps it. Wearer input. Analysis migration
+        // required: no.
+        migrator.registerMigration("v124-food-recipe-hidden") { db in
+            try db.execute(sql: "ALTER TABLE foodRecipe ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
+        }
+        // The conversation ledger (fork, 2026-12-17, plan "lebendig"): what the app said or asked on its own and how
+        // the wearer reacted, and the wearer's standing choices about the voices. A record of the app's own
+        // utterances and the wearer's settings, no words kept; nothing derived. Analysis migration required: no.
+        migrator.registerMigration("v125-conversation") { db in
+            try db.execute(sql: """
+                CREATE TABLE conversationEntry (
+                  id TEXT NOT NULL PRIMARY KEY,
+                  kind TEXT NOT NULL,
+                  topic TEXT NOT NULL,
+                  moment TEXT NOT NULL,
+                  channel TEXT NOT NULL,
+                  day TEXT NOT NULL,
+                  factKey TEXT,
+                  saidAt INTEGER NOT NULL,
+                  seenAt INTEGER,
+                  answeredAt INTEGER,
+                  answer TEXT,
+                  actedAt INTEGER,
+                  dismissedAt INTEGER
+                )
+                """)
+            try db.create(index: "idx_conversationEntry_day", on: "conversationEntry", columns: ["day"])
+            try db.execute(sql: """
+                CREATE TABLE conversationPreference (
+                  key TEXT NOT NULL PRIMARY KEY,
+                  value TEXT NOT NULL
+                )
+                """)
+        }
+        // The fasting timer (fork, Forge wave 2, 2026-12-18): one row per fast the wearer started, `endTs` NULL while it
+        // runs. `mealAt` is the first meal logged during the fast while its question is unanswered, `endAsked` that the
+        // question was asked. The wearer's own input; nothing derived. Analysis migration required: no.
+        migrator.registerMigration("v126-fasting-window") { db in
+            try db.execute(sql: """
+                CREATE TABLE fastingWindow (
+                  id TEXT NOT NULL PRIMARY KEY,
+                  startTs INTEGER NOT NULL,
+                  endTs INTEGER,
+                  targetMinutes INTEGER,
+                  mealAt INTEGER,
+                  endAsked INTEGER NOT NULL DEFAULT 0,
+                  createdTs INTEGER NOT NULL
+                )
+                """)
+            try db.create(index: "idx_fastingWindow_startTs", on: "fastingWindow", columns: ["startTs"])
+        }
+        // The intervals.icu ledger (fork, 2026-12-18, docs/fork/intervals-icu/PLAN.md): what Forge sent to or took from
+        // the wearer's own intervals.icu account, one row per (kind, local_key), so an unchanged day is not sent again,
+        // an own upload is never pulled back and the settings page can say what went. A ledger, not health data:
+        // downloaded activities live in the workout tables. Analysis migration required: no.
+        migrator.registerMigration("v127-intervals-icu-link") { db in
+            try db.execute(sql: """
+                CREATE TABLE intervals_icu_link (
+                  kind TEXT NOT NULL,
+                  local_key TEXT NOT NULL,
+                  remote_id TEXT NOT NULL,
+                  day TEXT,
+                  payload_hash TEXT,
+                  updated_at INTEGER NOT NULL,
+                  PRIMARY KEY (kind, local_key)
+                )
+                """)
+            try db.create(index: "idx_intervals_icu_link_kind_day", on: "intervals_icu_link", columns: ["kind", "day"])
+        }
+        // NOOP without a strap (fork, 2026-12-09): the Apple Watch device moves off "apple-health", which stays
+        // the namespace of Health's daily totals, workouts and steps, onto its own "apple-watch", under which
+        // its heart rate, nights and wrist temperature are now stored as streams and scored like a strap's.
+        // Renames only a registry row that IS the watch, and the day ownerships pinned to it, so removing the
+        // watch device can no longer reach the Health imports through `deleteAllData(deviceId:)`.
+        // Analysis migration required: yes, carried by AI-41. Written as v122 on the strapless branch before main
+        // took v122 to v127, and renumbered when the branches met, because the migration names stay sequential. A
+        // store that already ran it under the old name runs it once more, which changes nothing: it renames only a
+        // row that still carries the watch's old id.
+        migrator.registerMigration("v128-apple-watch-device-id") { db in
+            try AppleWatchDeviceIdMigration.migrate(db)
+        }
+        // The second strength round (fork, 2026-12-22): circuits of a routine and of a session, a routine's own
+        // warm-up steps, repetitions held at their hard point, why a session's targets were what they were, what the
+        // wearer said about a muscle after a session, and the changes that can be taken back.
+        //
+        // Analysis migration required: no. Every column is optional input; nothing stored is derived.
+        migrator.registerMigration("v129-strength-round-two") { db in
+            try db.alter(table: "trainingRoutineNative") { $0.add(column: "circuitsJSON", .text) }
+            try db.alter(table: "trainingRoutineExercise") { $0.add(column: "warmupStepsJSON", .text) }
+            try db.alter(table: "trainingRoutineSetPlan") { $0.add(column: "holdPerRepS", .integer) }
+            try db.alter(table: "trainingWorkoutNative") { $0.add(column: "circuitsJSON", .text) }
+            try db.alter(table: "trainingWorkoutExercise") { $0.add(column: "progressionReason", .text) }
+            try db.alter(table: "trainingWorkoutSet") { $0.add(column: "holdPerRepS", .integer) }
+            try db.execute(sql: """
+                CREATE TABLE trainingMuscleFeedback (
+                  workoutId TEXT NOT NULL REFERENCES trainingWorkoutNative(id) ON DELETE CASCADE,
+                  muscleId TEXT NOT NULL,
+                  day TEXT NOT NULL,
+                  performance TEXT,
+                  jointPain TEXT,
+                  load TEXT,
+                  pump INTEGER,
+                  soreness INTEGER,
+                  PRIMARY KEY (workoutId, muscleId)
+                )
+                """)
+            try db.create(index: "idx_trainingMuscleFeedback_day", on: "trainingMuscleFeedback", columns: ["day"])
+            try db.execute(sql: """
+                CREATE TABLE trainingChange (
+                  id TEXT NOT NULL PRIMARY KEY,
+                  atTs INTEGER NOT NULL,
+                  source TEXT NOT NULL,
+                  json TEXT NOT NULL
+                )
+                """)
+        }
+        // What sensors measured during a session (fork, training overhaul stage 3, 2026-12-22): power, cadence, speed,
+        // altitude and running form as one blob per kind and source (`SessionSeries.packed`, two bytes a second, so an
+        // hour of 1 Hz power is 7,200 bytes), and the counted lengths of a pool swim. Both hang on their workout row and
+        // go and move with it. `thresholdDecision` keeps what the wearer answered to a learned threshold; no learned
+        // value is stored without an answer. New measurements and the wearer's own input, nothing derived.
+        // Analysis migration required: no.
+        // v129 is taken by the strength branch of the same release; the names only have to be unique and in order.
+        migrator.registerMigration("v130-session-measures") { db in
+            try db.execute(sql: """
+                CREATE TABLE sessionSeries (
+                  deviceId TEXT NOT NULL,
+                  startTs INTEGER NOT NULL,
+                  sport TEXT NOT NULL,
+                  kind TEXT NOT NULL,
+                  source TEXT NOT NULL,
+                  firstTs INTEGER NOT NULL,
+                  measuredSeconds INTEGER NOT NULL,
+                  updatedAtTs INTEGER NOT NULL,
+                  samples BLOB NOT NULL,
+                  PRIMARY KEY (deviceId, startTs, sport, kind, source),
+                  FOREIGN KEY (deviceId, startTs, sport)
+                    REFERENCES workout(deviceId, startTs, sport) ON DELETE CASCADE ON UPDATE CASCADE
+                )
+                """)
+            try db.execute(sql: """
+                CREATE TABLE sessionPoolLength (
+                  deviceId TEXT NOT NULL,
+                  startTs INTEGER NOT NULL,
+                  sport TEXT NOT NULL,
+                  source TEXT NOT NULL,
+                  idx INTEGER NOT NULL,
+                  lengthStartTs REAL NOT NULL,
+                  seconds REAL NOT NULL,
+                  meters REAL NOT NULL,
+                  strokes INTEGER,
+                  style TEXT,
+                  PRIMARY KEY (deviceId, startTs, sport, source, idx),
+                  FOREIGN KEY (deviceId, startTs, sport)
+                    REFERENCES workout(deviceId, startTs, sport) ON DELETE CASCADE ON UPDATE CASCADE
+                )
+                """)
+            try db.execute(sql: """
+                CREATE TABLE thresholdDecision (
+                  kind TEXT NOT NULL,
+                  decidedAt INTEGER NOT NULL,
+                  answer TEXT NOT NULL,
+                  value REAL NOT NULL,
+                  low REAL NOT NULL,
+                  high REAL NOT NULL,
+                  method TEXT NOT NULL,
+                  PRIMARY KEY (kind, decidedAt)
+                )
+                """)
+        }
+
+        // Races (2026-12-22): what belongs to a race but not into a training plan, which travels as JSON with every
+        // edit: the points of a course, shoes and which run was in which pair, sweat tests and the last weather
+        // answers. One small document table for all of it, see `RaceRecordStore`.
+        // Analysis migration required: no. The wearer's input and a cache; nothing derived is stored.
+        migrator.registerMigration("v131-race-records") { db in
+            try db.execute(sql: """
+                CREATE TABLE raceRecord (
+                  kind TEXT NOT NULL,
+                  id TEXT NOT NULL,
+                  json TEXT NOT NULL,
+                  updatedAt INTEGER NOT NULL,
+                  PRIMARY KEY (kind, id)
+                )
+                """)
+        }
+
+        // A WHOOP that was worn before it was paired here (2026-12-23): when each strap was paired, and the records on
+        // it from before that, set aside until the wearer decides. See `StrapPairingStore`. A strap paired before this
+        // migration has no row, and nothing changes for it.
+        // Analysis migration required: no. The records are outside every table the analysis reads.
+        migrator.registerMigration("v132-older-strap-records") { db in
+            try StrapPairingSchema.create(db)
+        }
+
+        // v133: the in-band `@82` SpO2 percentages, kept for good. `v18AuxSample` keeps only its newest 604,800 rows
+        // per device (about seven days), so every reading older than that was deleted with no copy left anywhere.
+        // `spo2PctSample` (deviceId, ts, pct) is filled by a trigger on `v18AuxSample`, so every writer of that
+        // table fills it, and is backfilled here from the aux rows still stored. Raw in-band bytes (70...100), never
+        // pruned, about 5,000 rows a week, and only from a 5.0/MG. `IF NOT EXISTS` and `OR IGNORE`, because builds of the vishk23 lineage
+        // made the same table under `v34-spo2-pct-durable`. See `Spo2PctArchive`. New raw table; nothing reads it
+        // for a score. Analysis migration required: no.
+        migrator.registerMigration("v133-spo2-pct-durable") { db in
+            try Spo2PctArchive.migrate(db)
+        }
+>>>>>>> v13.2.0-dx
         return migrator
+    }
+}
+
+/// The move of the Apple Watch registry row from "apple-health" to "apple-watch": once as a migration, and again
+/// whenever the registry is loaded (`DeviceRegistryStore.foldOldWatchRow`). A build from before the move that ran
+/// once more on the same store wrote the old row back, and the migration never runs twice, so the wearer saw two
+/// Apple Watches from then on.
+public enum AppleWatchDeviceIdMigration {
+    public static let oldId = "apple-health"
+    public static let newId = HealthPlatformDevice.appleWatch
+
+    static func migrate(_ db: Database) throws {
+        let isWatch = try Bool.fetchOne(db, sql: """
+            SELECT 1 FROM pairedDevice WHERE id = ? AND sourceKind = 'liveAppleWatch'
+            """, arguments: [oldId]) ?? false
+        guard isWatch else { return }
+        let taken = try Bool.fetchOne(db, sql: "SELECT 1 FROM pairedDevice WHERE id = ?", arguments: [newId]) ?? false
+        if taken {
+            // A store that holds both keeps the newer row and drops the old registry entry only. When the old one
+            // was the device in use, the new one takes that over, so the registry never loses its active device.
+            let wasActive = try Bool.fetchOne(db, sql: """
+                SELECT 1 FROM pairedDevice WHERE id = ? AND status = 'active'
+                """, arguments: [oldId]) ?? false
+            try db.execute(sql: "DELETE FROM pairedDevice WHERE id = ?", arguments: [oldId])
+            if wasActive {
+                try db.execute(sql: "UPDATE pairedDevice SET status = 'active' WHERE id = ?", arguments: [newId])
+            }
+        } else {
+            try db.execute(sql: "UPDATE pairedDevice SET id = ? WHERE id = ?", arguments: [newId, oldId])
+        }
+        if try db.tableExists("dayOwnership") {
+            try db.execute(sql: "UPDATE dayOwnership SET deviceId = ? WHERE deviceId = ?", arguments: [newId, oldId])
+        }
     }
 }

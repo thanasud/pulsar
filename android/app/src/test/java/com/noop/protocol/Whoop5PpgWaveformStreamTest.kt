@@ -32,8 +32,7 @@ class Whoop5PpgWaveformStreamTest {
 
     /**
      * #2019: the absolute optical code the deltas below are measured FROM, at frame-abs 23. It is what
-     * makes the window reconstructable, and what was thrown away before: 378,307 is a valid 20-bit code,
-     * while every delta is NEGATIVE, which no absolute optical reading can be.
+     * makes the window reconstructable, and what was thrown away before.
      */
     private val expectedBaseCode = 378_307L
 
@@ -70,10 +69,9 @@ class Whoop5PpgWaveformStreamTest {
     }
 
     /**
-     * The reconstruction, on the real captured window. Every absolute sample must land inside the 20-bit
-     * ADC domain, which is the check that says the base and the deltas belong together: read as absolute
-     * values the stored deltas are all NEGATIVE, and no optical reading can be. The excursion is 4.2% of
-     * the base, an ordinary PPG perfusion index.
+     * The reconstruction, on the real captured window. Every absolute sample must land inside the signed
+     * 20-bit ADC domain, which is the check that says the base and the deltas belong together. The
+     * excursion is 4.2% of the base, an ordinary PPG perfusion index.
      */
     @Test
     fun theWindowReconstructsIntoTheOpticalDomain() {
@@ -86,8 +84,8 @@ class Whoop5PpgWaveformStreamTest {
         val absolute = ppgWaveformAbsolute(row.baseCode, row.samples)!!
         assertEquals("one absolute code plus 24 deltas is a 25-sample window", 25, absolute.size)
         assertEquals(expectedBaseCode, absolute.first())
-        assertTrue("every sample must sit in the 20-bit ADC domain",
-            absolute.all { it in 0 until (1L shl 20) })
+        assertTrue("every sample must sit in the signed 20-bit ADC domain",
+            absolute.all { it in -(1L shl 19) until (1L shl 19) })
         assertEquals(362_532L, absolute.last())
         // And a legacy row, whose base was never stored, is honestly unreconstructable rather than
         // silently reconstructed from a fabricated zero.

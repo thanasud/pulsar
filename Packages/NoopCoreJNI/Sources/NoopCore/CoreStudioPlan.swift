@@ -74,9 +74,10 @@ enum CoreStudioPlan {
             guard var session = CoreStudio.decode(StudioSession.self, args["session"]) else {
                 return CoreStudio.error("session")
             }
-            if let edit = args["edit"] as? [String: Any] { session = edited(session, edit) }
+            let profile = CoreStudio.decode(StudioSetup.self, args["setup"])?.effectiveProfile(studio.profile)
+            if let edit = args["edit"] as? [String: Any] { session = edited(session, edit, profile: profile) }
             let original = CoreStudio.decode(StudioSession.self, args["original"]) ?? session
-            return CoreStudio.object(await sheet(session, original: original, plan: CoreStudio.plan(args),
+            return CoreStudio.object(await sheet(session, original: original, profile: profile, plan: CoreStudio.plan(args),
                                                  week: int(args["week"]),
                                                  wantsRoutine: (args["wantsRoutine"] as? Bool) ?? false,
                                                  studio: studio, host: host))
@@ -230,9 +231,14 @@ enum CoreStudioPlan {
 
     // MARK: StudioSessionSheet
 
-    /// The sheet's day and length edits, as its picker and stepper make them.
-    private static func edited(_ session: StudioSession, _ edit: [String: Any]) -> StudioSession {
+    /// The sheet's edits, as its picker, stepper, ride menu and treadmill switch make them.
+    private static func edited(_ session: StudioSession, _ edit: [String: Any], profile: AthleteProfile?) -> StudioSession {
         var s = session
+        if let index = int(edit["ride"]), let profile {
+            let rides = StudioSessionSheetLogic.rides(for: s, profile: profile)
+            if rides.indices.contains(index) { s = rides[index].session }
+        }
+        if let on = edit["treadmill"] as? Bool { s = StudioSessionSheetLogic.setTreadmill(s, on) }
         if let raw = int(edit["weekday"]), let day = TrainingWeekday(rawValue: raw) { s.weekday = day }
         if let step = int(edit["minutesStep"]) { s.minutes = min(max(s.minutes + 5 * step, 10), 240) }
         if let index = int(edit["removeDrill"]), case .mobility(var drills) = s.content, drills.indices.contains(index) {
@@ -242,7 +248,7 @@ enum CoreStudioPlan {
         return s
     }
 
-    static func sheet(_ session: StudioSession, original: StudioSession, plan: StudioPlan?, week: Int?,
+    static func sheet(_ session: StudioSession, original: StudioSession, profile: AthleteProfile?, plan: StudioPlan?, week: Int?,
                       wantsRoutine: Bool, studio: StudioController, host: CoreStudio.Host) async -> [String: Any] {
         let kind: String
         var drills: [[String: Any]] = []
@@ -269,6 +275,9 @@ enum CoreStudioPlan {
             "weekdays": TrainingWeekday.allCases.map { ["value": $0.rawValue, "name": StudioWeekdayText.name($0)] },
         ]
         out["session"] = CoreStudio.encode(session)
+        out["tip"] = StudioSessionText.tip(session)
+        out["rides"] = profile.map { StudioSessionSheetLogic.rides(for: session, profile: $0).map(\.label) } ?? []
+        out["treadmill"] = StudioSessionSheetLogic.treadmill(session)
         if let plan, let week {
             await host.loadGuidance()
             let lowEnergy = host.studioLowEnergy && week == studio.currentWeekIndex(of: plan)
@@ -282,23 +291,12 @@ enum CoreStudioPlan {
         return out
     }
 
-    /// The strength session's own routine among today's open ones (the iPhone's `hub.openRoutines(on:)`), nil for any
-    /// other day or a routine the logger does not hold: only today's routines start from a sheet.
+    /// The strength session's own routine among today's open ones of the plan (`StudioPlanSync.todayRoutines`, as the
+    /// iPhone), nil for any other day or a routine the logger does not hold: only today's routines start from a sheet.
     private static func todayRoutine(_ session: StudioSession, plan: StudioPlan, week: Int,
                                      host: CoreStudio.Host) async -> UUID? {
-        let store = host.reader.store
-        let date = Date()
-        let today = StoreReader.localDayKey(date)
-        let iso = (Calendar.current.component(.weekday, from: date) + 5) % 7 + 1
-        guard let weekday = TrainingWeekday(rawValue: iso),
-              let training = try? await store.trainingPlan(weekStartsOn: .monday) else { return nil }
-        let planned = training.routines(day: today, weekday: weekday)
-        let nowTs = Int(date.timeIntervalSince1970)
-        let workouts = (try? await store.nativeWorkouts(from: nowTs - 2 * 86_400, to: nowTs + 86_400)) ?? []
-        let open = Set(PlannedToday.openRoutineIds(planned.map(\.id), day: today, workouts: workouts))
-        let skipped = await PlanSkipping.skipped(store: store, day: today)
-        let openRoutines = planned.filter { open.contains($0.id) && !skipped.contains($0.id) }
-        return StudioMaterialize.routine(of: session, planId: plan.id, week: week, among: openRoutines)?.id
+        let open = await StudioPlanSync.todayRoutines(store: host.reader.store, today: StoreReader.localDayKey(Date()))
+        return StudioMaterialize.routine(of: session, planId: plan.id, week: week, among: open)?.id
     }
 
     // MARK: StudioForecastPage, StudioOutlookRow

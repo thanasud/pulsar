@@ -72,12 +72,12 @@ public struct StoreReader: Sendable {
 
     /// The subset of [workoutNamespaces] a DELETE may touch: the strap namespaces only.
     ///
-    /// Imported history is read-only here (an Apple Health or Health Connect session is removed by its own path,
-    /// `WhoopStore.removeImportedWorkout`), and that is enforced everywhere else: the row menu offers only
-    /// "Duplicate as manual…" for an imported row, `bulkDeleteWorkouts` skips those classes outright, and
+    /// Imported history is read-only here (an imported session the wearer deletes goes by its own path,
+    /// `WhoopStore.removeImportedWorkout`, which also keeps it from coming back), and that is enforced everywhere else:
+    /// the row menu never edits an imported row, `bulkDeleteWorkouts` skips those classes outright, and
     /// `mergeWorkouts` refuses them with "never rewrite imported history". A delete that swept the import
     /// namespaces would reach underneath all three guards and destroy a wearer's imported Apple Health,
-    /// Hevy/Liftosaur or FIT/GPX/TCX row, which nothing in the UI ever offers to remove.
+    /// Hevy/Liftosaur or FIT/GPX/TCX row, which the next import would then bring back.
     ///
     /// That a cross-source twin is COLLAPSED into one row at display time does not license deleting the
     /// imported half of the pair: the dedup is a presentation decision, and the surviving import is
@@ -457,8 +457,10 @@ public struct StoreReader: Sendable {
         // API-synced Hevy sessions deliberately use their own source so an export and its API twin can be
         // fused instead of one silently overwriting the other. #29: imported activity FILES (FIT / GPX /
         // TCX) live under "activity-file", or a successful file import never appears here at all.
-        for id in Self.workoutNamespaces(rawIds: rawPhysiologyReadIds) {
-            let page = await pagedWorkoutRows(deviceId: id, from: lo, to: hi)
+        let namespaces = Self.workoutNamespaces(rawIds: rawPhysiologyReadIds)
+        let bySource = (try? await store.workouts(deviceIds: namespaces, from: lo, to: hi)) ?? [:]
+        for id in namespaces {
+            let page = bySource[id] ?? []
             rows += id == WorkoutSource.ouraSource ? page.map(WorkoutSource.normalizedOuraRow) : page
         }
         // Native sessions remain normalized in the training tables. Their read-time envelope makes
@@ -472,20 +474,6 @@ public struct StoreReader: Sendable {
         let spans = WorkoutSource.parseDismissedSpans(dismissedDetectedSpans)
         let filtered = rows.filter { !WorkoutSource.isDismissed($0, spans: spans) }
         return filtered.sorted { $0.startTs > $1.startTs }
-    }
-
-    private func pagedWorkoutRows(deviceId: String, from: Int, to: Int) async -> [WorkoutRow] {
-        let pageSize = 500
-        var offset = 0
-        var values: [WorkoutRow] = []
-        while true {
-            let page = (try? await store.workouts(deviceId: deviceId, from: from, to: to,
-                                                  limit: pageSize, offset: offset)) ?? []
-            values.append(contentsOf: page)
-            guard page.count == pageSize else { break }
-            offset += pageSize
-        }
-        return values
     }
 
     /// The names of the strength sessions starting in the window, keyed by

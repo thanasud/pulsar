@@ -1,4 +1,5 @@
 import Foundation
+import WhoopStore
 
 /// Local, conservative evidence about when a user repeatedly rejects a kind of session. This is not a
 /// recommendation engine and never changes a plan: it gives the coach a small, auditable hypothesis to
@@ -290,7 +291,7 @@ struct CoachTrainingPreferences {
     }
 
     private static func dayDate(_ day: String) -> Date? {
-        let parts = day.split(separator: "-").compactMap { Int($0) }
+        let parts = DayKeyNumbers.of(day)
         guard parts.count == 3 else { return nil }
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }

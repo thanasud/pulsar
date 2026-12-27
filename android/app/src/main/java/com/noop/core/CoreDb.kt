@@ -145,7 +145,7 @@ object CoreDb {
     }
 
     /** The rows a reading statement returns. */
-    suspend fun query(sql: String, params: Map<String, Any?> = emptyMap()): List<Row> = withContext(Dispatchers.IO) {
+    suspend fun query(sql: String, params: Map<String, Any?> = emptyMap()): List<Row> = withContext(CoreThreads.store) {
         queryBlocking(sql, params)
     }
 
@@ -155,7 +155,7 @@ object CoreDb {
     }
 
     /** The rows a reading statement with positional `?` arguments returns. */
-    suspend fun queryPositional(sql: String, values: List<Any?>): List<Row> = withContext(Dispatchers.IO) {
+    suspend fun queryPositional(sql: String, values: List<Any?>): List<Row> = withContext(CoreThreads.store) {
         queryPositionalBlocking(sql, values)
     }
 
@@ -174,7 +174,7 @@ object CoreDb {
     }
 
     /** Runs positional statements in one transaction of the core's store; nothing is written on an error. */
-    suspend fun execPositional(statements: List<Pair<String, List<Any?>>>): Written = withContext(Dispatchers.IO) {
+    suspend fun execPositional(statements: List<Pair<String, List<Any?>>>): Written = withContext(CoreThreads.store) {
         execPositionalBlocking(statements)
     }
 

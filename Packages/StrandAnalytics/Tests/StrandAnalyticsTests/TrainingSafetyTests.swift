@@ -89,4 +89,19 @@ final class TrainingSafetyTests: XCTestCase {
         // A warning sign reported after the morning's advice replaces it, like a raised illness signal.
         XCTAssertEqual(MorningAdvice.held(stop, given: free).reason, .safety)
     }
+
+    /// "You are recovered enough" needs a measured night: with a session planned and no night, the advice said it anyway.
+    func testAPlannedDayWithoutAMeasuredNightDoesNotCallTheWearerRecovered() {
+        func advice(_ charge: Double?, _ night: AdviceNight, trained: Bool = false) -> MorningAdviceReading {
+            MorningAdvice.resolve(MorningAdviceInput(charge: charge, night: night, plannedToday: true, trainedToday: trained))
+        }
+        XCTAssertEqual(advice(nil, .missing).reason, .noNight)
+        XCTAssertEqual(advice(nil, .missing).stance, .steady, "the plan itself stands")
+        XCTAssertEqual(advice(nil, .pending, trained: true).reason, .noNight, "done before the night arrived")
+        XCTAssertEqual(advice(nil, .pending).state, .waitingForNight)
+        XCTAssertEqual(advice(80, .scored).reason, .planned)
+        XCTAssertEqual(advice(50, .scored).reason, .plannedShorter)
+        // The night arriving later replaces it.
+        XCTAssertEqual(MorningAdvice.held(advice(80, .scored), given: advice(nil, .missing)).reason, .planned)
+    }
 }

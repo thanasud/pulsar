@@ -309,6 +309,63 @@ public enum HRVAnalyzer {
         return pairs < 1 ? nil : Double(nn50) / Double(pairs) * 100.0
     }
 
+    // MARK: - Successive-difference correlation readout (report-only)
+
+    /// Fewest lag-1 pairs (three adjacent cleaned beats each) `successiveDiffAcf1` judges a series on.
+    /// Below it the estimate is noisier than what it is meant to show.
+    public static let minAcf1Pairs = 30
+
+    /// Lag-1 autocorrelation of the gap-aware successive differences (the same ΔNN that `rmssdGapAware`
+    /// squares), or nil with fewer than `minAcf1Pairs` lag-1 pairs or no spread. REPORT-ONLY: nothing
+    /// gates or scores on it.
+    ///
+    /// Reference values, each under its own assumption: uncorrelated beat-to-beat changes give about 0,
+    /// and slow drift pushes it towards +1. White noise on the interval values gives −0.5, and white noise
+    /// on the beat times gives −2/3, because each timing error enters two intervals with opposite signs. A
+    /// pure breathing sinusoid sampled once per beat gives cos(2πf), with f in breaths per beat: about 0 at
+    /// 15 breaths/min and 60 bpm, and −0.5 only at one breath every 3 beats. Real series mix these, and how
+    /// the series is built matters too: missed or merged beats, and beats joined across a gap whose
+    /// timestamps don't line up, can also push it negative. So it describes how successive changes relate,
+    /// not where they come from. It does not measure timing error or its share of RMSSD, and no validated
+    /// cut-off exists, so it is a number in the diagnostic log and not a gate.
+    ///
+    /// A difference needs two adjacent beats and a lag-1 pair needs three, so a dropped beat breaks both.
+    /// It is the Pearson correlation of the matched pairs only: each side is centred on its own mean over
+    /// those pairs, so a difference that belongs to no pair has no effect, and the result stays in −1...1
+    /// however fragmented the series is.
+    /// Core only: Android reads the diagnostic line from the shared core and has no Kotlin copy.
+    public static func successiveDiffAcf1(_ nn: [Double], _ contiguous: [Bool]) -> Double? {
+        precondition(nn.count == contiguous.count, "nn and contiguous must be the same length")
+        guard nn.count >= 3 else { return nil }
+        var diff = [Double](repeating: 0, count: nn.count)
+        for i in 1..<nn.count where contiguous[i] { diff[i] = nn[i] - nn[i - 1] }
+        // Pass 1: the means of the current and previous differences over the matched pairs only.
+        var curSum = 0.0
+        var prevSum = 0.0
+        var pairs = 0
+        for i in 2..<nn.count where contiguous[i] && contiguous[i - 1] {
+            curSum += diff[i]
+            prevSum += diff[i - 1]
+            pairs += 1
+        }
+        guard pairs >= minAcf1Pairs else { return nil }
+        let curMean = curSum / Double(pairs)
+        let prevMean = prevSum / Double(pairs)
+        // Pass 2: Pearson correlation of those pairs.
+        var lagSum = 0.0
+        var curSq = 0.0
+        var prevSq = 0.0
+        for i in 2..<nn.count where contiguous[i] && contiguous[i - 1] {
+            let a = diff[i] - curMean
+            let b = diff[i - 1] - prevMean
+            lagSum += a * b
+            curSq += a * a
+            prevSq += b * b
+        }
+        guard curSq > 0, prevSq > 0 else { return nil }
+        return lagSum / (curSq * prevSq).squareRoot()
+    }
+
     // MARK: - Windowed analysis
 
     /// Compute HRV (RMSSD/SDNN/meanNN/pNN50) over the RR intervals whose ts falls

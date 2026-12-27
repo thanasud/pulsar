@@ -1,4 +1,6 @@
 import XCTest
+import StrandAnalytics
+import StrandCore
 import WhoopStore
 @testable import Strand
 
@@ -14,29 +16,30 @@ final class TrendsPresentationTests: XCTestCase {
 
     func testSparseHistoryWidensEachMetricIndependently() {
         let rows = [day("2026-07-01", recovery: 61), day("2026-09-06", recovery: nil)]
-        let metrics = TrendsView.prepare(days: rows, rest: ["2026-09-06": 78], range: .week, now: now)
-        XCTAssertEqual(metrics["recovery"]?.effective, .quarter)
-        XCTAssertEqual(metrics["recovery"]?.points.map(\.value), [61])
-        XCTAssertEqual(metrics["rest"]?.effective, .week)
-        XCTAssertEqual(metrics["rest"]?.points.map(\.value), [78])
-        XCTAssertEqual(metrics["rhr"]?.points.map(\.value), [52])
+        let recovery = HostedTrendData.resolve(days: rows, selected: .week, now: now) { $0.recovery }
+        XCTAssertEqual(recovery.effective, .quarter)
+        XCTAssertEqual(recovery.points.map(\.value), [61])
+        let pulse = HostedTrendData.resolve(days: rows, selected: .week, now: now) { $0.restingHr.map(Double.init) }
+        XCTAssertEqual(pulse.effective, .week)
+        XCTAssertEqual(pulse.points.map(\.value), [52])
     }
 
-    func testRestCorrectionAtUnchangedDayCountChangesPreparedChart() {
-        let rows = [day("2026-09-06", recovery: 70)]
-        let before = TrendsView.prepare(days: rows, rest: ["2026-09-06": 60], range: .week, now: now)
-        let after = TrendsView.prepare(days: rows, rest: ["2026-09-06": 85], range: .week, now: now)
-        XCTAssertEqual(before["rest"]?.points.map(\.value), [60])
-        XCTAssertEqual(after["rest"]?.points.map(\.value), [85])
-        XCTAssertEqual(before["recovery"]?.points.map(\.value), after["recovery"]?.points.map(\.value))
+    func testEmptyHistoryProducesAnHonestEmptyWindow() {
+        let resolved = HostedTrendData.resolve(days: [], selected: .week, now: now) { $0.recovery }
+        XCTAssertTrue(resolved.points.isEmpty)
+        XCTAssertEqual(resolved.effective, .all)
     }
 
-    func testEmptyHistoryProducesHonestEmptyWindows() {
-        let metrics = TrendsView.prepare(days: [], rest: [:], range: .week, now: now)
-        XCTAssertEqual(metrics.count, 5)
-        for metric in metrics.values {
-            XCTAssertTrue(metric.points.isEmpty)
-            XCTAssertEqual(metric.effective, .all)
-        }
+    /// The shared page keeps every figure of a day the chart draws, and a corrected Rest score reaches it.
+    func testACorrectedRestScoreReachesThePage() {
+        var input = TrendsPageInput()
+        input.scores = TrendsScores(charge: ["2026-09-06": 70], effort: [:], rest: ["2026-09-06": 60])
+        input.dataDays = ["2026-09-06"]
+        let before = TrendsPageModel.make(input, spanDays: 7, today: "2026-09-07")
+        input.scores.rest["2026-09-06"] = 85
+        let after = TrendsPageModel.make(input, spanDays: 7, today: "2026-09-07")
+        XCTAssertEqual(before.points.compactMap(\.rest), [60])
+        XCTAssertEqual(after.points.compactMap(\.rest), [85])
+        XCTAssertEqual(before.points.compactMap(\.charge), after.points.compactMap(\.charge))
     }
 }

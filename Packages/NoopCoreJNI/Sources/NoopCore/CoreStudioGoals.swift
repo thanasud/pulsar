@@ -29,7 +29,7 @@ enum CoreStudioGoals {
             guard let index = (args["tile"] as? NSNumber)?.intValue, StudioGoal.tiles.indices.contains(index) else {
                 return CoreStudio.error("tile")
             }
-            let opened = StudioGoalStackLogic.tap(StudioGoal.tiles[index], stack: &b.goals)
+            let opened = StudioGoalStackLogic.tap(StudioGoal.tiles[index], stack: &b.goals, quick: b.isQuick)
             b.dropPlayedDaysOfRemovedGoals()
             CoreStudioBuilder.builders[id] = b
             return withOpen(CoreStudioBuilder.page(id, studio: studio, host: host), opened?.id)
@@ -147,7 +147,11 @@ enum CoreStudioGoals {
         for (key, value) in change {
             switch key {
             case "distance": if let m = (value as? NSNumber)?.doubleValue { s.goal.distanceM = m }
-            case "family": if let f = PlannedDay.Family(rawValue: value as? String ?? "") { s.goal.family = f }
+            case "family": if let f = PlannedDay.Family(rawValue: value as? String ?? "") { StudioGoalDetailLogic.setFamily(&s.goal, f) }
+            case "format":
+                if let f = StudioMultisport.Format(rawValue: value as? String ?? "") { StudioGoalDetailLogic.setFormat(&s.goal, f) }
+            case "weakSide": StudioGoalDetailLogic.setWeakSide(&s.goal, PlannedDay.Family(rawValue: value as? String ?? ""))
+            case "openWater": s.goal.openWater = (value as? Bool) == true ? true : nil
             case "tier": if let t = StudioGoal.EventTier(rawValue: value as? String ?? "") { s.goal.tier = t }
             case "raceDay": if let d = value as? String, StudioDay.weekday(d) != nil { s.raceDay = d }
             case "hasTime": s.hasTime = (value as? Bool) ?? false
@@ -188,7 +192,15 @@ enum CoreStudioGoals {
         var out: [String: Any] = ["sheet": s.json, "title": StudioGoalText.title(g), "kind": g.kind.rawValue]
         switch g.kind {
         case .race:
-            out["distances"] = StudioGoalDetailLogic.distances.map { ["label": $0.0, "meters": $0.1] as [String: Any] }
+            if let m = g.multisport {
+                out["multisport"] = [
+                    "header": StudioMultisportText.tile, "format": m.format.rawValue, "legs": StudioMultisportText.legs(m.format),
+                    "weakSide": m.weakLeg?.rawValue ?? "", "shares": StudioMultisportText.shares(m),
+                    "formats": StudioMultisport.Format.allCases.map { ["key": $0.rawValue, "name": StudioMultisportText.name($0)] },
+                    "sides": m.format.families.map { ["key": $0.rawValue, "name": StudioKind.name($0)] },
+                ] as [String: Any]
+            }
+            out["distances"] = StudioGoalDetailLogic.distances(with: s.goal).map { ["label": $0.0, "meters": $0.1] as [String: Any] }
             out["families"] = StudioGoalDetailLogic.raceFamilies.map { ["key": $0.rawValue, "name": StudioKind.name($0)] }
             out["tier"] = (g.tier ?? .a).rawValue
             out["raceDayText"] = StudioDateText.dayOfMonth(s.raceDay)
@@ -224,6 +236,9 @@ enum CoreStudioGoals {
                                    StudioGoalDetailLogic.playedMinutesRange.upperBound, StudioGoalDetailLogic.playedMinutesStep]
         case .health, .mobility, .maintain:
             break
+        }
+        if StudioGoalDetailLogic.offersOpenWater(g) {
+            out["openWater"] = ["on": g.openWater == true, "note": StudioMultisportText.openWaterNote] as [String: Any]
         }
         return CoreStudio.object(out)
     }

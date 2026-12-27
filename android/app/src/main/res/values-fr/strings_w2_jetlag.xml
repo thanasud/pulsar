@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Forge wave 2: the jet-lag plan (iOS ForgeJetLag.swift). English only; the translation pass adds the languages. -->
+<resources>
+    <string name="w2_jetlag_title">Changement de fuseau horaire</string>
+    <string name="w2_jetlag_all_in">Planifier un changement de fuseau horaire</string>
+    <string name="w2_jetlag_all_in_sub">Horaires de lumière et de sommeil pour un voyage</string>
+    <plurals name="w2_jetlag_hours_ahead">
+        <item quantity="one">%d heure d\'avance</item>
+        <item quantity="many">%d heures d\'avance</item>
+        <item quantity="other">%d heures d\'avance</item>
+    </plurals>
+    <plurals name="w2_jetlag_hours_behind">
+        <item quantity="one">%d heure de retard</item>
+        <item quantity="many">%d heures de retard</item>
+        <item quantity="other">%d heures de retard</item>
+    </plurals>
+    <string name="w2_jetlag_hm_ahead">%1$d h %2$d min d\'avance</string>
+    <string name="w2_jetlag_hm_behind">%1$d h %2$d min de retard</string>
+    <string name="w2_jetlag_card_day">Jour %1$d sur %2$d : %3$s par rapport à avant.</string>
+    <string name="w2_jetlag_card_today">Aujourd\'hui : lumière du jour de %1$s à %2$s, lumière faible de %3$s à %4$s, coucher vers %5$s.</string>
+    <string name="w2_jetlag_see_plan">Voir le plan</string>
+    <string name="w2_jetlag_not_this_trip">Pas pour ce voyage</string>
+    <string name="w2_jetlag_not_this_trip_hint">cesser de proposer le plan pour ce voyage</string>
+    <string name="w2_jetlag_notification_title">Nouveau fuseau horaire</string>
+    <string name="w2_jetlag_notification_body">Ton téléphone est maintenant à %1$s. Forge a un plan de lumière et de sommeil pour aider ton horloge interne à suivre.</string>
+    <string name="w2_jetlag_channel">Changements de fuseau horaire</string>
+    <string name="w2_jetlag_day_of">Jour %1$d sur %2$d de ton plan</string>
+    <string name="w2_jetlag_starts">Début le %1$s, %2$d jours</string>
+    <string name="w2_jetlag_ended">Ce plan est terminé. Ton horloge interne devrait être à l\'heure locale à présent.</string>
+    <string name="w2_jetlag_pace">Ton horloge interne se décale d\'environ une heure par jour. Ce plan fait passer ton sommeil de l\'heure d\'avant à l\'heure locale en %1$d jours.</string>
+    <string name="w2_jetlag_basis_standard">Il part d\'une nuit standard, de %1$s à %2$s, car le bracelet n\'a pas encore vu assez de tes nuits.</string>
+    <string name="w2_jetlag_basis_nights">Il part de ton sommeil habituel avant le voyage, de %1$s à %2$s, d\'après tes %3$d dernières nuits.</string>
+    <string name="w2_jetlag_guidance">Conseils généraux issus de la recherche sur l\'horloge interne, la lumière et les horaires de sommeil, pas une mesure de ton horloge interne. Les heures sont l\'heure locale de ta destination.</string>
+    <string name="w2_jetlag_day">Jour %1$d</string>
+    <string name="w2_jetlag_today">Aujourd\'hui</string>
+    <string name="w2_jetlag_light">Cherche la lumière du jour de %1$s à %2$s</string>
+    <string name="w2_jetlag_dim">Garde une lumière faible de %1$s à %2$s</string>
+    <string name="w2_jetlag_bed">Coucher vers %1$s, lever vers %2$s</string>
+    <string name="w2_jetlag_coffee">Si tu bois du café, le dernier avant %1$s</string>
+    <string name="w2_jetlag_no_plan_needed">Ton horloge interne a moins d\'une heure d\'écart et suit en moins d\'un jour, aucun plan nécessaire.</string>
+    <string name="w2_jetlag_plan_different">Planifier un autre voyage</string>
+    <string name="w2_jetlag_decline">Ne pas le proposer pour ce voyage</string>
+    <string name="w2_jetlag_decline_sub">Pas de carte sur Aujourd\'hui et pas de notification</string>
+    <string name="w2_jetlag_remove">Supprimer le voyage</string>
+    <string name="w2_jetlag_remove_confirm">Supprimer ce voyage ?</string>
+    <string name="w2_jetlag_cancel">Annuler</string>
+    <string name="w2_jetlag_empty_title">Aucun voyage prévu</string>
+    <string name="w2_jetlag_empty_body">Tu traverses des fuseaux horaires ? Indique où tu vas et quand, et Forge planifie la lumière et le sommeil jour après jour à partir de tes nuits habituelles. Quand ton téléphone change de fuseau horaire de deux heures ou plus, Forge te le propose de lui-même.</string>
+    <string name="w2_jetlag_plan_trip">Planifier un voyage</string>
+    <string name="w2_jetlag_difference">Décalage horaire</string>
+    <string name="w2_jetlag_same_time">Même heure qu\'ici</string>
+    <string name="w2_jetlag_of_here">%1$s par rapport à ici</string>
+    <string name="w2_jetlag_travel_day">Jour de voyage</string>
+    <string name="w2_jetlag_only_difference">Seul le décalage horaire est conservé, jamais ta destination.</string>
+    <string name="w2_jetlag_make_plan">Créer le plan</string>
+    <string name="w2_jetlag_choose">Choisir</string>
+</resources>

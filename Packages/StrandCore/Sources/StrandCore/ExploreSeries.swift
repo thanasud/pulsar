@@ -57,7 +57,8 @@ extension StoreReader {
 
         // day → value, lowest-priority source first; higher-priority sources overwrite per day so a
         // real import always wins over the computed strap value.
-        var byDay: [String: Double] = [:]
+        // The zone minutes NOOP counts itself stand lowest, so an imported day keeps the import's figure.
+        var byDay = await countedZoneMinutes(for: key, from: from, to: to)
 
         // Layer 3 (lowest): merged daily column for keys that have one. `self.days` is the published
         // imported ∪ computed daily cache (parameter `days` is the lookback window, not this).
@@ -73,6 +74,14 @@ extension StoreReader {
         // strap's value, applied last, wins per day).
         for id in computedReadIds.reversed() {
             for p in (try? await store.metricSeries(deviceId: id, key: key, from: from, to: to)) ?? [] { byDay[p.day] = p.value }
+        }
+        // Rest as Today's ring builds it (`TodaySnapshot.restValue`): the day's row stands over the stored point, which
+        // follows a corrected night only with the next pass. A night without traits of its own keeps the point it was
+        // scored with. Only an imported figure goes above both.
+        if key == "sleep_performance" {
+            for d in dailyRows where d.day >= from && d.day <= to && traits.hasOwnTraits(d.day) {
+                if let v = MetricResolver.dailyColumn(key: key, day: d, restInputs: traits.inputs(forDay: d.day)) { byDay[d.day] = v }
+            }
         }
         // Layer 1 (highest): the imported export's metricSeries. UNION active strap + canonical (canonical
         // first so the active strap's value wins per day).
@@ -90,7 +99,7 @@ extension StoreReader {
     /// Several Explore series in one store read, each exactly what `exploreSeries(key:…)` answers for it: the
     /// same layers in the same order (daily column, computed, imported; the active strap wins within each), the
     /// same suppressed sleep days and the same skin-temperature scale. Keys with a read of their own (nutrition,
-    /// Rest with its stored traits, any source other than the strap's) are answered one by one. AgeLess reads its
+    /// Rest with its stored traits, the zone minutes, any source other than the strap's) are answered one by one. AgeLess reads its
     /// 34 weekly series this way instead of in 34 queries per id.
     public func exploreSeries(keys: [String], source: String, from: String, to: String,
                               dailyRows: [DailyMetric], suppressedSleepWakeDays: Set<String>) async
@@ -98,7 +107,8 @@ extension StoreReader {
         var out: [String: [(day: String, value: Double)]] = [:]
         var plain: [String] = []
         for key in keys where out[key] == nil && !plain.contains(key) {
-            if source != "my-whoop" || NutritionField(key: key) != nil || key == "sleep_performance" {
+            if source != "my-whoop" || NutritionField(key: key) != nil || key == "sleep_performance"
+                || !HeartZoneMinutes.countedKeys(for: key).isEmpty {
                 out[key] = await exploreSeries(key: key, source: source, from: from, to: to, dailyRows: dailyRows,
                                                suppressedSleepWakeDays: suppressedSleepWakeDays)
             } else {

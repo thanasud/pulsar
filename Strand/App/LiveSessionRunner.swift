@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import StrandAnalytics
+import StrandCore
 import WhoopProtocol
 import WhoopStore
 
@@ -35,8 +36,11 @@ final class LiveSessionRunner: ObservableObject {
     /// Continuous stale time (seconds) after which the session ends itself — the strap is gone, and a
     /// "guarding" screen over no data would be a false promise.
     static let autoEndStaleSec = 600
-    /// Where the guarded HR came from. v1 only coaches the strap's live feed (see `LiveSessionRow.hrSource`).
+    /// Where the guarded HR came from (`LiveSessionRow.hrSource`): the strap's live feed, the default and the
+    /// value every earlier row carries.
     static let hrSource = "whoop"
+    /// The same column when the session guarded an Apple Watch session's heart rate (`AppleWatchDevice.deviceId`).
+    static let watchHrSource = AppleWatchDevice.deviceId
     /// The UI/staleness tick does not need an exact wakeup. A ten-percent tolerance lets the system
     /// coalesce it with nearby work; all elapsed-time math below still uses the wall clock, so it cannot
     /// accumulate drift or change the session totals.
@@ -64,6 +68,8 @@ final class LiveSessionRunner: ObservableObject {
     // MARK: Session wiring (held only while running)
 
     private var engine: LiveSessionEngine?
+    /// The session guards one source: the first live reading fixes it (`LiveHeartRateSourceLock`).
+    private var heartRateLock = LiveHeartRateSourceLock()
     private var timer: Timer?
     /// Sample-arrival tick (background survival) — see the comment where it's armed in `start`.
     private var hrSink: AnyCancellable?
@@ -120,9 +126,12 @@ final class LiveSessionRunner: ObservableObject {
         startTs = now
         lastTickTs = now
         engine = LiveSessionEngine(config: config, startTs: now)
+        heartRateLock.reset()
 
-        // Arm the live feed for the session (a WHOOP 5/MG only streams HR while armed, #681).
+        // Arm the live feed for the session (a WHOOP 5/MG only streams HR while armed, #681), and for a watch
+        // wearer ask the Apple Watch for its session (`LiveHeartRateHub`), released in `end()`.
         model.startRealtimeHR()
+        model.liveHeartRate.acquire(.liveSession)
 
         // Bank the in-progress row immediately (endTs nil) — a mid-session crash still leaves a record.
         persist(row(endTs: nil, band: band))
@@ -139,7 +148,7 @@ final class LiveSessionRunner: ObservableObject {
         // stream when only BLE callbacks are waking us; in the foreground the extra tick is a harmless
         // same-second engine update. Staleness still needs the Timer (no samples = no sink fires), which
         // resumes the moment the app does — the engine then reads the gap honestly as stale.
-        hrSink = model.live.$heartRate.sink { [weak self] _ in
+        hrSink = model.liveHeartRate.$reading.sink { [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
     }
@@ -160,6 +169,7 @@ final class LiveSessionRunner: ObservableObject {
         hapticTask = nil
         hapticWalkUntil = .distantPast
         model?.stopRealtimeHR()
+        model?.liveHeartRate.release(.liveSession)
         model?.setLiveSessionActive(false)
 
         // Prefer the engine's live band (it may have drifted its ceiling on a strong day) over the base.
@@ -182,7 +192,10 @@ final class LiveSessionRunner: ObservableObject {
         let now = Int(Date().timeIntervalSince1970)
         // The engine takes the live reading if one is current, or nil as a plain time tick — staleness
         // is ITS call (never-fabricate: no reading is forwarded as exactly that, not held or guessed).
-        guard let out = engine?.update(now: now, bpm: model?.live.heartRate) else { return }
+        // The one live resolver's reading, from the source this session started on; an Apple Health figure is
+        // never live and reaches the engine as nil.
+        let bpm = heartRateLock.admit(model?.liveHeartRate.live)
+        guard let out = engine?.update(now: now, bpm: bpm) else { return }
 
         // Mirror the engine's clamped accrual for the two out-of-band buckets (it only accrues in-band
         // itself). Same rules: dt clamped to maxAccrualDtSec, nothing accrues on a stale tick.
@@ -250,8 +263,13 @@ final class LiveSessionRunner: ObservableObject {
                     }
                     guard !Task.isCancelled else { return }
                     let loops = pulse.isLong ? 2 : 1
+<<<<<<< HEAD
                     ble?.send(.runHapticsPattern, payload: [2, UInt8(clamping: loops), 0, 0, 0])
                     delayMs = pulse.spacingMs(on: family)
+=======
+                    ble?.buzz(pulses: loops)
+                    delayMs = pulse.durationMs + pulse.gapMs
+>>>>>>> v13.2.0-dx
                 }
             }
             offsetMs = pulses.reduce(0) { $0 + $1.spacingMs(on: family) }
@@ -270,7 +288,8 @@ final class LiveSessionRunner: ObservableObject {
         LiveSessionRow(startTs: startTs, endTs: endTs, chargeAtStart: chargeAtStart,
                        floorBpm: band.floorBpm, ceilingBpm: band.ceilingBpm,
                        inBandSec: output?.inBandSeconds ?? 0, belowSec: belowSec, aboveSec: aboveSec,
-                       pushCount: pushCount, easeCount: easeCount, hrSource: Self.hrSource)
+                       pushCount: pushCount, easeCount: easeCount,
+                       hrSource: heartRateLock.source == .watch ? Self.watchHrSource : Self.hrSource)
     }
 
     /// Idempotent upsert on (deviceId, startTs) — the start write and the end write land on one row.

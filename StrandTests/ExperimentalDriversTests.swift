@@ -144,10 +144,10 @@ final class ExperimentalDriversTests: XCTestCase {
         // Register the Apple Watch exactly as `AppleWatchDevice.device(...)` would: HealthKit source,
         // nil peripheralId, `.liveAppleWatch`.
         registry.add(PairedDevice(
-            id: "apple-health", brand: "Apple", model: "Apple Watch",
+            id: "apple-watch", brand: "Apple", model: "Apple Watch",
             peripheralId: nil, sourceKind: .liveAppleWatch,
             capabilities: [.hr, .hrv, .sleep], status: .paired, addedAt: 0, lastSeenAt: 0))
-        registry.setActive("apple-health")
+        registry.setActive("apple-watch")
 
         var stopWhoopCalls = 0
         var startWhoopCalls = 0
@@ -165,7 +165,7 @@ final class ExperimentalDriversTests: XCTestCase {
             straplog: { strapLogLines.append($0) })
 
         // Drive the transition directly (the same call `start()`'s subscription makes on an active-id change).
-        coordinator.activeDeviceChanged(to: "apple-health")
+        coordinator.activeDeviceChanged(to: "apple-watch")
 
         XCTAssertEqual(stopWhoopCalls, 0, "Activating the Apple Watch must NOT tear down the live WHOOP link")
         XCTAssertEqual(startWhoopCalls, 0, "The HealthKit watch source must not re-scan WHOOP")

@@ -124,12 +124,20 @@ public struct AppleHealthImporter {
         // Locate the export.xml entry by filename anywhere in the archive
         // (Apple nests it under apple_health_export/).
         var target: Entry?
+        // LOCALISED export, as in `findExportXML`: a non-English Health app may name the root file in the device
+        // locale. The only `.xml` at the root or in `apple_health_export/` is taken when no `export.xml` is there.
+        var others: [Entry] = []
         for entry in archive where entry.type == .file {
-            if (entry.path as NSString).lastPathComponent.lowercased() == "export.xml" {
+            let path = entry.path as NSString
+            if path.lastPathComponent.lowercased() == "export.xml" {
                 target = entry
                 break
             }
+            if path.pathExtension.lowercased() == "xml", ["", "apple_health_export"].contains(path.deletingLastPathComponent) {
+                others.append(entry)
+            }
         }
+        if target == nil, others.count == 1 { target = others[0] }
         guard let entry = target else { throw ImportError.missingEntry("export.xml") }
 
         // Decompress export.xml to a temp file (chunks go straight to disk, so RAM stays bounded),
@@ -145,10 +153,9 @@ public struct AppleHealthImporter {
                                     isDirectory: true)
         try? FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
         let tmp = scratch.appendingPathComponent("health-\(UUID().uuidString).xml")
-        FileManager.default.createFile(atPath: tmp.path, contents: nil)
-        guard let handle = try? FileHandle(forWritingTo: tmp) else {
-            throw ImportError.xmlParseFailed("could not open a temp file for import")
-        }
+        // Written once empty so a full disk names itself here (`createFile` only answers false).
+        try Data().write(to: tmp)
+        let handle = try FileHandle(forWritingTo: tmp)
         defer { try? FileManager.default.removeItem(at: tmp) }
 
         var written = 0
@@ -156,12 +163,14 @@ public struct AppleHealthImporter {
         do {
             _ = try archive.extract(entry, bufferSize: 1 << 20) { chunk in
                 written += chunk.count
-                if written > cap { throw ImportError.xmlParseFailed("export.xml too large") }
+                if written > cap { throw ImportError.tooLarge("export.xml") }
                 try handle.write(contentsOf: chunk)
             }
         } catch {
             try? handle.close()
-            throw ImportError.xmlParseFailed("could not read export.xml from zip: \(error.localizedDescription)")
+            // A full disk and an implausible size are their own causes, not a damaged export.
+            if error is ImportError || ImportProblem.isOutOfSpace(error) { throw error }
+            throw ImportError.damagedEntry("could not read export.xml from zip: \(error.localizedDescription)")
         }
         try? handle.close()
 

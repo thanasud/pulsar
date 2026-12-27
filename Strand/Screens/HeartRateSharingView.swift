@@ -15,6 +15,8 @@ import StrandDesign
 struct HeartRateSharingView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var live: LiveState
+    /// The Apple Watch is the active device: its heart rate is not a live stream, so the copy says what sharing needs.
+    @EnvironmentObject var repo: Repository
 
     @AppStorage(HrBroadcaster.defaultsKey) private var phoneBroadcastEnabled = false
     @AppStorage(PuffinExperiment.broadcastHrKey) private var strapBroadcastEnabled = false
@@ -89,7 +91,9 @@ struct HeartRateSharingView: View {
         SettingsSection(
             icon: "iphone.radiowaves.left.and.right",
             title: Self.phoneTitle,
-            blurb: "Acts as a standard Bluetooth heart-rate sensor. Works with every strap. Shares only while this screen is open."
+            blurb: repo.activeDeviceIsAppleWatch
+                ? "Acts as a standard Bluetooth heart-rate sensor. Shares the live heart rate NOOP is receiving, which needs a strap or a chest strap: the Apple Watch does not stream one all day. Shares only while this screen is open."
+                : "Acts as a standard Bluetooth heart-rate sensor. Works with every strap. Shares only while this screen is open."
         ) {
             VStack(alignment: .leading, spacing: NoopMetrics.rowSpacing) {
                 Toggle(isOn: $phoneBroadcastEnabled) {
@@ -128,7 +132,8 @@ struct HeartRateSharingView: View {
                 .font(StrandFont.footnote)
                 .foregroundStyle(StrandPalette.textTertiary)
         } else {
-            Text("No live heart rate yet. Open Live to pair your strap.")
+            Text(repo.activeDeviceIsAppleWatch ? "No live heart rate yet. Sharing needs a strap or a chest strap."
+                                               : "No live heart rate yet. Open Live to pair your strap.")
                 .font(StrandFont.footnote)
                 .foregroundStyle(StrandPalette.textTertiary)
         }

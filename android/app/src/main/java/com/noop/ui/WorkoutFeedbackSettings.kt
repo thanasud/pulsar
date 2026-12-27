@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -26,6 +27,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.noop.R
 import com.noop.analytics.Sport
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Fork (DX23876), Android parity 2026-11-12: the workout's voice and warning choices, as iOS's
@@ -37,9 +40,11 @@ fun WorkoutFeedbackDialog(sport: Sport, gpsEnabled: Boolean, onDismiss: () -> Un
     val c = LocalContext.current
     val imperial = UnitPrefs.distanceSystem(c) == UnitSystem.IMPERIAL
     // Speed or pace, and whether auto-pause applies, are the core's call for this sport.
-    val sportInfo = remember(sport) {
-        com.noop.core.SwiftCore.call("workout.voice.sport", org.json.JSONObject().put("sport", sport.name).toString())
-            ?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
+    val sportInfo by produceState<org.json.JSONObject?>(null, sport) {
+        value = withContext(Dispatchers.IO) {
+            com.noop.core.SwiftCore.call("workout.voice.sport", org.json.JSONObject().put("sport", sport.name).toString())
+                ?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
+        }
     }
     val usesSpeed = sportInfo?.optBoolean("usesSpeed") ?: false
     var voice by remember { mutableStateOf(WorkoutVoicePrefs.enabled(c)) }
@@ -94,7 +99,8 @@ fun WorkoutFeedbackDialog(sport: Sport, gpsEnabled: Boolean, onDismiss: () -> Un
                     notify = on && allowed; notifyDenied = !allowed
                     WorkoutVoicePrefs.setBool(c, WorkoutVoicePrefs.NOTIFICATIONS, on && allowed)
                 }
-                if (notifyDenied) Text(stringResource(R.string.wv_notif_off), style = NoopType.caption, color = Palette.statusWarning)
+                if (notify) WristChannelShortcut(WorkoutVoice.WARNING_CHANNEL)
+                if (notifyDenied) Text(stringResource(R.string.wv_notif_off), style = NoopType.caption, color = Palette.statusWarningForeground)
                 if (gpsEnabled) {
                     SwitchLine(stringResource(R.string.wv_motion), motion) { motion = it; WorkoutVoicePrefs.setBool(c, WorkoutVoicePrefs.MOTION_ALERT, it) }
                     if (motion) {
@@ -115,7 +121,7 @@ fun WorkoutFeedbackDialog(sport: Sport, gpsEnabled: Boolean, onDismiss: () -> Un
                                     { slow = (slow + 30).coerceIn(120.0, 1800.0); WorkoutVoicePrefs.setNumber(c, WorkoutVoicePrefs.SLOW_PACE, slow) })
                         }
                         val invalid = if (usesSpeed) low > high else fast > slow
-                        if (invalid) Text(stringResource(R.string.wv_invalid), style = NoopType.caption, color = Palette.statusWarning)
+                        if (invalid) Text(stringResource(R.string.wv_invalid), style = NoopType.caption, color = Palette.statusWarningForeground)
                     }
                 }
                 Text(stringResource(R.string.wv_warnings_note), style = NoopType.caption, color = Palette.textSecondary)

@@ -313,7 +313,7 @@ struct FoodEditField: View {
     var body: some View {
         HStack(spacing: 12) {
             FoodNutrientBadge(nutrient: nutrient)
-            Text(FoodText.nutrient(nutrient)).font(.system(.callout)).foregroundStyle(ForgeColor.text).lineLimit(1)
+            Text(FoodText.nutrient(nutrient)).font(.system(.callout)).foregroundStyle(ForgeColor.text).lineLimit(2)
             Spacer(minLength: 8)
             TextField("–", value: $value, format: .number.precision(.fractionLength(0...2)))
                 .keyboardType(.decimalPad)

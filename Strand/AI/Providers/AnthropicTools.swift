@@ -2,6 +2,7 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
+import StrandAnalytics
 
 /// Tool-use loop for Anthropic's Messages API, kept in its own file so the base `AnthropicClient`
 /// (Anthropic.swift) stays untouched and merges cleanly against upstream. The model may answer directly
@@ -52,8 +53,12 @@ extension AnthropicClient: ToolCallingClient {
             guard let content = json["content"] as? [[String: Any]] else { throw AICoachError.decode }
 
             // Not a tool request → this is the final answer: concatenate its text blocks.
-            if (json["stop_reason"] as? String) != "tool_use" {
-                return CoachToolReply(text: Self.joinedText(from: content), toolsUsed: calledTools)
+            let stopReason = json["stop_reason"] as? String
+            if stopReason != "tool_use" {
+                return CoachToolReply(
+                    text: CoachOutputBudget.marked(Self.joinedText(from: content),
+                                                   stoppedAtLimit: SseDeltas.anthropicStoppedAtLimit(stopReason: stopReason)),
+                    toolsUsed: calledTools)
             }
 
             // Echo the assistant's tool_use turn back verbatim (required), then answer every tool_use

@@ -47,7 +47,7 @@ fun ForgeExerciseProviderPage(onClose: () -> Unit, onImported: () -> Unit) {
         storedKey = initial.second; initialized = initial.first != null
         if (!initialized) error = "coreUnavailable"
     }
-    DisposableEffect(Unit) { onDispose { CoreExerciseProvider.invalidate() } }
+    DisposableEffect(Unit) { onDispose { ForgeWrites.run { CoreExerciseProvider.invalidate() } } }
     fun invalidateReview() { preview = null; selected = emptySet(); error = null }
     fun load() = scope.launch {
         val requestedEndpoint = endpoint; val requestedHeader = header; val requestedKey = key

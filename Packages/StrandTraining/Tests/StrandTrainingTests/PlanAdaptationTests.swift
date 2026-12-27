@@ -201,6 +201,63 @@ final class PlanAdaptationTests: XCTestCase {
         XCTAssertEqual(offer.because, ["missedSession", "keyKept"])
     }
 
+    // MARK: What was missed
+
+    private func row(_ p: StudioPlan, _ id: String, day: String, status: PlannedDay.Status = .planned) -> PlannedDay {
+        PlannedDay(id: StudioMaterialize.rowId(planId: p.id, week: 0, sessionId: id), day: day, source: .studio,
+                   intent: .easy, family: .running, title: "", status: status, createdAt: 0, updatedAt: 0)
+    }
+
+    func testTheNewestOpenSessionIsAskedAboutAndAKeyOneFirst() {
+        let p = plan([intervals("k", .monday, key: true), run("e", .tuesday), run("f", .wednesday)])
+        func missed(_ rows: [PlannedDay], today: String = "2026-12-17", trained: Set<String> = []) -> String? {
+            PlanAdaptation.missedSession(rows: rows, plan: p, today: today, trainedDays: trained)?.sessionId
+        }
+        let k = row(p, "k", day: "2026-12-14"), e = row(p, "e", day: "2026-12-15"), f = row(p, "f", day: "2026-12-16")
+        XCTAssertEqual(missed([k, e, f]), "k")
+        XCTAssertEqual(missed([e, f]), "f")
+        XCTAssertEqual(missed([k, e, f], trained: ["2026-12-14"]), "f", "the wearer trained that day")
+        XCTAssertEqual(missed([k], today: "2026-12-18"), nil, "older than the window")
+        XCTAssertNil(missed([row(p, "k", day: "2026-12-14", status: .done), row(p, "e", day: "2026-12-15", status: .skipped)]))
+        XCTAssertNil(missed([k], today: "2026-12-14"), "today is still open")
+    }
+
+    /// Three chosen days, each with its session: the one missed yesterday is offered for today, though the plan has no
+    /// time on Thursdays, and taking it survives the check of the plan.
+    func testAMissedSessionIsOfferedTodayWhenThePlansDaysAreFull() throws {
+        let p = plan([lift("a", .monday), lift("b", .wednesday), run("w", .saturday)], days: [.monday, .wednesday, .saturday])
+        let offer = try XCTUnwrap(PlanAdaptation.replanMissed(plan: p, weekIndex: 0, missed: "b", today: "2026-12-17", doneIds: ["a"]))
+        XCTAssertEqual(offer.values["to"], "2026-12-17")
+        let after = PlanValidator.validate(PlanAdaptation.apply(offer, to: p), context: .init(catalogue: PlanSolverTests.library, today: "2026-12-17")).plan
+        let today = after.datedWeek(0).filter { $0.day == "2026-12-17" }.map(\.session)
+        XCTAssertEqual(today.map(\.id), ["b@2026-12-17"])
+        XCTAssertEqual(today.map(\.minutes), [60])
+        // Monday's session is not put right before Wednesday's: hard work keeps its distance.
+        XCTAssertNil(PlanAdaptation.replanMissed(plan: p, weekIndex: 0, missed: "a", today: "2026-12-15", doneIds: []))
+    }
+
+    /// A race happens once and a fixed date belongs to others: neither is offered for another day.
+    func testARaceAndAFixedDateAreNotMadeUp() throws {
+        var race = intervals("r", .monday, key: true)
+        race.reasons.append(.raceDay)
+        var match = run("m", .tuesday)
+        match.content = .fixed
+        let p = plan([race, match, run("e", .wednesday)])
+        let rows = [row(p, "r", day: "2026-12-14"), row(p, "m", day: "2026-12-15")]
+        XCTAssertNil(PlanAdaptation.missedSession(rows: rows, plan: p, today: "2026-12-17", trainedDays: []))
+        for id in ["r", "m"] {
+            XCTAssertNil(PlanAdaptation.replanMissed(plan: p, weekIndex: 0, missed: id, today: "2026-12-17", doneIds: []), id)
+        }
+    }
+
+    func testAnAnsweredOfferKeepsItsNameTheNextDay() throws {
+        let p = plan([intervals("k", .tuesday, key: true)])
+        let one = try XCTUnwrap(PlanAdaptation.replanMissed(plan: p, weekIndex: 0, missed: "k", today: "2026-12-16", doneIds: []))
+        let two = try XCTUnwrap(PlanAdaptation.replanMissed(plan: p, weekIndex: 0, missed: "k", today: "2026-12-17", doneIds: []))
+        XCTAssertEqual(one.id, two.id)
+        XCTAssertEqual(one.values, ["session": "k@2026-12-16", "from": "2026-12-15", "to": "2026-12-16"])
+    }
+
     // MARK: Variants
 
     func testCompressKeepsTheMainStimulus() {

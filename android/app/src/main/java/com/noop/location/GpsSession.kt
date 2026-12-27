@@ -63,9 +63,16 @@ object GpsSession {
 
     fun noteMotion(m: Motion) { if (_state.value.active) motion = m }
 
+    /** How far the barometer's scale lies from sea level, from the route's first fix that knew. The points carry the
+     *  barometer's own heights until [stopWithPoints] moves them all by it, so a late sea level never makes a step. */
+    @Volatile private var seaLevelM: Double? = null
+
+    fun noteSeaLevel(offsetM: Double) { if (_state.value.active && seaLevelM == null && offsetM.isFinite()) seaLevelM = offsetM }
+
     /** Begin a route for [sportName]'s workout started at [startMs]. A re-arm just resets the track. */
     fun start(startMs: Long, sportName: String) {
         motion = null
+        seaLevelM = null
         _state.value = State(active = true, startMs = startMs, sportName = sportName)
     }
 
@@ -98,7 +105,9 @@ object GpsSession {
     fun stopWithPoints(): Pair<List<LatLng>, List<RoutePoint>> {
         val s = _state.value
         _state.value = State()
-        return s.track to s.points
+        val shift = seaLevelM ?: 0.0
+        seaLevelM = null
+        return s.track to s.points.map { p -> p.copy(altitudeM = p.altitudeM?.plus(shift)) }
     }
 
     fun pause() {

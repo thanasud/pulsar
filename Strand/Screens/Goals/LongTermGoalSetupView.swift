@@ -31,6 +31,10 @@ struct LongTermGoalSetupView: View {
     @State private var sportIndex = 0
     @State private var target: Double = 0
     @State private var baseline: Double = 0
+    /// The day a weight goal counts from (`yyyy-MM-dd`), nil while its start is typed.
+    @State private var startDay: String?
+    @State private var weightHistory: [WeightEntry] = []
+    private var startEntry: WeightEntry? { WeightGoalStart.entry(onDay: startDay, history: weightHistory) }
     @State private var countFromYearStart = true
     @State private var endDate = Date()
     @State private var hasDate = false
@@ -111,6 +115,7 @@ struct LongTermGoalSetupView: View {
         habits = await repo.journalHabitChoices()
         series = await tracking.loadLevelSeries(repo: repo, metrics: Set<LongTermMetric>([.restingHr, .sleepHeartRate, .vo2max, .bodyFat,
                                                                       .leanMass, .waist, .sleepConsistency]).union(LongTermMetric.lifts))
+        weightHistory = await repo.weightEntries()
         let weights = await repo.weightDailyValues(days: GoalMeasure.weightWindowDays)
         // The last weigh-in, the same number the goal page will show as its start: a trend lags the scale.
         currentWeight = weights.last { GoalMeasure.isPlausible($0.value, cfg: GoalMeasure.weightTrend) }?.value
@@ -136,6 +141,7 @@ struct LongTermGoalSetupView: View {
     /// builds; the view keeps the state it binds its controls to.
     private var draft: LongTermGoalDraft {
         LongTermGoalDraft(template: template, sportIndex: sportIndex, target: target, baseline: baseline,
+                          startDay: startDay, startEntry: startEntry,
                           countFromYearStart: countFromYearStart, endDate: endDate, hasDate: hasDate,
                           targetDate: targetDate, openEnded: openEnded, fixedWeeks: fixedWeeks, weeklyOn: weeklyOn,
                           weeklyTarget: weeklyTarget, weeklyChoice: weeklyChoice, title: title, motivation: motivation,
@@ -146,7 +152,7 @@ struct LongTermGoalSetupView: View {
 
     /// Takes back what a draft suggestion changed.
     private func apply(_ d: LongTermGoalDraft) {
-        target = d.target; baseline = d.baseline; endDate = d.endDate; hasDate = d.hasDate
+        target = d.target; baseline = d.baseline; startDay = d.startDay; endDate = d.endDate; hasDate = d.hasDate
         targetDate = d.targetDate; openEnded = d.openEnded; weeklyOn = d.weeklyOn; weeklyTarget = d.weeklyTarget
         weeklyChoice = d.weeklyChoice; title = d.title; threshold = d.threshold; band = d.band
         habitKey = d.habitKey; habitWantsYes = d.habitWantsYes
@@ -362,7 +368,8 @@ struct LongTermGoalSetupView: View {
                                                             hasWeight: currentWeight != nil || ProfileStore.persistedWeightKg > 0,
                                                             noMaxStrength: GoalCatalog.noMaxStrength(
                                                                 safetyJSON: UserDefaults.standard.string(forKey: TrainingSafety.settingsKey),
-                                                                age: Int(ProfileStore.persistedAnalyticsProfile.age)))
+                                                                age: Int(ProfileStore.persistedAnalyticsProfile.age)),
+                                                            appleWatchActive: repo.activeDeviceIsAppleWatch)
                 Button {
                     guard availability == .available else { return }
                     template = item
@@ -477,8 +484,29 @@ struct LongTermGoalSetupView: View {
         NoopCard(padding: 16) {
             VStack(alignment: .leading, spacing: 12) {
                 if let metric {
-                    // The start is what was measured, not a choice: only without any reading is it set by hand.
-                    if hasMeasuredStart {
+                    // A weight goal starts at a typed weight or on an earlier day. Every other start is what was
+                    // measured, not a choice: only without any reading is it set by hand.
+                    if draft.weightDirection != nil {
+                        WeightGoalStartPicker(day: $startDay, entry: startEntry)
+                        if startDay == nil {
+                            let units = UnitPrefs.bodySystem
+                            let mass = Binding<Double>(
+                                get: { UnitFormatter.massValue(baseline, system: units) },
+                                set: { baseline = UnitFormatter.kilograms(fromMass: $0, system: units) })
+                            HStack {
+                                Text("Starting weight").font(StrandFont.body).foregroundStyle(StrandPalette.textSecondary)
+                                Spacer()
+                                TextField("Starting weight", value: mass, format: .number.precision(.fractionLength(0...1)))
+                                    .font(StrandFont.bodyNumber)
+                                    .multilineTextAlignment(.trailing)
+                                    #if os(iOS)
+                                    .keyboardType(.decimalPad)
+                                    #endif
+                                Text(verbatim: CoachGoal.Kind.weight.shownUnit)
+                                    .font(StrandFont.body).foregroundStyle(StrandPalette.textSecondary)
+                            }
+                        }
+                    } else if hasMeasuredStart {
                         HStack {
                             Text("Start").font(StrandFont.body).foregroundStyle(StrandPalette.textSecondary)
                             Spacer()
@@ -493,15 +521,17 @@ struct LongTermGoalSetupView: View {
                     let goal = shownStep($target, metric, step: levelStep.step, range: levelStep.range)
                     stepperRow("Target", value: goal.value, step: goal.step, range: goal.range,
                                text: LongTermFormat.value(target, metric))
-                    if metric == .weight {
-                        factLine(currentWeight == nil ? String(localized: "No weigh-in yet: the start is from your profile.")
-                                                      : String(localized: "Start from your weight trend."))
-                    } else if metric == .vo2max {
+                    if let problem = draft.startProblemText {
+                        Label(problem, systemImage: "exclamationmark.triangle")
+                            .font(StrandFont.footnote).foregroundStyle(StrandPalette.statusWarningForeground)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if metric == .vo2max {
                         factLine(currentLevel == nil ? String(localized: "In ml/kg/min. No reading yet: set the start yourself.")
                                                      : String(localized: "In ml/kg/min, from your recent readings."))
                     } else if metric == .restingHr {
                         factLine(String(localized: "Measured as the average of your last 28 nights. The goal counts as reached once that average holds at the target."))
-                    } else {
+                    } else if metric != .weight {
                         factLine(currentLevel == nil ? String(localized: "No reading yet: set the start yourself.")
                                                      : String(localized: "Start from your recent readings."))
                     }
@@ -760,7 +790,7 @@ struct LongTermGoalSetupView: View {
                     if let next = Step(rawValue: step.rawValue + 1) { step = next }
                 }
                 .buttonStyle(.noopProminent)
-                .disabled(target <= 0 || (template?.id == .journalHabit && habitKey == nil))
+                .disabled(draft.startProblem != nil || target <= 0 || (template?.id == .journalHabit && habitKey == nil))
             }
         }
         .padding(.top, 4)
@@ -914,5 +944,32 @@ private struct ReplaceGoalSheet: View {
         #else
         .frame(minWidth: 380)
         #endif
+    }
+}
+
+/// Where a weight goal starts: at a typed weight or on an earlier day. Shared by the setup and the editor so both show
+/// which weigh-in the day supplies; a start that cannot be saved is said by the screen around it.
+struct WeightGoalStartPicker: View {
+    /// `yyyy-MM-dd`, the form the goal keeps.
+    @Binding var day: String?
+    let entry: WeightEntry?
+
+    var body: some View {
+        Picker("Start from", selection: Binding(get: { day != nil }, set: {
+            day = $0 ? Repository.localDayKey(Date()) : nil
+        })) {
+            Text("Starting weight").tag(false)
+            Text("Start date").tag(true)
+        }
+        .pickerStyle(.segmented)
+        if let selected = day.flatMap(StoreReader.localDay(fromKey:)) {
+            DatePicker("Start date", selection: Binding(get: { min(selected, Date()) }, set: { day = Repository.localDayKey($0) }),
+                       in: ...Date(), displayedComponents: .date)
+            if let entry, let date = StoreReader.localDay(fromKey: entry.day) {
+                Text("Starting weigh-in: \(LongTermFormat.value(entry.value, .weight)) on \(date.formatted(date: .abbreviated, time: .omitted))")
+                    .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }

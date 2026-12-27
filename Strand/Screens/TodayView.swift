@@ -829,10 +829,8 @@ struct TodayView: View {
     /// scores) is preserved unchanged. Pure + unit-testable. Mirror EXACTLY in Kotlin.
     static func freshRestScore(todayValue: Double?, lastDay: String?, lastValue: Double?,
                                isTodaySelected: Bool, todayKey: String) -> Double? {
-        if let v = todayValue { return v }
-        guard isTodaySelected, let lastDay, let lastValue,
-              !isCarryStale(priorDayKey: lastDay, todayKey: todayKey) else { return nil }
-        return lastValue
+        TodaySnapshot.freshRest(todayValue: todayValue, lastDay: lastDay, lastValue: lastValue,
+                                isTodaySelected: isTodaySelected, todayKey: todayKey)
     }
 
     /// #1164/#2012 — should today's Rest be MARKED provisional? When the strap has banked records not yet
@@ -995,6 +993,9 @@ struct TodayView: View {
         if rawSource == spo2CandidateAttributionSource {
             return PuffinExperiment.spo2CandidateCaption
         }
+        // A watch's own rows and the scores NOOP computed from them name the watch (NOOP without a strap):
+        // "On-device" would hide that the inputs came from a watch, not a strap.
+        if let watch = ScoreProvenance.healthPlatformName(sourceId: rawSource) { return watch }
         if rawSource.hasSuffix("-noop") { return String(localized: "On-device") }
         if rawSource == deviceId || rawSource == Repository.whoopSource { return Self.whoopBrandName }
         if rawSource == Repository.appleHealthSource { return "Apple Health" }
@@ -1041,14 +1042,14 @@ struct TodayView: View {
     /// separate from the cross-lane `provenanceDisplayLabel` so the Today-only "Apple Watch" relabel never
     /// leaks into the Kotlin-mirrored footer mapping.
     static func isWatchSource(_ rawSource: String?, appleHealthSource: String) -> Bool {
-        rawSource == appleHealthSource
+        rawSource == appleHealthSource || rawSource == HealthPlatformDevice.appleWatch
     }
 
     /// PURE (unit-testable), the Today chip label for a resolved source, relabelling the Apple-Health
     /// source as "Apple Watch" (the device the audience knows) and otherwise deferring to the shared
     /// provenance label so Whoop / on-device read identically to the footer.
     static func todayProvenanceChipLabel(rawSource: String, deviceId: String, appleHealthSource: String) -> String {
-        if rawSource == appleHealthSource { return "Apple Watch" }
+        if isWatchSource(rawSource, appleHealthSource: appleHealthSource) { return "Apple Watch" }
         return provenanceDisplayLabel(rawSource: rawSource, deviceId: deviceId)
     }
 
@@ -1192,35 +1193,6 @@ struct TodayView: View {
 
     private func buildDerived() -> TodayDerived {
         TodayDerived(readiness: computeReadiness(), calibration: computeCalibration())
-    }
-
-    /// Synthesis-card copy while the recovery baseline calibrates; nil otherwise. Built as
-    /// LocalizedStringKey literals so the String Catalog picks up the %lld patterns.
-    private var calibrationStatus: LocalizedStringKey? {
-        recoveryCalibration == nil ? nil : "Calibrating"
-    }
-    private var calibrationDetail: LocalizedStringKey? {
-        guard let n = recoveryCalibration else { return nil }
-        // #612: if the baseline aged out silently — connected, but no new night for > staleDays — say WHY
-        // it's calibrating instead of only "learning your baseline". The honest calibrating state is correct;
-        // this attaches its reason. `stale` is always > staleDays (14) here, so the copy is always plural.
-        if let stale = Baselines.nightsSinceNewestValidNight(dayKeys: repo.days.map(\.day),
-                                                             nightlyHrv: repo.days.map(\.avgHrv),
-                                                             today: Repository.logicalDayKey(Date())),
-           stale > Baselines.staleDays {
-            return "No new nights from your strap for \(stale) days. Check it's connected and saving data."
-        }
-        // #612 covers a TOTAL drought (nothing valid for staleDays). The common shape is the other one:
-        // nights arriving, most of them empty — five days in with three HRV-less nights sits at "2 of 4"
-        // with no reason given, which reads as a stuck counter. Name the missing nights so the wearer has
-        // something to act on instead of something to wait for.
-        let cov = Baselines.recentHrvCoverage(dayKeys: repo.days.map(\.day),
-                                              nightlyHrv: repo.days.map(\.avgHrv),
-                                              today: Repository.logicalDayKey(Date()))
-        if cov.missing > 0, cov.observed > 0 {
-            return "Learning your baseline, \(n) of \(Baselines.minNightsSeed) nights. \(cov.missing) of the last \(cov.observed) nights recorded no HRV. Check the strap is worn overnight and syncing."
-        }
-        return "Learning your baseline, \(n) of \(Baselines.minNightsSeed) nights."
     }
 
     /// The iOS tab is already labelled "Today", and "Control Center" collides with the OS feature of
@@ -1412,7 +1384,7 @@ struct TodayView: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Updates")
+                .accessibilityLabel("Inbox")
                 // One entry point for section order/visibility and both nested card editors — same sheet,
                 // same persisted layout, as Liquid Today's own customization button.
                 Button { customizationDestination = .today } label: {
@@ -1516,8 +1488,8 @@ struct TodayView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(updateStore.unreadCount > 0
-                            ? "Updates, \(updateStore.unreadCount) unread"
-                            : "Updates")
+                            ? "Inbox, \(updateStore.unreadCount) unread"
+                            : "Inbox")
     }
 
     /// The local hour driving the day-cycle scene. DEBUG promo harness: a pinned `--demo-hour` frame
@@ -1696,7 +1668,7 @@ struct TodayView: View {
             // The Updates "ringer" on the TRAILING (top-right) edge of the window toolbar
             // (iOS hosts it in the compact top bar instead).
             ToolbarItem(placement: .primaryAction) {
-                updateBell.help("Updates")
+                updateBell.help("Inbox")
             }
             // The customization button, macOS toolbar twin of the iOS top-bar icon.
             ToolbarItem(placement: .primaryAction) {
@@ -1854,7 +1826,7 @@ struct TodayView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Dismiss to Updates")
+        .accessibilityLabel("Move to Inbox")
     }
 
     // MARK: First-run scoring-guide card (one-time, dismissible)
@@ -2493,10 +2465,9 @@ struct TodayView: View {
         }
     }
 
-    /// String twins of `calibrationStatus` / `calibrationDetail`. The originals are `LocalizedStringKey`,
-    /// which a `MomentumMessage` cannot carry — its strings arrive already localized so the pure feed
-    /// stays free of a catalog. The literals are IDENTICAL, so both forms resolve to the same catalog
-    /// entries and no new translation work is created.
+    /// The steps-calibration status and detail as plain strings: a `MomentumMessage` cannot carry a
+    /// `LocalizedStringKey`, so its strings arrive already localized and the pure feed stays free of a
+    /// catalog.
     private var calibrationStatusText: String? {
         recoveryCalibration == nil ? nil : String(localized: "Calibrating")
     }
@@ -2672,6 +2643,8 @@ struct TodayView: View {
         case .goalJourney:     showGoalJourney = true
         case .plan:            showPlan = true
         case .liveSession:     showLiveSession = true
+        case .morningLetter:   NavRouter.request(.morningLetter)
+        case .journalYesterday: NavRouter.request(.journalYesterday)
         case .none:            break
         }
     }
@@ -3004,7 +2977,7 @@ struct TodayView: View {
                 candidateEnabled: PuffinExperiment.spo2CandidateDisplayEnabled,
                 carriedPct: lastVitalsDay?.spo2Pct ?? lastSpo2Day?.spo2Pct)
             if let resolved {
-                return String(format: "%.0f%%", locale: AppLanguage.activeLocale, resolved.percent)
+                return UnitFormatter.percent(resolved.percent)
             }
             return "—"
         case .skinTemp:
@@ -4073,7 +4046,7 @@ struct TodayView: View {
         case .restingHr:   return .metricSourced(key: "rhr", source: "my-whoop")
         case .bloodOxygen: return .metricSourced(key: "spo2", source: "my-whoop")
         case .respiratory: return .metricSourced(key: "resp_rate", source: "apple-health")
-        case .steps:       return .metricSourced(key: "steps", source: "apple-health")
+        case .steps:       return .metricSourced(key: "steps", source: MetricCatalog.combinedStepsSource)
         case .weight:      return .weight
         case .calories:    return .energy
         case .skinTemp:    return .metricSourced(key: "skin_temp", source: "my-whoop")
@@ -4095,9 +4068,9 @@ struct TodayView: View {
             let carried = lastScoredCharge
             // Hoisted out of the StatTile call: with the label argument added, the combined `??` chains
             // tipped the type-checker past its budget ("unable to type-check in reasonable time").
-            let chargeValue: String = d?.recovery.map { "\(Int($0.rounded()))%" }
+            let chargeValue: String = d?.recovery.map { UnitFormatter.percent($0) }
                 ?? recoveryCalibration.map { "\($0)/\(Baselines.minNightsSeed)" }
-                ?? carried.map { "\(Int($0.value.rounded()))%" } ?? "—"
+                ?? carried.map { UnitFormatter.percent($0.value) } ?? "—"
             // Component 2: never a bare blank, when there's no number, no calibration count and
             // nothing to carry, the caption states the honest "Needs the strap" rather than nothing.
             let chargeCaption: String = d?.recovery.map { StrandPalette.recoveryState($0).capitalized }
@@ -4145,7 +4118,7 @@ struct TodayView: View {
             // keeps its sleep-duration / efficiency caption.
             StatTile(
                 label: "Rest", verbatimLabel: DomainTheme.rest.productName,
-                value: restScore.map { "\(Int($0.rounded()))%" } ?? "—",
+                value: restScore.map { UnitFormatter.percent($0) } ?? "—",
                 // Component 2: a scored day shows its duration/efficiency caption; an unscored TODAY shows
                 // the "building" hint; a past day with no Rest falls to the honest "Needs the strap" rather
                 // than a bare blank, so the tile always carries a state.
@@ -4190,7 +4163,7 @@ struct TodayView: View {
             // the last row that actually has a reading. Mirrors the Android Blood Oxygen tile's spo2CarryDay.
             let spo2 = carriedVital(unit: "SpO₂", today: d?.spo2Pct,
                                     prior: { $0.spo2Pct }, perField: lastSpo2Day,
-                                    format: { String(format: "%.0f%%", locale: AppLanguage.activeLocale, $0) })
+                                    format: { UnitFormatter.percent($0) })
             // #103/queue-11a: SpO₂ candidate fallback. When spo2Pct is nil AND the experimental toggle is
             // ON, surface the device's own nightly candidate mean — WHOOP's `spo2_candidate_82` V18Aux
             // byte, or an Oura ring's ceiling@100 `0x6F` mean (device-conditional, see
@@ -4215,7 +4188,7 @@ struct TodayView: View {
                                                candidateEnabled: spo2CandidateOn, carriedPct: nil)
             let showCandidate = resolved?.provenance == .candidate
             let spo2Value = showCandidate
-                ? String(format: "%.0f%%", locale: AppLanguage.activeLocale, candidateTail!)
+                ? UnitFormatter.percent(candidateTail!)
                 : spo2.value
             let spo2Caption: String = showCandidate
                 ? PuffinExperiment.spo2CandidateCaption
@@ -5047,11 +5020,12 @@ struct TodayView: View {
             return
         }
         let sequence = repo.hydrationSeq
-        let day = Repository.localDayKey(Date())
+        // The 04:00 day a drink counts to (`HydrationRead.day`), as the phone's Today and the hydration page read it.
+        let day = HydrationRead.day(of: Date())
         let goal = repo.hydrationGoalML(profileSex: profile.sex)
         let total = await repo.hydrationTotal(day: day)
         guard !Task.isCancelled, hydrationEnabled, sequence == repo.hydrationSeq,
-              day == Repository.localDayKey(Date()) else { return }
+              day == HydrationRead.day(of: Date()) else { return }
         hydrationTotalML = total
         hydrationGoalML = goal
     }

@@ -11,6 +11,8 @@ import org.json.JSONObject
  * iPhone. Blocking; call off the main thread.
  */
 object CoreJournal {
+    /** The felt sleep scale (`LivelyMoments.sleepScale`), which the morning sheet asks as "How did you sleep?". */
+    const val SLEEP_SCALE = "sleep_quality_felt"
     data class Step(val value: Int, val emoji: String, val word: String)
     data class Preset(val id: String, val amount: Double, val name: String)
     data class Entry(
@@ -233,6 +235,14 @@ object CoreJournal {
         obj("journal.morningDue", base(context).put("hour", hour).apply { if (shownOn != null) put("shownOn", shownOn) })
             ?.optBoolean("due") == true
 
+    /** How the wearer slept in the night that ended on [wakeDay] (1 poorly, 2 okay, 3 rested), wherever they said it. */
+    fun sleepRating(context: Context, wakeDay: String): Int? =
+        obj("journal.sleepRating", base(context, wakeDay))?.int("rating")
+
+    /** Stores it, or takes it back with null. False when it was not stored. */
+    fun saveSleepRating(context: Context, wakeDay: String, rating: Int?): Boolean =
+        ok("journal.sleepRatingSave", base(context, wakeDay).apply { if (rating != null) put("rating", rating) })
+
     /** One answer per behaviour and day as `JournalEntry`-shaped rows keyed by behaviour id (for the experiment). */
     fun answers(context: Context, from: String, to: String): List<Triple<String, String, Boolean>> =
         arr("journal.answers", base(context).put("from", from).put("to", to)).objects().map {
@@ -253,10 +263,14 @@ object CoreJournal {
     }
 
     /** The days in a range on which the wearer answered anything in the journal by hand (Today's strip). Null when
-     *  the core cannot be read, so the strip shows nothing rather than an empty week. */
-    fun loggedDays(context: Context, from: String, to: String): Set<String>? {
+     *  the core cannot be read, so the strip shows nothing rather than an empty week. With [filledIn] a single thing
+     *  logged in passing (a coffee, a medication on the widget) does not count: that is no filled-in journal. */
+    fun loggedDays(context: Context, from: String, to: String, filledIn: Boolean = false): Set<String>? {
         val events = arr("journal.events", base(context).put("from", from).put("to", to)) ?: return null
-        return events.objects().filter { it.optString("source") == "manual" }.map { it.optString("day") }.toSet()
+        return events.objects().filter {
+            it.optString("source") == "manual" && !(filledIn && it.optString("behaviourId") != CoreQuickLog.MOOD &&
+                (it.optString("externalId").startsWith(CAFFEINE_LOG_PREFIX) || it.optString("externalId").startsWith(QUICK_LOG_PREFIX)))
+        }.map { it.optString("day") }.toSet()
     }
 
     // MARK: - Intakes logged outside the journal page (the caffeine card)
@@ -292,6 +306,8 @@ object CoreJournal {
 
     /** The key prefix of an intake mirrored from the caffeine card, as on iOS. */
     const val CAFFEINE_LOG_PREFIX = "caffeine-log:"
+    /** The key prefix of an entry logged with one tap (`QuickLog.log`). */
+    private const val QUICK_LOG_PREFIX = "quick:"
 
     /**
      * Moves the old journal catalogue and the hand-logged caffeine intakes into the core once

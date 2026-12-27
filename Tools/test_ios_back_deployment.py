@@ -61,7 +61,7 @@ class IOSBackDeploymentTests(unittest.TestCase):
         # app froze on the first tap of any Settings row. The read lives in UpdateDownloadButton instead.
         text = (REPO_ROOT / "Strand/Screens/SettingsView.swift").read_text(encoding="utf-8")
         reads = [m.start() for m in re.finditer(r"@Environment\(\\\.openURL\)", text)]
-        button = text.find("private struct UpdateDownloadButton")
+        button = text.find("struct UpdateDownloadButton")
         self.assertGreater(button, 0, "UpdateDownloadButton is gone; find where the Download button reads openURL")
         self.assertEqual(
             [r for r in reads if r < button],

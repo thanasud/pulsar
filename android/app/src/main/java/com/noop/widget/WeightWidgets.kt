@@ -64,6 +64,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Fork (DX23876), owner decisions 2026-11-26: the weight widgets as iOS's (`WeightTrackerWidgets.swift`): the trend,
@@ -242,7 +244,10 @@ abstract class WeightGlanceWidget(private val fallback: WeightWidgets.Tint) : Gl
         val appWidgetId = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(id) }.getOrDefault(-1)
         // The app writes the payload only while a weight widget is placed, so the first one placed finds none yet:
         // word it here once, without a redraw, since this session is about to draw anyway.
-        if (WeightWidgets.stored(context) == null) runCatching { WeightWidgets.refresh(context, redrawAfter = false) }
+        // Off the main thread, where Glance runs this: the refresh waits for the core.
+        if (WeightWidgets.stored(context) == null) withContext(Dispatchers.IO) {
+            runCatching { WeightWidgets.refresh(context, redrawAfter = false) }
+        }
         provideContent {
             // Everything the widget shows is read here, at the top of the composition that the stamp invalidates.
             currentState<Preferences>()[WeightWidgets.STAMP]  // read so a redraw's new stamp recomposes this

@@ -48,10 +48,9 @@ extension WhoopStore {
         }
     }
 
-    public func trainingExercises() async throws -> [TrainingExercise] {
-        try syncRead { db in
-            try Row.fetchAll(db, sql: "SELECT * FROM trainingExerciseDefinition ORDER BY title COLLATE NOCASE")
-                .map { row in
+    public nonisolated func trainingExercises() async throws -> [TrainingExercise] {
+        try await sharedRead("trainingExercises") { db in
+            try Row.decodeAll(db, sql: "SELECT * FROM trainingExerciseDefinition ORDER BY title COLLATE NOCASE") { row in
                     TrainingExercise(id: row["id"], title: row["title"],
                         mode: TrainingMeasurementMode(rawValue: row["mode"]) ?? .weightReps,
                         primaryMuscleId: row["primaryMuscleId"],
@@ -81,37 +80,41 @@ extension WhoopStore {
         try db.execute(sql: """
             INSERT INTO trainingRoutineNative
               (id, title, notes, defaultProgressionJSON, excludeFromProgression, programId,
-               createdAtTs, updatedAtTs)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+               createdAtTs, updatedAtTs, circuitsJSON)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET title=excluded.title, notes=excluded.notes,
               defaultProgressionJSON=excluded.defaultProgressionJSON,
               excludeFromProgression=excluded.excludeFromProgression, programId=excluded.programId,
-              updatedAtTs=excluded.updatedAtTs
+              updatedAtTs=excluded.updatedAtTs, circuitsJSON=excluded.circuitsJSON
             """, arguments: [routine.id.uuidString, routine.title, routine.notes,
                               try Self.json(routine.defaultProgression), routine.excludeFromProgression,
-                              programId, routine.createdAt, routine.updatedAt])
+                              programId, routine.createdAt, routine.updatedAt,
+                              try routine.circuits.map(Self.json)])
         try db.execute(sql: "DELETE FROM trainingRoutineExercise WHERE routineId = ?",
                        arguments: [routine.id.uuidString])
         for (index, exercise) in routine.exercises.enumerated() {
             try db.execute(sql: """
                 INSERT INTO trainingRoutineExercise
                   (id, routineId, idx, exerciseId, restSeconds, supersetId, progressionJSON,
-                   barWeightKg, note, warmupRestSeconds, loadSemanticsJSON)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   barWeightKg, note, warmupRestSeconds, loadSemanticsJSON, warmupStepsJSON)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, arguments: [exercise.id.uuidString, routine.id.uuidString, index,
                                   exercise.exerciseId, exercise.restSeconds, exercise.supersetId?.uuidString,
                                   try exercise.progression.map(Self.json), exercise.barWeightKg, exercise.note,
-                                  exercise.warmupRestSeconds, try exercise.loadSemantics.map(Self.json)])
+                                  exercise.warmupRestSeconds, try exercise.loadSemantics.map(Self.json),
+                                  try exercise.warmupSteps.map(Self.json)])
             for (setIndex, set) in exercise.sets.enumerated() {
                 try db.execute(sql: """
                     INSERT INTO trainingRoutineSetPlan
                       (id, routineExerciseId, idx, phase, intensifier, targetWeightKg,
-                       repsMin, repsMax, targetDurationS, targetDistanceM, intensifierConfigJSON, tempo, targetRIR)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       repsMin, repsMax, targetDurationS, targetDistanceM, intensifierConfigJSON, tempo, targetRIR,
+                       holdPerRepS)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, arguments: [set.id.uuidString, exercise.id.uuidString, setIndex,
                                       set.phase.rawValue, set.intensifier.rawValue, set.targetWeightKg,
                                       set.repsMin, set.repsMax, set.targetDurationS, set.targetDistanceM,
-                                      try set.intensifierConfiguration.map(Self.json), set.tempo, set.targetRIR])
+                                      try set.intensifierConfiguration.map(Self.json), set.tempo, set.targetRIR,
+                                      set.holdPerRepS])
             }
         }
     }
@@ -138,62 +141,67 @@ extension WhoopStore {
     }
 
     public func trainingRoutines(programId: UUID? = nil) async throws -> [TrainingRoutine] {
-        try syncRead { db in
-            let heads: [Row]
-            if let programId {
-                heads = try Row.fetchAll(db, sql: """
-                    SELECT * FROM trainingRoutineNative WHERE programId = ? ORDER BY updatedAtTs DESC
-                    """, arguments: [programId.uuidString])
-            } else {
-                heads = try Row.fetchAll(db, sql:
-                    "SELECT * FROM trainingRoutineNative ORDER BY updatedAtTs DESC")
-            }
-            let exerciseRows = try Row.fetchAll(db, sql: "SELECT * FROM trainingRoutineExercise ORDER BY routineId, idx")
-            let setRows = try Row.fetchAll(db, sql: "SELECT * FROM trainingRoutineSetPlan ORDER BY routineExerciseId, idx")
-            var sets: [String: [RoutineSetPlan]] = [:]
-            for row in setRows {
-                let owner: String = row["routineExerciseId"]
-                guard let id = UUID(uuidString: row["id"]) else { continue }
-                let intensifierConfigRaw: String? = row["intensifierConfigJSON"]
-                sets[owner, default: []].append(RoutineSetPlan(
-                    id: id, phase: TrainingSetPhase(rawValue: row["phase"]) ?? .work,
-                    intensifier: TrainingSetIntensifier(rawValue: row["intensifier"]) ?? .none,
-                    targetWeightKg: row["targetWeightKg"], repsMin: row["repsMin"],
-                    repsMax: row["repsMax"], targetDurationS: row["targetDurationS"],
-                    targetDistanceM: row["targetDistanceM"],
-                    intensifierConfiguration: try intensifierConfigRaw.map {
-                        try Self.decode(SetIntensifierConfiguration.self, $0)
-                    }, tempo: row["tempo"], targetRIR: row["targetRIR"]))
-            }
-            var exercises: [String: [RoutineExercise]] = [:]
-            for row in exerciseRows {
-                let owner: String = row["routineId"]
-                let rawId: String = row["id"]
-                guard let id = UUID(uuidString: rawId) else { continue }
-                let progressionRaw: String? = row["progressionJSON"]
-                let loadSemanticsRaw: String? = row["loadSemanticsJSON"]
-                exercises[owner, default: []].append(RoutineExercise(
-                    id: id, exerciseId: row["exerciseId"], sets: sets[rawId] ?? [],
-                    restSeconds: row["restSeconds"],
-                    warmupRestSeconds: row["warmupRestSeconds"],
-                    supersetId: (row["supersetId"] as String?).flatMap(UUID.init(uuidString:)),
-                    progression: try progressionRaw.map { try Self.decode(ProgressionConfiguration.self, $0) },
-                    barWeightKg: row["barWeightKg"],
-                    loadSemantics: try loadSemanticsRaw.map {
-                        try Self.decode(ExerciseLoadSemantics.self, $0)
-                    }, note: row["note"]))
-            }
-            return try heads.compactMap { row in
-                let rawId: String = row["id"]
-                guard let id = UUID(uuidString: rawId) else { return nil }
-                return TrainingRoutine(id: id, title: row["title"], notes: row["notes"],
-                    exercises: exercises[rawId] ?? [],
-                    defaultProgression: try Self.decode(ProgressionConfiguration.self,
-                                                        row["defaultProgressionJSON"]),
-                    excludeFromProgression: row["excludeFromProgression"],
-                    programId: (row["programId"] as String?).flatMap(UUID.init(uuidString:)),
-                    createdAt: row["createdAtTs"], updatedAt: row["updatedAtTs"])
-            }
+        try syncRead { db in try Self.trainingRoutines(programId: programId, in: db) }
+    }
+
+    static func trainingRoutines(programId: UUID? = nil, in db: Database) throws -> [TrainingRoutine] {
+        let heads: [Row]
+        if let programId {
+            heads = try Row.fetchAll(db, sql: """
+                SELECT * FROM trainingRoutineNative WHERE programId = ? ORDER BY updatedAtTs DESC
+                """, arguments: [programId.uuidString])
+        } else {
+            heads = try Row.fetchAll(db, sql:
+                "SELECT * FROM trainingRoutineNative ORDER BY updatedAtTs DESC")
+        }
+        let exerciseRows = try Row.fetchAll(db, sql: "SELECT * FROM trainingRoutineExercise ORDER BY routineId, idx")
+        let setRows = try Row.fetchAll(db, sql: "SELECT * FROM trainingRoutineSetPlan ORDER BY routineExerciseId, idx")
+        var sets: [String: [RoutineSetPlan]] = [:]
+        for row in setRows {
+            let owner: String = row["routineExerciseId"]
+            guard let id = UUID(uuidString: row["id"]) else { continue }
+            let intensifierConfigRaw: String? = row["intensifierConfigJSON"]
+            sets[owner, default: []].append(RoutineSetPlan(
+                id: id, phase: TrainingSetPhase(rawValue: row["phase"]) ?? .work,
+                intensifier: TrainingSetIntensifier(rawValue: row["intensifier"]) ?? .none,
+                targetWeightKg: row["targetWeightKg"], repsMin: row["repsMin"],
+                repsMax: row["repsMax"], targetDurationS: row["targetDurationS"],
+                targetDistanceM: row["targetDistanceM"],
+                intensifierConfiguration: try intensifierConfigRaw.map {
+                    try Self.decode(SetIntensifierConfiguration.self, $0)
+                }, tempo: row["tempo"], targetRIR: row["targetRIR"], holdPerRepS: row["holdPerRepS"]))
+        }
+        var exercises: [String: [RoutineExercise]] = [:]
+        for row in exerciseRows {
+            let owner: String = row["routineId"]
+            let rawId: String = row["id"]
+            guard let id = UUID(uuidString: rawId) else { continue }
+            let progressionRaw: String? = row["progressionJSON"]
+            let loadSemanticsRaw: String? = row["loadSemanticsJSON"]
+            let warmupRaw: String? = row["warmupStepsJSON"]
+            exercises[owner, default: []].append(RoutineExercise(
+                id: id, exerciseId: row["exerciseId"], sets: sets[rawId] ?? [],
+                restSeconds: row["restSeconds"],
+                warmupRestSeconds: row["warmupRestSeconds"],
+                supersetId: (row["supersetId"] as String?).flatMap(UUID.init(uuidString:)),
+                progression: try progressionRaw.map { try Self.decode(ProgressionConfiguration.self, $0) },
+                barWeightKg: row["barWeightKg"],
+                loadSemantics: try loadSemanticsRaw.map {
+                    try Self.decode(ExerciseLoadSemantics.self, $0)
+                }, note: row["note"], warmupSteps: try warmupRaw.map { try Self.decode([WarmupStep].self, $0) }))
+        }
+        return try heads.compactMap { row in
+            let rawId: String = row["id"]
+            guard let id = UUID(uuidString: rawId) else { return nil }
+            let circuitsRaw: String? = row["circuitsJSON"]
+            return TrainingRoutine(id: id, title: row["title"], notes: row["notes"],
+                exercises: exercises[rawId] ?? [],
+                defaultProgression: try Self.decode(ProgressionConfiguration.self,
+                                                    row["defaultProgressionJSON"]),
+                excludeFromProgression: row["excludeFromProgression"],
+                programId: (row["programId"] as String?).flatMap(UUID.init(uuidString:)),
+                circuits: try circuitsRaw.map { try Self.decode([CircuitPlan].self, $0) },
+                createdAt: row["createdAtTs"], updatedAt: row["updatedAtTs"])
         }
     }
 
@@ -384,86 +392,106 @@ extension WhoopStore {
         }
     }
 
-    public func nativeWorkouts(from: Int, to: Int, limit: Int = 2_000,
+    public nonisolated func nativeWorkouts(from: Int, to: Int, limit: Int = 2_000,
                                offset: Int = 0) async throws -> [NativeWorkout] {
-        try syncRead { db in
-            let heads = try Row.fetchAll(db, sql: """
+        let limit = max(1, limit), offset = max(0, offset)
+        return try await sharedRange("nativeWorkouts", from: from, to: to, limit: limit, offset: offset,
+                                     position: \.startedAt) { db in
+            // The sessions first, still without their exercises; nil for a row whose id is not one.
+            let heads = try Row.decodeAll(db, sql: """
                 SELECT * FROM trainingWorkoutNative WHERE startedAtTs >= ? AND startedAtTs <= ?
                 ORDER BY startedAtTs DESC LIMIT ? OFFSET ?
-                """, arguments: [from, to, max(1, limit), max(0, offset)])
-            guard !heads.isEmpty else { return [] }
-            let ids = heads.map { $0["id"] as String }
+                """, arguments: [from, to, limit, offset]) { row in (id: row["id"] as String, workout: try Self.decodeHead(row)) }
+            guard !heads.isEmpty else { return .init(rows: [], complete: offset == 0) }
+            let ids = heads.map(\.id)
             let marks = databaseQuestionMarks(count: ids.count)
-            let exerciseRows = try Row.fetchAll(db, sql: """
+            // Every exercise row's id, also one that is no UUID and shows nowhere: its sets were always asked for.
+            var exerciseIds: [String] = []
+            let exerciseRows = try Row.decodeAll(db, sql: """
                 SELECT * FROM trainingWorkoutExercise WHERE workoutId IN (\(marks)) ORDER BY workoutId, idx
-                """, arguments: StatementArguments(ids))
-            let exerciseIds = exerciseRows.map { $0["id"] as String }
-            let setMarks = databaseQuestionMarks(count: exerciseIds.count)
-            let setRows = exerciseIds.isEmpty ? [] : try Row.fetchAll(db, sql: """
-                SELECT * FROM trainingWorkoutSet WHERE workoutExerciseId IN (\(setMarks))
-                ORDER BY workoutExerciseId, idx
-                """, arguments: StatementArguments(exerciseIds))
-            var sets: [String: [NativeWorkoutSet]] = [:]
-            for row in setRows {
-                let owner: String = row["workoutExerciseId"]
-                guard let id = UUID(uuidString: row["id"]) else { continue }
-                let effortScale: String? = row["effortScale"]
-                let effortValue: Double? = row["effortValue"]
-                let effort = effortScale.flatMap(TrainingEffortScale.init(rawValue:)).flatMap { scale in
-                    effortValue.flatMap { TrainingEffortRating(scale: scale, value: $0) }
-                }
-                sets[owner, default: []].append(NativeWorkoutSet(
-                    id: id, index: row["idx"], phase: TrainingSetPhase(rawValue: row["phase"]) ?? .work,
-                    intensifier: TrainingSetIntensifier(rawValue: row["intensifier"]) ?? .none,
-                    weightKg: row["weightKg"], reps: row["reps"], leftReps: row["leftReps"],
-                    rightReps: row["rightReps"], targetDurationS: row["targetDurationS"],
-                    durationS: row["durationS"], distanceM: row["distanceM"],
-                    effort: effort, isCompleted: row["isCompleted"],
-                    clusterId: (row["clusterId"] as String?).flatMap(UUID.init(uuidString:)),
-                    parentSetId: (row["parentSetId"] as String?).flatMap(UUID.init(uuidString:)),
-                    segmentIndex: row["segmentIndex"]))
-            }
-            var exercises: [String: [NativeWorkoutExercise]] = [:]
-            for row in exerciseRows {
-                let owner: String = row["workoutId"]
+                """, arguments: StatementArguments(ids)) { row -> (owner: String, id: String, exercise: NativeWorkoutExercise)? in
                 let rawId: String = row["id"]
-                guard let id = UUID(uuidString: rawId) else { continue }
+                exerciseIds.append(rawId)
+                guard let id = UUID(uuidString: rawId) else { return nil }
                 let equipmentSnapshotRaw: String? = row["equipmentSnapshotJSON"]
-                exercises[owner, default: []].append(NativeWorkoutExercise(
+                return (row["workoutId"], rawId, NativeWorkoutExercise(
                     id: id, exerciseId: row["exerciseId"],
                     routineId: (row["routineId"] as String?).flatMap(UUID.init(uuidString:)),
-                    sets: sets[rawId] ?? [], restSeconds: row["restSeconds"],
+                    sets: [], restSeconds: row["restSeconds"],
                     warmupRestSeconds: row["warmupRestSeconds"],
                     supersetId: (row["supersetId"] as String?).flatMap(UUID.init(uuidString:)),
                     excludeFromProgression: row["excludeFromProgression"],
                     equipmentSnapshot: try equipmentSnapshotRaw.map {
                         try Self.decode(EquipmentSnapshot.self, $0)
-                    }, note: row["note"]))
+                    }, note: row["note"],
+                    progressionReason: (row["progressionReason"] as String?).flatMap(ProgressionReason.init(rawValue:))))
             }
-            return try heads.compactMap { row in
-                let rawId: String = row["id"]
-                guard let id = UUID(uuidString: rawId) else { return nil }
-                let trackerRaw: String? = row["trackerJSON"]
-                let rpeOriginRaw: String? = row["sessionRPEOrigin"]
-                let sessionRaw: String? = row["trainingSessionId"]
-                let providerRaw: String? = row["physiologyProvider"]
-                let pausesRaw: String? = row["pauseIntervalsJSON"]
-                return NativeWorkout(id: id, title: row["title"], startedAt: row["startedAtTs"],
-                    endedAt: row["endedAtTs"], plannedDay: row["plannedDay"],
-                    routineIds: try Self.decode([UUID].self, row["routineIdsJSON"]),
-                    exercises: exercises[rawId] ?? [],
-                    tracker: try trackerRaw.map { try Self.decode(SessionTrackerAttribution.self, $0) },
-                    sessionRPE: row["sessionRPE"],
-                    sessionRPEOrigin: rpeOriginRaw.flatMap(SessionRPEOrigin.init(rawValue:)),
-                    note: row["note"],
-                    source: TrainingRecordSource(rawValue: row["source"]) ?? .imported,
-                    trainingSessionId: sessionRaw.flatMap(UUID.init(uuidString:)),
-                    physiologyProvider: providerRaw.flatMap(WorkoutPhysiologyProvider.init(rawValue:)),
-                    physiologyComponentKey: row["physiologyComponentKey"],
-                    hrCoverage: row["hrCoverage"], lifecycleVersion: row["lifecycleVersion"],
-                    pauseIntervals: try pausesRaw.map { try Self.decode([WorkoutPauseInterval].self, $0) })
+            var sets: [String: [NativeWorkoutSet]] = [:]
+            if !exerciseIds.isEmpty {
+                let setRows = try Row.fetchCursor(db, sql: """
+                    SELECT * FROM trainingWorkoutSet WHERE workoutExerciseId IN (\(databaseQuestionMarks(count: exerciseIds.count)))
+                    ORDER BY workoutExerciseId, idx
+                    """, arguments: StatementArguments(exerciseIds))
+                while let row = try setRows.next() {
+                    let owner: String = row["workoutExerciseId"]
+                    guard let id = UUID(uuidString: row["id"]) else { continue }
+                    let effortScale: String? = row["effortScale"]
+                    let effortValue: Double? = row["effortValue"]
+                    let effort = effortScale.flatMap(TrainingEffortScale.init(rawValue:)).flatMap { scale in
+                        effortValue.flatMap { TrainingEffortRating(scale: scale, value: $0) }
+                    }
+                    sets[owner, default: []].append(NativeWorkoutSet(
+                        id: id, index: row["idx"], phase: TrainingSetPhase(rawValue: row["phase"]) ?? .work,
+                        intensifier: TrainingSetIntensifier(rawValue: row["intensifier"]) ?? .none,
+                        weightKg: row["weightKg"], reps: row["reps"], leftReps: row["leftReps"],
+                        rightReps: row["rightReps"], targetDurationS: row["targetDurationS"],
+                        durationS: row["durationS"], distanceM: row["distanceM"],
+                        effort: effort, isCompleted: row["isCompleted"],
+                        clusterId: (row["clusterId"] as String?).flatMap(UUID.init(uuidString:)),
+                        parentSetId: (row["parentSetId"] as String?).flatMap(UUID.init(uuidString:)),
+                        segmentIndex: row["segmentIndex"], holdPerRepS: row["holdPerRepS"]))
+                }
             }
+            var exercises: [String: [NativeWorkoutExercise]] = [:]
+            for case var entry? in exerciseRows {
+                entry.exercise.sets = sets[entry.id] ?? []
+                exercises[entry.owner, default: []].append(entry.exercise)
+            }
+            let rows = heads.compactMap { head -> NativeWorkout? in
+                guard var workout = head.workout else { return nil }
+                workout.exercises = exercises[head.id] ?? []
+                return workout
+            }
+            // A dropped row still counts as one of the query's page, so a page with one is never cut from.
+            return .init(rows: rows, complete: offset == 0 && heads.count < limit && rows.count == heads.count)
         }
+    }
+
+    private static func decodeHead(_ row: Row) throws -> NativeWorkout? {
+        let rawId: String = row["id"]
+        guard let id = UUID(uuidString: rawId) else { return nil }
+        let trackerRaw: String? = row["trackerJSON"]
+        let rpeOriginRaw: String? = row["sessionRPEOrigin"]
+        let sessionRaw: String? = row["trainingSessionId"]
+        let providerRaw: String? = row["physiologyProvider"]
+        let pausesRaw: String? = row["pauseIntervalsJSON"]
+        let circuitsRaw: String? = row["circuitsJSON"]
+        var workout = NativeWorkout(id: id, title: row["title"], startedAt: row["startedAtTs"],
+            endedAt: row["endedAtTs"], plannedDay: row["plannedDay"],
+            routineIds: try Self.decode([UUID].self, row["routineIdsJSON"]),
+            exercises: [],
+            tracker: try trackerRaw.map { try Self.decode(SessionTrackerAttribution.self, $0) },
+            sessionRPE: row["sessionRPE"],
+            sessionRPEOrigin: rpeOriginRaw.flatMap(SessionRPEOrigin.init(rawValue:)),
+            note: row["note"],
+            source: TrainingRecordSource(rawValue: row["source"]) ?? .imported,
+            trainingSessionId: sessionRaw.flatMap(UUID.init(uuidString:)),
+            physiologyProvider: providerRaw.flatMap(WorkoutPhysiologyProvider.init(rawValue:)),
+            physiologyComponentKey: row["physiologyComponentKey"],
+            hrCoverage: row["hrCoverage"], lifecycleVersion: row["lifecycleVersion"],
+            pauseIntervals: try pausesRaw.map { try Self.decode([WorkoutPauseInterval].self, $0) })
+        workout.circuits = try circuitsRaw.map { try Self.decode([CircuitRun].self, $0) }
+        return workout
     }
 
     public func deleteNativeWorkout(id: UUID) async throws {
@@ -477,8 +505,9 @@ extension WhoopStore {
             INSERT INTO trainingWorkoutNative
               (id, title, startedAtTs, endedAtTs, plannedDay, routineIdsJSON, trackerJSON,
                sessionRPE, note, source, sessionRPEOrigin, trainingSessionId, physiologyProvider,
-               physiologyComponentKey, hrCoverage, lifecycleVersion, pauseIntervalsJSON)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               physiologyComponentKey, hrCoverage, lifecycleVersion, pauseIntervalsJSON,
+               circuitsJSON)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET title=excluded.title, startedAtTs=excluded.startedAtTs,
               endedAtTs=excluded.endedAtTs, plannedDay=excluded.plannedDay,
               routineIdsJSON=excluded.routineIdsJSON, trackerJSON=excluded.trackerJSON,
@@ -488,7 +517,7 @@ extension WhoopStore {
               physiologyProvider=excluded.physiologyProvider,
               physiologyComponentKey=excluded.physiologyComponentKey,
               hrCoverage=excluded.hrCoverage, lifecycleVersion=excluded.lifecycleVersion,
-              pauseIntervalsJSON=excluded.pauseIntervalsJSON
+              pauseIntervalsJSON=excluded.pauseIntervalsJSON, circuitsJSON=excluded.circuitsJSON
             """, arguments: [workout.id.uuidString, workout.title, workout.startedAt, workout.endedAt,
                               workout.plannedDay, try json(workout.routineIds),
                               try workout.tracker.map(json), workout.sessionRPE, workout.note,
@@ -497,34 +526,37 @@ extension WhoopStore {
                               workout.physiologyProvider?.rawValue,
                               workout.physiologyComponentKey, workout.hrCoverage,
                               workout.lifecycleVersion,
-                              try workout.pauseIntervals.map(json)])
+                              try workout.pauseIntervals.map(json), try workout.circuits.map(json)])
         try db.execute(sql: "DELETE FROM trainingWorkoutExercise WHERE workoutId = ?",
                        arguments: [workout.id.uuidString])
         for (index, exercise) in workout.exercises.enumerated() {
             try db.execute(sql: """
                 INSERT INTO trainingWorkoutExercise
                   (id, workoutId, idx, exerciseId, routineId, restSeconds, supersetId,
-                   excludeFromProgression, note, warmupRestSeconds, equipmentSnapshotJSON)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   excludeFromProgression, note, warmupRestSeconds, equipmentSnapshotJSON,
+                   progressionReason)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, arguments: [exercise.id.uuidString, workout.id.uuidString, index,
                                   exercise.exerciseId, exercise.routineId?.uuidString,
                                   exercise.restSeconds, exercise.supersetId?.uuidString,
                                   exercise.excludeFromProgression, exercise.note,
                                   exercise.warmupRestSeconds,
-                                  try exercise.equipmentSnapshot.map(json)])
+                                  try exercise.equipmentSnapshot.map(json),
+                                  exercise.progressionReason?.rawValue])
             for (setIndex, set) in exercise.sets.enumerated() {
                 try db.execute(sql: """
                     INSERT INTO trainingWorkoutSet
                       (id, workoutExerciseId, idx, phase, intensifier, weightKg, reps, leftReps,
                        rightReps, durationS, distanceM, effortScale, effortValue, isCompleted,
-                       targetDurationS, clusterId, parentSetId, segmentIndex)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       targetDurationS, clusterId, parentSetId, segmentIndex, holdPerRepS)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, arguments: [set.id.uuidString, exercise.id.uuidString, setIndex,
                                       set.phase.rawValue, set.intensifier.rawValue, set.weightKg,
                                       set.reps, set.leftReps, set.rightReps, set.durationS, set.distanceM,
                                       set.effort?.scale.rawValue, set.effort?.value, set.isCompleted,
                                       set.targetDurationS, set.clusterId?.uuidString,
-                                      set.parentSetId?.uuidString, set.segmentIndex])
+                                      set.parentSetId?.uuidString, set.segmentIndex,
+                                      set.holdPerRepS])
             }
         }
     }

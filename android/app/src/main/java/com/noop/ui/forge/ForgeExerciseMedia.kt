@@ -39,9 +39,11 @@ fun ForgeExerciseMediaSettings(onClose: () -> Unit) {
     var failed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var presentation by remember { mutableStateOf(NoopPrefs.of(context).getString("training.mediaPresentation", "large") ?: "large") }
+    var read by remember { mutableStateOf(false) }
     LaunchedEffect(revision) {
         do {
             info = withContext(Dispatchers.IO) { CoreExerciseMedia.info(context) }
+            read = true
             val running = info?.state in listOf("downloading", "installing")
             if (running) delay(1_000)
         } while (running)
@@ -64,6 +66,10 @@ fun ForgeExerciseMediaSettings(onClose: () -> Unit) {
             }
         }
         val current = info
+        if (current == null && !read) {
+            ForgePageLoading()
+            return@SettingsColumn
+        }
         if (current == null) {
             ReportNote(stringResource(R.string.forge_library_unavailable))
             TextButton(onClick = { revision++ }) { Text(stringResource(R.string.forge_report_retry)) }

@@ -1,6 +1,5 @@
 package com.noop.ui.forge
 
-import com.noop.core.StudioText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,10 +37,6 @@ import com.noop.core.CoreRead
 import com.noop.data.DailyMetric
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -51,21 +46,17 @@ import kotlin.math.roundToInt
  * (`SleepNeedGap`), so it names the same minutes as iOS for the same night and need.
  */
 @Composable
-internal fun ForgeSleepHead(viewModel: com.noop.ui.AppViewModel, night: CoreRead.Night, zone: ZoneId, rest: Double?,
-                            needMin: Double, days: List<DailyMetric>, latestWakeTs: Long?,
+internal fun ForgeSleepHead(viewModel: com.noop.ui.AppViewModel, night: CoreRead.Night, rest: Double?,
+                            needMin: Double, days: List<DailyMetric>, latestWakeTs: Long?, isLastNight: Boolean,
                             onDuration: () -> Unit, onRest: () -> Unit) {
     val colors = Forge.colors
     val asleep = SleepSummary.of(night).asleepMin.toDouble()
     val gap by produceState<Int?>(null, asleep, needMin) {
         value = withContext(Dispatchers.IO) { com.noop.core.CoreForgeDisplay.needGap(asleep, needMin) }
     }
-    val typical = rememberNightFacts(night, days)?.typicalAsleepMin
-    // "Asleep last night" only for the night that woke today; an older night is named by its two weekdays.
-    val weekday = DateTimeFormatter.ofPattern("EEE", Locale.getDefault())
-    val overline = if (com.noop.ui.isLastNight(night.endTs, java.time.ZonedDateTime.now(zone)))
-        stringResource(R.string.forge_sh_asleep_last_night)
-    else stringResource(R.string.forge_sh_asleep_days, stringResource(R.string.forge_sleep_days,
-        Instant.ofEpochSecond(night.startTs).atZone(zone).format(weekday), Instant.ofEpochSecond(night.endTs).atZone(zone).format(weekday)))
+    val facts = rememberNightFacts(night, days)
+    val typical = facts?.typicalAsleepMin
+    val overline = stringResource(if (isLastNight) R.string.forge_sh_asleep_last_night else R.string.forge_sleep_duration_tile)
     ForgeCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             SleepFreshnessCard(viewModel, latestWakeTs, embedded = true)
@@ -82,6 +73,10 @@ internal fun ForgeSleepHead(viewModel: com.noop.ui.AppViewModel, night: CoreRead
                                  style = Forge.type.title2.copy(fontWeight = FontWeight.Medium),
                                  modifier = Modifier.padding(bottom = 6.dp))
                         }
+                        if (needMin.isFinite() && needMin > 0) {
+                            Text(stringResource(R.string.l10n_coupled_screen_hoursminutes_needmin_needed_7fc1eb15,
+                                durationWords(needMin.roundToInt())), style = Forge.type.subhead, color = colors.text)
+                        }
                         gap?.let { g ->
                             // A chip under the duration: the night's verdict against its need, read before anything else.
                             val words = when {
@@ -94,7 +89,7 @@ internal fun ForgeSleepHead(viewModel: com.noop.ui.AppViewModel, night: CoreRead
                                      .padding(horizontal = 12.dp, vertical = 6.dp))
                         }
                         typical?.let {
-                            Text(StudioText.t("usually %@", TodayTimeline.hoursMinutes(it) + " h"),
+                            Text(usualText(TodayTimeline.hoursMinutes(it) + " h", facts?.typicalAsleepNights ?: 0),
                                  style = Forge.type.caption, color = colors.textSecondary)
                         }
                     } else {
@@ -103,6 +98,9 @@ internal fun ForgeSleepHead(viewModel: com.noop.ui.AppViewModel, night: CoreRead
                 }
                 Spacer(Modifier.width(8.dp))
                 HeadRestRing(rest, Modifier.clickable(role = Role.Button, onClick = onRest))
+            }
+            if (rest != null && (gap ?: 0) < 0 && !com.noop.data.DeviceBrandCatalog.isOura(viewModel.activeStrapId)) {
+                Text(stringResource(R.string.forge_rest_context), style = Forge.type.caption, color = colors.textSecondary)
             }
         }
     }

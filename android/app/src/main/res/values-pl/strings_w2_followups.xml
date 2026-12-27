@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wave 2, package W2-9: the Android side of the iOS work wave 1 left open. English only; the coordinator translates. -->
+<resources>
+    <!-- How the Health Connect import ended (iOS AppleHealthView importSummary). -->
+    <string name="w2_hc_import_done">Import zakończony.</string>
+    <plurals name="w2_hc_import_done_days">
+        <item quantity="one">Import zakończony. NOOP ma teraz dane z Health Connect za %d dzień z tego okresu.</item>
+        <item quantity="few">Import zakończony. NOOP ma teraz dane z Health Connect za %d dni z tego okresu.</item>
+        <item quantity="many">Import zakończony. NOOP ma teraz dane z Health Connect za %d dni z tego okresu.</item>
+        <item quantity="other">Import zakończony. NOOP ma teraz dane z Health Connect za %d dnia z tego okresu.</item>
+    </plurals>
+    <!-- How old a widget's scores are (iOS ScoreFreshness, WidgetScoreAge). -->
+    <string name="w2_age_today">Dziś</string>
+    <string name="w2_age_yesterday">Wczoraj</string>
+    <plurals name="w2_age_days_ago">
+        <item quantity="one">%d dzień temu</item>
+        <item quantity="few">%d dni temu</item>
+        <item quantity="many">%d dni temu</item>
+        <item quantity="other">%d dnia temu</item>
+    </plurals>
+    <string name="w2_age_just_now">przed chwilą</string>
+    <string name="w2_age_minutes">%d min temu</string>
+    <string name="w2_age_hours">%d godz. temu</string>
+    <string name="w2_age_days">%d d. temu</string>
+    <string name="w2_scores_from">Wyniki z %s</string>
+    <!-- The launcher shortcuts (iOS LogWaterIntent, RateWorkoutIntent). -->
+    <string name="w2_shortcut_water">Zapisz wodę</string>
+    <string name="w2_shortcut_water_long">Zapisz 250 ml wody</string>
+    <string name="w2_shortcut_rate">Oceń trening</string>
+    <string name="w2_shortcut_rate_long">Oceń ostatni trening</string>
+    <string name="w2_shortcut_water_done">Zapisano %1$d ml wody. Dziś: %2$d ml.</string>
+    <string name="w2_shortcut_rate_none">Żaden trening nie zakończył się w ciągu ostatniej półtorej doby.</string>
+    <string name="w2_shortcut_not_saved">Nie zapisano. Otwórz NOOP i spróbuj ponownie.</string>
+    <!-- The Lab note under a value a Lab switch changes (iOS ForgeLabNote). %s is the switch's name. -->
+    <string name="w2_lab_note">Z Laboratorium: %s</string>
+    <string name="w2_lab_note_hint">Otwórz Laboratorium, gdzie można to wyłączyć</string>
+    <!-- Still open from the last days (iOS MissedGoalsBlock). -->
+    <string name="w2_missed_title">Wciąż otwarte z ostatnich dni</string>
+    <string name="w2_missed_all">Wszystkie (%d)</string>
+    <string name="w2_missed_yes">Tak</string>
+    <string name="w2_missed_no">Nie</string>
+    <!-- %s is the goal and the answer, for example "Meditate, Yes". -->
+    <string name="w2_missed_answered">Odpowiedziano: %s</string>
+    <string name="w2_missed_not_saved">Nie zapisano. Twoja odpowiedź nadal jest otwarta.</string>
+    <!-- The first nights on the home screen, before there is a Recovery: when it comes. -->
+    <plurals name="fw_in_nights">
+        <item quantity="one">za %1$d noc</item>
+        <item quantity="few">za %1$d noce</item>
+        <item quantity="many">za %1$d nocy</item>
+        <item quantity="other">za %1$d nocy</item>
+    </plurals>
+    <!-- %1$s is the name of the score. -->
+    <plurals name="fw_score_in_nights">
+        <item quantity="one">%1$s za %2$d noc</item>
+        <item quantity="few">%1$s za %2$d noce</item>
+        <item quantity="many">%1$s za %2$d nocy</item>
+        <item quantity="other">%1$s za %2$d nocy</item>
+    </plurals>
+    <!-- The Tonight widget: bedtime, the next alarm and the note to charge the strap. -->
+    <string name="fw_name_tonight">NOOP Dziś wieczorem</string>
+    <string name="fw_desc_tonight">Pora snu na pełną noc, najbliższy budzik i przypomnienie, gdy pasek trzeba najpierw naładować.</string>
+    <string name="fw_tonight">Dziś wieczorem</string>
+    <string name="fw_tonight_full">Pora snu na pełną noc</string>
+    <string name="fw_tonight_now">Czas spać</string>
+    <string name="fw_tonight_alarm">Budzik %1$s</string>
+    <string name="fw_tonight_charge">Naładuj pasek przed snem</string>
+</resources>

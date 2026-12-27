@@ -62,7 +62,7 @@ extension WhoopStore {
     /// The fills of one source's workouts starting in `[from, to]`.
     public nonisolated func workoutHeartRateFills(deviceId: String, from: Int,
                                                   to: Int) async throws -> [WorkoutKey: WorkoutHeartRateFillRow] {
-        try await asyncRead { db in
+        try await sharedRead("workoutHeartRateFills", [deviceId, "\(from)", "\(to)"]) { db in
             let rows = try Row.fetchAll(db, sql: """
                 SELECT * FROM workoutHeartRateFill WHERE deviceId = ? AND startTs >= ? AND startTs <= ?
                 """, arguments: [deviceId, from, to])

@@ -12,13 +12,6 @@ import kotlin.math.abs
 // mortality-rate doubling time (~8 years per doubling). Body Age = chronological age + Δage; average =
 // own age, healthier = younger. Presented with a ±band and a hard "wellness, not a clinical age" rule.
 object VitalityEngine {
-
-    private const val lnHazardPerYear = 0.6931471805599453 / 8.0   // ln(2)/8 ≈ 0.0866
-    private const val overlapShrink = 0.75
-    const val minBodyAge = 20.0
-    const val maxBodyAge = 90.0
-    private const val vitalityPerYear = 2.5
-    const val minFactors = 3
     const val bandYears = 5.0
 
     data class Inputs(
@@ -99,18 +92,5 @@ object VitalityEngine {
             out.add(Contribution("steps", "Daily steps", deficit.coerceIn(-4.0, 4.0) * 0.064))
         }
         return out
-    }
-
-    /** Full Vitality + Body Age. Returns null until at least [minFactors] inputs are present. */
-    fun compute(inputs: Inputs): Result? {
-        if (inputs.chronoAge <= 0) return null
-        val contribs = contributions(inputs)
-        if (contribs.size < minFactors) return null
-        val sumLn = contribs.sumOf { it.lnHazard } * overlapShrink
-        val deltaAge = sumLn / lnHazardPerYear
-        val bodyAge = (inputs.chronoAge + deltaAge).coerceIn(minBodyAge, maxBodyAge)
-        val delta = inputs.chronoAge - bodyAge
-        val vitality = (50 + delta * vitalityPerYear).coerceIn(0.0, 100.0)
-        return Result(vitality, bodyAge, inputs.chronoAge, delta, bandYears, contribs, contribs.size)
     }
 }

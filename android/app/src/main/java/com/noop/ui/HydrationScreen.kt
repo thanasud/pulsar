@@ -1,7 +1,9 @@
 package com.noop.ui
 
+import com.noop.core.StudioText
 import com.noop.R
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -283,10 +285,10 @@ fun HydrationScreen(viewModel: AppViewModel) {
                     icon = Icons.Filled.LocalDrink,
                     accent = accent,
                     modifier = Modifier.weight(1f),
-                ) { log(HydrationGoal.CUP_ML) }
+                ) { log(HydrationGoal.localCupMl()) }
                 LiquidLogTile(
                     label = uiString(R.string.l10n_hydration_screen_bottle_3b8ac6c7),
-                    icon = Icons.Filled.LocalDrink,
+                    icon = ImageVector.vectorResource(R.drawable.ic_water_bottle),
                     accent = accent,
                     modifier = Modifier.weight(1f),
                 ) { log(HydrationGoal.BOTTLE_ML) }
@@ -305,7 +307,7 @@ fun HydrationScreen(viewModel: AppViewModel) {
         }
         item {
             Text(
-                uiString(R.string.l10n_hydration_screen_sip_hydrationgoal_sip_ml_ml_cup_287647f5, HydrationGoal.SIP_ML, HydrationGoal.CUP_ML, HydrationGoal.BOTTLE_ML),
+                uiString(R.string.l10n_hydration_screen_sip_hydrationgoal_sip_ml_ml_cup_287647f5, HydrationGoal.SIP_ML, HydrationGoal.localCupMl(), HydrationGoal.BOTTLE_ML),
                 style = NoopType.footnote,
                 color = Palette.textTertiary,
             )
@@ -447,7 +449,7 @@ private fun LiquidLogTile(
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClickLabel = "Log $label",
+                onClickLabel = StudioText.t("Log %@", label),
                 onClick = onLog,
             )
             .padding(vertical = 14.dp),

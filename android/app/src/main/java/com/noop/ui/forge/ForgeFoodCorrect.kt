@@ -332,7 +332,7 @@ private fun NutrientField(key: String, values: MutableMap<String, Double>) {
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         NutrientBadge(key)
         Text(if (key == "energy_kcal") stringResource(R.string.food_energy) else nutrientName(key),
-             style = Forge.type.body, color = Forge.colors.text, maxLines = 1, modifier = Modifier.weight(1f))
+             style = Forge.type.body, color = Forge.colors.text, maxLines = 2, modifier = Modifier.weight(1f))
         NumberInput(values[key], Modifier.widthIn(min = 64.dp, max = 110.dp)) { v ->
             if (v == null) values.remove(key) else values[key] = v
         }

@@ -33,6 +33,19 @@ extension Repository: StudioRepository {
     func studioStrengthHistory(days: Int) async -> ResolvedStrengthHistory { await resolvedStrengthHistory(days: days) }
     var studioLowEnergy: Bool { trainingGuidance?.lowEnergy == true }
     var studioProfileAge: Int { ProfileStore.persistedAge }
+    var studioHeightCm: Double? { UserDefaults.standard.object(forKey: "profile.heightCm") as? Double }
+    var studioSafety: TrainingSafety.Settings {
+        TrainingSafety.Settings.decode(UserDefaults.standard.string(forKey: TrainingSafety.settingsKey))
+    }
+    func studioTrainingPlace() async -> (lat: Double, lon: Double)? {
+        await Task.detached(priority: .utility) {
+            // Keys are "start|sport", so the largest start is the newest route.
+            let routes = RouteStore.loadMap().sorted {
+                (Int($0.key.prefix { $0 != "|" }) ?? 0) > (Int($1.key.prefix { $0 != "|" }) ?? 0)
+            }
+            return routes.lazy.compactMap { RouteMath.decode($0.value.polyline).first }.first.map { ($0.lat, $0.lon) }
+        }.value
+    }
     func studioAdoptWeightTarget(_ kg: Double) async {
         WeightTrackerPreparation.adoptStudioTarget(kg, currentKg: await latestWeightKg(), goals: CoachGoalStore.shared)
     }

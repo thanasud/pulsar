@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Forge rounds wave 2, package 5: what Forge newly learned, and What works on the journal. English only; the
+     translations follow in one pass for every language. -->
+<resources>
+    <!-- Topic word of Today's row "From today, Forge knows ..." (iOS ForgeTodayView.momentumTopic). -->
+    <string name="w2_learned_topic">Aprendido</string>
+    <!-- Under "What works" on the journal page once the per-behaviour lines show (iOS ForgeJournalView). -->
+    <string name="w2_what_works_header_sub">Lo que fue de la mano con tus puntuaciones</string>
+    <string name="w2_what_works_footnote">Lo que fue de la mano en tus días, no lo que lo causó.</string>
+</resources>

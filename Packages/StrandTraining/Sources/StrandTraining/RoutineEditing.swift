@@ -59,7 +59,8 @@ public enum RoutineEditing {
                                targetWeightKg: set.targetWeightKg, repsMin: set.repsMin,
                                repsMax: set.repsMax, targetDurationS: set.targetDurationS,
                                targetDistanceM: set.targetDistanceM,
-                               intensifierConfiguration: set.intensifierConfiguration)
+                               intensifierConfiguration: set.intensifierConfiguration,
+                               tempo: set.tempo, targetRIR: set.targetRIR, holdPerRepS: set.holdPerRepS)
             }
             let copiedGroup = entry.supersetId.map { old in
                 if let existing = groupMap[old] { return existing }
@@ -70,14 +71,18 @@ public enum RoutineEditing {
                                    warmupRestSeconds: entry.warmupRestSeconds,
                                    supersetId: copiedGroup, progression: entry.progression,
                                    barWeightKg: entry.barWeightKg,
-                                   loadSemantics: entry.loadSemantics, note: entry.note)
+                                   loadSemantics: entry.loadSemantics, note: entry.note,
+                                   warmupSteps: entry.warmupSteps)
+        }
+        let copiedCircuits = routine.circuits?.compactMap { circuit in
+            groupMap[circuit.groupId].map { circuit.moved(to: $0) }
         }
         // The copy stays in the plan it was copied from unless the caller moves it, which is what
         // duplicating a routine inside a plan means.
         return TrainingRoutine(title: title, notes: routine.notes, exercises: copiedExercises,
                                defaultProgression: routine.defaultProgression,
                                excludeFromProgression: routine.excludeFromProgression,
-                               programId: routine.programId,
+                               programId: routine.programId, circuits: copiedCircuits,
                                createdAt: now, updatedAt: now)
     }
 }

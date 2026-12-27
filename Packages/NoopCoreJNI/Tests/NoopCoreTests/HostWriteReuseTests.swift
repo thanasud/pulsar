@@ -38,9 +38,13 @@ final class HostWriteReuseTests: XCTestCase {
         return out
     }
 
-    private func pass(_ store: WhoopStore, afterOffload: Bool) async -> [String] {
+    private func pass(_ store: WhoopStore, afterOffload: Bool, edited: [String] = [],
+                      nights: [String] = [], dismissed: [String] = []) async -> [String] {
         var settings = CoreAnalysis.Settings.standard
         settings.afterOffload = afterOffload
+        settings.editedWorkoutSpans = edited
+        settings.editedSleepDays = nights
+        settings.dismissedSleepSpans = dismissed
         _ = CoreAnalysis.PassLog.drain()
         _ = await CoreAnalysis.run(store: store, deviceId: strap, profile: profile, settings: settings, days: window)
         return CoreAnalysis.PassLog.drain()
@@ -167,5 +171,85 @@ final class HostWriteReuseTests: XCTestCase {
         // A clean-up that names no days recalculates everything, as before.
         try await sql(store, [("DELETE FROM hrSample WHERE ts < ? OR ts > ?", [midnight(15), now + 86_400])])
         try await check(store, "clean-up", reusing: 0...0)
+    }
+
+    /// A workout the wearer adds, corrects and deletes: the pass that is told of it keeps the other days and still
+    /// stores what a full recalculation stores. Until this, Android derived all 21 days after an edit and nothing
+    /// at all after a delete.
+    func testAChangedWorkoutIsScoredWithoutDerivingEveryDay() async throws {
+        let store = try await seeded()
+        let start = midnight(6) + 17 * 3_600, end = start + 3_600
+        let steps: [(name: String, sql: String, args: [Any])] = [
+            ("added", "INSERT INTO `workout` (`deviceId`, `startTs`, `endTs`, `sport`, `source`, `durationS`) VALUES (?, ?, ?, ?, ?, ?)",
+             [strap, start, end, "Running", "manual", 3_600]),
+            ("corrected", "UPDATE workout SET energyKcal = 480 WHERE deviceId = ? AND startTs = ?", [strap, start]),
+            ("deleted", "DELETE FROM workout WHERE deviceId = ? AND startTs = ?", [strap, start]),
+        ]
+        for step in steps {
+            try await sql(store, [(step.sql, step.args)])
+            let recalculated = try await copy(store)
+            let kept = try reused(await pass(store, afterOffload: false, edited: ["\(start):\(end)"]))
+            XCTAssertTrue((15...20).contains(kept), "\(step.name): kept \(kept) days")
+            _ = await pass(recalculated, afterOffload: false)
+            let quick = Set(try await results(store)), full = Set(try await results(recalculated))
+            XCTAssertEqual(quick.subtracting(full).sorted(), [], step.name)
+            XCTAssertEqual(full.subtracting(quick).sorted(), [], step.name)
+            try await settle(store)
+        }
+    }
+
+    /// A night the wearer corrects, then deletes, through the functions both phones use: the pass that is told of its
+    /// day may keep others, and stores what a full recalculation stores. How many it keeps is not asserted: a changed
+    /// night can move the learned habits (`traits`) every day is scored with, and then every day is derived.
+    func testAChangedNightStoresWhatAFullRecalculationStores() async throws {
+        let store = try await seeded()
+        let owners = [strap, strap + "-noop"]
+        let stored = try await store.sleepSessions(deviceId: strap + "-noop", from: midnight(6), to: midnight(5) + 6 * 3_600, limit: 50)
+        let night = try XCTUnwrap(stored.last { $0.endTs - $0.startTs > 4 * 3_600 })
+        let day = StoreReader.sleepEndDayKey(night.endTs)
+        func check(_ name: String, dismissed: [String] = []) async throws {
+            let recalculated = try await copy(store)
+            _ = await pass(store, afterOffload: false, nights: [day], dismissed: dismissed)
+            _ = await pass(recalculated, afterOffload: false, dismissed: dismissed)
+            let quick = Set(try await results(store)), full = Set(try await results(recalculated))
+            XCTAssertEqual(quick.subtracting(full).sorted(), [], name)
+            XCTAssertEqual(full.subtracting(quick).sorted(), [], name)
+        }
+        let edit = await SleepNightEdit.editTimes(store: store, ownerIds: owners, group: [night],
+                                                  newStartTs: night.startTs, newEndTs: night.endTs - 3_600)
+        guard case .success = edit else { return XCTFail("\(edit)") }
+        try await check("corrected")
+        try await settle(store)
+        let gone = await SleepNightEdit.deleteNight(store: store, ownerIds: owners, detectedStartTs: night.startTs,
+                                                    preferring: strap + "-noop")
+        XCTAssertNotNil(gone)
+        // The marker Android writes beside the delete.
+        try await sql(store, [("INSERT OR REPLACE INTO `dismissedSleep` (`deviceId`, `startTs`, `endTs`, `managementVisible`) VALUES (?, ?, ?, ?)",
+                               [strap + "-noop", night.startTs, night.endTs, 1])])
+        try await check("deleted", dismissed: ["\(night.startTs):\(night.endTs)"])
+        let after = try await store.sleepSessions(deviceId: strap + "-noop", from: night.startTs, to: night.startTs, limit: 5)
+        XCTAssertEqual(after.count, 0, "it does not come back")
+    }
+
+    /// A night older than the usual 21 days: Android's pass never reached it, so its day kept the uncorrected sleep.
+    func testANightOlderThanTheWindowIsScored() async throws {
+        let store = try await seeded()
+        try await store.insert(streams(25), deviceId: strap)
+        let day = StoreReader.localDayKey(Date(timeIntervalSince1970: Double(midnight(25)) + 12 * 3_600))
+        func asleep() async throws -> Double? {
+            try await store.dailyMetrics(deviceId: strap + "-noop", from: day, to: day).first?.totalSleepMin
+        }
+        _ = await pass(store, afterOffload: false, nights: [day])
+        let first = try await asleep()
+        let before = try XCTUnwrap(first)
+        try await sql(store, [("UPDATE sleepSession SET userEdited = 1, endTs = endTs - 7200 WHERE deviceId = ? AND startTs < ?",
+                               [strap + "-noop", midnight(25) + 3_600])])
+        _ = await pass(store, afterOffload: false)
+        let usual = try await asleep()
+        XCTAssertEqual(usual, before, "the usual window ends before it")
+        _ = await pass(store, afterOffload: false, nights: [day])
+        let last = try await asleep()
+        let after = try XCTUnwrap(last)
+        XCTAssertLessThan(after, before - 60)
     }
 }

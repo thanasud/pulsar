@@ -53,7 +53,9 @@ final class PresentationTaskCache<Key: Hashable, Value: Sendable> {
 }
 
 struct SleepPresentationRevision: Hashable, Sendable {
-    let sequence: Int
+    /// The stored nights, daily rows and series the presentation is built from (`DataRevisions`): a strap sync
+    /// that wrote no night leaves the page as it is.
+    let sequence: [Int]
     let sleepEdits: Int
     let source: String
     let loaded: Bool
@@ -64,7 +66,7 @@ struct SleepPresentationRevision: Hashable, Sendable {
 
     @MainActor init(repo: Repository) {
         sleepEdits = repo.sleepPresentationRevision
-        sequence = repo.refreshSeq; source = repo.deviceId; loaded = repo.loaded
+        sequence = repo.reloadKey(.sleep, .daily, .series).counters + [repo.refreshSeq]; source = repo.deviceId; loaded = repo.loaded
         timeZone = TimeZone.current.identifier; offset = TimeZone.current.secondsFromGMT()
         day = Repository.localDayKey(Date())
         dayCycle = UserDefaults.standard.string(forKey: DayCycleMode.storageKey) ?? ""
@@ -87,6 +89,9 @@ final class SleepPresentationStore: ObservableObject {
     }) { self.loadMotion = loadMotion }
 
     private var revision: SleepPresentationRevision?
+    /// The last presentation that finished, kept across revisions so a page that opens again draws it on its first
+    /// frame while the current revision is read (`peekPresentation`). Never handed out for another strap.
+    private var lastFinished: (revision: SleepPresentationRevision, value: SleepPresentation)?
     private let histories = PresentationTaskCache<SleepPresentationRevision, SleepPresentation>(capacity: 1)
     private let nights = PresentationTaskCache<Int, Night?>()
     private let heartRates = PresentationTaskCache<String, [HRBucket]>()
@@ -100,7 +105,7 @@ final class SleepPresentationStore: ObservableObject {
     func presentation(repo: Repository, revision key: SleepPresentationRevision) async throws -> SleepPresentation {
         guard key == SleepPresentationRevision(repo: repo) else { throw CancellationError() }
         adopt(key)
-        return try await histories.value(for: key) {
+        let built = try await histories.value(for: key) {
             let days = repo.days, sleeps = repo.sleeps, imported = repo.importedSleep, traits = repo.restTraits
             let sessions = await repo.allSleepSessions()
             try Task.checkCancellation()
@@ -120,6 +125,16 @@ final class SleepPresentationStore: ObservableObject {
             guard key == SleepPresentationRevision(repo: repo) else { throw CancellationError() }
             return result
         }
+        if revision == key { lastFinished = (key, built) }
+        return built
+    }
+
+    /// The presentation already in memory, without waiting: the current revision's when it has finished, else
+    /// the last one that finished for the same strap. Presentation timing only; the figures are the ones that
+    /// presentation was built with, and the caller's own read replaces it.
+    func peekPresentation(repo: Repository) -> SleepPresentation? {
+        guard let last = lastFinished, last.revision.source == repo.deviceId else { return nil }
+        return last.value
     }
 
     func night(offset: Int, presentation: SleepPresentation, repo: Repository,
@@ -196,6 +211,21 @@ private struct DashboardPresentationScope: ViewModifier {
         content.environment(\.sleepPresentationStore, sleep).environment(\.dashboardAppModel, model)
     }
 }
+
+/// The app's model for a view that only calls it or hands it on, without watching it. `AppModel` publishes with every
+/// heart rate, about once a second, and `@EnvironmentObject` redraws the whole view each time, read or not. A view that
+/// SHOWS a published value of the model still needs `@EnvironmentObject`, best in a small leaf.
+/// Set for the whole tree by `dashboardPresentationScope`; missing it stops the app like a missing environment object.
+@propertyWrapper
+struct UnobservedAppModel: DynamicProperty {
+    @Environment(\.dashboardAppModel) private var model
+    init() {}
+    var wrappedValue: AppModel {
+        guard let model else { fatalError("No AppModel in the environment: apply dashboardPresentationScope(model:)") }
+        return model
+    }
+}
+
 extension View {
     func dashboardPresentationScope(model: AppModel) -> some View {
         modifier(DashboardPresentationScope(model: model))

@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,8 +50,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.analytics.Sport
+import com.noop.ui.forge.NotificationShortcut
+import com.noop.ui.forge.NotificationTarget
 import com.noop.analytics.WorkoutSport
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** Strength on top of the start page, as iOS's `StrengthStartSection`: today's plan or a freestyle session. */
 data class StrengthStart(val todayTitles: List<String>, val onStart: () -> Unit,
@@ -94,8 +99,7 @@ fun StartWorkoutSheet(vm: AppViewModel, onDismiss: () -> Unit, strength: Strengt
     // Workouts) that use this sheet get the live workout without each screen wiring it.
     var showLiveWorkout by remember { mutableStateOf(false) }
     val startWithGps = rememberRequestLocation { granted ->
-        vm.startWorkout(selected, gpsEnabled = gpsOn && granted)
-        showLiveWorkout = true
+        vm.startWorkout(selected, gpsEnabled = gpsOn && granted) { showLiveWorkout = true }
     }
 
     if (showLiveWorkout) {
@@ -115,8 +119,7 @@ fun StartWorkoutSheet(vm: AppViewModel, onDismiss: () -> Unit, strength: Strengt
         if (gpsOn) {
             startWithGps() // requests location, then starts + opens live workout in the callback (#101)
         } else {
-            vm.startWorkout(selected, gpsEnabled = false)
-            showLiveWorkout = true
+            vm.startWorkout(selected, gpsEnabled = false) { showLiveWorkout = true }
         }
     }
     NoopPageSurface(onDismiss) {
@@ -198,13 +201,16 @@ fun StartWorkoutSheet(vm: AppViewModel, onDismiss: () -> Unit, strength: Strengt
                     Switch(checked = gpsOn, onCheckedChange = { gpsOn = it })
                 }
                 // Intervals for endurance sports and HIIT, picked for this one workout (owner 2026-12-12), as iOS.
-                val offersIntervals = remember(selected) { IntervalCore.offered(selected.name) }
+                val offersIntervals by produceState(false, selected) {
+                    value = withContext(Dispatchers.IO) { IntervalCore.offered(selected.name) }
+                }
                 if (offersIntervals) IntervalStartPicker(gpsOn)
+                NotificationShortcut(NotificationTarget.TargetZone, R.string.target_zone_wrist_alerts)
                 androidx.compose.material3.TextButton(onClick = { feedbackOpen = true }) {
                     Text(androidx.compose.ui.res.stringResource(R.string.wv_voice), color = Palette.accent)
                 }
                 Button(onClick = startSelected, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Text(uiString(R.string.l10n_workout_start_start_selected_name_10603889, WorkoutEditing.localizedSport(selected.name)))
+                    Text(uiString(R.string.l10n_workout_start_start_selected_name_10603889, WorkoutEditing.shownSport(selected.name)))
                 }
             }
         }
@@ -218,7 +224,7 @@ private fun StartSportRow(sp: Sport, isSelected: Boolean, onPick: () -> Unit) {
     val tags = if (!sp.isDistanceSport) null
                else androidx.compose.ui.res.stringResource(R.string.forge_th_route) + " · " +
                     androidx.compose.ui.res.stringResource(R.string.ws_outdoor)
-    StartCard(sportIcon(sp.name), WorkoutEditing.localizedSport(sp.name), tags, Palette.effortColor, isSelected, onPick)
+    StartCard(sportIcon(sp.name), WorkoutEditing.shownSport(sp.name), tags, Palette.effortColor, isSelected, onPick)
 }
 
 /** One start card: a tinted icon tile, a title, an optional detail line and a chevron. */
@@ -380,26 +386,3 @@ fun WorkoutStartSection(vm: AppViewModel, onAdd: () -> Unit) {
         )
     }
 }
-
-/**
- * A thin scroll indicator drawn on the right edge of a vertically-scrolling container, so a capped
- * list — like the named-sport picker (~25 sports, WorkoutSport.all) — visibly reads as scrollable
- * rather than complete. Only paints when there is overflow.
- */
-private fun Modifier.simpleVerticalScrollbar(state: ScrollState, width: Dp = 3.dp): Modifier =
-    drawWithContent {
-        drawContent()
-        if (state.maxValue > 0) {
-            val viewport = size.height
-            val contentH = viewport + state.maxValue
-            val thumbH = (viewport / contentH) * viewport
-            val thumbY = (state.value.toFloat() / state.maxValue) * (viewport - thumbH)
-            val w = width.toPx()
-            drawRoundRect(
-                color = Palette.textTertiary.copy(alpha = 0.5f),
-                topLeft = Offset(size.width - w, thumbY),
-                size = Size(w, thumbH),
-                cornerRadius = CornerRadius(w / 2, w / 2),
-            )
-        }
-    }

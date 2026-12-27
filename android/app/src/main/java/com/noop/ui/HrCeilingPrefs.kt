@@ -9,7 +9,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
 /**
- * Fork (DX23876), Android Settings parity: the heart-rate ceiling the wearer sets under Strap Actions › Haptic coaching.
+ * Fork (DX23876), Android Settings parity: the heart-rate ceiling the wearer sets under Wrist alerts › Health.
  * The keys and defaults are the iPhone's (`BehaviorStore`): the switch is the preference that used to read "HR-zone
  * coaching" (`NoopPrefs.zoneCoaching`), and with the default ceiling (the start of Zone 5) it fires where that did.
  * The rules (the ceiling, when to warn, repeat and confirm the recovery) are the core's `alerts.hrCeiling`.

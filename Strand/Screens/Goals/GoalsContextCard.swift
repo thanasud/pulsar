@@ -50,6 +50,7 @@ struct GoalsContextCard: View {
                 .buttonStyle(.plain)
             }
         }
+        // empty-card: opened from the card itself
         .sheet(item: $open) { which in
             NavigationStack {
                 Group {

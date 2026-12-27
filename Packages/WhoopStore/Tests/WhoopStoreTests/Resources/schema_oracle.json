@@ -123,7 +123,22 @@
   "v119-hidden-pattern",
   "v120-pattern-experiment",
   "v121-interval-templates-and-laps",
+<<<<<<< HEAD
   "v122-workout-parts"
+=======
+  "v122-food-pot-portions",
+  "v123-core-settings",
+  "v124-food-recipe-hidden",
+  "v125-conversation",
+  "v126-fasting-window",
+  "v127-intervals-icu-link",
+  "v128-apple-watch-device-id",
+  "v129-strength-round-two",
+  "v130-session-measures",
+  "v131-race-records",
+  "v132-older-strap-records",
+  "v133-spo2-pct-durable"
+>>>>>>> v13.2.0-dx
  ],
  "divergenceReasons": {
   "android-orphan-synced-column": "REAL COLUMN DRIFT: `synced` exists on Android only. GRDB's v10 note is explicit that stepSample gets no `synced` column ('unused; see StreamStore'), and v12's ppgHrSample never had one either; the Room entities copied the flag from the older per-second entities. Nothing reads it on Android — the per-row upload flag belongs to an upload path that does not exist there — so it is dead width, not divergent data. Removing it needs a Room table rebuild.",
@@ -3492,6 +3507,12 @@
      "affinity": "TEXT",
      "notNull": false,
      "default": null
+    },
+    {
+     "name": "circuitsJSON",
+     "affinity": "TEXT",
+     "notNull": false,
+     "default": null
     }
    ],
    "primaryKey": [
@@ -3573,6 +3594,12 @@
     },
     {
      "name": "loadSemanticsJSON",
+     "affinity": "TEXT",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "warmupStepsJSON",
      "affinity": "TEXT",
      "notNull": false,
      "default": null
@@ -3671,6 +3698,12 @@
     {
      "name": "targetRIR",
      "affinity": "REAL",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "holdPerRepS",
+     "affinity": "INTEGER",
      "notNull": false,
      "default": null
     }
@@ -3794,6 +3827,12 @@
      "affinity": "TEXT",
      "notNull": false,
      "default": null
+    },
+    {
+     "name": "circuitsJSON",
+     "affinity": "TEXT",
+     "notNull": false,
+     "default": null
     }
    ],
    "primaryKey": [
@@ -3890,6 +3929,12 @@
     },
     {
      "name": "equipmentSnapshotJSON",
+     "affinity": "TEXT",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "progressionReason",
      "affinity": "TEXT",
      "notNull": false,
      "default": null
@@ -4025,6 +4070,12 @@
     },
     {
      "name": "segmentIndex",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "holdPerRepS",
      "affinity": "INTEGER",
      "notNull": false,
      "default": null
@@ -5640,7 +5691,7 @@
   },
   "foodLogEntry": {
    "platform": "ios_only",
-   "reason": "Fork food log (GRDB v86, decision 2026-11-08): wearer input for the food diary. Android reads this store through the shared core; Room has no twin.",
+   "reason": "Fork food log (GRDB v86, decision 2026-11-08): wearer input for the food diary. Android reads this store through the shared core; Room has no twin. GRDB v122 adds `portionId`, the logged portion of a pot an entry belongs to.",
    "columns": [
     {
      "name": "id",
@@ -5749,6 +5800,12 @@
      "affinity": "TEXT",
      "notNull": false,
      "default": null
+    },
+    {
+     "name": "portionId",
+     "affinity": "TEXT",
+     "notNull": false,
+     "default": null
     }
    ],
    "primaryKey": [
@@ -5770,12 +5827,26 @@
       "foodId",
       "loggedAt"
      ]
+    },
+    {
+     "name": "idx_foodLogEntry_portionId",
+     "unique": false,
+     "columns": [
+      "portionId"
+     ]
+    },
+    {
+     "name": "idx_foodLogEntry_recipeId",
+     "unique": false,
+     "columns": [
+      "recipeId"
+     ]
     }
    ]
   },
   "foodRecipe": {
    "platform": "ios_only",
-   "reason": "Fork food log (GRDB v86, decision 2026-11-08): wearer input for the food diary. Android reads this store through the shared core; Room has no twin.",
+   "reason": "Fork food log (GRDB v86, decision 2026-11-08): wearer input for the food diary. Android reads this store through the shared core; Room has no twin. GRDB v122 adds `servingsLeft`, the portions a pot has left. GRDB v124 adds `hidden`, a single plate from a food block kept as one dish outside the pot and recipe lists.",
    "columns": [
     {
      "name": "id",
@@ -5806,6 +5877,18 @@
      "affinity": "INTEGER",
      "notNull": true,
      "default": null
+    },
+    {
+     "name": "servingsLeft",
+     "affinity": "REAL",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "hidden",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": "0"
     }
    ],
    "primaryKey": [
@@ -7352,6 +7435,772 @@
     "startTs",
     "sport",
     "idx"
+   ],
+   "indices": []
+  },
+  "coreSetting": {
+   "platform": "ios_only",
+   "reason": "Wearer settings both platforms read and write through the shared core (GRDB v123), starting with the fixed calorie goal: Android reaches them through NoopCore, so Room has no twin.",
+   "columns": [
+    {
+     "name": "key",
+     "affinity": "TEXT",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "value",
+     "affinity": "REAL",
+     "notNull": true,
+     "default": null
+    }
+   ],
+   "primaryKey": [
+    "key"
+   ],
+   "indices": []
+  },
+  "conversationEntry": {
+   "platform": "ios_only",
+   "reason": "Fork conversation ledger (GRDB v125, plan lebendig 2026-12-17): what the app said or asked on its own and how the wearer reacted, no words kept. Android reads it through the shared core; Room has no twin.",
+   "columns": [
+    {
+     "name": "id",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "kind",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "topic",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "moment",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "channel",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "day",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "factKey",
+     "affinity": "TEXT",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "saidAt",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "seenAt",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "answeredAt",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "answer",
+     "affinity": "TEXT",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "actedAt",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "dismissedAt",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "indices": [
+    {
+     "name": "idx_conversationEntry_day",
+     "unique": false,
+     "columns": [
+      "day"
+     ]
+    }
+   ]
+  },
+  "conversationPreference": {
+   "platform": "ios_only",
+   "reason": "Fork conversation ledger (GRDB v125): the wearer's standing choices about the app's voices (dial, pause, a voice off or rarer, something learned called untrue). Android reads it through the shared core; Room has no twin.",
+   "columns": [
+    {
+     "name": "key",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "value",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    }
+   ],
+   "primaryKey": [
+    "key"
+   ],
+   "indices": []
+  },
+  "fastingWindow": {
+   "platform": "ios_only",
+   "reason": "Fork fasting timer (GRDB v126): the fasts the wearer started and stopped. Android reads it through the shared core; Room has no twin.",
+   "columns": [
+    {
+     "name": "id",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "startTs",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "endTs",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "targetMinutes",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "mealAt",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "endAsked",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": "0"
+    },
+    {
+     "name": "createdTs",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "indices": [
+    {
+     "name": "idx_fastingWindow_startTs",
+     "unique": false,
+     "columns": [
+      "startTs"
+     ]
+    }
+   ]
+  },
+  "intervals_icu_link": {
+   "platform": "ios_only",
+   "reason": "Fork intervals.icu ledger (GRDB v127): what was sent to or taken from the wearer's own intervals.icu account. Android reads it through the shared core; Room has no twin.",
+   "columns": [
+    {
+     "name": "kind",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "local_key",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "remote_id",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "day",
+     "affinity": "TEXT",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "payload_hash",
+     "affinity": "TEXT",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "updated_at",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    }
+   ],
+   "primaryKey": [
+    "kind",
+    "local_key"
+   ],
+   "indices": [
+    {
+     "name": "idx_intervals_icu_link_kind_day",
+     "unique": false,
+     "columns": [
+      "kind",
+      "day"
+     ]
+    }
+   ]
+  },
+  "sessionSeries": {
+   "platform": "ios_only",
+   "reason": "What sensors measured during a workout, one blob per kind and source at 1 Hz, deleted and moved with its workout row (GRDB v130). Android stores only through the shared core, so there is no Room twin.",
+   "columns": [
+    {
+     "name": "deviceId",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "startTs",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "sport",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "kind",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "source",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "firstTs",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "measuredSeconds",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "updatedAtTs",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "samples",
+     "affinity": "BLOB",
+     "notNull": true,
+     "default": null
+    }
+   ],
+   "primaryKey": [
+    "deviceId",
+    "startTs",
+    "sport",
+    "kind",
+    "source"
+   ],
+   "indices": []
+  },
+  "sessionPoolLength": {
+   "platform": "ios_only",
+   "reason": "The counted lengths of a pool swim, deleted and moved with its workout row (GRDB v130). Android stores only through the shared core, so there is no Room twin.",
+   "columns": [
+    {
+     "name": "deviceId",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "startTs",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "sport",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "source",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "idx",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "lengthStartTs",
+     "affinity": "REAL",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "seconds",
+     "affinity": "REAL",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "meters",
+     "affinity": "REAL",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "strokes",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "style",
+     "affinity": "TEXT",
+     "notNull": false,
+     "default": null
+    }
+   ],
+   "primaryKey": [
+    "deviceId",
+    "startTs",
+    "sport",
+    "source",
+    "idx"
+   ],
+   "indices": []
+  },
+  "thresholdDecision": {
+   "platform": "ios_only",
+   "reason": "What the wearer answered to a learned threshold (GRDB v130). Android stores only through the shared core, so there is no Room twin.",
+   "columns": [
+    {
+     "name": "kind",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "decidedAt",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "answer",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "value",
+     "affinity": "REAL",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "low",
+     "affinity": "REAL",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "high",
+     "affinity": "REAL",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "method",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    }
+   ],
+   "primaryKey": [
+    "kind",
+    "decidedAt"
+   ],
+   "indices": []
+  },
+  "trainingMuscleFeedback": {
+   "platform": "ios_only",
+   "reason": "Fork strength round two (GRDB v129): what the wearer said about a muscle after a session. Input; Android reads this store through the shared core; Room has no twin.",
+   "columns": [
+    {
+     "name": "workoutId",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "muscleId",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "day",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "performance",
+     "affinity": "TEXT",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "jointPain",
+     "affinity": "TEXT",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "load",
+     "affinity": "TEXT",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "pump",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "soreness",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    }
+   ],
+   "primaryKey": [
+    "workoutId",
+    "muscleId"
+   ],
+   "indices": [
+    {
+     "name": "idx_trainingMuscleFeedback_day",
+     "unique": false,
+     "columns": [
+      "day"
+     ]
+    }
+   ]
+  },
+  "trainingChange": {
+   "platform": "ios_only",
+   "reason": "Fork strength round two (GRDB v129): changes to routines and plan drafts that can be taken back, the newest twenty. Android reads this store through the shared core; Room has no twin.",
+   "columns": [
+    {
+     "name": "id",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "atTs",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "source",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "json",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "indices": []
+  },
+  "raceRecord": {
+   "platform": "ios_only",
+   "reason": "Fork race page (GRDB v131): courses, shoes, sweat tests and cached weather as JSON documents. Android stores only through the shared core, so there is no Room twin.",
+   "columns": [
+    {
+     "name": "kind",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "id",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "json",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "updatedAt",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    }
+   ],
+   "primaryKey": [
+    "kind",
+    "id"
+   ],
+   "indices": []
+  },
+  "strapPairing": {
+   "platform": "ios_only",
+   "reason": "Fork (GRDB v132): when each strap was paired. Android stores only through the shared core, so there is no Room twin.",
+   "columns": [
+    {
+     "name": "id",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "strapId",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "peripheralId",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "pairedAt",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "passedAt",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "lastHeldAt",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "keepSince",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "scoreFrom",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "indices": []
+  },
+  "olderStrapRecord": {
+   "platform": "ios_only",
+   "reason": "Fork (GRDB v132): records from before a strap was paired, set aside until the wearer decides. Android stores only through the shared core, so there is no Room twin.",
+   "columns": [
+    {
+     "name": "id",
+     "affinity": "INTEGER",
+     "notNull": false,
+     "default": null
+    },
+    {
+     "name": "pairingId",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "bucket",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "digest",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "firstTs",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "lastTs",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "records",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "family",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "deviceClockRef",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "wallClockRef",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "skipped",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": "0"
+    },
+    {
+     "name": "frames",
+     "affinity": "BLOB",
+     "notNull": true,
+     "default": null
+    }
+   ],
+   "primaryKey": [
+    "id"
+   ],
+   "indices": [
+    {
+     "name": "olderStrapRecord_bucket",
+     "unique": true,
+     "columns": [
+      "pairingId",
+      "bucket",
+      "digest"
+     ]
+    }
+   ]
+  },
+  "spo2PctSample": {
+   "platform": "ios_only",
+   "reason": "GRDB v133: the in-band (70-100) @82 SpO2 percentages copied out of the capped v18AuxSample by a trigger and never pruned. Android runs the migration through the shared core; Room has no twin.",
+   "columns": [
+    {
+     "name": "deviceId",
+     "affinity": "TEXT",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "ts",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    },
+    {
+     "name": "pct",
+     "affinity": "INTEGER",
+     "notNull": true,
+     "default": null
+    }
+   ],
+   "primaryKey": [
+    "deviceId",
+    "ts"
    ],
    "indices": []
   }

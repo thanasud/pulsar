@@ -13,7 +13,8 @@ import Accessibility
 // over time and lets the user step point by point.
 //
 // It is built here, once, on the three shared components, so every call site gains it at the same
-// time rather than 20 screens each remembering to.
+// time rather than 20 screens each remembering to. A chart an app screen draws itself attaches the same
+// helper (`View.audioGraph`) to the element that carries its spoken summary.
 //
 // Cost: an AXChartDescriptor is NOT a semantics subtree. It is created lazily, only when an assistive
 // technology asks for it, and it holds plain numbers — so it does not reintroduce the per-element
@@ -49,6 +50,36 @@ public struct AudioGraphPlan: Equatable, Sendable {
     public let xRange: ClosedRange<Double>
     public let yRange: ClosedRange<Double>
     public let points: [AudioGraphPoint]
+    /// Further lines or bars on the same axes ("last week" behind "this week"), each under its own name.
+    public private(set) var others: [Series] = []
+
+    /// A named series beside the first one.
+    public struct Series: Equatable, Sendable {
+        public let name: String
+        public let points: [AudioGraphPoint]
+
+        public init(name: String, points: [AudioGraphPoint]) {
+            self.name = name
+            self.points = points
+        }
+    }
+
+    /// Several series on one pair of axes. The ranges cover all of them; the first one leads. Named after the chart
+    /// when it stands alone, after itself when another stands beside it.
+    public static func series(title: String, xLabel: String, yLabel: String, named series: [Series]) -> AudioGraphPlan {
+        let sorted = series.filter { !$0.points.isEmpty }
+            .map { Series(name: $0.name, points: $0.points.sorted { $0.x < $1.x }) }
+        let all = sorted.flatMap(\.points)
+        var plan = AudioGraphPlan(title: title, xLabel: xLabel, yLabel: yLabel,
+                                  xRange: Self.span(all.map(\.x)), yRange: Self.span(all.map(\.y)),
+                                  points: sorted.first?.points ?? [])
+        plan.others = Array(sorted.dropFirst())
+        plan.leadName = sorted.count > 1 ? sorted.first?.name : nil
+        return plan
+    }
+
+    /// The first series' own name, when there are others beside it.
+    public private(set) var leadName: String?
 
     /// Build a plan for a single series, deriving axis bounds from the data.
     ///
@@ -100,15 +131,16 @@ public struct AudioGraphPlan: Equatable, Sendable {
 #if canImport(Accessibility)
 /// Bridges an `AudioGraphPlan` to the Accessibility framework.
 ///
-/// A class because `AXChartDescriptorRepresentable` requires one. Holds only the plan, so building it
-/// per body eval is cheap — and it is only *asked* for a descriptor when an assistive technology
-/// actually opens the audio graph.
+/// A class because `AXChartDescriptorRepresentable` requires one. Holds only how to build the plan, so creating it
+/// per body eval costs nothing: the points and their spoken labels are built when an assistive technology actually
+/// opens the audio graph.
 final class PlanChartDescriptor: AXChartDescriptorRepresentable {
-    private let plan: AudioGraphPlan
+    private let build: () -> AudioGraphPlan
 
-    init(_ plan: AudioGraphPlan) { self.plan = plan }
+    init(_ plan: @escaping () -> AudioGraphPlan) { build = plan }
 
     func makeChartDescriptor() -> AXChartDescriptor {
+        let plan = build()
         let xAxis = AXNumericDataAxisDescriptor(
             title: plan.xLabel,
             range: plan.xRange,
@@ -125,17 +157,20 @@ final class PlanChartDescriptor: AXChartDescriptorRepresentable {
             gridlinePositions: [],
             valueDescriptionProvider: { String(format: "%.1f", $0) }
         )
-        let series = AXDataSeriesDescriptor(
-            name: plan.title,
-            isContinuous: true,
-            dataPoints: plan.points.map { AXDataPoint(x: $0.x, y: $0.y, additionalValues: [], label: $0.label) }
-        )
+        let lead = AudioGraphPlan.Series(name: plan.leadName ?? plan.title, points: plan.points)
+        let series = ([lead] + plan.others).map { one in
+            AXDataSeriesDescriptor(
+                name: one.name,
+                isContinuous: true,
+                dataPoints: one.points.map { AXDataPoint(x: $0.x, y: $0.y, additionalValues: [], label: $0.label) }
+            )
+        }
         return AXChartDescriptor(title: plan.title,
                                  summary: nil,
                                  xAxis: xAxis,
                                  yAxis: yAxis,
                                  additionalAxes: [],
-                                 series: [series])
+                                 series: series)
     }
 
     func updateChartDescriptor(_ descriptor: AXChartDescriptor) {
@@ -153,14 +188,14 @@ final class PlanChartDescriptor: AXChartDescriptorRepresentable {
 extension View {
     /// Attach an audio graph built from `plan`. No-op shape for callers: it is one modifier on the
     /// same element that already carries the chart's label and summary.
-    func audioGraph(_ plan: AudioGraphPlan) -> some View {
+    public func audioGraph(_ plan: @autoclosure @escaping () -> AudioGraphPlan) -> some View {
         accessibilityChartDescriptor(PlanChartDescriptor(plan))
     }
 }
 #else
 extension View {
     /// Platforms without the Accessibility framework keep the summary-only behaviour.
-    func audioGraph(_ plan: AudioGraphPlan) -> some View { self }
+    public func audioGraph(_ plan: @autoclosure @escaping () -> AudioGraphPlan) -> some View { self }
 }
 #endif
 #endif

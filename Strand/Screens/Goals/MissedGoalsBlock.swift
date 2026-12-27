@@ -18,6 +18,10 @@ struct MissedGoalsBlock: View {
     @AppStorage(GoalMissedQuestions.answeredKey) private var answeredRaw = ""
     @State private var answering: Set<String> = []
     @State private var addingWorkout: GoalActionOccurrence?
+    /// The shared undo bar (decision 7, 2026-12-17): an answer leaves the list at once and is written when the bar
+    /// goes. It stands in the block itself, under the questions, since the block sits inside other cards.
+    @StateObject private var undo = ForgeUndoQueue()
+    @Environment(\.scenePhase) private var scenePhase
 
     private var calendar: Calendar { TrainingPreferences.weekCalendar }
 
@@ -30,6 +34,24 @@ struct MissedGoalsBlock: View {
     }
 
     var body: some View {
+        // One container that outlives the last question while its bar stands, so answering it leaves the bar (and
+        // the answer is written when the screen goes) instead of taking the bar away with the block. With nothing
+        // open and no bar it draws nothing, as before.
+        if !open.isEmpty || undo.notice != nil {
+            VStack(alignment: .leading, spacing: 8) {
+                questions
+                ForgeUndoBar(queue: undo)
+            }
+            .animation(.easeOut(duration: 0.2), value: undo.notice)
+            .onDisappear { undo.commitNow() }
+            .onChange(of: scenePhase) { phase in
+                if phase == .background { undo.commitNow() }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var questions: some View {
         let items = open
         if !items.isEmpty {
             let shown = limit.map { Array(items.prefix($0)) } ?? items
@@ -164,13 +186,22 @@ struct MissedGoalsBlock: View {
         return String(localized: "Your answer is saved in your journal.")
     }
 
+    /// The question leaves the list at once; the answer is written when the undo bar goes, and Undo asks it again.
     private func answer(_ occurrence: GoalActionOccurrence, yes: Bool) {
-        answering.insert(occurrence.id)
+        let id = occurrence.id
+        answering.insert(id)
         StrandHaptic.selection.play()
-        Task {
-            await GoalMissedQuestions.answer(occurrence, yes: yes, repo: repo)
-            answering.remove(occurrence.id)
-        }
+        let label = "\(occurrence.action.title), \(yes ? String(localized: "Yes") : String(localized: "No"))"
+        undo.offer(String(localized: "Answered: \(label)"),
+                   failure: String(localized: "Not saved. Your answer is still open."),
+                   undo: { answering.remove(id) },
+                   commit: {
+                       // A journal write or a tick that did not land answers false: the bar brings the question back
+                       // and says it was not saved (wave 3).
+                       let saved = await GoalMissedQuestions.answer(occurrence, yes: yes, repo: repo)
+                       if saved { answering.remove(id) }
+                       return saved
+                   })
     }
 
     /// A 45 minute session in the evening of that day, of the goal's own sport when it names one.

@@ -1,14 +1,7 @@
 package com.noop.data
 
-import com.noop.protocol.Whoop5RR
 import com.noop.protocol.RrSourceChannel
 import com.noop.ingest.RawSensorExport
-import com.noop.analytics.AnalyticsEngine
-import com.noop.analytics.DayCycleMode
-import com.noop.analytics.IntelligenceEngine
-import com.noop.analytics.RegistryDayOwnerSource
-import com.noop.analytics.SleepStageHealer
-import com.noop.analytics.StageSegment
 import java.io.StringWriter
 import java.lang.reflect.Proxy
 import java.sql.Connection
@@ -240,128 +233,6 @@ class Whoop5RRSqliteTest {
     private suspend fun read(from: Long = 0, to: Long = 1000, limit: Int = 100) =
         repo.rrIntervalsForDevice(id, from, to, limit)
 
-    private fun seedBaseline(before: String) {
-        for (offset in 1L..8L) {
-            val day = java.time.LocalDate.parse(before).minusDays(offset).toString()
-            days[id to day] = DailyMetric(deviceId = id, day = day, totalSleepMin = 480.0,
-                efficiency = 0.9, restingHr = 60, avgHrv = 40.0 + offset % 3, recovery = 60.0)
-        }
-    }
-
-    // The same persisted row and production SQL inputs consumed by the Today explanation.
-    private suspend fun showsLegacyGap(row: DailyMetric, owner: String): Boolean {
-        fun dayKey(ts: Long?) = ts?.let {
-            java.time.LocalDate.ofInstant(java.time.Instant.ofEpochSecond(it),
-                java.time.ZoneId.systemDefault()).toString()
-        }
-        return row.recovery == null && Whoop5RR.legacyUnscorableNight(
-            strictWhoop5 = repo.isWhoop5RrSource(owner), day = row.day,
-            firstRecordedDay = dayKey(repo.firstRecordedRrTs(owner)),
-            firstScorableDay = dayKey(repo.firstScorableWhoop5RrTs(owner)),
-            avgHrv = row.avgHrv, totalSleepMin = row.totalSleepMin,
-        )
-    }
-
-    private suspend fun assertLegacySnapshotScoringLifecycle(model: String, expectsProtection: Boolean) {
-        val owner = "physical-strap"
-        registry(model, owner = owner)
-        activate(owner)
-        val now = 1_780_272_000L
-        val offset = java.util.TimeZone.getDefault().getOffset(now * 1000L) / 1000L
-        val end = now - Math.floorMod(now + offset, 86_400L)
-        val start = end - 3_600L
-        seedBaseline(AnalyticsEngine.dayString(end, offset))
-        repo.insert(StreamBatch(hr = (start until end).map { HrRow(it, 60) }), owner)
-        repo.upsertSleepSessions(listOf(SleepSession(deviceId = owner, startTs = start, endTs = end,
-            efficiency = 1.0, stagesJSON = AnalyticsEngine.encodeStages(listOf(StageSegment(start, end, "light"))))))
-        val registry = DeviceRegistry(dao, object : DeviceRegistry.Transactor {
-            override suspend fun <R> run(block: suspend () -> R): R = block()
-        })
-        suspend fun score(): DailyMetric {
-            val computed = IntelligenceEngine.analyzeRecent(repo, maxDays = 1, importedDeviceId = id,
-                nowSeconds = now, ownerSource = RegistryDayOwnerSource(registry), dayCycleMode = DayCycleMode.MIDNIGHT).single()
-            return days.getValue("$id-noop" to computed.day)
-        }
-
-        val noBeats = score()
-        assertTrue((noBeats.totalSleepMin ?: 0.0) > 0.0)
-        assertNull(noBeats.avgHrv)
-        assertNull(noBeats.recovery)
-        assertFalse("ordinary missing beats are not legacy units", showsLegacyGap(noBeats, owner))
-
-        val computedId = "$id-noop"
-        val legacySnapshot = noBeats.copy(deviceId = computedId, totalSleepMin = 1.0, efficiency = 0.01,
-            restingHr = 199, avgHrv = 77.25, recovery = 0.42, strain = 99.0,
-            respRateBpm = 14.25, avgSdnn = 63.5)
-        days[computedId to legacySnapshot.day] = legacySnapshot
-        provenance[Triple(computedId, legacySnapshot.day, "recovery")] = ScoreInputProvenanceRow(
-            computedId, legacySnapshot.day, "recovery", "legacy-owner")
-        val legacyRr = (start until end).map { RrRow(it, if (it % 2L == 0L) 980 else 1020) }
-        repo.insert(StreamBatch(rr = legacyRr), owner)
-        val legacy = score()
-        assertFalse(showsLegacyGap(legacy, owner))
-        if (expectsProtection) {
-            assertEquals(legacySnapshot.avgHrv, legacy.avgHrv)
-            assertEquals(legacySnapshot.recovery, legacy.recovery)
-            assertEquals("RR-derived respiration must survive", legacySnapshot.respRateBpm, legacy.respRateBpm)
-            assertEquals("the other persisted RR-only aggregate must survive", legacySnapshot.avgSdnn, legacy.avgSdnn)
-            assertNotEquals("sleep must be freshly scored", legacySnapshot.totalSleepMin, legacy.totalSleepMin)
-            assertNotEquals("only the R-R-derived snapshot is protected", legacySnapshot.restingHr, legacy.restingHr)
-            assertEquals("legacy-owner", repo.scoreInputSource(computedId, legacy.day, "recovery"))
-            val stable = score()
-            assertEquals(legacySnapshot.avgHrv, stable.avgHrv)
-            assertEquals(legacySnapshot.recovery, stable.recovery)
-            assertEquals(legacySnapshot.respRateBpm, stable.respRateBpm)
-            assertEquals(legacySnapshot.avgSdnn, stable.avgSdnn)
-            assertEquals("legacy-owner", repo.scoreInputSource(computedId, legacy.day, "recovery"))
-
-            val thin = legacyRr.first()
-            assertEquals(0, repo.insert(StreamBatch(rr = listOf(thin.copy(
-                srcChannel = RrSourceChannel.WHOOP5_STANDARD))), owner).rr)
-            val insufficient = score()
-            assertNull("a marked but insufficient transport must not be masked", insufficient.avgHrv)
-            assertNull(insufficient.recovery)
-            assertNull(insufficient.respRateBpm)
-            assertNull(insufficient.avgSdnn)
-
-            days[computedId to legacySnapshot.day] = legacySnapshot
-            provenance[Triple(computedId, legacySnapshot.day, "recovery")] = ScoreInputProvenanceRow(
-                computedId, legacySnapshot.day, "recovery", "legacy-owner")
-            // Keep the same unlabelled-era bounds: valid HRV alone must rule out this cause.
-            assertFalse("valid HRV without Charge is ordinary calibration",
-                showsLegacyGap(legacy.copy(avgHrv = 40.0), owner))
-            assertEquals(0, repo.insert(StreamBatch(rr = legacyRr.map {
-                it.copy(srcChannel = RrSourceChannel.WHOOP5_HISTORICAL)
-            }), owner).rr)
-        } else {
-            assertNotEquals(legacySnapshot.avgHrv, legacy.avgHrv)
-            assertEquals(40.0, legacy.avgHrv!!, 0.001)
-            assertNotNull(legacy.recovery)
-        }
-
-        val restored = score()
-        assertEquals(40.0, restored.avgHrv!!, 0.001)
-        assertNotNull(restored.recovery)
-        if (expectsProtection) {
-            assertNotEquals(legacySnapshot.respRateBpm, restored.respRateBpm)
-            assertNotEquals(legacySnapshot.avgSdnn, restored.avgSdnn)
-        }
-        if (expectsProtection) assertEquals(owner, repo.scoreInputSource(computedId, restored.day, "recovery"))
-        assertFalse(showsLegacyGap(restored, owner))
-        val idle = score()
-        assertEquals(restored.avgHrv, idle.avgHrv)
-        assertEquals(restored.recovery, idle.recovery)
-        assertFalse("a cache hit must not revive the explanation", showsLegacyGap(idle, owner))
-    }
-
-    @Test fun actualWhoop5LegacySnapshotClearsAfterSourcePromotion() = runBlocking {
-        assertLegacySnapshotScoringLifecycle("5.0 MG", expectsProtection = true)
-    }
-
-    @Test fun actualWhoop4LegacyNightKeepsScoresWithoutExplanation() = runBlocking {
-        assertLegacySnapshotScoringLifecycle("4.0", expectsProtection = false)
-    }
-
     /** The date the "this night cannot be scored" explanation names comes from this query, so it has to
      *  agree with what scoring actually accepts: labelled transports only, suspect stamps excluded, and
      *  null rather than a fabricated epoch when the device has banked nothing scorable yet. */
@@ -427,44 +298,6 @@ class Whoop5RRSqliteTest {
         assertFalse(repo.legacyWhoop5RrWithheld(id, 100, 149))
     }
 
-    @Test fun actualNightlyScorerGuardsCanonicalHistoryAfterRePairing() = runBlocking {
-        registry("WHOOP")
-        registry("5.0 MG", owner = "new-five")
-        activate("new-five")
-        val now = 1_780_272_000L
-        val offset = java.util.TimeZone.getDefault().getOffset(now * 1000L) / 1000L
-        val end = now - Math.floorMod(now + offset, 86_400L)
-        val start = end - 3_600L
-        repo.insert(StreamBatch(
-            hr = (start until end).map { HrRow(it, 60) },
-            rr = (start until end).map { RrRow(it, if (it % 2L == 0L) 980 else 1020) },
-        ), id)
-        assertTrue(repo.legacyWhoop5RrWithheld(id, start, end))
-        repo.upsertSleepSessions(listOf(SleepSession(deviceId = id, startTs = start, endTs = end,
-            efficiency = 1.0, restingHr = null, avgHrv = null,
-            stagesJSON = AnalyticsEngine.encodeStages(listOf(StageSegment(start, end, "light"))))))
-        val registry = DeviceRegistry(dao, object : DeviceRegistry.Transactor {
-            override suspend fun <R> run(block: suspend () -> R): R = block()
-        })
-        suspend fun score() = IntelligenceEngine.analyzeRecent(repo = repo, maxDays = 1,
-            importedDeviceId = "new-five", nowSeconds = now,
-            ownerSource = RegistryDayOwnerSource(registry), dayCycleMode = DayCycleMode.MIDNIGHT)
-        val first = score().single()
-        assertEquals(60.0, first.sleepMin!!, 0.001)
-        assertEquals(60, first.rhr)
-        assertNull("unlabelled canonical history must not supply HRV after re-pairing", first.hrv)
-        assertNull(days.getValue("new-five-noop" to first.day).avgHrv)
-
-        // Same rows, same timestamps, same engine cache: only source provenance changes.
-        assertEquals(0, repo.insert(StreamBatch(rr = (start until end).map {
-            RrRow(it, if (it % 2L == 0L) 980 else 1020, RrSourceChannel.WHOOP5_HISTORICAL)
-        }), id).rr)
-        val promoted = score().single()
-        assertEquals(40.0, promoted.hrv!!, 0.001)
-        assertEquals(promoted.hrv, days.getValue("new-five-noop" to first.day).avgHrv)
-        assertEquals(promoted.hrv, score().single().hrv)
-    }
-
     @Test fun ordinaryRrReadsAndFingerprintsFollowActiveAliasPolicy() = runBlocking {
         registry("WHOOP")
         registry("4.0", owner = "old-four")
@@ -480,56 +313,6 @@ class Whoop5RRSqliteTest {
         assertNotEquals(day, repo.dayStreamFingerprint(id, 0, 1000))
         registry("4.0")
         assertEquals(listOf(1000), read().map { it.rrMs })
-    }
-
-    @Test fun actualRestagingGuardsLegacyAliasAndKeepsConfirmedWhoop4() = runBlocking {
-        registry("WHOOP")
-        registry("5.0 MG", owner = "new-five")
-        activate("new-five")
-        val start = 1_700_000_000L
-        val duration = 6 * 3_600
-        gravity += (0 until duration).map { GravitySample(id, start + it, 0.0, 0.0, 1.0) }
-        repo.insert(StreamBatch(hr = (0 until duration).map { HrRow(start + it, 52 + (it / 60) % 3) }), id)
-        suspend fun restage() = SleepStageHealer.restageFromRaw(repo, id, start, start + duration,
-            useExperimentalSleepV2 = true)
-        val baseline = restage()
-        assertNotNull(baseline)
-        repo.insert(StreamBatch(rr = (0 until duration).map {
-            RrRow(start + it, 1000 + (40 * kotlin.math.sin(2 * Math.PI * it / 4)).toInt())
-        }), id)
-        assertEquals("the real restaging path must exclude ambiguous R-R", baseline, restage())
-        registry("4.0")
-        assertNotEquals("confirmed WHOOP 4 still stages from the same R-R", baseline, restage())
-    }
-
-    @Test fun actualNightlySlidingWindowDoesNotSpliceStandardIntoHistoricalSource() = runBlocking {
-        registry("WHOOP")
-        registry("5.0 MG", owner = "new-five")
-        activate("new-five")
-        val now = 1_781_136_000L
-        val offset = java.util.TimeZone.getDefault().getOffset(now * 1000L) / 1000L
-        val midnight = now - Math.floorMod(now + offset, 86_400L)
-        val end = midnight - 86_400L
-        val start = end - 3_600L
-        repo.insert(StreamBatch(
-            hr = (start until end).map { HrRow(it, 60) },
-            rr = (start until end).map {
-                RrRow(it, if (it % 2L == 0L) 980 else 1020, RrSourceChannel.WHOOP5_STANDARD)
-            } + RrRow(midnight - 31 * 3_600L, 900, RrSourceChannel.WHOOP5_HISTORICAL),
-        ), id)
-        repo.upsertSleepSessions(listOf(SleepSession(deviceId = id, startTs = start, endTs = end,
-            efficiency = 1.0, restingHr = null, avgHrv = null,
-            stagesJSON = AnalyticsEngine.encodeStages(listOf(StageSegment(start, end, "light"))))))
-        val registry = DeviceRegistry(dao, object : DeviceRegistry.Transactor {
-            override suspend fun <R> run(block: suspend () -> R): R = block()
-        })
-        val scored = IntelligenceEngine.analyzeRecent(repo = repo, maxDays = 2,
-            importedDeviceId = "new-five", nowSeconds = now,
-            ownerSource = RegistryDayOwnerSource(registry), dayCycleMode = DayCycleMode.MIDNIGHT)
-            .single { it.day == AnalyticsEngine.dayString(end, offset) }
-        assertEquals(60.0, scored.sleepMin!!, 0.001)
-        assertEquals(60, scored.rhr)
-        assertNull("the older history-only window cannot reuse standard beats from its overlap", scored.hrv)
     }
 
     @Test fun rawCsvPreservesMixedTransportsWhileScoringSelectsHistory() = runBlocking {

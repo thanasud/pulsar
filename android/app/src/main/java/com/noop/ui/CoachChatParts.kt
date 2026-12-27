@@ -76,6 +76,7 @@ import com.noop.ai.ChatMsg
 import com.noop.core.CoreCoach
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -348,6 +349,8 @@ internal object CoachSpeakerAndroid {
     private var tts: TextToSpeech? = null
     private var ready = false
     private var pending: Pair<String, String>? = null
+    private val voiceScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate)
 
     fun toggle(context: Context, id: String, text: String) {
         if (speakingId.value == id) { stop(); return }
@@ -374,10 +377,15 @@ internal object CoachSpeakerAndroid {
 
     private fun say(id: String, text: String) {
         val engine = tts ?: return
-        val prefs = CoreCoach.chatPrefs()
-        prefs?.voice?.let { chosen -> engine.voices?.firstOrNull { it.name == chosen }?.let { engine.voice = it } }
-        if (prefs?.voice == null) prefs?.replyLanguage?.let { engine.language = Locale.forLanguageTag(it) }
-        engine.speak(coachPlain(text), TextToSpeech.QUEUE_FLUSH, null, id)
+        // The chosen voice and language live in the core, so they are asked off the caller's main thread.
+        voiceScope.launch {
+            val prefs = withContext(Dispatchers.IO) { CoreCoach.chatPrefs() }
+            // Stopped, or another message asked for, while the answer was on its way.
+            if (speakingId.value != id) return@launch
+            prefs?.voice?.let { chosen -> engine.voices?.firstOrNull { it.name == chosen }?.let { engine.voice = it } }
+            if (prefs?.voice == null) prefs?.replyLanguage?.let { engine.language = Locale.forLanguageTag(it) }
+            engine.speak(coachPlain(text), TextToSpeech.QUEUE_FLUSH, null, id)
+        }
     }
 
     fun stop() {

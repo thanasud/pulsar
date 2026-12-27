@@ -85,7 +85,7 @@ enum StrapBatteryCopy {
     }
 
     /// The level as a whole percent, for the compact controls that show a number beside the ring.
-    static func percentText(_ pct: Double) -> String { "\(Int(pct.rounded()))%" }
+    static func percentText(_ pct: Double) -> String { UnitFormatter.percent(pct) }
 }
 
 /// The charging bolt breathing slowly while the strap is on its charger; still under Reduce Motion, Low Power Mode and
@@ -283,7 +283,7 @@ struct BatteryDetailView: View {
                     }
                     if status.link == .connected, status.strapIsActive, let mv = live.batteryMv {
                         NoopCard {
-                            detailRow("Voltage", value: String(format: "%.2f V", Double(mv) / 1000))
+                            detailRow("Voltage", value: UnitFormatter.localizedMark(String(format: "%.2f V", Double(mv) / 1000)))
                         }
                     }
                     NoopButton("Manage devices", systemImage: "badge.plus.radiowaves.right", kind: .secondary) {
@@ -503,10 +503,13 @@ private struct BatteryHistoryCard: View {
                 .chartYAxis {
                     AxisMarks(position: .trailing, values: [0, 50, 100]) { value in
                         AxisGridLine().foregroundStyle(StrandPalette.hairline)
-                        AxisValueLabel { if let v = value.as(Int.self) { Text(verbatim: "\(v) %") } }
+                        AxisValueLabel { if let v = value.as(Int.self) { Text(verbatim: UnitFormatter.percentText("\(v)")) } }
                     }
                 }
                 .frame(height: 140)
+                .spokenChart(String(localized: "Battery history"), .dated(samples.map {
+                    (date: Date(timeIntervalSince1970: TimeInterval($0.ts)), value: $0.soc)
+                }, as: .time), as: .percent)
             }
         }
     }

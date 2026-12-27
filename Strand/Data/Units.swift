@@ -163,15 +163,6 @@ enum UnitPrefs {
             ? true : UserDefaults.standard.bool(forKey: syncLiveActivityKey)
     }
 
-    /// Whether the Lift Log session's Live Activity may show, iOS only. Its own switch: it used to follow the
-    /// live-HR one, so turning off the everyday heart-rate banner also took away the gym banner and the Lock
-    /// Screen light-up a strap step sends through it. Defaults to ON, read default-true like its siblings.
-    static let liftLiveActivityKey = "liveActivity.lift.enabled"
-    static func liftLiveActivityEnabled() -> Bool {
-        UserDefaults.standard.object(forKey: liftLiveActivityKey) == nil
-            ? true : UserDefaults.standard.bool(forKey: liftLiveActivityKey)
-    }
-
     /// Resolve temperature, following body measurements when no explicit override is set.
     static func resolveTemperature(system: UnitSystem, override raw: String) -> TemperatureUnit {
         if let explicit = TemperatureUnit(rawValue: raw) { return explicit }
@@ -486,7 +477,30 @@ enum UnitFormatter {
     static func correlation(_ r: Double) -> String { String(format: "r = %+.2f", r) }
 
     /// A signed whole percentage, e.g. "+12%".
-    static func signedPercent(_ percent: Double) -> String { String(format: "%+.0f%%", percent) }
+    static func signedPercent(_ percent: Double) -> String { percentText(String(format: "%+.0f", percent)) }
+
+    // MARK: Percent
+
+    /// A whole percentage as the app language writes it: "30%" in English, "30 %" in German, French,
+    /// Spanish or Russian. `percent` is on the 0-100 axis, not a fraction.
+    static func percent(_ percent: Double) -> String {
+        percent.isFinite ? percentText("\(Int(percent.rounded()))") : "—"
+    }
+
+    /// The app language's percent sign on a number that is already rounded and carries its own sign.
+    static func percentText(_ number: String) -> String { number + percentSuffix }
+
+    /// What follows the number, for sites that pass the unit separately.
+    static var percentSuffix: String {
+        percentSuffix(language: AppLanguage.activeLocale.language.languageCode?.identifier ?? "en")
+    }
+
+    /// Asked with the language alone: the spacing is a rule of the language, and `activeLocale` also carries
+    /// the device's region ("en_DE"), which must not space an English figure the German way.
+    static func percentSuffix(language: String) -> String {
+        let sample = 0.01.formatted(.percent.precision(.fractionLength(0)).locale(Locale(identifier: language)))
+        return sample.hasPrefix("1") ? String(sample.dropFirst()) : "%"
+    }
 
     // MARK: Helpers
 

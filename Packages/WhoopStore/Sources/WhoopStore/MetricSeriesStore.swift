@@ -156,35 +156,36 @@ extension WhoopStore {
 
     /// Points for a single `key` on days in [from, to] (lexicographic YYYY-MM-DD compare),
     /// oldest day first. Served index-only by idx_metricSeries_device_key_day.
-    public func metricSeries(deviceId: String, key: String, from: String, to: String) async throws -> [MetricPoint] {
-        try syncRead { db in
-            try Row.fetchAll(db, sql: """
+    public nonisolated func metricSeries(deviceId: String, key: String, from: String, to: String) async throws -> [MetricPoint] {
+        try await sharedRange("metricSeries", [deviceId, key], from: from, to: to, position: \.day) { db in
+            .init(rows: try Row.decodeAll(db, sql: """
                 SELECT day, key, value FROM metricSeries
                 WHERE deviceId = ? AND key = ? AND day >= ? AND day <= ?
                 ORDER BY day ASC
-                """, arguments: [deviceId, key, from, to])
-                .map { MetricPoint(day: $0["day"], key: $0["key"], value: $0["value"]) }
+                """, arguments: [deviceId, key, from, to]) {
+                    MetricPoint(day: $0["day"], key: $0["key"], value: $0["value"])
+                }, complete: true)
         }
     }
 
     /// Points for several `keys` under several `deviceIds` on days in [from, to], in one query (in a few, past
     /// 500 keys, so the statement stays under SQLite's variable limit): by device id, each oldest day first.
     /// Meant to be served by idx_metricSeries_device_key_day. Empty when either list is.
-    public func metricSeries(deviceIds: [String], keys: [String], from: String, to: String) async throws
+    public nonisolated func metricSeries(deviceIds: [String], keys: [String], from: String, to: String) async throws
         -> [String: [MetricPoint]] {
         let ids = Array(Set(deviceIds)), wanted = Array(Set(keys))
         guard !ids.isEmpty, !wanted.isEmpty else { return [:] }
-        return try syncRead { db in
+        return try await asyncRead { db in
             var out: [String: [MetricPoint]] = [:]
             for start in stride(from: 0, to: wanted.count, by: 500) {
                 let chunk = Array(wanted[start..<min(start + 500, wanted.count)])
-                let rows = try Row.fetchAll(db, sql: """
+                let rows = try Row.fetchCursor(db, sql: """
                     SELECT deviceId, day, key, value FROM metricSeries
                     WHERE deviceId IN (\(databaseQuestionMarks(count: ids.count)))
                       AND key IN (\(databaseQuestionMarks(count: chunk.count)))
                       AND day >= ? AND day <= ?
                     """, arguments: StatementArguments(ids + chunk + [from, to]))
-                for row in rows {
+                while let row = try rows.next() {
                     out[row["deviceId"], default: []].append(MetricPoint(day: row["day"], key: row["key"], value: row["value"]))
                 }
             }
@@ -197,8 +198,8 @@ extension WhoopStore {
 
     /// Points for `key` on days in [from, to] under every device id, oldest day first. For wearer input the
     /// platforms write under different ids (the strap's on iOS, "my-whoop" on Android), such as sleep marks.
-    public func metricSeriesAnyDevice(key: String, from: String, to: String) async throws -> [MetricPoint] {
-        try syncRead { db in
+    public nonisolated func metricSeriesAnyDevice(key: String, from: String, to: String) async throws -> [MetricPoint] {
+        try await asyncRead { db in
             try Row.fetchAll(db, sql: """
                 SELECT day, key, value FROM metricSeries
                 WHERE key = ? AND day >= ? AND day <= ?

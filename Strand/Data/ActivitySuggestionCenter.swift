@@ -82,7 +82,8 @@ final class ActivitySuggestionCenter: ObservableObject {
     private func readAll() async {
         guard repo != nil else { return }
         guard Self.isEnabled else {
-            all = []
+            // Every data refresh comes through here; with nothing listed, an empty list again would only redraw.
+            if !all.isEmpty { all = [] }
             return
         }
         // The repository is read again on every pass: `attach` can swap it while a read is in flight, and a

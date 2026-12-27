@@ -161,6 +161,7 @@ struct ForgeLoadHistoryCard: View {
         .liquidSelectionHaptic(trigger: focus?.date)
         .animation(NoopMotion.card, value: lane)
         .frame(height: 180)
-        .accessibilityLabel(Text("Load against your usual"))
+        .spokenChart(String(localized: "Load against your usual"),
+                     .dated(samples.map { (date: $0.date, value: $0.value) }), as: .number(decimals: 2), reference: .usual(1))
     }
 }

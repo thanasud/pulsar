@@ -43,4 +43,18 @@ final class HealthSleepResolverTests: XCTestCase {
     func testInBedAloneDoesNotInventSleep() {
         XCTAssertTrue(HealthSleepResolver.resolve([sample(0, 480, .inBed)]).isEmpty)
     }
+
+    func testNightCarriesBoundsAndStageSpans() throws {
+        let night = try XCTUnwrap(HealthSleepResolver.resolve([
+            sample(0, 60, .core), sample(60, 120, .deep), sample(100, 110, .awake),
+            sample(130, 200, .rem), sample(200, 230, .awake)]).first)
+        XCTAssertEqual(night.start.timeIntervalSince1970, 0)
+        XCTAssertEqual(night.end.timeIntervalSince1970, 200 * 60)
+        XCTAssertEqual(night.spans.map(\.stage), [.core, .deep, .awake, .deep, .awake, .rem])
+        // The 120 to 130 gap between samples reads as awake; trailing awake is dropped.
+        XCTAssertEqual(night.spans[4].start.timeIntervalSince1970, 120 * 60)
+        XCTAssertEqual(night.spans.last?.end.timeIntervalSince1970, 200 * 60)
+        // Spans tile the night without gaps or overlaps.
+        for (a, b) in zip(night.spans, night.spans.dropFirst()) { XCTAssertEqual(a.end, b.start) }
+    }
 }

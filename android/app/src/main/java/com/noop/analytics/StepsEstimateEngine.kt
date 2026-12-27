@@ -1,8 +1,6 @@
 package com.noop.analytics
 
 import com.noop.data.GravitySample
-import kotlin.math.abs
-import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
@@ -23,18 +21,12 @@ import kotlin.math.sqrt
  * phone step history can set `k` by hand with the calibration slider.
  */
 object StepsEstimateEngine {
-
     /** Fewest calibration days (each with both motion and a reference step count) before we trust an auto-fit `k`. */
     const val MIN_CALIBRATION_DAYS = 3
-    /** Calibration days at/above which confidence saturates toward 1. */
-    const val GOOD_CALIBRATION_DAYS = 14
     /** A day must move at least this much (summed gravity-delta) to enter the fit / produce an estimate. */
     const val MIN_MOTION_FOR_FIT = 1.0
     /** Sanity clamp on a daily estimate. */
     const val MAX_DAILY_STEPS = 60_000
-
-    /** One calibration day: the strap's motion volume and the phone's step count for the SAME day. */
-    data class CalibrationPoint(val motion: Double, val steps: Double)
 
     /** The fitted (or manually-set) personal model. */
     data class Calibration(
@@ -149,26 +141,6 @@ object StepsEstimateEngine {
     internal fun formatK(k: Double): String = String.format(java.util.Locale.getDefault(), "%.1f", k)
 
     /**
-     * Classify the current calibration state from the same inputs [calibrate] sees, so the UI can explain
-     * WHY the steps tile is (or isn't) showing an estimate without re-deriving the fit. A positive
-     * [manualOverride] always reports [CalibrationStatus.Manual]. Otherwise count the usable overlapping
-     * days (same filter the fit uses) and report [CalibrationStatus.Calibrated] once [MIN_CALIBRATION_DAYS]
-     * are met, else [CalibrationStatus.NeedsMoreDays]. Mirror of Swift `status(...)`.
-     */
-    fun status(points: List<CalibrationPoint>, manualOverride: Double? = null): CalibrationStatus {
-        val usableDays = points.count(::isUsableCalibrationPoint)
-        if (manualOverride != null && manualOverride > 0) {
-            return CalibrationStatus.Manual(manualOverride, usableDays)
-        }
-        val cal = calibrate(points)
-        return if (cal != null && usableDays >= MIN_CALIBRATION_DAYS) {
-            CalibrationStatus.Calibrated(cal.coefficient, cal.sampleDays, cal.confidence)
-        } else {
-            CalibrationStatus.NeedsMoreDays(have = usableDays, need = MIN_CALIBRATION_DAYS)
-        }
-    }
-
-    /**
      * Total daily MOTION INTENSITY = sum of per-record gravity-vector deltas (L2 magnitude of the change
      * between consecutive samples). Movement VOLUME over the day — the same proxy the sleep stager uses for
      * stillness, integrated. (Mirror of Swift dayMotionIntensity.)
@@ -187,80 +159,11 @@ object StepsEstimateEngine {
     }
 
     /**
-     * Fit the personal coefficient from days that have BOTH a motion volume and a reference step count.
-     * Robust: MOTION-WEIGHTED median of each day's steps/motion ratio (days below MIN_MOTION_FOR_FIT skipped),
-     * so outliers don't pull `k` AND high-activity days — which pin the ratio far more reliably — drive the fit
-     * instead of every day counting equally (#682). Each day's ratio carries weight = its motion volume. Returns
-     * null below MIN_CALIBRATION_DAYS unless a positive [manualOverride] is supplied (which always wins, conf 1).
-     */
-    fun calibrate(points: List<CalibrationPoint>, manualOverride: Double? = null): Calibration? {
-        val usable = points.filter(::isUsableCalibrationPoint)
-        if (manualOverride != null && manualOverride > 0) {
-            return Calibration(manualOverride, usable.size, 1.0, manual = true)
-        }
-        // Usable days carry (ratio, weight) where weight = motion volume: a busier day votes harder.
-        val weighted = usable
-            .map { Pair(it.steps / it.motion, it.motion) }
-        if (weighted.size < MIN_CALIBRATION_DAYS) return null
-        val ratios = weighted.map { it.first }
-        val weights = weighted.map { it.second }
-        val k = weightedMedian(ratios, weights)
-        if (k <= 0) return null
-        // Confidence: grows with sample size toward GOOD_CALIBRATION_DAYS, discounted by relative spread
-        // (weighted MAD / weighted median) so a noisy fit is honestly less trusted than a tight one. The MAD is
-        // also motion-weighted so spread is measured against the same days that drove `k`.
-        val sizeTerm = min(1.0, weighted.size.toDouble() / GOOD_CALIBRATION_DAYS)
-        val mad = weightedMedian(ratios.map { abs(it - k) }, weights)
-        val spread = if (k > 0) mad / k else 1.0
-        val tightness = (1.0 - spread).coerceAtLeast(0.0)
-        val confidence = (0.5 * sizeTerm + 0.5 * tightness).coerceIn(0.0, 1.0)
-        return Calibration(k, weighted.size, confidence, manual = false)
-    }
-
-    /**
      * Estimated steps for a day from its motion volume and the personal calibration. null below
      * MIN_MOTION_FOR_FIT (too little to say) — the UI then shows "—", never a fake 0.
      */
     fun estimate(motion: Double, calibration: Calibration): Int? {
         if (motion < MIN_MOTION_FOR_FIT || calibration.coefficient <= 0) return null
         return Math.round(motion * calibration.coefficient).toInt().coerceIn(0, MAX_DAILY_STEPS)
-    }
-
-    internal fun isUsableCalibrationPoint(point: CalibrationPoint): Boolean =
-        point.motion >= MIN_MOTION_FOR_FIT && point.steps > 0
-
-    internal fun median(xs: List<Double>): Double {
-        if (xs.isEmpty()) return 0.0
-        val s = xs.sorted(); val n = s.size
-        return if (n % 2 == 1) s[n / 2] else (s[n / 2 - 1] + s[n / 2]) / 2.0
-    }
-
-    /**
-     * Weighted median of [xs] with per-element [weights] (#682). Sort by value, walk the cumulative weight,
-     * and return the value at which it first reaches half the total weight. When the cumulative weight lands
-     * EXACTLY on the half-mass boundary, average the two straddling values — so with equal weights this reduces
-     * to the plain even-count midpoint average and the unweighted fits stay byte-identical with Swift. Falls
-     * back to the plain median if weights are absent/degenerate (empty, mismatched, or non-positive total).
-     */
-    internal fun weightedMedian(xs: List<Double>, weights: List<Double>): Double {
-        if (xs.isEmpty()) return 0.0
-        if (weights.size != xs.size) return median(xs)
-        val order = xs.indices.sortedBy { xs[it] }
-        val total = weights.sum()
-        if (total <= 0) return median(xs)
-        val half = total / 2.0
-        var cum = 0.0
-        for (pos in order.indices) {
-            val idx = order[pos]
-            val w = weights[idx].coerceAtLeast(0.0)
-            cum += w
-            if (cum > half) return xs[idx]
-            if (cum == half) {
-                // Half-mass falls on a boundary: average this value with the next distinct one (if any).
-                val next = if (pos + 1 < order.size) order[pos + 1] else idx
-                return (xs[idx] + xs[next]) / 2.0
-            }
-        }
-        return xs[order[order.size - 1]]
     }
 }

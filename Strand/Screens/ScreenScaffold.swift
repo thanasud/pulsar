@@ -782,7 +782,8 @@ struct ForgeTileRow<Trailing: View>: View {
                         .font(StrandFont.caption)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .multilineTextAlignment(.leading)
-                        .lineLimit(2)
+                        // As many lines as it takes: two cut a German sentence off in the middle.
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: NoopMetrics.space2)

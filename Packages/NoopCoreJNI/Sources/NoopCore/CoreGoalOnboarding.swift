@@ -90,10 +90,11 @@ enum CoreGoalOnboarding {
         }
         var parts = [String(format: "%@ goal".localizedCatalogValue, kindLabel)]
         if d.kind.isQuantified, let target = Double(d.targetText.replacingOccurrences(of: ",", with: ".")) {
-            parts.append(String(format: "target %g %@", target, d.kind.unit))
+            parts.append(String(format: "target %g %@", target, d.kind.shownUnit))
         }
         if d.hasTargetDate {
             let f = DateFormatter()
+            f.locale = AppLanguage.activeLocale
             f.dateStyle = .medium
             f.timeStyle = .none
             parts.append(String(format: "by %@".localizedCatalogValue, f.string(from: d.targetDate)))
@@ -120,7 +121,7 @@ enum CoreGoalOnboarding {
             stepLabel: String(format: "Step %lld of %lld".localizedCatalogValue, d.step.rawValue + 1, steps),
             canAdvance: d.canAdvance, rangeIsUsable: d.rangeIsUsable,
             kinds: CoachGoal.Kind.templateFreeCases.map {
-                Kind(id: $0.rawValue, label: $0.label.localizedCatalogValue, blurb: $0.blurb.localizedCatalogValue, quantified: $0.isQuantified, unit: $0.unit,
+                Kind(id: $0.rawValue, label: $0.label.localizedCatalogValue, blurb: $0.blurb.localizedCatalogValue, quantified: $0.isQuantified, unit: $0.shownUnit,
                      placeholder: placeholder($0).localizedCatalogValue)
             },
             tags: CoachGoal.MotivationTag.allCases.map { Tag(id: $0.rawValue, label: $0.label.localizedCatalogValue) },
@@ -140,7 +141,7 @@ enum CoreGoalOnboarding {
             "welcome": "A few quick questions and your coach knows what you're working towards — so it can tell you where you stand, not just how you slept.",
             "optional": "Entirely optional. Everything else works without a goal, and you can change or drop it any time.",
             "goal": "Goal", "nameNote": "Give it a name to continue.",
-            "from": "From (\(d.kind.unit))", "to": "To (\(d.kind.unit))", "now": "now", "targetHint": "target",
+            "from": "From (\(d.kind.shownUnit))", "to": "To (\(d.kind.shownUnit))", "now": "now", "targetHint": "target",
             "rangeNote": "Start and target are the same number — there'd be nothing to move toward, so no progress, no route and no arrival date.",
             "targetDate": "Target date", "targetDateNote": "Without one there's no route, no pace and no arrival date.",
             "why": "Pick what's driving this — the coach uses it to shape its advice, not just decorate the screen.",
@@ -165,7 +166,7 @@ enum CoreGoalOnboarding {
         case .sleep:       return "e.g. Sleep 7.5 hours a night"
         case .strength:    return "e.g. Get back to full-body strength work"
         case .hardSets:    return "e.g. 18 hard sets a week for legs"
-        case .weight:      return "e.g. Get to 78 kg"
+        case .weight:      return UnitPrefs.bodySystem == .imperial ? "e.g. Get to 170 lb" : "e.g. Get to 78 kg"
         case .stress:      return "e.g. Fewer high-stress days each week"
         case .recovery:    return "e.g. Wake up feeling more recovered"
         case .custom, .endurance, .fitness, .body, .activity, .habit:

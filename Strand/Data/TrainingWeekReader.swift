@@ -13,6 +13,13 @@ enum TrainingWeekReader {
     static func read(reader: StoreReader, days: [DailyMetric], options: TrainingGuidanceReader.Options,
                      weekOffset: Int = 0, now: Int = Int(Date().timeIntervalSince1970),
                      cache: CardioLoadCache = CardioLoadCache()) async -> TrainingWeek {
+        await WhoopStore.sharingReads {
+            await sharedRead(reader: reader, days: days, options: options, weekOffset: weekOffset, now: now, cache: cache)
+        }
+    }
+
+    private static func sharedRead(reader: StoreReader, days: [DailyMetric], options: TrainingGuidanceReader.Options,
+                                   weekOffset: Int, now: Int, cache: CardioLoadCache) async -> TrainingWeek {
         let store = reader.store
         let offset = TimeZone.current.secondsFromGMT()
         let today = StoreReader.localDayKey(Date(timeIntervalSince1970: TimeInterval(now)))

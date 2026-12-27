@@ -64,23 +64,37 @@ object CoreTile {
 
     /** The unit each measure is written in, from the one catalogue the iPhone reads too. Without it the
      *  catalogue tiles stood with no unit at all: "91" beside the iPhone's "91 g". */
-    val units: Map<String, String> by lazy { nameMap("tile.units") }
+    val units: Map<String, String> get() = unitTable.value
 
     /**
      * Which colour each measure is drawn in, by NAME ("charge", "effort", "rest", "cyan", "rose",
      * "amber", "energy"), from the shared table. The palette stays this phone's; which measure gets
      * which name is one decision and the core holds it, because the two tables had drifted apart.
      *
-     * Both are asked once and held: neither can change while the app runs.
+     * Both are asked once and held: neither can change while the app runs ([CoreTable]).
      */
-    val tints: Map<String, String> by lazy { nameMap("tile.tints") }
+    val tints: Map<String, String> get() = tintTable.value
 
-    private fun nameMap(op: String): Map<String, String> {
-        val json = if (SwiftCore.available) SwiftCore.call(op, "{}") else null
-        return runCatching {
-            val o = JSONObject(json ?: return@runCatching emptyMap<String, String>())
-            o.keys().asSequence().associateWith { o.optString(it) }
-        }.getOrDefault(emptyMap())
+    /** The core's retired age measures (`tile.retiredAges`); a board that still holds one shows AgeLess instead. */
+    val retiredAges: Set<String> get() = retiredAgeTable.value
+
+    private val unitTable = CoreTable(emptyMap<String, String>()) { nameMap("tile.units") }
+    private val tintTable = CoreTable(emptyMap<String, String>()) { nameMap("tile.tints") }
+    private val retiredAgeTable = CoreTable(emptySet<String>()) {
+        SwiftCore.call("tile.retiredAges", "{}")?.let { JSONArray(it) }
+            ?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
+    }
+
+    /** Asks for the fixed tables at launch, so the first Today has them; blocking, off the main thread. */
+    fun warm() {
+        unitTable.warm()
+        tintTable.warm()
+        retiredAgeTable.warm()
+    }
+
+    private fun nameMap(op: String): Map<String, String>? {
+        val o = JSONObject(SwiftCore.call(op, "{}") ?: return null)
+        return o.keys().asSequence().associateWith { o.optString(it) }
     }
 
 
@@ -108,8 +122,7 @@ object CoreTile {
                   d("best"), t("bestDay"), t("bestText"), i("daysAboveTarget"),
                   o.optInt("weekDaysWithEntry"), o.optInt("daysWithEntry"), i("aboveUsualRecently"),
                   o.optJSONArray("strip").let { a ->
-                      (0 until (a?.length() ?: 0)).map { idx ->
-                          val e = a!!.getJSONObject(idx)
+                      a.jsonObjects().map { e ->
                           fun s(name: String): String? = if (e.isNull(name)) null else e.optString(name)
                           fun n(name: String): Int? = if (e.isNull(name)) null else e.optInt(name)
                           StripEntry(e.optString("item"), s("text"), s("text2"), s("day"), n("count"), n("total"))

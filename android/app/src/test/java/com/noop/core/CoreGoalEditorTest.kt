@@ -29,5 +29,24 @@ class CoreGoalEditorTest {
         assertEquals("kind", s.limit)
         assertFalse(s.saved)
         assertEquals("Edit goal", s.labels["title"])
+        assertNull(s.draft.startDay)
+        assertNull(s.startProblem)
+        assertFalse(s.allowsWeightStart)
+    }
+
+    /** A weight goal's start: the day, the weigh-in it supplies and why it cannot be saved, under the core's names. */
+    @Test
+    fun weightStartParses() {
+        val s = CoreGoalEditor.parse(JSONObject("""
+            {"found":true,"draft":{"kind":"weight","title":"Down","baseline":"209.4","target":"187.4","startDay":"2026-08-01"},
+             "kinds":[],"tags":[],"canSave":false,"allowsWeightStart":true,"startReadingKg":83.0,
+             "startReadingDay":"2026-07-30","startProblem":"To lose weight, ...","labels":{}}
+        """.trimIndent()))
+        assertEquals("2026-08-01", s.draft.startDay)
+        assertTrue(s.allowsWeightStart)
+        assertEquals(83.0, s.startReadingKg!!, 0.0)
+        assertEquals("2026-07-30", s.startReadingDay)
+        assertEquals("To lose weight, ...", s.startProblem)
+        assertFalse(s.canSave)
     }
 }

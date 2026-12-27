@@ -3,18 +3,23 @@ import StrandAnalytics
 import StrandTraining
 import WhoopStore
 
-/// The interval templates the start sheet offers, on both phones: the six built in, then the wearer's own from the
-/// store (`intervalTemplate`, so a backup carries them), and today's Studio session when the followed plan has an
-/// endurance session today. Also writes the laps a guided workout ran (`workoutLap`).
+/// The interval templates the start sheet offers, on both phones: today's guided workouts from the wearer's
+/// intervals.icu plan when the shell passes the kept plan (`IntervalsICUPlanCache`), the six built in, then the
+/// wearer's own from the store (`intervalTemplate`, so a backup carries them), and today's Studio session when the
+/// followed plan has an endurance session today. Also writes the laps a guided workout ran (`workoutLap`).
 ///
 /// Analysis migration required: no.
 public enum IntervalLibrary {
     /// The id of the template made from today's Studio session; it is never stored.
     public static let studioTodayID = "studio.today"
 
-    /// Built-ins first, then the wearer's own by name.
-    public static func all(store: WhoopStore) async -> [IntervalTemplate] {
-        IntervalTemplate.builtIns + (await own(store: store))
+    /// Today's intervals.icu plan first (when `planCache` is given; its heart-rate targets read against `zones`,
+    /// a workout with one is not offered without them), then the built-ins, then the wearer's own by name.
+    public static func all(store: WhoopStore, planCache: IntervalsICUPlanCache? = nil, zones: HRZoneSet? = nil,
+                           today: Date = Date()) async -> [IntervalTemplate] {
+        var plan: [IntervalTemplate] = []
+        if let planCache { plan = await IntervalsICUPlan.templates(for: today, cache: planCache, zones: zones) }
+        return plan + IntervalTemplate.builtIns + (await own(store: store))
     }
 
     public static func own(store: WhoopStore) async -> [IntervalTemplate] {
@@ -29,16 +34,24 @@ public enum IntervalLibrary {
         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    public static func template(id: String, store: WhoopStore) async -> IntervalTemplate? {
+    /// One template by id; an intervals.icu plan id (`icu.<event id>`) only from `planCache`, read against `zones`.
+    public static func template(id: String, store: WhoopStore, planCache: IntervalsICUPlanCache? = nil,
+                                zones: HRZoneSet? = nil) async -> IntervalTemplate? {
+        if IntervalsICUPlannedWorkout.isPlanTemplateID(id) {
+            guard let planCache else { return nil }
+            return await IntervalsICUPlan.template(id: id, cache: planCache, zones: zones)
+        }
         if let builtIn = IntervalTemplate.builtIns.first(where: { $0.id == id }) { return builtIn }
         return await own(store: store).first { $0.id == id }
     }
 
-    /// Saves one of the wearer's own templates; false when it is not valid or is a built-in.
+    /// Saves one of the wearer's own templates; false when it is not valid, a built-in, or made from a plan
+    /// (Studio's or intervals.icu's), which is read fresh and never stored.
     @discardableResult
     public static func save(_ template: IntervalTemplate, store: WhoopStore,
                             now: Int = Int(Date().timeIntervalSince1970)) async -> Bool {
-        guard template.builtIn == nil, template.id != studioTodayID, template.isValid,
+        guard template.builtIn == nil, template.id != studioTodayID,
+              !IntervalsICUPlannedWorkout.isPlanTemplateID(template.id), template.isValid,
               let data = try? JSONEncoder().encode(template) else { return false }
         do {
             try await store.saveIntervalTemplate(id: template.id, json: String(decoding: data, as: UTF8.self),

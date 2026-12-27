@@ -142,6 +142,11 @@ final class CoreTrainingSessionTests: XCTestCase {
         let detail = try XCTUnwrap(awaitValue: await CoreTrainingSession.read(reader: reader, id: id,
             zoneSet: zones, dismissed: [], now: now))
         XCTAssertEqual(detail.kind, "endurance")
+        // A recording just saved is asked for by its start, before the app knows its session id.
+        let byStart = await CoreTrainingSession.read(reader: reader, id: "start:\(start)", zoneSet: zones, dismissed: [], now: now)
+        XCTAssertEqual(byStart?.canonicalId, detail.canonicalId)
+        let elsewhere = await CoreTrainingSession.read(reader: reader, id: "start:\(start - 60)", zoneSet: zones, dismissed: [], now: now)
+        XCTAssertNil(elsewhere)
         XCTAssertEqual(detail.durationS, 1_800)
         XCTAssertEqual(detail.distanceM, 5_000)
         XCTAssertEqual(detail.avgHr, 140)

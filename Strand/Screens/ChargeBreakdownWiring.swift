@@ -1,5 +1,6 @@
 import Foundation
 import StrandAnalytics
+import StrandCore
 import WhoopStore
 
 // MARK: - Charge breakdown wiring (pure, testable)
@@ -12,6 +13,8 @@ import WhoopStore
 // Extracted so it can be TESTED. Living inside a `View` struct as a private method meant the only way to
 // exercise it was to render the view, so the iOS side of this path had no test at all while the Android
 // twin did. Kotlin twin: `TodayScoring.recoveryChargeDrivers`.
+//
+// The composition itself is the core's (`ChargeReading`), which a past day's page reads too.
 //
 // Pure: no SwiftUI state, no I/O, no store access. Nothing here invents a number. The drivers come from
 // `RecoveryScorer.chargeDrivers` and the tier is SURFACED from `ScoreConfidence.charge` against the same
@@ -40,18 +43,6 @@ enum ChargeBreakdownWiring {
     static func breakdown(baselines: ChargeBaselines.Resolved,
                           row: DailyMetric,
                           sleepPerfPercent: Double?) -> (drivers: [ChargeDriver], confidence: ScoreConfidence)? {
-        guard let hrv = row.avgHrv, let rhr = row.restingHr else { return nil }
-        let hrvBase = baselines.hrv
-        guard hrvBase.usable else { return nil }
-        let rhrBase = baselines.restingHR
-        let respBase = baselines.resp
-        let drivers = RecoveryScorer.chargeDrivers(
-            hrv: hrv, rhr: Double(rhr), resp: row.respRateBpm,
-            hrvBaseline: hrvBase,
-            rhrBaseline: rhrBase.usable ? rhrBase : nil,
-            respBaseline: respBase.usable ? respBase : nil,
-            sleepPerf: sleepPerfPercent.map { $0 / 100.0 },
-            skinTempDev: row.skinTempDevC)
-        return (drivers, ScoreConfidence.charge(recovery: row.recovery, hrvBaseline: hrvBase))
+        ChargeReading.breakdown(row: row, baselines: baselines, restScore: sleepPerfPercent)
     }
 }

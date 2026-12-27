@@ -263,6 +263,27 @@ public func skinTempCelsius(raw: Int, family: DeviceFamily,
     }
 }
 
+/// Which strap generation wrote these skin-temperature rows, read from the rows themselves, or nil when they do not
+/// say. The registry names the strap an id stands for TODAY, so a night from before a change of strap was read on the
+/// wrong scale and lost its temperature.
+///
+/// The two scales never meet: a 4.0 banks `@76` decidegrees, 200–450 on a wrist, and what older builds banked from
+/// `@72` ends at 2047. A 5/MG banks centidegrees, where 200–450 would be a wrist at 2–4.5 °C and a worn one reads far
+/// above 2047; only a 5/MG fills the two auxiliary channels. More than half of the rows have to agree.
+public func skinTempFamily(of samples: [SkinTempSample]) -> DeviceFamily? {
+    var whoop5 = 0, whoop4 = 0
+    for s in samples {
+        if s.aux1Raw != nil || s.aux2Raw != nil || s.raw > 2047 {
+            whoop5 += 1
+        } else if s.raw >= Whoop4SkinTemp.wornMinRaw && s.raw <= Whoop4SkinTemp.wornMaxRaw {
+            whoop4 += 1
+        }
+    }
+    if whoop5 * 2 > samples.count { return .whoop5 }
+    if whoop4 * 2 > samples.count { return .whoop4 }
+    return nil
+}
+
 /// WHOOP 4.0 (v24) skin-temp constants (#938). Kept in lockstep with the Android `Whoop4SkinTemp`.
 public enum Whoop4SkinTemp {
     /// The `@76` decidegree value of a typical worn nocturnal wrist (33.0 °C). Kept as the default
@@ -404,7 +425,7 @@ public struct PpgWaveformSample: Equatable, Codable, Sendable {
     /// `ppgWaveformAbsolute(baseCode:deltas:)`.
     public let samples: [Int]
     public let burstIndex: Int?  // raw per-burst counter @21; nil for legacy archives
-    /// #2019: the absolute optical ADC code `samples` are deltas from, at frame-abs 23. nil on a row
+    /// #2019: the absolute optical ADC code `samples` are deltas from, at frame-abs 23. Signed. nil on a row
     /// written before it was read, and that nil is TRUE rather than merely missing: a delta series
     /// cannot be inverted without its starting point, so those windows have no recoverable level.
     public let baseCode: Int?
@@ -681,6 +702,38 @@ public struct V18AuxSample: Equatable, Codable, Sendable {
     public var isEmpty: Bool { slotValues.allSatisfy { $0 == nil } }
 }
 
+/// The in-band window of the `@82` SpO2 candidate byte: a value in `70...100` is a percentage, and every
+/// other value on that byte is something else.
+///
+/// `@82` carries several things on one byte, separable by value:
+///   - `70...100`  the strap's own SpO2 percentage, sleep-gated, emitted as a run of about 30 one-second
+///                 samples roughly every 20 minutes.
+///   - bit 7 set   status sentinels (`0x80`, `0x88`, `0x90`, `0xA0`, `0xA8` have been seen).
+///   - `1...69`    diagnostic codes, not a saturation.
+///   - `0`         nothing emitted this second.
+///   - `101...127` not observed; the gap keeps the percentages and the bit-7 sentinels apart.
+///
+/// The same window the decoder applies when it emits `spo2_candidate_82` and the one
+/// `AnalyticsEngine.nightlySpo2CandidateMean` applies.
+public let spo2CandidateInBand: ClosedRange<Int> = 70...100
+
+/// One in-band `@82` SpO2 percentage, kept in `spo2PctSample` (v133).
+///
+/// The byte is banked raw in `V18AuxSample.auxByte82`, but `v18AuxSample` keeps only the newest
+/// `WhoopStore.v18AuxRetentionRows` rows per device (604,800, about seven days at one row a second), so
+/// every reading older than that is deleted, and the strap has trimmed its own copy at the ACK. The in-band
+/// readings are about 5,000 rows a week, so a narrow table of their own keeps them for good at little cost.
+///
+/// `pct` is the raw in-band byte. No run grouping, ramp trimming or smoothing is applied on the way in:
+/// those are read-time choices, and a store that baked one in could not be re-read under another. On a
+/// WHOOP 4.0 the same slot carries the v24 `@86` candidate (`extractHistoricalStreams`), which is unconfirmed and
+/// does not land here (`Spo2PctArchive`).
+public struct Spo2PctSample: Equatable, Codable, Sendable {
+    public let ts: Int    // unix seconds, one per strap-second that carried an in-band reading
+    public let pct: Int   // the raw in-band `@82` byte, 70...100
+    public init(ts: Int, pct: Int) { self.ts = ts; self.pct = pct }
+}
+
 public struct Streams: Equatable, Codable {
     public var hr: [HRSample]
     public var rr: [RRInterval]
@@ -756,6 +809,16 @@ public struct Streams: Equatable, Codable {
     /// arrived so the strap log can answer that from real nights before anyone pays for a migration.
     /// Transient like the counters above — not in `CodingKeys`, defaults keep golden fixtures identical.
     public var dynAccel = DynAccelDiag()
+    /// The v24 placeholders this chunk carried in place of a beat (`Whoop4RRStandIn`, DX23876/noop#134), where they
+    /// would have been stored. Never persisted and never a beat; the repair of rows stored before AI-42 reads
+    /// them from kept frames. Transient like the counters above: not in `CodingKeys`, empty for every other layout.
+    /// A struct and no list, since it is not a stream (`DecoderOracleTests` reads every list here as one).
+    public var rrStandIns = RRStandIns()
+
+    public struct RRStandIns: Equatable, Codable {
+        public var intervals: [RRInterval] = []
+        public init(intervals: [RRInterval] = []) { self.intervals = intervals }
+    }
     /// #2945 diagnostic: the WHOOP 4.0 v24 record-tail candidates of this chunk (`beat_confidence@35`,
     /// `spo2_candidate_86`, `step_counter_92`), summarised for the strap log. Transient like `dynAccel`:
     /// not in `CodingKeys`, empty for every other layout, so golden fixtures stay identical.

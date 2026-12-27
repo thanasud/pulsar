@@ -2,6 +2,9 @@ import Foundation
 import GRDB
 
 extension WhoopStore {
+    /// Holds when an offload last stored something new from this strap, in unix seconds.
+    public static func historyArrivedCursor(deviceId: String) -> String { "historyArrivedAt." + deviceId }
+
     public func setCursor(_ name: String, _ value: Int) async throws {
         try syncWrite { db in
             try db.execute(sql: """
@@ -81,6 +84,23 @@ extension WhoopStore {
         try await asyncRead { db in
             try Int.fetchOne(db, sql: "SELECT value FROM cursors WHERE name = ?",
                              arguments: [WhoopStore.sensorWriteSeqCursor]) ?? 0
+        }
+    }
+
+    /// A wearer setting kept in the core (v123), nil while it was never written.
+    public func coreSetting(_ key: String) async throws -> Double? {
+        try syncRead { db in
+            try Double.fetchOne(db, sql: "SELECT value FROM coreSetting WHERE key = ?", arguments: [key])
+        }
+    }
+
+    /// Writes a wearer setting kept in the core, replacing any value before.
+    public func setCoreSetting(_ key: String, _ value: Double) async throws {
+        try syncWrite { db in
+            try db.execute(sql: """
+                INSERT INTO coreSetting (key, value) VALUES (?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                """, arguments: [key, value])
         }
     }
 }

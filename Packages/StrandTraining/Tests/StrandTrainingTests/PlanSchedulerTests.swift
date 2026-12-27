@@ -146,6 +146,60 @@ final class PlanSchedulerTests: XCTestCase {
         XCTAssertEqual(q.unplaced, [PlanScheduler.Miss(sessionId: "b", reason: .dayFull)])
     }
 
+    private func upper(_ id: String, _ day: TrainingWeekday) -> StudioSession {
+        StudioSession(id: id, family: .strength, effort: .steady, title: "Upper", weekday: day, minutes: 45,
+                      content: .strength(StudioStrength(exercises: [
+                        StudioExercise(id: "e", exerciseId: "bench-press", sets: [StudioSet(repsMin: 8, rir: 2)]),
+                      ])))
+    }
+
+    private func shared(_ goals: [StudioGoal]?, earliest: Int = 12 * 60, latest: Int = 22 * 60) -> [String: Int] {
+        var rules = PlanScheduler.Rules(); rules.latest = latest; rules.earliest = earliest
+        let ctx = PlanScheduler.Context(availability: days([.monday], minutes: 180, start: 17 * 60, double: true),
+                                        rules: rules, library: library, goals: goals.map(StudioGoalStack.init))
+        let r = PlanScheduler.place([upper("s", .monday), run("long", .monday, 60, key: true)], weekStart: week,
+                                    context: ctx)
+        return Dictionary(uniqueKeysWithValues: r.placements.map { ($0.session.id, $0.startMinute) })
+    }
+
+    func testTheHigherGoalComesFirstOnASharedDay() {
+        let strength = StudioGoal(id: "s", kind: .strength)
+        let endurance = StudioGoal(id: "e", kind: .endurance, family: .running)
+        let a = shared([strength, endurance])
+        XCTAssertLessThan(a["s"]!, a["long"]!)
+        let b = shared([endurance, strength])
+        XCTAssertLessThan(b["long"]!, b["s"]!)
+        let none = shared(nil)
+        XCTAssertLessThan(none["s"]!, none["long"]!)
+    }
+
+    func testStrengthAndEnduranceKeepSixHoursWhenTheyFitAndNeverLessThanThree() {
+        let goals = [StudioGoal(id: "s", kind: .strength), StudioGoal(id: "e", kind: .endurance, family: .running)]
+        let wide = shared(goals, earliest: 6 * 60)
+        XCTAssertGreaterThanOrEqual(wide["long"]! - wide["s"]! - 45, 6 * 60)
+        // From noon on there are no six hours before the long run, only the three.
+        let narrow = shared(goals, latest: 18 * 60 + 30)
+        XCTAssertEqual(narrow.count, 2)
+        let gap = narrow["long"]! - narrow["s"]! - 45
+        XCTAssertGreaterThanOrEqual(gap, StudioConstants.concurrentMinGapHours * 60)
+        XCTAssertLessThan(gap, 6 * 60)
+        // No room for three hours: one of the two stays without a place.
+        XCTAssertEqual(shared(goals, latest: 16 * 60).count, 1)
+    }
+
+    func testAMovedSessionLeavesTheLastRestDayEmpty() {
+        let ctx = PlanScheduler.Context(availability: days(TrainingWeekday.allCases, minutes: 60),
+                                        busy: ["2026-12-14": [0...24 * 60]])
+        let six = TrainingWeekday.allCases.filter { $0 != .sunday }.map { run("r\($0.rawValue)", $0, 40) }
+        let r = PlanScheduler.place(six, weekStart: week, context: ctx)
+        XCTAssertFalse(r.placements.contains { $0.day == "2026-12-20" && r.placements.count == 7 })
+        XCTAssertLessThanOrEqual(Set(r.placements.map(\.day)).count, 6)
+        // A week the wearer planned full keeps its seven days.
+        let full = PlanScheduler.place(TrainingWeekday.allCases.map { run("r\($0.rawValue)", $0, 40) }, weekStart: week,
+                                       context: .init(availability: days(TrainingWeekday.allCases, minutes: 60)))
+        XCTAssertEqual(full.placements.count, 7)
+    }
+
     func testTwoHardSessionsNeverShareADayEvenWhereDoublesAreAllowed() {
         let ctx = PlanScheduler.Context(availability: days([.monday], minutes: 180, double: true))
         let r = PlanScheduler.place([run("a", .monday, effort: .hard), run("b", .monday, effort: .hard)],

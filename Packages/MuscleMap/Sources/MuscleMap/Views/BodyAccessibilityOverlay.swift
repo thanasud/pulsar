@@ -67,9 +67,27 @@ struct BodyAccessibilityOverlay: View {
 
     // MARK: - Private
 
+    /// The items depend on the body's geometry alone, so they are kept per figure and size: building them
+    /// parses every muscle's outline, and the overlay is rebuilt on every render of the map around it.
+    private struct ItemsKey: Hashable {
+        let gender: BodyGender; let side: BodySide; let width: CGFloat; let height: CGFloat; let hideSubGroups: Bool
+    }
+    @MainActor private static var itemsMemo: [ItemsKey: [MuscleAccessibilityItem]] = [:]
+
     /// Returns visible muscles sorted top-to-bottom for natural VoiceOver traversal.
     /// Excludes cosmetic parts (e.g., head).
+    @MainActor
     private func visibleMuscles(renderer: BodyRenderer) -> [MuscleAccessibilityItem] {
+        let key = ItemsKey(gender: gender, side: side, width: size.width, height: size.height,
+                           hideSubGroups: hideSubGroups)
+        if let known = Self.itemsMemo[key] { return known }
+        let items = buildVisibleMuscles(renderer: renderer)
+        if Self.itemsMemo.count > 32 { Self.itemsMemo.removeAll() }
+        Self.itemsMemo[key] = items
+        return items
+    }
+
+    private func buildVisibleMuscles(renderer: BodyRenderer) -> [MuscleAccessibilityItem] {
         let bodyParts = BodyPathProvider.paths(gender: gender, side: side)
         var seen = Set<Muscle>()
         var items: [MuscleAccessibilityItem] = []

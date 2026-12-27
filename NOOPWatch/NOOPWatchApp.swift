@@ -25,6 +25,8 @@ struct NOOPWatchApp: App {
         WatchDemo.seedIfNeeded()
         #endif
         _link = State(initialValue: WatchLink.shared)
+        // A scheduled wake-up does not survive a restart of the app: schedule the stored window again.
+        WatchSmartAlarm.shared.schedule()
     }
 
     var body: some Scene {

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forge_a_loading">caricamento</string>
+    <string name="forge_a_below_target">sotto l\'obiettivo</string>
+    <string name="forge_a_within_target">nell\'obiettivo</string>
+    <string name="forge_a_above_target">sopra l\'obiettivo</string>
+    <string name="forge_a_opens_goals">Apre Obiettivi</string>
+    <string name="forge_a_hides_hint">Nasconde questo suggerimento per oggi</string>
+</resources>

@@ -56,10 +56,10 @@ public struct WearableExportImporter {
     /// brand by content. Throws `ImportError` on an unreadable / unrecognised input.
     public func `import`(from url: URL) throws -> WearableImportResult {
         let files = try collectFiles(from: url)
-        guard !files.isEmpty else { throw ImportError.emptyExport("No readable JSON/CSV in \(url.lastPathComponent)") }
+        guard !files.isEmpty else { throw ImportError.missingEntry("a readable JSON or CSV") }
 
         guard let brand = Self.detectBrand(files) else {
-            throw ImportError.emptyExport("Not an Oura, Fitbit or Garmin data export")
+            throw ImportError.missingEntry("anything of an Oura, Fitbit or Garmin data export")
         }
 
         let parsed: (days: [WearableDailyRow], sleeps: [WearableSleepSession])
@@ -77,7 +77,7 @@ public struct WearableExportImporter {
             // recovery/sleep/HRV NOOP can map. Say so plainly and point at the right file (#857) instead of
             // a brand-generic "no usable data".
             if brand == .oura, Self.onlyHeartRateCSV(files) {
-                throw ImportError.emptyExport(
+                throw ImportError.heartRateLogOnly(
                     "That file is Oura's raw heart-rate log, which has no daily sleep or recovery values to "
                     + "import. Export your Oura data as JSON (Account → Export Data), or pick the daily/readiness "
                     + "CSV, and import that instead.")
@@ -235,6 +235,7 @@ public struct WearableExportImporter {
 
         var result: [String: Data] = [:]
         var total = 0
+        var unreadable = false
         for entry in archive {
             if result.count >= Self.maxFiles { break }
             guard entry.type == .file else { continue }
@@ -251,7 +252,7 @@ public struct WearableExportImporter {
                     if written > Self.maxEntryBytes { throw CancellationError() }
                     buffer.append(chunk)
                 }
-            } catch { continue }   // corrupt / truncated / oversized → skip, never import partial
+            } catch { unreadable = true; continue }   // corrupt / truncated / oversized → skip, never import partial
             guard !buffer.isEmpty, Self.isWellnessFile(base, data: buffer) else { continue }
             if result[path] == nil {
                 if total + buffer.count > maxTotalBytes { break }   // aggregate RAM ceiling across retained files
@@ -259,6 +260,8 @@ public struct WearableExportImporter {
                 total += buffer.count
             }
         }
+        // As in `WhoopExportImporter`: nothing readable left of the archive is damage, not the wrong export.
+        if result.isEmpty, unreadable { throw ImportError.damagedEntry("a data file in the zip") }
         return result
     }
 

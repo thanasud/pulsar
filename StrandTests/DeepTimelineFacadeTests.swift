@@ -143,6 +143,52 @@ final class DeepTimelineFacadeTests: XCTestCase {
         XCTAssertEqual(series.points.count, 120)
     }
 
+    /// A WHOOP 4.0's stored respiration rows are the v24 `@80` optical slot-control word (#2945), not
+    /// breathing: the Respiration track must stay empty (its copy then points at the Health screen) instead
+    /// of drawing a flat line at 3073. The rows stay in the store.
+    @MainActor
+    func testWhoopRespirationRowsAreNeverPlottedAsRespiration() async throws {
+        let store = try await WhoopStore.inMemory()
+        let dev = "my-whoop"
+        try await store.upsertDevice(id: dev, mac: nil, name: "WHOOP")
+        let base = 1_780_000_000
+        let words = (0..<600).map { RespSample(ts: base + $0, raw: $0 % 50 == 0 ? 2_817 : 3_073) }
+        try await store.insert(Streams(resp: words), deviceId: dev)
+
+        let repo = Repository(deviceId: dev)
+        repo.setStoreForTesting(store)
+
+        for (from, to) in [(base, base + 600), (base - 40_000, base + 46_400)] {
+            let series = await repo.timelineSeries(metric: .respiration, from: from, to: to, targetPoints: 600)
+            XCTAssertTrue(series.points.isEmpty, "a WHOOP's @80 word must not plot as respiration")
+        }
+        let hasEverProduced = await repo.strapHasEverProduced(.respiration)
+        XCTAssertFalse(hasEverProduced)
+        XCTAssertTrue(repo.activeStrapIsWhoop())
+        let stored = try await store.respSamples(deviceId: dev, from: base, to: base + 600, limit: Int.max)
+        XCTAssertEqual(stored.count, 600, "the raw rows stay stored")
+    }
+
+    /// An Oura ring's own per-window rate (milli-bpm) still plots, as breaths per minute.
+    @MainActor
+    func testARingsRespirationRatePlotsAsBreathsPerMinute() async throws {
+        let store = try await WhoopStore.inMemory()
+        let ring = "oura-2H3B2405003655"
+        let base = 1_780_000_000
+        let rows = (0..<4).map { RespSample(ts: base + $0 * 296, raw: 14_375 + $0 * 125) }
+        try await store.insert(Streams(resp: rows), deviceId: ring)
+
+        let repo = Repository(deviceId: ring)
+        repo.setStoreForTesting(store)
+
+        let series = await repo.timelineSeries(metric: .respiration, from: base, to: base + 1_000,
+                                               targetPoints: 600, source: ring)
+        XCTAssertEqual(series.points.map(\.value), [14.375, 14.5, 14.625, 14.75])
+        let hasEverProduced = await repo.strapHasEverProduced(.respiration)
+        XCTAssertTrue(hasEverProduced)
+        XCTAssertFalse(repo.activeStrapIsWhoop())
+    }
+
     /// A PPG-ONLY day (no measured hrSample, only ppgHrSample) must NOT render empty — the #156 COALESCE
     /// surfaces the PPG-derived series on BOTH the zoomed-in raw path and the day-scale bucket path.
     @MainActor
@@ -171,14 +217,14 @@ final class DeepTimelineFacadeTests: XCTestCase {
         XCTAssertEqual(day.points.first?.value ?? 0, 55, accuracy: 0.001)
     }
 
-    // MARK: - SpO2: two-channel ratio vs single-channel reading
+    // MARK: - SpO2: a ring's reading, never a WHOOP 4.0's wear-sensor words
 
-    /// A WHOOP 4.0 v24 sample carries BOTH optical channels, so the plotted value stays the unitless
-    /// red/IR ratio proxy (#166 — there is no calibrated %). Unchanged behaviour; pinned so the
-    /// single-channel branch below can never silently alter it.
-    func testSpO2TwoChannelKeepsRatioProxy() {
-        XCTAssertEqual(Repository.spo2TimelineValue(red: 1000, ir: 500), 2.0)
-        XCTAssertEqual(Repository.spo2TimelineValue(red: 300, ir: 1200), 0.25)
+    /// A WHOOP 4.0 v24 row carries two words, and they are the averages of its capacitive wear sensor
+    /// (@68 / @70), not red and infrared light: neither is drawn as blood oxygen, and nor is their ratio.
+    func testSpO2LeavesOutTheWhoop4WearSensorWords() {
+        XCTAssertNil(Repository.spo2TimelineValue(red: 536, ir: 598))
+        XCTAssertNil(Repository.spo2TimelineValue(red: 1000, ir: 500))
+        XCTAssertNil(Repository.spo2TimelineValue(red: 97, ir: 1), "a plausible first word is still not a percentage")
     }
 
     /// An Oura ring reports ONE SpO2 channel: the value lands in `red` and `ir` stays 0 (an unread
@@ -200,12 +246,5 @@ final class DeepTimelineFacadeTests: XCTestCase {
         XCTAssertNil(Repository.spo2TimelineValue(red: 11_709_098, ir: 0))
         XCTAssertNil(Repository.spo2TimelineValue(red: -1016, ir: 0))
         XCTAssertNil(Repository.spo2TimelineValue(red: 0, ir: 0))
-    }
-
-    /// The gate is single-channel ONLY: a two-channel ratio has no comparable physiological range, so it
-    /// is never range-filtered. Pins that WHOOP output stays byte-identical even for extreme ratios.
-    func testSpO2RangeGateDoesNotApplyToTheTwoChannelRatio() {
-        XCTAssertEqual(Repository.spo2TimelineValue(red: 11_709_098, ir: 1), 11_709_098)
-        XCTAssertEqual(Repository.spo2TimelineValue(red: 1, ir: 1_000_000), 1e-6)
     }
 }

@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Pins the pure gate + copy of the #517 scheduled report notifications (the CallAlertPolicy/IllnessAlertPolicy
+ * Pins the pure gate + copy of the #517 scheduled report notifications (the IllnessAlertPolicy
  * idiom). The Android notifier just wires these to a channel + the persisted dedupe markers, so all the
  * decision logic is verified here without android.*. The HONESTY contract: an absent score is omitted, never
  * shown as 0; both reports fire at most once per logical event, never twice.

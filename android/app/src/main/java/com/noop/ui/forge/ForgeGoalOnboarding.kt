@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.noop.core.CoreGoalOnboarding
+import com.noop.core.CorePrefs
 import com.noop.core.CoreRead
 import com.noop.ui.ProfileStore
 import kotlinx.coroutines.Dispatchers
@@ -86,10 +87,20 @@ internal fun GoalOnboardingPage(onClose: (saved: Boolean) -> Unit) {
         scope.launch { withContext(Dispatchers.IO) { CoreGoalOnboarding.run(CoreGoalOnboarding.Draft(), weightKg, "asked") } }
         onClose(false)
     }
+    var read by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        state = withContext(Dispatchers.IO) { CoreRead.open(context); CoreGoalOnboarding.run(CoreGoalOnboarding.Draft(), weightKg) }
+        state = withContext(Dispatchers.IO) { CoreRead.open(context); CorePrefs.writeBodyUnit(context); CoreGoalOnboarding.run(CoreGoalOnboarding.Draft(), weightKg) }
+        read = true
     }
-    val s = state ?: return
+    val s = state ?: run {
+        // The words come with the answer; until then the way back and the cards' shapes, not a blank screen.
+        BackHandler { onClose(false) }
+        SettingsColumn {
+            PageTitle(null, { onClose(false) })
+            if (!read) ForgePageLoading(cards = 3)
+        }
+        return
+    }
     val d = s.draft
     val l = s.labels
     // Edits that need no rule only change the draft here; the next call carries them.
@@ -330,4 +341,4 @@ internal fun TargetDateDialog(seconds: Double, onDismiss: () -> Unit, onPick: (D
 }
 
 @Composable
-private fun stringResourceOk() = androidx.compose.ui.res.stringResource(android.R.string.ok)
+private fun stringResourceOk() = androidx.compose.ui.res.stringResource(com.noop.R.string.forge_library_ok)

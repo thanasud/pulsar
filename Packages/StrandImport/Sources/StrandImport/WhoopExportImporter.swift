@@ -131,6 +131,8 @@ public struct WhoopExportImporter {
     /// a summary.
     public func `import`(from url: URL) throws -> WhoopImportResult {
         let csvData = try loadCSVData(from: url)
+        // Without one of the four tables this is some other file. It used to read as "Imported 0 records".
+        guard !csvData.isEmpty else { throw ImportError.missingEntry("any table of a WHOOP export") }
 
         var cycles: [WhoopCycleRow] = []
         var sleeps: [WhoopSleepRow] = []
@@ -175,7 +177,7 @@ public struct WhoopExportImporter {
             return try loadFromZip(url)
         }
         // Try as a zip anyway; if that fails, it's not a supported input.
-        if let z = try? loadFromZip(url) { return z }
+        if let z = try? loadFromZip(url), !z.isEmpty { return z }
         throw ImportError.notAZipOrFolder(url.path)
     }
 
@@ -222,6 +224,7 @@ public struct WhoopExportImporter {
 
         var result: [String: Data] = [:]
         var total = 0
+        var unreadable = false
 
         for entry in archive {
             guard entry.type == .file else { continue }
@@ -242,6 +245,7 @@ public struct WhoopExportImporter {
                 }
             } catch {
                 // Corrupt / truncated / oversized entry: skip rather than import partial data.
+                unreadable = true
                 continue
             }
             guard !buffer.isEmpty else { continue }
@@ -252,6 +256,8 @@ public struct WhoopExportImporter {
                 total += buffer.count
             }
         }
+        // Nothing left of the archive because its tables could not be read is a damaged file, not an empty export.
+        if result.isEmpty, unreadable { throw ImportError.damagedEntry("a table in the zip") }
         return result
     }
 

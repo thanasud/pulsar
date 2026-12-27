@@ -26,6 +26,9 @@ final class WatchGuidedSessionModel {
     private(set) var session: StudioSession?
     private(set) var player = GuidedPlayer(steps: [])
     private(set) var lastCue: GuidedStep.Cue?
+    /// Where the wearer is in what the step asks for, and against the plan (`LivePacing`); nil before the first
+    /// second of the recording.
+    private(set) var pacing: LivePacing?
     /// The recording the guide follows (`WatchSessionDescriptor.id`).
     private(set) var descriptorId: UUID?
 
@@ -33,6 +36,7 @@ final class WatchGuidedSessionModel {
     /// Whole seconds and metres of the recording already fed to the player.
     @ObservationIgnored private var fedSeconds = 0
     @ObservationIgnored private var fedMeters: Double = 0
+    @ObservationIgnored private var ledger = LivePacing.Ledger()
     /// The start cue waits for the recording to run.
     @ObservationIgnored private var started = false
 
@@ -51,6 +55,8 @@ final class WatchGuidedSessionModel {
         self.descriptorId = descriptorId
         player = GuidedPlayer(steps: GuidedScript.make(session: session, profile: profile))
         lastCue = nil
+        pacing = nil
+        ledger = LivePacing.Ledger()
         fedSeconds = 0
         fedMeters = 0
         started = false
@@ -68,6 +74,7 @@ final class WatchGuidedSessionModel {
         descriptorId = nil
         player = GuidedPlayer(steps: [])
         lastCue = nil
+        pacing = nil
     }
 
     // MARK: Controls
@@ -107,15 +114,17 @@ final class WatchGuidedSessionModel {
         }
         var copy = player
         copy.setPaused(workout.phase == .paused)
+        // The recording's pace is per kilometre or mile; the player's bands are seconds per kilometre.
+        let pace = workout.currentPace.map { $0 * 1000 / WatchTrainFormat.metersPerUnit }
         let whole = Int(workout.liveElapsed())
         let seconds = whole - fedSeconds
         if seconds > 0, !copy.paused {
             let meters = workout.distanceMeters
             let moved = meters.map { max(0, $0 - fedMeters) } ?? 0
-            // The recording's pace is per kilometre or mile; the player's bands are seconds per kilometre.
-            let pace = workout.currentPace.map { $0 * 1000 / WatchTrainFormat.metersPerUnit }
             // Second by second, so a step that ends inside a longer gap hands the rest to the next one.
             for _ in 0..<seconds {
+                // Without a measured distance there is no ahead or behind.
+                if meters != nil { ledger.add(seconds: 1, meters: moved / Double(seconds), step: copy.step) }
                 events += copy.tick(seconds: 1, meters: moved / Double(seconds), heartRate: workout.bpm,
                                     paceSecondsPerKm: pace)
             }
@@ -124,6 +133,7 @@ final class WatchGuidedSessionModel {
         }
         let before = player.current
         player = copy
+        pacing = LivePacing.now(copy, reading: .init(paceSecondsPerKm: pace, heartRate: workout.bpm), ledger: ledger)
         handle(events, stepChanged: copy.current != before)
     }
 
@@ -238,6 +248,25 @@ enum WatchGuidedText {
         case .fieldTest: return String(localized: "Field test")
         case .balance: return String(localized: "studio.session.balance", defaultValue: "Balance")
         case .technique: return String(localized: "Technique swim")
+        case .tempo: return String(localized: "Tempo ride")
+        case .surges: return String(localized: "Threshold ride with surges")
+        case .shortIntervals: return String(localized: "Short intervals")
+        case .hardRepeats: return String(localized: "Hard repeats")
+        case .sprints: return String(localized: "Sprint ride")
+        case .heavyGear: return String(localized: "Heavy gear ride")
+        case .strongFinish: return String(localized: "Long ride with a strong finish")
+        case .fastLegs: return String(localized: "Easy ride with fast legs")
+        case .hills: return String(localized: "Hill run")
+        case .fartlek: return String(localized: "Fartlek run")
+        case .progression: return String(localized: "Run that gets faster")
+        case .offTheBike: return String(localized: "Run off the bike")
+        case .openWater: return String(localized: "Open water swim")
+        case .raceLeg:
+            switch session.family {
+            case .swimming: return String(localized: "Race swim")
+            case .cycling: return String(localized: "Race ride")
+            default: return String(localized: "Race run")
+            }
         }
     }
 
@@ -296,13 +325,32 @@ enum WatchGuidedText {
         return step.effort.map(effortWord)
     }
 
-    /// The pace band in the wearer's unit (5'10"–5'40" /km), when the step has one.
+    /// The pace band in the wearer's unit (5'10"–5'40" /km), per 100 m in a swim, when the step has one.
     static func paceLine(_ step: GuidedStep) -> String? {
         guard let band = step.paceBand else { return nil }
-        let perUnit = WatchTrainFormat.metersPerUnit / 1000
+        let swim = step.swim == true
+        let perUnit = swim ? 0.1 : WatchTrainFormat.metersPerUnit / 1000
         guard let fast = WatchTrainFormat.pace(secondsPerUnit: Double(band.lowerBound) * perUnit),
               let slow = WatchTrainFormat.pace(secondsPerUnit: Double(band.upperBound) * perUnit) else { return nil }
-        return "\(fast)–\(slow) \(WatchTrainFormat.paceUnit)"
+        return "\(fast)–\(slow) \(swim ? "/100 m" : WatchTrainFormat.paceUnit)"
+    }
+
+    /// The pace now in the wearer's unit, while the step is held by pace and one is measured.
+    static func paceNow(_ pacing: LivePacing?) -> String? {
+        guard let pacing, !pacing.paused, pacing.band?.measure == .pace, let value = pacing.value else { return nil }
+        let perUnit = pacing.swim ? 0.1 : WatchTrainFormat.metersPerUnit / 1000
+        return WatchTrainFormat.pace(secondsPerUnit: Double(value) * perUnit)
+    }
+
+    /// Ahead of the planned pace or behind it, while a pace is measured.
+    static func standing(_ pacing: LivePacing?) -> String? {
+        guard paceNow(pacing) != nil, let pacing, let standing = pacing.standing else { return nil }
+        let time = WatchTrainFormat.clock(TimeInterval(pacing.standingSeconds ?? 0))
+        switch standing {
+        case .ahead: return String(localized: "\(time) ahead of the plan")
+        case .behind: return String(localized: "\(time) behind the plan")
+        case .onPlan: return String(localized: "On plan")
+        }
     }
 
     /// The pulse band the step is held in: its heart-rate band, or below a recovery's target.

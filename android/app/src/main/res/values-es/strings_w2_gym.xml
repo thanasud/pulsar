@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wave 2, package W2-1: coaching in the gym. English only; the round's translation pass adds the languages.
+     The hints' sentences come from the shared core (GymCoachText), worded the same as on the iPhone. -->
+<resources>
+    <!-- Takes the gym coach's offer: the next set's weight, or a lighter day. -->
+    <string name="forge_gym_use_it">Usarlo</string>
+</resources>

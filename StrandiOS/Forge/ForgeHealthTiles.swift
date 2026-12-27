@@ -14,7 +14,7 @@ import StrandCore
 /// One tile the Vitals grid can show.
 enum ForgeVitalTile: String, CaseIterable, Identifiable, Codable {
     // The nightly vitals, keyed as `BodyVitalSigns.readings` keys them.
-    case hrv, rhr, spo2, resp, skin, spo2raw
+    case hrv, rhr, spo2, resp, skin
     // Measures that sit well beside them.
     case ageless, vo2max, weight, stress, steps
 
@@ -22,7 +22,7 @@ enum ForgeVitalTile: String, CaseIterable, Identifiable, Codable {
 
     var isVital: Bool {
         switch self {
-        case .hrv, .rhr, .spo2, .resp, .skin, .spo2raw: return true
+        case .hrv, .rhr, .spo2, .resp, .skin: return true
         default: return false
         }
     }
@@ -55,7 +55,7 @@ enum ForgeVitalTile: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .hrv: return "waveform.path.ecg"
         case .rhr: return "heart.fill"
-        case .spo2, .spo2raw: return "drop.fill"
+        case .spo2: return "drop.fill"
         case .resp: return "lungs.fill"
         case .skin: return "thermometer.medium"
         case .ageless: return "hourglass"
@@ -126,14 +126,35 @@ struct ForgeHealthMeasureTile: View {
     @State private var values: [Double] = []
     @State private var lastDay: String?
     @State private var metric: MetricDescriptor?
+    /// The series has been read once: until then the tile is loading, not a dash (W2-7).
+    @State private var loaded = false
     /// Not read here: it redraws the tile when the wearer changes their units.
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
 
+    /// The measures the daily rows already carry, drawn from them on the first frame (`memorySeries`).
+    private static let dailyRowKeys: Set<String> = ["steps", "hrv", "rhr", "resting_hr", "sleep_total_min"]
+
+    /// Before the first read, a strap measure the daily rows in memory carry, as the read's own lowest layer gives
+    /// it (`MetricResolver.dailyColumn`): the tile draws at once and the read replaces it with the full series.
+    private var memorySeries: [(day: String, value: Double)] {
+        guard Self.dailyRowKeys.contains(key),
+              ForgeWidgetMeasures.descriptor(key, source)?.source == Repository.whoopSource else { return [] }
+        let from = Repository.dayString(Date().addingTimeInterval(-60 * 86_400))
+        return repo.days.filter { $0.day >= from }.compactMap { d in
+            Repository.dailyColumn(key: key, day: d).map { (day: d.day, value: $0) }
+        }
+    }
+
     var body: some View {
+        let seed = loaded ? [] : memorySeries
+        let values = loaded || seed.isEmpty ? self.values : seed.map(\.value)
+        let lastDay = loaded || seed.isEmpty ? self.lastDay : seed.last?.day
         let m = metric ?? ForgeWidgetMeasures.descriptor(key, source)
         // Weight has its own page (trend, forecast, dates, reports); every other measure opens its explorer.
         NavigationLink(value: key == "weight" ? TabRoute.weight
-                                              : TabRoute.metricSourced(key: m?.key ?? key, source: m?.source ?? source)) {
+                                              : TabRoute.metricSourced(key: m?.key ?? key,
+                                                                       source: MetricCatalog.detailSource(key: m?.key ?? key,
+                                                                                                          source: m?.source ?? source))) {
             ForgeMetricTile(label: label,
                             value: key == "stress"
                                 ? values.last.map { ForgeMeasureWidget.stressWord($0) }
@@ -142,7 +163,8 @@ struct ForgeHealthMeasureTile: View {
                             unit: key == "steps" || key == "stress" ? "" : m.map(ForgeFocusView.unit) ?? "",
                             trend: values.count > 1 ? Array(values.suffix(60)) : nil,
                             tint: ForgeMeasureWidget.tint(key),
-                            minHeight: compact ? 96 : 132)
+                            minHeight: compact ? 96 : 132,
+                            loading: !loaded && seed.isEmpty)
         }
         .buttonStyle(LiquidPressStyle())
         .task(id: repo.refreshSeq) { await load() }
@@ -151,6 +173,7 @@ struct ForgeHealthMeasureTile: View {
     /// The preferred source first, then any other source of the same measure that has data (the rule
     /// Today's measure tiles follow, so the two never disagree).
     private func load() async {
+        defer { if !Task.isCancelled { loaded = true } }
         if key == MeasuredVO2.measuredKey {
             // The measured VO₂max (`MeasuredVO2`: entered, Apple Health or Health Connect), never the estimate.
             metric = MetricCatalog.metric(key: key, source: source)

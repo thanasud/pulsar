@@ -253,6 +253,16 @@ final class ForgeTimelineTests: XCTestCase {
         XCTAssertEqual(bed, cal.date(from: DateComponents(year: 2026, month: 11, day: 1, hour: 23)))
     }
 
+    /// Before the 04:00 rollover the evening is still the logical day's: at 01:30 the bedtime stays the one of the
+    /// night just begun, not the next evening's (Forge round 2026-12-17).
+    func testBedtimeFollowsTheLogicalDayAfterMidnight() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        let now = cal.date(from: DateComponents(year: 2026, month: 11, day: 2, hour: 1, minute: 30))!
+        let bed = ForgeToday.bedtime(now: now, calendar: cal, wakeMinutes: { _ in 7 * 60 }, sleepNeedMinutes: 8 * 60)
+        XCTAssertEqual(bed, cal.date(from: DateComponents(year: 2026, month: 11, day: 1, hour: 23)))
+    }
+
     // MARK: Note kinds and the morning note (2026-11-07)
 
     func testOlderNudgesKeepTheirKindFromTheirFirstLine() {

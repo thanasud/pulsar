@@ -99,6 +99,15 @@ enum PuffinExperiment {
     /// or Health Connect and never feeds a score. Mirrors the Android `PuffinExperiment.KEY_WHOOP4_SPO2`.
     static let whoop4Spo2CandidateKey = "noopWhoop4Spo2Candidate"
 
+    /// Lab "Score the watch alongside": the Apple Watch's own days are scored into their own rows after
+    /// every analysis pass, beside the strap's, so the two can be compared (`WatchParallelScoring`).
+    static let watchParallelKey = "noopWatchParallelScoring"
+    static var watchParallelEnabled: Bool { UserDefaults.standard.bool(forKey: watchParallelKey) }
+    /// Lab: a watch day's Effort fills the minutes between the watch's readings from its movement
+    /// (`SparseHeartRateFill`). Off by default until paired strap and watch days confirm it.
+    static let watchEffortFillKey = "noopWatchEffortFill"
+    static var watchEffortFillEnabled: Bool { UserDefaults.standard.bool(forKey: watchEffortFillKey) }
+
     static var whoop4Spo2CandidateEnabled: Bool { UserDefaults.standard.bool(forKey: whoop4Spo2CandidateKey) }
 
     /// The caption beside a shown SpO2 candidate, from ONE place: the 5.0 and MG measure it themselves, a
@@ -132,6 +141,11 @@ enum PuffinExperiment {
     /// minutes to its day's load before the curve. Default OFF: the scale rests on an assumed RPE 7 in the WHOOP
     /// exports it was fitted on.
     static let effortStrengthBonusKey = "noopEffortStrengthBonus"
+
+    /// Lab "Experimental devices" (decision 13, 2026-12-17): the add-device assistant offers the experimental brands
+    /// (Oura, Amazfit and Zepp, Mi Band, Garmin) only while this is on. Default OFF. A device already added keeps
+    /// working whatever this says; it gates only the offer. Mirrors the Android `NoopPrefs.KEY_LAB_EXPERIMENTAL_DEVICES`.
+    static let experimentalDevicesKey = "noopLabExperimentalDevices"
 
     static var effortStrengthBonusEnabled: Bool { UserDefaults.standard.bool(forKey: effortStrengthBonusKey) }
 

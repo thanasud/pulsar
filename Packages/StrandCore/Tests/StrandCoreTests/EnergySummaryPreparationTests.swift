@@ -59,6 +59,28 @@ final class EnergySummaryPreparationTests: XCTestCase {
         XCTAssertNil(past.projectedTotalBurn)
     }
 
+    func testADayOnlyTheWatchMeasuredTakesTheWatchsOwnCalories() throws {
+        var source = inputs()
+        // The analysis stored a whole-day estimate from the watch's sparse heart rate beside Apple's own day.
+        source.strapByDay[yesterday] = daily(yesterday, kcal: 2400)
+        source.appleByDay[yesterday] = .init(day: yesterday, steps: 9000, activeKcal: 650, basalKcal: 1800,
+            vo2max: nil, avgHr: nil, maxHr: nil, walkingHr: nil, weightKg: nil)
+        let modelled = try XCTUnwrap(summaries(source).first { $0.day == yesterday })
+        XCTAssertEqual(modelled.rawWhoopTotalKcal, 2400)
+        source.watchOnlyDays = [yesterday]
+        let watch = try XCTUnwrap(summaries(source).first { $0.day == yesterday })
+        XCTAssertNil(watch.rawWhoopTotalKcal)
+        XCTAssertEqual(watch.activeBurnedSoFar, 650)
+    }
+
+    func testWatchOnlyDaysAreTheDaysNoStrapMeasured() {
+        let d0 = Int(WeightSeries.date(forDay: yesterday)!.timeIntervalSince1970)
+        let d1 = Int(WeightSeries.date(forDay: today)!.timeIntervalSince1970)
+        let days = EnergyModelRefresh.watchOnlyDays(allBuckets: [d0 + 3_600, d0 + 7_200, d1 + 3_600],
+                                                    strapBuckets: [d0 + 7_200])
+        XCTAssertEqual(days, [today])
+    }
+
     func testHistoricalBodyMassDoesNotReadAFutureWeighIn() throws {
         var source = inputs()
         source.strapByDay[yesterday] = daily(yesterday, kcal: nil)

@@ -2,7 +2,8 @@ package com.noop.analytics
 
 import com.noop.data.MetricSeriesRow
 import com.noop.data.WhoopRepository
-import java.util.TimeZone
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * HydrationStore — the logging + read seam for the Hydration tracker (MVP, opt-in, local-only).
@@ -50,14 +51,14 @@ object HydrationStore {
      */
     const val KEY_IMPORTED: String = "hydrationImported"
 
-    /** Seconds EAST of UTC for the device's current zone — the offset [AnalyticsEngine.dayString] needs
-     *  to bucket a timestamp on the LOCAL calendar day (matches the dashboard's local "today" read). */
-    private fun localOffsetSec(atMillis: Long = System.currentTimeMillis()): Long =
-        (TimeZone.getDefault().getOffset(atMillis) / 1000).toLong()
-
-    /** The LOCAL yyyy-MM-dd day key for a unix-seconds [ts] (defaults to now). */
+    /**
+     * The yyyy-MM-dd day a drink logged at unix-seconds [ts] counts to (defaults to now): its LOGICAL day, rolling at
+     * 04:00 like Today (iOS `HydrationRead.day`, the core's `LogicalDay.key`). A drink at 01:30 is written to, and
+     * shown on, the evening before. Rows already stored keep the day they were written under and are never re-keyed,
+     * so a drink logged after midnight before this rule stays on its calendar day: counted once, never lost.
+     */
     fun dayKey(ts: Long = System.currentTimeMillis() / 1000L): String =
-        AnalyticsEngine.dayString(ts, localOffsetSec(ts * 1000L))
+        com.noop.ui.logicalDay(Instant.ofEpochSecond(ts).atZone(ZoneId.systemDefault())).toString()
 
     /**
      * Log [amountMl] of fluid for the local day containing [ts] (defaults to now). Reads the day's
@@ -185,8 +186,8 @@ object HydrationStore {
     }
 
     /**
-     * The last [days] local-day totals up to and including today, OLDEST first, as (dayKey, ml) pairs —
-     * one entry per calendar day with 0.0 for days that have no log. Backs the detail screen's 7-day
+     * The last [days] day totals up to and including today (the logical day, see [dayKey]), OLDEST first, as
+     * (dayKey, ml) pairs — one entry per day with 0.0 for days that have no log. Backs the detail screen's 7-day
      * mini bar history. [days] is clamped ≥ 1.
      */
     suspend fun history(
@@ -195,9 +196,10 @@ object HydrationStore {
         nowSec: Long = System.currentTimeMillis() / 1000L,
     ): List<Pair<String, Double>> {
         val n = days.coerceAtLeast(1)
-        val from = nowSec - (n - 1).toLong() * 86_400L
-        val fromKey = dayKey(from)
-        val toKey = dayKey(nowSec)
+        val now = Instant.ofEpochSecond(nowSec).atZone(ZoneId.systemDefault())
+        val dayKeys = com.noop.ui.logicalDayKeysEndingAt(now, n)   // calendar steps: no repeated/missing day at DST
+        val fromKey = dayKeys.first()
+        val toKey = dayKeys.last()
         // Both rows, summed per day via [sumByDay] (#949) — the bars have to agree with the Today card
         // and the ring, and those read the combined [total]. Reading only [KEY] renders an imported day
         // short. Projected onto the full day grid below so empty days read as 0 rather than vanishing.
@@ -205,9 +207,6 @@ object HydrationStore {
             repo.metricSeries(SOURCE_ID, KEY, fromKey, toKey) +
                 repo.metricSeries(SOURCE_ID, KEY_IMPORTED, fromKey, toKey),
         )
-        return (0 until n).map { i ->
-            val key = dayKey(nowSec - (n - 1 - i).toLong() * 86_400L)
-            key to (byDay[key] ?: 0.0)
-        }
+        return dayKeys.map { key -> key to (byDay[key] ?: 0.0) }
     }
 }

@@ -10,17 +10,20 @@ import java.io.File
 object EnglishNotifText : NotifText {
     private val byName: Map<String, String> by lazy {
         val userDir = File(System.getProperty("user.dir") ?: ".")
-        val xml = listOf(userDir, File(userDir, ".."), File(userDir, "../.."))
+        val main = listOf(userDir, File(userDir, ".."), File(userDir, "../.."))
             .map { File(it, "android/app/src/main/res/values/strings.xml") }
             .plus(File(userDir, "src/main/res/values/strings.xml"))
-            .first { it.isFile }.readText()
+            .first { it.isFile }
+        // The English strings of every file in `values/` (strings.xml and the package files beside it).
+        val xml = main.parentFile.listFiles { f -> f.name.startsWith("strings") && f.name.endsWith(".xml") }
+            .orEmpty().sortedBy { it.name }.joinToString("\n") { it.readText() }
         Regex("""<string name="([^"]+)"[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL).findAll(xml)
             .associate { it.groupValues[1] to unescape(it.groupValues[2]) }
     }
     private val names: Map<Int, String> by lazy { R.string::class.java.fields.associate { it.getInt(null) to it.name } }
 
     override fun get(id: Int, vararg args: Any): String {
-        val raw = byName[names[id]] ?: error("values/strings.xml has no string for id $id (${names[id]})")
+        val raw = byName[names[id]] ?: error("values/ has no string for id $id (${names[id]})")
         return if (args.isEmpty()) raw else String.format(java.util.Locale.ROOT, raw, *args)
     }
 

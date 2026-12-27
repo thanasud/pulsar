@@ -266,7 +266,7 @@ enum GoalTrackingEngine {
                   let baseline = goal.baseline, let target = goal.target,
                   let targetDate = goal.targetDate, let currentValue else { return nil }
             return GoalMilestones.course(baseline: baseline, target: target,
-                                          createdAt: goal.createdAt, targetDate: targetDate,
+                                          createdAt: goal.measurementStart, targetDate: targetDate,
                                           current: currentValue, series: courseSeries, now: now)
         }()
 
@@ -395,7 +395,7 @@ enum GoalTrackingEngine {
     }
 
     private static func date(from day: String, calendar: Calendar) -> Date? {
-        let parts = day.split(separator: "-").compactMap { Int($0) }
+        let parts = DayKeyNumbers.of(day)
         guard parts.count == 3 else { return nil }
         return calendar.gregorianForDayKeys.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
     }

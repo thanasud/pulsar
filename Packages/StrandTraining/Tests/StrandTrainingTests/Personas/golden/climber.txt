@@ -1,5 +1,5 @@
 # Persona climber
-engine 2
+engine 5
 Climbs Tuesday and Friday at the wall, three free days, a full gym.
 
 ## primaryFirst: 59 min a week, 12 weeks

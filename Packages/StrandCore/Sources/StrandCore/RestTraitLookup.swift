@@ -37,6 +37,10 @@ public struct RestTraitLookup: Equatable, Sendable {
         return .stored(needMin: needMinByDay[carried], consistencyPct: consistencyPctByDay[carried])
     }
 
+    /// Whether the pass stored this night's own traits, so a Rest rebuilt from its row is the night's score and not an
+    /// estimate with a neighbour's need.
+    public func hasOwnTraits(_ day: String) -> Bool { needMinByDay[day] != nil }
+
     /// The need (minutes) `day`'s Rest was scored with: the one need every sleep readout names for that night.
     public func needMin(forDay day: String) -> Double {
         inputs(forDay: day).needHours * 60.0

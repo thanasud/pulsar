@@ -14,11 +14,13 @@ import java.time.ZonedDateTime
  * morning the dashboard would look up a brand-new calendar day that has no banked row yet and blank
  * out — even though the user is still in the same wear/sleep cycle as the previous evening (#144).
  *
- * The logical day rolls at [rolloverHour] (04:00 LOCAL) instead: it is the calendar date of
- * `now - rolloverHour hours`, so the small hours after midnight still resolve to the PRIOR calendar
- * date's row. This is a PRESENTATION-layer remap only — used purely to pick which stored row is
- * "Today" and to anchor the Today HR-trend window. Stored row keys are never rewritten (they stay
- * keyed on their own true calendar date), so the blast radius is deliberately tiny. An explicit
+ * The logical day rolls at [rolloverHour] (04:00 LOCAL) instead: it is the calendar date of `now`, or the date
+ * before while the local clock reads earlier than [rolloverHour], so the small hours after midnight still resolve
+ * to the PRIOR calendar date's row. The boundary is the wall clock, not elapsed time: `minusHours` counts real
+ * hours, which put 04:00-05:00 on a spring-forward day on the day before and 03:00-04:00 on a fall-back day on
+ * the new day. Twin of the core's `LogicalDay.date`. This is a PRESENTATION-layer remap only — used purely to
+ * pick which stored row is "Today" and to anchor the Today HR-trend window. Stored row keys are never rewritten
+ * (they stay keyed on their own true calendar date), so the blast radius is deliberately tiny. An explicit
  * date label stays visible under the header so the remap is always honest.
  *
  * Pure + injectable so [LogicalDayTest] can pin the boundaries:
@@ -29,7 +31,21 @@ import java.time.ZonedDateTime
 internal fun logicalDay(
     now: ZonedDateTime,
     rolloverHour: Int = LOGICAL_DAY_ROLLOVER_HOUR,
-): LocalDate = now.minusHours(rolloverHour.toLong()).toLocalDate()
+): LocalDate = if (now.hour < rolloverHour) now.toLocalDate().minusDays(1) else now.toLocalDate()
+
+/**
+ * ISO keys of the [days] logical days ending on [now]'s, oldest first. Calendar-day steps, so a 23- or 25-hour day
+ * neither repeats nor skips a date (the water history's 7 bars). Twin of the core's `LogicalDay.days(endingAt:)`.
+ */
+internal fun logicalDayKeysEndingAt(
+    now: ZonedDateTime,
+    days: Int,
+    rolloverHour: Int = LOGICAL_DAY_ROLLOVER_HOUR,
+): List<String> {
+    val n = days.coerceAtLeast(1)
+    val today = logicalDay(now, rolloverHour)
+    return (0 until n).map { i -> today.minusDays((n - 1 - i).toLong()).toString() }
+}
 
 /** Convenience overload for the live call sites: the logical day for the current instant in [zone]. */
 internal fun logicalDayNow(

@@ -1,6 +1,8 @@
 import Foundation
+import StrandCore
 import StrandDesign
 import StrandTraining
+import WhoopStore
 
 /// The editing model of one strength session: the persisted `WorkoutDraft` and every change a wearer
 /// makes to it. Owned by `ActiveSessionController`, so there is exactly one per session no matter how
@@ -22,51 +24,91 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
     }
     @Published var sessionRPE: Double?
     @Published var errorMessage: String?
-    @Published var watchFinishRequested = false
     /// Why the last strap double-tap or Watch "complete set" was not acted on, shown on the phone and the
     /// Lock Screen: the missing buzz alone does not say why. Cleared by the next completed set, or dismissed.
     @Published private(set) var strapNotice: String?
-    /// The load offered for the next set after a set with its reserve logged (`SessionRegulation.nextSetOffer`).
+    /// The one load offered for the next set (`GymCoach.nextSet`): from the reserve logged for the set, else the gym
+    /// coach's rule of thumb from this exercise's history. Android shows the same offer through the core.
     @Published private(set) var loadOffer: LoadOffer?
 
     struct LoadOffer: Equatable {
         let exerciseId: UUID
         let setId: UUID
-        let weightKg: Double
-        let heavier: Bool
+        let next: GymCoach.NextSet
     }
 
-    /// Looks for an offer after set `setIndex` of exercise `exerciseIndex`; replaces any earlier one.
+    /// The history the gym coach reads (`GymCoachReads`), handed over by the logger, which holds the session's
+    /// context. Nil until then: no hint from history.
+    var coachPerformance: TrainingPerformanceHistory?
+    /// Whether the dial lets the gym coach speak (`GymCoach.mayCoach`), read when the logger opens.
+    var coachAllowed = false
+    /// The lighter day offered at the start (`GymCoach.lighterDay`), until it is answered or a set is logged.
+    @Published private(set) var lighterDay: GymCoach.LighterDay?
+
+    /// Looks for an offer after set `setIndex` of exercise `exerciseIndex`; replaces any earlier one. The core decides
+    /// (`GymCoach.nextSet`): the offer from a logged reserve comes first; without one, the gym coach's rule of thumb
+    /// from this exercise's history, only while the dial lets it speak.
     private func refreshLoadOffer(exerciseIndex: Int, setIndex: Int) {
         let exercise = draft.exercises[exerciseIndex]
-        let step = TrainingPreferences.weightStep(for: exercise.equipmentSnapshot?.equipmentIds ?? [])
-        guard let offer = SessionRegulation.nextSetOffer(sets: exercise.sets, completed: setIndex, weightStepKg: step)
-        else {
-            if loadOffer?.exerciseId == exercise.id { loadOffer = nil }
+        let step = TrainingPreferences.weightStep(for: GymCoachReads.equipmentIds(exercise,
+                                                                                  definition: definitions[exercise.exerciseId]))
+        if let next = GymCoachReads.nextSet(draft: draft, exerciseIndex: exerciseIndex, setIndex: setIndex,
+                                            performance: coachAllowed ? coachPerformance : nil,
+                                            definition: definitions[exercise.exerciseId], stepKg: step) {
+            loadOffer = LoadOffer(exerciseId: exercise.id, setId: exercise.sets[next.setIndex].id, next: next)
             return
         }
-        let current = exercise.sets[offer.setIndex].weightKg ?? exercise.sets[setIndex].weightKg ?? 0
-        loadOffer = LoadOffer(exerciseId: exercise.id, setId: exercise.sets[offer.setIndex].id,
-                              weightKg: offer.weightKg, heavier: offer.weightKg > current)
+        if loadOffer?.exerciseId == exercise.id { loadOffer = nil }
     }
 
-    /// Takes the offered load for its set.
+    /// Takes the offered load for its set. The gym coach's offer also moves the open sets that rode along with it.
     func acceptLoadOffer() {
         guard let offer = loadOffer,
               let e = draft.exercises.firstIndex(where: { $0.id == offer.exerciseId }),
               let s = draft.exercises[e].sets.firstIndex(where: { $0.id == offer.setId }) else { loadOffer = nil; return }
-        draft.exercises[e].sets[s].weightKg = offer.weightKg
+        GymCoach.accept(offer.next, exerciseIndex: e, setIndex: s, in: &draft)
         loadOffer = nil
         touchAndPersist()
     }
 
     func dismissLoadOffer() { loadOffer = nil }
 
+    /// Reads the lighter-day suggestion at the start of the session and asks the conversation ledger for its card.
+    /// `today` is Today's row (last night and today's Charge).
+    func offerLighterDay(today: DailyMetric?) async {
+        guard lighterDay == nil, !isRetrospective, let performance = coachPerformance else { return }
+        let now = Int(Date().timeIntervalSince1970)
+        guard let day = GymCoachReads.lighterDay(draft: draft, exercises: Array(definitions.values),
+                                                 performance: performance, today: today, now: now),
+              let book = await VoiceGate.book(),
+              await book.askLighterDay(sessionStart: draft.startedAt, today: Repository.localDayKey(Date()), now: now)
+        else { return }
+        // A set logged while the ledger was asked ends the start.
+        guard !draft.exercises.contains(where: { $0.sets.contains(where: \.isCompleted) }) else { return }
+        lighterDay = day
+    }
+
+    /// The answer to the lighter-day card: taken, every exercise keeps fewer open sets, a lighter weight or both; either
+    /// way it does not return.
+    func answerLighterDay(took: Bool, choice: StrengthAdjustments.DayChoice = .fewerSets) {
+        guard lighterDay != nil else { return }
+        lighterDay = nil
+        if took {
+            StrengthRound.takeLighterDay(&draft, choice: choice) {
+                GymCoachReads.equipmentIds($0, definition: definitions[$0.exerciseId])
+            }
+            touchAndPersist(immediate: true)
+        }
+        let start = draft.startedAt
+        Task { @MainActor in await VoiceGate.book()?.answerLighterDay(sessionStart: start, took: took) }
+    }
+
     nonisolated let id = UUID()
     private let repo: Repository
     private unowned let controller: ActiveSessionController
     private let exerciseTitles: [String: String]
     private let exerciseModes: [String: TrainingMeasurementMode]
+    private let definitions: [String: TrainingExercise]
     private var pendingPersist: Task<Void, Never>?
     private var debouncedPersist: Task<Void, Never>?
     private var discarded = false
@@ -98,6 +140,7 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
         // Names as the wearer reads them (Lock Screen, watch, notices); nothing here is stored.
         self.exerciseTitles = Dictionary(uniqueKeysWithValues: exercises.map { ($0.id, ExerciseNameText.title($0)) })
         self.exerciseModes = Dictionary(uniqueKeysWithValues: exercises.map { ($0.id, $0.mode) })
+        self.definitions = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         self.strapBuzz = strapBuzz
         self.strapLog = strapLog
         restoreConfirmedFields()
@@ -208,6 +251,9 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
         let added = StrengthDraftBuilder.exercises(adding: routine, to: draft, context: context)
         guard !added.isEmpty else { return }
         draft.exercises.append(contentsOf: added)
+        if let circuits = routine.circuits, !circuits.isEmpty {
+            draft.circuits = (draft.circuits ?? []) + circuits.map { CircuitRun(plan: $0) }
+        }
         if !draft.routineIds.contains(routine.id) { draft.routineIds.append(routine.id) }
         touchAndPersist(immediate: true)
     }
@@ -274,21 +320,15 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
         touchAndPersist()
     }
 
-    func addWarmup(to exerciseId: UUID, mode: TrainingMeasurementMode, incrementKg: Double = 2.5) {
-        guard let exerciseIndex = draft.exercises.firstIndex(where: { $0.id == exerciseId }) else { return }
-        let exercise = draft.exercises[exerciseIndex]
-        let firstWork = exercise.sets.first(where: { $0.phase == .work })
-        let suggestions = WarmupPlanner.suggestedSets(firstWorkSetKg: firstWork?.weightKg, mode: mode,
-                                                       incrementKg: incrementKg, count: 3)
-        guard !suggestions.isEmpty else { return }
-        let sets = suggestions.map { suggestion in
-            NativeWorkoutSet(index: 0, phase: .warmup,
-                             weightKg: suggestion.targetWeightKg,
-                             reps: suggestion.repsMin ?? firstWork?.reps ?? 8)
-        }
-        let insertion = exercise.sets.firstIndex(where: { $0.phase == .work }) ?? exercise.sets.count
-        draft.exercises[exerciseIndex].sets.insert(contentsOf: sets, at: insertion)
-        reindexSets(exerciseIndex)
+    /// The warm-up ramp the wearer set for every exercise (`TrainingPreferences.warmupSteps`), or the routine's own for
+    /// this one, in weights that exist.
+    func addWarmup(to exerciseId: UUID, mode: TrainingMeasurementMode, incrementKg: Double = 2.5,
+                   steps: [WarmupStep]? = nil) {
+        let equipment = draft.exercises.first { $0.id == exerciseId }?.equipmentSnapshot?.equipmentIds ?? []
+        guard let added = try? NativeWorkoutEngine.addWarmup(to: exerciseId, mode: mode, incrementKg: incrementKg,
+                                                             steps: steps ?? TrainingPreferences.warmupSteps,
+                                                             loads: TrainingPreferences.ownedLoads(for: equipment),
+                                                             in: &draft), added > 0 else { return }
         touchAndPersist()
     }
 
@@ -298,17 +338,24 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
     }
 
     func moveExercise(_ id: UUID, by offset: Int) {
-        guard let from = draft.exercises.firstIndex(where: { $0.id == id }) else { return }
-        let destination = from + offset
-        guard draft.exercises.indices.contains(destination) else { return }
-        try? NativeWorkoutEngine.moveExercise(id, to: destination, in: &draft)
+        guard (try? NativeWorkoutEngine.moveExercise(id, by: offset, in: &draft)) != nil else { return }
         touchAndPersist()
     }
 
     /// Replacing an unlogged entry is safe in place. Once a set was recorded, preserve it as the
     /// historical exercise and insert the replacement beside it instead.
-    func replaceExercise(_ id: UUID, with replacement: TrainingExercise) {
-        NativeWorkoutEngine.replaceExercise(id, with: replacement, in: &draft)
+    /// `standIn`: only because the machine was taken. `movesOn`: the guided page goes on with the replacement.
+    func replaceExercise(_ id: UUID, with replacement: TrainingExercise, standIn: Bool = false, movesOn: Bool = false) {
+        NativeWorkoutEngine.replaceExercise(id, with: replacement,
+                                            lastWeightKg: controller.context.performance.lastWeightKg(for: replacement.id),
+                                            standIn: standIn, movesOn: movesOn,
+                                            incrementKg: TrainingPreferences.weightStep(for: replacement.equipmentIds), in: &draft)
+        touchAndPersist()
+    }
+
+    /// "Do it at the end": the machine is taken, so the session goes on with the next exercise.
+    func postponeExercise(_ id: UUID) {
+        NativeWorkoutEngine.postponeExercise(id, in: &draft)
         touchAndPersist()
     }
 
@@ -322,6 +369,8 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
                 setId: draft.exercises[exerciseIndex].sets.first(where: { !$0.isCompleted })?.id)
             startRestAfterCompletedSet(exerciseIndex: exerciseIndex, setIndex: setIndex)
             refreshLoadOffer(exerciseIndex: exerciseIndex, setIndex: setIndex)
+            // The start has passed: an unanswered lighter-day card goes (the ledger keeps it as said).
+            lighterDay = nil
         }
         touchAndPersist(immediate: true)
     }
@@ -363,33 +412,21 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
 
     func startTimedSet(exerciseIndex: Int, setIndex: Int) {
         guard draft.exercises.indices.contains(exerciseIndex),
-              draft.exercises[exerciseIndex].sets.indices.contains(setIndex) else { return }
-        let set = draft.exercises[exerciseIndex].sets[setIndex]
-        let seconds = set.targetDurationS ?? set.durationS ?? 0
-        guard let timer = WorkoutTimerCoordinator.start(kind: .timedSet, seconds: seconds,
-                                                         exerciseId: draft.exercises[exerciseIndex].id,
-                                                         setId: set.id,
-                                                         now: Int(Date().timeIntervalSince1970)) else { return }
-        draft.timer = timer
-        draft.timerPausedByWorkout = nil
+              draft.exercises[exerciseIndex].sets.indices.contains(setIndex),
+              (try? NativeWorkoutEngine.startTimedSet(draft.exercises[exerciseIndex].sets[setIndex].id,
+                                                      ofExercise: draft.exercises[exerciseIndex].id, in: &draft,
+                                                      now: Int(Date().timeIntervalSince1970))) == true else { return }
         scheduleTimerNotification()
         touchAndPersist()
     }
 
     func finishTimedSet() {
-        guard let timer = draft.timer, timer.kind == .timedSet,
-              let exerciseId = timer.exerciseId, let setId = timer.setId,
-              let exerciseIndex = draft.exercises.firstIndex(where: { $0.id == exerciseId }),
-              let setIndex = draft.exercises[exerciseIndex].sets.firstIndex(where: { $0.id == setId }) else {
+        guard let place = NativeWorkoutEngine.finishTimedSet(in: &draft, now: Int(Date().timeIntervalSince1970)) else {
             cancelTimer(); return
         }
-        let elapsed = max(0, Int(Date().timeIntervalSince1970) - timer.startedAtTs)
-        draft.exercises[exerciseIndex].sets[setIndex].durationS = elapsed
-        draft.timer = nil
-        draft.timerPausedByWorkout = nil
         TrainingRestNotification.cancel(for: draft.id)
-        if !draft.exercises[exerciseIndex].sets[setIndex].isCompleted {
-            toggleSet(exerciseIndex: exerciseIndex, setIndex: setIndex)
+        if !draft.exercises[place.exercise].sets[place.set].isCompleted {
+            toggleSet(exerciseIndex: place.exercise, setIndex: place.set)
         } else {
             touchAndPersist()
         }
@@ -513,8 +550,9 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
                  intensifier: TrainingSetIntensifier) {
         guard draft.exercises.indices.contains(exerciseIndex),
               draft.exercises[exerciseIndex].sets.indices.contains(setIndex) else { return }
-        draft.exercises[exerciseIndex].sets[setIndex].phase = phase
-        draft.exercises[exerciseIndex].sets[setIndex].intensifier = intensifier
+        let exercise = draft.exercises[exerciseIndex]
+        try? NativeWorkoutEngine.setKind(exercise.sets[setIndex].id, ofExercise: exercise.id, phase: phase,
+                                         intensifier: intensifier, in: &draft)
         touchAndPersist()
     }
 
@@ -581,23 +619,15 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
         draft.exercises[exerciseIndex].equipmentSnapshot = EquipmentSnapshot(
             equipmentIds: existing?.equipmentIds ?? [],
             loadSemantics: on ? .addedBodyweight : .bodyweightOnly,
-            implementCount: existing?.implementCount, barWeightKg: existing?.barWeightKg)
+            implementCount: existing?.implementCount, barWeightKg: existing?.barWeightKg, standIn: existing?.standIn)
         touchAndPersist()
     }
 
     func duplicateSet(exerciseIndex: Int, setIndex: Int) {
         guard draft.exercises.indices.contains(exerciseIndex),
               draft.exercises[exerciseIndex].sets.indices.contains(setIndex) else { return }
-        let source = draft.exercises[exerciseIndex].sets[setIndex]
-        let duplicate = NativeWorkoutSet(index: 0, phase: source.phase,
-                                         intensifier: source.isClusterSegment ? .none : source.intensifier,
-                                         weightKg: source.weightKg, reps: source.reps,
-                                         leftReps: source.leftReps, rightReps: source.rightReps,
-                                         targetDurationS: source.targetDurationS,
-                                         durationS: source.durationS, distanceM: source.distanceM,
-                                         effort: source.effort)
-        draft.exercises[exerciseIndex].sets.insert(duplicate, at: setIndex + 1)
-        reindexSets(exerciseIndex)
+        let exercise = draft.exercises[exerciseIndex]
+        try? NativeWorkoutEngine.duplicateSet(exercise.sets[setIndex].id, ofExercise: exercise.id, in: &draft)
         touchAndPersist()
     }
 
@@ -607,6 +637,59 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
         try? NativeWorkoutEngine.formSuperset(
             [draft.exercises[exerciseIndex].id, draft.exercises[exerciseIndex + 1].id], in: &draft)
         touchAndPersist()
+    }
+
+    /// Joins the chosen exercises into one superset, moved together, whatever stood between them.
+    func formSuperset(_ ids: [UUID]) {
+        guard (try? NativeWorkoutEngine.formSuperset(ids, in: &draft)) != nil else { return }
+        touchAndPersist()
+    }
+
+    // MARK: Circuits and held repetitions
+
+    func circuit(of group: UUID?) -> CircuitRun? { group.flatMap { NativeWorkoutEngine.circuit(of: $0, in: draft) } }
+
+    func setCircuit(_ plan: CircuitPlan) { changeCircuit { try NativeWorkoutEngine.setCircuit(plan, in: &$0) } }
+
+    func removeCircuit(of group: UUID) { changeCircuit { NativeWorkoutEngine.removeCircuit(of: group, in: &$0) } }
+
+    func startCircuit(_ group: UUID) {
+        changeCircuit { try NativeWorkoutEngine.startCircuit(group, in: &$0, now: Self.unixNow) }
+        // A rest running from the set before would count over the circuit's own clock.
+        if draft.timer == nil { TrainingRestNotification.cancel(for: draft.id) }
+    }
+
+    func logCircuitRound(_ group: UUID) {
+        changeCircuit { try NativeWorkoutEngine.logCircuitRound(group, in: &$0, now: Self.unixNow) }
+    }
+
+    func undoCircuitRound(_ group: UUID) { changeCircuit { try NativeWorkoutEngine.undoCircuitRound(group, in: &$0) } }
+
+    func finishCircuit(_ group: UUID, extraReps: Int?) {
+        changeCircuit { try NativeWorkoutEngine.finishCircuit(group, extraReps: extraReps, in: &$0, now: Self.unixNow) }
+    }
+
+    private func changeCircuit(_ edit: (inout WorkoutDraft) throws -> Void) {
+        guard (try? edit(&draft)) != nil else { return }
+        touchAndPersist(immediate: true)
+    }
+
+    /// Seconds each repetition is held, on every open working set of the exercise. Zero takes the hold away.
+    func setHold(_ exerciseId: UUID, seconds: Int) {
+        guard let e = draft.exercises.firstIndex(where: { $0.id == exerciseId }) else { return }
+        for s in draft.exercises[e].sets.indices
+        where draft.exercises[e].sets[s].phase == .work && !draft.exercises[e].sets[s].isCompleted {
+            draft.exercises[e].sets[s].holdPerRepS = seconds > 0 ? min(60, seconds) : nil
+        }
+        touchAndPersist()
+    }
+
+    /// The repetition a held set is at, nil while no such set runs.
+    func holdMoment(now: Int) -> RepetitionHold.Moment? {
+        guard let timer = draft.timer, timer.kind == .timedSet,
+              let set = draft.exercises.first(where: { $0.id == timer.exerciseId })?.sets.first(where: { $0.id == timer.setId }),
+              let hold = set.holdPerRepS, let reps = ProgressionReference.reps(of: set) else { return nil }
+        return RepetitionHold(reps: reps, holdS: hold).moment(elapsed: NativeWorkoutEngine.timedSeconds(timer, now: now))
     }
 
     func dissolveSuperset(_ group: UUID) {
@@ -676,7 +759,7 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
     private func startRestAfterCompletedSet(exerciseIndex: Int, setIndex: Int) {
         guard let timer = NativeWorkoutEngine.restTimer(
             afterSet: setIndex, ofExercise: exerciseIndex, in: draft,
-            restPauseSeconds: TrainingPreferences.restPauseSeconds,
+            restPauseSeconds: TrainingPreferences.restPauseSeconds, rules: TrainingPreferences.restRules,
             now: Int(Date().timeIntervalSince1970)) else { return }
         draft.timer = timer
         draft.timerPausedByWorkout = nil
@@ -698,12 +781,6 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
               draft.exercises[exerciseIndex].sets.indices.contains(setIndex) else { return }
         NativeWorkoutEngine.editSet(setIndex, ofExercise: exerciseIndex, in: &draft, edit)
         touchAndPersist()
-    }
-
-    private func reindexSets(_ exerciseIndex: Int) {
-        for index in draft.exercises[exerciseIndex].sets.indices {
-            draft.exercises[exerciseIndex].sets[index].index = index
-        }
     }
 
     private func touchAndPersist(immediate: Bool = false) {
@@ -740,8 +817,10 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
     }
 
     func handleWatchCommand(_ command: StrengthWorkoutCompanionCommand) {
-        guard command.sessionId == draft.trainingSessionId,
-              command.expectedRevision == draft.updatedAt else { return }
+        guard command.sessionId == draft.trainingSessionId else { return }
+        // Pausing twice changes nothing, so a set done a moment before does not turn a pause down. A set is only
+        // completed on the draft the Watch saw.
+        guard command.kind != .completeSet || command.expectedRevision == draft.updatedAt else { return }
         draft.lastConfirmedWatchRevision = max(draft.lastConfirmedWatchRevision ?? 0,
                                                command.expectedRevision)
         switch command.kind {
@@ -758,7 +837,6 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
                 return
             }
             toggleSet(exerciseIndex: next.exercise, setIndex: next.set)
-        case .finish: watchFinishRequested = true
         default: break
         }
     }

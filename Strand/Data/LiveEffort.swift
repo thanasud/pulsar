@@ -25,18 +25,6 @@ import StrandCore
 @MainActor
 enum LiveEffort {
 
-    /// Today's Effort as Today's ring shows it, for the surfaces outside the app (home screen widget, watch): the
-    /// live score floored at today's stored row. A row carried from an earlier day lends nothing.
-    @MainActor
-    static func shown(repo: Repository, profile: ProfileStore, row: DailyMetric?, now: Date = Date()) async -> Double? {
-        let currentDay = Repository.logicalDayKey(now)
-        let day = row.map { $0.day >= currentDay ? $0.day : currentDay } ?? currentDay
-        let live = day == currentDay ? await today(repo: repo, profile: profile, now: now) : nil
-        return DashboardEffortReadout.resolve(
-            day: day, storedDay: row?.day, stored: row?.strain,
-            live: DashboardEffortReadout(day: day, value: live), currentDay: currentDay).value
-    }
-
     /// Re-score TODAY's Effort over the raw HR stream, or nil when there is too little to score
     /// (`StrainScorer.strain` returns nil below `minReadings`, and callers then fall back to the stored
     /// row rather than to a fabricated value). Only meaningful for the current logical day — a navigated

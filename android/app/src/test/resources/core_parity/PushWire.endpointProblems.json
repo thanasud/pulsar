@@ -1,0 +1,59 @@
+{
+  "cases" : [
+    {
+      "input" : {
+        "problem" : "MALFORMED_URL"
+      },
+      "output" : "MALFORMED_URL"
+    },
+    {
+      "input" : {
+        "problem" : "MISSING_SCHEME"
+      },
+      "output" : "MISSING_SCHEME"
+    },
+    {
+      "input" : {
+        "problem" : "UNSUPPORTED_SCHEME"
+      },
+      "output" : "UNSUPPORTED_SCHEME"
+    },
+    {
+      "input" : {
+        "problem" : "USER_INFO_NOT_ALLOWED"
+      },
+      "output" : "USER_INFO_NOT_ALLOWED"
+    },
+    {
+      "input" : {
+        "problem" : "FRAGMENT_NOT_ALLOWED"
+      },
+      "output" : "FRAGMENT_NOT_ALLOWED"
+    },
+    {
+      "input" : {
+        "problem" : "MISSING_HOST"
+      },
+      "output" : "MISSING_HOST"
+    },
+    {
+      "input" : {
+        "problem" : "INVALID_HOST"
+      },
+      "output" : "INVALID_HOST"
+    },
+    {
+      "input" : {
+        "problem" : "INVALID_PORT"
+      },
+      "output" : "INVALID_PORT"
+    },
+    {
+      "input" : {
+        "problem" : "HTTP_REQUIRES_LOCAL_ADDRESS"
+      },
+      "output" : "HTTP_REQUIRES_LOCAL_ADDRESS"
+    }
+  ],
+  "function" : "PushWire.endpointProblems"
+}

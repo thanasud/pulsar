@@ -8,73 +8,32 @@ package com.noop.ai
  * branding beyond the provider name the user picks.
  *
  * Wire formats are encoded in [AiCoach]; this enum only carries the display name, the
- * default model, the curated list of selectable models, the chat HTTPS endpoint, and the
- * models-list endpoint used to fetch the provider's live catalogue.
- *
- * The [models] list is a sensible, curated starting point — the user can also fetch the
- * provider's live list (merged in at runtime) or type any model id via "Custom…", so the
- * app never has to ship an exhaustive or up-to-date catalogue.
+ * default model and chat HTTPS endpoint. The shared coach owns the picker catalogue.
  */
 enum class AiProvider(
     val displayName: String,
     val defaultModel: String,
-    val models: List<String>,
     val endpoint: String,
-    val modelsEndpoint: String,
 ) {
     OPENAI(
         displayName = "OpenAI",
-        defaultModel = "gpt-5-mini",
-        // Pinned ids, not aliases: OpenAI has no stable per-tier "-latest" alias the way Gemini does
-        // (#400), so this list is bumped by hand. The live /models refresh stays the authority for
-        // anything released after this.
-        //
-        // The reasoning tiers (o3, o4-mini) and the GPT-5 family reject `temperature` and
-        // `max_tokens`. Nothing special is needed for them here: [AiCoach] sends the classic
-        // parameters and, on a 400 naming one of them, retries with `max_completion_tokens` and no
-        // temperature. One extra round trip on the first message, not a per-model table to maintain.
-        // Twin of the Swift `AIProvider.modelOptions`.
-        models = listOf(
-            "gpt-5",
-            "gpt-5-mini",
-            "gpt-5-nano",
-            "gpt-4.1",
-            "gpt-4.1-mini",
-            "gpt-4.1-nano",
-            "gpt-4o",
-            "gpt-4o-mini",
-            "o3",
-            "o4-mini",
-        ),
-        endpoint = "https://api.openai.com/v1/chat/completions",
-        modelsEndpoint = "https://api.openai.com/v1/models",
+        defaultModel = "",
+        endpoint = "",
     ),
     /**
      * The wearer's own ChatGPT plan through Sign in with ChatGPT. No key to paste: [ChatGPTLogin] signs in through
-     * the browser and the shared core (`Providers/ChatGPT.swift`) runs every request and keeps the sign-in fresh.
+     * the browser and the shared core (`Providers/OpenAIResponses.swift`) runs every request and keeps the sign-in fresh.
      * The plan decides its models, so the list is loaded after sign-in rather than shipped.
      */
     CHATGPT(
         displayName = "ChatGPT",
         defaultModel = "",
-        models = emptyList(),
         endpoint = "",
-        modelsEndpoint = "",
     ),
     ANTHROPIC(
         displayName = "Anthropic",
         defaultModel = "claude-sonnet-4-6",
-        models = listOf(
-            "claude-opus-4-8",
-            "claude-sonnet-4-6",
-            "claude-haiku-4-5-20251001",
-            "claude-3-7-sonnet-latest",
-            "claude-3-5-sonnet-latest",
-            "claude-3-5-haiku-latest",
-            "claude-3-opus-latest",
-        ),
         endpoint = "https://api.anthropic.com/v1/messages",
-        modelsEndpoint = "https://api.anthropic.com/v1/models",
     ),
 
     /**
@@ -84,23 +43,12 @@ enum class AiProvider(
      * models URL; the per-call `/<model>:generateContent` suffix is appended in [AiCoach.callGemini]
      * (kept literal so the `:` is never percent-encoded).
      *
-     * VERSION-CHURN-FREE (#400): the default + curated list use Google's stable `-latest` ALIASES, which
-     * always resolve to the current stable model in each tier — so Gemini's rapid releases (2.5 → 3.x → …)
-     * never need a code bump here. The dropdown itself is already version-agnostic: [AiCoach.fetchModels]
-     * queries the live `/models` catalogue and [AiCoach.parseGeminiModels] keeps EVERY `gemini*` id, so a
-     * user with a key sees whatever concrete versions Google currently serves and can pin one. Same list +
-     * default as the Swift enum.
+     * The shared Swift client fetches concrete versions alongside these rolling aliases.
      */
     GEMINI(
         displayName = "Google Gemini",
         defaultModel = "gemini-flash-latest",
-        models = listOf(
-            "gemini-pro-latest",
-            "gemini-flash-latest",
-            "gemini-flash-lite-latest",
-        ),
         endpoint = "https://generativelanguage.googleapis.com/v1beta/models",
-        modelsEndpoint = "https://generativelanguage.googleapis.com/v1beta/models",
     ),
 
     /**
@@ -113,10 +61,10 @@ enum class AiProvider(
     CUSTOM(
         displayName = "Custom (OpenAI-compatible)",
         defaultModel = "",
-        models = emptyList(),
         endpoint = "",
-        modelsEndpoint = "",
     );
+
+    val requiresCore: Boolean get() = this == OPENAI || this == CHATGPT
 
     companion object {
         /** Resolve a provider by its persisted [name], falling back to [OPENAI]. */

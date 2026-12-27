@@ -31,6 +31,7 @@ import com.noop.core.CoreShadow
 import com.noop.ui.AppViewModel
 import com.noop.ui.NoopPrefs
 import kotlinx.coroutines.Dispatchers
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -86,13 +87,7 @@ internal fun ScoreRepairSection(viewModel: AppViewModel) {
             }
             // A running pass says what it is doing: the bar, the day with an estimate once one can be justified, and
             // how long ago the last step landed, which is how a stalled pass shows itself.
-            if (progress != null) {
-                LinearProgressIndicator(progress = { progress.fraction.toFloat() }, modifier = Modifier.fillMaxWidth(),
-                                        color = Forge.colors.accent, trackColor = Forge.colors.inset)
-                Text(progressDetail(progress), style = Forge.type.caption, color = Forge.colors.textSecondary)
-                Text(freshness(progress), style = Forge.type.caption,
-                     color = if (progress.stalled) ForgeTokens.StrandPalette.statusWarningForeground.resolve() else Forge.colors.textTertiary)
-            }
+            if (progress != null) ProgressLines(progress)
         }
         RowDivider()
         // The row of the running repair spins; while any pass runs the buttons do nothing, as the iPhone's are disabled.
@@ -149,8 +144,35 @@ internal fun ScoreRepairSection(viewModel: AppViewModel) {
             onDismissRequest = { resetDone = false },
             title = { Text(stringResource(R.string.fsp5_repair_reset_done_title)) },
             text = { Text(stringResource(R.string.fsp5_repair_reset_done_body)) },
-            confirmButton = { TextButton(onClick = { resetDone = false }) { Text(stringResource(android.R.string.ok)) } })
+            confirmButton = { TextButton(onClick = { resetDone = false }) { Text(stringResource(com.noop.R.string.forge_library_ok)) } })
     }
+}
+
+/** The card while a pass scores several days again (iOS `AnalysisUpdateBanner`). The core says which passes those are,
+ *  so an ordinary sync never flashes it. Reads only while the page is in front. */
+@Composable
+internal fun HistoryProgress() {
+    val context = LocalContext.current
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var progress by remember { mutableStateOf<CoreAnalysisMaintenance.Status.Progress?>(null) }
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                progress = withContext(Dispatchers.IO) { CoreAnalysisMaintenance.status(context) }?.takeIf { it.announce }?.progress
+                delay(if (progress != null) 1_000L else 5_000L)
+            }
+        }
+    }
+    progress?.let { current -> ForgeCard(Modifier.fillMaxWidth()) { ProgressLines(current) } }
+}
+
+@Composable
+private fun ProgressLines(progress: CoreAnalysisMaintenance.Status.Progress) {
+    LinearProgressIndicator(progress = { progress.fraction.toFloat() }, modifier = Modifier.fillMaxWidth(),
+                            color = Forge.colors.accent, trackColor = Forge.colors.inset)
+    Text(progressDetail(progress), style = Forge.type.caption, color = Forge.colors.textSecondary)
+    Text(freshness(progress), style = Forge.type.caption,
+         color = if (progress.stalled) ForgeTokens.StrandPalette.statusWarningForeground.resolve() else Forge.colors.textTertiary)
 }
 
 /** The status line and whether it is a warning: a repair that failed names why, else what is running, else when the last one ended. */
@@ -176,7 +198,7 @@ private fun progressDetail(p: CoreAnalysisMaintenance.Status.Progress): String =
     else -> {
         val head = if (p.unchanged > 0) stringResource(R.string.fsp5_repair_day_unchanged, p.day, p.totalDays, p.unchanged)
                    else stringResource(R.string.fsp5_repair_day, p.day, p.totalDays)
-        p.eta?.let { stringResource(R.string.fsp5_repair_eta, head, coarse(it)) }
+        if (!p.showsEstimate) head else p.eta?.let { stringResource(R.string.fsp5_repair_eta, head, coarse(it)) }
             ?: stringResource(R.string.fsp5_repair_estimating, head)
     }
 }

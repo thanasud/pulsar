@@ -59,6 +59,7 @@ final class WatchStrengthSessionModel {
         var defaultRestSeconds: Int
         var sessionRPE: Double?
         var focus: Focus?
+        var doneSets: [UUID]?
     }
 
     private(set) var draft: WorkoutDraft?
@@ -81,7 +82,12 @@ final class WatchStrengthSessionModel {
     /// A short notice for the wearer (finishing without a completed set).
     private(set) var notice: String?
 
+    /// The sets marked done here, in order, so the last one can be opened again.
+    private(set) var doneSets: [UUID] = []
+
     @ObservationIgnored private let persists: Bool
+    /// The session came back from disk and its recording has not been looked for yet.
+    @ObservationIgnored private var needsRecording = false
     @ObservationIgnored private var restAlert: DispatchWorkItem?
     /// The taps in the last seconds of a rest.
     @ObservationIgnored private var restCountdown: [DispatchWorkItem] = []
@@ -115,6 +121,7 @@ final class WatchStrengthSessionModel {
         NativeWorkoutEngine.normalizeUnilateralSets(in: &d, definitions: defs)
         NativeWorkoutEngine.prefillLastPerformance(&d, history: pack?.history ?? [])
         d.physiologyProvider = .appleWatch
+        d.trainingSessionId = UUID()
         if let first = d.exercises.first {
             d.cursor = ActiveExerciseCursor(exerciseId: first.id, setId: first.sets.first?.id)
         }
@@ -126,6 +133,7 @@ final class WatchStrengthSessionModel {
         defaultRestSeconds = pack?.settings.defaultRestSeconds ?? 120
         sessionRPE = nil
         focus = nil
+        doneSets = []
         notice = nil
         draft = d
         persistNow()
@@ -141,7 +149,8 @@ final class WatchStrengthSessionModel {
         return WatchSessionDescriptor(
             id: draft.id, purpose: .strength, activityTypeRaw: raw, isOutdoor: false, sportId: "strength",
             title: draft.title, symbol: "dumbbell.fill", tracksDistance: false, isWaterSport: false,
-            startedAt: Date(timeIntervalSince1970: TimeInterval(draft.startedAt)))
+            startedAt: Date(timeIntervalSince1970: TimeInterval(draft.startedAt)),
+            trainingSessionId: draft.trainingSessionId)
     }
 
     // MARK: Reading
@@ -434,9 +443,42 @@ final class WatchStrengthSessionModel {
         touch(&d)
         draft = d
         self.focus = nil
+        doneSets.append(d.exercises[focus.exercise].sets[focus.set].id)
         notice = nil
         pendingEffort = effortScale == nil ? nil : focus
         WKInterfaceDevice.current().play(.success)
+        persistNow()
+        scheduleRestAlert()
+    }
+
+    /// Where the set last marked done is, while it can still be opened again.
+    private var lastDone: Focus? {
+        guard let draft, let id = doneSets.last else { return nil }
+        for (exercise, entry) in draft.exercises.enumerated() {
+            if let set = entry.sets.firstIndex(where: { $0.id == id && $0.isCompleted }) {
+                return Focus(exercise: exercise, set: set)
+            }
+        }
+        return nil
+    }
+
+    var canUndoSet: Bool { lastDone != nil }
+
+    /// Opens the set last marked done again, with its numbers, so a slip on the wrist can be put right.
+    func undoLastSet() {
+        guard var d = draft, let focus = lastDone else { return }
+        d.exercises[focus.exercise].sets[focus.set].isCompleted = false
+        d.exercises[focus.exercise].sets[focus.set].effort = nil
+        d.cursor = ActiveExerciseCursor(exerciseId: d.exercises[focus.exercise].id,
+                                        setId: d.exercises[focus.exercise].sets[focus.set].id)
+        d.timer = nil
+        d.timerPausedByWorkout = nil
+        touch(&d)
+        draft = d
+        self.focus = focus
+        doneSets.removeLast()
+        pendingEffort = nil
+        WKInterfaceDevice.current().play(.click)
         persistNow()
         scheduleRestAlert()
     }
@@ -470,25 +512,41 @@ final class WatchStrengthSessionModel {
         persistNow()
     }
 
-    /// Adds a set to the shown exercise, with the numbers of the set before it.
-    func addSet() {
-        guard var d = draft, let exerciseIndex = position?.exercise ?? currentExerciseIndex else { return }
+    /// The exercise "Add set" and "Drop set" mean: during a rest the one just trained, even when that was its last
+    /// set and the next one is already announced; otherwise the one on the card.
+    private var actedExercise: Int? {
+        if activeRest != nil, let rested = restedExercise { return rested }
+        return position?.exercise ?? currentExerciseIndex
+    }
+
+    /// Adds a set, with the numbers of the set before it, to the exercise named or to the one being trained.
+    func addSet(toExercise index: Int? = nil) {
+        guard var d = draft, let exerciseIndex = index ?? actedExercise,
+              d.exercises.indices.contains(exerciseIndex) else { return }
         try? NativeWorkoutEngine.appendSet(to: d.exercises[exerciseIndex].id, in: &d)
+        touch(&d)
         draft = d
+        focus = d.exercises[exerciseIndex].sets.firstIndex { !$0.isCompleted }
+            .map { Focus(exercise: exerciseIndex, set: $0) }
         persistNow()
     }
 
-    /// The last completed working set of the shown exercise, which a drop set would hang off.
+    /// The last completed working set of the exercise being trained, which a drop set would hang off.
     var dropSetOrigin: NativeWorkoutSet? {
-        guard let draft, let index = position?.exercise ?? currentExerciseIndex else { return nil }
+        guard let draft, let index = actedExercise else { return nil }
         return draft.exercises[index].sets.last { $0.isCompleted && $0.phase == .work && $0.parentSetId == nil }
     }
 
     func addDropSet() {
         guard var d = draft, let origin = dropSetOrigin else { return }
+        let index = actedExercise
         try? NativeWorkoutEngine.appendSegment(to: origin.id, intensifier: .dropSet, in: &d)
+        touch(&d)
         draft = d
-        focus = nil
+        focus = index.flatMap { exercise in
+            d.exercises[exercise].sets.firstIndex { $0.parentSetId == origin.id && !$0.isCompleted }
+                .map { Focus(exercise: exercise, set: $0) }
+        }
         persistNow()
     }
 
@@ -550,12 +608,14 @@ final class WatchStrengthSessionModel {
         draft = d
         persistNow()
         scheduleRestAlert()
+        if d.state == .active { continueRecording() }
     }
 
     /// Completes the session, ends the recording under it, and hands the workout to the phone.
-    func finish() {
+    /// `endTs`: when it really ended, for a session found long after its last set.
+    func finish(endTs: Int? = nil) {
         guard let d = draft, !isFinishing else { return }
-        let end = Self.nowTs
+        let end = endTs ?? Self.nowTs
         var closing = d
         if closing.state != .active { NativeWorkoutEngine.resumeWorkout(&closing, now: end) }
         let workout: NativeWorkout
@@ -590,9 +650,17 @@ final class WatchStrengthSessionModel {
         let session = WatchWorkoutSession.shared
         if session.descriptor?.id == d.id, session.phase == .active || session.phase == .paused {
             session.end { result in deliver(result) }
-        } else {
-            if session.descriptor?.id == d.id { session.reset() }
+        } else if session.descriptor?.id == d.id, session.whenSaved({ result in deliver(result) }) {
+            // The system ended it a moment ago; its numbers follow.
+        } else if session.descriptor?.id == d.id, session.phase == .requesting {
+            // Still starting: it holds nothing, and left alone it would run on without an owner.
+            session.discard()
             deliver(nil)
+        } else {
+            // Ended by the system in the meantime: its heart rate and energy still belong to this workout.
+            let result = session.result?.descriptor.id == d.id ? session.result : nil
+            if session.descriptor?.id == d.id { session.reset() }
+            deliver(result)
         }
     }
 
@@ -675,7 +743,8 @@ final class WatchStrengthSessionModel {
         persistItem?.cancel()
         let stored = Stored(draft: draft, definitions: Array(definitions.values), history: history, pounds: pounds,
                             autoStartRest: autoStartRest, restPauseSeconds: restPauseSeconds,
-                            defaultRestSeconds: defaultRestSeconds, sessionRPE: sessionRPE, focus: focus)
+                            defaultRestSeconds: defaultRestSeconds, sessionRPE: sessionRPE, focus: focus,
+                            doneSets: doneSets)
         guard let data = try? JSONEncoder().encode(stored) else { return }
         try? data.write(to: Self.storeURL, options: .atomic)
     }
@@ -698,7 +767,42 @@ final class WatchStrengthSessionModel {
         defaultRestSeconds = stored.defaultRestSeconds
         sessionRPE = stored.sessionRPE
         focus = stored.focus
+        doneSets = stored.doneSets ?? []
+        // A rest that ran out while the app was gone is over: no buzz for it now.
+        if let timer = draft?.timer, timer.pausedRemainingSeconds == nil, timer.endsAtTs <= Self.nowTs {
+            draft?.timer = nil
+            draft?.timerPausedByWorkout = nil
+        }
+        needsRecording = true
         scheduleRestAlert()
+        // After `init`, which the shared session object may be waiting for.
+        DispatchQueue.main.async { [weak self] in self?.settleForgotten() }
+    }
+
+    /// The phone's own rule for a forgotten session (`ActiveSessionController.staleAfterSeconds`).
+    private static let forgottenAfterSeconds = 4 * 3_600
+
+    /// A session nobody touched for hours ended with its last change, not now: saved with that end when it holds a
+    /// done set, dropped when it holds none.
+    private func settleForgotten() {
+        guard let draft, !isFinishing else { return }
+        let last = max(draft.startedAt, min(draft.updatedAt, Self.nowTs))
+        guard Self.nowTs - last > Self.forgottenAfterSeconds else { return }
+        needsRecording = false
+        if NativeWorkoutEngine.completionValidation(for: draft).canComplete { finish(endTs: last) } else { discard() }
+    }
+
+    /// Starts a recording again for a session that came back from disk without one. Only with the app in front:
+    /// watchOS starts no workout from the background. A paused session gets its recording when it goes on.
+    func continueRecording() {
+        guard needsRecording, let draft, draft.state == .active, !isFinishing,
+              WKApplication.shared().applicationState == .active else { return }
+        needsRecording = false
+        let session = WatchWorkoutSession.shared
+        session.recoverActiveWorkout { [weak self] in
+            guard let self, let current = self.draft, current.id == draft.id, !self.isFinishing, !session.isBusy else { return }
+            session.start(Self.descriptor(for: current))
+        }
     }
 
     // MARK: Demo

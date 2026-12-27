@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Blood pressure from Health Connect on the Health records page (BloodPressureCard.kt). -->
+<resources>
+    <string name="bp_read_health_connect">Leer de Health Connect</string>
+    <string name="bp_no_reading">Health Connect no contiene ninguna medición de presión arterial.</string>
+    <string name="bp_no_access">NOOP aún no puede leer la presión arterial. Permítelo en Health Connect o apaga y vuelve a encender este interruptor.</string>
+    <string name="bp_failed">No se pudo leer Health Connect en este momento.</string>
+</resources>

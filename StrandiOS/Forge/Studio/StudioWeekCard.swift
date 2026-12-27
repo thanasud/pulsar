@@ -104,7 +104,7 @@ struct StudioWeekCard: View {
                             .foregroundStyle(picked && minutes > 0 ? ForgeColor.onTrainingAccent : ForgeColor.text)
                             .background(Capsule().fill(picked && minutes > 0 ? ForgeColor.trainingAccent : ForgeColor.fill))
                             .overlay { if picked && minutes == 0 { Capsule().strokeBorder(ForgeColor.secondary, lineWidth: 1.5) } }
-                            .contentShape(Capsule())
+                            .tapArea(4)
                     }
                     .buttonStyle(StudioPressStyle())
                     .accessibilityAddTraits(entry.minutes == minutes ? .isSelected : [])

@@ -14,18 +14,16 @@ import org.junit.Test
  */
 class TimeoutSyncErrorTest {
 
-    private val wentQuiet = "Sync interrupted - the strap went quiet. It will retry on the next sync."
-
     /** The regression: rows landed, so there is nothing to warn about. */
     @Test
     fun productiveTimeoutRaisesNoBanner() {
-        assertNull(WhoopBleClient.timeoutSyncError(null, bankedThisOffload = true))
+        assertNull(WhoopBleClient.timeoutSyncProblem(false, bankedThisOffload = true))
     }
 
     /** The case the banner exists for: the session held the radio and handed over nothing. */
     @Test
     fun stalledTimeoutStillWarns() {
-        assertEquals(wentQuiet, WhoopBleClient.timeoutSyncError(null, bankedThisOffload = false))
+        assertEquals(SyncProblem.StrapQuiet, WhoopBleClient.timeoutSyncProblem(false, bankedThisOffload = false))
     }
 
     /**
@@ -54,8 +52,8 @@ class TimeoutSyncErrorTest {
      */
     @Test
     fun futureClockBannerOutranksTheGenericWarning() {
-        assertEquals("clock is ahead",
-            WhoopBleClient.timeoutSyncError("clock is ahead", bankedThisOffload = false))
+        assertEquals(SyncProblem.ClockAhead,
+            WhoopBleClient.timeoutSyncProblem(true, bankedThisOffload = false))
     }
 
     /**
@@ -64,8 +62,8 @@ class TimeoutSyncErrorTest {
      */
     @Test
     fun futureClockBannerSurvivesAProductiveTimeout() {
-        assertEquals("clock is ahead",
-            WhoopBleClient.timeoutSyncError("clock is ahead", bankedThisOffload = true))
+        assertEquals(SyncProblem.ClockAhead,
+            WhoopBleClient.timeoutSyncProblem(true, bankedThisOffload = true))
     }
 
     // ── sessionEndedOutcome (#2387) ──────────────────────────────────────────
@@ -97,8 +95,8 @@ class TimeoutSyncErrorTest {
     @Test fun outcomeAsksAboutRowsNotProgress() {
         assertEquals(" outcome=nothing-banked",
             WhoopBleClient.sessionEndedOutcome("timeout", bankedRows = false))
-        assertNull(WhoopBleClient.timeoutSyncError(
-            null,
+        assertNull(WhoopBleClient.timeoutSyncProblem(
+            false,
             WhoopBleClient.offloadBankedAnything(chunks = 3, rows = 0, deepPackets = 0)))
     }
 }

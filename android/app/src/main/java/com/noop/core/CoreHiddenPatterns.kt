@@ -98,7 +98,7 @@ object CorePatternSuggestions {
             val actions = r.optJSONArray("actions")
             Item(r.optString("id"), r.optString("state"), r.optString("label"), r.optString("finding"),
                  r.optString("proposal"), r.optStr("progress"), r.optStr("result"), r.optStr("reason"),
-                 (0 until (actions?.length() ?: 0)).map { actions!!.optString(it) })
+                 actions.jsonOptStrings())
         }
         return Words(o.optString("title"), o.optString("intro"), o.optString("empty"), o.optString("tryIt"),
                      o.optString("notNow"), o.optString("notForMe"), o.optString("reasonPrompt"),

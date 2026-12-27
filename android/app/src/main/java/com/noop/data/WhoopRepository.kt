@@ -1,6 +1,7 @@
 package com.noop.data
 
 import android.content.Context
+import com.noop.core.CoreThreads
 import com.noop.core.CoreUserInputs
 import com.noop.data.withTransaction
 import com.noop.protocol.DroppedRtcEvent
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /**
@@ -1164,7 +1166,7 @@ class WhoopRepository(
             startTs, endTs, System.currentTimeMillis() / 1000L,
         ) ?: return
         val computedId = computedDeviceId(strapDeviceId)
-        val stagesJSON = com.noop.analytics.SleepStageHealer.restageFromRaw(this, strapDeviceId, safeStartTs, safeEndTs)
+        val stagesJSON = com.noop.analytics.SleepStageHealer.restageFromRaw(strapDeviceId, safeStartTs, safeEndTs)
             ?: com.noop.analytics.AnalyticsEngine.encodeStages(
                 listOf(com.noop.analytics.StageSegment(start = safeStartTs, end = safeEndTs, stage = "wake")),
             )
@@ -1578,11 +1580,13 @@ class WhoopRepository(
                 // Scored against its day's Effort resting heart rate (core `EffortRestingHR`), as the day is.
                 val day = java.time.Instant.ofEpochSecond(row.startTs)
                     .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
-                com.noop.analytics.StrainScorer.strain(
-                    samples, maxHR = strainMaxHR,
-                    restingHR = com.noop.core.CoreLiveEffort.effortRestingHR(day)
-                        ?: com.noop.analytics.StrainScorer.defaultRestingHR,
-                    method = effortMethod, sex = strainSex, workout = true)
+                withContext(CoreThreads.store) {
+                    com.noop.analytics.StrainScorer.strain(
+                        samples, maxHR = strainMaxHR,
+                        restingHR = com.noop.core.CoreLiveEffort.effortRestingHR(day)
+                            ?: com.noop.analytics.StrainScorer.defaultRestingHR,
+                        method = effortMethod, sex = strainSex, workout = true)
+                }
             } else null
             if (strapNative) {
                 // True mean / peak of the very samples the graph + zones + effort use; FILL a null Effort
@@ -1824,7 +1828,7 @@ class WhoopRepository(
             // A failed insert must not erase history. If the later delete fails, retaining both rows is
             // safer and recoverable; the caller can retry the edit.
             dao.upsertWorkouts(listOf(row))
-            com.noop.ui.IntervalCore.moveLaps(replacing, row)
+            withContext(CoreThreads.store) { com.noop.ui.IntervalCore.moveLaps(replacing, row) }
             dao.deleteWorkoutByKey(replacing.deviceId, replacing.startTs, replacing.sport)
             mirror("workout", listOf(workoutKey(row), workoutKey(replacing)))
             return
@@ -1868,7 +1872,7 @@ class WhoopRepository(
      */
     suspend fun deleteWorkout(row: WorkoutRow) {
         if (row.source.lowercase().endsWith("-noop")) { dismissDetected(row); return }
-        com.noop.ui.IntervalCore.deleteLaps(row)
+        withContext(CoreThreads.store) { com.noop.ui.IntervalCore.deleteLaps(row) }
         dao.deleteWorkoutByKey(row.deviceId, row.startTs, row.sport)
         mirror("workout", listOf(workoutKey(row)))
     }
@@ -1887,6 +1891,7 @@ class WhoopRepository(
         val keptRoute = originals.mapNotNull { it.routePolyline }.maxByOrNull { it.length }
         val mergedWithRoute = if (keptRoute != null) merged.copy(routePolyline = keptRoute) else merged
         saveManualWorkout(mergedWithRoute)
+        withContext(CoreThreads.store) { com.noop.ui.IntervalCore.carryMeasures(originals, mergedWithRoute) }
         // Retire each original. Skip any row whose natural key matches the merged row's, so we never
         // dismiss/delete the span the merged row now owns.
         for (r in originals) {
@@ -1894,7 +1899,7 @@ class WhoopRepository(
             when {
                 r.source.lowercase().endsWith("-noop") -> dismissDetected(r)
                 r.source.lowercase() == "manual" -> {
-                    com.noop.ui.IntervalCore.deleteLaps(r)
+                    withContext(CoreThreads.store) { com.noop.ui.IntervalCore.deleteLaps(r) }
                     dao.deleteWorkoutByKey(r.deviceId, r.startTs, r.sport)
                     mirror("workout", listOf(workoutKey(r)))
                 }
@@ -1914,7 +1919,7 @@ class WhoopRepository(
             when {
                 r.source.lowercase().endsWith("-noop") -> dismissDetected(r)
                 r.source.lowercase() == "manual" -> {
-                    com.noop.ui.IntervalCore.deleteLaps(r)
+                    withContext(CoreThreads.store) { com.noop.ui.IntervalCore.deleteLaps(r) }
                     dao.deleteWorkoutByKey(r.deviceId, r.startTs, r.sport)
                     mirror("workout", listOf(workoutKey(r)))
                 }

@@ -72,6 +72,21 @@ object CoreFoodNotes {
         return (0 until array.length()).mapNotNull { array.optJSONObject(it)?.let(::meal) }
     }
 
+    /** One of the wearer's own dishes that fits today: [kind] `pot` or `meal`, [servings] one or half a portion. */
+    data class Idea(val kind: String, val sourceId: String, val name: String, val servings: Double, val kcal: Double,
+                    val proteinG: Double, val motif: String?)
+
+    /** The wearer's own dishes that fit what [day] still leaves (core `FoodIdeas`), best first; empty when none does. */
+    fun ideas(day: String, leftKcal: Double, leftProteinG: Double?): List<Idea> {
+        val args = JSONObject().put("day", day).put("leftKcal", leftKcal)
+        leftProteinG?.let { args.put("leftProteinG", it) }
+        val array = call("food.ideas", args)?.optJSONArray("ideas") ?: return emptyList()
+        return (0 until array.length()).mapNotNull { array.optJSONObject(it) }.map {
+            Idea(it.optString("kind"), it.optString("sourceId"), it.optString("name"), it.optDouble("servings", 1.0),
+                 it.optDouble("kcal"), it.optDouble("proteinG"), it.text("motif"))
+        }
+    }
+
     /** Keeps a meal from logged entries, from the cart, or (with [id]) the builder's items. */
     fun saveFromEntries(name: String, entryIds: List<String>): Meal? =
         call("food.saveMeal", JSONObject().put("name", name).put("entryIds", JSONArray(entryIds)))?.let(::meal)

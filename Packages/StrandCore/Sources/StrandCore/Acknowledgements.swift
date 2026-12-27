@@ -83,12 +83,20 @@ public enum Acknowledgements {
         Contributor(handle: "@59n", work: "One HRV value per night when the history is rebuilt in Apple Health"),
         Contributor(handle: "@sondrealf", work: "The whole day's heart rate as a Today card, an Apple Health sync that no longer hangs on an unanswered query"),  // i18n: ignore credit summaries are not translated
         Contributor(handle: "@pilleuspulcher-blip", work: "Widgets that show today's Rest and Effort"),
-        Contributor(handle: "@magnetarQ", work: "WHOOP 4.0 strap condition report, R11 lanes, per-second fields, beatless heart rate kept out of scores, Linux package tests, the v24 @68 and @70 fields documented"),  // i18n: ignore credit summaries are not translated
-        Contributor(handle: "@vkashyap13", work: "Workout suggestions refresh after a strap sync"),  // i18n: ignore credit summaries are not translated
+        Contributor(handle: "@magnetarQ", work: "WHOOP 4.0 strap condition report, R11 lanes, per-second fields, beatless heart rate kept out of scores, Linux package tests, the v24 @68 and @70 fields documented, the @79, @86 and wear detector decodes, the HRV dacf1 line, the day boundary across daylight-saving changes, a faster daily analysis, unread days kept, restores swapped in one step, the Deep Timeline by calendar day, faster strap history storage, WHOOP 4.0 readings named for what they are, workout files that replace their old readings, the body clock at the right hour"),  // i18n: ignore credit summaries are not translated
+        Contributor(handle: "@vkashyap13", work: "Workout suggestions refresh after a strap sync, one Rest score per night, clearer answers to a found workout"),  // i18n: ignore credit summaries are not translated
+        Contributor(handle: "@vishk23", work: "5.0/MG blood oxygen readings kept for good, one vocabulary for sleep stages"),  // i18n: ignore credit summaries are not translated
+        Contributor(handle: "@Partixel", work: "Android notifications on the wrist, quiet hours that end at waking, the WHOOP 4.0 buzz count"),  // i18n: ignore credit summaries are not translated
+        Contributor(handle: "@cmiami", work: "Coach model lists from one shared catalogue, OpenAI through the Responses API"),  // i18n: ignore credit summaries are not translated
+        Contributor(handle: "@platypus45", work: "Indoor rides of the Training Studio's session library (Domestique)"),  // i18n: ignore credit summaries are not translated
+        Contributor(handle: "@jandroav", work: "Volume limits per kind of run (idea, vtrain)"),  // i18n: ignore credit summaries are not translated
+        Contributor(handle: "@garvit-pandia", work: "Calm me on Android that ends on time and slows its pace"),  // i18n: ignore credit summaries are not translated
+        Contributor(handle: "@xdozh", work: "Setting a WHOOP 4.0's clock step by step and reading it back (design)"),  // i18n: ignore credit summaries are not translated
+        Contributor(handle: "@jmwhelan", work: "Weight goals that start at a typed weight or on an earlier day"),  // i18n: ignore credit summaries are not translated
         Contributor(handle: "@fadkeprasad", work: "Power-saving cadence for automatic syncs"),
         Contributor(handle: "@paradix86", work: "Italian WHOOP exports"),
         Contributor(handle: "@msff", work: "Mac menu-bar redraws"),
-        Contributor(handle: "@andynilson", work: "Charge and Effort translations"),
+        Contributor(handle: "@andynilson", work: "Charge and Effort translations, day labels west of UTC, the signed optical base of the 5.0/MG"),  // i18n: ignore credit summaries are not translated
         Contributor(handle: "@matthiasthomas", work: "Sleep efficiency, Explore ranges, Rest in What works"),
         Contributor(handle: "@andremiliano", work: "Trends report on the phone"),
         Contributor(handle: "@newideas99", work: "Cheaper strap clock readout"),
@@ -126,5 +134,7 @@ public enum Acknowledgements {
                        resource: "nomic-embed-text-v2-moe-LICENSE", appleOnly: true),
         BundledLicense(title: "OpenStrap", detail: "The WHOOP MG ECG reading flow, ported from release v0.10.0. Copyright (c) 2026 OpenStrap.",
                        link: "https://github.com/OpenStrap/edge", licenseName: "MIT", resource: "OpenStrap-LICENSE"),
+        BundledLicense(title: "Domestique", detail: "Indoor ride structures of the Training Studio, chosen and rewritten. Copyright 2026 Domestique Contributors.",  // i18n: ignore licence rows are not translated
+                       link: "https://github.com/platypus45/domestique", licenseName: "Apache 2.0", resource: "Domestique-LICENSE"),
     ]
 }

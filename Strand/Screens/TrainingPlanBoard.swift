@@ -473,6 +473,9 @@ struct PlanChoiceTile: View {
     var tint: Color = PlanTint.accent
     /// One line, icon beside the words: for yes and no and other short answers that need no big tile.
     var compact = false
+    /// A compact tile in a grid row takes the height of the tallest tile beside it, so a title of two lines does not
+    /// make its neighbour shorter.
+    var fillsRow = false
     let chosen: Bool
     let action: () -> Void
 
@@ -486,7 +489,7 @@ struct PlanChoiceTile: View {
                         label
                         Spacer(minLength: 0)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 32, maxHeight: fillsRow ? .infinity : nil, alignment: .leading)
                 } else {
                     VStack(alignment: .leading, spacing: NoopMetrics.space2) {
                         HStack(alignment: .top) {
@@ -497,8 +500,7 @@ struct PlanChoiceTile: View {
                         Spacer(minLength: NoopMetrics.space4)
                         label
                     }
-                    .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 112, maxHeight: .infinity, alignment: .leading)
                 }
             }
             .padding(NoopMetrics.space4)
@@ -613,31 +615,47 @@ private struct PlanSectionTitle: View {
     }
 }
 
-private let twoColumns = [GridItem(.flexible(), spacing: NoopMetrics.space3),
-                          GridItem(.flexible(), spacing: NoopMetrics.space3)]
+/// Tiles two to a row, every tile as tall as the tallest of its row (the Android board's `TileGrid`): a title of
+/// two lines or a caption no longer makes one tile of the row taller than its neighbour.
+struct PlanTileGrid<Tile: View>: View {
+    let tiles: [Tile]
+    init(_ tiles: [Tile]) { self.tiles = tiles }
+
+    var body: some View {
+        Grid(horizontalSpacing: NoopMetrics.space3, verticalSpacing: NoopMetrics.space3) {
+            ForEach(Array(stride(from: 0, to: tiles.count, by: 2)), id: \.self) { first in
+                GridRow {
+                    tiles[first]
+                    if first + 1 < tiles.count { tiles[first + 1] } else { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
+                }
+            }
+        }
+    }
+}
 
 struct PlanGoalChoices: View {
     @ObservedObject var state: PlanBuilderState
     @State private var pickingTemplate = false
 
+    /// The five goals and, as the sixth tile, a published programme (round 3): picking one skips the week card.
+    private var goalTiles: [PlanChoiceTile] {
+        PlanIntent.Goal.allCases.map { goal in
+            PlanChoiceTile(symbol: PlanBoardText.symbol(goal), title: PlanIntentText.goal(goal),
+                           tint: PlanTint.goal(goal), chosen: state.goal == goal && state.templateId == nil) {
+                state.goal = goal
+                state.templateId = nil
+            }
+        } + [PlanChoiceTile(symbol: "books.vertical.fill",
+                            title: state.template.map { PlanBoardText.session($0.title) } ?? PlanBoardText.provenSystem,
+                            caption: state.template == nil ? PlanBoardText.provenSystemCaption : nil,
+                            tint: StrandPalette.metricPurple, chosen: state.templateId != nil) {
+            pickingTemplate = true
+        }]
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space6) {
-            LazyVGrid(columns: twoColumns, spacing: NoopMetrics.space3) {
-                ForEach(PlanIntent.Goal.allCases, id: \.self) { goal in
-                    PlanChoiceTile(symbol: PlanBoardText.symbol(goal), title: PlanIntentText.goal(goal),
-                                   tint: PlanTint.goal(goal), chosen: state.goal == goal && state.templateId == nil) {
-                        state.goal = goal
-                        state.templateId = nil
-                    }
-                }
-                // Round 3: a published programme as the sixth tile; picking one skips the week card.
-                PlanChoiceTile(symbol: "books.vertical.fill",
-                               title: state.template.map { PlanBoardText.session($0.title) } ?? PlanBoardText.provenSystem,
-                               caption: state.template == nil ? PlanBoardText.provenSystemCaption : nil,
-                               tint: StrandPalette.metricPurple, chosen: state.templateId != nil) {
-                    pickingTemplate = true
-                }
-            }
+            PlanTileGrid(goalTiles)
             if state.path.asksExperience {
                 VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                     PlanSectionTitle(text: PlanBoardText.experienceTitle, symbol: "clock.arrow.circlepath",
@@ -924,12 +942,13 @@ struct PlanEatingChoices: View {
     @ObservedObject var state: PlanBuilderState
     var body: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space3) {
-            LazyVGrid(columns: twoColumns, spacing: NoopMetrics.space3) {
-                ForEach(PlanIntake.EatingGoal.allCases, id: \.self) { goal in
-                    PlanChoiceTile(symbol: PlanBoardText.symbol(goal), title: PlanBoardText.eating(goal),
-                                   tint: PlanTint.eating(goal), chosen: state.eating == goal) { state.eating = goal }
-                }
-            }
+            // One line each, so the whole card, its suggestion and its note, stands above the buttons instead of
+            // running under them (walk-through 2026-12-21: the last two lines sat below the fold of step 6).
+            PlanTileGrid(PlanIntake.EatingGoal.allCases.map { goal in
+                PlanChoiceTile(symbol: PlanBoardText.symbol(goal), title: PlanBoardText.eating(goal),
+                               tint: PlanTint.eating(goal), compact: true, fillsRow: true,
+                               chosen: state.eating == goal) { state.eating = goal }
+            })
             PlanChoiceTile(symbol: "fork.knife", title: PlanBoardText.notNow, tint: StrandPalette.textSecondary,
                            compact: true, chosen: state.eating == nil) { state.eating = nil }
             if state.eating == nil {

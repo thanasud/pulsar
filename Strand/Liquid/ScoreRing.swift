@@ -18,6 +18,8 @@ struct ScoreRing: View {
     var namesBand = true
     /// A fixed style, for the picture of each choice in Settings. Without one the wearer's setting holds.
     var style: ScoreRingStyle? = nil
+    /// The first read has not come back (`LoadPhase.loading`, wave 3): an empty track without the dash, in every style.
+    var loading = false
 
     @AppStorage(ScoreRingStyle.storageKey) private var styleRaw = ScoreRingStyle.defaultStyle.rawValue
 
@@ -25,7 +27,7 @@ struct ScoreRing: View {
         switch style ?? ScoreRingStyle.resolve(styleRaw) {
         case .organic:
             OrganicScoreRing(model: model, tint: tint, score: score, decimals: decimals, frame: frame,
-                             diameter: diameter, hitDiameter: hitDiameter, memoKey: memoKey)
+                             diameter: diameter, hitDiameter: hitDiameter, memoKey: memoKey, loading: loading)
         case .classic:
             classic
         case .colored:
@@ -44,7 +46,7 @@ struct ScoreRing: View {
                 FlatScoreRing(fraction: fraction, value: score, format: format, color: color,
                               diameter: ring, lineWidth: ring * 0.075, unit: unit)
             } else {
-                FlatScoreRing(fraction: 0, value: 0, format: { _ in "–" }, color: color,
+                FlatScoreRing(fraction: 0, value: 0, format: { _ in loading ? "" : "–" }, color: color,
                               diameter: ring, lineWidth: ring * 0.075)
             }
         }
@@ -65,7 +67,7 @@ struct ScoreRing: View {
                          diameter: ring, lineWidth: ring * 0.09,
                          caption: bandCharge && namesBand ? StrandPalette.recoveryState(score) : nil)
             } else {
-                GlowRing(fraction: 0, value: 0, format: { _ in "–" }, color: tint,
+                GlowRing(fraction: 0, value: 0, format: { _ in loading ? "" : "–" }, color: tint,
                          diameter: ring, lineWidth: ring * 0.09)
             }
         }

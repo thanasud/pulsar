@@ -31,10 +31,6 @@ enum TrainingLoadNotifier {
         }
     }
 
-    static func requestAuthorization() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
-    }
-
     /// Runs the policy for each lane of a freshly read context. The episode state is tracked even while the
     /// alert is off, so turning it on during a high week does not post for a week already under way.
     static func onLoadContext(_ context: ReadinessLoadContext?, enabled: Bool) {
@@ -47,8 +43,8 @@ enum TrainingLoadNotifier {
                 defaults.set(decision.episodeOpen, forKey: key)
                 continue
             }
-            // The day's one training budget and the night decide (`TrainingNotificationPolicy`). An alert that went
-            // out, or that the budget or the mode ruled out, opens the episode and is not asked again while the
+            // The night and the mode decide when (`TrainingNotificationPolicy`), the ledger whether (`VoiceGate`). An
+            // alert that went out, or that the mode ruled out, opens the episode and is not asked again while the
             // band stays; one the sleep window, the wind-down or the quiet hours held back leaves the episode
             // closed, so the next read asks again (`Decision.settles`).
             let id = "training-load-\(lane.kind.rawValue)-\(Repository.localDayKey(Date()))"
@@ -57,19 +53,22 @@ enum TrainingLoadNotifier {
             defaults.set(decision.episodeOpen, forKey: key)
             guard gate.sends else { continue }
             let copy = Policy.copy(lane.kind)
-            let center = UNUserNotificationCenter.current()
-            center.getNotificationSettings { settings in
-                guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
-                else { return }
-                // Noted in the day's count only once it can actually be shown.
-                TrainingNotificationGate.recordSent(.trainingLoad, id: id)
-                let content = UNMutableNotificationContent()
-                content.title = copy.title
-                content.body = copy.body
-                content.sound = .default
-                content.userInfo = [TrainingNotificationGate.userInfoKey: id]
-                center.add(UNNotificationRequest(identifier: "training-load-\(lane.kind.rawValue)",
-                                                 content: content, trigger: nil))
+            let requestId = "training-load-\(lane.kind.rawValue)"
+            Task { @MainActor in
+                // The dial and the day's one budget across every voice (decision 3).
+                guard await VoiceGate.ask(.trainingLoad, id: id) else { return }
+                let center = UNUserNotificationCenter.current()
+                center.getNotificationSettings { settings in
+                    guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+                    else { return }
+                    TrainingNotificationGate.recordSent(.trainingLoad, id: id)
+                    let content = UNMutableNotificationContent()
+                    content.title = copy.title
+                    content.body = copy.body
+                    content.userInfo = [TrainingNotificationGate.userInfoKey: id]
+                    VoiceGate.dress(content, .trainingLoad)
+                    center.add(UNNotificationRequest(identifier: requestId, content: content, trigger: nil))
+                }
             }
         }
     }

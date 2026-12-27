@@ -55,11 +55,24 @@ public enum LiveDatabaseCopy {
         do {
             // Outside any transaction: `VACUUM INTO` opens its own read transaction on the source and
             // cannot run inside one. `unsafeRead` is GRDB's read with no transaction around it.
-            try reader.unsafeRead { db in try db.execute(sql: "VACUUM INTO ?", arguments: [destinationPath]) }
+            try reader.unsafeRead { db in
+                try ReusedPages.clear(db)   // the copy takes this setting over from its source
+                try db.execute(sql: "VACUUM INTO ?", arguments: [destinationPath])
+            }
+            // Records from before a strap was paired may be somebody else's: they stay on the phone.
+            try StrapPairingBackup.strip(copyAt: destinationPath)
         } catch {
             // A copy that stopped part way (most often a full disk) is not a database to hand on.
             for suffix in ["", "-wal", "-shm", "-journal"] { try? files.removeItem(atPath: destinationPath + suffix) }
             throw error
         }
     }
+}
+
+/// SQLite builds a new page in memory it used before and writes the unused part of it as it is, so a page of one
+/// table can carry bytes of another into the file, where deleting that other table's rows never reaches them.
+/// Apple's SQLite clears such pages by default. The build Android and Linux use does not, so every connection that
+/// writes a store or a copy of one asks for it. `FAST` clears without any extra writes to the file.
+enum ReusedPages {
+    static func clear(_ db: Database) throws { try db.execute(sql: "PRAGMA secure_delete = FAST") }
 }

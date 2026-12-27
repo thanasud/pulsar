@@ -77,6 +77,33 @@ final class Whoop5CommandResponseTests: XCTestCase {
         XCTAssertEqual(f.parsed["hello_u32_89"]?.intValue, 82)
     }
 
+    /// A revision-3 hello carries the strap's lock state (`HelloLockState`): the error byte at pay[105]
+    /// (0x40 locked, 0x80 not initialised, else unlocked) and a u32 LE entitlement counter at pay[109].
+    /// The revision-1 fixture above carries no lock state. Twin of FramingTest.parse_whoop5Hello_lockState.
+    func testHelloRevision3LockState() {
+        let fixture = bytes(helloHex)
+        XCTAssertNil(parseFrame(fixture, family: .whoop5).parsed["lock_state"])
+        var pay = Array(fixture[11..<(fixture.count - 4)])
+        while pay.count < 113 { pay.append(0) }
+        pay[2] = 3
+        pay[105] = 0x40
+        pay[109] = 0x80; pay[110] = 0x51; pay[111] = 0x01; pay[112] = 0x00   // 86_400 s
+        var f = parseFrame(puffinCommandFrame(cmd: 145, seq: 1, payload: pay, type: 36), family: .whoop5)
+        XCTAssertEqual(f.crcOK, true)
+        XCTAssertEqual(f.parsed["fw_version"]?.stringValue, "50.38.1.0")
+        XCTAssertEqual(f.parsed["lock_state"]?.stringValue, "locked")
+        XCTAssertEqual(f.parsed["lock_counter_s"]?.intValue, 86_400)
+        pay[105] = 0x00
+        f = parseFrame(puffinCommandFrame(cmd: 145, seq: 1, payload: pay, type: 36), family: .whoop5)
+        XCTAssertEqual(f.parsed["lock_state"]?.stringValue, "unlocked")
+        pay[105] = 0xC0
+        f = parseFrame(puffinCommandFrame(cmd: 145, seq: 1, payload: pay, type: 36), family: .whoop5)
+        XCTAssertEqual(f.parsed["lock_state"]?.stringValue, "not_initialised")
+        pay[2] = 1
+        f = parseFrame(puffinCommandFrame(cmd: 145, seq: 1, payload: pay, type: 36), family: .whoop5)
+        XCTAssertNil(f.parsed["lock_state"], "a revision-1 reply's error byte is not read as the lock")
+    }
+
     /// SYNTHETIC all-zero GET_HELLO: the guards must fail closed — no device name, no firmware.
     private let helloZeroHex =
         "aa0174000001ffe12402910000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000063ef7ada"

@@ -1,5 +1,7 @@
 package com.noop.ui.forge
 
+import com.noop.ui.WristChannelShortcut
+import com.noop.notif.MorningAdviceNotifier
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
@@ -380,6 +382,7 @@ internal fun ForgeGuidanceSettings(onChanged: () -> Unit, afterFocus: @Composabl
             SettingSwitch(stringResource(R.string.forge_tg_morning_title), stringResource(R.string.forge_tg_morning_caption), morning) {
                 morning = it; prefs.edit().putBoolean(TrainingGuidancePrefs.MORNING_ADVICE, it).apply()
             }
+            if (morning && !com.noop.ui.CoachBriefSettings.from(LocalContext.current).enabled) WristChannelShortcut(MorningAdviceNotifier.CHANNEL)
             SettingSwitch(stringResource(R.string.forge_tg_lab_title), stringResource(R.string.forge_tg_lab_caption), lab) {
                 lab = it; prefs.edit().putBoolean(TrainingGuidancePrefs.LAB_INSTRUMENTS, it).apply(); onChanged()
             }
@@ -417,13 +420,23 @@ internal fun rememberTrainingGuidance(extraKey: Int = 0): CoreTrainingGuidance.S
     return snapshot
 }
 
-/** Today's Effort target: Charge's band capped by the morning advice (Q14), as the iPhone's ring shows it. */
+/**
+ * Today's Effort target, the one Today, the Effort page and the Charge page show (Forge round 2026-12-17, item 3): the
+ * morning advice's capped target first (Q14), else Charge's band, and none from a carried Charge. The rule is the
+ * core's (`today.effortTarget`, `TodaySnapshot.effortTarget`), the one the iPhone's three read. [ownCharge] is today's
+ * own Charge: null when the ring carries an earlier night's, which sets no target.
+ */
 @Composable
-internal fun todayEffortTarget(charge: Double?): ClosedFloatingPointRange<Double>? {
+internal fun todayEffortTarget(ownCharge: Double?): ClosedFloatingPointRange<Double>? {
     val advice = rememberTrainingGuidance()?.advice
     val low = advice?.effortLow
     val high = advice?.effortHigh
-    return if (low != null && high != null) low..high else effortTargetStored(charge)
+    val target by androidx.compose.runtime.produceState<ClosedFloatingPointRange<Double>?>(null, low, high, ownCharge) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.noop.core.CoreTodaySnapshot.effortTarget(low, high, ownCharge, carried = false)
+        }
+    }
+    return target
 }
 
 /** One measure of "Enough this week": its symbol tile and label, the number against its target, then its meter. */
@@ -437,7 +450,7 @@ private fun EnoughMeasure(icon: androidx.compose.ui.graphics.vector.ImageVector,
         Row(verticalAlignment = Alignment.CenterVertically) {
             PlanSymbolTile(icon, tint, 28.dp)
             Spacer(Modifier.width(8.dp))
-            Text(label, style = Forge.type.footnote, color = colors.textSecondary, maxLines = 1)
+            Text(label, style = Forge.type.footnote, color = colors.textSecondary, maxLines = 2)
         }
         Row(verticalAlignment = Alignment.Bottom) {
             Text(value.toString(), style = Forge.type.title2, color = colors.text)

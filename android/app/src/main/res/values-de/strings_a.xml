@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Forge round 2026-12-17, package A (Today and scores). English only; translations follow in the catalogue round. -->
+<resources>
+    <!-- A ring's spoken value before the first read of a cold start: the ring is loading, not empty. -->
+    <string name="forge_a_loading">wird geladen</string>
+    <!-- Effort against today's target, spoken beside the Effort ring's figure. -->
+    <string name="forge_a_below_target">unter dem Ziel</string>
+    <string name="forge_a_within_target">im Zielbereich</string>
+    <string name="forge_a_above_target">über dem Ziel</string>
+    <!-- Accessibility action of the goals line on Today. -->
+    <string name="forge_a_opens_goals">Öffnet Ziele</string>
+    <!-- Accessibility action of "Doesn't fit" on the illness hint. -->
+    <string name="forge_a_hides_hint">Blendet diesen Hinweis für heute aus</string>
+</resources>

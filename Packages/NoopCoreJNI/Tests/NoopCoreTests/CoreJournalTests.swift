@@ -63,6 +63,22 @@ final class CoreJournalTests: XCTestCase {
         XCTAssertEqual(shown["due"] as? Bool, false)
     }
 
+    /// The morning sheet's rating is the journal page's own sleep answer for the evening before.
+    func testTheMorningRatingIsThePagesSleepAnswer() async throws {
+        let store = try await WhoopStore.inMemory()
+        let reader = StoreReader(store: store, activeDeviceId: "my-whoop", registeredWhoopIds: [])
+        let none = try await dict("journal.sleepRating", ["day": "2026-12-08"], reader)
+        XCTAssertNil(none["rating"])
+        _ = try await call("journal.sleepRatingSave", ["day": "2026-12-08", "rating": 3], reader)
+        let rated = try await dict("journal.sleepRating", ["day": "2026-12-08"], reader)
+        XCTAssertEqual(rated["rating"] as? Int, 3)
+        let history = try await list("journal.history", ["id": "sleep_quality_felt", "today": "2026-12-08"], reader)
+        XCTAssertEqual(history.map { $0["day"] as? String }, ["2026-12-07"])
+        _ = try await call("journal.sleepRatingSave", ["day": "2026-12-08"], reader)
+        let cleared = try await dict("journal.sleepRating", ["day": "2026-12-08"], reader)
+        XCTAssertNil(cleared["rating"])
+    }
+
     func testCleanupAndAssistantGoThroughTheCoreChecks() async throws {
         let store = try await WhoopStore.inMemory()
         let reader = StoreReader(store: store, activeDeviceId: "my-whoop", registeredWhoopIds: [])

@@ -20,4 +20,20 @@ final class MeasureTileReadingTests: XCTestCase {
         XCTAssertNil(MeasureTileReading.summary(key: "stress", values: sleep))
         XCTAssertNil(MeasureTileReading.summary(key: "hrv", values: [50, 52]))
     }
+
+    /// Sleep debt and the zone minutes read as a clock everywhere, and the change beside them, which would be written in
+    /// minutes, is left out.
+    func testMinutesThatReadAsAClockAreNeverWrittenAsMinutes() {
+        let debt: [Double] = [60, 70, 55, 62, 90, 45, 80, 62, 75]
+        for key in ["sleep_debt_min", "hr_zones13_min", "hr_zones45_min"] {
+            XCTAssertEqual(MeasureTileReading.figure(key: key, value: 62), "1:02", key)
+            XCTAssertNil(MeasureTileReading.delta(key: key, values: debt), key)
+        }
+    }
+
+    /// The caption of a row-wide card names the range only where the strip under its chart does not.
+    func testTheStripSaysWhenItNamesTheRange() {
+        XCTAssertFalse(MeasureFacts.stripNamesRange(key: "hrv"))
+        XCTAssertTrue(MeasureFacts.stripNamesRange(key: "some_measure_without_its_own_strip"))
+    }
 }

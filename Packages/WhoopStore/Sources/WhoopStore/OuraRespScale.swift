@@ -46,14 +46,18 @@ public enum OuraRespScale {
     /// True when this device's `respSample` rows are the ring's per-window RATE (milli-bpm) rather than
     /// a WHOOP raw ADC waveform.
     public static func isRingRateStream(deviceId: String) -> Bool {
-        DeviceBrandCatalog.isOura(deviceId)
+        // An Apple Watch's respiratory rate is the same kind of row: the device's own per-window rate,
+        // stored in milli-bpm by `HealthStreamMapping`.
+        DeviceBrandCatalog.isOura(deviceId) || HealthPlatformDevice.isHealthPlatform(deviceId)
     }
 
-    /// The number to PLOT for one stored row: breaths/min for a ring, the raw ADC count verbatim for a
-    /// WHOOP. Without this the Deep Timeline's respiration track would plot a ring's 14.375 bpm as
-    /// "14375" beside a WHOOP's ADC counts and call both "Respiration".
-    public static func displayValue(raw: Int, deviceId: String) -> Double {
-        isRingRateStream(deviceId: deviceId) ? breathsPerMin(raw: raw) : Double(raw)
+    /// The breathing rate to PLOT for one stored row, in breaths/min, or nil when the row is not a breathing
+    /// rate at all. A ring's or a watch's row is its own per-window rate. A WHOOP row is not: the only WHOOP
+    /// rows ever banked are the 4.0 v24 `@80`, an optical slot-control word (#2945) that takes a handful of
+    /// fixed values, so the Deep Timeline must not draw it on a track called "Respiration". The rows stay
+    /// stored for research; they are just never presented as breathing.
+    public static func timelineRate(raw: Int, deviceId: String) -> Double? {
+        isRingRateStream(deviceId: deviceId) ? breathsPerMin(raw: raw) : nil
     }
 
     /// The complement of `forScoring`: the rows a device measured ITSELF as a respiratory RATE, which

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Forge wave 2, package 3: Quick Settings tiles and the fasting timer. English only; translations follow. -->
+<resources>
+    <!-- Fasting timer on the Nutrition page -->
+    <string name="w23_fasting">Пост</string>
+    <string name="w23_fasting_timer">Таймер поста</string>
+    <string name="w23_start">Начать</string>
+    <string name="w23_end_fast">Завершить пост</string>
+    <string name="w23_start_fast">Начать пост</string>
+    <string name="w23_keep_fasting">Продолжить пост</string>
+    <string name="w23_fasting_since">Пост с %1$s</string>
+    <string name="w23_left">Осталось</string>
+    <string name="w23_length_reached">Длительность достигнута</string>
+    <string name="w23_length">Длительность: %1$s</string>
+    <string name="w23_no_length">Без заданной длительности</string>
+    <string name="w23_hours">%1$d ч</string>
+    <string name="w23_fasted">Пост: %1$s</string>
+    <string name="w23_time_range">с %1$s до %2$s</string>
+    <string name="w23_delete">Удалить</string>
+    <string name="w23_deleted_fast">Удалено: пост от %1$s</string>
+    <string name="w23_not_deleted_fast">Не удалено. Ваш пост по-прежнему на месте.</string>
+    <string name="w23_meal_question">Этот приём пищи завершил ваш пост?</string>
+    <string name="w23_meal_question_body">Во время поста записан приём пищи. Если завершить пост, он будет засчитан до этого приёма.</string>
+    <!-- The ongoing notification while a fast runs -->
+    <string name="w23_channel">Таймер поста</string>
+    <string name="w23_notif_until">Выбранная длительность до %1$s</string>
+    <!-- Quick Settings tiles -->
+    <string name="w23_tile_sync">Синхронизировать браслет</string>
+    <string name="w23_tile_live_hr">Пульс в реальном времени</string>
+    <string name="w23_tile_syncing">Синхронизация</string>
+    <string name="w23_tile_not_connected">Браслет не подключён</string>
+</resources>

@@ -196,8 +196,8 @@ Two real differences were found and moved into the core:
 - **Staging a night the wearer adds**: Kotlin staged it with stager V1 whatever the setting. Now `sleep.restage`
   with the wearer's stager.
 
-Also moved on purpose: readiness (`math.readiness`), bout calories (`math.boutCalories`), nap detection
-(`nap.evaluate`).
+Also moved on purpose: readiness (`math.readiness`), bout calories (`math.boutCalories`, replaced on
+2026-12-23 by `workout.energy`, the price the iPhone stores), nap detection (`nap.evaluate`).
 
 Checked and identical (oracle files in `core_parity/`): stage percentages, heart-rate recovery, streaks, body clock,
 activity heatmap, sleep debt, stress index, vitality, fitness age, heart-rate zones and time in zone, RMSSD,

@@ -14,6 +14,8 @@ struct TrainingStartContext {
     var programs: [TrainingProgram] = []
     var workouts: [NativeWorkout] = []
     var performance = TrainingPerformanceHistory.empty
+    /// What the wearer answered about the muscles of past sessions, for a plan whose sets rise (`VolumeRamp`).
+    var muscleFeedback: [MuscleSessionFeedback] = []
 
     var exerciseById: [String: TrainingExercise] {
         Dictionary(uniqueKeysWithValues: exercises.map { ($0.id, $0) })
@@ -32,6 +34,10 @@ enum StrengthDraftBuilder {
                       context: TrainingStartContext, date: Date = Date(),
                       pastDurationS: Int? = nil) -> WorkoutDraft {
         let now = Int(date.timeIntervalSince1970)
+        let today = dayString(date)
+        let adjustments = TrainingPreferences.strengthAdjustments
+        // Weights lifted lighter on purpose are no starting point for the next session.
+        let history = adjustments.withoutLightSessions(context.workouts, today: today, day: day)
         let title = routines.isEmpty ? String(localized: "Freestyle workout")
             : routines.map(\.title).joined(separator: " + ")
         let definitions = context.exerciseById
@@ -53,10 +59,15 @@ enum StrengthDraftBuilder {
                 exercise.sets[$0].phase == .work && exercise.sets[$0].weightKg == nil
             }))
         })
-        NativeWorkoutEngine.prefillLastPerformance(&draft, history: context.workouts)
+        NativeWorkoutEngine.prefillLastPerformance(&draft, history: history)
         context.performance.prefillImported(&draft)
         applyBlockToPrefilled(&draft, routines: prescribed, openSets: openSets,
-                              context: context, date: date)
+                              context: context, workouts: history, date: date)
+        // Sets per muscle: a plan whose sets rise, and what the wearer accepted (S2.1, S2.2).
+        let lighterMuscles = StrengthDraftRules.applyDoses(
+            to: &draft, routines: routines, programs: context.programs, allRoutines: context.plan.routines,
+            workouts: context.workouts, answers: context.muscleFeedback, adjustments: adjustments,
+            exercises: definitions, today: today, day: day)
         // A routine whose plan steps its own prescriptions week by week is not also progressed per
         // exercise: two mechanisms moving one target weight is how two readouts of one number come to
         // disagree. The block is the writer while it runs; `ProgressionEngine` is the writer otherwise.
@@ -68,8 +79,24 @@ enum StrengthDraftBuilder {
             context.program(of: $0)?.targets.intent?.urgency == .datedImportant
         }.map(\.id))
         applyProgression(to: &draft, routines: prescribed.filter { !selfProgressing.contains($0.id) },
-                         definitions: definitions, performance: context.performance, important: important)
+                         definitions: definitions, performance: context.performance, important: important,
+                         held: lighterMuscles, adjustments: adjustments, today: today)
+        // An easier day or a lighter spell the wearer took (S2.3, S2.5). Not on a workout entered afterwards, and not
+        // on top of a week the app already made light.
+        if pastDurationS == nil {
+            let alreadyLight = draft.exercises.contains { $0.progressionReason == .lightWeek }
+            adjustments.apply(to: &draft, day: today, skipsDay: alreadyLight, stepKg: { exercise in
+                TrainingPreferences.weightStep(for: definitions[exercise.exerciseId]?.equipmentIds ?? [])
+            }, loads: { exercise in
+                TrainingPreferences.ownedLoads(for: definitions[exercise.exerciseId]?.equipmentIds ?? [])
+            })
+        }
         return draft
+    }
+
+    /// The local day a workout was done on.
+    static func day(_ workout: NativeWorkout) -> String {
+        dayString(Date(timeIntervalSince1970: TimeInterval(workout.startedAt)))
     }
 
     /// The block's effect on the weights the prefill supplied.
@@ -80,7 +107,8 @@ enum StrengthDraftBuilder {
     private static func applyBlockToPrefilled(_ draft: inout WorkoutDraft,
                                               routines: [TrainingRoutine],
                                               openSets: [UUID: Set<Int>],
-                                              context: TrainingStartContext, date: Date) {
+                                              context: TrainingStartContext, workouts: [NativeWorkout],
+                                              date: Date) {
         let today = dayString(date)
         let step = TrainingPreferences.weightStep(for: ["barbell"])
         let byId = Dictionary(routines.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -93,7 +121,7 @@ enum StrengthDraftBuilder {
                   let open = openSets[draft.exercises[index].id], !open.isEmpty else { continue }
             // The week the weights came from: the newest session holding this exercise.
             let exerciseId = draft.exercises[index].exerciseId
-            let source = context.workouts
+            let source = workouts
                 .filter { $0.exercises.contains { $0.exerciseId == exerciseId } }
                 .max { $0.startedAt < $1.startedAt }
             let sourceWeek = source.flatMap { workout -> Int? in
@@ -115,7 +143,10 @@ enum StrengthDraftBuilder {
                                   date: Date = Date()) -> TrainingRoutine {
         guard let program = context.program(of: routine) else { return routine }
         let state = TrainingBlockState.resolve(program: program, today: dayString(date))
-        return BlockPrescription.apply(routine, state: state, policy: program.block?.progression ?? .none,
+        // Sets that rise by how the muscles cope replace sets that rise by the calendar: never both.
+        var policy = program.block?.progression ?? .none
+        if policy == .weeklyVolume, program.block?.volumeRamp != nil { policy = .none }
+        return BlockPrescription.apply(routine, state: state, policy: policy,
                                        weightStepKg: TrainingPreferences.weightStep(for: ["barbell"]))
     }
 
@@ -136,10 +167,24 @@ enum StrengthDraftBuilder {
         return f
     }()
 
+    /// The heaviest working set of an earlier performance, as a training-max wave counts its sessions.
+    static func trainingMaxSession(_ entry: TrainingPerformanceHistory.Entry) -> TrainingMaxPlan.Session? {
+        let best = entry.workingSets.filter { !$0.isSegment }.compactMap { set -> (kg: Double, reps: Int)? in
+            guard let kg = set.weightKg, kg > 0, let reps = set.completedReps, reps > 0 else { return nil }
+            return (kg, reps)
+        }.max { ($0.kg, $0.reps) < ($1.kg, $1.reps) }
+        return best.map {
+            .init(day: dayString(Date(timeIntervalSince1970: TimeInterval(entry.startTs))), topWeightKg: $0.kg,
+                  topReps: $0.reps)
+        }
+    }
+
     private static func applyProgression(to draft: inout WorkoutDraft, routines: [TrainingRoutine],
                                          definitions: [String: TrainingExercise],
                                          performance: TrainingPerformanceHistory,
-                                         important: Set<UUID> = []) {
+                                         important: Set<UUID> = [], held: Set<UUID> = [],
+                                         adjustments: StrengthAdjustments = StrengthAdjustments(),
+                                         today: String) {
         // Today's limits from the guidance read: the safety layer's hold and the light week after a break.
         let limits = TrainingDayLimits.load(day: dayString(Date()))
         let routineExercises = routines.flatMap { routine in
@@ -159,8 +204,26 @@ enum StrengthDraftBuilder {
             if configuration.equipmentStep == true {
                 configuration.weightIncrementKg = TrainingPreferences.weightStep(for: definition.equipmentIds)
             }
-            // Native and imported sessions of the same reviewed exercise, oldest first, each counted once.
-            let history = performance.entries(for: planned.exerciseId).compactMap { entry -> ProgressionSession? in
+            // Native and imported sessions of the same reviewed exercise, oldest first, each counted once. One lifted
+            // lighter on purpose says nothing about today, unless there is no other.
+            let every = performance.entries(for: planned.exerciseId)
+            let full = every.filter {
+                !adjustments.isLightSession(planned.exerciseId,
+                                            lifted: dayString(Date(timeIntervalSince1970: TimeInterval($0.startTs))),
+                                            today: today)
+            }
+            let entries = full.isEmpty ? every : full
+            let stepKg = TrainingPreferences.weightStep(for: definition.equipmentIds)
+            let loads = TrainingPreferences.ownedLoads(for: definition.equipmentIds)
+            if configuration.policy == .trainingMax, let plan = configuration.trainingMax {
+                StrengthDraftRules.applyTrainingMax(
+                    plan, sessions: full.compactMap(trainingMaxSession),
+                    easier: limits?.lightWeek == true ? .lightWeek : limits?.hold == true ? .heldBySafety
+                        : held.contains(draft.exercises[index].id) ? .lighterWeek : nil,
+                    stepKg: stepKg, loads: loads, exerciseAt: index, in: &draft)
+                continue
+            }
+            let history = entries.compactMap { entry -> ProgressionSession? in
                 let work = entry.workingSets
                 guard !work.isEmpty else { return nil }
                 let reps = work.compactMap(\.completedReps)
@@ -186,16 +249,20 @@ enum StrengthDraftBuilder {
                                                                  configuration: configuration,
                                                                  currentWeightKg: reference.weightKg)
             }
+            computed = TrainingProgressionEngine.fitted(computed, loads: loads, currentWeightKg: reference.weightKg,
+                                                        lastReps: history.last?.completedReps.min())
             // The safety layer and the light week after a break never let a session ask for more (Q67, Q73).
             // A spared body part (Q73) holds the exercises that work its muscles.
             let spared = !(limits?.sparedMuscles.isEmpty ?? true)
                 && !Set(limits?.sparedMuscles ?? []).isDisjoint(with: [definition.primaryMuscleId].compactMap { $0 }
                                                                      + definition.secondaryMuscleIds)
             let next = TrainingProgressionEngine.limited(
-                computed, hold: (limits?.hold ?? false) || spared, lightWeek: limits?.lightWeek ?? false,
+                computed, hold: (limits?.hold ?? false) || spared || held.contains(draft.exercises[index].id), lightWeek: limits?.lightWeek ?? false,
                 currentWeightKg: reference.weightKg, currentReps: reference.reps, currentSets: currentWork.count,
                 currentDurationS: reference.durationS)
-            draft.exercises[index].progressionReason = next.reason
+            let lighter = held.contains(draft.exercises[index].id) && limits?.hold != true && limits?.lightWeek != true
+                && !spared
+            draft.exercises[index].progressionReason = lighter ? .lighterWeek : next.reason
             TrainingProgressionEngine.apply(next, reference: reference, to: &draft.exercises[index].sets,
                                             unilateral: definition.isUnilateral)
             if let count = next.setCount, count < currentWork.count {

@@ -12,11 +12,17 @@ enum CoreFood {
         var id: String, loggedAt: Int, day: String, meal: String?, foodId: String?, name: String, brand: String?
         var grams: Double?, portionLabel: String?, per100g: FoodNutrientValues?, totals: FoodNutrientValues
         var origin: String, recipeId: String?, healthId: String?, photoId: String?
+        /// The pot portion the entry belongs to (`FoodPot`); its entries are one dish and one Health meal.
+        var portionId: String?
+        /// The amount was read off a meal photo (`FoodEstimate.amountMark`), so the row says "estimated".
+        var amountEstimated: Bool
 
         init(_ e: FoodLogEntry) {
             id = e.id; loggedAt = e.loggedAt; day = e.day; meal = e.meal; foodId = e.foodId; name = e.name; brand = e.brand
             grams = e.grams; portionLabel = e.portionLabel; per100g = e.per100g; totals = e.totals
             origin = e.origin.rawValue; recipeId = e.recipeId; healthId = e.healthId; photoId = e.photoId
+            portionId = e.portionId
+            amountEstimated = FoodEstimate.isAmountEstimated(e.estimatedKeys)
         }
     }
     /// `motif` names the still life the meal card shows (`FoodGroupMotif`), nil without one.
@@ -52,7 +58,8 @@ enum CoreFood {
                   let food = try? JSONDecoder().decode(FoodItem.self, from: data),
                   let grams = (line["grams"] as? NSNumber)?.doubleValue else { return nil }
             return FoodCartLog.Line(item: food, grams: grams, portionLabel: line["portionLabel"] as? String,
-                                    photoId: line["photoId"] as? String)
+                                    photoId: line["photoId"] as? String,
+                                    amountEstimated: line["amountEstimated"] as? Bool ?? false)
         }
         return !lines.isEmpty && lines.count == wired.count ? lines : nil
     }
@@ -70,6 +77,7 @@ enum CoreFood {
         func entries(_ list: [FoodLogEntry]) -> String { CoreRead.json(["entries": list.map(EntryWire.init)]) }
         let catalog = FoodCatalog.shared
         if let handled = await CoreFoodNotes.run(op, args: args, store: store) { return handled }
+        if let handled = await CoreFoodBlock.run(op, args: args, store: store) { return handled }
 
         switch op {
         case "food.prepare":
@@ -109,6 +117,15 @@ enum CoreFood {
                       addedAt: Int(Date().timeIntervalSince1970)),
                 on: args["on"] as? Bool ?? true)) != nil
             return #"{"ok":\#(starred)}"#
+        case "food.calorieGoal":
+            // The fixed calorie goal kept in the core (`CalorieGoal`, D2). `legacy` is the value Android kept in
+            // its preferences before, handed over the first time; `kcal` is absent while the plan's goal applies.
+            let kcal = await CalorieGoal.read(store: store, adopting: double("legacy"))
+            return CoreRead.json(["kcal": kcal])
+        case "food.setCalorieGoal":
+            // Zero clears the fixed goal. `ok` is what the store read back.
+            let ok = await CalorieGoal.set(store: store, kcal: double("kcal") ?? 0)
+            return #"{"ok":\#(ok)}"#
         case "food.item":
             guard let found = await FoodLibrary.item(store: store, id: string("id")) else { return "null" }
             return CoreRead.json(found)
@@ -116,7 +133,10 @@ enum CoreFood {
             guard let found = await FoodLibrary.item(store: store, barcode: string("code")) else { return "null" }
             return CoreRead.json(found)
         case "food.day":
-            let summary = await FoodLog.day(store: store, string("day"))
+            // `hidden`: entries whose delete waits on the undo bar (decision 7, 2026-12-17), left out of the meals
+            // and the totals as the delete will take them (`FoodLog.hiding`).
+            let summary = FoodLog.hiding(Set(args["hidden"] as? [String] ?? []),
+                                         in: await FoodLog.day(store: store, string("day")))
             let other = await FoodLog.otherIntake(store: store, string("day"))
             let groups = await groups(summary.entries, store: store)
             return CoreRead.json(DayWire(day: summary.day, meals: summary.meals.map {
@@ -184,7 +204,8 @@ enum CoreFood {
             guard await FoodLog.save(store: store, [next]) else { return #"{"error":"invalid"}"# }
             return CoreRead.json(["entry": EntryWire(next), "previous": EntryWire(old)])
         case "food.delete":
-            return CoreRead.json(["removed": await FoodLog.delete(store: store, ids: args["ids"] as? [String] ?? [])
+            // A pot portion goes whole and back to its pot (`FoodPot.delete`), as on iOS.
+            return CoreRead.json(["removed": await FoodPot.delete(store: store, ids: args["ids"] as? [String] ?? [])
                 .map(EntryWire.init)])
         case "food.copy":
             let originals = (try? await store.foodLogEntries(ids: args["ids"] as? [String] ?? [])) ?? []

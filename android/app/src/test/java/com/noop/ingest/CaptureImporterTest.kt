@@ -13,7 +13,7 @@ class CaptureImporterTest {
     private val whoop5Char = "fd4b0003-cce1-4033-93ce-002d5875f58a"
     private val whoop4Char = "61080003-8d6d-82b8-614a-1c8cb0f8dcc6"
 
-    // One WHOOP5 v18 worn record (HR 102) and three WHOOP4 v25 records (gravity present).
+    // One WHOOP5 v18 worn record (HR 102) and three WHOOP4 v25 records (an optical window each).
     private val v18 =
         "aa01740001003fb12f1280733d8401b69f266a66460066025a0265020000000000007b0a8d656463ff0012163cf6a439bf2924fd3ed763fe3e3200aa000000000000000000f7000901f10b0007010c020c00000000000000000000000000000000000000000000000100656f1e1e0000009d61a7c00000003e862817"
     private val v25a =
@@ -158,7 +158,7 @@ class CaptureImporterTest {
     }
 
     @Test
-    fun decodeMapsV18HeartRateAndV25Gravity() {
+    fun decodeMapsV18HeartRateAndV25Windows() {
         val json = captureJson(
             whoop5Char to v18,
             whoop4Char to v25a, whoop4Char to v25b, whoop4Char to v25c,
@@ -168,7 +168,7 @@ class CaptureImporterTest {
         val w5 = decoded.batches[DeviceFamily.WHOOP5]!!
         assertTrue(w5.hr.any { it.bpm == 102 })
         val w4 = decoded.batches[DeviceFamily.WHOOP4]!!
-        assertEquals(3, w4.gravity.size)
+        assertEquals(3, w4.ppgWaveform.size)
         assertTrue(decoded.rejects.values.all { it.isEmpty() })
     }
 

@@ -81,6 +81,8 @@ public enum AnalysisMessage: Sendable {
     case noCurrentDayActivity
     /// A requested reanalysis did not finish.
     case reanalysisUnfinished
+    /// A full pass found no night it could score.
+    case noScoredNights
 }
 
 /// Lets the platform observe the analysis's published state without the core depending on Combine: every change

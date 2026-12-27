@@ -54,13 +54,27 @@ public enum BedtimeRegularity {
         public let steadyNights: Int
     }
 
-    /// One main-night onset per wake day from stored sessions, oldest first.
+    /// One main night from falling asleep to waking, keyed by the local day it ended on.
+    public struct MainNight: Equatable, Sendable {
+        public let day: String
+        public let onsetTs: Int
+        public let wakeTs: Int
+        public init(day: String, onsetTs: Int, wakeTs: Int) { self.day = day; self.onsetTs = onsetTs; self.wakeTs = wakeTs }
+    }
+
+    /// One main-night onset per wake day from stored sessions, oldest first (see `mainNights`).
+    public static func onsets(sessions: [SleepTimingConsistency.Interval], offsetSec: Int,
+                              dayOf: (Int) -> String) -> [Onset] {
+        mainNights(sessions: sessions, offsetSec: offsetSec, dayOf: dayOf).map { Onset(day: $0.day, onsetTs: $0.onsetTs) }
+    }
+
+    /// One main night per wake day from stored sessions, oldest first.
     /// - Parameters:
     ///   - sessions: sleep blocks (effective start, end), in any order.
     ///   - offsetSec: seconds east of UTC, for the overnight band the bridge reads.
     ///   - dayOf: the local day key an instant falls on.
-    public static func onsets(sessions: [SleepTimingConsistency.Interval], offsetSec: Int,
-                              dayOf: (Int) -> String) -> [Onset] {
+    public static func mainNights(sessions: [SleepTimingConsistency.Interval], offsetSec: Int,
+                                  dayOf: (Int) -> String) -> [MainNight] {
         let valid = sessions.filter { $0.end > $0.start }
         let blocks = valid.map { SleepStageTotals.NightBlock(start: $0.start, end: $0.end) }
         var spansByDay: [String: [SleepStageTotals.NightBlock]] = [:]
@@ -70,10 +84,10 @@ public enum BedtimeRegularity {
             guard span.durationS >= UsualSleepWindow.minimumNightSeconds else { continue }
             spansByDay[dayOf(span.end), default: []].append(span)
         }
-        var out: [Onset] = []
+        var out: [MainNight] = []
         for (day, spans) in spansByDay {
             if let i = SleepStageTotals.mainNightIndex(spans, offsetSec: offsetSec) {
-                out.append(Onset(day: day, onsetTs: spans[i].start))
+                out.append(MainNight(day: day, onsetTs: spans[i].start, wakeTs: spans[i].end))
             }
         }
         return out.sorted { $0.day < $1.day }

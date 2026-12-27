@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="f_all_in_today">Plus sur ta journée</string>
+    <string name="f_all_in_training">Plus sur ton entraînement</string>
+    <string name="f_all_in_nutrition">Plus sur ton alimentation</string>
+    <string name="f_all_in_sleep">Plus sur ton sommeil</string>
+    <string name="f_all_in_health">Plus sur ta santé</string>
+    <string name="f_heart_rate_day">Fréquence cardiaque pendant la journée</string>
+    <string name="f_cycle">Cycle</string>
+    <string name="f_messages">Messages</string>
+    <string name="f_log">Saisir</string>
+    <string name="f_you_help">Aide</string>
+    <string name="f_lab_experimental_devices">Appareils expérimentaux</string>
+    <string name="f_lab_experimental_devices_detail">Propose Oura, Amazfit et Zepp, Mi Band et Garmin quand tu ajoutes un appareil. Au mieux et non vérifié sur chaque modèle. Un appareil déjà ajouté continue de fonctionner quand cette option est désactivée.</string>
+    <string name="f_journal_experiments">Expériences et ce qui allait avec quoi</string>
+    <string name="f_journal_experiments_sub">Tes expériences, ce qui allait avec chaque entrée, le coût de chaque activité et la caféine</string>
+    <string name="f_energy_plan">Plan d\'énergie</string>
+    <string name="f_fitness_progress">Forme et progression</string>
+    <string name="forge_page_race">Course</string>
+</resources>

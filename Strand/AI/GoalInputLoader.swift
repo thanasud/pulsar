@@ -45,7 +45,27 @@ enum GoalInputLoader {
     /// Everything `GoalTrackingModel.refresh` reads, for the goals and daily actions given.
     static func source(reader: GoalInputReading, now: Date, goals: [CoachGoal], actions: [GoalAction],
                        periodGoals: [PeriodGoal]) async -> GoalTrackingModel.Source {
+        await WhoopStore.sharingReads {
+            await sharedSource(reader: reader, now: now, goals: goals, actions: actions, periodGoals: periodGoals)
+        }
+    }
+
+    /// The windows below differ (a year, 400 days, the whole history, the weeks of the set measure), and each reads
+    /// the native sessions with every set. The widest one is read first here, so the others are cut from it. Only
+    /// the store's rows are read ahead: which sessions are fused, and in what order, stays as it is. Two days past
+    /// `now`, because a host may take its own clock a moment later; 2000 sessions keep the statement inside
+    /// SQLite's variable limit, and a longer history is read window by window as before.
+    private static func readAhead(reader: GoalInputReading, now: Date, wholeHistory: Bool) async {
+        guard let store = await reader.goalStore() else { return }
+        let end = Int(now.timeIntervalSince1970)
+        _ = try? await store.nativeWorkouts(from: end - (wholeHistory ? 4000 : 401) * 86_400, to: end + 2 * 86_400,
+                                            limit: 2000)
+    }
+
+    private static func sharedSource(reader: GoalInputReading, now: Date, goals: [CoachGoal], actions: [GoalAction],
+                                     periodGoals: [PeriodGoal]) async -> GoalTrackingModel.Source {
         let host = reader.goalHostState()
+        await readAhead(reader: reader, now: now, wholeHistory: host.motivationEnabled)
         let days = await reader.goalDays()
         let earliestCount = goals.compactMap { goal -> Date? in
             guard goal.measure?.shape == .sum else { return nil }
@@ -53,7 +73,11 @@ enum GoalInputLoader {
         }.min()
         let workoutDays = max(365, earliestCount.map { Int(now.timeIntervalSince($0) / 86_400) + 14 } ?? 0)
         let workouts = await reader.goalWorkoutRows(days: workoutDays)
-        let weights = await reader.goalWeightDailyValues(days: 365)
+        // A weight goal that starts on an earlier day needs the weigh-ins since then, not only the last year's.
+        let firstWeightStart = goals.filter { $0.kind == .weight && $0.measure?.startDay != nil }
+            .map(\.measurementStart).min()
+        let weightDays = firstWeightStart.map { min(4000, max(365, Int(now.timeIntervalSince($0) / 86_400) + 2)) } ?? 365
+        let weights = await reader.goalWeightDailyValues(days: weightDays)
         let stress = await reader.goalSeries(key: "stress", source: "my-whoop", days: 365)
         let hardSets = await hardSetsPerWeek(reader: reader, now: now)
         let activeKcal = await reader.goalActiveEnergyByDay(days: 400)

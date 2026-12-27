@@ -19,7 +19,8 @@ enum GoalContextLines {
         let day = StoreReader.localDayKey(Date(timeIntervalSince1970: Double(row.startTs)))
         return snapshots.filter { snapshot in
             guard snapshot.goal.status == .active, snapshot.goal.metric.isWorkoutBased,
-                  snapshot.periodDays.contains(day) else { return false }
+                  snapshot.periodDays.contains(day),
+                  day >= StoreReader.localDayKey(snapshot.goal.createdAt) else { return false }
             if snapshot.counted.contains(where: { $0.id == key }) { return true }
             if snapshot.notCounted.contains(where: { $0.id == key }) { return false }
             return PeriodGoalTracker.workoutMatches(snapshot.goal, row)

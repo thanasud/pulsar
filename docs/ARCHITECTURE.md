@@ -81,7 +81,8 @@ Strand/                         macOS app target (scheme Strand); most of it is 
 │   ├── BackfillDrain.swift     ordered offload-frame queue drained into the Backfiller
 │   ├── StorePaths.swift        on-disk SQLite location (App Support/OpenWhoop)
 │   └── Raw*/Imu*               raw-data session capture and donation recorders
-│                               (Collector, Backfiller, ClockCorrelation, ClockPolicy, PrunePolicy and
+│                               (Collector, Backfiller, ClockCorrelation, ClockPolicy,
+│                               StrapClockExchange, PrunePolicy and
 │                               RawCaptureWindow live in Packages/StrandCore)
 ├── Data/                       Read model + import glue (Repository, importers, Profile, stores)
 ├── AI/                         Coach, goals, plan tools, Hevy proposals, memory

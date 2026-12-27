@@ -59,7 +59,11 @@ class RawHistoryArchive(
      * archive-full-skipped. Throws [java.io.IOException] (and propagates other write errors) ONLY when
      * the bytes could not be made durable — the caller must then NOT ack so the strap re-sends.
      */
-    fun append(frames: List<ByteArray>, trim: Long, family: DeviceFamily): AppendResult {
+    fun append(frames: List<ByteArray>, trim: Long, family: DeviceFamily): AppendResult = synchronized(FILE_LOCK) {
+        appendLocked(frames, trim, family)
+    }
+
+    private fun appendLocked(frames: List<ByteArray>, trim: Long, family: DeviceFamily): AppendResult {
         if (frames.isEmpty()) return AppendResult(ok = true, written = false)
 
         val f = file
@@ -91,7 +95,23 @@ class RawHistoryArchive(
         // the newest [PER_VERSION_FLOOR] of its version. Atomic rewrite (temp file + rename) so the
         // archive is durable BEFORE the ack. [evictLines] is the pure, unit-tested core.
         val existing = if (f.exists()) f.readLines().filter { it.isNotEmpty() }.map { "$it\n" } else emptyList()
-        val kept = evictLines(existing + newLines, maxBytes, perVersionFloor, zeroPayloadFloor)
+        rewrite(evictLines(existing + newLines, maxBytes, perVersionFloor, zeroPayloadFloor))
+        return AppendResult(ok = true, written = true)
+    }
+
+    /** Every archived frame as the hex it is stored in, oldest first. */
+    fun frameHexes(): List<String> = synchronized(FILE_LOCK) {
+        if (file.exists()) file.readLines().mapNotNull { jsonString(it, "frameHex") } else emptyList()
+    }
+
+    /** Takes these frames out of the archive for good. Throws when the file cannot be rewritten, which leaves it whole. */
+    fun remove(frameHexes: Set<String>) = synchronized(FILE_LOCK) {
+        if (frameHexes.isEmpty() || !file.exists()) return@synchronized
+        rewrite(withoutFrames(file.readLines(), frameHexes).map { "$it\n" })
+    }
+
+    private fun rewrite(kept: List<String>) {
+        val f = file
         val tmp = File(context.filesDir, "$REJECTED_ARCHIVE_FILE.tmp")
         FileOutputStream(tmp).use { out ->
             out.write(kept.joinToString("").toByteArray(Charsets.UTF_8))
@@ -102,7 +122,6 @@ class RawHistoryArchive(
             tmp.delete()
             throw java.io.IOException("reject-archive atomic rewrite failed (rename)")
         }
-        return AppendResult(ok = true, written = true)
     }
 
     private fun encodeLine(capturedAtMs: Long, trim: Long, familyTag: String, frame: ByteArray): String =
@@ -125,10 +144,8 @@ class RawHistoryArchive(
      * [append] writes. Malformed lines are skipped; an absent/empty file yields []. Mirrors the macOS
      * RawHistoryArchive.readAll (#151).
      */
-    fun readAll(): List<Pair<ByteArray, DeviceFamily>> {
-        val f = file
-        if (!f.exists()) return emptyList()
-        return f.readLines().mapNotNull { parseArchiveLine(it) }
+    fun readAll(): List<Pair<ByteArray, DeviceFamily>> = synchronized(FILE_LOCK) {
+        if (file.exists()) file.readLines().mapNotNull { parseArchiveLine(it) } else emptyList()
     }
 
     /**
@@ -144,7 +161,15 @@ class RawHistoryArchive(
     suspend fun replayIfNeeded(repository: WhoopRepository, deviceId: String, appVersion: String): Int {
         val prefs = context.getSharedPreferences(REPLAY_PREFS, Context.MODE_PRIVATE)
         if (prefs.getString(KEY_REPLAYED_APP_VERSION, null) == appVersion) return 0
-        val archived = readAll()
+        // Records the core has set aside are not this wearer's history until they say Keep (`OlderStrapRecords`); the
+        // archive must not bring them in by another door. A kept day is no longer set aside, so its records do come in,
+        // as on the iPhone. When the core cannot say which they are, the replay waits for the next start.
+        val all = readAll()
+        val held = if (com.noop.core.SwiftCore.available) {
+            com.noop.core.CoreShadow.openStore(context)
+            com.noop.core.CoreOlderStrapData.heldAmong(all.map { it.first.toHex() }) ?: return 0
+        } else emptySet()
+        val archived = all.filterIndexed { index, _ -> index !in held }
         var rows = 0
         for (family in archived.map { it.second }.toSet()) {
             val frames = archived.filter { it.second == family }.map { it.first }
@@ -171,6 +196,13 @@ class RawHistoryArchive(
     }
 
     companion object {
+        /** Every instance writes the one file: the offload appends while an answer about older records removes. */
+        private val FILE_LOCK = Any()
+
+        /** The archived [lines] without those that hold one of these frames; every other line stays, readable or not. */
+        internal fun withoutFrames(lines: List<String>, frameHexes: Set<String>): List<String> =
+            lines.filter { it.isNotEmpty() && jsonString(it, "frameHex") !in frameHexes }
+
         /** Archive filename in the app-private filesDir. */
         const val REJECTED_ARCHIVE_FILE = "rejected_history.jsonl"
 

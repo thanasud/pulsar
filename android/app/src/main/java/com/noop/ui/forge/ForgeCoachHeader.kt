@@ -88,17 +88,22 @@ internal fun ForgeHeaderCoachButton(kind: String, day: String?) {
     }
 }
 
-/** The 36 dp round ground of a header button, the same as Today's plus: iOS draws these as glass circles. */
+/** The 32 dp round ground of a header button, the same as Today's plus: iOS draws these as glass circles. */
 @Composable
 internal fun HeaderCircle(prominent: Boolean = false, content: @Composable () -> Unit) {
     val colors = Forge.colors
     // One style for every header control (owner 2026-11-28): the glass circle, and the accent for the one that leads (the
     // coach), as iOS's `ForgeHeaderIcon`. The bell's amber glow and pulse went in the calm-chrome round (2026-12-14).
-    Box(Modifier.size(36.dp)
+    // 32 rather than 36 inside the 44 dp target since the calm round (2026-12-18, as iOS).
+    Box(Modifier.size(HEADER_CIRCLE)
             .background(if (prominent) colors.accent else colors.heroFill, CircleShape)
             .border(1.dp, if (prominent) Color.Transparent else colors.heroBorder, CircleShape),
         contentAlignment = Alignment.Center) { content() }
 }
+
+/** A header button's round ground and its glyph (iOS `ForgeHeaderIcon`: 32 points, the symbol at 15 rather than 16). */
+internal val HEADER_CIRCLE = 32.dp
+internal val HEADER_GLYPH = 17.dp
 
 /** The bell of Today's header (owner 2026-11-28): the notifications, with a small amber dot while something is unread
  *  (calm-chrome round, 2026-12-14, as iOS's `ForgeHeaderIcon`). */
@@ -108,7 +113,7 @@ internal fun ForgeHeaderBellButton(unread: Int, onOpen: () -> Unit) {
     Box(Modifier.size(ForgeMetrics.minHitTarget).clickable(role = Role.Button, onClickLabel = label, onClick = onOpen),
         contentAlignment = Alignment.Center) {
         HeaderCircle {
-            Icon(Icons.Rounded.Notifications, contentDescription = label, tint = Forge.sceneInk.text, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Notifications, contentDescription = label, tint = Forge.colors.text, modifier = Modifier.size(HEADER_GLYPH))
         }
         if (unread > 0) {
             Box(Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = 4.dp).size(9.dp)

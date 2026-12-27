@@ -116,7 +116,11 @@ public enum EnergySummaryStoreReads {
             return Dictionary(rows.map { ($0.day, $0) }, uniquingKeysWith: { _, b in b })
         }
         var derived = await derivedRows()
-        if derived[today] == nil {
+        // A watch wearer's day without a model row is a day only the watch measured: the model leaves it to the
+        // platform's calories (`EnergyModelRefresh.watchOnlyDays`), so asking it to price today would only run it
+        // again for nothing on every read.
+        let watchActive = HealthPlatformDevice.isHealthPlatform(reader.activeDeviceId)
+        if derived[today] == nil, !watchActive {
             await refreshToday()
             derived = await derivedRows()
         }
@@ -160,6 +164,7 @@ public enum EnergySummaryStoreReads {
             weightObservations: observations, calibrationStatus: status, calibrationFactor: factor,
             shape: shape, adaptivePrior: adaptivePrior, appleCoverageByDay: apple.coverage, stride: apple.stride)
         source.scaleCorrection = scaleCorrection
+        if watchActive { source.watchOnlyDays = Set(strapByDay.keys).union([today]).subtracting(derived.keys) }
         source.digestionByDay = await NutritionReads.digestionByDay(store: store, from: cutoff, to: today)
         return EnergySummaryPreparation.summaries(source, profile: profile, hrMax: hrMax, now: now,
             calendar: calendar, bodyFatOn: { body.asOf("body_fat", day: $0)?.value })

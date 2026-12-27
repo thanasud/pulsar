@@ -51,7 +51,7 @@ struct AppleHealthView: View {
     // property and every `health.*` use below MUST stay inside `#if os(iOS)`.
     #if os(iOS)
     @EnvironmentObject private var health: HealthKitBridge
-    @EnvironmentObject private var model: AppModel
+    @UnobservedAppModel private var model: AppModel
     #endif
 
     // Imperial/Metric display preference (D#103). Weight and lean mass (stored kg) re-label to lb here;
@@ -64,6 +64,28 @@ struct AppleHealthView: View {
 
     /// The label of one depth step. A function rather than a property on `ImportDepth`, which is pure and
     /// in a package that holds no user-facing copy.
+    /// The end of a history import in one sentence: the days in the chosen time that now hold Apple Health data,
+    /// and on a stop that those stay and a new start reads only the rest (day-keyed writes, nothing twice).
+    private func importSummary(days: Int, stopped: Bool, now: Date = Date()) async -> String {
+        let from = Repository.localDayKey(now.addingTimeInterval(-Double(days) * 86_400))
+        let to = Repository.localDayKey(now)
+        var count: Int?
+        if let store = await repo.storeHandle(),
+           let rows = try? await store.appleDaily(deviceId: Repository.appleHealthSource, from: from, to: to) {
+            count = Set(rows.map(\.day)).count
+        }
+        switch (stopped, count) {
+        case (false, let n?):
+            return String(localized: "Import done. NOOP now has Apple Health data for \(n) days of that time.")
+        case (true, let n?):
+            return String(localized: "Import stopped. The days read until then are kept: NOOP has Apple Health data for \(n) days of that time. Start it again to read the rest; nothing is read twice.")
+        case (false, nil):
+            return String(localized: "Import done.")
+        case (true, nil):
+            return String(localized: "Import stopped. The days read until then are kept. Start it again to read the rest; nothing is read twice.")
+        }
+    }
+
     private static func depthLabel(_ depth: ImportDepth) -> String {
         switch depth {
         case .oneMonth: return String(localized: "1 month")
@@ -74,6 +96,10 @@ struct AppleHealthView: View {
     }
     /// The night values' switch: while it is off, nothing rebuilds their history in Apple Health either.
     @State private var confirmDisconnect = false
+    /// How the last history import ended, said under its button (package E): how many days NOOP now has from
+    /// Apple Health in the chosen time, and on a stop that the days read until then are kept.
+    @State private var importOutcome: String?
+    @State private var importStopped = false
     @AppStorage(HealthWriteKind.vitals.storageKey) private var writeVitals = HealthWriteKind.vitals.isOnByDefault
     @AppStorage(HealthWriteKind.heartRate.storageKey) private var writeHeartRate = HealthWriteKind.heartRate.isOnByDefault
     private var unitSystem: UnitSystem { UnitSystem(rawValue: unitSystemRaw) ?? .metric }
@@ -128,7 +154,7 @@ struct AppleHealthView: View {
     ]
 
     // yyyy-MM-dd → Date (en_US_POSIX / UTC), per the project's date contract.
-    private static let dayParser: DateFormatter = {
+    static let dayParser: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = TimeZone(identifier: "UTC")
@@ -136,22 +162,29 @@ struct AppleHealthView: View {
         return f
     }()
 
-    private static let spanFormatter: DateFormatter = {
+    /// UTC, the zone `dayParser` reads the key in: midnight UTC is still the day before in every zone west of it.
+    static let spanFormatter: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "d MMM yyyy"
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.setLocalizedDateFormatFromTemplate("dMMMyyyy")
         return f
     }()
 
     /// "5 Dec", or "5 Dec 2025" for a reading from another year, in the app's language. A day-and-month alone made
     /// a weigh-in from last year read as recent.
-    private static func asOfText(_ date: Date, now: Date = Date()) -> String {
-        let calendar = Calendar.current
-        let style = calendar.isDate(date, equalTo: now, toGranularity: .year)
-            ? Date.FormatStyle.dateTime.day().month(.abbreviated)
-            : Date.FormatStyle.dateTime.day().month(.abbreviated).year()
+    static func asOfText(_ day: String, now: Date = Date()) -> String? {
+        guard let date = dayParser.date(from: day) else { return nil }
+        let isThisYear = day.prefix(4) == Repository.localDayKey(now).prefix(4)
+        let style = isThisYear ? asOfStyle : asOfStyle.year()
         return date.formatted(style.locale(AppLanguage.activeLocale))
     }
+
+    /// UTC for the same reason as `spanFormatter`.
+    static let asOfStyle: Date.FormatStyle = {
+        var style = Date.FormatStyle.dateTime.day().month(.abbreviated)
+        style.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        return style
+    }()
 
     /// Thousands-grouped integer formatter (steps / calories). Static so it isn't reallocated
     /// per tile on every render. (perf plan Q3)
@@ -592,6 +625,7 @@ struct AppleHealthView: View {
                                 .font(StrandFont.footnote)
                                 .foregroundStyle(StrandPalette.textSecondary)
                             Button("Stop import") {
+                                importStopped = true
                                 health.cancelFullHistoryImport()
                             }
                             .buttonStyle(.bordered)
@@ -608,13 +642,17 @@ struct AppleHealthView: View {
                         }
                         .pickerStyle(.segmented)
                         Button {
-                            health.startFullHistoryImport(days: ImportDepth.ofMonths(importMonths).days)
+                            let days = ImportDepth.ofMonths(importMonths).days
+                            importOutcome = nil
+                            importStopped = false
+                            health.startFullHistoryImport(days: days)
                             Task {
                                 while health.fullHistoryImporting {
                                     try? await Task.sleep(for: .milliseconds(250))
                                 }
                                 await repo.refresh()
                                 await load()
+                                importOutcome = await importSummary(days: days, stopped: importStopped)
                             }
                         } label: {
                             Label("Import Apple Health history", systemImage: "clock.arrow.trianglehead.counterclockwise.rotate.90")
@@ -622,6 +660,12 @@ struct AppleHealthView: View {
                         .buttonStyle(.bordered)
                         .tint(StrandPalette.metricCyan)
                         .disabled(health.syncing)
+                        if let importOutcome {
+                            Text(importOutcome)
+                                .font(StrandFont.footnote)
+                                .foregroundStyle(StrandPalette.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
 
                     // HRV repair (#hrv-sdnn-truncation). An explicit action, because it rewrites years of
@@ -857,7 +901,7 @@ struct AppleHealthView: View {
             return ForgeReading(label: label, value: format(mean(values) ?? last), unit: unit,
                                 note: String(localized: "avg · \(values.count)d"))
         }
-        let note = rows.last.flatMap { date($0.day) }.map { Self.asOfText($0) }
+        let note = rows.last.flatMap { Self.asOfText($0.day) }
         return ForgeReading(label: label, value: format(last), unit: unit, note: note)
     }
 
@@ -928,7 +972,7 @@ struct AppleHealthView: View {
             case .latest:
                 let v = values.last ?? 0
                 value = unit.isEmpty ? fmt(v) : "\(fmt(v)) \(unit)"
-                caption = rows.last.flatMap { date($0.day) }.map { String(localized: "as of \(Self.asOfText($0))") }
+                caption = rows.last.flatMap { Self.asOfText($0.day) }.map { String(localized: "as of \($0)") }
             case .mean:
                 let m = mean(values) ?? 0
                 value = unit.isEmpty ? fmt(m) : "\(fmt(m)) \(unit)"
@@ -969,7 +1013,7 @@ struct AppleHealthView: View {
                       fmt: { "\(Int($0.rounded())) ms" })
             chartCard(title: "Blood oxygen", key: "spo2",
                       gradient: cyanGradient, fallback: 90...100,
-                      fmt: { String(format: "%.1f%%", $0) })
+                      fmt: { UnitFormatter.percentText(UnitFormatter.localizedMark(String(format: "%.1f", $0))) })
             chartCard(title: "Respiratory rate", key: "resp_rate",
                       gradient: accentGradient, fallback: 10...22,
                       fmt: { String(format: "%.1f rpm", $0) })
@@ -998,7 +1042,7 @@ struct AppleHealthView: View {
                       fmt: { massLabel($0) })
             chartCard(title: "Body fat", key: "body_fat",
                       gradient: amberGradient, fallback: 8...35,
-                      fmt: { String(format: "%.1f%%", $0) })
+                      fmt: { UnitFormatter.percentText(UnitFormatter.localizedMark(String(format: "%.1f", $0))) })
             chartCard(title: "Lean body mass", key: "lean_mass",
                       gradient: accentGradient, fallback: 40...80,
                       fmt: { massLabel($0) })

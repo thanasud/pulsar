@@ -169,6 +169,9 @@ struct OrganicScoreRing: View {
     /// Which remembered number this ring continues from (see `OrganicScoreShownMemo`). Defaults to the
     /// metric, so the three hero rings each keep their own; a ring showing another day passes its own.
     var memoKey: String? = nil
+    /// The first read has not come back (`LoadPhase.loading`, wave 3): the quiet empty track only, no dash, which
+    /// would read as "no data".
+    var loading = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -219,8 +222,9 @@ struct OrganicScoreRing: View {
                         font: StrandFont.rounded(diameter * 0.27, weight: NoopVisualStyle.skin == .forge ? .regular : .bold),
                         decimals: decimals
                     )
-                } else {
-                    // Every empty ring shows the dash, the not-yet-computed Effort ring included.
+                } else if !loading {
+                    // Every empty ring shows the dash, the not-yet-computed Effort ring included; a ring still
+                    // loading shows its track alone.
                     Text(verbatim: "–")
                         .font(StrandFont.rounded(diameter * 0.27, weight: NoopVisualStyle.skin == .forge ? .regular : .bold))
                         .monospacedDigit()

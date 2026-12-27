@@ -10,8 +10,8 @@ import Foundation
 /// **Data:** one flat table per language, `{"<exercise id>": "<title>"}`, shipped beside the catalogue as
 /// `Resources/exercise-titles.<code>.json` (a dotted name rather than a folder, because `.process` flattens
 /// folders). Only the ids the app ships are in it (the bundled catalogue's and NOOP's starter definitions'); an
-/// exercise the wearer made, an imported one, or an id a table lacks keeps its English title. Instructions are not
-/// translated.
+/// exercise the wearer made, an imported one, or an id a table lacks keeps its English title. The steps of an
+/// exercise have their own tables (`ExerciseInstructions`).
 ///
 /// **Language:** the app's own, as other shared text picks it. Apple reads the language the running bundle chose
 /// (`Bundle.main.preferredLocalizations`, which follows the in-app language picker); Android has no localized
@@ -70,12 +70,14 @@ public enum ExerciseTitles {
 
     /// Whether a search matches an exercise, by its English name OR the name shown in the app's language, ignoring
     /// case and accents: a Spanish wearer finds "Press de banca" by typing "banca", and still finds it by "bench".
+    /// Words may come in any order and as the abbreviations lifters write (`ExerciseSearch`), "press db" for instance.
     public static func matches(id: String, english: String, query: String) -> Bool {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if needle.isEmpty { return true }
         if contains(english, needle) { return true }
         let shown = title(id: id, english: english)
-        return shown != english && contains(shown, needle)
+        if shown != english, contains(shown, needle) { return true }
+        return ExerciseSearch.meetsEveryWord(needle, names: [english, shown])
     }
 
     /// `matches(id:english:query:)` for an exercise definition.
@@ -84,7 +86,9 @@ public enum ExerciseTitles {
         if needle.isEmpty { return true }
         if contains(exercise.title, needle) { return true }
         let shown = title(exercise)
-        return shown != exercise.title && contains(shown, needle)
+        if shown != exercise.title, contains(shown, needle) { return true }
+        return ExerciseSearch.meetsEveryWord(needle, names: [exercise.title, shown] + exercise.aliases,
+                                             extra: exercise.equipmentIds.flatMap(ExerciseSearch.words))
     }
 
     /// Exercises in the alphabetical order of the names a screen shows. The store lists them by their English title,

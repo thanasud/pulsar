@@ -7,7 +7,7 @@ import com.noop.analytics.StressOnsetDetector
 /**
  * BiofeedbackPrefs — the small, on-device pref surface for the haptic-biofeedback pillar (the Kotlin twin
  * of Strand/Screens/BiofeedbackPrefs.swift): the locked resonance pace + its date (L1), the
- * "stress check-ins (haptic)" master/sub toggles + the replay-safe StressOnsetDetector state (L3).
+ * stress check-in master/sub toggles + the replay-safe StressOnsetDetector state (L3).
  *
  * SharedPreferences-backed via [NoopPrefs.of] (the same store the rest of the app uses), single-user,
  * on-device — nothing here leaves the device. Toggles default OFF / safe (opt-in, manual-first). A
@@ -20,9 +20,8 @@ object BiofeedbackPrefs {
 
     private const val KEY_LOCKED_PACE = "biofeedback.resonanceBpm"
     private const val KEY_LOCKED_DATE = "biofeedback.resonanceLockedAt"
-    private const val KEY_CHECK_IN = "biofeedback.stressCheckIn"
-    private const val KEY_AUTO_NUDGE = "biofeedback.stressAutoNudge"
-    private const val KEY_QUIET_HOURS = "biofeedback.stressQuietHours"
+    internal const val KEY_CHECK_IN = "biofeedback.stressCheckIn"
+    internal const val KEY_AUTO_NUDGE = "biofeedback.stressAutoNudge"
     private const val KEY_USE_RESONANCE = "biofeedback.stressUseResonancePace"
     private const val KEY_ST_BASELINE = "biofeedback.stOnsetBaseline"
     private const val KEY_ST_WAS_BELOW = "biofeedback.stOnsetWasBelow"
@@ -50,16 +49,25 @@ object BiofeedbackPrefs {
     // ── L3 toggles → engine Config ────────────────────────────────────────────
 
     fun checkInEnabled(context: Context): Boolean = NoopPrefs.of(context).getBoolean(KEY_CHECK_IN, false)
-    fun setCheckInEnabled(context: Context, on: Boolean) =
-        NoopPrefs.of(context).edit().putBoolean(KEY_CHECK_IN, on).apply()
+    fun setCheckInEnabled(context: Context, on: Boolean) {
+        NoopPrefs.of(context).edit().putBoolean(KEY_CHECK_IN, on).apply {
+            if (!on) putBoolean(KEY_AUTO_NUDGE, false)
+        }.apply()
+        if (!on) clearCheckIn(context)
+    }
 
     fun autoNudge(context: Context): Boolean = NoopPrefs.of(context).getBoolean(KEY_AUTO_NUDGE, false)
-    fun setAutoNudge(context: Context, on: Boolean) =
+    fun setAutoNudge(context: Context, on: Boolean) {
         NoopPrefs.of(context).edit().putBoolean(KEY_AUTO_NUDGE, on).apply()
+        if (!on) clearCheckIn(context)
+    }
 
-    fun quietHoursEnabled(context: Context): Boolean = NoopPrefs.of(context).getBoolean(KEY_QUIET_HOURS, true)
-    fun setQuietHoursEnabled(context: Context, on: Boolean) =
-        NoopPrefs.of(context).edit().putBoolean(KEY_QUIET_HOURS, on).apply()
+    private fun clearCheckIn(context: Context) {
+        StressNudgeCenter.dismiss()
+        com.noop.notif.StressCheckInNotifier.cancel(context)
+    }
+
+    fun automaticCheckIns(context: Context) = checkInEnabled(context) && autoNudge(context)
 
     fun useResonancePace(context: Context): Boolean = NoopPrefs.of(context).getBoolean(KEY_USE_RESONANCE, true)
     fun setUseResonancePace(context: Context, on: Boolean) =
@@ -72,22 +80,11 @@ object BiofeedbackPrefs {
      */
     fun checkInLockedPace(useResonance: Boolean, locked: Double?): Double? = if (useResonance) locked else null
 
-    /**
-     * Build the engine config from the persisted toggles for the central L3 hook (Wave 3). The quiet times are the
-     * one night every reader resolves (`NotifPrefs.quietWindow`, the core's `QuietHours`), as the iPhone's
-     * `BiofeedbackPrefs.stressConfig`; this check-in's own switch only says whether it honours them.
-     */
-    fun stressConfig(context: Context): StressOnsetDetector.Config {
-        val (start, end) = NotifPrefs.quietWindow(context)
-        return StressOnsetDetector.Config(
-            enabled = checkInEnabled(context),
-            autoNudge = autoNudge(context),
-            quietHoursEnabled = quietHoursEnabled(context),
-            quietStartMinutes = start,
-            quietEndMinutes = end,
-            buzzLoops = 1,
-        )
-    }
+    /** Quiet hours and wrist preferences apply only when mirroring the phone notification. */
+    fun stressConfig(context: Context) = StressOnsetDetector.Config(
+        enabled = checkInEnabled(context),
+        autoNudge = autoNudge(context),
+    )
 
     // ── L3 replay-safe state ──────────────────────────────────────────────────
 

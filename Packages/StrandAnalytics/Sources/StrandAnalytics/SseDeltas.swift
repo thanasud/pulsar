@@ -99,6 +99,46 @@ public enum SseDeltas {
         return text.isEmpty ? nil : text
     }
 
+    // MARK: - Output-limit stops
+
+    /// True when a Gemini response, or one streamed chunk of it, says the model stopped at the output
+    /// limit (`finishReason: "MAX_TOKENS"`). The text that arrived is then an answer cut mid-sentence,
+    /// which must not pass as a finished one. Pure.
+    public static func geminiStoppedAtLimit(_ obj: [String: Any]) -> Bool {
+        guard let first = (obj["candidates"] as? [[String: Any]])?.first else { return false }
+        return (first["finishReason"] as? String) == "MAX_TOKENS"
+    }
+
+    /// `geminiStoppedAtLimit` for one raw SSE data payload. Pure.
+    public static func geminiStoppedAtLimit(payload: String) -> Bool {
+        guard let data = payload.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return geminiStoppedAtLimit(obj)
+    }
+
+    /// The stop reason an Anthropic `message_delta` event carries, or nil for any other event. Pure.
+    public static func anthropicStopReason(payload: String) -> String? {
+        guard let data = payload.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              (obj["type"] as? String) == "message_delta",
+              let delta = obj["delta"] as? [String: Any] else { return nil }
+        return delta["stop_reason"] as? String
+    }
+
+    /// True when an Anthropic stop reason (streamed or in a whole response) is the output limit. Pure.
+    public static func anthropicStoppedAtLimit(stopReason: String?) -> Bool {
+        stopReason == "max_tokens"
+    }
+
+    /// True when an OpenAI-shaped chunk (OpenAI, Custom, OpenRouter) reports `finish_reason: "length"`.
+    /// Pure.
+    public static func openAiStoppedAtLimit(payload: String) -> Bool {
+        guard let data = payload.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let first = (obj["choices"] as? [[String: Any]])?.first else { return false }
+        return (first["finish_reason"] as? String)?.lowercased() == "length"
+    }
+
     // MARK: - Full-stream reassembly (test helper)
 
     /// Reassemble the full reply text from a complete SSE stream (all lines, in order) for the

@@ -9,6 +9,10 @@ import WhoopStore
 /// the same code the iPhone app compiles, answered here by the core's `CoachDataReading` host.
 @MainActor
 final class CoachDataOverviewCoreTests: XCTestCase {
+    /// Today at noon: the seeded night ends an hour before `now` and must fall on the same day, which a run
+    /// shortly after midnight would break with the wall clock.
+    static var middayToday: Date { Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())! }
+
     private let settings = CoreGoals.Settings(profileSex: "male", lastSync: nil, agelessEnabled: false,
                                               dismissedWorkoutSpans: [])
 
@@ -45,7 +49,7 @@ final class CoachDataOverviewCoreTests: XCTestCase {
     }
 
     func testOverviewCountsStrapNightsAndNamesWhatIsNotShared() async throws {
-        let now = Date()
+        let now = Self.middayToday
         let engine = try await seededEngine(now: now)
         let previousConsent = (engine.dataConsent, engine.toolConsent)
         defer {
@@ -76,7 +80,7 @@ final class CoachDataOverviewCoreTests: XCTestCase {
     }
 
     func testOverviewCountsJointPainInTheWindowTheStrengthHistoryShows() async throws {
-        let now = Date()
+        let now = Self.middayToday
         let engine = try await seededEngine(now: now)
         let defaults = UserDefaults.standard
         let previousPain = defaults.string(forKey: ExerciseSwap.settingsKey)
@@ -102,7 +106,7 @@ final class CoachDataOverviewCoreTests: XCTestCase {
     }
 
     func testWorkoutsCarryTheWearersRatingAndStrengthCarriesMuscleFeel() async throws {
-        let now = Date()
+        let now = Self.middayToday
         let engine = try await seededEngine(now: now)
         let defaults = UserDefaults.standard
         let previousPain = defaults.string(forKey: ExerciseSwap.settingsKey)

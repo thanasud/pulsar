@@ -104,10 +104,23 @@ object CoreSleepEdit {
     /** Put back what [token] names, as the undo strip asks. */
     fun undo(token: String): Answer = call("sleep.undoRetired", JSONObject().put("token", token))
 
+    /**
+     * "After your correction: Rest 78 instead of 71" for the night that woke on [day] (`yyyy-MM-dd`), worded by the core
+     * (wave 3, `sleep.correctionEcho`, iOS `AnswerEchoText.takeCorrectionLine`). Said once: the core lets the held
+     * figures go when it answers a line. Null while there is nothing to say (no correction, or not scored again yet).
+     */
+    fun correctionEcho(day: String): String? {
+        if (!SwiftCore.available) return null
+        val raw = SwiftCore.call("sleep.correctionEcho", JSONObject().put("day", day).toString()) ?: return null
+        val o = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+        return if (o.isNull("line") || !o.has("line")) null else o.optString("line").ifEmpty { null }
+    }
+
     private fun args(blocks: List<CoreRead.Night.Block>): JSONObject {
         val array = JSONArray()
         for (block in blocks) {
             array.put(JSONObject().put("startTs", block.startTs)
+                          .put("effectiveStartTs", block.effectiveStartTs).put("endTs", block.endTs)
                           .apply { block.deviceId?.let { put("deviceId", it) } })
         }
         return JSONObject().put("blocks", array)

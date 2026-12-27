@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="e_export_title">Eksportuj wszystko</string>
+    <string name="e_export_subtitle">Wszystko, co przechowuje NOOP, jako pliki do otwarcia w arkuszu kalkulacyjnym lub edytorze tekstu.</string>
+    <string name="e_export_row_detail">Każdy rodzaj zapisów jako plik, który możesz otworzyć, w jednym ZIP-ie.</string>
+    <string name="e_export_what_title">Co wchodzi do pliku</string>
+    <string name="e_export_what_text">Twoje dni i wyniki, sen z fazami, treningi, tętno godzina po godzinie, waga, jedzenie, dziennik, cele, wyniki badań, to, co przyszło z Health Connect, i rozmowy z coachem. Jeden plik na rodzaj, spakowane w jeden ZIP.</string>
+    <string name="e_export_what_note">Plik README w środku mówi, co zawiera każda tabela i w jakich jednostkach.</string>
+    <string name="e_export_raw_title">Surowe dane z opaski</string>
+    <string name="e_export_raw_toggle">Dołącz surowe dane z opaski</string>
+    <string name="e_export_raw_estimating">Każdy pojedynczy odczyt wysłany przez opaskę. Obliczam rozmiar…</string>
+    <string name="e_export_raw_none">Każdy pojedynczy odczyt wysłany przez opaskę. Na tym urządzeniu nie ma jeszcze żadnego.</string>
+    <string name="e_export_raw_size">Każdy pojedynczy odczyt wysłany przez opaskę. Dodaje około %1$s do pliku, zapis trwa dłużej.</string>
+    <string name="e_export_backup_note">Ten eksport służy do czytania i przechowywania. Aby przenieść NOOP na inny telefon, użyj kopii zapasowej.</string>
+    <string name="e_export_writing">Zapisuję pliki. Z surowymi danymi z opaski może to potrwać kilka minut.</string>
+    <string name="e_export_done_title">Wyeksportowano</string>
+    <string name="e_export_done_text">Zapisano. Otwórz w nim README, by zobaczyć, co zawiera każdy plik.</string>
+    <string name="e_export_problem_title">Problem z eksportem</string>
+    <string name="e_your_data_all_title">Wszystko naraz</string>
+    <string name="e_export_failed_text">Eksport nie został dokończony (%1$s). Nic nie zmieniono.</string>
+    <string name="e_restore_confirm_text">Zastąpić wszystkie obecne dane kopią %1$s? NOOP najpierw zapisze kopię twoich obecnych danych, więc możesz to tu cofnąć.</string>
+    <string name="e_safety_failed_title">Brak kopii twoich obecnych danych</string>
+    <string name="e_safety_failed">NOOP nie zdołał najpierw zapisać kopii twoich obecnych danych, więc nic nie przywrócono. (%1$s)</string>
+    <string name="e_safety_without">Przywróć bez kopii</string>
+    <string name="e_safety_without_note">Bez kopii przywrócenia nie da się cofnąć.</string>
+    <string name="e_undo_title">Cofnij przywrócenie</string>
+    <string name="e_undo_note">NOOP zapisał kopię twoich danych tuż przed przywróceniem, %1$s. Zostaje tu przez 30 dni.</string>
+    <string name="e_undo_keep">Zachowaj przywrócone dane</string>
+    <string name="e_undo_confirm_title">Cofnąć przywrócenie?</string>
+    <string name="e_undo_confirm_text">To przywraca to, co NOOP miał przed przywróceniem, i zastępuje to, co przyniosło przywracanie. Potem NOOP uruchomi się ponownie.</string>
+    <string name="e_undo_keep_title">Zachować przywrócone dane?</string>
+    <string name="e_undo_keep_text">Kopia sprzed przywrócenia zostaje usunięta, a przywracania nie da się już cofnąć.</string>
+    <string name="e_undo_remove_copy">Usuń kopię</string>
+    <string name="e_delete_title">Usuń wszystko z tego telefonu</string>
+    <string name="e_delete_goes">Co znika: wszystkie dane z opaski, wszystko, co zapisano (dziennik, jedzenie, waga, wyniki badań, cele, importy), coach z rozmowami i kluczami oraz wszystkie ustawienia.</string>
+    <string name="e_delete_stays">Co zostaje: kopie zapasowe w wybranym folderze i to, co NOOP zapisał w Health Connect. Usuń to tam, jeśli też ma zniknąć.</string>
+    <string name="e_delete_export_first">Najpierw wyeksportuj wszystko</string>
+    <string name="e_delete_continue">Dalej</string>
+    <string name="e_delete_confirm_title">Usunąć wszystko z tego telefonu?</string>
+    <string name="e_delete_confirm_text">Wszystkie dane z opaski, wpisy, coach i ustawienia zostaną usunięte. Tego nie da się cofnąć. NOOP się zamknie, a po ponownym otwarciu zacznie od konfiguracji.</string>
+    <string name="e_delete_now">Usuń wszystko</string>
+    <string name="e_delete_failed">Nic nie usunięto. Spróbuj ponownie.</string>
+    <string name="e_onboarding_restore">Przywróć z kopii zapasowej</string>
+    <string name="e_onboarding_restore_note">Przechodzisz na nowe urządzenie? Wybierz plik kopii zapasowej zrobiony na starym.</string>
+    <string name="e_onboarding_backup_warning">Usunięcie NOOP kasuje wszystko, co przechowuje. Bez kopii zapasowej zgubiony telefon lub usunięta aplikacja oznacza utratę historii.</string>
+</resources>

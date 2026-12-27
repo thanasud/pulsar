@@ -91,8 +91,14 @@ public enum EnergyModelRefresh {
         public let wroteWindow: Bool
     }
 
+    /// The local days with heart rate on which no strap measured anything: only the watch did.
+    static func watchOnlyDays(allBuckets: [Int], strapBuckets: [Int]) -> Set<String> {
+        func day(_ ts: Int) -> String { StoreReader.localDayKey(Date(timeIntervalSince1970: TimeInterval(ts))) }
+        return Set(allBuckets.map(day)).subtracting(strapBuckets.map(day))
+    }
+
     typealias EnergyWorkoutInterval = (start: Int, end: Int, kind: EnergyWorkoutKind,
-                                       onFoot: Bool, tableMET: Double)
+                                       onFoot: Bool, tableMET: Double, recordedActiveKcal: Double?)
 
     /// The body fat in force on a day, for Katch–McArdle; a resolver that answers nil without reading
     /// anything for every other formula.
@@ -149,6 +155,37 @@ public enum EnergyModelRefresh {
         let offWristIntervals = await offWristIntervals(reader: reader, from: from, to: to)
         let workoutIntervals = await workoutIntervals(reader: reader, from: from, to: to,
                                                       dismissedDetectedSpans: given.dismissedDetectedSpans)
+        // A watch that is the wearer's device recorded its own workouts with their energy. Those sessions are
+        // priced with that figure over the buckets the watch measured, so the day's training share and the
+        // session's own figure agree. Only the watch's own heart rate counts as "measured": a strap's history
+        // read under the same union keeps the model's price.
+        var recordedShares: [Int: Double] = [:]
+        var pricedSessions: Set<RecordedSessionKey> = []
+        if HealthPlatformDevice.isHealthPlatform(deviceId),
+           workoutIntervals.contains(where: { $0.recordedActiveKcal != nil }) {
+            // From the workouts' own lead-in, so a session that began before the window spreads its figure over
+            // all of its buckets, not only the ones inside the window.
+            let measured = await reader.hrBuckets(deviceIds: [deviceId], from: from - 2 * 86_400, to: to,
+                                                  bucketSeconds: 300)
+                .filter { $0.bpm.isFinite && $0.conf >= 0.5 }.map(\.ts)
+            recordedShares = Self.recordedWorkoutShares(intervals: workoutIntervals,
+                                                        measuredBucketStarts: measured, windowEnd: to)
+            pricedSessions = Self.recordedSessionsPriced(intervals: workoutIntervals, shares: recordedShares)
+        }
+        // A day only the wearer's watch measured takes the watch's own calories from Apple Health or Health
+        // Connect (owner decision 2026-12-09): the model is not run for it and a figure stored before is removed,
+        // so every energy reader falls to the platform's day as for any day without strap data. A day a strap
+        // measured, also before a device change, keeps the model.
+        var watchOnly: Set<String> = []
+        if HealthPlatformDevice.isHealthPlatform(deviceId) {
+            let strapIds = reader.rawPhysiologyReadIds.filter { !HealthPlatformDevice.isHealthPlatform($0) }
+            let strapBuckets = await reader.hrBuckets(deviceIds: strapIds, from: from, to: to, bucketSeconds: 300)
+                .filter { $0.bpm.isFinite && $0.conf >= 0.5 }.map(\.ts)
+            watchOnly = Self.watchOnlyDays(allBuckets: hr.map(\.ts), strapBuckets: strapBuckets)
+            if !watchOnly.isEmpty {
+                _ = try? await store.deleteWhoopEnergyDays(deviceId: deviceId, days: watchOnly.sorted())
+            }
+        }
         let bodyFatOn = await bodyFatResolver(reader: reader, for: profile.basalFormula)
 
         // The wearer's own step length, from Apple's iPhone-measured walking-step-length reading.
@@ -198,14 +235,14 @@ public enum EnergyModelRefresh {
         var evidence: [DailyActivityEvidence] = []
         let hrByDay = Dictionary(grouping: hr, by: { StoreReader.localDayKey(
             Date(timeIntervalSince1970: TimeInterval($0.ts))) })
-        for (day, rows) in hrByDay.sorted(by: { $0.key < $1.key }) {
+        let weighIns = CausalWeightHistory(observations, calendar: calendar)
+        for (day, rows) in hrByDay.sorted(by: { $0.key < $1.key }) where !watchOnly.contains(day) {
             var dayProfile = profile
             dayProfile.bodyFatPercent = bodyFatOn(day)
             let noon = WeightSeries.date(forDay: day)
                 .map { Int($0.timeIntervalSince1970 + 43_200) } ?? (rows.first.map(\.ts) ?? from)
             var weightSource = WhoopDailyEnergyRow.WeightSource.profile
-            if let historical = CausalWeightResolver.weight(
-                at: noon, observations: observations, calendar: calendar) {
+            if let historical = weighIns.weight(at: noon) {
                 dayProfile.weightKg = historical
                 weightSource = .history
             }
@@ -253,6 +290,8 @@ public enum EnergyModelRefresh {
                     activityClass: move?.activityClass,
                     isWorkout: workout != nil, workoutKind: workout?.kind ?? .other,
                     workoutOnFoot: workout?.onFoot ?? false, workoutTableMET: workout?.tableMET,
+                    workoutRecordedActiveKcal: Self.recordedPrice(bucketStart: start, workout: workout,
+                                                                  shares: recordedShares, priced: pricedSessions),
                     isSleep: Self.contains(midpoint, in: sleepIntervals),
                     isOffWrist: Self.contains(midpoint, in: offWristIntervals),
                     hasMovementCoverage: move?.covered == true,
@@ -297,8 +336,7 @@ public enum EnergyModelRefresh {
         let levelOverride = given.activityLevelOverride
         func weightOnDay(_ day: String) -> Double? {
             guard let date = WeightSeries.date(forDay: day) else { return nil }
-            return CausalWeightResolver.weight(at: Int(date.timeIntervalSince1970 + 43_200),
-                                               observations: observations, calendar: calendar)
+            return weighIns.weight(at: Int(date.timeIntervalSince1970 + 43_200))
         }
 
         for entry in prepared {
@@ -404,7 +442,10 @@ public enum EnergyModelRefresh {
         let points = candidates.compactMap { row -> EnergyCalibrationPoint? in
             guard row.sourceId == chosenSource, let whoopActive = whoopActiveByBucket[row.bucketStart],
                   let context = bucketResults[row.bucketStart]?.context,
-                  let input = bucketInputs[row.bucketStart] else { return nil }
+                  let input = bucketInputs[row.bucketStart],
+                  // A bucket priced from the watch's own recorded energy is Apple against Apple; it says
+                  // nothing about the model.
+                  input.workoutRecordedActiveKcal == nil else { return nil }
             let apple = (row.activeKcal ?? 0) / Double(row.coverageSeconds) * 300
             // `activeKcal` covers the WHOLE wall bucket. Dividing it by HR seconds (the former code)
             // inflated a sparse optical bucket before fitting. Only wall duration belongs here.
@@ -589,8 +630,66 @@ public enum EnergyModelRefresh {
         return rows.filter { $0.endTs > $0.startTs && $0.endTs > from && $0.startTs < to }.map {
             (start: $0.startTs, end: $0.endTs, kind: EnergyWorkoutKind.forSport($0.sport),
              onFoot: EnergyWorkoutKind.isOnFoot(sport: $0.sport),
-             tableMET: ActivityMETCatalog.met(forSport: $0.sport))
+             tableMET: ActivityMETCatalog.met(forSport: $0.sport),
+             recordedActiveKcal: WorkoutSource.watchRecordedActiveKcal($0, activeDeviceId: reader.activeDeviceId))
         }
+    }
+
+    /// Each measured bucket's share of the recorded active energy of the session it belongs to, by bucket start.
+    ///
+    /// A bucket belongs to the session its midpoint falls in, found the way the model marks a workout bucket
+    /// (`energyInterval`, first match), so a share only ever lands on a bucket the model prices as that
+    /// session. The session's figure is split over its measured buckets by their length, so the shares add up
+    /// to the figure exactly however many readings the watch left out. A session none of whose measured
+    /// buckets has its midpoint inside it gets no shares and keeps the model's price.
+    static func recordedWorkoutShares(intervals: [EnergyWorkoutInterval], measuredBucketStarts: [Int],
+                                      windowEnd: Int,
+                                      bucketSeconds: Int = WhoopEnergyModel.defaultBucketSeconds) -> [Int: Double] {
+        var bucketsBySession: [Int: [(start: Int, seconds: Int)]] = [:]
+        for start in Set(measuredBucketStarts) {
+            let seconds = min(bucketSeconds, windowEnd - start)
+            guard seconds > 0 else { continue }
+            let midpoint = start + seconds / 2
+            guard let index = intervals.firstIndex(where: { $0.start <= midpoint && midpoint < $0.end }),
+                  intervals[index].recordedActiveKcal != nil else { continue }
+            bucketsBySession[index, default: []].append((start, seconds))
+        }
+        var shares: [Int: Double] = [:]
+        for (index, buckets) in bucketsBySession {
+            guard let kcal = intervals[index].recordedActiveKcal else { continue }
+            let covered = Double(buckets.reduce(0) { $0 + $1.seconds })
+            guard covered > 0 else { continue }
+            for bucket in buckets { shares[bucket.start] = kcal * Double(bucket.seconds) / covered }
+        }
+        return shares
+    }
+
+    /// A session whose recorded energy was spread over its measured buckets (`recordedWorkoutShares`).
+    struct RecordedSessionKey: Hashable { let start: Int; let end: Int }
+
+    /// The sessions that received shares: a share's bucket midpoint lies inside them (first match, as the
+    /// model marks a workout bucket).
+    static func recordedSessionsPriced(intervals: [EnergyWorkoutInterval], shares: [Int: Double],
+                                       bucketSeconds: Int = WhoopEnergyModel.defaultBucketSeconds) -> Set<RecordedSessionKey> {
+        var priced: Set<RecordedSessionKey> = []
+        for start in shares.keys {
+            let midpoint = start + bucketSeconds / 2
+            if let session = energyInterval(at: midpoint, in: intervals), session.recordedActiveKcal != nil {
+                priced.insert(RecordedSessionKey(start: session.start, end: session.end))
+            }
+        }
+        return priced
+    }
+
+    /// The recorded active energy a bucket carries. A measured bucket of a priced session carries its share; an
+    /// unmeasured bucket of the same session carries zero, because the session's whole figure already sits on
+    /// its measured buckets and pricing the gap again would count the session twice. A session with no measured
+    /// bucket at all keeps the model's price (nil).
+    static func recordedPrice(bucketStart: Int, workout: EnergyWorkoutInterval?, shares: [Int: Double],
+                              priced: Set<RecordedSessionKey>) -> Double? {
+        guard let workout, workout.recordedActiveKcal != nil else { return nil }
+        if let share = shares[bucketStart] { return share }
+        return priced.contains(RecordedSessionKey(start: workout.start, end: workout.end)) ? 0 : nil
     }
 
     /// Wall-clock seconds of `[from, to)` that no bucket represents and that lie outside detected sleep and

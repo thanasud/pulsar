@@ -12,7 +12,7 @@ struct NOOPFoodEntry: TimelineEntry {
 
 struct NOOPFoodProvider: TimelineProvider {
     func placeholder(in context: Context) -> NOOPFoodEntry {
-        NOOPFoodEntry(date: Date(), food: WidgetFoodSnapshot(day: WidgetSnapshot.localDayKey(Date()), eatenKcal: 1_240,
+        NOOPFoodEntry(date: Date(), food: WidgetFoodSnapshot(day: WidgetDay.key(Date()), eatenKcal: 1_240,
                                                              goalKcal: 2_300, proteinG: 82, carbsG: 130, fatG: 44,
                                                              proteinGoal: 140, carbsGoal: 250, fatGoal: 75))
     }
@@ -23,10 +23,10 @@ struct NOOPFoodProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<NOOPFoodEntry>) -> Void) {
         let now = Date()
-        // One entry now and one at midnight, when today's figures stop being today's.
-        let midnight = Calendar.current.startOfDay(for: now.addingTimeInterval(86_400))
+        // One entry now and one at 04:00, when the app's day rolls and today's figures stop being today's.
+        let turn = WidgetDay.nextTurn(after: now)
         completion(Timeline(entries: [NOOPFoodEntry(date: now, food: WidgetFoodSnapshot.load(now: now)),
-                                      NOOPFoodEntry(date: midnight, food: nil)], policy: .atEnd))
+                                      NOOPFoodEntry(date: turn, food: nil)], policy: .atEnd))
     }
 }
 

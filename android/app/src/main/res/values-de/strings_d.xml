@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Package D (coach and learning, forge rounds 2026-12-17): new English strings only; translations follow in the
+     catalogue round. -->
+<resources>
+    <!-- The undo bar on "What Forge learned about you" after taking back "Less of this" or a letter that did not fit. -->
+    <string name="d_learned_taken_back">Zurückgenommen.</string>
+</resources>

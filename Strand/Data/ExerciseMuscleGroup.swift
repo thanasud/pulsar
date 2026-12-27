@@ -72,19 +72,33 @@ enum ExerciseMuscleGroup: String, CaseIterable, Identifiable, Sendable {
 
     /// Main target when the exercise's primary muscle is in the group, "also trains" when only a secondary
     /// one is. The reviewed anatomy is consulted as well, like the library's muscle filter.
-    func involvement(of exercise: TrainingExercise) -> Involvement? {
-        let anatomy = TrainingMuscleProjection.anatomy(for: exercise)
-        let primary = Set([exercise.primaryMuscleId].compactMap { $0 } + (anatomy?.primaryMuscleIds ?? []))
-        if !primary.isDisjoint(with: muscleIds) { return .primary }
-        let secondary = Set(exercise.secondaryMuscleIds + (anatomy?.secondaryMuscleIds ?? []))
-        return secondary.isDisjoint(with: muscleIds) ? nil : .secondary
+    func involvement(of exercise: TrainingExercise) -> Involvement? { involvement(of: Muscles(exercise)) }
+
+    /// The muscles one exercise trains, resolved once and then asked for every group: resolving walks the anatomy
+    /// catalogue, and asking it again for each of the nineteen groups was most of the library's loading time.
+    struct Muscles: Sendable {
+        let primary: Set<String>
+        let secondary: Set<String>
+
+        init(_ exercise: TrainingExercise) {
+            let anatomy = TrainingMuscleProjection.anatomy(for: exercise)
+            primary = Set([exercise.primaryMuscleId].compactMap { $0 } + (anatomy?.primaryMuscleIds ?? []))
+            secondary = Set(exercise.secondaryMuscleIds + (anatomy?.secondaryMuscleIds ?? []))
+        }
+    }
+
+    func involvement(of muscles: Muscles) -> Involvement? {
+        let ids = muscleIds
+        if !muscles.primary.isDisjoint(with: ids) { return .primary }
+        return muscles.secondary.isDisjoint(with: ids) ? nil : .secondary
     }
 
     /// How many exercises train each group at all, computed once per exercise list.
     static func counts(_ exercises: [TrainingExercise]) -> [ExerciseMuscleGroup: Int] {
         var counts: [ExerciseMuscleGroup: Int] = [:]
         for exercise in exercises {
-            for group in allCases where group.involvement(of: exercise) != nil {
+            let muscles = Muscles(exercise)
+            for group in allCases where group.involvement(of: muscles) != nil {
                 counts[group, default: 0] += 1
             }
         }

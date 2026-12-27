@@ -5,6 +5,10 @@ import com.noop.ui.UnitSystem
 
 /** Input columns and display-unit conversions only. All training calculations stay in Swift. */
 internal enum class TrainingSetInput { Weight, Reps, Left, Right, Seconds, Distance;
+    /** Whether the field takes a decimal separator. */
+    val decimal get() = this == Weight || this == Distance
+    /** The field's name for the core's plus and minus (`CoreWorkoutDetail.adjust`). */
+    val coreName get() = name.lowercase()
     companion object {
         /**
          * Which fields a set of this exercise records. [semantics] is the exercise's own load meaning

@@ -130,6 +130,58 @@ final class StudioPersonaBankTests: XCTestCase {
                                             }(),
                                             AthleteProfile(experience: .intermediate,
                                                            longestRecentMinutes: [.swimming: 45], computedFor: start))))
+        // Triathlon and duathlon (science.md topics 40 to 44).
+        func event(_ f: StudioMultisport.Format, weeks: Int, weak: PlannedDay.Family? = nil,
+                   openWater: Bool? = nil) -> StudioGoal {
+            StudioGoal(id: "tri", kind: .race, dueDay: StudioDay.add(start, weeks * 7 - 1), tier: .a,
+                       multisport: StudioMultisport(format: f, weakLeg: weak), openWater: openWater)
+        }
+        out.append(Persona(id: "firstSprintTriathlon",
+                           note: "A first sprint triathlon in twelve weeks, jogs a little, five days, about four hours.",
+                           request: request([event(.triSprint, weeks: 12)],
+                                            days([(.monday, 40), (.tuesday, 45), (.thursday, 45), (.friday, 40),
+                                                  (.sunday, 90)]),
+                                            StudioSetup(experience: .beginner, addsStrength: false),
+                                            AthleteProfile(experience: .beginner, recentRunMinutesPerWeek: 60,
+                                                           longestRecentMinutes: [.running: 30], computedFor: start))))
+        out.append(Persona(id: "olympicTriathlonSevenHours",
+                           note: "An Olympic distance in sixteen weeks on seven hours, all three sports known, open water.",
+                           request: request([event(.triOlympic, weeks: 16, openWater: true)],
+                                            days([(.monday, 45), (.tuesday, 60), (.wednesday, 60), (.thursday, 60),
+                                                  (.saturday, 120), (.sunday, 75)]),
+                                            {
+                                                var s = StudioSetup(experience: .intermediate, addsStrength: false)
+                                                s.statedCriticalPowerW = 230
+                                                s.statedSwim400S = 400
+                                                s.statedSwim200S = 190
+                                                return s
+                                            }(),
+                                            AthleteProfile(experience: .intermediate, recentRunMinutesPerWeek: 100,
+                                                           longestRecentMinutes: [.running: 60, .cycling: 90, .swimming: 45],
+                                                           computedFor: start,
+                                                           recentMinutesPerWeek: [.cycling: 130, .swimming: 60]))))
+        var middle = days([(.monday, 60), (.tuesday, 75), (.wednesday, 75), (.thursday, 75), (.friday, 60), (.saturday, 210),
+                           (.sunday, 120)])
+        for i in middle.days.indices where [.monday, .wednesday, .friday].contains(middle.days[i].weekday) {
+            middle.days[i].allowsDouble = true
+            middle.days[i].minutes = 100
+        }
+        out.append(Persona(id: "halfTriathlonWeakSwim",
+                           note: "A half distance in twenty weeks, rides and runs well, swims badly; strength once a week.",
+                           request: request([event(.triHalf, weeks: 20, weak: .swimming),
+                                             StudioGoal(id: "strength", kind: .strength)], middle,
+                                            StudioSetup(experience: .intermediate),
+                                            AthleteProfile(experience: .intermediate, recentRunMinutesPerWeek: 150,
+                                                           longestRecentMinutes: [.running: 90, .cycling: 150, .swimming: 30],
+                                                           computedFor: start,
+                                                           recentMinutesPerWeek: [.cycling: 240, .swimming: 40]))))
+        out.append(Persona(id: "duathlonLittleTime", note: "A sprint duathlon in ten weeks on three days.",
+                           request: request([event(.duSprint, weeks: 10)],
+                                            days([(.tuesday, 45), (.thursday, 45), (.sunday, 90)]),
+                                            StudioSetup(experience: .intermediate, addsStrength: false),
+                                            AthleteProfile(experience: .intermediate, recentRunMinutesPerWeek: 90,
+                                                           longestRecentMinutes: [.running: 45, .cycling: 60],
+                                                           computedFor: start, recentMinutesPerWeek: [.cycling: 60]))))
         return out
     }()
 

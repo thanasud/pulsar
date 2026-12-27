@@ -145,7 +145,8 @@ internal fun ForgePlanBuilder(onBack: () -> Unit, onSaved: (String) -> Unit, adj
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember(context) { NoopPrefs.of(context) }
-    val usualEquipment = remember { com.noop.core.CoreTraining.effectiveEquipment(context).toList() }
+    // Read first in the page's one opening read; nothing below asks for it before the path ([intake]) is there.
+    var usualEquipment by remember { mutableStateOf<List<String>>(emptyList()) }
     val profiles = remember { prefs.getString("training.equipmentProfiles", null) }
     val detailed = remember { (prefs.getString("training.detailMode", null) ?: "detailed") == "detailed" }
     val firstWeekday = remember { if (prefs.getString("training.weekStartsOn", null) == "sunday") 1 else 2 }
@@ -192,6 +193,7 @@ internal fun ForgePlanBuilder(onBack: () -> Unit, onSaved: (String) -> Unit, adj
 
     LaunchedEffect(Unit) {
         t = core(context) { CorePlans.boardTexts() }
+        usualEquipment = core(context) { com.noop.core.CoreTraining.effectiveEquipment(context).toList() }
         val safety = CoreTrainingFlagship.safetyAnswers(context)
         if (coachOn && adjusting == null) {
             brief = core(context) { CorePlans.coachBrief(CoreTrainingFlagship.safetyJSON(context)) }
@@ -418,7 +420,7 @@ internal fun ForgePlanBuilder(onBack: () -> Unit, onSaved: (String) -> Unit, adj
                         }
                     }
                     if (movesDays) Text(tx("move_hint"), style = Forge.type.caption, color = Forge.colors.textTertiary)
-                    PlanReviewCard(shown.review, emptyMap(), shown.volumeRange, shown.volumeNote)
+                    PlanReviewCard(shown.review, emptyMap(), shown.volumeRange, shown.volumeNote, shown.regionRanges)
                     IfThenCard(answers, t, accent) { answers = it }
                     if (reopened != null) {
                         SaveCapsule(tx("save_changes"), accent, primary = true) { if (!busy) save(adjustingActive) }
@@ -941,13 +943,17 @@ private fun CardContent(card: String, a: BoardAnswers, t: Map<String, String>, p
             // Pregnancy and the months after a birth shape the plan at once (the safety layer); asked of whoever the
             // cycle is for, by the one shared rule (`plan.asksPregnancy`), as on the iPhone. A store-free core call.
             val context = LocalContext.current
-            val asksPregnancy = remember {
-                val profile = com.noop.ui.ProfileStore.from(context)
-                val args = org.json.JSONObject().put("sex", profile.sex).put("bodyFormulaSex", profile.bodyFormulaSex)
-                com.noop.core.SwiftCore.call("plan.asksPregnancy", args.toString()) == "true"
+            // Null while it is read: the question then joins the card, and is never shown to someone it is not for.
+            val lifeStage by produceCachedState<Pair<Boolean, String?>?>("plan.lifeStage", null) {
+                core(context) {
+                    val profile = com.noop.ui.ProfileStore.from(context)
+                    val args = org.json.JSONObject().put("sex", profile.sex).put("bodyFormulaSex", profile.bodyFormulaSex)
+                    (com.noop.core.SwiftCore.call("plan.asksPregnancy", args.toString()) == "true") to
+                        CoreTrainingFlagship.safetyAnswers(context).lifeState
+                }
             }
-            if (asksPregnancy) {
-                val stored = remember { CoreTrainingFlagship.safetyAnswers(context).lifeState }
+            if (lifeStage?.first == true) {
+                val stored = lifeStage?.second
                 Column(Modifier.fillMaxWidth().background(Forge.colors.surface.copy(alpha = 0.5f), RoundedCornerShape(22.dp))
                            .padding(ForgeMetrics.space4),
                        verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space3)) {
@@ -964,7 +970,9 @@ private fun CardContent(card: String, a: BoardAnswers, t: Map<String, String>, p
         }
         else -> Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space3)) {
             TileGrid(EATING) { g ->
-                ChoiceTile(eatingIcon(g), tx("eating.$g"), null, a.eating == g, eatingTint(g), Modifier.weight(1f)) { change(a.copy(eating = g)) }
+                // One line each, so the card's suggestion and note stand above the buttons (as on the iPhone).
+                ChoiceTile(eatingIcon(g), tx("eating.$g"), null, a.eating == g, eatingTint(g), Modifier.weight(1f),
+                           compact = true, fillsRow = true) { change(a.copy(eating = g)) }
             }
             ChoiceTile(Icons.Rounded.Restaurant, tx("not_now"), null, a.eating == null, Forge.colors.textSecondary,
                        Modifier.fillMaxWidth(), compact = true) {
@@ -1163,12 +1171,12 @@ private fun TileGrid(items: List<String>, tile: @Composable androidx.compose.fou
 
 @Composable
 private fun ChoiceTile(icon: ImageVector, title: String, caption: String?, chosen: Boolean, tint: Color,
-                       modifier: Modifier, compact: Boolean = false, onClick: () -> Unit) {
+                       modifier: Modifier, compact: Boolean = false, fillsRow: Boolean = false, onClick: () -> Unit) {
     val wash = Brush.linearGradient(listOf(tint.copy(alpha = 0.42f), tint.copy(alpha = 0.16f)))
     val scale by animateFloatAsState(if (chosen || compact) 1f else 0.985f, label = "tile")
     // One line, icon beside the words: for yes and no and other short answers that need no big tile (as on iOS).
     if (compact) {
-        Row(modifier.heightIn(min = 60.dp).clip(RoundedCornerShape(18.dp))
+        Row(modifier.heightIn(min = 60.dp).then(if (fillsRow) Modifier.fillMaxHeight() else Modifier).clip(RoundedCornerShape(18.dp))
                 .background(if (chosen) wash else SolidColor(Forge.colors.surface))
                 .clickable(onClick = onClick)
                 .semantics { selected = chosen; role = Role.Button }
@@ -1179,7 +1187,8 @@ private fun ChoiceTile(icon: ImageVector, title: String, caption: String?, chose
                 contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = null, tint = if (chosen) Forge.colors.onAccent else tint, modifier = Modifier.size(18.dp))
             }
-            Text(title, style = Forge.type.headline.merge(rounded), color = Forge.colors.text, maxLines = 1)
+            Text(title, style = Forge.type.headline.merge(rounded), color = Forge.colors.text,
+                 maxLines = if (fillsRow) 2 else 1)
         }
         return
     }

@@ -26,41 +26,15 @@ struct WatchPickerItem: Identifiable {
     var kind: Kind
 }
 
-/// A workout filling the screen, as on watchOS 26: the symbol large in its colour, the name below, a glow
-/// rising from the bottom and the Start button in the middle of the bottom row.
-struct WatchPickerPage<Leading: View, Trailing: View>: View {
-    /// A row's height while the list moves.
-    static var compactHeight: CGFloat { 80 }
+/// A workout as a row of the moving list: the symbol on black, the name small below, both centred. The row
+/// nearest the middle of the screen is drawn a little larger, the others shrink and fade towards the edges, so
+/// the one that will open is always the biggest.
+struct WatchPickerRow: View {
+    static let height: CGFloat = 80
 
     let item: WatchPickerItem
-    /// The height of the time and the buttons above the page, kept clear.
-    var topInset: CGFloat = 0
-    /// Shown as a row: the list is moving.
-    var compact = false
-    /// The row in the middle, the one that becomes the page when the list stops.
-    var focused = false
-    let start: () -> Void
-    @ViewBuilder var leading: () -> Leading
-    @ViewBuilder var trailing: () -> Trailing
-
-    private var isAdd: Bool {
-        if case .add = item.kind { return true }
-        return false
-    }
-
-    private var canStart: Bool {
-        if case .unavailable = item.kind { return false }
-        return true
-    }
 
     var body: some View {
-        if compact { row } else { page }
-    }
-
-    /// The workout as a row while the list moves: the symbol on black, the name small below, both
-    /// centred. The row nearest the middle of the screen is drawn a little larger, the others shrink and
-    /// fade towards the edges, so the one that will open is always the biggest.
-    private var row: some View {
         VStack(spacing: 2) {
             Image(systemName: item.symbol)
                 .font(.system(size: 40, weight: .semibold))
@@ -82,8 +56,74 @@ struct WatchPickerPage<Leading: View, Trailing: View>: View {
                 .opacity(1 - 0.55 * distance)
         }
     }
+}
 
-    private var page: some View {
+/// A workout filling the screen, as on watchOS 26: the symbol large in its colour, the name below, a glow
+/// rising from the bottom and the Start button in the middle of the bottom row. It lies over the list, so
+/// everything but its buttons lets a finger through to the rows.
+struct WatchPickerPage<Leading: View, Trailing: View>: View {
+    let item: WatchPickerItem
+    /// The height of the time and the buttons above the page, kept clear.
+    var topInset: CGFloat = 0
+    let start: () -> Void
+    /// By so many workouts, forwards or back: VoiceOver, and a swipe that starts on the buttons.
+    let move: (Int) -> Void
+    @ViewBuilder var leading: () -> Leading
+    @ViewBuilder var trailing: () -> Trailing
+
+    private var isAdd: Bool {
+        if case .add = item.kind { return true }
+        return false
+    }
+
+    private var canStart: Bool {
+        if case .unavailable = item.kind { return false }
+        return true
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            title.allowsHitTesting(false)
+            HStack {
+                leading()
+                Spacer()
+                Button(action: start) {
+                    Image(systemName: isAdd ? "plus" : "play.fill")
+                        .font(.system(size: 26, weight: .bold))
+                        .foregroundStyle(.black)
+                        .frame(width: 64, height: 64)
+                        .background(canStart ? item.color : ForgeWatchPalette.tileRaised, in: Circle())
+                }
+                .buttonStyle(.watchPress)
+                .disabled(!canStart)
+                .accessibilityLabel(isAdd ? Text("Add workout") : Text("Start \(item.title)"))
+                Spacer()
+                trailing()
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 18)
+            // The buttons lie over the list and keep a finger that starts on them, so their row turns the page.
+            .contentShape(Rectangle())
+            .highPriorityGesture(DragGesture(minimumDistance: 12).onEnded(swiped))
+        }
+        .padding(.horizontal, 8)
+        .background {
+            // Black underneath: the rows must not show through the page.
+            LinearGradient(colors: [.clear, .clear, item.color.opacity(0.45)], startPoint: .top, endPoint: .bottom)
+                .background(.black)
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// As far as the finger's own swing would have carried the rows, at least one and at most three.
+    private func swiped(_ drag: DragGesture.Value) {
+        guard abs(drag.translation.height) > abs(drag.translation.width) else { return }
+        let rows = (abs(drag.predictedEndTranslation.height) / WatchPickerRow.height).rounded()
+        let step = min(3, max(1, Int(rows)))
+        move(drag.translation.height < 0 ? step : -step)
+    }
+
+    private var title: some View {
         VStack(spacing: 4) {
             Color.clear.frame(height: topInset)
             Spacer(minLength: 0)
@@ -106,29 +146,10 @@ struct WatchPickerPage<Leading: View, Trailing: View>: View {
                     .lineLimit(2)
             }
             Spacer(minLength: 8)
-            HStack {
-                leading()
-                Spacer()
-                Button(action: start) {
-                    Image(systemName: isAdd ? "plus" : "play.fill")
-                        .font(.system(size: 26, weight: .bold))
-                        .foregroundStyle(.black)
-                        .frame(width: 64, height: 64)
-                        .background(canStart ? item.color : ForgeWatchPalette.tileRaised, in: Circle())
-                }
-                .buttonStyle(.watchPress)
-                .disabled(!canStart)
-                .accessibilityLabel(isAdd ? Text("Add workout") : Text("Start \(item.title)"))
-                Spacer()
-                trailing()
-            }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 18)
         }
-        .padding(.horizontal, 8)
-        .background {
-            LinearGradient(colors: [.black, .black, item.color.opacity(0.45)], startPoint: .top, endPoint: .bottom)
-        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityAdjustableAction { direction in move(direction == .increment ? 1 : -1) }
     }
 }
 
@@ -146,30 +167,35 @@ struct WatchPickerSideButton: View {
     }
 }
 
-/// Snaps the list to whole rows: a page at rest, a row while the list moves.
-struct WatchPickerSnap: ScrollTargetBehavior {
-    let rowHeight: CGFloat
-
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        guard rowHeight > 0 else { return }
-        target.rect.origin.y = (target.rect.origin.y / rowHeight).rounded() * rowHeight
-    }
-}
-
-/// Rows while the list moves, the page once it rests (watchOS 11 reports the scroll phase; on 10 the
-/// picker stays in pages).
+/// Rows while the list moves, the page once it rests (watchOS 11 reports the scroll phase; on 10 the page
+/// stays and changes with the row in the middle).
 struct WatchPickerCompactOnScroll: ViewModifier {
     @Binding var compact: Bool
+    @State private var settling: Task<Void, Never>?
+
+    /// The crown rests between two clicks of one turn. Only a real stop opens the page.
+    private static let rest = Duration.milliseconds(400)
 
     func body(content: Content) -> some View {
         if #available(watchOS 11.0, *) {
             content.onScrollPhaseChange { _, phase in
-                let moving = phase != .idle
-                guard moving != compact else { return }
-                withAnimation(.snappy(duration: 0.3)) { compact = moving }
+                settling?.cancel()
+                if phase == .idle {
+                    settling = Task { @MainActor in
+                        try? await Task.sleep(for: Self.rest)
+                        if !Task.isCancelled { set(false) }
+                    }
+                } else {
+                    set(true)
+                }
             }
         } else {
             content
         }
+    }
+
+    private func set(_ moving: Bool) {
+        guard moving != compact else { return }
+        withAnimation(.snappy(duration: 0.3)) { compact = moving }
     }
 }

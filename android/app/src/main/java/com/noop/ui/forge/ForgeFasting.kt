@@ -1,0 +1,301 @@
+package com.noop.ui.forge
+
+import android.annotation.SuppressLint
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.UnfoldMore
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.noop.R
+import com.noop.core.CoreFasting
+import com.noop.core.CoreShadow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+/**
+ * Fork (DX23876), Forge wave 2: the fasting timer on the Nutrition page, as iOS's `FoodFastingCard`. A plain clock
+ * beside the meals: idle it offers a length and Start; running it shows how long the fast has lasted, the time left
+ * when a length was chosen, and End. The fasts that ended today and yesterday stand under it, each deletable through
+ * the page's undo bar. No streaks, no badges, no phases. Every rule is the core's (`CoreFasting` over `FastingTimer`).
+ * A meal logged during a fast (the core notes it in `FoodLog.save`) brings its one question here.
+ */
+@Composable
+internal fun FoodFastingCard(undo: ForgeUndoState, pageRevision: Int) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val coreRevision by CoreShadow.dataRevision.collectAsState()
+    var state by remember { mutableStateOf<CoreFasting.State?>(null) }
+    var hidden by remember { mutableStateOf(emptySet<String>()) }
+    var picked by remember { mutableStateOf<Int?>(null) }
+    var pickedSet by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
+    // The page's own revision moves after a meal is logged, which is when the core may have a question waiting.
+    LaunchedEffect(coreRevision, pageRevision) {
+        val read = withContext(Dispatchers.IO) { CoreFasting.state(context) }
+        state = read
+        asking = read?.asksToEnd == true
+        FastingNotification.follow(context, read?.running)
+    }
+    val s = state ?: return
+    fun act(block: () -> Unit) = scope.launch { withContext(Dispatchers.IO) { block() } }
+
+    ForgeCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space3)) {
+            val running = s.running
+            if (running == null) {
+                // Idle with no fast ended today or yesterday: the timer's picture above Start. Decorative only.
+                // A strip, not the page's largest picture: the timer is idle (unslop round, 2026-12-19, as iOS).
+                if (s.ended.none { it.id !in hidden }) ForgePagePhoto(R.drawable.fasting_hero, height = 96.dp)
+                val chosen = if (pickedSet) picked else s.lastTargetMinutes
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FastingIcon()
+                    Spacer(Modifier.width(ForgeMetrics.space3))
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.w23_fasting_timer), style = Forge.type.body.copy(fontWeight = FontWeight.SemiBold),
+                             color = Forge.colors.text)
+                        FastingLengthMenu(chosen, s.choicesHours) { picked = it; pickedSet = true }
+                    }
+                    FastingPill(stringResource(R.string.w23_start), Icons.Rounded.PlayArrow) {
+                        act { CoreFasting.start(context, chosen) }
+                    }
+                }
+            } else {
+                FastingRunning(running, s.choicesHours, onEnd = { act { CoreFasting.stop(context) } },
+                               onLength = { minutes -> act { CoreFasting.setTarget(context, minutes) } })
+            }
+            s.ended.filter { it.id !in hidden }.forEach { line ->
+                HorizontalDivider(color = Forge.colors.divider, thickness = 0.5.dp)
+                FastingEndedRow(line) {
+                    hidden = hidden + line.id
+                    undo.offer(context.getString(R.string.w23_deleted_fast, line.durationText),
+                               failure = context.getString(R.string.w23_not_deleted_fast),
+                               undo = { hidden = hidden - line.id },
+                               commit = {
+                                   val removed = withContext(Dispatchers.IO) { CoreFasting.delete(context, line.id) }
+                                   hidden = hidden - line.id
+                                   removed
+                               })
+                }
+            }
+        }
+    }
+    if (asking) FastingQuestion(onAnswer = { end ->
+        asking = false
+        act { CoreFasting.answer(context, end) }
+    })
+}
+
+/** The running fast: since when, the time fasted ticking, End, the length and the time left. */
+@Composable
+private fun FastingRunning(running: CoreFasting.Running, choicesHours: List<Int>, onEnd: () -> Unit, onLength: (Int?) -> Unit) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
+    LaunchedEffect(running.id) { while (true) { now = System.currentTimeMillis() / 1000; delay(1000) } }
+    val elapsed = (now - running.startTs).coerceAtLeast(0)
+    Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space2)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FastingIcon()
+            Spacer(Modifier.width(ForgeMetrics.space3))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.w23_fasting_since, clockText(running.startTs)), style = Forge.type.footnote,
+                     color = Forge.colors.textSecondary)
+                Text(clockDuration(elapsed), style = Forge.type.title1, color = Forge.colors.text)
+            }
+            FastingPill(stringResource(R.string.w23_end_fast), Icons.Rounded.Stop, onClick = onEnd)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { FastingLengthMenu(running.targetMinutes, choicesHours, onLength) }
+            running.targetEndTs?.let { end ->
+                if (now >= end) {
+                    Text(stringResource(R.string.w23_length_reached), style = Forge.type.footnote, color = Forge.colors.textSecondary)
+                } else {
+                    Text(stringResource(R.string.w23_left), style = Forge.type.footnote, color = Forge.colors.textSecondary)
+                    Spacer(Modifier.width(4.dp))
+                    Text(clockDuration(end - now), style = Forge.type.captionNumber, color = Forge.colors.text)
+                }
+            }
+        }
+    }
+}
+
+/** An ended fast: "Fasted 16 h 10", from when to when, and a bin that hands it to the undo bar. */
+@Composable
+private fun FastingEndedRow(line: CoreFasting.Line, onDelete: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.w23_fasted, line.durationText), style = Forge.type.body, color = Forge.colors.text)
+            Text(stringResource(R.string.w23_time_range, clockText(line.startTs), clockText(line.endTs)), style = Forge.type.footnote,
+                 color = Forge.colors.textSecondary)
+        }
+        IconButton(onClick = onDelete) {
+            Icon(Icons.Rounded.Delete, stringResource(R.string.w23_delete), tint = Forge.colors.textSecondary)
+        }
+    }
+}
+
+@Composable
+private fun FastingIcon() {
+    Box(Modifier.size(34.dp).background(Forge.colors.nutritionAccent.copy(alpha = 0.35f), CircleShape), contentAlignment = Alignment.Center) {
+        Icon(Icons.Rounded.Timer, null, tint = Forge.colors.nutritionInk, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun FastingPill(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Row(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.background(Forge.colors.inset, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(icon, null, tint = Forge.colors.nutritionInk, modifier = Modifier.size(16.dp))
+            Text(text, style = Forge.type.footnote.copy(fontWeight = FontWeight.SemiBold), color = Forge.colors.nutritionInk)
+        }
+    }
+}
+
+/** The length picker: no set length, or one of the core's plain choices. */
+@Composable
+private fun FastingLengthMenu(selected: Int?, choicesHours: List<Int>, pick: (Int?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(Modifier.heightIn(min = 36.dp).clickable(role = Role.Button) { open = true }, verticalAlignment = Alignment.CenterVertically) {
+            Text(selected?.let { stringResource(R.string.w23_length, hoursText(it / 60)) } ?: stringResource(R.string.w23_no_length),
+                 style = Forge.type.footnote, color = Forge.colors.nutritionInk)
+            Icon(Icons.Rounded.UnfoldMore, null, tint = Forge.colors.nutritionInk, modifier = Modifier.size(14.dp))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.w23_no_length)) }, onClick = { open = false; pick(null) })
+            choicesHours.forEach { h ->
+                DropdownMenuItem(text = { Text(hoursText(h)) }, onClick = { open = false; pick(h * 60) })
+            }
+        }
+    }
+}
+
+/** The one question a meal logged during a fast asks: did it end the fast? Asked once per fast. */
+@Composable
+private fun FastingQuestion(onAnswer: (Boolean) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onAnswer(false) },
+        title = { Text(stringResource(R.string.w23_meal_question)) },
+        text = { Text(stringResource(R.string.w23_meal_question_body)) },
+        confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.w23_end_fast)) } },
+        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.w23_keep_fasting)) } },
+    )
+}
+
+@Composable
+private fun hoursText(hours: Int): String = stringResource(R.string.w23_hours, hours)
+
+internal fun clockText(epochSeconds: Long): String =
+    DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+        .format(Instant.ofEpochSecond(epochSeconds).atZone(ZoneId.systemDefault()))
+
+/** A running clock, "16:05:09", as iOS's `Text(timerInterval:)` draws one. */
+private fun clockDuration(seconds: Long): String {
+    val s = seconds.coerceAtLeast(0)
+    return "%d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60)
+}
+
+/**
+ * The ongoing notification while a fast runs (iOS shows a Live Activity): the system chronometer counts up from the
+ * start, so it needs no updates. It is the wearer's own running timer, posted only while it runs and only when
+ * notifications are allowed, never asked of the conversation ledger (`NotificationExemption.fastingTimer`).
+ */
+internal object FastingNotification {
+    private const val CHANNEL = "noop.fasting.timer"
+    private const val ID = 0x46_41_53 // "FAS"
+
+    @SuppressLint("MissingPermission") // guarded by areNotificationsEnabled()
+    fun follow(context: Context, running: CoreFasting.Running?) {
+        val manager = NotificationManagerCompat.from(context)
+        if (running == null) { manager.cancel(ID); return }
+        if (!manager.areNotificationsEnabled()) return
+        ensureChannel(context)
+        val text = running.targetEndTs?.let { context.getString(R.string.w23_notif_until, clockText(it)) }
+        val n = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_heart)
+            .setContentTitle(context.getString(R.string.w23_fasting))
+            .apply { if (text != null) setContentText(text) }
+            .setUsesChronometer(true)
+            .setWhen(running.startTs * 1000)
+            .setShowWhen(true)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(PendingIntent.getActivity(context, ID, com.noop.ui.appLaunchIntent(context),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .build()
+        runCatching { manager.notify(ID, n) }
+    }
+
+    private fun ensureChannel(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (manager.getNotificationChannel(CHANNEL) != null) return
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL, context.getString(R.string.w23_channel), NotificationManager.IMPORTANCE_LOW)
+                .apply { setSound(null, null); enableVibration(false); setShowBadge(false) })
+    }
+}
+
+/** The Log sheet's one tap (as iOS `ForgeFastingModel.toggle`): starts a fast with the last length, or ends it. */
+internal fun toggleFast(context: Context) {
+    val state = CoreFasting.state(context) ?: return
+    if (state.running == null) CoreFasting.start(context, state.lastTargetMinutes) else CoreFasting.stop(context)
+    FastingNotification.follow(context, CoreFasting.state(context)?.running)
+}

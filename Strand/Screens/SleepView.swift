@@ -334,22 +334,6 @@ struct SleepView: View {
         return Double(c.hour ?? 0) + Double(c.minute ?? 0) / 60.0
     }
 
-    /// The compact "Customize" affordance above the arrangeable cards — opens the Arrange sheet. Mirrors
-    /// the Today tab's arrange entry and the Android Sleep affordance.
-    private var sleepArrangeAffordance: some View {
-        HStack(spacing: 0) {
-            Spacer()
-            Button {
-                showSleepCustomize = true
-            } label: {
-                Label("Customize", systemImage: "slider.horizontal.3")
-                    .font(StrandFont.footnote)
-                    .foregroundStyle(StrandPalette.textTertiary)
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
     /// Immersive Rest-world hero: compact Bevel-like hierarchy — centered "Sleep", muted circular
     /// performance ring, state word, source badge. Night scene lives on ScreenScaffold.topBackground
     /// (fixed under the status bar); this column only owns the readable content. Presentation-only.
@@ -411,7 +395,7 @@ struct SleepView: View {
                     .padding(.vertical, NoopMetrics.space5)
                     .accessibilityElement(children: .combine)
                 }
-                SourceBadge(score != nil ? heroSource(for: night) : (repo.activeDeviceIsOura ? "Oura" : "On-device"), tint: StrandPalette.restColor)
+                SourceBadge(score != nil ? heroSource(for: night) : deviceSourceKey, tint: StrandPalette.restColor)
             }
             if heroUsesLiquidStyle {
                 // A subtle night atmosphere sits behind the liquid hero ONLY (faint indigo wash + crescent
@@ -490,7 +474,15 @@ struct SleepView: View {
     private func heroSource(for night: Night) -> LocalizedStringKey {
         let wakeDay = Repository.localDayKey(Date(timeIntervalSince1970: TimeInterval(night.session.endTs)))
         if repo.importedSleep[wakeDay]?.performancePct != nil { return "Whoop" }
-        return repo.activeDeviceIsOura ? "Oura" : "On-device"
+        return deviceSourceKey
+    }
+
+    /// The source a night carries when no WHOOP import covers it: the ring or the watch that provided it, or
+    /// NOOP's own staging.
+    private var deviceSourceKey: LocalizedStringKey {
+        if repo.activeDeviceIsOura { return "Oura" }
+        if repo.activeDeviceIsAppleWatch { return "Apple Watch" }
+        return "On-device"
     }
 
     // MARK: - Provenance for the displayed night (COMPONENT 4, spec 2026-06-20)
@@ -510,6 +502,8 @@ struct SleepView: View {
         // NOOP computation. WHOOP import still wins above; only a night surfaced under a live Oura strap
         // reaches here as "Oura".
         if repo.activeDeviceIsOura { return String(localized: "Oura") }
+        // A watch night is Apple's own (bed, wake and stages), so it is named, as the ring's is.
+        if repo.activeDeviceIsAppleWatch { return "Apple Watch" }
         return String(localized: "On-device")
     }
 
@@ -696,6 +690,7 @@ struct SleepView: View {
         // "stages approximate (on-device)" one that describes NOOP's own sparse-motion staging.
         let stageCaption = repo.activeDeviceIsOura
             ? String(localized: "raw on-device stages")
+            : repo.activeDeviceIsAppleWatch ? String(localized: "stages from your Apple Watch")
             : String(localized: "stages approximate (on-device)")
         let subtitle = isPersisted
             ? String(localized: "\(durationText(night.timeInBed)) in bed · \(efficiencyText(night)) efficiency · \(stageCaption)")
@@ -1302,7 +1297,7 @@ struct SleepView: View {
         // Light display smoothing (90s) keeps WHOOP's fine tick texture while dropping epoch noise;
         // the hypnogram needed 300s because stages shared one staircase — rows tolerate detail.
         let smoothed = Hypnogram.displaySmoothed(intervals.sorted { $0.start < $1.start }, minDuration: 90)
-        let origin = smoothed.first?.start ?? 0
+        let origin = Night.chartOrigin
         let span = max(1, (smoothed.map(\.end).max() ?? 1) - origin)
         VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             // WHOOP's hero pair: HOURS OF SLEEP + RESTORATIVE SLEEP (deep + REM), each against
@@ -1780,7 +1775,7 @@ struct SleepView: View {
 
     private func efficiencyText(_ night: Night) -> String {
         let e = efficiencyPct(night)
-        return e.map { "\(Int($0.rounded()))%" } ?? "—"
+        return e.map { UnitFormatter.percent($0) } ?? "—"
     }
 
     /// Efficiency in percent, through the one resolver every sleep screen reads (`Night.efficiencyPct`,
@@ -2661,6 +2656,7 @@ struct SleepTimeEditor: View {
         .environmentObject(repo)
         .environmentObject(LiveState())
         .environmentObject(AppModel())
+        .environmentObject(LiveHeartRate())
         .environmentObject(IntelligenceEngine(repo: repo, profile: ProfileStore(), deviceId: "preview"))
         .frame(width: 980, height: 1180)
         .preferredColorScheme(.dark)

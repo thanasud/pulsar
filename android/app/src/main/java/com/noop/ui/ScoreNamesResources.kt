@@ -30,10 +30,11 @@ object ScoreNames {
     /** Whether the app's language has translated score names, so the switch would change anything. */
     fun translatedHere(): Boolean = java.util.Locale.getDefault().language in translated
 
-    fun set(context: Context, on: Boolean) {
+    /** The caller recreates the activity after it. */
+    suspend fun set(context: Context, on: Boolean) {
         context.getSharedPreferences("noop_prefs", Context.MODE_PRIVATE).edit().putBoolean(KEY, on).commit()
         // The text the shared core writes follows at once, as it does for a language change.
-        com.noop.core.CoreShadow.applyLanguage(context)
+        AppLanguagePrefs.applyToCore(context)
     }
 
     /** [base] reading the translated-name variants, when the wearer chose them. */
@@ -47,6 +48,9 @@ object ScoreNames {
 @Suppress("DEPRECATION")
 internal class ScoreNamesResources(private val base: Resources) :
     Resources(base.assets, base.displayMetrics, base.configuration) {
+
+    /** The phone was turned or went dark: these resources are a copy, so the system does not tell them. */
+    fun follow() = updateConfiguration(base.configuration, base.displayMetrics)
 
     /** id → variant id, 0 when the string has none. Filled on first use of each id. */
     private val variants = SparseIntArray()

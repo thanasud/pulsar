@@ -32,7 +32,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -52,7 +55,7 @@ import com.noop.R
 import com.noop.analytics.HrvAnalyzer
 import com.noop.data.OuraRespScale
 import com.noop.protocol.DeviceFamily
-import com.noop.protocol.skinTempCelsius
+import com.noop.protocol.timelineSkinTemperature
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -96,28 +99,26 @@ fun FullDayChartScreen(vm: AppViewModel, onBack: () -> Unit) {
     // through the device manager banks its raw under its own fresh id, so a pinned "my-whoop" read left
     // the timeline empty. HR additionally reads the active ∪ canonical union (see [readTimeline]) so the
     // re-added strap's live curve AND the canonical import history both surface. Single-WHOOP install
-    // resolves to "my-whoop" ⇒ byte-identical reads.
-    val deviceId = vm.activeStrapId
+    // resolves to "my-whoop" ⇒ byte-identical reads. Collected, not read once: the source can change while this
+    // screen is open.
+    val activeId by vm.activeStrapIdFlow.collectAsStateWithLifecycle()
+    val deviceId = activeId ?: vm.activeStrapId
     val recentDays by vm.recentDays.collectAsStateWithLifecycle()
 
-    // Today's local calendar midnight — the clamp the day stepper can never pass.
-    val todayStart = remember {
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }
-        cal.timeInMillis / 1000
-    }
-    // The day being shown … +24h. Mutable so the user can step back to days that actually have data
-    // instead of a possibly-empty today (#597 — was today-only with no way back).
+    // The logical day's local midnight (it rolls at 04:00, as on iOS) — the clamp the day stepper can never pass. Read again below, so it moves on
+    // while the screen stays open.
+    var zone by remember { mutableStateOf(ZoneId.systemDefault()) }
+    var todayStart by remember { mutableStateOf(logicalDayNow(zone).atStartOfDay(zone).toEpochSecond()) }
+    // The shown calendar day, up to the following local midnight. Mutable so the user can step back to days that
+    // actually have data instead of a possibly-empty today (#597 — was today-only with no way back).
     var dayStartSec by remember { mutableStateOf(todayStart) }
     var didLand by remember { mutableStateOf(false) }
-    val dayBounds = dayStartSec..(dayStartSec + 86_400)
+    val dayBounds = dayStartSec..(timelineDayStart(dayStartSec, 1))
     // #986: a continuous left-drag can scroll back to the shown day plus the two before it (a rolling 3-day
     // window), so older HR is reachable by dragging, not only the day-stepper. Deliberately bounded so one
     // drag can't fling through weeks; the reload keys on the visible window so panned-to days load, and a day
     // with no data falls to the empty state (parity with iOS FullDayChartView.panBounds).
-    val panBounds = (dayStartSec - 2 * 86_400)..(dayStartSec + 86_400)
+    val panBounds = (timelineDayStart(dayStartSec, -2))..(timelineDayStart(dayStartSec, 1))
 
     var metric by remember { mutableStateOf(TimelineMetric.Hr) }
     var ownedOnly by remember { mutableStateOf(true) }
@@ -128,8 +129,10 @@ fun FullDayChartScreen(vm: AppViewModel, onBack: () -> Unit) {
     // 4.0-v24 with data on other days would contradict itself. `ever*` default true (assume produced) so a
     // 4.0-v24 never flashes the wrong message before the async reads resolve.
     var isWhoop5 by remember { mutableStateOf(false) }
+    // Respiration is unsupported on EVERY WHOOP (4.0, 5/MG, the legacy "WHOOP" label): none sends a breathing
+    // stream; a 4.0's stored @80 is an optical control word (#2945). Mirrors iOS `activeStrapIsWhoop`.
+    var isWhoop by remember { mutableStateOf(false) }
     var everSpo2 by remember { mutableStateOf(true) }
-    var everResp by remember { mutableStateOf(true) }
     // What the source pill calls the owned source: the active device's registry display name (nickname,
     // else "Brand Model"), so an active Oura ring reads "Oura …" over the ring's own series instead of the
     // strap label this row shipped with. null (no registry row) keeps the legacy "My WHOOP". Mirrors iOS
@@ -144,13 +147,34 @@ fun FullDayChartScreen(vm: AppViewModel, onBack: () -> Unit) {
         // and false for a non-WHOOP device whose banked stream that estimate refuses.
         val whoop5 = DeviceFamily.isWhoop5Registry(d?.model, d?.brand)
         isWhoop5 = whoop5
+        isWhoop = !OuraRespScale.isRingRateStream(deviceId) && DeviceFamily.forRegistryDevice(d?.model, d?.brand) != null
         val now = System.currentTimeMillis() / 1000
         everSpo2 = !whoop5 || runCatching { vm.repo.spo2Samples(deviceId, 0, now, 1) }.getOrDefault(emptyList()).isNotEmpty()
-        everResp = !whoop5 || runCatching { vm.repo.respSamples(deviceId, 0, now, 1) }.getOrDefault(emptyList()).isNotEmpty()
     }
     // The visible window the gestures drive; null → the whole day.
     var window by remember { mutableStateOf<LongRange?>(null) }
     val visible = window ?: dayBounds
+
+    // Midnight or a new time zone can pass while the screen is open. Every minute, and on each return to it, today
+    // is read again; a new zone keeps the shown DATE and moves its edges, so the labels and the stepper still agree.
+    // Never past today: after a flight west the shown date can still be tomorrow there.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                val current = ZoneId.systemDefault()
+                val today = logicalDayNow(current).atStartOfDay(current).toEpochSecond()
+                val shown = timelineDayInZone(dayStartSec, from = zone, to = current, todayStart = today)
+                if (shown != dayStartSec) {
+                    dayStartSec = shown
+                    window = null
+                }
+                zone = current
+                todayStart = today
+                delay(60_000)
+            }
+        }
+    }
 
     // #597 / #863 , one-shot: open on the most recent day that has DATA, so a just-synced-history user
     // (and a calibrating 4.0 that has banked raw HR but no scored DailyMetric yet) lands on real data
@@ -181,10 +205,11 @@ fun FullDayChartScreen(vm: AppViewModel, onBack: () -> Unit) {
         }
     }
 
-    var points by remember { mutableStateOf<List<TimelinePoint>>(emptyList()) }
-    var isRaw by remember { mutableStateOf(false) }
-    var bucketSeconds by remember { mutableStateOf(0L) }
-    var loading by remember { mutableStateOf(true) }
+    // Per source: another device starts with no points, so the last one's curve never stands under its name.
+    var points by remember(deviceId) { mutableStateOf<List<TimelinePoint>>(emptyList()) }
+    var isRaw by remember(deviceId) { mutableStateOf(false) }
+    var bucketSeconds by remember(deviceId) { mutableStateOf(0L) }
+    var loading by remember(deviceId) { mutableStateOf(true) }
 
     // Imperial/Metric temperature preference (#101) — skin temp is stored/read in °C, so when the user
     // has °F selected the chart line, y-axis, stats AND readout need the converted number, not just a
@@ -209,8 +234,10 @@ fun FullDayChartScreen(vm: AppViewModel, onBack: () -> Unit) {
         chartTimeTicks(visible.first, visible.last, ZoneId.systemDefault(), deepZoom = true)
     }
 
-    // Re-read on metric / source / settled-window / fresh-data change. The DB read picks raw vs buckets.
-    LaunchedEffect(metric, ownedOnly, visible.first, visible.last, recentDays) {
+    // Re-read on device / metric / source / settled-window / fresh-data change. The DB read picks raw vs buckets,
+    // and takes the device from the key, so a read can never be for another device than the one it is keyed on.
+    val query = TimelineQuery(deviceId, metric, visible.first, visible.last)
+    LaunchedEffect(query, ownedOnly, recentDays) {
         // PERF (#scroll-jank): a pinch/pan reports a NEW window on every gesture frame, each of which
         // re-keys this effect and previously fired a fresh Room query mid-gesture (heavy, on every
         // frame). Debounce by sleeping first: while the window is still moving, the next frame re-keys
@@ -222,12 +249,10 @@ fun FullDayChartScreen(vm: AppViewModel, onBack: () -> Unit) {
         // the settled window still issues exactly the same query and renders identically.
         delay(130)
         loading = true
-        val from = visible.first
-        val to = visible.last
-        val bucket = timelineBucketSeconds(to - from, targetPoints = 600)
+        val bucket = timelineBucketSeconds(query.to - query.from, targetPoints = 600)
         bucketSeconds = bucket
         isRaw = bucket <= 1L
-        points = readTimeline(vm, deviceId, metric, from, to, bucket)
+        points = readTimeline(vm, query.deviceId, query.metric, query.from, query.to, bucket)
         loading = false
     }
 
@@ -314,11 +339,12 @@ fun FullDayChartScreen(vm: AppViewModel, onBack: () -> Unit) {
                             loading && points.isEmpty() ->
                                 Text(stringResource(R.string.timeline_loading_day), style = NoopType.footnote, color = Palette.textTertiary)
                             points.isEmpty() -> {
-                                // #623: the metric is genuinely UNSUPPORTED on this strap only when it's a
-                                // 5.0-family strap that has never produced it — not merely an empty window.
-                                val metricUnsupported = ownedOnly && isWhoop5 && when (metric) {
-                                    TimelineMetric.Spo2 -> !everSpo2
-                                    TimelineMetric.Respiration -> !everResp
+                                // #623: the metric is genuinely UNSUPPORTED on this strap — SpO2 on a 4.0 or on a
+                                // 5.0-family strap that has never produced it, respiration on any WHOOP — not merely an
+                                // empty window.
+                                val metricUnsupported = ownedOnly && when (metric) {
+                                    TimelineMetric.Spo2 -> if (isWhoop5) !everSpo2 else isWhoop
+                                    TimelineMetric.Respiration -> isWhoop
                                     else -> false
                                 }
                                 EmptyTimelineState(metric, ownedOnly, metricUnsupported)
@@ -396,6 +422,18 @@ fun FullDayChartScreen(vm: AppViewModel, onBack: () -> Unit) {
     }
 }
 
+/** What one read of the chart asks for. */
+private data class TimelineQuery(val deviceId: String, val metric: TimelineMetric, val from: Long, val to: Long)
+
+/**
+ * One stored SpO2 row as the Deep Timeline draws it, or null to leave it out. A ring stores its reading in `red`
+ * with `ir` = 0. A WHOOP 4.0 v24 row carries two words that are the long-term averages of the strap's capacitive
+ * wear sensor (@68 / @70), not red and infrared light, so neither they nor their ratio are drawn. Twin of Swift
+ * `Repository.spo2TimelineValue(red:ir:)`, with the same 50..110 display gate.
+ */
+internal fun spo2TimelineValue(red: Int, ir: Int): Double? =
+    if (ir > 0 || red !in 50..110) null else red.toDouble()
+
 @Composable
 private fun EmptyTimelineState(metric: TimelineMetric, ownedOnly: Boolean, metricUnsupported: Boolean) {
     Column(
@@ -405,11 +443,10 @@ private fun EmptyTimelineState(metric: TimelineMetric, ownedOnly: Boolean, metri
     ) {
         Text(stringResource(R.string.timeline_empty_metric, metric.title.lowercase(Locale.US)),
             style = NoopType.body, color = Palette.textSecondary)
-        // #623: when SpO2 / raw respiration is genuinely unsupported on this strap (a 5.0-family strap that
-        // has never produced it — those are 4.0-only wire signals), say so instead of a generic "nothing
-        // offloaded" that reads as broken, and point respiration at the Health screen where the R-R/RSA
-        // estimate surfaces. [metricUnsupported] already folds in the family + never-produced + ownedOnly
-        // gate, so a 4.0-v24 with data on other days keeps the generic message.
+        // #623: when SpO2 (a 5.0-family strap that has never produced it) or respiration (any WHOOP) is
+        // genuinely unsupported on this strap, say so instead of a generic "nothing offloaded" that reads as
+        // broken, and point respiration at the Health screen where the R-R/RSA estimate surfaces.
+        // [metricUnsupported] already folds in the family + never-produced + ownedOnly gate.
         val reason = when {
             metricUnsupported && metric == TimelineMetric.Spo2 ->
                 stringResource(R.string.timeline_spo2_not_on_whoop5)
@@ -480,9 +517,9 @@ private suspend fun readTimeline(
         }
         TimelineMetric.Spo2 ->
             runCatching { repo.spo2Samples(deviceId, from, to, 200_000) }.getOrDefault(emptyList())
-                .mapNotNull { if (it.ir > 0) TimelinePoint(it.ts, it.red.toDouble() / it.ir) else null }
+                .mapNotNull { row -> spo2TimelineValue(row.red, row.ir)?.let { TimelinePoint(row.ts, it) } }
         TimelineMetric.SkinTemp -> {
-            // #938: family-aware raw→°C — 5/MG centidegrees (raw/100, #156), a WHOOP 4.0 v24 raw ADC map.
+            // #938: family-aware raw→°C — 5/MG centidegrees (raw/100, #156), WHOOP 4.0 decidegrees from @76.
             // The registry-model-label → family mapping lives in DeviceFamily.forRegistryDevice (#171).
             // A non-WHOOP device (null) shares the non-4.0 scale, so coalesce to WHOOP5 — same conversion
             // as before; brand-awareness just stops it claiming to be a WHOOP (#1086).
@@ -491,15 +528,18 @@ private suspend fun readTimeline(
                 .firstOrNull { it.id == deviceId }
             val family = DeviceFamily.forRegistryDevice(d?.model, d?.brand) ?: DeviceFamily.WHOOP5
             runCatching { repo.skinTempSamples(deviceId, from, to, 200_000) }.getOrDefault(emptyList())
-                .map { TimelinePoint(it.ts, skinTempCelsius(it.raw, family)) }
+                .mapNotNull { sample ->
+                    timelineSkinTemperature(sample.raw, family)?.let { TimelinePoint(sample.ts, it) }
+                }
         }
         TimelineMetric.Respiration ->
-            // Two quantities share this table: a WHOOP's raw respiration ADC waveform (plotted verbatim,
-            // as before) and an Oura ring's own per-window RATE in milli-bpm (0x6A instrumentation), which
-            // is scaled back to breaths/min so the track reads as ~14-16 instead of ~14,375.
-            // `OuraRespScale` is the single place that mapping lives. Mirrors Swift.
-            runCatching { repo.respSamples(deviceId, from, to, 200_000) }.getOrDefault(emptyList())
-                .map { TimelinePoint(it.ts, OuraRespScale.displayValue(it.raw, deviceId)) }
+            // Only a device that measures a breathing RATE has rows to show: an Oura ring (0x6A) or a watch
+            // read through a health platform, stored in milli-bpm and plotted as breaths/min. A WHOOP's rows
+            // are the 4.0 @80 optical slot-control word (#2945), not breathing, so they are not read at all;
+            // the rows stay stored. `OuraRespScale` is the single place that rule lives. Mirrors Swift.
+            if (!OuraRespScale.isRingRateStream(deviceId)) emptyList()
+            else runCatching { repo.respSamples(deviceId, from, to, 200_000) }.getOrDefault(emptyList())
+                .mapNotNull { row -> OuraRespScale.timelineRate(row.raw, deviceId)?.let { TimelinePoint(row.ts, it) } }
         TimelineMetric.Motion ->
             runCatching { repo.gravitySamplesUnion(deviceId, from, to, 200_000) }.getOrDefault(emptyList())
                 .map { TimelinePoint(it.ts, kotlin.math.sqrt(it.x * it.x + it.y * it.y + it.z * it.z)) }
@@ -547,9 +587,9 @@ fun downsampleTimeline(points: List<TimelinePoint>, bucketSeconds: Long): List<T
 
 private fun resolutionSubtitle(points: List<TimelinePoint>, isRaw: Boolean, bucketSeconds: Long): String {
     if (points.isEmpty()) return "—"
-    if (isRaw) return "Raw · per second"
+    if (isRaw) return com.noop.core.StudioText.t("Raw · per second")
     val m = bucketSeconds / 60
-    return if (m >= 1) "$m-minute average" else "${bucketSeconds}-second average"
+    return if (m >= 1) com.noop.core.StudioText.t("%lld-minute average", m) else com.noop.core.StudioText.t("%lld-second average", bucketSeconds)
 }
 
 private fun metricColor(metric: TimelineMetric): Color = when (metric) {
@@ -566,6 +606,7 @@ private fun unitSuffix(metric: TimelineMetric, tempUnit: TemperatureUnit): Strin
     TimelineMetric.SkinTemp -> UnitFormatter.temperatureUnit(tempUnit)   // #101: °C / °F per preference
     TimelineMetric.Hrv -> " ms"
     TimelineMetric.Movement -> " s"   // seconds of movement per ~30 s window (ring's 0x47 activity)
+    TimelineMetric.Respiration -> " br/min"   // only breathing rates reach this track (OuraRespScale)
     else -> ""
 }
 
@@ -629,9 +670,9 @@ internal fun landTargetDayStart(
 
 /** "Today" / "Yesterday" / "Wed 18 Jun" label for the Deep Timeline day stepper (#597). */
 private fun dayLabel(dayStartSec: Long, todayStart: Long): String = when (dayStartSec) {
-    todayStart -> "Today"
-    todayStart - 86_400 -> "Yesterday"
-    else -> java.text.SimpleDateFormat("EEE d MMM", Locale.US).format(java.util.Date(dayStartSec * 1000))
+    todayStart -> uiString(com.noop.R.string.nav_today)
+    timelineDayStart(todayStart, -1) -> uiString(com.noop.R.string.today_day_yesterday)
+    else -> java.text.SimpleDateFormat(displayDatePattern("EEEdMMM"), Locale.getDefault()).format(java.util.Date(dayStartSec * 1000))
 }
 
 // MARK: - X-axis time labels
@@ -720,7 +761,7 @@ private fun TimelineDayStepper(dayStartSec: Long, todayStart: Long, onStep: (Lon
         Text(
             "‹", style = NoopType.title2, color = Palette.accent,
             modifier = Modifier
-                .clickable { onStep(dayStartSec - 86_400) }
+                .clickable { onStep(timelineDayStart(dayStartSec, -1)) }
                 .padding(horizontal = 12.dp, vertical = 2.dp),
         )
         Spacer(Modifier.weight(1f))
@@ -730,7 +771,7 @@ private fun TimelineDayStepper(dayStartSec: Long, todayStart: Long, onStep: (Lon
         Text(
             "›", style = NoopType.title2, color = if (onLatest) Palette.textTertiary else Palette.accent,
             modifier = Modifier
-                .then(if (onLatest) Modifier else Modifier.clickable { onStep(dayStartSec + 86_400) })
+                .then(if (onLatest) Modifier else Modifier.clickable { onStep(timelineDayStart(dayStartSec, 1)) })
                 .padding(horizontal = 12.dp, vertical = 2.dp),
         )
     }

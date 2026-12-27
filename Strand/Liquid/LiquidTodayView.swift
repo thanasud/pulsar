@@ -17,19 +17,6 @@ import WhoopStore
 import StrandCore
 import StrandAnalytics
 
-/// Size for the Today header's round controls, in one place because the buttons live in several separate
-/// views (`LiquidAddButton`, the profile avatar, and earlier the battery, Arrange, Coach and Updates-bell
-/// buttons) and drifted apart otherwise. One uniform size for the whole cluster.
-///
-/// It is now an ALIAS for the design system's `compactControlSize` rather than this fork's own 30pt: the
-/// charge/sync indicator (#837) sizes its ring and its expanded capsule off that token, and a header
-/// where one control is 6pt smaller than the one beside it reads as a mistake. Kept as a named constant
-/// so the several call sites keep saying what they mean.
-enum LiquidHeaderMetrics {
-    /// Every header control: profile, coach, add, battery, bell, arrange.
-    static let control: CGFloat = NoopMetrics.compactControlSize
-}
-
 /// Pure policy for the Liquid hero's edge treatment. The fill follows the user's card-opacity setting,
 /// while the edge stays independently legible against a plain canvas, sky, or custom photograph.
 /// Analysis migration required: no. This resolves presentation chrome only.
@@ -478,7 +465,6 @@ struct LiquidTodayView: View {
     /// The per-field SpO₂ / skin-temperature carries (see the caches), read O(1). Like `vitalsDay`,
     /// non-nil only at offset 0 — a navigated past day carries nothing.
     private var spo2Day: DailyMetric? { cachedSpo2Day }
-    private var skinTempDay: DailyMetric? { cachedSkinTempDay }
     /// The prior-day RESPIRATORY carry (#1331): staleness-bounded, so a recent missed night reads the last
     /// real value while a weeks-old one honestly shows "No Data". Non-nil only at offset 0.
     private var respDay: DailyMetric? { cachedRespDay }
@@ -2083,7 +2069,7 @@ struct LiquidTodayView: View {
                 onAction: { destination in
                     switch destination {
                     case .chargeBreakdown: showChargeBreakdown = true
-                    case .goalJourney, .plan, .liveSession, .none: break
+                    case .goalJourney, .plan, .liveSession, .none, .morningLetter, .journalYesterday: break
                     }
                 },
                 onDismiss: { snoozeMomentum(top.kind) },
@@ -2887,7 +2873,7 @@ struct LiquidTodayView: View {
         // #989: today's hydration total + goal. One metricSeries row + a UserDefaults read, same as classic
         // TodayView.reloadHydration(). Cleared when the feature is off so the card can't show a stale total.
         if hydrationEnabled {
-            next.hydrationTotalML = await repo.hydrationTotal(day: Repository.localDayKey(Date()))
+            next.hydrationTotalML = await repo.hydrationTotal(day: Repository.logicalDayKey(Date()))
             next.hydrationGoalML = repo.hydrationGoalML(profileSex: profile.sex)
         } else {
             next.hydrationTotalML = nil
@@ -3137,7 +3123,7 @@ struct LiquidTodayView: View {
     // MARK: - Derived (sync, off repo.today / repo.days)
 
     /// Cached in load() — ReadinessEngine.evaluate scans the full history and was invoked ~3× per body
-    /// pass (readinessWord + synthLine + readiness.summary). The fallback runs only in the brief window
+    /// pass (readinessWord + readiness.summary). The fallback runs only in the brief window
     /// before the first load() populates the cache.
     private var readiness: ReadinessEngine.Readiness {
         cachedReadiness ?? ReadinessEngine.evaluate(days: repo.days, today: cachedDisplayDay?.day,
@@ -3181,26 +3167,6 @@ struct LiquidTodayView: View {
         case .balanced: return String(localized: "Maintain")
         case .strained, .rundown: return String(localized: "readiness.rest", defaultValue: "Rest")
         case .insufficient: return nil
-        }
-    }
-
-    private var synthLine: String {
-        // #612: when still calibrating BECAUSE the strap stopped delivering nights (connected, but no new
-        // night for > staleDays), say so directly instead of "still learning your baseline" — the honest
-        // calibrating state with its reason attached. `stale` is always > staleDays (14), so always plural.
-        if readiness.level == .insufficient,
-           let stale = Baselines.nightsSinceNewestValidNight(dayKeys: repo.days.map(\.day),
-                                                             nightlyHrv: repo.days.map(\.avgHrv),
-                                                             today: Repository.logicalDayKey(Date())),
-           stale > Baselines.staleDays {
-            return String(localized: "No new nights from your strap for \(stale) days. Check it's connected and saving data.")
-        }
-        switch readiness.level {
-        case .primed: return String(localized: "You're primed. A hard session should land well today.")
-        case .balanced: return String(localized: "You're in a good spot for training.")
-        case .strained: return String(localized: "Signals are down a touch. Keep it easy today.")
-        case .rundown: return String(localized: "Several recovery signals are down. Prioritise rest today.")
-        case .insufficient: return String(localized: "Still learning your baseline. A few more nights and this fills in.")
         }
     }
 
@@ -3496,7 +3462,7 @@ private struct LiquidWordmark: View {
         .task(id: pulsePeriod) { restartPulse() }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("Updates")
+        .accessibilityLabel("Inbox")
         .accessibilityValue(updateStore.unreadCount > 0 ? Text("\(updateStore.unreadCount) unread") : Text(""))
         .accessibilityAction { onOpen() }
     }
@@ -3800,35 +3766,6 @@ private struct LiquidFullWidthNavigationAction: View {
     }
 }
 
-/// Static technical grid behind the live trace. Canvas draws only when layout/style changes, so the
-/// incoming heart-rate samples remain the card's sole animation driver.
-private struct LiquidHeartRateGrid: View {
-    var body: some View {
-        Canvas { context, size in
-            var path = Path()
-            let columns = 8
-            let rows = 4
-
-            for column in 1..<columns {
-                let x = size.width * CGFloat(column) / CGFloat(columns)
-                path.move(to: CGPoint(x: x, y: 0))
-                path.addLine(to: CGPoint(x: x, y: size.height))
-            }
-            for row in 1..<rows {
-                let y = size.height * CGFloat(row) / CGFloat(rows)
-                path.move(to: CGPoint(x: 0, y: y))
-                path.addLine(to: CGPoint(x: size.width, y: y))
-            }
-
-            context.stroke(path,
-                           with: .color(StrandPalette.hairline.opacity(0.34)),
-                           lineWidth: 0.5)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
 extension LiquidTodayView {
     /// What the strap-battery ring can honestly say, resolved from the three live signals it has.
     /// Pure + static so the truth table is testable with no strap (`LiquidBatteryDisplayTests`).
@@ -4009,35 +3946,6 @@ private extension View {
         }
     }
 
-    /// Exact-bounds glass for the charge-to-sync morph. The same Capsule stretches only while its label
-    /// expands. Not `nativeLiquidGlassButtonChrome(capsule:)`: `.buttonBorderShape(.capsule)` applies the
-    /// system's capsule metrics, which pad wider than tall and render the compact 36-point state as a
-    /// pill — hence the manual, equal padding here, which keeps it circular.
-    ///
-    /// iOS 26 matches the sibling `.glass` circles, whose own `.small` chrome insets the label by the
-    /// same amount. The fallbacks add no padding: their siblings draw the material straight onto a
-    /// 36-point label, so a Capsule over the identical 36×36 frame is already that circle.
-    @ViewBuilder
-    func nativeLiquidGlassSyncButton() -> some View {
-        #if os(iOS)
-        if #available(iOS 26.0, *) {
-            self
-                .buttonStyle(.plain)
-                .padding(NoopMetrics.syncIndicatorGlassPadding)
-                .glassEffect(.regular.interactive(), in: Capsule())
-        } else {
-            self
-                .buttonStyle(LiquidPressStyle())
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 0.8))
-        }
-        #else
-        self
-            .buttonStyle(LiquidPressStyle())
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 0.8))
-        #endif
-    }
 }
 
 /// Shows its content only while the strap is connected AND delivering a live heart rate. Owns the

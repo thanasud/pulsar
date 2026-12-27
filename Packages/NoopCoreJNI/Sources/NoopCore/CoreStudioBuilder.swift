@@ -11,7 +11,7 @@ import WhoopStore
 /// so every rule (which card follows, when Next may be pressed, the request, the chosen way, the check, what is
 /// stored) is the shared one. Each op answers the whole page.
 ///
-/// Ops: `open` {system?, quick, fromAgeLess, weekStartsOn|firstWeekday, dietPlan?} answers the page with its `id`;
+/// Ops: `open` {system?, quick, fromAgeLess, fromRace, afterFirst?, weekStartsOn|firstWeekday, dietPlan?} answers the page with its `id`;
 /// `page` {id}; `set` {id, set: {field: value}}; `next` and `back` {id, busy?, busyRefused?}; `solve` {id, busy?,
 /// busyRefused?}; `pick` {id, strategy}; `adjust` {id}; `finish` {id, activate}; `close` {id}. The device calendar's
 /// busy times come from Android as `busy`: {day: [[startMin, endMin]]}, or `busyRefused` when access was refused.
@@ -51,6 +51,31 @@ enum CoreStudioBuilder {
         case "studio.builder.adjust":
             b.adjust()
             builders[id] = b
+        case "studio.builder.sessionSave":
+            // A session of the review's first week saved from its sheet (the iPhone's `onSave` of the review card).
+            guard let sessionId = args["sessionId"] as? String,
+                  let session = CoreStudio.decode(StudioSession.self, args["session"]) else {
+                return CoreStudio.error("args")
+            }
+            let swaps = (args["swaps"] as? [[String: Any]] ?? []).compactMap { s -> (String, StudioSwapChoice)? in
+                guard let entry = s["entryId"] as? String, let exercise = s["exerciseId"] as? String else { return nil }
+                return (entry, StudioSwapChoice(exerciseId: exercise, scope: .wholePlan,
+                                                neverAgain: (s["neverAgain"] as? Bool) ?? false))
+            }
+            let likes = args["likes"] as? [String] ?? []
+            let limits = host.limits
+            b.saveReviewedSession(session, sessionId: sessionId, swaps: swaps, likes: likes,
+                                  catalogue: studio.exercises, now: Int(Date().timeIntervalSince1970)) {
+                studio.validated($0, limits: limits)
+            }
+            builders[id] = b
+        case "studio.builder.sessionRemove":
+            guard let sessionId = args["sessionId"] as? String else { return CoreStudio.error("args") }
+            let limits = host.limits
+            b.removeReviewedSession(sessionId: sessionId, now: Int(Date().timeIntervalSince1970)) {
+                studio.validated($0, limits: limits)
+            }
+            builders[id] = b
         case "studio.builder.finish":
             guard let plan = b.finishedPlan else { return CoreStudio.error("plan") }
             if (args["activate"] as? Bool) == true { await studio.activate(plan, repo: host) }
@@ -81,12 +106,14 @@ enum CoreStudioBuilder {
         await studio.loadFeedback(repo: host)
         let system = (args["system"] as? String).flatMap { id in StudioSystems.all.first { $0.id == id } }
         var b = StudioBuilderState(system: system, quick: (args["quick"] as? Bool) ?? false,
-                                   fromAgeLess: (args["fromAgeLess"] as? Bool) ?? false,
+                                   fromAgeLess: (args["fromAgeLess"] as? Bool) ?? false, fromRace: (args["fromRace"] as? Bool) ?? false,
                                    weekStart: CoreTrainingWeek.weekStart(args))
         let tags = await CoreGoalHost.with(host.reader.store) {
             Set(CoachGoalStore.shared.goals.flatMap(\.motivationTags))
         }
-        b.open(experience: studio.profile.experience, motivationTags: tags, today: studio.today)
+        b.open(experience: studio.profile.experience, motivationTags: tags, today: studio.today,
+               priorities: OnboardingPriorities.load(),
+               after: args["afterFirst"] as? Bool == true ? studio.active : nil)
         b.hasEatingPlan = DietPlan.decode(dietPlan(args)) != nil
         b.hasWeight = await host.studioLatestWeightKg() != nil
         let id = UUID().uuidString
@@ -129,6 +156,7 @@ enum CoreStudioBuilder {
                                     ?? UserDefaults.standard.string(forKey: ExerciseSwap.settingsKey))
         await studio.solve(request)
         guard var now = builders[id] else { return }
+        await studio.loadRaceTimes(goals: now.goals.goals, setup: now.setup, repo: host)
         if let plan = now.solved(studio.candidates) { studio.simulate(plan) }
         builders[id] = now
     }
@@ -136,7 +164,7 @@ enum CoreStudioBuilder {
     private static func review(_ id: String, studio: StudioController, host: CoreStudio.Host) {
         guard var b = builders[id] else { return }
         let limits = host.limits
-        b.review(studio.candidates) { studio.validated($0, limits: limits) }
+        b.review(studio.candidates, today: studio.today, catalogue: studio.exercises) { studio.validated($0, limits: limits) }
         builders[id] = b
     }
 
@@ -199,11 +227,19 @@ enum CoreStudioBuilder {
             case "experience":
                 if let e = TrainingExperience(rawValue: value as? String ?? "") { b.setup.experience = e }
             case "longestRun": b.setup.statedLongestRunMinutes = int(value)
-            case "weeklyRun": b.setup.statedWeeklyRunMinutes = int(value)
+            case "weeklyMinutes":
+                // A usual week of one sport: `{family, minutes}`, minutes null for none.
+                guard let d = value as? [String: Any], let f = PlannedDay.Family(rawValue: d["family"] as? String ?? "") else { continue }
+                b.stateWeekly(f, int(d["minutes"]), profile: studio.profile, today: studio.today)
             case "criticalPower": b.setup.statedCriticalPowerW = int(value)
             case "poolLength": b.setup.poolLengthM = int(value)
             case "swim400": b.setup.statedSwim400S = int(value)
             case "swim200": b.setup.statedSwim200S = int(value)
+            case "want":
+                // An exercise the wearer asks for by hand: `{exercise: id, on: Bool}`.
+                if let d = value as? [String: Any], let id = d["exercise"] as? String {
+                    b.want(id, bool(d["on"]) ?? false)
+                }
             case "spare":
                 guard let d = value as? [String: Any], let part = BodyCare.Part(rawValue: d["part"] as? String ?? "") else { continue }
                 b.spare(part, bool(d["on"]) ?? false)
@@ -212,6 +248,7 @@ enum CoreStudioBuilder {
             case "eating": b.setup.eating = PlanIntake.EatingGoal(rawValue: value as? String ?? "")
             case "detailed": b.setup.detailed = bool(value) ?? false
             // Strategy card
+            case "begins": if let begin = StudioBegin(rawValue: value as? String ?? "") { b.begins = begin }
             case "comparing": b.comparing = bool(value) ?? false
             default: continue
             }
@@ -228,8 +265,9 @@ enum CoreStudioBuilder {
         guard let b = builders[id] else { return CoreStudio.error("builder") }
         let candidates = studio.candidates
         var out: [String: Any] = [
-            "id": id, "card": b.card.key, "cardIndex": b.card.rawValue, "cardCount": StudioBuilderCard.allCases.count,
+            "id": id, "card": b.card.key, "step": b.progress.step, "steps": b.progress.of,
             "title": b.title, "showsTitle": b.showsTitle, "canAdvance": b.canAdvance(candidates: candidates),
+            "nextHint": b.nextHint ?? NSNull(),
             "isQuick": b.isQuick, "solving": studio.solving,
         ]
         // Android reads the device calendar before Next while the week uses it, as the iPhone does inside its solve;
@@ -237,6 +275,7 @@ enum CoreStudioBuilder {
         if b.availability.usesCalendar {
             out["calendar"] = ["from": b.startDay(today: studio.today), "days": StudioBuilderState.calendarDays]
         }
+        out["preview"] = StudioBuilderPreview.make(b, today: studio.today, raceTimes: studio.raceTimes).flatMap { CoreStudio.encode($0) }
         switch b.card {
         case .goals: out["goals"] = goalsCard(b, studio: studio)
         case .why: out["why"] = whyCard(b)
@@ -319,20 +358,29 @@ enum CoreStudioBuilder {
             "food": b.foodLine as Any,
             "detailed": s.detailed,
         ]
-        if b.needsRunningStart(profile: studio.profile) {
-            out["running"] = [
-                "longest": s.statedLongestRunMinutes as Any, "weekly": s.statedWeeklyRunMinutes as Any,
-                "longestOptions": StudioBuilderState.longestRunOptions,
-                "weeklyOptions": StudioBuilderState.weeklyRunOptions.map {
-                    ["minutes": $0, "label": StudioWeekCardLogic.hoursAndMinutes($0)] as [String: Any]
+        if !b.weeklySports.isEmpty {
+            out["usualWeek"] = [
+                "caption": b.weeklyCaption(profile: studio.profile),
+                "sports": b.weeklySports.map { f -> [String: Any] in
+                    ["family": f.rawValue, "name": StudioKind.name(f),
+                     "minutes": b.weeklyAmount(f, profile: studio.profile) as Any,
+                     "recorded": StudioBuilderState.recordedWeek(f, profile: studio.profile) != nil,
+                     "options": b.weeklyOptions(f, profile: studio.profile).map {
+                         ["minutes": $0, "label": StudioWeekCardLogic.hoursAndMinutes($0)] as [String: Any]
+                     }]
                 },
             ]
+        }
+        if b.needsRunningStart(profile: studio.profile) {
+            out["running"] = ["longest": s.statedLongestRunMinutes as Any,
+                              "longestOptions": StudioBuilderState.longestRunOptions]
         }
         if b.ridesInPlan {
             out["cycling"] = ["power": s.statedCriticalPowerW as Any, "options": StudioBuilderState.powerOptions]
         }
         if b.swimsInPlan {
             out["swimming"] = [
+                "learned": StudioBuilderState.learnedSwimPace(studio.profile) as Any,
                 "pool": s.poolLengthM as Any, "t400": s.statedSwim400S as Any, "t200": s.statedSwim200S as Any,
                 "options400": StudioBuilderState.swim400Options.map { ["seconds": $0, "label": minuteSecond($0)] as [String: Any] },
                 "options200": StudioBuilderState.swim200Options.map { ["seconds": $0, "label": minuteSecond($0)] as [String: Any] },
@@ -340,7 +388,8 @@ enum CoreStudioBuilder {
         }
         if b.trainsStrength {
             out["strength"] = ["prefs": CoreStudio.encode(b.strengthPrefs) as Any,
-                               "recommended": CoreStudio.encode(b.recommendedStrength) as Any, "detailed": s.detailed]
+                               "recommended": CoreStudio.encode(b.recommendedStrength) as Any, "detailed": s.detailed,
+                               "wanted": s.wanted.map { ["id": $0, "name": studio.exerciseName($0)] }]
         }
         if !b.hasEatingPlan {
             let suggested = StudioSetup.suggestedEating(b.goals)
@@ -440,29 +489,39 @@ enum CoreStudioBuilder {
         return out
     }
 
+    /// `StudioBeginPicker`: the two starts and which one is chosen.
+    static func begin(_ begins: StudioBegin, later: StudioPlan, plan: StudioPlan) -> [String: Any] {
+        ["title": StudioBeginLogic.title, "chosen": begins.rawValue, "line": StudioBeginLogic.line(plan) as Any,
+         "options": [["key": StudioBegin.today.rawValue, "label": String(localized: "Today")],
+                     ["key": StudioBegin.week.rawValue, "label": StudioBeginLogic.laterLabel(later)]]]
+    }
+
     private static func reviewCard(_ b: StudioBuilderState, studio: StudioController, host: CoreStudio.Host) -> [String: Any] {
         guard let checked = b.checked else { return [:] }
         let plan = checked.plan
-        let start = plan.weekStart(0)
         var out: [String: Any] = [
             "hero": CoreStudioKit.planHero(plan, currentWeek: nil, showsWeekTime: true),
-            "days": (0..<7).map { offset -> [String: Any] in
-                let day = StudioDay.add(start, offset)
+            "days": StudioBeginLogic.days(plan, today: studio.today).map { entry -> [String: Any] in
+                let day = entry.day
                 // The board's day shape (`CoreStudioPlan.boardDays`); nothing moves on the review.
                 return ["day": day, "weekday": StudioDateText.weekday(day), "numericDay": StudioDateText.numericDay(day),
                         "movable": false,
-                        "sessions": plan.datedWeek(0).filter { $0.day == day }.map { dated -> [String: Any] in
-                            ["id": dated.session.id, "title": StudioSessionText.title(dated.session),
-                             "card": CoreStudioKit.sessionCard(dated.session, studio: studio),
-                             "session": CoreStudio.encode(dated.session) as Any]
+                        "sessions": entry.sessions.map { session -> [String: Any] in
+                            ["id": session.id, "title": StudioSessionText.title(session),
+                             "card": CoreStudioKit.sessionCard(session, studio: studio),
+                             "session": CoreStudio.encode(session) as Any]
                         }]
             },
             "adjusted": b.adjusted.map { StudioFindingText.sentence($0, goals: b.goals.goals) },
             "plan": CoreStudio.encode(plan) as Any,
+            // What a session's sheet needs to change the exercises before the plan starts (`StudioSessionSheet`).
+            "setup": CoreStudio.encode(plan.setup) as Any, "detailed": plan.setup.detailed,
+            "hasStrength": plan.week(0).contains { if case .strength = $0.content { return true } else { return false } },
             "audit": CoreStudio.encode(studio.audit(plan, limits: host.limits)) as Any,
             "today": studio.today,
             "experience": studio.profile.experience.rawValue,
         ]
+        if b.offersToday, let later = b.reviews[.week]?.plan { out["begin"] = begin(b.begins, later: later, plan: plan) }
         if b.isQuick {
             out["reveal"] = b.revealLine
             out["season"] = CoreStudioKit.seasonWeeks(StudioSeasonWeek.weeks(of: plan))

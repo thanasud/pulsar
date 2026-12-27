@@ -187,14 +187,21 @@ enum MeasureFacts {
     /// say" differently, which is the same class of fault as two figures for one fact. A block whose data is
     /// missing is dropped rather than drawn empty, so a measure with a short history simply says less.
     static func strip(key: String, facts: Facts, values: [Double]) -> [StripEntry] {
+        assembled(stripItems(key: key), key: key, facts: facts, values: values)
+    }
+
+    /// Whether the strip under a wide chart says the range of the drawn days, so the caption above it need not.
+    static func stripNamesRange(key: String) -> Bool { stripItems(key: key).contains(.range) }
+
+    private static func stripItems(key: String) -> [StripItem] {
         // A measure whose picture is the WEEK takes the week's blocks, and that is read from the one list
         // that decides the picture rather than from a second list beside it. The two had already parted:
         // protein draws its week and fell to the default blocks, so under seven bars it offered a range
         // read over thirty readings and repeated the daily average its caption carries (2026-11-19).
         if drawsTheWeek(forKey: key) {
-            return assembled([.best, .daysOverGoal, .weekTotal], key: key, facts: facts, values: values)
+            return [.best, .daysOverGoal, .weekTotal]
         }
-        let wanted: [StripItem] = switch key {
+        return switch key {
         case "hrv", "spo2", "sleep_performance", "recovery":
             [.best, .aboveUsual, .weekAverage]
         case "rhr", "resp_rate":
@@ -211,7 +218,6 @@ enum MeasureFacts {
         default:
             [.best, .range, .weekAverage]
         }
-        return assembled(wanted, key: key, facts: facts, values: values)
     }
 
     /// The chosen blocks with their figures filled in. A block whose data is missing is dropped rather

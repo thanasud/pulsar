@@ -52,18 +52,23 @@ public enum DemoDataset {
 
     static func seed(store: WhoopStore, today: Date) async throws {
         let plan = build(today: today)
-        _ = try await store.upsertDailyMetrics(plan.daily, deviceId: deviceId)
+        // The days as they were lived: five without the strap, four ill, and a strap changed on the way.
+        let lastDay = dayKey(today)
+        let daily = DemoTrendsSeed.lived(plan.daily, today: lastDay)
+        let nights = DemoTrendsSeed.lived(plan.sleeps, today: lastDay)
+        _ = try await store.upsertDailyMetrics(daily, deviceId: deviceId)
         // The same days and nights under the computed owner too, as a strap NOOP scores itself keeps them. AgeLess
         // reads only NOOP's own scored days (`DailyAnalysis.healthspanDays`), so without these the demo's AgeLess
         // had no night at all and named every core measure as missing (seen in the simulator 2026-12-11).
-        _ = try await store.upsertDailyMetrics(plan.daily, deviceId: computedDeviceId)
-        _ = try await store.upsertSleepSessions(plan.sleeps, deviceId: computedDeviceId)
+        _ = try await store.upsertDailyMetrics(daily, deviceId: computedDeviceId)
+        _ = try await store.upsertSleepSessions(nights, deviceId: computedDeviceId)
         _ = try await store.upsertBodyWeights(plan.weights)
-        _ = try await store.upsertSleepSessions(plan.sleeps, deviceId: deviceId)
-        _ = try await store.upsertMetricSeries(plan.series, deviceId: deviceId)
-        _ = try await store.upsertMetricSeries(plan.computedSeries, deviceId: computedDeviceId)
+        _ = try await store.upsertSleepSessions(nights, deviceId: deviceId)
+        _ = try await store.upsertMetricSeries(DemoTrendsSeed.lived(plan.series, today: lastDay), deviceId: deviceId)
+        _ = try await store.upsertMetricSeries(DemoTrendsSeed.lived(plan.computedSeries, today: lastDay), deviceId: computedDeviceId)
         _ = try await store.upsertMetricSeries(plan.hydration, deviceId: "hydration")
         _ = try await store.upsertAppleDaily(plan.apple, deviceId: appleId)
+        await DemoTrendsSeed.seed(store: store, now: today)
         if !plan.whoopWorkouts.isEmpty { _ = try await store.upsertWorkouts(plan.whoopWorkouts, deviceId: deviceId) }
         if !plan.appleWorkouts.isEmpty { _ = try await store.upsertWorkouts(plan.appleWorkouts, deviceId: appleId) }
         if !plan.cycle.isEmpty { _ = try await store.upsertMetricSeries(plan.cycle, deviceId: CycleTrackingStore.sourceId) }
@@ -99,6 +104,30 @@ public enum DemoDataset {
             for blank in existing where blank.id != p.program.id {
                 try? await store.deleteTrainingProgram(id: blank.id)
             }
+            try await seedTrainingChanges(store: store, today: today)
+        }
+    }
+
+    /// Two entries for "Changes to your plan": a set a workout added, which can be taken back, and one from the coach
+    /// that was. Both are drawn from the routines as stored, because an undo needs them unchanged. Fixed ids, so that a
+    /// second seed replaces them.
+    static func seedTrainingChanges(store: WhoopStore, today: Date) async throws {
+        let routines = try await store.trainingRoutines().filter { ($0.exercises.first?.sets.count ?? 0) > 1 }
+        let now = Int(today.timeIntervalSince1970)
+        func fewer(_ routine: TrainingRoutine) -> TrainingRoutine {
+            var value = routine
+            value.exercises[0].sets.removeLast()
+            return value
+        }
+        if let routine = routines.first {
+            try await store.recordTrainingChange(.init(
+                id: UUID(uuidString: "D0000000-0000-4000-A000-0000000000C1")!, at: now - 2 * 86_400, source: .workout,
+                routinesBefore: [fewer(routine)], routinesAfter: [routine]))
+        }
+        if let routine = routines.dropFirst().first {
+            try await store.recordTrainingChange(.init(
+                id: UUID(uuidString: "D0000000-0000-4000-A000-0000000000C2")!, at: now - 5 * 86_400, source: .coach,
+                routinesBefore: [routine], routinesAfter: [fewer(routine)], undoneAt: now - 4 * 86_400))
         }
     }
 
@@ -202,7 +231,8 @@ public enum DemoDataset {
             exercises: [
                 RoutineExercise(exerciseId: "noop:barbell-bench-press", sets: sets(4, 5, 8, kg: 72.5), restSeconds: 180),
                 RoutineExercise(exerciseId: "noop:overhead-press", sets: sets(3, 8, 10, kg: 42.5), restSeconds: 150),
-                RoutineExercise(exerciseId: "noop:lateral-raise", sets: sets(3, 12, 15, kg: 12), restSeconds: 90),
+                // One set fewer than the log holds, so a finished session has something its routine could keep.
+                RoutineExercise(exerciseId: "noop:lateral-raise", sets: sets(2, 12, 15, kg: 12), restSeconds: 90),
                 RoutineExercise(exerciseId: "noop:triceps-pushdown", sets: sets(3, 10, 12, kg: 30), restSeconds: 90),
             ])
         let pull = TrainingRoutine(
@@ -210,12 +240,16 @@ public enum DemoDataset {
             exercises: [
                 RoutineExercise(exerciseId: "noop:back-squat", sets: sets(4, 5, 8, kg: 95), restSeconds: 210),
                 RoutineExercise(exerciseId: "noop:romanian-deadlift", sets: sets(3, 6, 8, kg: 85), restSeconds: 180),
-                RoutineExercise(exerciseId: "noop:barbell-row", sets: sets(3, 8, 10, kg: 60), restSeconds: 150),
+                RoutineExercise(exerciseId: "noop:barbell-row", sets: sets(2, 8, 10, kg: 60), restSeconds: 150),
                 RoutineExercise(exerciseId: "exdb:0017", sets: sets(3, 6, 10, kg: 0), restSeconds: 120),
             ])
         let program = TrainingProgram(
             id: UUID(uuidString: "D0000000-0000-4000-A000-00000000000F")!, title: "Upper and lower, twice a week",
             kind: .strength, notes: "The demo account's plan.",
+            // The third week of a block whose sets rise with the answers after a session (`VolumeRamp`), so Strength
+            // has a week to show.
+            block: TrainingProgramBlock(weeks: 6, startedOn: dayKey(today.addingTimeInterval(-16 * 86_400)),
+                                        volumeRamp: VolumeRampPlan(experience: .intermediate)),
             schedule: [.monday: [push.id], .tuesday: [pull.id], .thursday: [push.id], .friday: [pull.id]],
             isActive: true, createdAt: Int(today.timeIntervalSince1970) - 60 * 86_400,
             updatedAt: Int(today.timeIntervalSince1970) - 7 * 86_400)

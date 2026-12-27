@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Forge wave 2: the jet-lag plan (iOS ForgeJetLag.swift). English only; the translation pass adds the languages. -->
+<resources>
+    <string name="w2_jetlag_title">Смена часового пояса</string>
+    <string name="w2_jetlag_all_in">Запланировать смену часового пояса</string>
+    <string name="w2_jetlag_all_in_sub">Время света и сна для поездки</string>
+    <plurals name="w2_jetlag_hours_ahead">
+        <item quantity="one">на %d час вперёд</item>
+        <item quantity="few">на %d часа вперёд</item>
+        <item quantity="many">на %d часов вперёд</item>
+        <item quantity="other">на %d часа вперёд</item>
+    </plurals>
+    <plurals name="w2_jetlag_hours_behind">
+        <item quantity="one">на %d час назад</item>
+        <item quantity="few">на %d часа назад</item>
+        <item quantity="many">на %d часов назад</item>
+        <item quantity="other">на %d часа назад</item>
+    </plurals>
+    <string name="w2_jetlag_hm_ahead">на %1$d ч %2$d мин вперёд</string>
+    <string name="w2_jetlag_hm_behind">на %1$d ч %2$d мин назад</string>
+    <string name="w2_jetlag_card_day">День %1$d из %2$d: %3$s относительно прежнего времени.</string>
+    <string name="w2_jetlag_card_today">Сегодня: дневной свет с %1$s до %2$s, приглушённый свет с %3$s до %4$s, сон около %5$s.</string>
+    <string name="w2_jetlag_see_plan">Смотреть план</string>
+    <string name="w2_jetlag_not_this_trip">Не для этой поездки</string>
+    <string name="w2_jetlag_not_this_trip_hint">перестать предлагать план для этой поездки</string>
+    <string name="w2_jetlag_notification_title">Новый часовой пояс</string>
+    <string name="w2_jetlag_notification_body">Ваш телефон теперь в поясе %1$s. У Forge есть план света и сна, чтобы биологические часы подстроились.</string>
+    <string name="w2_jetlag_channel">Смена часового пояса</string>
+    <string name="w2_jetlag_day_of">День %1$d из %2$d вашего плана</string>
+    <string name="w2_jetlag_starts">Начало %1$s, дней: %2$d</string>
+    <string name="w2_jetlag_ended">Этот план завершён. Ваши биологические часы уже должны идти по местному времени.</string>
+    <string name="w2_jetlag_pace">Биологические часы сдвигаются примерно на час в день. Этот план переводит ваш сон с прежнего времени на местное за дни: %1$d.</string>
+    <string name="w2_jetlag_basis_standard">Он начинается со стандартной ночи, с %1$s до %2$s, потому что браслет пока видел слишком мало ваших ночей.</string>
+    <string name="w2_jetlag_basis_nights">Он начинается с вашего обычного сна до поездки, с %1$s до %2$s, по последним ночам: %3$d.</string>
+    <string name="w2_jetlag_guidance">Общие рекомендации из исследований биологических часов о времени света и сна, а не измерение ваших часов. Время указано местное, там, куда вы едете.</string>
+    <string name="w2_jetlag_day">День %1$d</string>
+    <string name="w2_jetlag_today">Сегодня</string>
+    <string name="w2_jetlag_light">Ищите дневной свет с %1$s до %2$s</string>
+    <string name="w2_jetlag_dim">Приглушите свет с %1$s до %2$s</string>
+    <string name="w2_jetlag_bed">Сон около %1$s, подъём около %2$s</string>
+    <string name="w2_jetlag_coffee">Если пьёте кофе, последнюю чашку выпейте до %1$s</string>
+    <string name="w2_jetlag_no_plan_needed">Биологические часы расходятся меньше чем на час и подстроятся за сутки, план не нужен.</string>
+    <string name="w2_jetlag_plan_different">Запланировать другую поездку</string>
+    <string name="w2_jetlag_decline">Не предлагать для этой поездки</string>
+    <string name="w2_jetlag_decline_sub">Без карточки в «Сегодня» и без уведомления</string>
+    <string name="w2_jetlag_remove">Удалить поездку</string>
+    <string name="w2_jetlag_remove_confirm">Удалить эту поездку?</string>
+    <string name="w2_jetlag_cancel">Отмена</string>
+    <string name="w2_jetlag_empty_title">Поездок не запланировано</string>
+    <string name="w2_jetlag_empty_body">Пересекаете часовые пояса? Укажите, куда и когда едете, и Forge расписывает свет и сон по дням, исходя из ваших обычных ночей. Если телефон меняет часовой пояс на два часа и больше, Forge предложит это сам.</string>
+    <string name="w2_jetlag_plan_trip">Запланировать поездку</string>
+    <string name="w2_jetlag_difference">Разница во времени</string>
+    <string name="w2_jetlag_same_time">То же время, что здесь</string>
+    <string name="w2_jetlag_of_here">%1$s относительно здешнего времени</string>
+    <string name="w2_jetlag_travel_day">День поездки</string>
+    <string name="w2_jetlag_only_difference">Сохраняется только разница во времени, но не место, куда вы едете.</string>
+    <string name="w2_jetlag_make_plan">Составить план</string>
+    <string name="w2_jetlag_choose">Выбрать</string>
+</resources>

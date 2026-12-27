@@ -73,8 +73,19 @@ extension DailyAnalysis {
                                               longSessions: [HealthspanVO2.LongSession] = [],
                                               bodyFat: [(day: String, value: Double)] = [],
                                               steps: [String: Double] = [:]) async {
-        guard age > 0, let sex = HealthspanEngine.Sex(profileValue: sex) else { return }
+        guard age > 0 else { return }
         do {
+            // The zone minutes need no sex: the tiles on Today show them for everyone (`HeartZoneMinutes`).
+            guard let sex = HealthspanEngine.Sex(profileValue: sex) else {
+                let counted = !(try await store.metricSeries(deviceId: computedId, key: healthspanZone13Key,
+                                                             from: HealthspanWindow.dayKey(newestDay, plus: -400),
+                                                             to: newestDay)).isEmpty
+                try await bankZoneMinutes(store: store, strapId: strapId, computedId: computedId, age: age,
+                                          hrMaxOverride: hrMaxOverride, measuredMaxHR: measuredMaxHR,
+                                          hasHistory: counted, oldestDay: oldestDay, newestDay: newestDay,
+                                          tzOffset: tzOffset)
+                return
+            }
             try await healthspanPass(store: store, strapId: strapId, computedId: computedId, age: age,
                                      exactAge: exactAge ?? Double(age), sex: sex,
                                      hrMaxOverride: hrMaxOverride, measuredMaxHR: measuredMaxHR,
@@ -103,15 +114,12 @@ extension DailyAnalysis {
                                        from: HealthspanWindow.dayKey(newestDay, plus: -400), to: newestDay)).isEmpty
     }
 
-    private nonisolated static func healthspanPass(store: WhoopStore, strapId: String, computedId: String, age: Int,
-                                                   exactAge: Double, sex: HealthspanEngine.Sex, hrMaxOverride: Int,
-                                                   measuredMaxHR: Double?, oldestDay: String,
-                                                   newestDay: String, tzOffset: Int,
-                                                   manualVO2max: (day: String, value: Double)?,
-                                                   longSessions: [HealthspanVO2.LongSession],
-                                                   bodyFat: [(day: String, value: Double)],
-                                                   steps: [String: Double]) async throws {
-        let hasHistory = try await healthspanHasHistory(store: store, computedId: computedId, newestDay: newestDay)
+    /// Banks the zone minutes of the logged activities while their raw heart rate exists. A day counts as worn
+    /// when it has a computed daily row; a worn day whose raw heart rate is already gone keeps the value banked
+    /// while it still existed. Without a history it reaches as far back as the raw heart rate does.
+    private nonisolated static func bankZoneMinutes(store: WhoopStore, strapId: String, computedId: String, age: Int,
+                                                    hrMaxOverride: Int, measuredMaxHR: Double?, hasHistory: Bool,
+                                                    oldestDay: String, newestDay: String, tzOffset: Int) async throws {
         let bankFrom = hasHistory ? oldestDay
             : min(oldestDay, HealthspanWindow.dayKey(newestDay, plus: -(HealthspanWindow.rawRetentionDays - 1)))
         guard let windowStart = midnightForDayKey(bankFrom, offsetSec: tzOffset),
@@ -119,8 +127,6 @@ extension DailyAnalysis {
         let windowEnd = windowEndDay + 86_400
         let maxHR = MaxHeartRate.resolve(overrideBpm: hrMaxOverride, age: Double(age), measured: measuredMaxHR).bpm ?? 0
 
-        // (1) Bank zone minutes while raw HR exists. A day counts as worn when it has a computed daily row; a
-        // worn day whose raw HR is already gone keeps the value banked while it still existed.
         let recentWorkouts = try await healthspanWorkouts(store: store, strapId: strapId, computedId: computedId,
                                                           from: windowStart - 86_400, to: windowEnd)
         let watchMinutes = try await healthspanWatchMinutes(store: store, from: windowStart - 86_400, to: windowEnd)
@@ -148,6 +154,22 @@ extension DailyAnalysis {
             banked += [MetricPoint(day: day, key: healthspanZone13Key, value: zone13),
                        MetricPoint(day: day, key: healthspanZone45Key, value: zone45)]
         }
+        if !banked.isEmpty { _ = try await store.upsertMetricSeries(banked, deviceId: computedId) }
+    }
+
+    private nonisolated static func healthspanPass(store: WhoopStore, strapId: String, computedId: String, age: Int,
+                                                   exactAge: Double, sex: HealthspanEngine.Sex, hrMaxOverride: Int,
+                                                   measuredMaxHR: Double?, oldestDay: String,
+                                                   newestDay: String, tzOffset: Int,
+                                                   manualVO2max: (day: String, value: Double)?,
+                                                   longSessions: [HealthspanVO2.LongSession],
+                                                   bodyFat: [(day: String, value: Double)],
+                                                   steps: [String: Double]) async throws {
+        let hasHistory = try await healthspanHasHistory(store: store, computedId: computedId, newestDay: newestDay)
+        // (1) Zone minutes first, so the weeks below read today's.
+        try await bankZoneMinutes(store: store, strapId: strapId, computedId: computedId, age: age,
+                                  hrMaxOverride: hrMaxOverride, measuredMaxHR: measuredMaxHR, hasHistory: hasHistory,
+                                  oldestDay: oldestDay, newestDay: newestDay, tzOffset: tzOffset)
 
         // (2) Weekly rows. First run: every week back to the first computed day; afterwards: the pass window.
         let currentSaturday = saturdayKey(onOrBefore: newestDay)
@@ -159,8 +181,6 @@ extension DailyAnalysis {
             firstSaturday = min(firstSaturday, saturdayKey(onOrBefore: firstDay))
         }
         let readFrom = HealthspanWindow.dayKey(firstSaturday, plus: -(HealthspanWindow.ageWindowDays - 1))
-        // Banked first, so the weeks below read today's zone minutes.
-        if !banked.isEmpty { _ = try await store.upsertMetricSeries(banked, deviceId: computedId) }
         let days = try await healthspanDays(store: store, strapId: strapId, computedId: computedId,
                                             from: readFrom, to: newestDay, tzOffset: tzOffset, steps: steps)
         // The phone's measured VO₂max from either namespace: Apple Health on iOS, Health Connect on Android.

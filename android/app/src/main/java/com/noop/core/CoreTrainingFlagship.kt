@@ -256,7 +256,7 @@ object CoreTrainingFlagship {
         val json = SwiftCore.call("ladder.state", JSONObject().put("plan", made).toString()) ?: return emptyList()
         return runCatching {
             val a = JSONObject(json).optJSONArray("texts")
-            (0 until (a?.length() ?: 0)).map { a!!.optString(it) }
+            a.jsonOptStrings()
         }.getOrDefault(emptyList())
     }
 }

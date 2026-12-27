@@ -55,9 +55,13 @@ internal fun ForgeCoachHistoryPage(onBack: () -> Unit, onPicked: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var rows by remember { mutableStateOf<List<CoreCoach.Conversation>?>(null) }
+    var read by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var renaming by remember { mutableStateOf<CoreCoach.Conversation?>(null) }
-    LaunchedEffect(Unit) { rows = withContext(Dispatchers.IO) { CoreRead.open(context); CoreCoach.conversations() } }
+    LaunchedEffect(Unit) {
+        rows = withContext(Dispatchers.IO) { CoreRead.open(context); CoreCoach.conversations() }
+        read = true
+    }
     fun op(op: String, id: String, title: String? = null, value: Boolean? = null, picked: Boolean = false) {
         scope.launch {
             withContext(Dispatchers.IO) { CoreCoach.conversationOp(op, id, title, value) }?.let { rows = it }
@@ -71,7 +75,10 @@ internal fun ForgeCoachHistoryPage(onBack: () -> Unit, onPicked: () -> Unit) {
             }) { Text(stringResource(R.string.forge_ch_new)) }
         }
         val all = rows
-        if (all == null) return@SettingsColumn
+        if (all == null) {
+            if (!read) ForgePageLoading()
+            return@SettingsColumn
+        }
         if (all.isEmpty()) {
             Text(stringResource(R.string.forge_ch_empty), style = Forge.type.subhead, color = Forge.sceneInk.secondary)
             return@SettingsColumn
@@ -186,7 +193,7 @@ internal fun ForgeCoachPlanPage(onBack: () -> Unit) {
         PageTitle(stringResource(R.string.forge_cp_title), onBack)
         val p = plan
         if (p == null) {
-            if (!loaded) Text(stringResource(R.string.forge_goals_loading), style = Forge.type.body, color = Forge.sceneInk.secondary)
+            if (!loaded) ForgePageLoading(3)
             return@SettingsColumn
         }
         if (p.pending.isNotEmpty()) {

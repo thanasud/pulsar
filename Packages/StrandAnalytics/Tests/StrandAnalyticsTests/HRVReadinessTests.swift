@@ -1,11 +1,10 @@
 import XCTest
 @testable import StrandAnalytics
 
-/// HRVReadiness (Plews/Altini SWC) — the OPT-IN experimental HRV-readiness tier readout. The oracle for the
-/// Android HRVReadinessTest; keep the two in lockstep (same fixtures, same assertions). Pins each tier on a
+/// HRVReadiness (Plews/Altini SWC) — the OPT-IN experimental HRV-readiness tier readout. Pins each tier on a
 /// fixture series and the < minNights calibrating/nil edge (including that physiologically implausible
 /// nights are dropped BEFORE the gate). Read-only variant: it feeds no downstream gate, so there is nothing
-/// else to assert.
+/// else to assert. `HRVWeekTests` covers the calendar week the pages show.
 final class HRVReadinessTests: XCTestCase {
 
     // A high-then-primed history: 53 nights at 50 ms, the last 7 at 75 ms — the 7-night baseline sits

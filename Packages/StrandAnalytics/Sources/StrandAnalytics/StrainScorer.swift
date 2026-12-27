@@ -354,6 +354,41 @@ public enum StrainScorer {
     /// cadence we know of (the 5/MG's ~30 s, see `minSparseReadings`), so no genuine cadence is truncated.
     public static let maxSampleGapMin: Double = 2.0
 
+    /// A stream whose median gap between readings is at least this long is read at a watch's or a ring's
+    /// cadence (Apple Watch about every five minutes outside a workout), not a strap's. No strap reaches
+    /// it: the sparsest real strap cadence is the 5/MG's ~30 s, and a strap day this thin has no data.
+    public static let sparseCadenceMedianGapSec: Double = 240
+    /// Ceiling of the per-reading credit on a sparse-cadence stream.
+    public static let maxSparseSampleGapMin: Double = 10.0
+    /// Readings a stream needs before its cadence is read at all (`gapCapMinutes`).
+    public static let minCadenceReadings = 12
+
+    /// Longest span (minutes) one reading of THIS stream may be credited with.
+    ///
+    /// A strap stream keeps `maxSampleGapMin` exactly, so every strap day scores bit-identically. A
+    /// sparse-cadence stream (median gap at least `sparseCadenceMedianGapSec`) credits each reading with
+    /// up to one and a half times its own median gap, at most `maxSparseSampleGapMin`: a watch reading
+    /// every five minutes then covers its five minutes instead of two, and a real hour-long gap still
+    /// counts as no data. The cadence is read from the stream itself, so the day score, Today's live
+    /// recompute and a workout window all resolve the same ceiling for the same readings.
+    static func gapCapMinutes(_ hr: [HRSample]) -> Double {
+        // A cadence needs enough readings to be one: an hour of watch readings. Fewer keep the strap
+        // rule, so a handful of samples around a dropout is never read as a sparse device.
+        guard hr.count >= minCadenceReadings else { return maxSampleGapMin }
+        var gaps: [Int] = []
+        gaps.reserveCapacity(hr.count - 1)
+        for i in 0..<(hr.count - 1) {
+            let g = abs(hr[i + 1].ts - hr[i].ts)
+            if g > 0 { gaps.append(g) }
+        }
+        guard !gaps.isEmpty else { return maxSampleGapMin }
+        gaps.sort()
+        // The lower median, so an even split between a cadence and its dropouts reads as the cadence.
+        let median = Double(gaps[(gaps.count - 1) / 2])
+        guard median >= sparseCadenceMedianGapSec else { return maxSampleGapMin }
+        return min(maxSparseSampleGapMin, 1.5 * median / 60.0)
+    }
+
     /// The one Effort figure every read-out on Today must show (#1001).
     ///
     /// Effort has two sources. `stored` is the daily row, rewritten only when the heavy daily pass runs.
@@ -389,7 +424,7 @@ public enum StrainScorer {
     }
 
     /// Per-sample durations (minutes): each reading covers the gap to the NEXT one, clamped to
-    /// `maxSampleGapMin`; the last reuses the gap before it.
+    /// `gapCapMinutes` (`maxSampleGapMin` for every strap stream); the last reuses the gap before it.
     ///
     /// #950: TRIMP used to take ONE duration inferred from the first two timestamps and multiply the whole
     /// zone-weight sum by it. NOOP's HR stream is not uniformly spaced — live Bluetooth arrives ~1 s apart,
@@ -406,10 +441,11 @@ public enum StrainScorer {
         if hr.count == 1 { return [fallbackSampleMin] }
         var out: [Double] = []
         out.reserveCapacity(hr.count)
+        let cap = gapCapMinutes(hr)
         for i in 0..<(hr.count - 1) {
             let deltaS = abs(Double(hr[i + 1].ts - hr[i].ts))
             let minutes = deltaS > 0 ? deltaS / 60.0 : fallbackSampleMin
-            out.append(min(minutes, maxSampleGapMin))
+            out.append(min(minutes, cap))
         }
         out.append(out[out.count - 1])   // the final reading has no successor; reuse the gap before it
         return out
@@ -646,13 +682,15 @@ public enum StrainScorer {
     }
 
     /// Per-reading minutes for the lane recipes: each reading covers the gap to the next, a gap longer
-    /// than `maxSampleGapMin` covers nothing, and the last reading reuses the last covered gap.
+    /// than `gapCapMinutes` (`maxSampleGapMin` for a strap) covers nothing, and the last reading reuses the
+    /// last covered gap.
     static func laneDurations(_ ordered: [HRSample]) -> [Double] {
         var durations = [Double](repeating: fallbackSampleMin, count: ordered.count)
         if ordered.count > 1 {
+            let cap = gapCapMinutes(ordered)
             for index in 0..<(ordered.count - 1) {
                 let gap = ordered[index + 1].ts - ordered[index].ts
-                durations[index] = gap > 0 && Double(gap) <= maxSampleGapMin * 60
+                durations[index] = gap > 0 && Double(gap) <= cap * 60
                     ? Double(gap) / 60 : 0
             }
             durations[ordered.count - 1] = durations.dropLast().last(where: { $0 > 0 }) ?? fallbackSampleMin

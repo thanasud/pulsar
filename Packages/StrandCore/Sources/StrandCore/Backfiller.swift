@@ -87,6 +87,14 @@ public final class Backfiller {
     /// that fires is on the same link with no session after it, so its ack is honest, and stranding it would
     /// re-send the chunk into the same slow write every session. Adapted from ayiskakov/noop (W06-135).
     private var session = 0
+    /// Where records from before the strap was paired go (`OlderStrapRecordRule`). Nil for a store without that place.
+    private var olderRecords: OlderStrapRecordStoring? { store as? OlderStrapRecordStoring }
+    /// Where the line about them goes; the strap log unless the host takes this one line only (Android's core).
+    public var olderRecordsLog: ((String) -> Void)?
+    /// The line is written once per session while they arrive, and once when the strap has got past the pairing.
+    private var loggedOlderRecords = false
+    /// When the arrival of new history was last noted, so a long offload notes it once a minute and not per chunk.
+    private var arrivalNotedAt = 0
     /// Whether a restore has replaced the database under this process. The app wires it to
     /// `LiveStoreReplacement`; a seam so the held-ack path is testable without latching the test host for good.
     public var storeReplaced: () -> Bool = { false }
@@ -129,6 +137,10 @@ public final class Backfiller {
 
     /// "persisted N rows (M with motion) across K night(s)". Nights are day-keys (ts / 86400).
     public private(set) var sessionRowsPersisted = 0
+    /// The newest heart rate record a history chunk has banked, across sessions: how far the oldest-first drain has
+    /// come, for the first-sync progress line (`FirstWeekLine.historyPercent`). Only history counts; live readings
+    /// are stored elsewhere in time and would read as done. Display only, never a sync decision.
+    public private(set) var historyFrontierUnix: Int?
     /// #42: set by `begin` when this session continues an auto-continue burst (#364) that already banked
     /// rows in an earlier session, so a trim=0xFFFFFFFF END here reads as "caught up", not "no history".
     /// Without it the fresh session's `sessionRowsPersisted` is 0 and the scary "charge to 100%" line
@@ -353,6 +365,7 @@ public final class Backfiller {
         persistStalled = false   // #57: fresh session starts un-stalled
         chunk.removeAll(keepingCapacity: true)
         chunkOpen = true
+        loggedOlderRecords = false
         sessionRowsPersisted = 0
         sessionRrOffered = 0
         sessionRrInserted = 0
@@ -569,6 +582,7 @@ public final class Backfiller {
         return "Backfill: this sync banked nothing and the strap's newest stored record is about \(ageDays) day(s) old. If you have worn it since then, it has stopped saving history to its flash. NOOP already re-sends the clock on every connect, so charging alone may not be enough: charge to 100% and reconnect, then use Restart strap in Devices, and if that does not help forget and re-pair. If the official WHOOP app is also missing these days, the strap is the cause and not NOOP."
     }
 
+<<<<<<< HEAD
 
     /// #1683: the same honesty as `staleRecordLine`, for the message the user actually READS.
     ///
@@ -601,6 +615,8 @@ public final class Backfiller {
     public nonisolated static let noFlashCursorBanner =
         "Synced, but your strap had no stored history to hand over - only its diagnostic output. This usually means its clock has lost sync, so it isn't saving data to flash. Fully charge it to 100%, then reconnect, and it should start banking again."
 
+=======
+>>>>>>> v13.2.0-dx
     /// Commit one HISTORY_END chunk: (persist decoded → enqueueRaw when present) → setCursor → ackTrim.
     /// Early-returns on any throw to preserve the safe-trim invariant.
     ///
@@ -612,6 +628,10 @@ public final class Backfiller {
     /// `endFrame` carries the 8-byte `end_data` the ack requires.
     /// The pure decode result of one offload chunk, produced OFF the main actor (see finishChunk).
     private struct DecodedChunk {
+        /// The chunk without the records set aside, and those.
+        public let frames: [[UInt8]]
+        public let older: [HeldStrapRecords]
+        public let reachedPairing: Bool
         public let parsed: [ParsedFrame]
         public let decoded: Streams
         public let rejected: [[UInt8]]
@@ -643,10 +663,23 @@ public final class Backfiller {
             }
         }
 
-        let frames = chunk
+        let received = chunk
         chunk.removeAll(keepingCapacity: true)   // next records accumulate into the next chunk
 
-        if !frames.isEmpty {
+        var broughtSomethingNew = false
+        if !received.isEmpty {
+            // When this strap was paired. Nil for one paired before that was noted: nothing of it is set aside. Asked
+            // before anything is decoded, and an answer that cannot be had holds the chunk like a failed write: the
+            // records may be somebody else's.
+            let pairing: StrapPairing?
+            do { pairing = try await olderRecords?.strapPairing(strapId: deviceId) } catch {
+                if outlived(token, trim: trim, stored: false) { return }
+                log?("Backfill: could not read when this strap was paired (trim=\(trim)): \(error) — holding ack so the strap re-sends this chunk.")  // i18n: ignore strap log
+                persistStalled = true
+                return
+            }
+            if outlived(token, trim: trim, stored: false) { return }
+            let pairedAt = pairing.map(\.pairedAt).flatMap { $0 > 0 ? $0 : nil }
             // type-47 HISTORICAL_DATA carries its OWN real-unix timestamp — extractHistoricalStreams
             // ignores the clock offset for it — so the historical offload does NOT need GET_CLOCK.
             // If the (device,wall) correlation isn't established yet (e.g. GET_CLOCK silent), fall back
@@ -662,7 +695,7 @@ public final class Backfiller {
                 sessionUsedIdentityRef = (clockRef == nil)
             }
             // PERF (2026-07-03): the heavy decode — parseFrame ×N, extractHistoricalStreams, and the
-            // reject-classifier's SECOND full parse — runs OFF the main actor so a long history offload no
+            // reject classifier — runs OFF the main actor so a long history offload no
             // longer freezes the UI (was ~54K parseFrame calls on main for a 27K-row import). Pure functions
             // only; every @Published write, the store insert, and the ack/cursor sequence below stay on the
             // main actor in the SAME order, so the persist→archive→cursor→ack trim-safety is untouched.
@@ -671,12 +704,58 @@ public final class Backfiller {
             let oldest = sessionOldestUnix, newest = sessionNewestUnix
             let extractFn = extract   // keep the injected Extractor seam (tests override it); prod == extractHistoricalStreams
             let d = await Task.detached(priority: .utility) { () -> DecodedChunk in
-                let parsed = frames.map { parseFrame($0, family: fam) }
+                var frames = received
+                var parsed = frames.map { parseFrame($0, family: fam) }
+                var older: [HeldStrapRecords] = []
+                var reachedPairing = false
+                if let pairedAt {
+                    let clock = HistoricalRecordClock(deviceClockRef: dev, wallClockRef: wall,
+                                                      sessionOldestUnix: oldest, sessionNewestUnix: newest)
+                    let split = OlderStrapRecordRule.split(frames: frames, parsed: parsed, clock: clock, family: fam,
+                                                           pairedAt: pairedAt)
+                    reachedPairing = split.reachedPairing
+                    if !split.older.isEmpty {
+                        older = split.older
+                        frames = split.rest.map { received[$0] }
+                        let all = parsed
+                        parsed = split.rest.map { all[$0] }
+                    }
+                }
                 let decoded = extractFn(parsed, dev, wall, fam, oldest, newest)
-                let rejected = rejectedHistoricalRecords(frames, family: fam)
-                return DecodedChunk(parsed: parsed, decoded: decoded, rejected: rejected)
+                let rejected = rejectedHistoricalRecords(frames, parsed: parsed, family: fam)
+                return DecodedChunk(frames: frames, older: older, reachedPairing: reachedPairing,
+                                    parsed: parsed, decoded: decoded, rejected: rejected)
             }.value
             if outlived(token, trim: trim, stored: false) { return }
+            // Records from before the pairing are put aside first, under the same rule as every row below: durable
+            // before the ack, and a failure holds the whole chunk. A re-sent chunk adds nothing.
+            if let pairing, !d.older.isEmpty {
+                let held: Int
+                do {
+                    held = try await olderRecords?.holdOlderStrapRecords(d.older, pairingId: pairing.id,
+                                                                         now: Int(Date().timeIntervalSince1970)) ?? 0
+                } catch {
+                    if outlived(token, trim: trim, stored: false) { return }
+                    log?("Backfill: failed to set older records aside (trim=\(trim)): \(error) — holding ack so the strap re-sends this chunk; history won't advance until the write succeeds.")  // i18n: ignore strap log
+                    persistStalled = true
+                    return
+                }
+                if outlived(token, trim: trim, stored: true) { return }
+                // They are records the strap handed over, so the session was not empty and may go on by itself.
+                sessionRowsPersisted += held
+                if held > 0 { broughtSomethingNew = true }
+                if let newest = d.older.map(\.lastTs).max() {
+                    historyFrontierUnix = max(historyFrontierUnix ?? newest, newest)
+                }
+                if !d.reachedPairing { await logOlderRecords(pairing, complete: false) }
+            }
+            if let pairing, d.reachedPairing, pairing.passedAt == nil || !d.older.isEmpty {
+                // Only what the question waits for; a failure is asked again with the next chunk.
+                try? await olderRecords?.noteStrapPairingPassed(pairing.id, now: Int(Date().timeIntervalSince1970))
+                await logOlderRecords(pairing, complete: true)
+            }
+            if outlived(token, trim: trim, stored: !d.older.isEmpty) { return }
+            let frames = d.frames
             let parsed = d.parsed
             // #1008: per-chunk clock basis + R-R packing. The session summary logs only the FIRST chunk's
             // correlation, which cannot show the offset moving across a long offload nor separate "the same
@@ -782,7 +861,12 @@ public final class Backfiller {
                 case .unmapped:
                     log?("Historical records use firmware layout v\(v), which Pulsar doesn't decode yet: those records carry no heart rate or motion, so any night made only of them can't be staged from the strap. A strap emitting a mix of layouts still stages the nights it can. Please report this (issue #1992).")
                 case .decodesWithoutNamedSignal:
+<<<<<<< HEAD
                     log?("Historical records use firmware layout v\(v). Pulsar decodes it, but these records carry no per-second heart rate and no motion (they hold raw sensor channels nothing scores yet), so any night made only of them can't be staged from the strap. A strap emitting a mix of layouts still stages the nights it can. Please report this (issue #1992).")
+=======
+                    // On a 4.0 this is v25, known to hold optical windows only, so there is nothing to report.
+                    log?("Historical records use firmware layout v\(v). NOOP decodes it, but these records carry no per-second heart rate and no motion (they hold raw sensor channels nothing scores yet), so any night made only of them can't be staged from the strap. A strap emitting a mix of layouts still stages the nights it can.\(family == .whoop4 ? "" : " Please report this (issue #1992).")")  // i18n: ignore strap log
+>>>>>>> v13.2.0-dx
                 case .decodesIntoItsOwnStream:
                     // No "please report this". The layout decodes, its payload is stored whole, and
                     // nothing is scored from it on purpose, so there is no defect to report and the
@@ -866,10 +950,11 @@ public final class Backfiller {
             let rejected = d.rejected
             // Tally this chunk's outcome so a completed-but-empty session is distinguishable from a
             // caught-up one (#77 family): did it decode sensor rows, and was it console-only?
-            onChunk?(!decoded.isEmpty, decoded.isEmpty && rejected.isEmpty)
+            let onlyConsole = decoded.isEmpty && rejected.isEmpty && d.older.isEmpty
+            onChunk?(!decoded.isEmpty || !d.older.isEmpty, onlyConsole)
             // A chunk that produced no rows AND held no genuine rejects was pure console output — say
             // so calmly so it doesn't read as data loss (the "rejected frames" red herring, #77/#120).
-            if decoded.isEmpty && rejected.isEmpty {
+            if onlyConsole {
                 log?("Backfill: \(frames.count) frame(s) this chunk carried no sensor records (strap console/diagnostic output) — normal, nothing to persist (trim=\(trim)).")
             }
             // Log + hex-sample the GENUINE rejects whenever there are any — INCLUDING a partially-decoded
@@ -933,6 +1018,8 @@ public final class Backfiller {
             // "persisted N rows (M with motion) across K night(s)" — the win-rate signal a log never had.
             let tally = Backfiller.chunkTally(counts: counts, timestamps: decoded.gravity.map(\.ts) + decoded.hr.map(\.ts))
             sessionRowsPersisted += tally.rows
+            if tally.rows > 0 { broughtSomethingNew = true }
+            if let newest = decoded.hr.map(\.ts).max() { historyFrontierUnix = max(historyFrontierUnix ?? newest, newest) }
             // #1008/#1118 census accumulation (pre-storage `offered` vs post-key `inserted`).
             sessionRrOffered += rrCensus.intervals
             sessionRrInserted += counts.rr
@@ -973,7 +1060,7 @@ public final class Backfiller {
             // RAW: only persisted when the research toggle is ON. Default OFF → decoded-only; the
             // chunk is still durably committed (decoded) so the trim is safe to advance + ack.
             #if canImport(Compression)
-            if enableRawCapture {
+            if enableRawCapture, !frames.isEmpty {
                 let meta = RawBatchMeta(
                     batchId: "hist-\(deviceId)-\(trim)",
                     deviceId: deviceId,
@@ -1027,8 +1114,15 @@ public final class Backfiller {
             return
         }
 
+        // Only for the readouts (`StrapSyncHealth`): a failure holds nothing. A chunk sent again brings nothing new.
+        let noted = Int(Date().timeIntervalSince1970)
+        if broughtSomethingNew, abs(noted - arrivalNotedAt) >= 60 {
+            arrivalNotedAt = noted
+            try? await store.setCursor(WhoopStore.historyArrivedCursor(deviceId: deviceId), noted)
+        }
+
         do { try await store.setCursor("strap_trim", Int(trim)) } catch {
-            if outlived(token, trim: trim, stored: !frames.isEmpty) { return }
+            if outlived(token, trim: trim, stored: !received.isEmpty) { return }
             // Diag (#601): decoded (and raw, if on) are durable but the strap_trim cursor write failed. We
             // return WITHOUT acking — acking now would let the strap trim past records the cursor hasn't
             // recorded, so on reconnect the offload could replay or skip. Holding the ack keeps it safe; the
@@ -1041,12 +1135,22 @@ public final class Backfiller {
 
         // The cursor write is the last await. `strap_trim` is written and never read back, so a stale one is
         // harmless, but the ack and `lastAckedTrim` must not follow it.
-        if outlived(token, trim: trim, stored: !frames.isEmpty) { return }
+        if outlived(token, trim: trim, stored: !received.isEmpty) { return }
         // Asked again here: a restore can swap the file while this END was still writing, and then its rows went
         // into the removed file whatever the writes reported.
         if holdForReplacedStore(trim: trim) { return }
         ackTrim(trim, endData)
         lastAckedTrim = trim   // #364: record the advanced cursor for the auto-continue spin-detector
+    }
+
+    /// Counts and dates only, and never a reason to hold anything.
+    private func logOlderRecords(_ pairing: StrapPairing, complete: Bool) async {
+        guard complete || !loggedOlderRecords, let sink = olderRecordsLog ?? log,
+              let spans = try? await olderRecords?.heldStrapSpans(pairingId: pairing.id),
+              let line = OlderStrapRecordRule.logLine(spans: spans, pairedAt: pairing.pairedAt, complete: complete)
+        else { return }
+        loggedOlderRecords = true
+        sink(line)
     }
 
     /// True when a restore replaced the database under this process: the ack is held, like a persist failure, for

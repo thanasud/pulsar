@@ -21,7 +21,17 @@ import FoundationXML
 
 enum GpxParser {
 
-    static func parse(data: Data) -> ActivityFileImportResult {
+    /// The places of the file in order: the track, else the planned route. Waypoints alone are single places, no way
+    /// between them.
+    static func places(data: Data) -> [CourseFile.Point] {
+        let delegate = read(data)
+        guard !delegate.aborted else { return [] }
+        return delegate.path.compactMap { s in
+            s.point.map { CourseFile.Point(lat: $0.lat, lon: $0.lon, elevationM: s.elevationM) }
+        }
+    }
+
+    private static func read(_ data: Data) -> GpxDelegate {
         let delegate = GpxDelegate()
         let parser = XMLParser(data: BOM.stripUTF8(data))
         parser.delegate = delegate
@@ -30,13 +40,17 @@ enum GpxParser {
         parser.shouldResolveExternalEntities = false
         parser.externalEntityResolvingPolicy = .never
 
-        let ok = parser.parse()
+        _ = parser.parse()
+        return delegate
+    }
+
+    static func parse(data: Data) -> ActivityFileImportResult {
+        let delegate = read(data)
         // A hard XML error after some points still keeps what we decoded (tolerant import) — but if the
         // delegate aborted because the file blew a guard, treat it as no-activity rather than partial.
         if delegate.aborted {
             return ActivityFileImportResult(activity: nil, kind: .gpx, skipped: delegate.skipped)
         }
-        _ = ok
         return ActivityFileImporter.build(
             kind: .gpx,
             samples: delegate.samples,
@@ -67,6 +81,7 @@ private final class GpxDelegate: NSObject, XMLParserDelegate {
         if !routeSamples.isEmpty { return routeSamples }
         return waypointSamples
     }
+    var path: [ActivityFileImporter.TrackSample] { trackSamples.isEmpty ? routeSamples : trackSamples }
     var sport: String?
     var skipped = 0
     var aborted = false

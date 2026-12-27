@@ -1,4 +1,5 @@
 import Foundation
+import WhoopStore
 
 /// Build a GitHub-contribution-style heat grid from per-day values (e.g. daily active calories) — the
 /// pure, cross-platform core of the Workouts "last 13 weeks" heatmap. Columns are calendar weeks
@@ -118,10 +119,9 @@ public enum ActivityHeatmap {
 
     /// Parse "yyyy-MM-dd" → days since 1970-01-01 (proleptic Gregorian), or nil if malformed.
     static func epochDay(_ ymd: String) -> Int? {
-        let p = ymd.split(separator: "-", omittingEmptySubsequences: false)
-        guard p.count == 3, let y = Int(p[0]), let m = Int(p[1]), let d = Int(p[2]),
-              m >= 1, m <= 12, d >= 1, d <= 31 else { return nil }
-        return daysFromCivil(y, m, d)
+        let p = DayKeyNumbers.of(ymd)
+        guard p.count == 3 else { return nil }
+        return daysFromCivil(p[0], p[1], p[2])
     }
 
     /// days since 1970-01-01 → "yyyy-MM-dd". Inverse of `epochDay` (Howard Hinnant's civil_from_days).

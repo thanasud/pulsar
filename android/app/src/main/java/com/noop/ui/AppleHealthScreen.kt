@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import com.noop.core.StudioText
 import com.noop.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
@@ -229,7 +230,7 @@ private fun RangeControl(data: AppleData, range: AppleRange, onSelect: (AppleRan
         Text(
             caption,
             style = NoopType.footnote,
-            color = if (anyWidened) Palette.statusWarning else Palette.textTertiary,
+            color = if (anyWidened) Palette.statusWarningForeground else Palette.textTertiary,
         )
     }
 }
@@ -254,8 +255,7 @@ private fun LoadingCard() {
 private fun EmptyState() {
     DataPendingNote(
         title = uiString(R.string.l10n_apple_health_screen_nothing_imported_yet_f457cdbe),
-        body = "Nothing imported yet. On an iPhone: Health app, tap your photo, Export " +
-            "All Health Data, then import the .zip here in Data Sources.",
+        body = uiString(R.string.l10n_apple_health_screen_nothing_imported_yet_on_an_iphone_health),
     )
 }
 
@@ -271,7 +271,7 @@ private fun TileGrid(data: AppleData, range: AppleRange) {
     // Two columns of equal-width fixed-height tiles, mirroring the macOS adaptive grid.
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         TileRow {
-            MetricTile(Modifier.weight(1f), data, range, "steps", "Steps", Palette.metricCyan) { intString(it) }
+            MetricTile(Modifier.weight(1f), data, range, "steps", StudioText.t("Steps"), Palette.metricCyan) { intString(it) }
             MetricTile(Modifier.weight(1f), data, range, "resting_hr", "Resting HR", Palette.metricRose, "bpm") {
                 "${it.roundToInt()}"
             }
@@ -283,7 +283,7 @@ private fun TileGrid(data: AppleData, range: AppleRange) {
             }
         }
         TileRow {
-            MetricTile(Modifier.weight(1f), data, range, "weight", "Weight", Palette.accent) {
+            MetricTile(Modifier.weight(1f), data, range, "weight", StudioText.t("Weight"), Palette.accent) {
                 UnitFormatter.massFromKilograms(it, unitSystem)
             }
             MetricTile(Modifier.weight(1f), data, range, "body_fat", "Body Fat", Palette.metricAmber, "%") {
@@ -295,7 +295,7 @@ private fun TileGrid(data: AppleData, range: AppleRange) {
                 UnitFormatter.massFromKilograms(it, unitSystem)
             }
             MetricTile(
-                Modifier.weight(1f), data, range, "asleep_min", "Asleep avg", Palette.metricPurple,
+                Modifier.weight(1f), data, range, "asleep_min", StudioText.t("Asleep avg"), Palette.metricPurple,
                 aggregate = Aggregate.Mean,
             ) { durationString(it) }
         }
@@ -338,12 +338,12 @@ private fun MetricTile(
         aggregate == Aggregate.Latest -> {
             val v = values.last()
             value = withUnit(fmt(v), unit)
-            caption = rows.lastOrNull()?.let { "as of ${it.day}" }
+            caption = rows.lastOrNull()?.let { StudioText.t("as of %@", prettyExploreDate(it.day)) }
         }
         else -> {
             val m = values.average()
             value = withUnit(fmt(m), unit)
-            caption = "avg · ${values.size}d"
+            caption = StudioText.t("avg · %lldd", values.size)
         }
     }
 
@@ -360,17 +360,17 @@ private fun MetricTile(
 
 @Composable
 private fun HeartSection(data: AppleData, range: AppleRange) {
-    ChartSection("Heart & Vitals", "Cardiac", range) {
-        MetricChartCard(data, range, "resting_hr", "Resting heart rate", Palette.metricRose) {
+    ChartSection(StudioText.t("Heart & Vitals"), StudioText.t("Cardiac"), range) {
+        MetricChartCard(data, range, "resting_hr", StudioText.t("Resting heart rate"), Palette.metricRose) {
             "${it.roundToInt()} bpm"
         }
-        MetricChartCard(data, range, "hrv", "Heart rate variability", Palette.metricPurple) {
+        MetricChartCard(data, range, "hrv", StudioText.t("Heart rate variability"), Palette.metricPurple) {
             "${it.roundToInt()} ms"
         }
-        MetricChartCard(data, range, "spo2", "Blood oxygen", Palette.metricCyan) {
+        MetricChartCard(data, range, "spo2", StudioText.t("Blood oxygen"), Palette.metricCyan) {
             String.format(Locale.US, "%.1f%%", it)
         }
-        MetricChartCard(data, range, "resp_rate", "Respiratory rate", Palette.accent) {
+        MetricChartCard(data, range, "resp_rate", StudioText.t("Respiratory rate"), Palette.accent) {
             String.format(Locale.US, "%.1f rpm", it)
         }
     }
@@ -378,9 +378,9 @@ private fun HeartSection(data: AppleData, range: AppleRange) {
 
 @Composable
 private fun ActivitySection(data: AppleData, range: AppleRange) {
-    ChartSection("Activity & Energy", "Movement", range) {
-        MetricChartCard(data, range, "steps", "Steps", Palette.metricCyan) { intString(it) }
-        MetricChartCard(data, range, "active_kcal", "Active energy", Palette.metricAmber) {
+    ChartSection(StudioText.t("Activity & Energy"), StudioText.t("Movement"), range) {
+        MetricChartCard(data, range, "steps", StudioText.t("Steps"), Palette.metricCyan) { intString(it) }
+        MetricChartCard(data, range, "active_kcal", StudioText.t("Active energy"), Palette.metricAmber) {
             "${intString(it)} kcal"
         }
     }
@@ -390,14 +390,14 @@ private fun ActivitySection(data: AppleData, range: AppleRange) {
 private fun BodySection(data: AppleData, range: AppleRange) {
     // Weight + lean mass (stored kg) re-label to lb under the imperial preference.
     val unitSystem = UnitPrefs.system(LocalContext.current)
-    ChartSection("Body Composition", "Slow threads", range) {
-        MetricChartCard(data, range, "weight", "Weight", Palette.accent) {
+    ChartSection(StudioText.t("Body Composition"), StudioText.t("Slow threads"), range) {
+        MetricChartCard(data, range, "weight", StudioText.t("Weight"), Palette.accent) {
             UnitFormatter.massFromKilograms(it, unitSystem)
         }
-        MetricChartCard(data, range, "body_fat", "Body fat", Palette.metricAmber) {
+        MetricChartCard(data, range, "body_fat", StudioText.t("Body fat"), Palette.metricAmber) {
             String.format(Locale.US, "%.1f%%", it)
         }
-        MetricChartCard(data, range, "lean_mass", "Lean body mass", Palette.accent) {
+        MetricChartCard(data, range, "lean_mass", StudioText.t("Lean body mass"), Palette.accent) {
             UnitFormatter.massFromKilograms(it, unitSystem)
         }
         MetricChartCard(data, range, "bmi", "BMI", Palette.metricPurple) {
@@ -408,8 +408,8 @@ private fun BodySection(data: AppleData, range: AppleRange) {
 
 @Composable
 private fun SleepSection(data: AppleData, range: AppleRange) {
-    ChartSection("Sleep", "Rest", range) {
-        MetricChartCard(data, range, "asleep_min", "Asleep", Palette.metricPurple) { durationString(it) }
+    ChartSection(StudioText.t("Sleep"), StudioText.t("Rest"), range) {
+        MetricChartCard(data, range, "asleep_min", StudioText.t("Asleep"), Palette.metricPurple) { durationString(it) }
     }
 }
 
@@ -462,7 +462,7 @@ private fun MetricChartCard(
                     Text(
                         subtitle,
                         style = NoopType.footnote,
-                        color = if (resolved.fellBack) Palette.statusWarning else Palette.textTertiary,
+                        color = if (resolved.fellBack) Palette.statusWarningForeground else Palette.textTertiary,
                     )
                 }
                 Text(trailing, style = NoopType.number(18f), color = if (n > 0) accent else Palette.textTertiary)
@@ -485,10 +485,10 @@ private fun MetricChartCard(
                         "Avg" to fmt(values.average()),
                         "Min" to fmt(values.min()),
                         "Max" to fmt(values.max()),
-                        "Points" to "$n",
+                        StudioText.t("Points") to "$n",
                     )
                 } else {
-                    listOf("Avg" to "—", "Min" to "—", "Max" to "—", "Points" to "0")
+                    listOf(StudioText.t("Avg") to "—", StudioText.t("Min") to "—", StudioText.t("Max") to "—", StudioText.t("Points") to "0")
                 },
             )
         }
@@ -503,7 +503,7 @@ private fun SinglePoint(value: Double, accent: Color, fmt: (Double) -> String) {
         contentAlignment = Alignment.CenterStart,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Overline("Latest reading")
+            Overline(uiString(R.string.l10n_apple_health_screen_latest_reading))
             Text(fmt(value), style = NoopType.number(34f), color = accent)
         }
     }

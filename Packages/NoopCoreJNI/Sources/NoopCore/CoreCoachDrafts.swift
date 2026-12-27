@@ -97,6 +97,7 @@ enum CoreCoachDrafts {
     static func workout(_ p: HevyWorkoutProposal, unit: TrainingWeightUnit) -> Workout {
         func card(_ w: HevyWorkout, _ label: String) -> WorkoutCard {
             let f = DateFormatter()
+            f.locale = AppClock.formattingLocale
             f.dateStyle = .medium
             f.timeStyle = .short
             let volume = w.exercises.flatMap(\.workingSets).compactMap(\.volumeLoadKg).reduce(0, +)

@@ -105,6 +105,12 @@ public struct WhoopEnergyBucket: Equatable, Sendable {
     /// The Compendium MET for the session's sport (`ActivityMETCatalog`), the price of a workout bucket
     /// when no aerobic ceiling is known yet.
     public let workoutTableMET: Double?
+    /// The share of a session's own recorded ACTIVE energy that falls into this bucket, when the device
+    /// that measured the bucket also recorded the session and its energy (an Apple Watch workout read
+    /// while the Apple Watch is the wearer's device). Set, it prices the bucket instead of heart rate,
+    /// pace or the sport's table, so the day's training share and the session's own figure are the same
+    /// number. Nil for every strap bucket: a strap's workouts are always priced by the model.
+    public let workoutRecordedActiveKcal: Double?
     public let isSleep: Bool
     public let isOffWrist: Bool
     /// The bucket lies in the wearer's usual sleep window (`UsualSleepWindow`). Still time there earns no
@@ -117,7 +123,8 @@ public struct WhoopEnergyBucket: Equatable, Sendable {
                 motionIntensity: Double? = nil, steps: Int? = nil, distanceM: Double? = nil,
                 strideM: Double? = nil, activityClass: Int? = nil, isWorkout: Bool = false,
                 workoutKind: EnergyWorkoutKind = .other, workoutOnFoot: Bool = false,
-                workoutTableMET: Double? = nil, isSleep: Bool = false,
+                workoutTableMET: Double? = nil, workoutRecordedActiveKcal: Double? = nil,
+                isSleep: Bool = false,
                 isOffWrist: Bool = false, hasMovementCoverage: Bool = false,
                 movementSeconds: Int? = nil, inUsualSleepWindow: Bool = false) {
         self.start = start
@@ -136,6 +143,7 @@ public struct WhoopEnergyBucket: Equatable, Sendable {
         self.workoutKind = workoutKind
         self.workoutOnFoot = workoutOnFoot
         self.workoutTableMET = workoutTableMET
+        self.workoutRecordedActiveKcal = workoutRecordedActiveKcal.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         self.isSleep = isSleep
         self.isOffWrist = isOffWrist
         self.inUsualSleepWindow = inUsualSleepWindow
@@ -313,6 +321,25 @@ public enum WhoopEnergyModel {
                 result = bucketResult(bucket, basal: basal, active: 0, evidence: .modeled,
                                       context: .sleep, uncertainty: 0.20)
                 modeled += seconds
+            } else if bucket.isWorkout, let recorded = bucket.workoutRecordedActiveKcal {
+                // The measuring device's own figure for the session, spread over the buckets it measured
+                // (`EnergyModelRefresh.recordedWorkoutShares`). It outranks heart rate and pace: the device
+                // saw the whole session with its own sensors, and the session tile shows the same figure.
+                result = bucketResult(bucket, basal: basal, active: recorded, evidence: .observed,
+                                      context: .confirmedWorkout, uncertainty: 0.18)
+                observed += hrSeconds
+                inferred += seconds - hrSeconds
+                moving = seconds
+                // Moderate by heart-rate reserve where the bucket has heart rate, as for any workout; without
+                // it by the MET the recorded energy implies.
+                let impliedMET = 1 + recorded / max(1e-9, 3.5 * profile.weightKg / 200 * (Double(seconds) / 60))
+                if let hr {
+                    if reserveFraction(hr: hr, resting: resting, maximum: maximum) >= moderateReserve {
+                        moderate = seconds
+                    }
+                } else if impliedMET >= moderateMET {
+                    moderate = seconds
+                }
             } else if bucket.isWorkout, let hr, !movesOnFoot {
                 if let peakMET {
                     let met = exerciseMET(hr: hr, resting: resting, maximum: maximum,
@@ -608,30 +635,65 @@ public enum CausalWeightResolver {
     /// confidence by the caller.
     public static func weight(at timestamp: Int, observations: [CausalWeightObservation],
                               calendar: Calendar = .current) -> Double? {
-        let eligible = observations.filter {
-            $0.timestamp <= timestamp && $0.weightKg.isFinite && (25...350).contains($0.weightKg)
-        }
-        var byDay: [Date: CausalWeightObservation] = [:]
-        for row in eligible.sorted(by: { $0.timestamp < $1.timestamp }) {
-            let day = calendar.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(row.timestamp)))
-            if let old = byDay[day], old.source.rawValue > row.source.rawValue { continue }
-            byDay[day] = row
-        }
-        let rows = byDay.sorted { $0.key < $1.key }
-        guard let last = rows.last,
-              timestamp - Int(last.key.timeIntervalSince1970) <= 90 * 86_400 else { return nil }
-        var smoothed: Double?
+        CausalWeightHistory(observations, calendar: calendar).weight(at: timestamp)
+    }
+}
+
+/// The weigh-ins prepared once for many questions. A caller that asks for the weight of every day used to filter,
+/// sort and place all weigh-ins on calendar days again for each of them, days times weigh-ins, partly on the main
+/// thread at launch (2026-12-22). The answers are `CausalWeightResolver.weight`'s, which asks this.
+public struct CausalWeightHistory: Sendable {
+    private struct Entry: Sendable {
+        let timestamp: Int
+        let weightKg: Double
+        let source: Int
+        /// Start of the local day, and how many calendar days the day before it in the history lies back; 0 for a
+        /// further weigh-in of the same day.
+        let dayStart: Int
+        let gap: Int
+    }
+
+    private let entries: [Entry]
+
+    public init(_ observations: [CausalWeightObservation], calendar: Calendar = .current) {
+        var out: [Entry] = []
         var previousDay: Date?
-        for (day, row) in rows {
-            if let current = smoothed, let previousDay {
-                let gap = max(1, calendar.dateComponents([.day], from: previousDay, to: day).day ?? 1)
-                let keep = pow(dayDecay, Double(gap))
-                smoothed = (1 - keep) * row.weightKg + keep * current
-            } else {
-                smoothed = row.weightKg
+        for row in observations.filter({ $0.weightKg.isFinite && (25...350).contains($0.weightKg) })
+            .sorted(by: { $0.timestamp < $1.timestamp }) {
+            let day = calendar.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(row.timestamp)))
+            var gap = 0
+            if day != previousDay {
+                gap = previousDay.map { max(1, calendar.dateComponents([.day], from: $0, to: day).day ?? 1) } ?? 1
+                previousDay = day
             }
-            previousDay = day
+            out.append(Entry(timestamp: row.timestamp, weightKg: row.weightKg, source: row.source.rawValue,
+                             dayStart: Int(day.timeIntervalSince1970), gap: gap))
         }
+        entries = out
+    }
+
+    public func weight(at timestamp: Int) -> Double? {
+        var smoothed: Double?
+        var day: Entry?
+        var gap = 1
+        func close(_ row: Entry) {
+            guard let current = smoothed else { smoothed = row.weightKg; return }
+            let keep = pow(CausalWeightResolver.dayDecay, Double(gap))
+            smoothed = (1 - keep) * row.weightKg + keep * current
+        }
+        for entry in entries {
+            guard entry.timestamp <= timestamp else { break }
+            if let held = day, entry.gap == 0 {
+                // The day's last weigh-in counts, and a manual one is not replaced by Health.
+                if held.source <= entry.source { day = entry }
+            } else {
+                if let held = day { close(held) }
+                day = entry
+                gap = entry.gap
+            }
+        }
+        guard let last = day, timestamp - last.dayStart <= 90 * 86_400 else { return nil }
+        close(last)
         return smoothed
     }
 }

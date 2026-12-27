@@ -56,6 +56,7 @@ internal fun HrZonesSettingsPage(onBack: () -> Unit) {
     // that lands while an answer is on its way restarts the effect, which then applies every step still waiting.
     var pending by remember { mutableStateOf<List<Pair<Int, Boolean>>>(emptyList()) }
     var revision by remember { mutableStateOf(0) }
+    var read by remember { mutableStateOf(false) }
 
     LaunchedEffect(mode, revision) {
         val steps = pending
@@ -73,6 +74,7 @@ internal fun HrZonesSettingsPage(onBack: () -> Unit) {
             bpms = answer.bpms
             pending = pending.drop(steps.size)
         }
+        read = true
     }
     BackHandler(onBack = onBack)
 
@@ -96,6 +98,7 @@ internal fun HrZonesSettingsPage(onBack: () -> Unit) {
         }
         SettingsCard(null, null) {
             val shown = draft
+            if (shown == null && !read) ForgeLinesLoading(lines = 5, modifier = Modifier.padding(vertical = ForgeMetrics.space3))
             shown?.bands?.forEachIndexed { index, band ->
                 if (index > 0) RowDivider()
                 ZoneRow(band, mode, percents.getOrNull(index), bpms.getOrNull(index)) { up ->

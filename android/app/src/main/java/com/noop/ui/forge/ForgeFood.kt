@@ -26,6 +26,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +50,8 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.TextSnippet
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.res.pluralStringResource
+import com.noop.core.CoreUndoDelete
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -61,6 +67,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -86,10 +93,12 @@ import com.noop.core.CoreFood
 import com.noop.core.CoreRead
 import com.noop.ingest.FoodHealthConnect
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
+import com.noop.ui.logicalDayNow
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -111,18 +120,20 @@ import kotlin.math.roundToInt
  */
 @Composable
 internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTab: Boolean = false,
-                           viewModel: com.noop.ui.AppViewModel? = null) {
+                           viewModel: com.noop.ui.AppViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var day by remember { mutableStateOf(LocalDate.now()) }
+    // The pages the "All in Nutrition" list opens (energy, water), over the tab.
+    val more = rememberMoreNavigator()
+    var day by remember { mutableStateOf(logicalDayNow()) }
     // As the Nutrition tab the page can stay open past midnight; a page on today moves on with the date (iOS
     // `followToday`), another day stays where it was put. Re-stamped on every resume, as the journal does.
-    var knownToday by remember { mutableStateOf(LocalDate.now()) }
+    var knownToday by remember { mutableStateOf(logicalDayNow()) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                val today = LocalDate.now()
+                val today = logicalDayNow()
                 if (today != knownToday) {
                     if (day == knownToday) day = today
                     knownToday = today
@@ -132,7 +143,12 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    var summary by remember { mutableStateOf<CoreFood.Day?>(null) }
+    // The day's figures open on what the page last read for it in this process (`ForgeTabCache`), so the Nutrition tab
+    // opened again draws its summary and goals at once and reads again behind them.
+    var summary by remember { mutableStateOf(ForgeTabCache.get<CoreFood.Day>("food.summary.$day")) }
+    // Entries whose delete waits on the undo bar (decision 7, 2026-12-17): the core leaves them out of the day.
+    var hiddenEntries by remember { mutableStateOf(emptySet<String>()) }
+    val undo = rememberForgeUndoState()
     // The diet plan (decision 2026-11-09) outranks the base goals; its figures come from the core.
     var dietPlan by remember { mutableStateOf(CoreDietPlan.load(context)) }
     // The plan as the weight goal names its goal weight, read off the main thread (one goal weight, 2026-11-26).
@@ -140,6 +156,7 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CoreDietPlan.loadLinked(context) }?.let { dietPlan = it }
     }
     var planResolved by remember { mutableStateOf<CoreDietPlan.Resolved?>(null) }
+    var keepFailed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var planWeek by remember { mutableStateOf<CoreDietPlan.Outcome?>(null) }
     var planWeekApplied by remember { mutableStateOf(false) }
     var planInputs by remember { mutableStateOf<Pair<Double?, Double?>>(null to null) }
@@ -154,16 +171,15 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
     // The coach's proposed plan change waiting on the plan page (iOS `DietChangeCard`).
     var planChange by remember { mutableStateOf<CoreDietPlan.Change?>(null) }
     var proteinFoods by remember { mutableStateOf(false) }
-    var dayComplete by remember { mutableStateOf(false) }
     // The day's goal, resolved by the CORE in the one order the app resolves it in (`FoodTargets.dayGoal`):
     // the plan's own day, then the plan without that day's context, then the fixed goal, then the energy
     // plan. The Today tile asks the same way, so the page and the tile cannot name different goals, and
     // this page no longer holds a second copy of that order (2026-11-19).
-    var goals by remember { mutableStateOf<CoreFood.Goals?>(null) }
+    var goals by remember { mutableStateOf(ForgeTabCache.get<CoreFood.Goals>("food.goals.$day")) }
     val goal = goals?.kcal
     var dayNutrients by remember { mutableStateOf<CoreFood.NutrientReport?>(null) }
     var pinned by remember { mutableStateOf(foodPinned(context)) }
-    var burnedByDay by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
+    var burnedByDay by remember { mutableStateOf(ForgeTabCache.get<Map<String, Double>>("food.burnedByDay") ?: emptyMap()) }
     var revision by remember { mutableIntStateOf(0) }
     // The first-visit setup (owner, 2026-11-09) comes first; a request to add (Today's Log sheet, the Health & body
     // card) is kept and opens the add page once the setup closes.
@@ -180,7 +196,7 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
     var editing by remember { mutableStateOf<CoreFood.Entry?>(null) }
     var nutrients by remember { mutableStateOf<CoreFood.NutrientReport?>(null) }
     var showNutrients by remember { mutableStateOf(false) }
-    var week by remember { mutableStateOf<CoreFood.Week?>(null) }
+    var week by remember { mutableStateOf(ForgeTabCache.get<CoreFood.Week>("food.week.$day")) }
     // Each day of the week strip measured against its own goal, from the same resolver as the shown day (iOS).
     var weekGoals by remember { mutableStateOf<Map<String, CoreFood.Goals>>(emptyMap()) }
     var habit by remember { mutableStateOf<CoreFood.Habit?>(null) }
@@ -191,6 +207,8 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
     var showBadges by remember { mutableStateOf(false) }
     var celebrating by remember { mutableStateOf<String?>(null) }
     var keptMeals by remember { mutableStateOf<List<com.noop.core.CoreFoodNotes.Meal>>(emptyList()) }
+    var ideas by remember { mutableStateOf<List<com.noop.core.CoreFoodNotes.Idea>>(emptyList()) }
+    var loggingIdea by remember { mutableStateOf(false) }
     var favouriteFoods by remember { mutableStateOf<List<CoreFood.Item>>(emptyList()) }
     var favouriteMotifs by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var lastGrams by remember { mutableStateOf<Map<String, Double?>>(emptyMap()) }
@@ -198,6 +216,12 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
     var buildingMeal by remember { mutableStateOf<com.noop.core.CoreFoodNotes.Meal?>(null) }
     var keepingIds by remember { mutableStateOf<List<String>?>(null) }
     var copyingMeal by remember { mutableStateOf<CoreFood.Meal?>(null) }
+    // Pot names for the portion rows, and the meal whose foods become a pot (plan "Topf aus Zutaten").
+    var potNames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var makingPot by remember { mutableStateOf<CoreFood.Meal?>(null) }
+    // Single plates from a food block, one dish under a hidden recipe until the wearer keeps one (core `FoodPot.keepDish`).
+    var hiddenDishes by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var keepingDish by remember { mutableStateOf<List<CoreFood.Entry>?>(null) }
     // Read on every pass, so a change in the food settings shows when they close.
     val mealPictures = com.noop.ui.NoopPrefs.of(context).getBoolean(MEAL_PICTURES, true)
     var invited by remember { mutableStateOf(FoodReminders.invited(context) || FoodReminders.on(context, FoodReminders.MORNING)) }
@@ -210,7 +234,7 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
             FoodHealthConnect.importDays(context)
             val plan = CoreEnergyPlan.plan(context, dismissedTrainingWorkouts(context))
             energyPlan = plan
-            burnedByDay = plan?.burnedByDay ?: emptyMap()
+            burnedByDay = ForgeTabCache.put("food.burnedByDay", plan?.burnedByDay) ?: emptyMap()
             planInputs = planInputs(plan)
             // The plan moves to the strap's current energy model once its history is recomputed (iOS
             // `adoptBurnModel`): Forge's old adjustments start from zero and the page says once what changed.
@@ -221,7 +245,7 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
             }
             // Once a day: the weekly look at the plan. Simple mode with Forge steering applies the change (with undo).
             CoreDietPlan.load(context)?.let { current ->
-                val today = LocalDate.now().toString()
+                val today = logicalDayNow().toString()
                 if (current.lastAdjustedDay != today) {
                     val outcome = CoreDietPlan.weekly(current, dietPerson(context), planInputs.first, planInputs.second,
                                                       CoreEnergyPlan.scaleCorrection(context))
@@ -248,10 +272,11 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
         }
     }
     LaunchedEffect(day, dietPlan, planInputs, burnedByDay, energyPlan, revision) {
-        goals = withContext(Dispatchers.IO) {
+        val shown = day
+        goals = ForgeTabCache.put("food.goals.$shown", withContext(Dispatchers.IO) {
             CoreDietPlan.dayGoal(context, dietPlan, dietPerson(context), planInputs.first, planInputs.second,
-                                 burnedByDay, day.toString(), dismissedTrainingWorkouts(context), energyPlan)
-        }
+                                 burnedByDay, shown.toString(), dismissedTrainingWorkouts(context), energyPlan)
+        })
     }
     // This week's suggestions (iOS `DietAdviceCard`), from the shared core over the same reads as the plan's day.
     LaunchedEffect(dietPlan, planInputs, burnedByDay, revision) {
@@ -279,8 +304,23 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
             }.toMap()
         }
     }
-    LaunchedEffect(day, revision, goal) {
-        summary = withContext(Dispatchers.IO) { CoreFood.day(day.toString()) }
+    LaunchedEffect(day, revision, goal, hiddenEntries) {
+        // The figures first, kept for the next visit; the meal names, the hidden dishes and the nutrients after them,
+        // read side by side so none waits on another.
+        summary = withContext(Dispatchers.IO) { CoreFood.day(day.toString(), hiddenEntries) }
+            .also { ForgeTabCache.put("food.summary.$day", it) }
+        val namesRead = async(Dispatchers.IO) { com.noop.core.CoreFoodBlock.dishNames() }
+        val dishesRead = async(Dispatchers.IO) { com.noop.core.CoreFoodBlock.hiddenDishIds() }
+        val nutrientsRead = async(Dispatchers.IO) {
+            val profile = com.noop.ui.ProfileStore.from(context)
+            CoreFood.nutrients(day.toString(), profile.sex, profile.age, profile.weightKg, profile.heightCm, goal)
+        }
+        val dayNutrientsRead = async(Dispatchers.IO) {
+            val profile = com.noop.ui.ProfileStore.from(context)
+            CoreFood.nutrients(day.toString(), profile.sex, profile.age, profile.weightKg, profile.heightCm, goal, span = "day")
+        }
+        potNames = namesRead.await()
+        hiddenDishes = dishesRead.await()
         // Today's eating for the Nutrition widget, as the iPhone's food model publishes it (2026-11-28).
         summary?.let { s ->
             withContext(Dispatchers.IO) {
@@ -288,19 +328,12 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
                                                       goals?.carbsG, goals?.fatG)
             }
         }
-        dayComplete = withContext(Dispatchers.IO) { CoreDietPlan.isDayComplete(day.toString()) }
-        nutrients = withContext(Dispatchers.IO) {
-            val profile = com.noop.ui.ProfileStore.from(context)
-            CoreFood.nutrients(day.toString(), profile.sex, profile.age, profile.weightKg, profile.heightCm, goal)
-        }
-        dayNutrients = withContext(Dispatchers.IO) {
-            val profile = com.noop.ui.ProfileStore.from(context)
-            CoreFood.nutrients(day.toString(), profile.sex, profile.age, profile.weightKg, profile.heightCm, goal, span = "day")
-        }
+        nutrients = nutrientsRead.await()
+        dayNutrients = dayNutrientsRead.await()
         withContext(Dispatchers.IO) {
             val profile = com.noop.ui.ProfileStore.from(context)
-            val today = LocalDate.now()
-            week = CoreFood.week(day.toString(), today.toString(), false, profile.sex)
+            val today = logicalDayNow()
+            week = ForgeTabCache.put("food.week.$day", CoreFood.week(day.toString(), today.toString(), false, profile.sex))
             quality = com.noop.core.CoreFoodNotes.quality(day.toString(), today.toString(), profile.sex, profile.age, profile.weightKg,
                                                           profile.heightCm, dietPlan?.form, goals?.kcal, goals?.proteinG,
                                                           CoreEnergyPlan.formulaLog(context), CoreEnergyPlan.measuredBasal(context))
@@ -314,6 +347,15 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
             sentence = if (day != today || java.time.LocalTime.now().hour >= 18)
                 CoreFood.sentence(day.toString(), goals?.proteinG, profile.sex, profile.age, profile.weightKg, profile.heightCm, goal)
             else emptyList()
+        }
+    }
+    // The wearer's own dishes that fit what today still leaves (iOS `ForgeFoodModel.ideas`).
+    LaunchedEffect(day, summary, goals) {
+        val s = summary
+        val g = goals
+        ideas = if (s == null || g == null || day != logicalDayNow()) emptyList() else withContext(Dispatchers.IO) {
+            com.noop.core.CoreFoodNotes.ideas(day.toString(), g.kcal - (s.totals["energy_kcal"] ?: 0.0),
+                                              g.proteinG?.let { it - (s.totals["protein_g"] ?: 0.0) })
         }
     }
     // A light tick when the day changes, not when the page opens.
@@ -365,12 +407,19 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
         FoodPortionDialog(item, lastGrams[item.id], onDismiss = { favouritePick = null }) { line ->
             favouritePick = null
             scope.launch {
-                val at = if (day == LocalDate.now()) Instant.now().epochSecond
+                val at = if (day == logicalDayNow()) Instant.now().epochSecond
                          else day.atTime(LocalTime.NOON).atZone(ZoneId.systemDefault()).toEpochSecond()
                 withContext(Dispatchers.IO) { FoodHealthConnect.wrote(context, CoreFood.logCart(listOf(line), at, null)) }
                 reload()
             }
         }
+    }
+    makingPot?.let { meal ->
+        FoodMakePotDialog(meal.entries.filter { it.portionId == null }, onDismiss = { makingPot = null }, onDone = { makingPot = null; reload() })
+    }
+    keepingDish?.let { dish ->
+        FoodMakePotDialog(dish, keepDish = true, initialName = dish.first().recipeId?.let { potNames[it] } ?: "",
+                          onDismiss = { keepingDish = null }, onDone = { keepingDish = null; reload() })
     }
     copyingMeal?.let { meal ->
         FoodCopyDialog(day, onDismiss = { copyingMeal = null }, onCopy = { days ->
@@ -407,6 +456,11 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
         advice?.let { a -> ForgeDietProteinPage(a, onBack = { proteinFoods = false }); return }
     }
     if (showPlan && currentPlan != null) {
+        // Keeping the plan's goal failed; the plan still runs (as iOS's alert in `DietPlanView`).
+        if (keepFailed) androidx.compose.material3.AlertDialog(onDismissRequest = { keepFailed = false },
+            title = { Text(stringResource(R.string.diet_keep_failed)) },
+            text = { Text(stringResource(R.string.diet_keep_failed_note)) },
+            confirmButton = { TextButton(onClick = { keepFailed = false }) { Text(stringResource(android.R.string.ok)) } })
         val selectTab = LocalForgeTabSelect.current
         val opening = stringResource(R.string.diet_coach_opening)
         ForgeDietPlanPage(currentPlan, planResolved, planWeek, planWeekApplied, planDay = planDay, advice = advice,
@@ -447,14 +501,33 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
                 advice = r.copy(suggestions = r.suggestions.filter { it.kind != a.kind })
             } },
             onBack = { showPlan = false }, onEdit = { planning = true },
-            onEnd = { CoreDietPlan.save(context, null); dietPlan = null; planResolved = null; showPlan = false },
+            onEnd = { keepGoal ->
+                // Keeping the goal: the plan's average day becomes the fixed goal and split (`FoodGoalAuthority.takeover`).
+                // Nothing is written and the plan keeps running when that fails. Otherwise the goals from before the
+                // plan act again, as they were.
+                val resolved = planResolved
+                scope.launch {
+                    val kept = !keepGoal || withContext(Dispatchers.IO) {
+                        val take = resolved?.let(CoreDietPlan::takeover) ?: return@withContext false
+                        if (!CoreFood.setCalorieGoal(take.kcal)) return@withContext false
+                        com.noop.ui.NoopPrefs.of(context).edit().putFloat("food.goal.kcal", take.kcal.toFloat())
+                            .putFloat("food.goal.proteinPercent", take.proteinPercent.toFloat())
+                            .putFloat("food.goal.carbsPercent", take.carbsPercent.toFloat())
+                            .putFloat("food.goal.fatPercent", take.fatPercent.toFloat()).apply()
+                        true
+                    }
+                    if (!kept) { keepFailed = true; return@launch }
+                    CoreDietPlan.save(context, null); dietPlan = null; planResolved = null; showPlan = false
+                    revision++
+                }
+            },
             onPlanChange = { CoreDietPlan.save(context, it); dietPlan = it },
             onWeekAccept = { planWeek?.let { w ->
-                val next = currentPlan.copy(adjustmentKcal = currentPlan.adjustmentKcal + w.changeKcal, lastAdjustedDay = LocalDate.now().toString())
+                val next = currentPlan.copy(adjustmentKcal = currentPlan.adjustmentKcal + w.changeKcal, lastAdjustedDay = logicalDayNow().toString())
                 CoreDietPlan.save(context, next); dietPlan = next; planWeekApplied = true } },
             onWeekDecline = { planWeek?.let { w ->
                 val back = if (planWeekApplied) currentPlan.adjustmentKcal - w.changeKcal else currentPlan.adjustmentKcal
-                val next = currentPlan.copy(adjustmentKcal = back, lastAdjustedDay = LocalDate.now().toString())
+                val next = currentPlan.copy(adjustmentKcal = back, lastAdjustedDay = logicalDayNow().toString())
                 CoreDietPlan.save(context, next); dietPlan = next; planWeek = null; planWeekApplied = false } })
         return
     }
@@ -467,6 +540,24 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
     // A changed setting (the fixed goal, the split) changes the day's goal, which the core resolves: the
     // revision is what re-asks it.
     fun reloadGoals() { revision++ }
+    // Every delete on the page goes through the undo bar: hidden at once, written when the bar goes (iOS
+    // `ForgeFoodModel.deleteWithUndo`). A pot portion goes whole; the core hides it so.
+    fun deleteWithUndo(entries: List<CoreFood.Entry>, label: String, wholeMeal: Boolean) {
+        if (entries.isEmpty()) return
+        val ids = entries.map { it.id }.toSet()
+        hiddenEntries = hiddenEntries + ids
+        undo.offer(context.getString(R.string.forge_b_deleted, label),
+                   failure = context.getString(if (wholeMeal) R.string.forge_b_not_deleted_meal else R.string.forge_b_not_deleted_entry),
+                   undo = { hiddenEntries = hiddenEntries - ids },
+                   commit = {
+                       val removed = withContext(Dispatchers.IO) {
+                           CoreFood.delete(ids.toList()).also { FoodHealthConnect.removed(context, it) }
+                       }
+                       hiddenEntries = hiddenEntries - ids
+                       reload()
+                       removed.isNotEmpty()
+                   })
+    }
     if (setup) {
         val close = {
             markFoodSetupDone(context); setup = false; reloadGoals()
@@ -499,18 +590,16 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
                 editing = null; reload()
             }
         }, onDelete = {
-            scope.launch {
-                withContext(Dispatchers.IO) { FoodHealthConnect.removed(context, CoreFood.delete(listOf(entry.id))) }
-                editing = null; reload()
-            }
+            editing = null
+            deleteWithUndo(listOf(entry), foodUndoName(entry), wholeMeal = false)
         }, onCorrected = { editing = null; reload() })
     }
 
     // The Food page's picture (iOS `FoodHeroPicture`): a dark still life behind the title, fading out above the plate.
     // It scrolls with the page, as on iOS, instead of staying behind the cards that scroll over it.
     // Each view keeps its own place.
-    val dayScroll = androidx.compose.foundation.rememberScrollState()
-    val historyScroll = androidx.compose.foundation.rememberScrollState()
+    val dayScroll = androidx.compose.foundation.lazy.rememberLazyListState()
+    val historyScroll = androidx.compose.foundation.lazy.rememberLazyListState()
     val pageScroll = if (history) historyScroll else dayScroll
     val addTo: (CoreFood.Slot?) -> Unit = { slot -> addSlot = slot; adding = true }
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -525,7 +614,9 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
                 // Read in the layer phase, so scrolling moves the picture without recomposing the page.
                 .graphicsLayer {
                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-                    translationY = -pageScroll.value.toFloat()
+                    // Past the top item the picture has long faded out; it stays out of sight.
+                    translationY = if (pageScroll.firstVisibleItemIndex == 0) -pageScroll.firstVisibleItemScrollOffset.toFloat()
+                                   else -size.height
                 }
                 .drawWithContent {
                     drawContent()
@@ -534,132 +625,197 @@ internal fun ForgeFoodPage(onBack: () -> Unit, onOpenBody: () -> Unit = {}, asTa
                         0.7f to androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f), 0.92f to androidx.compose.ui.graphics.Color.Transparent),
                         blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                 })
-        SettingsColumn(pageScroll) {
-            val foodButtons: @Composable () -> Unit = {
-                IconButton(onClick = { settings = true }) {
-                    Icon(Icons.Rounded.Tune, stringResource(R.string.food_data_title), tint = Forge.sceneInk.text)
+        // Lazy (2026-12-19), as the iPhone's page: a scrolling Column composed every card at once, below the fold
+        // included. The top item carries the header and the plate, taller than the picture, so the picture follows
+        // the scroll exactly while it can be seen.
+        LazyColumn(Modifier.fillMaxSize().statusBarsPadding()
+                .padding(horizontal = ForgeMetrics.screenPadding).widthIn(max = ForgeMetrics.maxContentWidth)
+                .navigationBarsPadding(),
+            state = pageScroll, contentPadding = PaddingValues(bottom = ForgeMetrics.space4),
+            verticalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
+            item(key = "top") {
+                Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
+                    val foodButtons: @Composable () -> Unit = {
+                        IconButton(onClick = { settings = true }) {
+                            Icon(Icons.Rounded.Tune, stringResource(R.string.food_data_title), tint = Forge.sceneInk.text)
+                        }
+                    }
+                    if (asTab) {
+                        // The day picker below owns the selected date, as on iOS.
+                        val openSettings = LocalForgeOpenSettings.current ?: LocalForgeOpenMore.current
+                        TabHeader(stringResource(R.string.food_title), onProfile = { openSettings?.invoke() },
+                                  onSearch = rememberOpenSearch(), coach = CoachPage("nutrition", day.toString()), showsDate = false,
+                                  viewModel = viewModel)
+                    } else {
+                        PageTitle(stringResource(R.string.food_title), onBack) { foodButtons() }
+                        Text(dayTitle(day), style = Forge.type.overline, color = Forge.sceneInk.secondary)
+                    }
+                    FoodDayJump(day) { day = it }
+                    ForgeSegmented(listOf(stringResource(R.string.food_view_day), stringResource(R.string.food_view_history)),
+                                   if (history) 1 else 0, Modifier.fillMaxWidth()) { history = it == 1 }
+                    if (history) {
+                        week?.let { w ->
+                            // The seven days up to the shown one, not Training's calendar week, as iOS (critique 2026-11-28).
+                            FoodSectionHeader(stringResource(R.string.food_span_week))
+                            FoodWeekStrip(w.days, day.toString(), goals, goalFor = { weekGoals[it] }) {
+                                // A day tapped in the strip opens in the Day view.
+                                day = LocalDate.parse(it); history = false
+                            }
+                        }
+                    } else {
+                        FoodHero(day, summary?.totals ?: emptyMap(), goals, burnedByDay[day.toString()], onDay = { day = it })
+                    }
                 }
             }
-            if (asTab) {
-                // The Nutrition tab's root (owner, 2026-11-21) wears the tabs' header, the shown day beside the title and
-                // the coach, search and profile at its end; adding and the food data stay one row below.
-                val openSettings = LocalForgeOpenSettings.current ?: LocalForgeOpenMore.current
-                TabHeader(stringResource(R.string.food_title), onProfile = { openSettings?.invoke() },
-                          onSearch = rememberOpenSearch(), coach = CoachPage("nutrition", day.toString()), subtitle = dayTitle(day),
-                          viewModel = viewModel,
-                          // The page's own settings in the header, as on Training: sliders, not a second gear beside the
-                          // app's (photo round 2026-12-08). The row at the end of the Day view stays.
-                          onTune = stringResource(R.string.food_data_title) to { settings = true })
-            } else {
-                PageTitle(stringResource(R.string.food_title), onBack) { foodButtons() }
-                Text(dayTitle(day), style = Forge.type.overline, color = Forge.sceneInk.secondary)
-            }
-            FoodDayJump(day) { day = it }
-            ForgeSegmented(listOf(stringResource(R.string.food_view_day), stringResource(R.string.food_view_history)),
-                           if (history) 1 else 0, Modifier.fillMaxWidth()) { history = it == 1 }
             val s = summary
             if (history) {
-                week?.let { w ->
-                    // The seven days up to the shown one, not Training's calendar week, as iOS (critique 2026-11-28).
-                    FoodSectionHeader(stringResource(R.string.food_span_week))
-                    FoodWeekStrip(w.days, day.toString(), goals, goalFor = { weekGoals[it] }) {
-                        // A day tapped in the strip opens in the Day view.
-                        day = LocalDate.parse(it); history = false
+                item(key = "history") {
+                    Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
+                        q?.let { FoodNoteCard(it, isToday = day == logicalDayNow()) { showScore = true } }
+                        // A day with nothing logged has no nutrients to show (iOS, design review 2026-11-28): no column of zeros.
+                        if (s != null && s.meals.isNotEmpty()) {
+                            FoodSectionHeader(stringResource(R.string.food_nutrients)) { showNutrients = true }
+                            FoodNutrientCard(dayNutrients, pinned) { showNutrients = true }
+                        }
+                        DietPlanLine(dietPlan, planResolved) { if (dietPlan == null) planning = true else showPlan = true }
+                        q?.let { FoodBadgesStrip(it) { showBadges = true } }
+                        if (!invited && q?.day != null) {
+                            FoodReminderInvite(onAccept = {
+                                FoodReminders.markInvited(context); invited = true
+                                FoodReminders.set(context, FoodReminders.MORNING, true); FoodReminders.set(context, FoodReminders.EVENING, true)
+                            }, onDecline = { FoodReminders.markInvited(context); invited = true })
+                        }
                     }
-                }
-                q?.let { FoodNoteCard(it, isToday = day == LocalDate.now()) { showScore = true } }
-                // A day with nothing logged has no nutrients to show (iOS, design review 2026-11-28): no column of zeros.
-                if (s != null && s.meals.isNotEmpty()) {
-                    FoodSectionHeader(stringResource(R.string.food_nutrients)) { showNutrients = true }
-                    FoodNutrientCard(dayNutrients, pinned) { showNutrients = true }
-                }
-                DietPlanLine(dietPlan, planResolved) { if (dietPlan == null) planning = true else showPlan = true }
-                q?.let { FoodBadgesStrip(it) { showBadges = true } }
-                if (!invited && q?.day != null) {
-                    FoodReminderInvite(onAccept = {
-                        FoodReminders.markInvited(context); invited = true
-                        FoodReminders.set(context, FoodReminders.MORNING, true); FoodReminders.set(context, FoodReminders.EVENING, true)
-                    }, onDecline = { FoodReminders.markInvited(context); invited = true })
                 }
             } else {
-                FoodHero(day, summary?.totals ?: emptyMap(), goals, burnedByDay[day.toString()], onDay = { day = it })
-                planDay?.let { FoodPlanDayLines(it) }
-                if (sentence.isNotEmpty()) FoodSentence(sentence)
-                q?.let { FoodNoteLine(it) { showScore = true } }
-                // Without a plan its invitation stands in History alone.
-                if (dietPlan != null) DietPlanLine(dietPlan, planResolved) { if (dietPlan == null) planning = true else showPlan = true }
-                dietPlan?.let { p ->
-                    DietBurnModelNote(p) {
-                        val next = p.copy(burnModelNoteKcal = null)
-                        CoreDietPlan.save(context, next); dietPlan = next
+                item(key = "day.head") {
+                    Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
+                        planDay?.let { FoodPlanDayLines(it) }
+                        if (sentence.isNotEmpty()) FoodSentence(sentence)
+                        q?.let { FoodNoteLine(it) { showScore = true } }
+                        // Without a plan its invitation stands in History alone.
+                        if (dietPlan != null) DietPlanLine(dietPlan, planResolved) { if (dietPlan == null) planning = true else showPlan = true }
+                        dietPlan?.let { p ->
+                            DietBurnModelNote(p) {
+                                val next = p.copy(burnModelNoteKcal = null)
+                                CoreDietPlan.save(context, next); dietPlan = next
+                            }
+                        }
+                        // The day's burn and drinking as two rows of one card, as iOS `FoodEnergyWaterCard` (unslop round 2026-12-19).
+                        if (day == logicalDayNow()) {
+                            FoodEnergyWaterCard(viewModel, onEnergy = { more.push(MoreRoute.Dest(MoreDest.Energy)) },
+                                                onHydration = if (MoreDest.Hydration.shown(context)) {
+                                                    { more.push(MoreRoute.Dest(MoreDest.Hydration)) }
+                                                } else null)
+                        }
+                        summary?.otherKcal?.let { kcal -> FoodOtherIntakeNote(kcal, summary?.otherSource ?: "") }
                     }
                 }
-                summary?.otherKcal?.let { kcal -> FoodOtherIntakeNote(kcal, summary?.otherSource ?: "") }
-                if (keptMeals.isNotEmpty() || favouriteFoods.isNotEmpty()) {
-                    FoodSectionHeader(stringResource(R.string.food_favourites))
-                    FoodFavouritesBar(keptMeals, favouriteFoods, favouriteMotifs, onLogMeal = { kept ->
-                        scope.launch {
-                            val at = if (day == LocalDate.now()) Instant.now().epochSecond
-                                     else day.atTime(LocalTime.NOON).atZone(ZoneId.systemDefault()).toEpochSecond()
-                            withContext(Dispatchers.IO) { FoodHealthConnect.wrote(context, com.noop.core.CoreFoodNotes.log(kept.id, at)) }
-                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            reload()
-                        }
-                    }, onPickFood = { favouritePick = it }, onEditMeal = { buildingMeal = it }, onRemoveMeal = { kept ->
-                        scope.launch { withContext(Dispatchers.IO) { com.noop.core.CoreFoodNotes.delete(kept.id) }; reload() }
-                    })
-                }
-                FoodSectionHeader(stringResource(R.string.food_meals))
-                habit?.let { h ->
-                    FoodHabitCard(h, onAdd = {
-                        scope.launch {
-                            withContext(Dispatchers.IO) { FoodHealthConnect.wrote(context, CoreFood.copy(h.entries.map { it.id }, listOf(day.toString()))) }
-                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            reload()
-                        }
-                    }, onDismiss = { dismissFoodHabit(context, day.toString()); habit = null })
-                }
-                if (s != null && s.meals.isEmpty()) {
-                    Text(stringResource(R.string.food_empty_body), style = Forge.type.footnote, color = Forge.colors.textSecondary)
-                }
-                if (s != null) {
-                    s.meals.forEach { meal ->
-                        MealCard(meal, showPicture = mealPictures, onEdit = { editing = it },
-                                 onKeep = { keepingIds = meal.entries.filter { it.grams != null }.map { it.id } },
-                                 onCopy = { copyingMeal = meal }, onAdd = { addTo(meal.slot) }, onDelete = {
+                if (keptMeals.isNotEmpty() || favouriteFoods.isNotEmpty()) item(key = "day.favourites") {
+                    Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
+                        FoodSectionHeader(stringResource(R.string.food_favourites))
+                        FoodFavouritesBar(keptMeals, favouriteFoods, favouriteMotifs, onLogMeal = { kept ->
                             scope.launch {
-                                withContext(Dispatchers.IO) { FoodHealthConnect.removed(context, CoreFood.delete(meal.entries.map { it.id })) }
+                                val at = if (day == logicalDayNow()) Instant.now().epochSecond
+                                         else day.atTime(LocalTime.NOON).atZone(ZoneId.systemDefault()).toEpochSecond()
+                                withContext(Dispatchers.IO) { FoodHealthConnect.wrote(context, com.noop.core.CoreFoodNotes.log(kept.id, at)) }
+                                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                 reload()
                             }
+                        }, onPickFood = { favouritePick = it }, onEditMeal = { buildingMeal = it }, onRemoveMeal = { kept ->
+                            scope.launch { withContext(Dispatchers.IO) { com.noop.core.CoreFoodNotes.delete(kept.id) }; reload() }
                         })
                     }
-                    if (s.empty.isNotEmpty()) FoodEmptyMealsCard(s.empty) { addTo(it) }
-                    if (s.meals.isNotEmpty()) {
-                        // With a plan, the day can be marked as completely logged, as iOS's `FoodCompleteDayRow`.
-                        val asks = day == LocalDate.now() && !dayComplete && java.time.LocalTime.now().hour >= 18
-                        FoodCompleteDayRow(dayComplete, asks) {
-                            val next = !dayComplete
-                            scope.launch {
-                                withContext(Dispatchers.IO) { CoreDietPlan.setDayComplete(day.toString(), next) }
+                }
+                if (ideas.isNotEmpty()) item(key = "day.ideas") {
+                    Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
+                        FoodSectionHeader(stringResource(R.string.food_ideas_title))
+                        FoodIdeasCard(ideas) { idea ->
+                            // The page reads again after each one, so a quick second press would log it twice.
+                            if (!loggingIdea) scope.launch {
+                                loggingIdea = true
+                                val at = Instant.now().epochSecond
+                                withContext(Dispatchers.IO) {
+                                    FoodHealthConnect.wrote(context, if (idea.kind == "pot")
+                                        com.noop.core.CoreFoodBlock.logPortion(idea.sourceId, idea.servings, at, null)
+                                    else com.noop.core.CoreFoodNotes.log(idea.sourceId, at))
+                                }
+                                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                 reload()
+                                loggingIdea = false
                             }
                         }
                     }
                 }
-                if (asTab) {
-                    // The food data at the end of the page, as iOS: a tab has no bar to carry it.
-                    ForgeCard(Modifier.fillMaxWidth(), radius = ForgeMetrics.groupedRadius, contentPadding = 0.dp) {
-                        HealthLinkRow(Icons.Rounded.Settings, Forge.colors.textSecondary, stringResource(R.string.food_data_title), null) {
-                            settings = true
+                if (day == logicalDayNow()) item(key = "day.fasting") {
+                    Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
+                        // The fasting timer beside the meals (Forge wave 2, as iOS): a plain clock, started and ended here or from Log.
+                        if (day == logicalDayNow()) {
+                            FoodSectionHeader(stringResource(R.string.w23_fasting))
+                            FoodFastingCard(undo, revision)
                         }
                     }
                 }
-                // Room under the last row for the fixed button.
-                Spacer(Modifier.height(64.dp))
+                item(key = "day.mealsHeader") {
+                    Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
+                        FoodSectionHeader(stringResource(R.string.food_meals))
+                        habit?.let { h ->
+                            FoodHabitCard(h, onAdd = {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { FoodHealthConnect.wrote(context, CoreFood.copy(h.entries.map { it.id }, listOf(day.toString()))) }
+                                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    reload()
+                                }
+                            }, onDismiss = { dismissFoodHabit(context, day.toString()); habit = null })
+                        }
+                        if (s != null && s.meals.isEmpty()) {
+                            Text(stringResource(R.string.food_empty_body), style = Forge.type.footnote, color = Forge.colors.textSecondary)
+                        }
+                    }
+                }
+                if (s != null) {
+                    // Keyed on the meal, so a card's open menu or delete confirmation stays with its meal when a reload
+                    // adds or removes one above it. An entry belongs to one meal, so its first entry names it.
+                    items(s.meals, key = { "meal-${it.kind}-${it.start}-${it.entries.firstOrNull()?.id}" }) { meal ->
+                        MealCard(meal, showPicture = mealPictures, onEdit = { editing = it },
+                                 onKeep = { keepingIds = meal.entries.filter { it.grams != null }.map { it.id } },
+                                 onCopy = { copyingMeal = meal }, onAdd = { addTo(meal.slot) }, potNames = potNames,
+                                 hiddenDishes = hiddenDishes, onKeepDish = { keepingDish = it },
+                                 onMakePot = { makingPot = meal }, onDelete = {
+                            // A whole meal of several dishes was confirmed in the card first.
+                            deleteWithUndo(meal.entries, mealNameText(context, meal.kind), wholeMeal = foodDishes(meal.entries).size > 1)
+                        })
+                    }
+                    if (s.empty.isNotEmpty()) item(key = "day.empty") { FoodEmptyMealsCard(s.empty) { addTo(it) } }
+                }
+                item(key = "day.footer") {
+                    Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
+                        if (asTab) {
+                            // "All in Nutrition" at the end of the page (navigation round 2026-12-17, as iOS): energy, water and the
+                            // food data, each one tap. The food data left the header's sliders for this list.
+                            ForgeAllInFooter(AllInTab.nutrition, mapOf("foodData" to { settings = true })) { more.push(MoreRoute.Dest(it)) }
+                        }
+                        // Room under the last row for the fixed button: its height, the gap under it and one above it, so
+                        // the favourites on a short day scroll clear of it (unslop round 2026-12-18, as iOS's inset).
+                        Spacer(Modifier.height(FOOD_ADD_BUTTON_HEIGHT + ForgeMetrics.space2 + ForgeMetrics.space3))
+                    }
+                }
             }
         }
         if (!history) FoodAddButton(Modifier.align(Alignment.BottomCenter)) { addTo(null) }
+        // Above the add button, as iOS keeps the bar over its inset.
+        ForgeUndoBarHost(undo, Modifier.align(Alignment.BottomCenter).padding(bottom = if (history) 0.dp else 64.dp))
     }
+    MoreOverlay(more, viewModel, onOpenSettings = {})
+}
+
+/** An entry's amount as its row shows it: the portion's name, or the grams (iOS `FoodEntryRow.amount`). */
+internal fun foodAmountText(entry: CoreFood.Entry): String? = entry.portionLabel ?: entry.grams?.let { "${gramsText(it)} g" }
+
+/** The entry as the undo bar names it: the first part of its name and its amount, "Oats, 80 g" (iOS `undoName`). */
+internal fun foodUndoName(entry: CoreFood.Entry): String {
+    val name = entry.name.substringBefore(", ")
+    return foodAmountText(entry)?.let { "$name, $it" } ?: name
 }
 
 /** The nutrients pinned to the Food page, the same key and default as iOS (`FoodTargets.Keys.pinned`). */
@@ -697,8 +853,8 @@ internal fun mealName(kind: String): String = stringResource(when (kind) {
 
 @Composable
 private fun dayTitle(day: LocalDate): String = when (day) {
-    LocalDate.now() -> stringResource(R.string.food_today)
-    LocalDate.now().minusDays(1) -> stringResource(R.string.food_yesterday)
+    logicalDayNow() -> stringResource(R.string.food_today)
+    logicalDayNow().minusDays(1) -> stringResource(R.string.food_yesterday)
     else -> day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault()))
 }
 
@@ -713,7 +869,7 @@ private fun FoodDayJump(day: LocalDate, onDay: (LocalDate) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         IconButton(onClick = { onDay(day.minusDays(1)) }) {
-            Icon(Icons.Rounded.ChevronLeft, stringResource(R.string.food_previous_day), tint = colors.accent)
+            Icon(Icons.Rounded.ChevronLeft, stringResource(R.string.food_previous_day), tint = colors.nutritionInk)
         }
         Spacer(Modifier.weight(1f))
         Row(Modifier.heightIn(min = 44.dp).clickable(role = androidx.compose.ui.semantics.Role.Button,
@@ -722,29 +878,29 @@ private fun FoodDayJump(day: LocalDate, onDay: (LocalDate) -> Unit) {
             Text(dayTitle(day), style = Forge.type.headline, color = colors.text)
             Icon(Icons.Rounded.CalendarMonth, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
         }
-        if (day != LocalDate.now()) {
+        if (day != logicalDayNow()) {
             Text(stringResource(R.string.food_today), style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold),
-                 color = colors.accent,
-                 modifier = Modifier.clip(CircleShape).background(colors.accent.copy(alpha = 0.15f))
-                     .clickable(role = androidx.compose.ui.semantics.Role.Button) { onDay(LocalDate.now()) }
+                 color = colors.nutritionInk,
+                 modifier = Modifier.clip(CircleShape).background(colors.nutritionAccent.copy(alpha = 0.35f))
+                     .clickable(role = androidx.compose.ui.semantics.Role.Button) { onDay(logicalDayNow()) }
                      .padding(horizontal = 12.dp, vertical = 6.dp))
         }
         Spacer(Modifier.weight(1f))
         IconButton(onClick = { onDay(day.plusDays(1)) }) {
-            Icon(Icons.Rounded.ChevronRight, stringResource(R.string.food_next_day), tint = colors.accent)
+            Icon(Icons.Rounded.ChevronRight, stringResource(R.string.food_next_day), tint = colors.nutritionInk)
         }
     }
     if (choosing) {
         val state = androidx.compose.material3.rememberDatePickerState(
             initialSelectedDateMillis = day.toEpochDay() * 86_400_000,
             selectableDates = object : androidx.compose.material3.SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis / 86_400_000 <= LocalDate.now().toEpochDay()
+                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis / 86_400_000 <= logicalDayNow().toEpochDay()
             })
         androidx.compose.material3.DatePickerDialog(onDismissRequest = { choosing = false }, confirmButton = {
             TextButton(onClick = {
                 state.selectedDateMillis?.let { onDay(LocalDate.ofEpochDay(it / 86_400_000)) }
                 choosing = false
-            }) { Text(stringResource(android.R.string.ok)) }
+            }) { Text(stringResource(com.noop.R.string.forge_library_ok)) }
         }, dismissButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.food_cancel)) } }) {
             androidx.compose.material3.DatePicker(state)
         }
@@ -842,7 +998,7 @@ private fun FoodHero(day: LocalDate, totals: Map<String, Double>, goals: CoreFoo
                              modifier = Modifier.clickable(role = Role.Button) { showReason = true })
             }
             if (burned != null) {
-                EnergyFigure(stringResource(if (day == LocalDate.now()) R.string.food_burned_so_far else R.string.food_burned), kcalText(burned))
+                EnergyFigure(stringResource(if (day == logicalDayNow()) R.string.food_burned_so_far else R.string.food_burned), kcalText(burned))
             }
         }
     }
@@ -916,8 +1072,24 @@ private fun FoodEmptyMealsCard(slots: List<CoreFood.Slot>, onAdd: (CoreFood.Slot
 
 @Composable
 private fun MealCard(meal: CoreFood.Meal, showPicture: Boolean, onEdit: (CoreFood.Entry) -> Unit, onKeep: () -> Unit = {}, onCopy: () -> Unit,
-                     onAdd: () -> Unit, onDelete: () -> Unit) {
+                     onAdd: () -> Unit, onDelete: () -> Unit, potNames: Map<String, String> = emptyMap(), onMakePot: () -> Unit = {},
+                     hiddenDishes: Set<String> = emptySet(), onKeepDish: (List<CoreFood.Entry>) -> Unit = {}) {
     var menu by remember { mutableStateOf(false) }
+    // A whole meal of several dishes is confirmed before the undo bar (core `UndoDelete`, decision 7).
+    var confirmingDelete by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val dishCount = foodDishes(meal.entries).size
+    if (confirmingDelete) {
+        AlertDialog(onDismissRequest = { confirmingDelete = false },
+            title = { Text(stringResource(R.string.forge_b_delete_meal_title, mealName(meal.kind))) },
+            text = { Text(pluralStringResource(R.plurals.forge_b_delete_meal_body, dishCount, dishCount)) },
+            confirmButton = {
+                TextButton(onClick = { confirmingDelete = false; onDelete() }) {
+                    Text(stringResource(R.string.food_delete_meal), color = ForgeTokens.Color.systemRed.resolve())
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmingDelete = false }) { Text(stringResource(R.string.food_cancel)) } })
+    }
     val time = Instant.ofEpochSecond(meal.start).atZone(ZoneId.systemDefault()).toLocalTime()
         .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()))
     ForgeCard(Modifier.fillMaxWidth()) {
@@ -940,18 +1112,37 @@ private fun MealCard(meal: CoreFood.Meal, showPicture: Boolean, onEdit: (CoreFoo
                         DropdownMenuItem(text = { Text(stringResource(R.string.food_keep_as_favourite)) }, onClick = { menu = false; onKeep() })
                     }
                     DropdownMenuItem(text = { Text(stringResource(R.string.food_copy_days)) }, onClick = { menu = false; onCopy() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.food_delete_meal)) }, onClick = { menu = false; onDelete() })
+                    if (meal.entries.any { it.grams != null && it.portionId == null }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.food_pot_make)) }, onClick = { menu = false; onMakePot() })
+                    }
+                    DropdownMenuItem(text = { Text(stringResource(R.string.food_delete_meal)) }, onClick = {
+                        menu = false
+                        scope.launch {
+                            if (CoreUndoDelete.needsConfirmation(CoreUndoDelete.MEAL, dishCount)) confirmingDelete = true else onDelete()
+                        }
+                    })
                 }
             }
         }
-        meal.entries.forEach { entry ->
+        // A pot portion is one dish (N4): its pot's name, its ingredients folded under it.
+        foodDishes(meal.entries).forEach { dish ->
+            val entry = dish.first()
+            if (entry.portionId != null) {
+                FoodPortionRow(dish, entry.recipeId?.let { potNames[it] }, onEdit,
+                               onKeep = if (entry.recipeId in hiddenDishes) ({ onKeepDish(dish) }) else null)
+                return@forEach
+            }
             Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { onEdit(entry) }.padding(vertical = ForgeMetrics.space2),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     // A database name like "Vollmilch frisch, 3,5 % Fett" reads as its first part; the rest goes below.
                     val rest = entry.name.substringAfter(", ", "").ifEmpty { null }
                     Text(entry.name.substringBefore(", "), style = Forge.type.body, color = Forge.colors.text, maxLines = 2)
-                    val detail = listOfNotNull(rest, entry.portionLabel ?: entry.grams?.let { "${gramsText(it)} g" }, entry.brand)
+                    // An amount the coach read off a photo stays marked once it is saved (decision 7, 2026-12-17).
+                    val amount = foodAmountText(entry)?.let {
+                        if (entry.amountEstimated) stringResource(R.string.forge_b_amount_estimated, it) else it
+                    }
+                    val detail = listOfNotNull(rest, amount, entry.brand)
                     if (detail.isNotEmpty()) Text(detail.joinToString(" · "), style = Forge.type.footnote, color = Forge.colors.textSecondary,
                                                   maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
@@ -1057,11 +1248,19 @@ private fun ForgeFoodAddPage(day: LocalDate, slot: CoreFood.Slot? = null, onBack
     val portionName: (String) -> String = { portionContext.getString(R.string.food_portion_one, it) }
     var portionFor by remember { mutableStateOf<CoreFood.Item?>(null) }
     var quick by remember { mutableStateOf(false) }
+    var quickFailed by remember { mutableStateOf(false) }
+    // Leaving with foods in the cart asks first (iOS `FoodAddSheet`, decision 7): a filled cart is not lost by one tap.
+    var confirmingDiscard by remember { mutableStateOf(false) }
+    val leave: () -> Unit = { if (cart.isEmpty()) onBack() else confirmingDiscard = true }
     var scanning by remember { mutableStateOf(false) }
     var describing by remember { mutableStateOf(false) }
     var meal by remember { mutableStateOf(slot?.mark) }
     var coachReads by remember { mutableStateOf(false) }
     var listRevision by remember { mutableIntStateOf(0) }
+    // Food from a cooking chat and pots of meal prep (plan "Topf aus Zutaten"), as iOS's add sheet.
+    var pots by remember { mutableStateOf<List<com.noop.core.CoreFoodBlock.Pot>>(emptyList()) }
+    var blockText by remember { mutableStateOf<String?>(null) }
+    var editingPot by remember { mutableStateOf<com.noop.core.CoreFoodBlock.Pot?>(null) }
 
     LaunchedEffect(listRevision) {
         withContext(Dispatchers.IO) {
@@ -1070,6 +1269,7 @@ private fun ForgeFoodAddPage(day: LocalDate, slot: CoreFood.Slot? = null, onBack
             hourKind = com.noop.core.CoreFoodNotes.mealAround(System.currentTimeMillis() / 1000)
             motifs = com.noop.core.CoreFoodNotes.motifs(recents.map { it.first } + favourites + mine)
             coachReads = CoreFood.coachReadsPhotos()
+            pots = com.noop.core.CoreFoodBlock.pots().sortedByDescending { it.left > 0 }
         }
     }
     LaunchedEffect(query) {
@@ -1085,7 +1285,7 @@ private fun ForgeFoodAddPage(day: LocalDate, slot: CoreFood.Slot? = null, onBack
     }
     val atEpoch = remember(day, slot) {
         if (slot != null) slot.at
-        else if (day == LocalDate.now()) Instant.now().epochSecond
+        else if (day == logicalDayNow()) Instant.now().epochSecond
         else day.atTime(LocalTime.NOON).atZone(ZoneId.systemDefault()).toEpochSecond()
     }
 
@@ -1110,6 +1310,18 @@ private fun ForgeFoodAddPage(day: LocalDate, slot: CoreFood.Slot? = null, onBack
             }) { Text(stringResource(R.string.food_save)) } },
             dismissButton = { TextButton(onClick = { naming = false }) { Text(stringResource(R.string.food_cancel)) } })
     }
+    blockText?.let { text ->
+        val close: () -> Unit = { blockText = null; listRevision++ }
+        BackHandler(onBack = close)
+        ForgeFoodBlockPage(text, onBack = close)
+        return
+    }
+    editingPot?.let { pot ->
+        val close: () -> Unit = { editingPot = null; listRevision++ }
+        BackHandler(onBack = close)
+        ForgeFoodPotEditPage(pot, onBack = close)
+        return
+    }
     if (scanning) {
         BackHandler { scanning = false }
         ForgeFoodScanPage(onBack = { scanning = false }) { found -> scanning = false; portionFor = found; listRevision++ }
@@ -1121,20 +1333,38 @@ private fun ForgeFoodAddPage(day: LocalDate, slot: CoreFood.Slot? = null, onBack
         }
     }
     if (quick) {
-        FoodQuickDialog(onDismiss = { quick = false }) { name, kcal, p, c, f ->
+        // The dialog stays open until the entry is stored; a failed save keeps its input there (decision 7).
+        FoodQuickDialog(onDismiss = { quick = false; quickFailed = false }, failed = quickFailed) { name, kcal, p, c, f ->
             scope.launch {
-                withContext(Dispatchers.IO) { FoodHealthConnect.wrote(context, CoreFood.quick(name, kcal, p, c, f, atEpoch, meal)) }
-                quick = false; onBack()
+                val saved = withContext(Dispatchers.IO) {
+                    CoreFood.quick(name, kcal, p, c, f, atEpoch, meal).also { if (it.isNotEmpty()) FoodHealthConnect.wrote(context, it) }
+                }
+                if (saved.isEmpty()) { quickFailed = true; return@launch }
+                quickFailed = false; quick = false
+                if (cart.isEmpty()) onBack()
             }
         }
     }
     if (describing) {
         FoodDescribeDialog(coachReads, onDismiss = { describing = false }) { lines -> cart.addAll(lines); describing = false }
     }
+    // Registered after the page host's own handler, so it answers the back press first while the cart holds foods.
+    BackHandler(enabled = cart.isNotEmpty()) { confirmingDiscard = true }
+    if (confirmingDiscard) {
+        AlertDialog(onDismissRequest = { confirmingDiscard = false },
+            title = { Text(pluralStringResource(R.plurals.forge_b_discard_items, cart.size, cart.size)) },
+            text = { Text(stringResource(R.string.forge_b_discard_body)) },
+            confirmButton = {
+                TextButton(onClick = { confirmingDiscard = false; cart.clear(); onBack() }) {
+                    Text(stringResource(R.string.forge_b_discard), color = ForgeTokens.Color.systemRed.resolve())
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmingDiscard = false }) { Text(stringResource(R.string.forge_b_keep_adding)) } })
+    }
 
     Box(Modifier.fillMaxSize()) {
     SettingsColumn {
-        PageTitle(slot?.let { mealName(it.kind) } ?: stringResource(R.string.food_add), onBack)
+        PageTitle(slot?.let { mealName(it.kind) } ?: stringResource(R.string.food_add), leave)
         OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
                           placeholder = { Text(stringResource(R.string.food_search_hint)) })
         Row(horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.space2)) {
@@ -1143,6 +1373,21 @@ private fun ForgeFoodAddPage(day: LocalDate, slot: CoreFood.Slot? = null, onBack
             if (com.noop.ui.NoopPrefs.coachEnabled(context)) {
                 AddAction(stringResource(R.string.food_describe), Icons.Rounded.TextSnippet, Modifier.weight(1f)) { describing = true }
             }
+        }
+        if (query.isBlank()) {
+            FoodChatCard(onPaste = { blockText = it })
+            FoodPotsCard(pots, onLog = { pot, servings ->
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        FoodHealthConnect.wrote(context, com.noop.core.CoreFoodBlock.logPortion(pot.id, servings, atEpoch, meal ?: slot?.mark))
+                    }
+                    if (cart.isEmpty()) onBack() else listRevision++
+                }
+            }, onRefill = { pot ->
+                scope.launch { withContext(Dispatchers.IO) { com.noop.core.CoreFoodBlock.refill(pot.id) }; listRevision++ }
+            }, onEdit = { editingPot = it }, onDelete = { pot ->
+                scope.launch { withContext(Dispatchers.IO) { com.noop.core.CoreFoodBlock.deletePot(pot.id) }; listRevision++ }
+            })
         }
         ForgeCard(Modifier.fillMaxWidth()) {
             if (query.isBlank()) {
@@ -1288,28 +1533,6 @@ private fun AddAction(title: String, icon: androidx.compose.ui.graphics.vector.I
     }
 }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-private fun ItemRow(item: CoreFood.Item, onAdd: () -> Unit, onFavourite: (Boolean) -> Unit) {
-    var menu by remember { mutableStateOf(false) }
-    Box {
-        Row(Modifier.fillMaxWidth().combinedClickable(onClick = onAdd, onLongClick = { menu = true })
-            .padding(vertical = ForgeMetrics.space2), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(item.name, style = Forge.type.body.copy(fontWeight = FontWeight.SemiBold), color = Forge.colors.text, maxLines = 2)
-                val source = when (item.source) { "bls" -> "BLS"; "off", "online" -> "Open Food Facts"; "recipe" -> stringResource(R.string.food_recipe); else -> stringResource(R.string.food_yours) }
-                Text(listOfNotNull(item.brand, stringResource(R.string.food_kcal_per_100g, kcalText(item.per100g["energy_kcal"])), source).joinToString(" · "),
-                     style = Forge.type.footnote, color = Forge.colors.textSecondary, maxLines = 1)
-            }
-            Icon(Icons.Rounded.AddCircle, stringResource(R.string.food_add), tint = Forge.colors.food)
-        }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.food_favourite_add)) }, onClick = { menu = false; onFavourite(true) })
-            DropdownMenuItem(text = { Text(stringResource(R.string.food_favourite_remove)) }, onClick = { menu = false; onFavourite(false) })
-        }
-    }
-}
-
 @Composable
 internal fun FoodPortionDialog(product: CoreFood.Item, lastGrams: Double?, onDismiss: () -> Unit, onAdd: (CoreFood.CartLine) -> Unit) {
     // The product as it stands: a correction made here replaces it, and the amount keeps its own figure (iOS
@@ -1320,9 +1543,12 @@ internal fun FoodPortionDialog(product: CoreFood.Item, lastGrams: Double?, onDis
     var text by remember { mutableStateOf(gramsText(lastGrams ?: item.servingG ?: 100.0)) }
     val grams = text.replace(',', '.').toDoubleOrNull() ?: 0.0
     // The same choices iOS offers, from the core: serving, last time, a can of a six-pack, half or the whole pack.
-    val portions = remember(item.id, lastGrams) { CoreFood.portions(item, lastGrams) }
+    // Read off the main thread: until then the amount stands alone, with the space of a row of choices under it.
+    val portions by produceState<List<CoreFood.Portion>?>(null, item.id, lastGrams) {
+        value = withContext(Dispatchers.IO) { CoreFood.portions(item, lastGrams) }
+    }
     val unit = if (item.liquid) "ml" else "g"
-    val choices = portions.map { p ->
+    val choices = portions.orEmpty().map { p ->
         val amount = "${gramsText(p.amount)} $unit"
         val label = when (p.kind) {
             "serving" -> p.label?.let { stringResource(R.string.food_portion_one, it) } ?: stringResource(R.string.food_portion_one, amount)
@@ -1343,6 +1569,7 @@ internal fun FoodPortionDialog(product: CoreFood.Item, lastGrams: Double?, onDis
             OutlinedTextField(text, { text = it },
                               label = { Text(stringResource(if (item.liquid) R.string.food_millilitres else R.string.food_grams)) },
                               singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            if (portions == null) ForgeLinesLoading(1, Modifier.padding(vertical = 7.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.space2)) {
                 chips.forEach { (label, value) ->
                     Text(label, style = Forge.type.footnote, color = Forge.colors.text,
@@ -1371,7 +1598,8 @@ internal fun FoodPortionDialog(product: CoreFood.Item, lastGrams: Double?, onDis
 }
 
 @Composable
-private fun FoodQuickDialog(onDismiss: () -> Unit, onSave: (String, Double, Double?, Double?, Double?) -> Unit) {
+private fun FoodQuickDialog(onDismiss: () -> Unit, failed: Boolean = false,
+                            onSave: (String, Double, Double?, Double?, Double?) -> Unit) {
     var name by remember { mutableStateOf("") }
     var kcal by remember { mutableStateOf("") }
     var protein by remember { mutableStateOf("") }
@@ -1390,6 +1618,8 @@ private fun FoodQuickDialog(onDismiss: () -> Unit, onSave: (String, Double, Doub
                               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             OutlinedTextField(fat, { fat = it }, label = { Text(stringResource(R.string.food_fat_g)) }, singleLine = true,
                               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            if (failed) Text(stringResource(R.string.forge_b_quick_not_saved), style = Forge.type.footnote,
+                             color = ForgeTokens.Color.systemRed.resolve())
         }
     }, confirmButton = {
         TextButton(enabled = (num(kcal) ?: -1.0) in 0.0..19_999.0, onClick = {
@@ -1506,12 +1736,13 @@ private data class OfferedPack(val country: String, val rows: Int, val file: Str
 private const val PACKS_BASE = "https://github.com/DX23876/noop_forge/releases/download/food-packs/"
 
 @Composable
-private fun ForgeFoodDataPage(onBack: () -> Unit, onSetup: () -> Unit) {
-    SettingsColumn {
+internal fun ForgeFoodDataPage(onBack: () -> Unit, onSetup: () -> Unit, showNotifications: Boolean = false) {
+    val scroll = rememberScrollState()
+    SettingsColumn(scroll) {
         PageTitle(stringResource(R.string.food_data_title), onBack)
         FoodGoalsCard()
         FoodProductDataCards()
-        FoodExtrasCards()
+        FoodExtrasCards(scroll, showNotifications)
         ForgeTitledCard(null, null) { ForgeLinkRow(stringResource(R.string.food_setup_again), null, onClick = onSetup) }
         ForgeTitledCard(stringResource(R.string.food_sources), stringResource(R.string.food_sources_credits)) {}
     }
@@ -1614,7 +1845,7 @@ internal fun FoodProductDataCards() {
 
 /** Apple Health's twin (Health Connect), filling missing nutrients and the Lab score, as Food data and the setup show them. */
 @Composable
-internal fun FoodExtrasCards() {
+internal fun FoodExtrasCards(scroll: androidx.compose.foundation.ScrollState? = null, showNotifications: Boolean = false) {
     val context = LocalContext.current
     val prefs = remember { FoodDataPrefs(context) }
     var writeHealth by remember { mutableStateOf(prefs.writeHealth) }
@@ -1646,30 +1877,18 @@ internal fun FoodExtrasCards() {
         }
         ForgeLinkRow(stringResource(R.string.food_allow_health), null) { permissions.launch(FoodHealthConnect.READ + FoodHealthConnect.WRITE) }
     }
-    // The food reminders and the logging warning (owner, 2026-11-21), the same keys as iOS; the score itself is for
-    // everyone now, so its Lab switch is gone.
-    var morningOn by remember { mutableStateOf(FoodReminders.on(context, FoodReminders.MORNING)) }
-    var eveningOn by remember { mutableStateOf(FoodReminders.on(context, FoodReminders.EVENING)) }
     var warnOn by remember { mutableStateOf(foodWarnOn(context)) }
-    val notifyPermission = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
-    fun askNotifications() {
-        if (android.os.Build.VERSION.SDK_INT >= 33) notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-    }
-    ForgeTitledCard(stringResource(R.string.food_reminders), stringResource(R.string.food_reminders_note)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.food_reminder_morning), style = Forge.type.body, color = Forge.colors.text, modifier = Modifier.weight(1f))
-            Switch(morningOn, { morningOn = it; if (it) askNotifications(); FoodReminders.set(context, FoodReminders.MORNING, it) })
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.food_reminder_evening), style = Forge.type.body, color = Forge.colors.text, modifier = Modifier.weight(1f))
-            Switch(eveningOn, { eveningOn = it; if (it) askNotifications(); FoodReminders.set(context, FoodReminders.EVENING, it) })
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.food_warn_logging), style = Forge.type.body, color = Forge.colors.text, modifier = Modifier.weight(1f))
-            Switch(warnOn, { warnOn = it; com.noop.ui.NoopPrefs.of(context).edit().putBoolean("food.warn.enabled", it).apply() })
+    val reminders: @Composable () -> Unit = {
+        ForgeTitledCard(stringResource(if (scroll == null) R.string.food_reminders else R.string.nav_notifications),
+                        stringResource(R.string.food_reminders_note)) {
+            FoodReminderRows()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.food_warn_logging), style = Forge.type.body, color = Forge.colors.text, modifier = Modifier.weight(1f))
+                Switch(warnOn, { warnOn = it; com.noop.ui.NoopPrefs.of(context).edit().putBoolean("food.warn.enabled", it).apply() })
+            }
         }
     }
+    if (scroll == null) reminders() else SettingsShortcutTarget(scroll, showNotifications, reminders)
 }
 
 private fun fetchManifest(): List<OfferedPack>? = runCatching {
@@ -1705,18 +1924,34 @@ private fun downloadPack(context: android.content.Context, pack: OfferedPack): S
     }
 }
 
-/** The calorie goal (the energy plan's, or a fixed number) and its split, as iOS `FoodGoalsSection`, same keys. */
+/** The calorie goal (the energy plan's, or a fixed number) and its split, as iOS `FoodGoalsSection`, same keys.
+ *  The fixed goal lives in the core (`CalorieGoal`, D2); the preference keeps only its backup echo. */
 @Composable
 private fun FoodGoalsCard() {
     val context = LocalContext.current
+    // While a diet plan sets the calories and macros, these settings change nothing (`FoodGoalAuthority`), so the
+    // card says where the goal comes from instead, as iOS's `FoodDataSettingsView` does.
+    val planRaw = remember { com.noop.ui.NoopPrefs.of(context).getString(CoreDietPlan.KEY, null) }
+    if (CoreDietPlan.Plan.parse(planRaw) != null) {
+        ForgeTitledCard(stringResource(R.string.food_goals), stringResource(R.string.food_goals_from_plan)) {}
+        return
+    }
     val prefs = remember { com.noop.ui.NoopPrefs.of(context) }
-    var fixed by remember { mutableStateOf(prefs.getFloat("food.goal.kcal", 0f).toDouble()) }
+    val scope = rememberCoroutineScope()
+    var fixed by remember { mutableStateOf(0.0) }
     var protein by remember { mutableStateOf(prefs.getFloat("food.goal.proteinPercent", 25f).toDouble()) }
     var carbs by remember { mutableStateOf(prefs.getFloat("food.goal.carbsPercent", 45f).toDouble()) }
     var fat by remember { mutableStateOf(prefs.getFloat("food.goal.fatPercent", 30f).toDouble()) }
+    LaunchedEffect(Unit) {
+        val legacy = prefs.getFloat("food.goal.kcal", 0f).toDouble().takeIf { it > 0 }
+        fixed = withContext(Dispatchers.IO) { CoreFood.calorieGoal(legacy) } ?: 0.0
+    }
     fun save() {
-        prefs.edit().putFloat("food.goal.kcal", fixed.toFloat()).putFloat("food.goal.proteinPercent", protein.toFloat())
+        val kcal = fixed
+        // The preference is only the backup's echo (settings.json still carries the goal for older apps).
+        prefs.edit().putFloat("food.goal.kcal", kcal.toFloat()).putFloat("food.goal.proteinPercent", protein.toFloat())
             .putFloat("food.goal.carbsPercent", carbs.toFloat()).putFloat("food.goal.fatPercent", fat.toFloat()).apply()
+        scope.launch(Dispatchers.IO) { CoreFood.setCalorieGoal(kcal) }
     }
     val total = (protein + carbs + fat).roundToInt()
     ForgeTitledCard(stringResource(R.string.food_goals), stringResource(if (fixed > 0) R.string.food_goal_fixed_note else R.string.food_goal_plan_note) +
@@ -1743,6 +1978,9 @@ private fun GoalStepper(title: String, value: String, minus: () -> Unit, plus: (
     }
 }
 
+/** The fixed add button's height; the page keeps this much room, and its gaps, under its last row. */
+private val FOOD_ADD_BUTTON_HEIGHT = 48.dp
+
 /** Adding, right under the plate it fills, as iOS's `addButton`: in reach without scrolling to the meals. */
 @Composable
 private fun FoodAddButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -1750,7 +1988,7 @@ private fun FoodAddButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
     val fill = Forge.colors.nutritionAccent
     val ink = Forge.colors.onNutritionAccent
     Box(modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = ForgeMetrics.space2), contentAlignment = Alignment.Center) {
-        Row(Modifier.shadow(12.dp, CircleShape).heightIn(min = 48.dp).clip(CircleShape).background(fill)
+        Row(Modifier.shadow(12.dp, CircleShape).heightIn(min = FOOD_ADD_BUTTON_HEIGHT).clip(CircleShape).background(fill)
                 .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
                 .padding(horizontal = 24.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

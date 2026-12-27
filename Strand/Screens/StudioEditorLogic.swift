@@ -376,7 +376,8 @@ enum StudioEnduranceEdit {
 
     /// A step's name in its row: a swim drill by its name, any other step by its role.
     static func title(_ step: StudioStep) -> String {
-        step.role == .drill ? (StudioStepText.swimDrill(step.cue) ?? StudioStepText.role(step.role)) : StudioStepText.role(step.role)
+        step.role == .drill ? (StudioStepText.swimDrill(step.cue) ?? StudioStepText.role(step.role))
+            : StudioStepText.role(step.role, cue: step.cue)
     }
 }
 

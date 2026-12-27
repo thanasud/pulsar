@@ -43,6 +43,10 @@ struct StudioPlanView: View {
     @State private var weightPicture: StudioWeightPicture?
     /// The health goal's food week (C.P3.4.6, S50), with four or more logged days.
     @State private var foodWeek: StudioNutrition.FoodWeek?
+    /// What is still missing for the plan's race, nil without a race with a target time.
+    @State private var radar: RadarCard?
+    @StateObject private var learned = LearnedThresholds()
+    @EnvironmentObject private var wearer: ProfileStore
     @State private var remindersOpen = false
     /// The photo has scrolled under the bar: the bar takes its material and the plan's name.
     @State private var heroGone = false
@@ -66,6 +70,7 @@ struct StudioPlanView: View {
                         withAnimation(.easeOut(duration: 0.2)) { heroGone = gone }
                     }
                 VStack(alignment: .leading, spacing: 24) {
+                    RaceLineCard(studio: studio, plan: plan)
                     StudioSeasonBand(weeks: weeks, currentWeek: current, eventWeek: eventWeek, selected: $selected)
                         .forgeCard()
                     weekHeader
@@ -83,6 +88,10 @@ struct StudioPlanView: View {
                                     today: studio.today)
                         .id(selected)
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 12)))
+                    LearnedThresholdsView(cards: learned.offers, filled: false) { card, answer in
+                        Task { await learned.answer(card, answer, repo: repo); await studio.load(repo: repo); await loadMeasured() }
+                    }
+                    if let radar { TrainingRadarCard(card: radar) }
                     if StudioBalanceLevel.offersStepUp(plan, today: studio.today) { balanceStepUp }
                     if let gain = studio.ageLess(plan) { ageLessLine(gain) }
                     if let foodWeek { foodWeekLine(foodWeek) }
@@ -128,6 +137,7 @@ struct StudioPlanView: View {
                 }
             }
         }
+        .task(id: plan.id) { await loadMeasured() }
         .sheet(isPresented: $remindersOpen) { StudioRemindersSheet(studio: studio, plan: plan) }
         .sheet(item: $opened, onDismiss: { pendingSwaps = []; pendingLikes = [] }) { item in
             StudioSessionSheet(session: item.session, detailed: plan.setup.detailed, exercises: studio.exercises,
@@ -150,7 +160,8 @@ struct StudioPlanView: View {
                                    if likes { pendingLikes.append(id) }
                                    Task { await studio.rate(exercise: id, likes: likes, plan: plan, repo: repo) }
                                },
-                               nutrition: nutritionLine(item.session, week: item.week))
+                               nutrition: nutritionLine(item.session, week: item.week),
+                               profile: plan.setup.effectiveProfile(studio.profile))
         }
         .fullScreenCover(item: $guided) { session in
             StudioGuidedSessionView(session: session, profile: plan.setup.effectiveProfile(studio.profile), heartRate: { appModel.bpm },
@@ -176,6 +187,14 @@ struct StudioPlanView: View {
         } message: {
             Text(String(localized: "Its coming days leave your week. Sessions you already did stay in your history."))
         }
+    }
+
+    /// Offers and radar read many workouts, so they come once and after the plan is on screen.
+    private func loadMeasured() async {
+        await learned.load(plan.setup, repo: repo, maxHeartRate: Double(wearer.hrMax), weightKg: wearer.weightKg)
+        radar = await TrainingRadarCard.read(plan: plan, today: studio.today, repo: repo, maxHeartRate: Double(wearer.hrMax),
+                                             weightKg: wearer.weightKg, units: UnitPrefs.resolveDistance(system: UnitPrefs.currentSystem(),
+                                                                                override: UserDefaults.standard.string(forKey: UnitPrefs.distanceSystemKey) ?? ""))
     }
 
     private var weekHeader: some View {
@@ -258,6 +277,7 @@ struct StudioPlanView: View {
                                               : String(localized: "Start from your own week"))
                         .font(.system(.footnote, weight: .semibold)).foregroundStyle(ForgeColor.chargeInk)
                         .frame(minHeight: 32)
+                        .tapArea(6)
                 }
                 .buttonStyle(.plain)
                 .padding(.leading, 32)
@@ -326,6 +346,11 @@ struct StudioPlanView: View {
 
     private var menu: some View {
         Menu {
+            if let race = studio.leadingRace(plan) {
+                NavigationLink {
+                    RacePageView(studio: studio, plan: plan, goalId: race.id)
+                } label: { Label(String(localized: "Your race"), systemImage: "flag.checkered") }
+            }
             NavigationLink {
                 StudioAuditView(plan: plan, audit: studio.audit(plan, limits: limits), experience: studio.profile.experience)
             } label: { Label(StudioWarmText.auditTitle, systemImage: "checklist") }
@@ -335,7 +360,8 @@ struct StudioPlanView: View {
             NavigationLink {
                 StudioAthleteProfileView(profile: plan.setup.effectiveProfile(studio.profile),
                                          detailed: plan.setup.detailed,
-                                         exerciseName: studio.exerciseName)
+                                         exerciseName: studio.exerciseName, setup: plan.setup,
+                                         onThreshold: { await studio.load(repo: repo) })
             } label: { Label(String(localized: "What your training shows"), systemImage: "person.text.rectangle") }
             Button { remindersOpen = true } label: { Label(String(localized: "Reminders"), systemImage: "bell") }
             Divider()

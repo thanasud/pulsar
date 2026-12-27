@@ -464,6 +464,22 @@ public enum WeeklyDigestEngine {
 
     // MARK: - Pure week math (timezone/locale-free)
 
+    /// The week a training page opens on: this one once it holds a session, else last week when that one does.
+    ///
+    /// The pages count Monday to Sunday, so every Monday they opened on zeros and dashes with a full week one tap
+    /// away. After a longer break this week stays, empty: showing an old week as if it were current would hide that
+    /// nothing was trained. 0 is this week, -1 the last.
+    public static func openingWeekOffset(sessionDays: some Sequence<String>, today: String) -> Int {
+        guard let monday = mondayOfWeek(containing: today) else { return 0 }
+        let lastMonday = addDays(monday, -7)
+        var lastWeekHasOne = false
+        for day in sessionDays {
+            if day >= monday { return 0 }
+            if day >= lastMonday { lastWeekHasOne = true }
+        }
+        return lastWeekHasOne ? -1 : 0
+    }
+
     /// The Monday (ISO "yyyy-MM-dd") of the week containing `day`. nil if `day`
     /// can't be parsed as a valid yyyy-MM-dd.
     public static func mondayOfWeek(containing day: String) -> String? {

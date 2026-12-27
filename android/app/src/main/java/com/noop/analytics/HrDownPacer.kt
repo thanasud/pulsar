@@ -25,6 +25,13 @@ import kotlin.math.roundToInt
 object HrDownPacer {
 
     /**
+     * The strap plays about one buzz a second and drops or bunches faster ones (counted on an MG, #132), while the
+     * target is mostly above 60. So one buzz stands for two beats, through the whole session: a switch to every beat
+     * near the end would feel faster just when the heart slows down.
+     */
+    const val BEATS_PER_PULSE = 2
+
+    /**
      * The L2 safety + behaviour envelope. Defaults are conservative (spec §L2 / Open Q4). All bpm values
      * are beats/min; durations are seconds.
      */
@@ -63,12 +70,12 @@ object HrDownPacer {
     }
 
     /**
-     * The next step the metronome should take: either fire a pulse at [intervalMs] (one light buzz per
-     * target beat), or [stop] with a reason. When [stop], [intervalMs] is null. [targetBpm] is the tempo
+     * The next step the metronome should take: either a beat of [intervalMs] (one light buzz every
+     * [BEATS_PER_PULSE] of them), or [stop] with a reason. When [stop], [intervalMs] is null. [targetBpm] is the tempo
      * the controller settled on this step (for the live "78 → settling" UI / logs).
      */
     data class Step(
-        /** Inter-pulse interval in ms (60000 / targetBpm), or null when stopping. */
+        /** One target beat in ms (60000 / targetBpm), or null when stopping. */
         val intervalMs: Int?,
         /** True when the session should end now. */
         val stop: Boolean,

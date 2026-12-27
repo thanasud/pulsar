@@ -1,0 +1,7805 @@
+{
+  "cases" : [
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "external",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "external",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "external",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "external",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "external",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "external",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "external",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "external",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "external",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "external",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "external",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "external",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "external",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "external",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "external",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "external",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "external",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "external",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "external",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "external",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "own",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "own",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "own",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "own",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "own",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "own",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "own",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "own",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "own",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "own",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "own",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "own",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "own",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "own",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "own",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "own",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "own",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "own",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "own",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "own",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "phone",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "phone",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "phone",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "phone",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "phone",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "phone",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "phone",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "phone",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "phone",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "phone",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "phone",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "phone",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "phone",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "phone",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "phone",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "phone",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "phone",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "phone",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "phone",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "phone",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "direct",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "direct",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "direct",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "direct",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "direct",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "direct",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "direct",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "direct",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "direct",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "direct",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "direct",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "direct",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "direct",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "direct",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "direct",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "direct",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "direct",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "direct",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "direct",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "direct",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "test",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "test",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "test",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "test",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "test",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "test",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "test",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "test",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "test",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "test",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "test",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "test",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "test",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "test",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "test",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 1,
+        "source" : "test",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 8,
+        "source" : "test",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 3,
+        "source" : "test",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 2,
+        "source" : "test",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "Once",
+        "loops" : 5,
+        "source" : "test",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "external",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "external",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "external",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "external",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "external",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "external",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "external",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "external",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "external",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "external",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "external",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "external",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "external",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "external",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "external",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "external",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "external",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "external",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "external",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "external",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "own",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "own",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "own",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "own",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "own",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "own",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "own",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "own",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "own",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "own",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "own",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "own",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "own",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "own",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "own",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "own",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "own",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "own",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "own",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "own",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "phone",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "phone",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "phone",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "phone",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "phone",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "phone",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "phone",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "phone",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "phone",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "phone",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "phone",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "phone",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "phone",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "phone",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "phone",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "phone",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "phone",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "phone",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "phone",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "phone",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "direct",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "direct",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "direct",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "direct",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "direct",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "direct",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "direct",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "direct",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "direct",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "direct",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "direct",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "direct",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "direct",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "direct",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "direct",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "direct",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "direct",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "direct",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "direct",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "direct",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "test",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "test",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "test",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "test",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "test",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "test",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "test",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "test",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "test",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "test",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "test",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "test",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "test",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "test",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "test",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 1,
+        "source" : "test",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 8,
+        "source" : "test",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 3,
+        "source" : "test",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 2,
+        "source" : "test",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilTapped",
+        "loops" : 5,
+        "source" : "test",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : true,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : true
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "external",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "external",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "external",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "external",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "external",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "external",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "external",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "external",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "external",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "external",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "external",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "external",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "external",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "external",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "external",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "external",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "external",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "external",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "external",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "external",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "own",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "own",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "own",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "own",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "own",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "own",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "own",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "own",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "own",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "own",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "own",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "own",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "own",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "own",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "own",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "own",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "own",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "own",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "own",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "own",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "phone",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "phone",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "phone",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "phone",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "phone",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "phone",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "phone",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "phone",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "phone",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "phone",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "phone",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "phone",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "phone",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "phone",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "phone",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "phone",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "phone",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "phone",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "phone",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "phone",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : true,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : true,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : true,
+        "tap" : {
+          "dismiss" : true,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "direct",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "direct",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "direct",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "direct",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "direct",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "direct",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "direct",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "direct",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "direct",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "direct",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "direct",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "direct",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "direct",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "direct",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "direct",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "direct",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "direct",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "direct",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "direct",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "direct",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "test",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "test",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "test",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "test",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "test",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "test",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "test",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "test",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "test",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : false,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "test",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "test",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "test",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "test",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "test",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : false,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "test",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 1,
+        "source" : "test",
+        "timeout" : 30
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 1,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 30000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 1,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 8,
+        "source" : "test",
+        "timeout" : 1
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 1000,
+          "pulses" : 8,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 1000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 16,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 3,
+        "source" : "test",
+        "timeout" : 65
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 16000,
+          "pulses" : 3,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 65000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 50,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 2,
+        "source" : "test",
+        "timeout" : 10
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 10000,
+          "pulses" : 2,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 10000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    },
+    {
+      "input" : {
+        "delay" : 4,
+        "dismiss" : true,
+        "fresh" : true,
+        "kind" : "UntilDismissed",
+        "loops" : 5,
+        "source" : "test",
+        "timeout" : 400
+      },
+      "output" : {
+        "plan" : {
+          "dismissesOnTap" : false,
+          "intervalMs" : 4000,
+          "pulses" : 5,
+          "repeats" : false,
+          "stopsOnTap" : false,
+          "timeoutMs" : 300000
+        },
+        "remembersSilence" : false,
+        "tap" : {
+          "dismiss" : false,
+          "stop" : false
+        }
+      }
+    }
+  ],
+  "function" : "CoreWrist.plan"
+}

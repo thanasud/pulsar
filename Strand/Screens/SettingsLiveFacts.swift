@@ -5,6 +5,7 @@ import WhoopProtocol
 /// The strap facts the Settings page prints. `LiveState` publishes with every heart rate and R-R value; none of
 /// them is on this page, so the page runs its body again only when one of these moves.
 struct SettingsLiveFacts: Equatable {
+    let activeIsWhoop: Bool
     let advertisingName: String?
     let batteryPct: Double?
     let bonded: Bool
@@ -24,6 +25,7 @@ struct SettingsLiveFacts: Equatable {
 
     @MainActor
     init(_ live: LiveState) {
+        activeIsWhoop = live.activeIsWhoop
         advertisingName = live.advertisingName
         batteryPct = live.batteryPct
         bonded = live.bonded

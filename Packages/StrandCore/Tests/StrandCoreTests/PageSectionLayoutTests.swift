@@ -39,7 +39,7 @@ final class PageSectionLayoutTests: XCTestCase {
         XCTAssertEqual(layout.order, ["week", "plans", "library", "advice", "muscles", "body"])
         XCTAssertTrue(layout.hidden.isEmpty)
         let sleep = PageSectionLayout.resolve(.sleep, order: ["history"], hidden: nil)
-        XCTAssertEqual(sleep.order, ["night", "details", "tonight", "history"],
+        XCTAssertEqual(sleep.order, ["stages", "week", "night", "details", "tonight", "history"],
                        "every missing one goes before what follows it by default")
     }
 
@@ -56,6 +56,10 @@ final class PageSectionLayoutTests: XCTestCase {
 
     func testOneStepSkipsHiddenSectionsAndStopsAtTheEnds() {
         var layout = PageSectionLayout.standard(.sleep)
+        // The week strip and the stages chart joined Sleep's sections (0c342167c); hidden here, so the steps
+        // below still start from "tonight" as the first shown section.
+        layout.setHidden("week", true)
+        layout.setHidden("stages", true)
         layout.setHidden("details", true)
         layout.moveLater("night")
         XCTAssertEqual(layout.visible, ["tonight", "night", "history"])
@@ -97,9 +101,13 @@ final class PageSectionLayoutTests: XCTestCase {
 
     func testAMoveOntoASectionSkipsTheHiddenOneBetween() {
         var layout = PageSectionLayout.standard(.sleep)
+        // The week strip and the stages chart joined Sleep's sections (0c342167c); hidden here, so the steps
+        // below still start from "tonight" as the first shown section.
+        layout.setHidden("week", true)
+        layout.setHidden("stages", true)
         layout.setHidden("details", true)
         layout.moveLater("night")
         XCTAssertEqual(layout.visible, ["tonight", "night", "history"])
-        XCTAssertEqual(layout.hiddenInOrder, ["details"])
+        XCTAssertEqual(layout.hiddenInOrder, ["stages", "week", "details"])
     }
 }

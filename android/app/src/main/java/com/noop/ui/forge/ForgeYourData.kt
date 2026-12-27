@@ -36,11 +36,19 @@ import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.WbCloudy
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import com.noop.R
 import com.noop.core.SwiftCore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -77,6 +86,7 @@ internal object CoreYourData {
             .put("hevyAutoSync", runCatching { com.noop.core.CoreHevyImport.autoPlan(context).seconds != null }.getOrDefault(false))
             .put("projectSharing", ProjectSharingState.isOn)
             .put("updateCheck", com.noop.update.UpdateWatch.isEnabled(context))
+            .put("weather", com.noop.core.CoreRace.call(context, "weatherConsent")?.optBoolean("on") == true)
         val o = SwiftCore.call("coach.yourData", args.toString())?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return null
         fun JSONObject.s(k: String) = if (!has(k) || isNull(k)) null else optString(k)
         val groups = o.optJSONArray("groups") ?: return null
@@ -89,30 +99,40 @@ internal object CoreYourData {
     }
 }
 
-/** Each fact's and route's picture, as iOS's symbols. */
+/**
+ * Each fact's and route's picture, as iOS's symbols, in its menu colour (ForgeMenuHues): the topic it is about, with an
+ * explicit hue where its section already carries that colour. What NOOP does not do stays neutral grey.
+ */
 @Composable
 private fun yourDataIcon(id: String): Pair<ImageVector, Color> = when (id) {
-    "heart" -> Icons.Rounded.Favorite to ForgeTokens.Color.systemRed.resolve()
-    "beats" -> Icons.Rounded.MonitorHeart to ForgeTokens.Color.systemPink.resolve()
-    "movement" -> Icons.Rounded.DirectionsWalk to ForgeTokens.Color.systemGreen.resolve()
-    "temperature" -> Icons.Rounded.Thermostat to ForgeTokens.Color.systemOrange.resolve()
-    "oxygen" -> Icons.Rounded.WaterDrop to ForgeTokens.Color.systemBlue.resolve()
-    "ecg" -> Icons.Rounded.MonitorHeart to ForgeTokens.Color.systemRed.resolve()
-    "logged" -> Icons.Rounded.Edit to ForgeTokens.Color.systemIndigo.resolve()
-    "device" -> Icons.Rounded.PhoneAndroid to ForgeTokens.Color.systemGray.resolve()
-    "server" -> Icons.Rounded.CloudOff to ForgeTokens.Color.systemGray.resolve()
-    "delete" -> Icons.Rounded.DeleteForever to ForgeTokens.Color.systemGray.resolve()
-    "coach" -> Icons.Rounded.AutoAwesome to ForgeTokens.Color.systemPurple.resolve()
-    "backupFolder" -> Icons.Rounded.Folder to ForgeTokens.Color.systemBlue.resolve()
-    "hevy" -> Icons.Rounded.FitnessCenter to ForgeTokens.Color.systemOrange.resolve()
-    "projectSharing" -> Icons.Rounded.ThumbUp to ForgeTokens.Color.systemTeal.resolve()
-    "updateCheck" -> Icons.Rounded.ArrowCircleDown to ForgeTokens.Color.systemGreen.resolve()
-    "manualExport" -> Icons.Rounded.Upload to ForgeTokens.Color.systemGray.resolve()
-    "account" -> Icons.Rounded.PersonOff to ForgeTokens.Color.systemGray.resolve()
-    "others" -> Icons.Rounded.Groups to ForgeTokens.Color.systemGray.resolve()
-    "diagnosis" -> Icons.Rounded.MedicalServices to ForgeTokens.Color.systemGray.resolve()
-    "tracking" -> Icons.Rounded.VisibilityOff to ForgeTokens.Color.systemGray.resolve()
-    else -> Icons.Rounded.Cloud to ForgeTokens.Color.systemGray.resolve()
+    // What the strap records.
+    "heart" -> Icons.Rounded.Favorite to MenuTopic.heart.color()
+    "beats" -> Icons.Rounded.MonitorHeart to MenuHue.pink.color()          // heart red is heart rate's
+    "movement" -> Icons.Rounded.DirectionsWalk to MenuTopic.training.color()
+    "temperature" -> Icons.Rounded.Thermostat to MenuHue.yellow.color()    // no topic of its own; warmth
+    "oxygen" -> Icons.Rounded.WaterDrop to MenuHue.blue.color()            // heart red is heart rate's
+    "ecg" -> Icons.Rounded.MonitorHeart to MenuHue.mint.color()            // heart red is heart rate's
+    "logged" -> Icons.Rounded.Edit to MenuTopic.journal.color()
+    // Where it is kept.
+    "device" -> Icons.Rounded.PhoneAndroid to MenuTopic.device.color()
+    "server" -> Icons.Rounded.CloudOff to MenuTopic.neutral.color()
+    "delete" -> Icons.Rounded.DeleteForever to ForgeTokens.Color.systemRed.resolve() // destructive, red by meaning
+    // Every way out.
+    "coach" -> Icons.Rounded.AutoAwesome to MenuTopic.coach.color()
+    "backupFolder" -> Icons.Rounded.Folder to MenuTopic.water.color()
+    "healthWriteBack" -> Icons.Rounded.Cloud to MenuHue.red.color()        // water teal is the backup's; the health store's heart
+    "shortcutsExport" -> Icons.Rounded.Cloud to MenuHue.cyan.color()       // water teal is the backup's
+    "hevy" -> Icons.Rounded.FitnessCenter to MenuTopic.training.color()
+    "projectSharing" -> Icons.Rounded.ThumbUp to MenuTopic.goals.color()   // thumbs and wishes for the roadmap
+    "updateCheck" -> Icons.Rounded.ArrowCircleDown to MenuTopic.device.color()
+    "weather" -> Icons.Rounded.WbCloudy to MenuHue.brown.color()           // blue is the device's
+    "manualExport" -> Icons.Rounded.Upload to MenuHue.indigo.color()       // water teal is the backup's
+    // What NOOP does not do: statements, not menu rows.
+    "account" -> Icons.Rounded.PersonOff to MenuTopic.neutral.color()
+    "others" -> Icons.Rounded.Groups to MenuTopic.neutral.color()
+    "diagnosis" -> Icons.Rounded.MedicalServices to MenuTopic.neutral.color()
+    "tracking" -> Icons.Rounded.VisibilityOff to MenuTopic.neutral.color()
+    else -> Icons.Rounded.Cloud to MenuTopic.neutral.color()
 }
 
 /**
@@ -122,14 +142,24 @@ private fun yourDataIcon(id: String): Pair<ImageVector, Color> = when (id) {
 @Composable
 internal fun YourDataPage(onBack: () -> Unit, onOpen: (ForgeSettingsSub) -> Unit, onOpenPage: (ForgeSettingsPage) -> Unit = {}) {
     val context = LocalContext.current
+    // "Export everything" opens over this page, as a pushed page does on the iPhone.
+    var exportOpen by rememberSaveable { mutableStateOf(false) }
+    if (exportOpen) { ExportEverythingPage(onBack = { exportOpen = false }); return }
+    var weatherOpen by rememberSaveable { mutableStateOf(false) }
+    if (weatherOpen) { WeatherSettingsPage(onBack = { weatherOpen = false }); return }
+    // "Delete everything on this phone" (iOS `DeleteEverythingView`): what goes and what stays first, then a
+    // confirmation that it cannot be undone.
+    var deleteStep by rememberSaveable { mutableIntStateOf(0) }
+    var read by remember { mutableStateOf(false) }
     val page by produceState<CoreYourData.Page?>(null) {
         value = withContext(Dispatchers.IO) { runCatching { CoreYourData.read(context) }.getOrNull() }
+        read = true
     }
     val onPhone = stringResource(R.string.forge_your_data_on_phone)
     val ecg = stringResource(R.string.forge_your_data_ecg)
     SettingsColumn {
         PageTitle(page?.title ?: stringResource(R.string.forge_your_data), onBack)
-        val p = page ?: return@SettingsColumn
+        val p = page ?: run { if (!read) ForgePageLoading(cards = 3); return@SettingsColumn }
         Text(p.subtitle, style = Forge.type.subhead, color = Forge.sceneInk.secondary)
         p.groups.forEach { g ->
             SettingsCard(title = g.title, blurb = g.note) {
@@ -149,12 +179,100 @@ internal fun YourDataPage(onBack: () -> Unit, onOpen: (ForgeSettingsSub) -> Unit
                         "projectSharing" -> { { onOpen(ForgeSettingsSub.ProjectRoadmap) } }
                         "coach" -> { { onOpenPage(ForgeSettingsPage.Coach) } }
                         "updateCheck" -> { { onOpenPage(ForgeSettingsPage.About) } }
+                        "weather" -> { { weatherOpen = true } }
+                        "manualExport" -> { { exportOpen = true } }
                         else -> null
                     }
                     YourDataRow(row, open)
                 }
             }
+            // Before "What NOOP does not do", as on the iPhone: everything at once, to take along.
+            if (g === p.groups.getOrNull(p.groups.size - 2)) {
+                SettingsCard(title = stringResource(R.string.e_your_data_all_title), blurb = null) {
+                    LinkRow(stringResource(R.string.e_export_title), stringResource(R.string.e_export_row_detail)) {
+                        exportOpen = true
+                    }
+                    RowDivider()
+                    ActionRow(null, stringResource(R.string.e_delete_title), destructive = true) { deleteStep = 1 }
+                }
+            }
         }
+    }
+    DeleteEverythingDialogs(deleteStep, onStep = { deleteStep = it }, onExportFirst = { exportOpen = true })
+}
+
+/**
+ * The two steps of "Delete everything on this phone": what goes and what stays, with the export first on offer, then
+ * the confirmation. Android clears the app's data itself (`ActivityManager.clearApplicationUserData`), which ends the
+ * app; the next start shows setup.
+ */
+@Composable
+private fun DeleteEverythingDialogs(step: Int, onStep: (Int) -> Unit, onExportFirst: () -> Unit) {
+    val context = LocalContext.current
+    val colors = Forge.colors
+    val critical = ForgeTokens.StrandPalette.statusCritical.resolve()
+    when (step) {
+        1 -> AlertDialog(
+            onDismissRequest = { onStep(0) },
+            containerColor = colors.surface,
+            title = { Text(stringResource(R.string.e_delete_title), style = Forge.type.title2, color = colors.text) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space2)) {
+                    Text(stringResource(R.string.e_delete_goes), style = Forge.type.subhead, color = colors.textSecondary)
+                    Text(stringResource(R.string.e_delete_stays), style = Forge.type.subhead, color = colors.textSecondary)
+                    Text(stringResource(R.string.e_delete_export_first), style = Forge.type.body, color = colors.accent,
+                         modifier = Modifier.fillMaxWidth().heightIn(min = ForgeMetrics.minHitTarget)
+                             .clickable(role = Role.Button) { onStep(0); onExportFirst() }
+                             .padding(vertical = ForgeMetrics.space2))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { onStep(2) }) { Text(stringResource(R.string.e_delete_continue), color = critical) }
+            },
+            dismissButton = {
+                TextButton(onClick = { onStep(0) }) { Text(stringResource(R.string.forge_cancel), color = colors.textSecondary) }
+            },
+        )
+        2 -> AlertDialog(
+            onDismissRequest = { onStep(0) },
+            containerColor = colors.surface,
+            title = { Text(stringResource(R.string.e_delete_confirm_title), style = Forge.type.title2, color = colors.text) },
+            text = { Text(stringResource(R.string.e_delete_confirm_text), style = Forge.type.subhead, color = colors.textSecondary) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onStep(0)
+                    val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                    if (am?.clearApplicationUserData() != true) {
+                        android.widget.Toast.makeText(context, context.getString(R.string.e_delete_failed),
+                                                      android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }) { Text(stringResource(R.string.e_delete_now), color = critical) }
+            },
+            dismissButton = {
+                TextButton(onClick = { onStep(0) }) { Text(stringResource(R.string.forge_cancel), color = colors.textSecondary) }
+            },
+        )
+        else -> {}
+    }
+}
+
+/** iOS `WeatherSettingsView`: the weather's one switch. Off until the wearer said yes; off again, nothing more is asked. */
+@Composable
+internal fun WeatherSettingsPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var consent by remember { mutableStateOf<JSONObject?>(null) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { consent = com.noop.core.CoreRace.call(context, "weatherConsent") }
+    SettingsColumn {
+        PageTitle(com.noop.core.StudioText.t("Weather"), onBack)
+        val c = consent
+        if (c == null) { ForgePageLoading(cards = 1); return@SettingsColumn }
+        SettingsCard(title = null, blurb = null) {
+            com.noop.ui.forge.studio.BuilderToggle(com.noop.core.StudioText.t("Read the weather"), c.optBoolean("on"), { on ->
+                scope.launch { com.noop.core.CoreRace.call(context, "weatherConsent", JSONObject().put("on", on))?.let { consent = it } }
+            }, subtitle = c.optString("info"))
+        }
+        Text(com.noop.core.StudioText.t("Weather: Open-Meteo"), style = Forge.type.footnote, color = Forge.colors.textSecondary)
     }
 }
 
@@ -167,9 +285,7 @@ private fun YourDataRow(r: CoreYourData.Row, onClick: (() -> Unit)?) {
             .semantics(mergeDescendants = true) {}
             .padding(vertical = ForgeMetrics.space2),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(30.dp).background(tint, RoundedCornerShape(8.4.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-        }
+        ForgeMenuIcon(icon, tint, SettingsGlyphSize)
         Spacer(Modifier.width(ForgeMetrics.space3))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(r.title, style = Forge.type.body, color = colors.text)

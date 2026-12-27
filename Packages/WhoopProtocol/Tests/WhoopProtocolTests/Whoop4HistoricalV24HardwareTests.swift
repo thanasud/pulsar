@@ -71,7 +71,7 @@ final class Whoop4HistoricalV24HardwareTests: XCTestCase {
         let p = parseFrame(b).parsed
         XCTAssertEqual(p["skin_temp_raw"]?.intValue, 297)
         XCTAssertEqual(skinTempCelsius(raw: 297, family: .whoop4), 29.7, accuracy: 1e-9)
-        XCTAssertEqual(parseFrame(b, collectFields: true).fields.first { $0.name == "unknown_72" }?.value?.intValue, 861)
+        XCTAssertEqual(parseFrame(b, collectFields: true).fields.first { $0.name == "cap_counts_1" }?.value?.intValue, 861)
         let wholeDegreeTenths = Int(b[19]) | Int(b[20]) << 8
         XCTAssertEqual(wholeDegreeTenths, 280)
         XCTAssertEqual(wholeDegreeTenths % 10, 0)
@@ -122,6 +122,63 @@ final class Whoop4HistoricalV24HardwareTests: XCTestCase {
 
     // MARK: - Band sleep_state at @84 bits 4-5 (WHOOP 4.0 v24)
 
+    // MARK: - @86 byte class (WHOOP 4.0 v24)
+
+    /// The real record with @81 / @83 / @86 set and the CRC32 trailer recomputed.
+    private func v24With(_ edits: [Int: UInt8], version: UInt8 = 24) -> [UInt8] {
+        var f = bytes(realV24Hex)
+        f[5] = version
+        for (k, v) in edits { f[k] = v }
+        let length = Int(f[1]) | Int(f[2]) << 8
+        let crc = crc32(f, 4, length)
+        for i in 0..<4 { f[length + i] = UInt8((crc >> (8 * UInt32(i))) & 0xFF) }
+        return f
+    }
+
+    func testRealWhoop4SpO2ByteZeroEmitsNoClass() {
+        // The real record is outside a measurement window: @86 = 0, so no class and no status bits.
+        let p = parseFrame(bytes(realV24Hex)).parsed
+        XCTAssertEqual(p["spo2_candidate_86"]?.intValue, 0)
+        XCTAssertNil(p["spo2_byte_class"])
+        XCTAssertNil(p["spo2_status_bits"])
+    }
+
+    func testWhoop4SpO2ByteClasses() {
+        // (drive @81, drive @83, @86) -> class, status bits
+        let cases: [(UInt8, UInt8, UInt8, String, Int?)] = [
+            (0x0B, 0x06, 97, "percent_like", nil),
+            (0x0B, 0x0B, 77, "percent_like", nil),
+            (0x0B, 0x09, 100, "percent_like", nil),
+            (0x0B, 0x08, 0x20, "status", 0x20),
+            (0x0B, 0x0A, 0xA8, "status", 0xA8),
+            (0x0B, 0x07, 0x14, "status", 0x14),
+            (0x0B, 0x08, 0x48, "unknown", nil),   // bit 0x40 set, below 77: neither
+            (0x0B, 0x06, 0x05, "unknown", nil),   // 0x40 clear but never seen
+            (0x0B, 0x06, 101, "unknown", nil),
+            (0x0B, 0x05, 97, "unknown", nil),     // unlisted pair 11/5
+            (0x0B, 0x0C, 0x20, "unknown", nil),   // idle code 12 on slot 3
+            (0x0A, 0x06, 97, "unknown", nil),     // unlisted pair 10/6
+            (0x9B, 0x86, 97, "percent_like", nil) // the high nibbles (flags) do not gate
+        ]
+        for (d2, d3, v, cls, bits) in cases {
+            let out = parseFrame(v24With([81: d2, 83: d3, 86: v]))
+            XCTAssertEqual(out.crcOK, true)
+            let tag = "\(d2)/\(d3) @86=\(v)"
+            XCTAssertEqual(out.parsed["spo2_byte_class"]?.stringValue, cls, tag)
+            XCTAssertEqual(out.parsed["spo2_status_bits"]?.intValue, bits, tag)
+            XCTAssertEqual(out.parsed["spo2_candidate_86"]?.intValue, Int(v), tag)  // raw byte unchanged
+        }
+    }
+
+    func testWhoop4SpO2ByteClassOnlyOnV24() {
+        for version: UInt8 in [12, 99] {
+            let out = parseFrame(v24With([81: 0x0B, 83: 0x06, 86: 97], version: version))
+            XCTAssertEqual(out.parsed["heart_rate"]?.intValue, 109)
+            XCTAssertNil(out.parsed["spo2_byte_class"], "v\(version)")
+            XCTAssertNil(out.parsed["spo2_status_bits"], "v\(version)")
+        }
+    }
+
     func testRealWhoop4BandSleepStateIsWakeAndMatchesAt34() {
         // This real record is a worn, awake second (HR 109). @84 = 0x00 → state 0 (wake). The strap keeps the
         // same state in @34 bits 5-6; they agree here as in every record of the capture set behind this decode.
@@ -162,6 +219,49 @@ final class Whoop4HistoricalV24HardwareTests: XCTestCase {
             XCTAssertNil(out.parsed["sleep_state"], "v\(version)")
             XCTAssertNil(out.parsed["sleep_state_byte"], "v\(version)")
             XCTAssertTrue(extractHistoricalStreams([out], deviceClockRef: 0, wallClockRef: 0).sleepState.isEmpty)
+        }
+    }
+
+    // MARK: - Optical control byte @79 (WHOOP 4.0 v24, #87)
+
+    func testRealWhoop4OpticalControlByte() {
+        // This real record has @79 = 0x09: preset 9 (slot-1 drive 2200 on the next R11 frame), no lane clipped.
+        let p = parseFrame(bytes(realV24Hex)).parsed
+        XCTAssertEqual(p["optical_preset_next"]?.intValue, 9)
+        XCTAssertEqual(p["optical_clip_a"]?.intValue, 0)
+        XCTAssertEqual(p["optical_clip_b"]?.intValue, 0)
+        XCTAssertEqual(p["optical_ctl_79"]?.intValue, 0x09)
+    }
+
+    func testWhoop4OpticalControlBitsSplit() {
+        // The real record with only @79 changed. Bits 4/6 are the clip flags; bits 5/7 (lane running low) are
+        // not interpreted, so 0xA6 clears both flags and leaves preset 6. The CRC32 trailer is recomputed.
+        for (byte, preset, clipA, clipB) in [(UInt8(0x5B), 11, 1, 1), (0x13, 3, 1, 0), (0x48, 8, 0, 1), (0xA6, 6, 0, 0)] {
+            var f = bytes(realV24Hex)
+            f[79] = byte
+            let length = Int(f[1]) | Int(f[2]) << 8
+            let crc = crc32(f, 4, length)
+            for i in 0..<4 { f[length + i] = UInt8((crc >> (8 * UInt32(i))) & 0xFF) }
+            let out = parseFrame(f)
+            XCTAssertEqual(out.crcOK, true)
+            let tag = "byte 0x\(String(byte, radix: 16))"
+            XCTAssertEqual(out.parsed["optical_preset_next"]?.intValue, preset, tag)
+            XCTAssertEqual(out.parsed["optical_clip_a"]?.intValue, clipA, tag)
+            XCTAssertEqual(out.parsed["optical_clip_b"]?.intValue, clipB, tag)
+            XCTAssertEqual(out.parsed["optical_ctl_79"]?.intValue, Int(byte), tag)
+        }
+    }
+
+    func testWhoop4OpticalControlOnlyOnV24() {
+        for version: UInt8 in [12, 99] {
+            var f = bytes(realV24Hex)
+            f[5] = version
+            f[79] = 0x5B
+            let out = parseFrame(f)
+            XCTAssertEqual(out.parsed["heart_rate"]?.intValue, 109)     // the record itself still decodes
+            for key in ["optical_preset_next", "optical_clip_a", "optical_clip_b", "optical_ctl_79"] {
+                XCTAssertNil(out.parsed[key], "v\(version) \(key)")
+            }
         }
     }
 

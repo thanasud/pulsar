@@ -1,33 +1,26 @@
 package com.noop.notif
 
-import android.annotation.SuppressLint
+import com.noop.notif.NotificationOpen.opensVoice
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import com.noop.R
-import com.noop.ui.NotifPrefs
+import com.noop.ui.InactivityPrefs
 import com.noop.ui.appLaunchIntent
 
 /**
- * #577 — posts the inactivity (sedentary) wrist nudge as a real system notification, mirroring the iOS
- * `AppModel.postInactivity`. A pocketed phone can't show the strap buzz on screen the way the Mac does,
- * so a wrist buzz the user might miss is ALSO surfaced as a local notification. Called from
- * `WhoopBleClient.maybeBuzzInactivity` right after the buzz fires.
- *
- * Gated on the SAME wrist-alerts master ([NotifPrefs.MASTER]) the SedentaryDetector reads, so turning
- * wrist alerts off silences this too — belt-and-suspenders, since the engine's `mayBuzz` already checks
- * the master before reporting `shouldBuzz`.
+ * Posts the phone reminder when the detector finds an eligible sedentary stretch.
+ * The channel settings independently control wrist alerts.
  */
 object InactivityNotifier {
-    private const val CHANNEL_ID = "noop_inactivity"
+    internal const val CHANNEL_ID = "noop_inactivity"
     private const val NOTIF_ID = 4203   // 4201 = ongoing connection, 4202 = illness watch
 
-    @SuppressLint("MissingPermission") // guarded by areNotificationsEnabled() + runCatching
     fun onNudged(context: Context, minutes: Int) {
+        if (!InactivityPrefs.enabled(context)) return
         val body = if (minutes > 0) context.getString(R.string.notif_inactivity_body_minutes, minutes)
                    else context.getString(R.string.notif_inactivity_body)
         // On the messages page first, as the iPhone's `AlertInbox` does: a denied notification hides the banner,
@@ -36,15 +29,15 @@ object InactivityNotifier {
             com.noop.ui.UpdateStore.from(context).postMessage("inactivity", title = context.getString(R.string.inactivity_title),
                                                             body = body)
         }
-        // Mirror the iOS master gate: the engine already honours it before buzzing, re-check anyway.
-        if (!NotifPrefs.getBool(context, NotifPrefs.MASTER, false)) return
-        // Defensive: never let a notify() throw (revoked POST_NOTIFICATIONS, OEM quirk) crash the offload.
-        runCatching {
-            if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+        // One voice among the others (decision 3, `ConversationGate`), asked off the caller's thread since the ledger
+        // reads the store. Defensive: never let a notify() throw (revoked POST_NOTIFICATIONS, OEM quirk) crash it.
+        kotlin.concurrent.thread(name = "noop-inactivity-voice") { runCatching {
+            val answer = ConversationGate.voice("inactivity", "inactivity-nudge.${System.currentTimeMillis() / 60_000}")
+            if (!answer.speak) return@runCatching
             ensureChannel(context)
             val openApp = PendingIntent.getActivity(
                 context, 5,
-                appLaunchIntent(context),
+                appLaunchIntent(context).opensVoice("inactivity"),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             val n = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -54,10 +47,10 @@ object InactivityNotifier {
                 .setContentIntent(openApp)
                 .setAutoCancel(true)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .stage(answer)
                 .build()
-            NotificationManagerCompat.from(context).notify(NOTIF_ID, n)
-        }
+            WristNotifications.nudge(context, NOTIF_ID, n)
+        } }
     }
 
     private fun ensureChannel(context: Context) {

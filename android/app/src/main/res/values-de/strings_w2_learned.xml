@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w2_learned_topic">Gelernt</string>
+    <string name="w2_what_works_header_sub">Was mit deinen Werten zusammenging</string>
+    <string name="w2_what_works_footnote">Was an deinen Tagen zusammen auftrat, nicht was es verursacht hat.</string>
+</resources>

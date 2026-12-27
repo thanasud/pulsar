@@ -85,9 +85,8 @@ enum BodyMeasurementReminder {
         let key = daily ? K.dailyEnabled : K.weeklyEnabled
         guard on else {
             UserDefaults.standard.set(false, forKey: key)
-            UNUserNotificationCenter.current().removePendingNotificationRequests(
-                withIdentifiers: daily ? [dailyRequestId] + (0..<dailyAhead).map { "\(dailyRequestId)-\($0)" }
-                                       : [weeklyRequestId])
+            NotificationQueue.removePending(
+                daily ? [dailyRequestId] + (0..<dailyAhead).map { "\(dailyRequestId)-\($0)" } : [weeklyRequestId])
             completion?(.off)
             return
         }
@@ -124,20 +123,20 @@ enum BodyMeasurementReminder {
     // MARK: - Scheduling
 
     private static func schedule() {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [weeklyRequestId, dailyRequestId]
-                                                 + (0..<dailyAhead).map { "\(dailyRequestId)-\($0)" })
+        NotificationQueue.removePending([weeklyRequestId, dailyRequestId]
+                                        + (0..<dailyAhead).map { "\(dailyRequestId)-\($0)" })
 
-        if weeklyEnabled {
+        // The dial, a pause and the reminder's own switch hold it (decision 3); `VoiceGate.refresh` plans it again.
+        if weeklyEnabled, VoiceGate.mayPlan(.weight, at: Date()) {
             let content = UNMutableNotificationContent()
             content.title = String(localized: "Measurement day")
             content.body = String(localized: "Same tape, same spots, same time of day — that consistency is what makes the trend readable.")
-            content.sound = .default
+            VoiceGate.dress(content, .weight, planned: true)
             var components = DateComponents()
             components.weekday = weeklyWeekday
             components.hour = weeklyMinutes / 60
             components.minute = weeklyMinutes % 60
-            center.add(UNNotificationRequest(
+            NotificationQueue.add(UNNotificationRequest(
                 identifier: weeklyRequestId, content: content,
                 trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: true)))
         }
@@ -146,15 +145,18 @@ enum BodyMeasurementReminder {
             let content = UNMutableNotificationContent()
             content.title = String(localized: "Weigh-in")
             content.body = String(localized: "Before breakfast, after the bathroom. Day-to-day noise is normal — the trend is what moves.")
-            content.sound = .default
             // Single dates rather than one repeating trigger: a repeating one cannot skip the day that already
             // has a weigh-in, nor the weekdays left out.
             let weighed = UserDefaults.standard.string(forKey: K.lastWeighInDay).map { Set([$0]) } ?? []
             let times = WeightTracker.reminderTimes(after: Date(), minutes: dailyMinutes, weekdays: dailyWeekdays,
                                                     weighedInDays: weighed, count: dailyAhead)
             for (i, time) in times.enumerated() {
+                guard VoiceGate.mayPlan(.weight, at: time) else { continue }
                 let components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: time)
-                center.add(UNNotificationRequest(
+                let content = content.mutableCopy() as? UNMutableNotificationContent ?? content
+                VoiceGate.dress(content, .weight, id: "\(NotificationVoice.weight.rawValue).\(Repository.localDayKey(time))",
+                                planned: true)
+                NotificationQueue.add(UNNotificationRequest(
                     identifier: "\(dailyRequestId)-\(i)", content: content,
                     trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)))
             }

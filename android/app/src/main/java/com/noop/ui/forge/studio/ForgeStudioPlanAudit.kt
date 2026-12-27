@@ -1,5 +1,6 @@
 package com.noop.ui.forge.studio
 
+import com.noop.ui.forge.spokenChart
 import com.noop.ui.forge.ForgeDisplaySize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -44,7 +45,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -130,21 +130,21 @@ fun StudioAuditView(plan: JSONObject, audit: JSONObject, experience: String? = n
 @Composable
 private fun WeekPicker(week: Int, total: Int, phase: String?, onWeek: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Chevron("chevron.left", enabled = week > 0) { onWeek(maxOf(0, week - 1)) }
+        Chevron("chevron.left", StudioText.t("Previous week"), enabled = week > 0) { onWeek(maxOf(0, week - 1)) }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(StudioText.t("Week %lld of %lld", week + 1, total), maxLines = 1, style = Forge.type.headline,
                 color = Forge.colors.text)
             phase?.let { Text(it, style = Forge.type.caption, color = Forge.colors.textSecondary) }
         }
-        Chevron("chevron.right", enabled = week < total - 1) { onWeek(minOf(total - 1, week + 1)) }
+        Chevron("chevron.right", StudioText.t("Next week"), enabled = week < total - 1) { onWeek(minOf(total - 1, week + 1)) }
     }
 }
 
 @Composable
-private fun Chevron(symbol: String, enabled: Boolean, onClick: () -> Unit) {
+private fun Chevron(symbol: String, label: String, enabled: Boolean, onClick: () -> Unit) {
     Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick)
         .semantics { role = Role.Button; if (!enabled) disabled() }, contentAlignment = Alignment.Center) {
-        Icon(studioSymbol(symbol), null, tint = if (enabled) Forge.colors.text else Forge.colors.textTertiary)
+        Icon(studioSymbol(symbol), label, tint = if (enabled) Forge.colors.text else Forge.colors.textTertiary)
     }
 }
 
@@ -241,11 +241,8 @@ private fun LoadRamp(ramp: JSONObject, week: Int) {
     val lighter = (0 until (ramp.optJSONArray("lighter")?.length() ?: 0)).map { ramp.optJSONArray("lighter")!!.optBoolean(it) }
     val effort = Forge.colors.effort
     val label = StudioText.t("Planned load per week")
-    val weekWord = StudioText.t("Week")
-    val loadWord = StudioText.t("Load")
-    val description = label + ". " + loads.mapIndexed { i, l -> "$weekWord ${i + 1}, $loadWord ${l.toInt()}" }.joinToString("; ")
-    ForgeCard(Modifier.fillMaxWidth().semantics { contentDescription = description }, contentPadding = 16.dp) {
-        BoxWithConstraints(Modifier.fillMaxWidth().height(120.dp).clearAndSetSemantics {}) {
+    ForgeCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(120.dp).spokenChart(label, loads)) {
             val n = maxOf(loads.size, 1)
             val slot: Dp = maxWidth / n
             val top = maxOf(loads.maxOrNull() ?: 0.0, 1.0)
@@ -324,7 +321,8 @@ private fun Coverage(coverage: JSONObject) {
  * [profile] is the shared `AthleteProfile` Codable.
  */
 @Composable
-fun StudioAthleteProfileView(profile: JSONObject, detailed: Boolean, onClose: () -> Unit = {}) {
+fun StudioAthleteProfileView(profile: JSONObject, detailed: Boolean, setup: JSONObject? = null, onThreshold: () -> Unit = {},
+                             onClose: () -> Unit = {}) {
     val context = LocalContext.current
     val density = LocalDensity.current
     var model by remember { mutableStateOf<JSONObject?>(null) }
@@ -344,6 +342,8 @@ fun StudioAthleteProfileView(profile: JSONObject, detailed: Boolean, onClose: ()
                 Column(Modifier.padding(16.dp).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
                     val story = m.optJSONArray("story").objects()
                     if (story.isNotEmpty()) StoryCard(story)
+                    // The plan's setup names what the wearer typed; without a plan there is nothing to offer for.
+                    if (setup != null) LearnedThresholdsView(setup, missing = detailed, onChanged = onThreshold)
                     if (m.optBoolean("showsStrength")) {
                         ProfileSection(StudioText.t("Strength"), "goalPhoto_strength", "dumbbell.fill", studioTint(m.str("strengthTint"))) {
                             for (lift in m.optJSONArray("lifts").objects()) ValueRow(lift.optString("title"), lift)

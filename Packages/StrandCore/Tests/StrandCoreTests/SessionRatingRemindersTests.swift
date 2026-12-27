@@ -1,6 +1,7 @@
 import XCTest
 @testable import StrandCore
 import StrandTraining
+import StrandAnalytics
 import WhoopStore
 import WhoopProtocol
 
@@ -27,6 +28,22 @@ final class SessionRatingRemindersTests: XCTestCase {
                                                        foundLate: true), end + SessionRatingReminders.delaySeconds)
         XCTAssertTrue(SessionRatingReminders.isFoundLate(source: "detected-confirmed"))
         XCTAssertFalse(SessionRatingReminders.isFoundLate(source: "apple-health"))
+    }
+
+    /// A rating shortcut rates the session that ended last, and none that ended more than 36 hours ago.
+    func testTheShortcutRatesTheLatestSessionWithinItsWindow() {
+        func session(_ id: String, start: Int, end: Int) -> UnifiedTrainingSession {
+            UnifiedTrainingSession(id: id, kind: .endurance, row: WorkoutRow(startTs: start, endTs: end, sport: "running",
+                source: "manual", durationS: nil, energyKcal: nil, avgHr: nil, maxHr: nil, strain: nil, distanceM: nil,
+                zonesJSON: nil, notes: nil, steps: nil), components: [], fusionOrigin: "test")
+        }
+        let now = 200_000
+        let older = session("a", start: now - 20_000, end: now - 18_000)
+        let latest = session("b", start: now - 9_000, end: now - 6_000)
+        let running = session("c", start: now - 600, end: now + 600)
+        XCTAssertEqual(SessionRatingReminders.latestToRate([older, latest, running], now: now)?.id, "b")
+        let stale = session("d", start: now - 40 * 3600, end: now - 37 * 3600)
+        XCTAssertNil(SessionRatingReminders.latestToRate([stale], now: now))
     }
 
     /// A late session is handed out for an immediate ask once; the record expires after the window.

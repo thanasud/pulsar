@@ -55,9 +55,10 @@ public enum WorkoutHeartRateFills {
 
     /// Files one Health Connect session's heart rate by the minute (each minute's mean of the (epoch second, bpm)
     /// samples) under `healthConnectBucketKey`, with the session's source row the minutes hang on, replacing what was
-    /// filed for it before. Android's import calls it for every session it brings in.
+    /// filed for it before. Android's import calls it for every session it brings in. `writer` is the app that wrote the
+    /// session, by its package name: the coach may only see workouts whose writer is known (`CoachWorkouts`).
     public static func fileHealthConnectMinutes(store: WhoopStore, startTs: Int, sport: String,
-                                                samples: [(ts: Int, bpm: Double)]) async throws {
+                                                samples: [(ts: Int, bpm: Double)], writer: String? = nil) async throws {
         let key = healthConnectBucketKey(startTs: startTs, sport: sport)
         var byMinute: [Int: (sum: Double, n: Double)] = [:]
         for sample in samples where sample.bpm.isFinite && sample.bpm > 0 {
@@ -67,7 +68,7 @@ public enum WorkoutHeartRateFills {
         }
         try await store.upsertWorkoutSourceMetadata([WorkoutSourceMetadataRow(
             componentKey: key, source: WorkoutSource.healthConnectSource, startTs: startTs, sport: sport,
-            externalId: nil, sourceBundleId: nil, rawActivityType: nil, activitiesJSON: nil,
+            externalId: nil, sourceBundleId: writer, rawActivityType: nil, activitiesJSON: nil,
             updatedAtTs: Int(Date().timeIntervalSince1970), steps: nil)])
         try await store.replaceWorkoutHeartRateBuckets(componentKey: key, rows: byMinute.keys.sorted().map {
             WorkoutHeartRateBucketRow(componentKey: key, bucketStart: $0, bpm: byMinute[$0]!.sum / byMinute[$0]!.n,

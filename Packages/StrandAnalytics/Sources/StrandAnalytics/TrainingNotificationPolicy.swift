@@ -48,8 +48,11 @@ public enum TrainingNotificationKind: String, Equatable, Sendable, Codable, Case
     /// night itself and the quiet hours hold it for the morning like everything else.
     case urgentMessage
 
-    /// Whether it counts toward the day's three.
-    public var countsTowardBudget: Bool { self != .foodReminder && self != .urgentMessage }
+    /// Whether it counts toward a day's count kept here. None does since the conversation ledger holds the one budget
+    /// across every voice (decision 3 of the app-wide review, 2026-12-17, `NotificationVoice` in StrandCore): two
+    /// budgets for one notification silenced messages the dial allowed. This policy still places a notification in
+    /// time (the night, the wind-down, the quiet hours) and keeps the mode and the follow-up.
+    public var countsTowardBudget: Bool { false }
 
     /// Whether it may still go out in the two hours before bedtime.
     public var speaksWhileWindingDown: Bool { self == .urgentMessage }
@@ -150,7 +153,8 @@ public struct TrainingNotificationLedger: Equatable, Sendable, Codable {
 
 public enum TrainingNotificationPolicy {
 
-    /// Training notifications a day, in every mode (Q64).
+    /// Training notifications a day, in every mode (Q64). No kind counts toward it any more (`countsTowardBudget`): the
+    /// conversation ledger's day budget took its place. Kept for the follow-up rule's reading of the ledger.
     public static let dailyBudget = 3
     /// A notification not opened within this long counts as ignored (Q71: "not opened by a time").
     public static let ignoredAfterSeconds = 3 * 3_600

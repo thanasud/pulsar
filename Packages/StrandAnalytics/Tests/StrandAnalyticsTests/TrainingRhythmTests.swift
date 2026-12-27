@@ -81,17 +81,19 @@ final class TrainingRhythmTests: XCTestCase {
         XCTAssertEqual(TrainingNotificationMode.stored("stayOnIt"), .stayOnIt)
     }
 
-    /// The app's messages share the day's three with the training notifications; an urgent one does not count and
-    /// still speaks in the two hours before bed, but the night holds it for the morning like everything else.
-    func testAppMessagesShareTheThreeAndUrgentOnesSpeakBeforeBed() {
+    /// The day's count is the conversation ledger's now (decision 3, 2026-12-17): this policy no longer drops for a
+    /// budget. An urgent message still speaks in the two hours before bed, but the night holds it for the morning like
+    /// everything else.
+    func testNoBudgetIsKeptHereAndUrgentOnesSpeakBeforeBed() {
         var ledger = TrainingNotificationLedger()
         ledger.recordSent(id: "a", kind: .strainTarget, at: at(9))
         ledger.recordSent(id: "b", kind: .appMessage, at: at(10))
         XCTAssertEqual(decide(.appMessage, at: at(11), ledger: ledger), .send)
         ledger.recordSent(id: "c", kind: .appMessage, at: at(11))
-        XCTAssertEqual(decide(.appMessage, at: at(12), ledger: ledger), .drop(.budget))
-        XCTAssertEqual(decide(.strainTarget, at: at(12), ledger: ledger), .drop(.budget))
-        // Urgent: past the budget, and at 22:00 inside the wind-down.
+        XCTAssertEqual(decide(.appMessage, at: at(12), ledger: ledger), .send)
+        XCTAssertEqual(decide(.strainTarget, at: at(12), ledger: ledger), .send)
+        XCTAssertEqual(ledger.sentToday(now: at(12), calendar: calendar), 0)
+        // Urgent: at 22:00 inside the wind-down.
         XCTAssertEqual(decide(.urgentMessage, at: at(12), ledger: ledger), .send)
         XCTAssertEqual(decide(.urgentMessage, at: at(22), ledger: ledger), .send)
         XCTAssertEqual(decide(.appMessage, at: at(22, day: 1)), .hold(until: at(7, 30, day: 2)))
@@ -99,15 +101,15 @@ final class TrainingRhythmTests: XCTestCase {
         XCTAssertEqual(decide(.urgentMessage, at: at(2), ledger: ledger), .hold(until: at(7, 30)))
     }
 
-    func testAtMostThreeADayAndUrgencyNeverChangesTheCount() {
+    func testAFourthTrainingNotificationIsTheLedgersToCountNotThisPolicys() {
         var ledger = TrainingNotificationLedger()
         for (i, hour) in [9, 11, 13].enumerated() {
             XCTAssertEqual(decide(.strainTarget, at: at(hour), ledger: ledger), .send)
             ledger.recordSent(id: "n\(i)", kind: .strainTarget, at: at(hour))
         }
-        XCTAssertEqual(decide(.trainingLoad, at: at(15), ledger: ledger), .drop(.budget))
-        XCTAssertEqual(decide(.trainingLoad, at: at(15), mode: .stayOnIt, ledger: ledger, urgent: true), .drop(.budget))
-        // The next day starts a new count; the food reminder never counts.
+        XCTAssertEqual(decide(.trainingLoad, at: at(15), ledger: ledger), .send)
+        XCTAssertEqual(decide(.trainingLoad, at: at(15), mode: .stayOnIt, ledger: ledger, urgent: true), .send)
+        // The next day and the food reminder send as before.
         XCTAssertEqual(decide(.trainingLoad, at: at(9, day: 1), ledger: ledger), .send)
         XCTAssertEqual(decide(.foodReminder, at: at(18), ledger: ledger), .send)
     }
@@ -172,7 +174,7 @@ final class TrainingRhythmTests: XCTestCase {
     }
     // MARK: - Review findings (M1, M2, DST)
 
-    func testHeldMessagesCountOnTheMorningTheyGoOutAndStopAtTheBudget() {
+    func testHeldMessagesWaitForTheMorningAndNoBudgetDropsThemHere() {
         // Three detected sessions in the night, each held to 07:30 the next morning and noted there.
         var ledger = TrainingNotificationLedger()
         for i in 0..<3 {
@@ -180,10 +182,9 @@ final class TrainingRhythmTests: XCTestCase {
             XCTAssertEqual(d, .hold(until: at(7, 30)))
             ledger.recordSent(id: "s\(i)", kind: .activitySuggestion, at: d.countsAt(at(1, 10 * i)))
         }
-        // A fourth is not held at all: the morning it would arrive on already has its three.
-        XCTAssertEqual(decide(.activitySuggestion, at: at(2), ledger: ledger, id: "s3"), .drop(.budget))
-        // And the morning's own advice finds the day full.
-        XCTAssertEqual(decide(.morningAdvice, at: at(8), ledger: ledger), .drop(.budget))
+        // A fourth is held as well: the day's count is the conversation ledger's, asked when it goes out.
+        XCTAssertEqual(decide(.activitySuggestion, at: at(2), ledger: ledger, id: "s3"), .hold(until: at(7, 30)))
+        XCTAssertEqual(decide(.morningAdvice, at: at(8), ledger: ledger), .send)
         // The previous evening's count does not reach the morning.
         var evening = TrainingNotificationLedger()
         for i in 0..<3 { evening.recordSent(id: "e\(i)", kind: .strainTarget, at: at(12 + i, day: -1)) }

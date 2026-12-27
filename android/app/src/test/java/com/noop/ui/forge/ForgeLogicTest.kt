@@ -29,6 +29,13 @@ class ForgeLogicTest {
         assertEquals(ChargeBand.Peak, ChargeBand.of(88.0))
     }
 
+    /** `StrandPalette.chargeBandColor(.low)` in the default style is systemOrange, light and dark. */
+    @Test fun aLowChargeIsTheSameOrangeAsOnTheIphone() {
+        assertEquals(Color(0xFFFF9F0A), forgeColors(dark = true).chargeRing(27.0))
+        assertEquals(Color(0xFFFF9500), forgeColors(dark = false).chargeRing(27.0))
+        assertEquals(Color(0xFFFF9F0A), com.noop.widget.WidgetInk(dark = true).charge(27.0))
+    }
+
     @Test fun aNightSumsItsStagesAndCountsWakeAsNotAsleep() {
         val night = CoreRead.Night(0, 8 * 3600, 0.9, 50, 70.0, false, listOf(
             CoreRead.Night.Stage("wake", 0, 600), CoreRead.Night.Stage("light", 600, 3600),
@@ -62,6 +69,9 @@ class ForgeLogicTest {
         assertEquals(100f, HeroRingLayout.diameter(240.dp).value, 0.01f)
         assertEquals(129.6f, HeroRingLayout.diameter(360.dp).value, 0.01f)
         assertEquals(150f, HeroRingLayout.diameter(700.dp).value, 0.01f)
+        // Today draws its rings 12 % smaller than the shared size (calm round, 2026-12-18), as iOS.
+        assertEquals(114.048f, HeroRingLayout.todayDiameter(360.dp).value, 0.01f)
+        assertEquals(132f, HeroRingLayout.todayDiameter(700.dp).value, 0.01f)
     }
 
     @Test fun theSkyInterpolatesTheSwiftKeyframes() {

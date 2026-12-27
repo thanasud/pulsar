@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w2_accuracy_title">Forge 有多准确？</string>
+    <string name="w2_accuracy_settings_detail">哪些内容经过睡眠实验室核对，哪些没有。</string>
+    <string name="w2_accuracy_onboarding_link">这有多准确？在这里了解更多</string>
+</resources>

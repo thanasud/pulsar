@@ -1,13 +1,8 @@
 package com.noop.analytics
 
 import com.noop.data.DailyMetric
-import com.noop.data.GravitySample
-import com.noop.data.HrSample
-import com.noop.data.SleepSession
 import com.noop.data.WhoopRepository
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -66,7 +61,6 @@ import org.junit.Test
  * Pure-JVM, in-memory, no Room/Android — exercises the real pure analytics objects directly.
  */
 class Issue547ImportInflationRepro {
-
     // London/BST in June: UTC+1. pikapik's local offset threads through analyzeDay + the day bucket.
     private val tzOffset = 3_600L
     private val secondsPerDay = 86_400L
@@ -85,106 +79,6 @@ class Issue547ImportInflationRepro {
      *  WhoopImporter writes (endTs−startTs = the in-bed span; stages sum to asleep, + awake = in-bed). */
     private val importedNightDict =
         """{"awake":$awakeMin,"light":$lightMin,"deep":$deepMin,"rem":$remMin}"""
-
-    private fun dayKey(ts: Long): String = AnalyticsEngine.dayString(ts, tzOffset)
-    private fun midnightLocal(ts: Long): Long = ts - Math.floorMod(ts + tzOffset, secondsPerDay)
-
-    // (1) The v6.0.0 dict branch decodes pikapik's night: asleep=414, inBed=721. ───────────────────────
-    @Test
-    fun dictBranch_decodesImportedNight_inBedIs721_asleepIs414() {
-        val m = SleepStageTotals.minutes(importedNightDict)
-        assertTrue("the v6.0.0 dict branch must decode the {awake,light,deep,rem} imported night", m != null)
-        assertEquals("asleep = light+deep+rem", asleepMin, m!!.asleep, 0.001)
-        assertEquals("awake decoded", awakeMin, m.awake, 0.001)
-        // THE 721 lives ONLY here, in the inBed field (asleep + awake). Whether it reaches the daily TOTAL
-        // is decided by the consumer — see (2).
-        assertEquals("inBed = asleep+awake = the reported 721 (time in bed)", inBedMin, m.inBed, 0.001)
-        println("Issue547ImportInflationRepro (1): dict decodes asleep=${m.asleep} inBed=${m.inBed} (721 lives in inBed only)")
-    }
-
-    // (2) The ONLY dict consumer returns ASLEEP (414) as the daily total — never inBed (721). ───────────
-    @Test
-    fun dailyAggregateHonoringEdits_returnsAsleep414_notInBed721_onBothPaths() {
-        // The detected block, keyed by its stable detected startTs, carrying the IMPORTED in-bed dict as its
-        // stages — i.e. the exact (and worst) case where an imported in-bed night is fed to the edit-honoring
-        // aggregate (the sole dict-branch consumer). onset = 22:00 local; in-bed span = 721 min.
-        val onset = midnightLocal(java.time.OffsetDateTime.parse("2026-06-21T00:00:00+01:00").toEpochSecond()) - 2 * 3_600L
-        val detected = listOf(onset to (importedNightDict as String?))
-
-        // (2a) LEGACY path — no onsets supplied → SUM-of-all-blocks. Total must be ASLEEP (414), not 721.
-        val legacy = SleepStageTotals.dailyAggregateHonoringEdits(
-            detected = detected,
-            edited = emptyMap(),
-        )
-        assertTrue("legacy aggregate must decode", legacy != null)
-        assertEquals(
-            "v6.0.0 daily total (legacy SUM path) is ASLEEP, not in-bed — 414 not 721",
-            asleepMin, legacy!!.sleep.totalSleepMin, 0.001,
-        )
-
-        // (2b) #525 MAIN-NIGHT path — onsets supplied → main-night-only. Single block, so it IS the main
-        // night; total still ASLEEP (414), not 721.
-        val mainNight = SleepStageTotals.dailyAggregateHonoringEdits(
-            detected = detected,
-            edited = emptyMap(),
-            onsetByStart = mapOf(onset to onset),
-            offsetSec = tzOffset,
-        )
-        assertTrue("main-night aggregate must decode", mainNight != null)
-        assertEquals(
-            "v6.0.0 daily total (#525 main-night path) is ASLEEP, not in-bed — 414 not 721",
-            asleepMin, mainNight!!.sleep.totalSleepMin, 0.001,
-        )
-
-        // THE PIN: the only place a 721 exists is inBed; the daily total reads asleep. If this ever flips to
-        // 721 the dict consumer started counting time-in-bed as sleep — the inflation regression.
-        assertFalse(
-            "the daily total must NEVER equal the in-bed 721 (that would be the inflation bug)",
-            Math.abs(legacy.sleep.totalSleepMin - inBedMin) < 0.5 ||
-                Math.abs(mainNight.sleep.totalSleepMin - inBedMin) < 0.5,
-        )
-        println("Issue547ImportInflationRepro (2): dailyAggregateHonoringEdits total=414 on both paths (in-bed 721 is NOT counted)")
-    }
-
-    // (3) analyzeDay reads RAW streams only — an imported dict SleepSession does NOT participate. ────────
-    @Test
-    fun analyzeDay_ignoresImportedDictSession_noStreams_totalIsNull() {
-        val dm = midnightLocal(java.time.OffsetDateTime.parse("2026-06-21T00:00:00+01:00").toEpochSecond())
-        val day = dayKey(dm)
-        val onset = dm - 2 * 3_600L
-        val wake = onset + (inBedMin * 60).toLong()   // 721 min later
-
-        // The imported "apple-health" night EXACTLY as it would sit in the store: an in-bed-span SleepSession
-        // whose stagesJSON is the v6.0.0 dict. This is the row the hypothesis claims inflates scoring.
-        val importedSession = SleepSession(
-            deviceId = "apple-health",
-            startTs = onset,
-            endTs = wake,                       // endTs − startTs = 721 min IN-BED span
-            efficiency = asleepMin / inBedMin,  // ~0.574
-            restingHr = 52,
-            avgHrv = 60.0,
-            stagesJSON = importedNightDict,
-        )
-        // Sanity: the stored row's clock span is the in-bed 721 (this is the span the hypothesis fears
-        // gets counted as TST).
-        assertEquals("stored imported session spans 721 min in-bed", 721L, (importedSession.endTs - importedSession.startTs) / 60L)
-
-        // Drive the REAL analyzeDay with that session PRESENT (it would be in the store) but NO raw streams —
-        // the truth of an Apple-only import: Apple writes NO raw hr/rr/resp/gravity. analyzeDay never reads
-        // stored sleep_session rows, so the imported night is invisible to it.
-        val res = AnalyticsEngine.analyzeDay(
-            day = day,
-            hr = emptyList(),
-            rr = emptyList(),
-            resp = emptyList(),
-            gravity = emptyList(),
-            profile = profile,
-            tzOffsetSeconds = tzOffset,
-        )
-        assertEquals("analyzeDay matched no session from raw streams (it never reads stored rows)", 0, res.sleepSessions.size)
-        assertNull("matched-empty forces totalSleepMin=null — the imported dict night does NOT inflate it", res.daily.totalSleepMin)
-        println("Issue547ImportInflationRepro (3): analyzeDay matched=0 total=null despite a stored 721-in-bed apple-health dict session")
-    }
 
     // (4) The dashboard merge can only inject the CORRECT asleep (414) from Apple — never 721. ──────────
     @Test

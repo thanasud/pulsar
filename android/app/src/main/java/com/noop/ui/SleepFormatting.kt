@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import com.noop.core.StudioText
 import androidx.compose.ui.graphics.Color
 import com.noop.analytics.SleepDebt
 import com.noop.analytics.SleepDebtLedger
@@ -16,12 +17,12 @@ internal fun pctValue(v: Double?): String = v?.let { "${it.roundToInt()}%" } ?: 
 
 /** "+12% vs typical" / "−0.4 rpm vs typical" — the latest-vs-mean caption every tile carries. */
 internal fun vsTypical(latest: Double?, typical: Double?, suffix: String, decimals: Int = 0): String {
-    if (latest == null || typical == null || typical == 0.0) return "vs typical - "
+    if (latest == null || typical == null || typical == 0.0) return StudioText.t("vs typical")
     val diff = latest - typical
     val sign = if (diff >= 0) "+" else "−"
     val mag = abs(diff)
     val num = if (decimals == 0) "${mag.roundToInt()}" else String.format(java.util.Locale.US, "%.${decimals}f", mag)
-    return "$sign$num$suffix vs typical"
+    return StudioText.t("%@%@%@ vs typical", sign, num, suffix)
 }
 
 /** #1946: a carried prior-day value is stamped "Carried · <date>" instead of "vs typical", so it is
@@ -44,8 +45,8 @@ internal fun tileCaption(
 }
 
 internal fun debtCaption(debt: Double?): String {
-    if (debt == null) return "vs need"
-    return if (debt < SleepDebt.ON_TARGET_BAND_MIN) "On target" else "Below need"
+    if (debt == null) return StudioText.t("vs need")
+    return StudioText.t(if (debt < SleepDebt.ON_TARGET_BAND_MIN) "On target" else "Below need")
 }
 
 internal fun debtColor(debt: Double?): Color = when {
@@ -62,28 +63,28 @@ internal fun debtColor(debt: Double?): Color = when {
  * "On target" inside the deadband so a few stray minutes don't show as debt.
  */
 internal fun debtHeadline(ledger: SleepDebtLedger): String =
-    if (ledger.magnitudeMin < SleepDebt.ON_TARGET_BAND_MIN) "On target"
+    if (ledger.magnitudeMin < SleepDebt.ON_TARGET_BAND_MIN) StudioText.t("On target")
     else "≈${durationText(ledger.magnitudeMin)}"
 
 /** Short tag beside the headline: the recurrence never creates a positive surplus. */
 internal fun debtTag(ledger: SleepDebtLedger): String = when {
-    ledger.magnitudeMin < SleepDebt.ON_TARGET_BAND_MIN -> "balanced"
-    ledger.isDebt -> "sleep debt"
-    else -> "balanced"
+    ledger.magnitudeMin < SleepDebt.ON_TARGET_BAND_MIN -> StudioText.t("balanced")
+    ledger.isDebt -> StudioText.t("sleep debt")
+    else -> StudioText.t("balanced")
 }
 
 /** Plain-English read of the actionable addition to the next night's target. */
 internal fun debtRead(ledger: SleepDebtLedger): String {
     val nights = ledger.nightCount
-    val span = "the last $nights night${if (nights == 1) "" else "s"}"
+    val span = StudioText.t("the last %lld nights", nights)
     if (ledger.magnitudeMin < SleepDebt.ON_TARGET_BAND_MIN) {
-        return "You've met your current sleep target across $span. No extra debt needs carrying into tonight."
+        return StudioText.t("You met your sleep target over %@. Nothing extra carries into tonight.", span)
     }
     val mag = durationText(ledger.magnitudeMin)
     return if (ledger.isDebt) {
-        "Aim for about $mag beyond your base need tonight. Meeting that target clears the displayed sleep debt."
+        StudioText.t("Aim for about %@ more than your usual need tonight. That clears the sleep debt shown.", mag)
     } else {
-        "You're carrying about $mag of surplus over $span. You've slept past your need on balance. Nicely ahead."
+        StudioText.t("You're carrying about %@ of surplus over %@. You've slept past your need on balance. Nicely ahead.", mag, span)
     }
 }
 

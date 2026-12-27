@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Unslop round 2026-12-18, package D. The small stress tile's line, iOS "From your heart rate". -->
+    <string name="unslop_d_stress_from_heart_rate">From your heart rate</string>
+</resources>

@@ -1,0 +1,440 @@
+{
+ "exdb:0017": [
+  "Scegli il peso di aiuto, appoggiati sul cuscino e prendi le impugnature. Più peso rende più facile.",
+  "Sali finché il mento è all'altezza delle mani, poi scendi lentamente.",
+  "Tieni il corpo dritto. Col tempo usa un po' meno aiuto."
+ ],
+ "exdb:0025": [
+  "Sdraiati sulla panca con gli occhi sotto il bilanciere, i piedi piatti a terra e le scapole vicine.",
+  "Abbassa il bilanciere lentamente al centro del petto, poi spingilo finché le braccia sono tese.",
+  "Tieni i polsi sopra i gomiti. Con pesi alti usa i fermi di sicurezza o chiedi aiuto."
+ ],
+ "exdb:0027": [
+  "Prendi il bilanciere, piega un po' le ginocchia e inclinati dalle anche con la schiena dritta.",
+  "Tira il bilanciere all'addome, poi abbassalo lentamente finché le braccia sono tese.",
+  "La schiena resta dritta e ferma. Se ti serve slancio, usa meno peso."
+ ],
+ "exdb:0031": [
+  "In piedi, tieni il bilanciere con i palmi in avanti e i gomiti vicini al corpo.",
+  "Solleva il bilanciere al petto, poi abbassalo lentamente finché le braccia sono tese.",
+  "I gomiti restano fermi e la schiena non dondola."
+ ],
+ "exdb:0032": [
+  "Mettiti con il bilanciere sopra il centro dei piedi, abbassati e prendilo appena fuori dalle gambe.",
+  "Contrai l'addome, spingi il pavimento e alzati con il bilanciere vicino alle gambe. Posalo allo stesso modo.",
+  "La schiena resta dritta per tutto il tempo. Se si curva, usa meno peso."
+ ],
+ "exdb:0042": [
+  "Appoggia il bilanciere davanti sulle spalle con i gomiti alti e i piedi alla larghezza delle spalle.",
+  "Scendi dritto finché la schiena resta dritta, poi risali.",
+  "Tieni i gomiti alti così il bilanciere non rotola. I talloni restano a terra."
+ ],
+ "exdb:0043": [
+  "Appoggia il bilanciere sulla parte alta della schiena, esci dal rack e metti i piedi alla larghezza delle spalle, punte un po' in fuori.",
+  "Piega anche e ginocchia e scendi finché la schiena resta dritta, poi risali.",
+  "Le ginocchia seguono le punte e i talloni restano a terra. Metti i fermi appena sotto il tuo punto più basso."
+ ],
+ "exdb:0053": [
+  "Appoggia un bilanciere leggero sulla parte alta della schiena, piega le ginocchia e salta dallo squat.",
+  "Atterra morbido con le ginocchia piegate e passa subito al salto successivo. Usa poco peso."
+ ],
+ "exdb:0085": [
+  "In piedi, il bilanciere davanti alle cosce e le ginocchia un po' piegate.",
+  "Porta le anche indietro e fai scendere il bilanciere lungo le gambe finché senti tirare dietro le cosce, poi risali.",
+  "Il bilanciere resta vicino alle gambe e la schiena dritta."
+ ],
+ "exdb:0095": [
+  "In piedi, tieni il bilanciere davanti alle cosce con le braccia tese.",
+  "Alza le spalle verso le orecchie, tieni un attimo, poi abbassale lentamente.",
+  "Non ruotare le spalle e tieni le braccia tese."
+ ],
+ "exdb:0198": [
+  "Siediti con le cosce sotto il cuscino e prendi la barra più larga delle spalle.",
+  "Tira la barra alla parte alta del petto, poi lasciala salire lentamente finché le braccia sono tese.",
+  "Inclinati solo un po' indietro e non tirare la barra dietro la nuca."
+ ],
+ "exdb:0201": [
+  "Mettiti davanti al cavo con l'impugnatura all'altezza del petto e i gomiti vicini al corpo.",
+  "Spingi l'impugnatura in basso finché le braccia sono tese, poi lasciala risalire lentamente.",
+  "Si muovono solo gli avambracci. I gomiti restano fermi."
+ ],
+ "exdb:0243": [
+  "Tieni l'impugnatura con due mani davanti al petto, le braccia quasi tese.",
+  "Ruota lentamente il busto da un lato e torna, poi cambia lato. Le anche restano ferme."
+ ],
+ "exdb:0251": [
+  "Sostieniti alle parallele con le braccia tese e inclinati un po' in avanti.",
+  "Piega i gomiti finché le braccia sono quasi orizzontali, poi risali.",
+  "Scendi solo finché le spalle stanno bene."
+ ],
+ "exdb:0276": [
+  "Sdraiati sulla schiena, braccia verso il soffitto, ginocchia piegate sopra le anche. Premi la parte bassa della schiena a terra.",
+  "Allunga lentamente un braccio indietro e la gamba opposta, torna e cambia lato.",
+  "Troppo difficile? Muovi solo le gambe, una alla volta."
+ ],
+ "exdb:0289": [
+  "Sdraiati sulla panca con un manubrio per mano accanto al petto e i piedi piatti a terra.",
+  "Spingi i due manubri finché le braccia sono tese, poi abbassali lentamente ai lati del petto.",
+  "Le scapole restano sulla panca e i polsi dritti."
+ ],
+ "exdb:0293": [
+  "Prendi un manubrio per mano, piega un po' le ginocchia e inclinati dalle anche con la schiena dritta.",
+  "Tira i gomiti indietro lungo il corpo, poi abbassa i manubri lentamente.",
+  "Tieni la schiena dritta e il collo rilassato."
+ ],
+ "exdb:0308": [
+  "Sdraiati sulla panca e tieni i manubri sopra il petto con i gomiti un po' piegati.",
+  "Apri le braccia ai lati finché senti un leggero allungamento, poi richiudile con lo stesso arco.",
+  "Usa poco peso e non cambiare la piega dei gomiti."
+ ],
+ "exdb:0314": [
+  "Inclina leggermente la panca e tieni un manubrio per mano all'altezza del petto.",
+  "Spingi i due manubri finché le braccia sono tese, poi abbassali lentamente.",
+  "La schiena resta sulla panca. Scendi solo finché i gomiti sono poco sotto."
+ ],
+ "exdb:0334": [
+  "In piedi, un manubrio per mano lungo i fianchi, i gomiti un po' piegati.",
+  "Alza le braccia ai lati fino all'altezza delle spalle, poi abbassale lentamente.",
+  "Usa poco peso e niente slancio. Tieni le spalle lontane dalle orecchie."
+ ],
+ "exdb:0409": [
+  "Appoggia l'avampiede di una gamba su un gradino, un manubrio in una mano e l'altra al muro.",
+  "Sali più in alto che puoi, tieni un attimo, poi abbassa il tallone lentamente. Poi l'altra gamba."
+ ],
+ "exdb:0410": [
+  "Mettiti a un passo lungo da una panca e appoggia sopra il dorso del piede dietro.",
+  "Scendi dritto finché la coscia davanti è quasi orizzontale, poi risali spingendo sul tallone.",
+  "Quasi tutto il peso è sulla gamba davanti. Reggiti a qualcosa se traballi."
+ ],
+ "exdb:0413": [
+  "Piedi alla larghezza delle spalle, un manubrio per mano lungo i fianchi.",
+  "Scendi come per sederti su una sedia, finché la schiena resta dritta, poi risali.",
+  "Le ginocchia seguono le punte e i talloni restano a terra."
+ ],
+ "exdb:0431": [
+  "Mettiti davanti a un gradino stabile con un manubrio per mano e appoggiaci tutto un piede.",
+  "Spingi con quel piede, stai dritto in alto, poi scendi con controllo.",
+  "Finisci prima una gamba, poi l'altra."
+ ],
+ "exdb:0472": [
+  "Appenditi alla sbarra con le braccia tese e contrai l'addome.",
+  "Alza le gambe fino all'altezza delle anche, poi abbassale lentamente.",
+  "Non dondolare. Con le ginocchia piegate è più facile."
+ ],
+ "exdb:0489": [
+  "Metti il cuscino appena sotto le anche, blocca i piedi e incrocia le braccia sul petto.",
+  "Piegati dalle anche con la schiena dritta, poi risali finché il corpo è in linea.",
+  "Non andare più indietro di quella linea dritta."
+ ],
+ "exdb:0514": [
+  "Piedi alla larghezza delle spalle, scendi in squat e salta più in alto che puoi.",
+  "Atterra morbido con le ginocchia piegate e ritrova l'equilibrio prima del salto successivo."
+ ],
+ "exdb:0585": [
+  "Siediti con la schiena appoggiata, il rullo in fondo alle tibie e le ginocchia all'altezza del perno.",
+  "Stendi le gambe, tieni un attimo, poi abbassale lentamente.",
+  "Niente slancio e cosce sul sedile."
+ ],
+ "exdb:0586": [
+  "Metti il rullo appena sopra i talloni e le ginocchia all'altezza del perno.",
+  "Piega le ginocchia il più possibile, poi torna lentamente.",
+  "Le anche restano sul cuscino. Non lasciar cadere il peso."
+ ],
+ "exdb:0605": [
+  "Appoggia l'avampiede sul gradino e lascia scendere i talloni.",
+  "Sali sulle punte più in alto che puoi, tieni un attimo, poi abbassa i talloni lentamente.",
+  "Tieni le ginocchia quasi tese e non rimbalzare."
+ ],
+ "exdb:0613": [
+  "Sdraiati su un fianco, piega la gamba sopra e afferra la caviglia.",
+  "Porta il tallone con dolcezza verso il gluteo finché tira davanti alla coscia. Respira con calma, poi cambia lato."
+ ],
+ "exdb:0651": [
+  "Appenditi alle impugnature con i palmi uno verso l'altro e le braccia tese.",
+  "Sali finché il mento supera le mani, poi scendi lentamente.",
+  "Troppo difficile? Sali con un appoggio e fai solo la discesa lenta."
+ ],
+ "exdb:0652": [
+  "Appenditi alla sbarra con i palmi in avanti e le mani un po' più larghe delle spalle.",
+  "Tira i gomiti in basso finché il mento supera la sbarra, poi scendi lentamente.",
+  "Non dondolare. Inizia ogni ripetizione con le braccia quasi tese."
+ ],
+ "exdb:0662": [
+  "Appoggia le mani un po' più larghe delle spalle e forma una linea dritta dalla testa ai talloni.",
+  "Abbassa il petto fin quasi a terra, poi spingiti di nuovo su.",
+  "Non far cadere i fianchi. Troppo difficile? Appoggia le mani su una panca o un tavolo."
+ ],
+ "exdb:0710": [
+  "Stai dritto su una gamba e reggiti a qualcosa se vuoi.",
+  "Alza l'altra gamba tesa di lato, tieni un attimo, poi abbassala lentamente. Il busto resta dritto."
+ ],
+ "exdb:0739": [
+  "Siediti con la schiena aderente allo schienale e i piedi sulla pedana alla larghezza delle anche.",
+  "Sblocca il freno, piega lentamente le ginocchia e spingi di nuovo la pedana.",
+  "La parte bassa della schiena resta appoggiata. Non bloccare le ginocchia in alto."
+ ],
+ "exdb:0841": [
+  "Aggancia il peso alla cintura e appenditi alla sbarra con i palmi in avanti.",
+  "Tira i gomiti in basso finché il mento supera la sbarra, poi scendi lentamente.",
+  "Aggiungi peso solo quando diverse trazioni pulite senza peso ti sembrano facili."
+ ],
+ "exdb:0861": [
+  "Siediti con i piedi sulla pedana, le ginocchia un po' piegate e la schiena dritta, e prendi l'impugnatura.",
+  "Tira l'impugnatura all'addome avvicinando le scapole, poi lasciala tornare lentamente.",
+  "Il busto resta quasi fermo. Non curvare la schiena in avanti."
+ ],
+ "exdb:0970": [
+  "Passa l'elastico intorno alla sbarra e infila un piede o un ginocchio. Un elastico più spesso aiuta di più.",
+  "Sali finché il mento supera la sbarra, poi scendi lentamente.",
+  "Tieni la sbarra finché il piede è fuori dall'elastico, così non scatta indietro."
+ ],
+ "exdb:0979": [
+  "Fissa l'elastico all'altezza del petto, mettiti di lato e tienilo con due mani al petto.",
+  "Spingi le mani dritte in avanti, tieni un attimo, poi torna lentamente.",
+  "L'elastico vuole farti girare. Non lasciarlo fare."
+ ],
+ "exdb:0993": [
+  "Tieni l'elastico davanti al petto con le braccia tese.",
+  "Allargalo ai lati finché le braccia sono all'altezza delle spalle, poi torna lentamente."
+ ],
+ "exdb:1016": [
+  "Siediti, metti i piedi sull'elastico e appoggia gli avambracci sulle cosce, palmi in su.",
+  "Piega le mani verso l'alto, tieni un attimo, poi abbassale lentamente."
+ ],
+ "exdb:1302": [
+  "Mettiti davanti a un muro con la palla in due mani al petto.",
+  "Lanciala forte contro il muro, riprendila con i gomiti morbidi e lancia di nuovo."
+ ],
+ "exdb:1326": [
+  "Appenditi alla sbarra con i palmi verso di te e le mani alla larghezza delle spalle.",
+  "Sali finché il mento supera la sbarra, poi scendi lentamente.",
+  "Non dondolare e tieni le spalle lontane dalle orecchie."
+ ],
+ "exdb:1353": [
+  "Tieni la palla con due mani al petto e scendi a metà squat.",
+  "Alzati veloce e lancia la palla dritta in alto, poi riprendila con le ginocchia piegate. Serve spazio libero sopra di te."
+ ],
+ "exdb:1372": [
+  "Appoggia l'avampiede sul gradino e lascia scendere i talloni.",
+  "Sali sulle punte più in alto che puoi, tieni un attimo, poi abbassa i talloni lentamente.",
+  "Tieni le ginocchia quasi tese e non rimbalzare."
+ ],
+ "exdb:1387": [
+  "Reggiti a un muro e stai su una gamba.",
+  "Sali sulla punta più in alto che puoi, tieni un attimo, poi abbassa il tallone lentamente. Poi l'altra gamba."
+ ],
+ "exdb:1405": [
+  "Intreccia le dita davanti al petto e gira i palmi in fuori.",
+  "Alza lentamente le braccia tese finché senti tirare leggermente. Respira con calma."
+ ],
+ "exdb:1407": [
+  "Appoggia le mani al muro e fai un passo indietro con una gamba.",
+  "La gamba dietro resta tesa e il tallone a terra. Inclinati finché tira il polpaccio. Poi l'altra gamba."
+ ],
+ "exdb:1410": [
+  "Appoggia il bilanciere sulla parte alta della schiena, piedi uniti. Fai un passo largo di lato e siediti sopra quel piede.",
+  "Spingi per tornare e fai l'altro lato. La gamba tesa resta tesa.",
+  "Troppo difficile? Fallo senza bilanciere."
+ ],
+ "exdb:1424": [
+  "Siediti a terra e appoggia una caviglia sulla coscia opposta, una mano dietro di te.",
+  "Spingi con dolcezza il ginocchio piegato in fuori finché tira il gluteo. Poi cambia lato."
+ ],
+ "exdb:1459": [
+  "In piedi, i manubri davanti alle cosce e le ginocchia un po' piegate.",
+  "Porta le anche indietro e abbassa i manubri lungo le gambe finché senti tirare dietro le cosce, poi risali.",
+  "La schiena resta dritta. Quanto scendi conta meno."
+ ],
+ "exdb:1460": [
+  "In piedi, con un manubrio per mano se vuoi.",
+  "Fai un passo lungo, porta il ginocchio dietro vicino a terra, poi passa all'affondo successivo.",
+  "Il busto resta dritto e il tallone davanti a terra."
+ ],
+ "exdb:1463": [
+  "Siediti con la schiena aderente allo schienale e i piedi sulla pedana alla larghezza delle anche.",
+  "Sblocca il freno, piega lentamente le ginocchia e spingi di nuovo la pedana.",
+  "La parte bassa della schiena resta appoggiata. Non bloccare le ginocchia in alto."
+ ],
+ "exdb:1476": [
+  "Stai su una gamba e stendi l'altra davanti a te.",
+  "Scendi lentamente finché hai il controllo, poi risali spingendo sul tallone.",
+  "Troppo difficile? Siediti su una sedia e rialzati."
+ ],
+ "exdb:1548": [
+  "Siediti sul bordo di una sedia e stendi una gamba, tallone a terra.",
+  "Inclinati con la schiena dritta finché tira dietro la coscia. Poi l'altra gamba."
+ ],
+ "exdb:1604": [
+  "Fai un passo lungo in avanti e appoggia le due mani accanto al piede davanti.",
+  "Ruota il busto verso la gamba davanti e porta quel braccio al soffitto. Tieni un attimo, poi cambia lato."
+ ],
+ "exdb:1757": [
+  "Stai su una gamba con il ginocchio un po' piegato e un manubrio nella mano opposta.",
+  "Piegati dalle anche mentre la gamba libera sale dietro, poi torna su.",
+  "La schiena resta dritta e le anche guardano a terra."
+ ],
+ "exdb:1760": [
+  "Tieni un manubrio in verticale davanti al petto, i piedi un po' più larghi delle spalle.",
+  "Scendi tra le ginocchia finché la schiena resta dritta, poi risali.",
+  "Le ginocchia seguono le punte e i talloni restano a terra."
+ ],
+ "exdb:1775": [
+  "Sdraiati su un fianco, appoggiati all'avambraccio con il gomito sotto la spalla e alza le anche.",
+  "Alza la gamba sopra e abbassala lentamente. Il corpo resta in linea. Poi cambia lato."
+ ],
+ "exdb:2133": [
+  "Solleva un manubrio pesante per mano con la schiena dritta e stai in piedi diritto.",
+  "Cammina a passi corti e regolari per la distanza o il tempo previsti.",
+  "Spalle basse e addome contratto. Posa i pesi con controllo."
+ ],
+ "exdb:2330": [
+  "Siediti con le cosce sotto il cuscino e prendi la barra più larga delle spalle.",
+  "Tira la barra alla parte alta del petto, poi lasciala salire lentamente finché le braccia sono tese.",
+  "Inclinati solo un po' indietro e non tirare la barra dietro la nuca."
+ ],
+ "exdb:2368": [
+  "Mettiti in un passo lungo, un piede davanti e uno dietro.",
+  "Scendi dritto finché il ginocchio dietro è vicino a terra, poi risali spingendo sul tallone davanti. Poi l'altra gamba."
+ ],
+ "exdb:2567": [
+  "Siediti a terra e metti un piede all'esterno dell'altro ginocchio.",
+  "Ruota il busto con dolcezza verso il ginocchio piegato finché tira il gluteo. Poi cambia lato."
+ ],
+ "exdb:3168": [
+  "Reggiti a qualcosa di solido con le braccia tese e scendi in squat.",
+  "Risali tirando con braccia e gambe, avvicina le scapole, poi scendi lentamente."
+ ],
+ "exdb:3561": [
+  "Sdraiati sulla schiena con le ginocchia piegate e alza le anche finché il corpo è dritto dalle spalle alle ginocchia.",
+  "Alza un piede alla volta, come per marciare. Le anche restano su."
+ ],
+ "exdb:3645": [
+  "Sdraiati sulla schiena con le ginocchia piegate e stendi una gamba.",
+  "Alza le anche finché il corpo è dritto, tieni, poi abbassale lentamente. Poi l'altra gamba."
+ ],
+ "noop:back-squat": [
+  "Appoggia il bilanciere sulla parte alta della schiena, esci dal rack e metti i piedi alla larghezza delle spalle, punte un po' in fuori.",
+  "Piega anche e ginocchia e scendi finché la schiena resta dritta, poi risali.",
+  "Le ginocchia seguono le punte e i talloni restano a terra. Metti i fermi appena sotto il tuo punto più basso."
+ ],
+ "noop:barbell-bench-press": [
+  "Sdraiati sulla panca con gli occhi sotto il bilanciere, i piedi piatti a terra e le scapole vicine.",
+  "Abbassa il bilanciere lentamente al centro del petto, poi spingilo finché le braccia sono tese.",
+  "Tieni i polsi sopra i gomiti. Con pesi alti usa i fermi di sicurezza o chiedi aiuto."
+ ],
+ "noop:barbell-curl": [
+  "In piedi, tieni il bilanciere con i palmi in avanti e i gomiti vicini al corpo.",
+  "Solleva il bilanciere al petto, poi abbassalo lentamente finché le braccia sono tese.",
+  "I gomiti restano fermi e la schiena non dondola."
+ ],
+ "noop:barbell-row": [
+  "Prendi il bilanciere, piega un po' le ginocchia e inclinati dalle anche con la schiena dritta.",
+  "Tira il bilanciere all'addome, poi abbassalo lentamente finché le braccia sono tese.",
+  "La schiena resta dritta e ferma. Se ti serve slancio, usa meno peso."
+ ],
+ "noop:bulgarian-split-squat": [
+  "Mettiti a un passo lungo da una panca e appoggia sopra il dorso del piede dietro.",
+  "Scendi dritto finché la coscia davanti è quasi orizzontale, poi risali spingendo sul tallone.",
+  "Quasi tutto il peso è sulla gamba davanti. Reggiti a qualcosa se traballi."
+ ],
+ "noop:calf-raise": [
+  "Appoggia l'avampiede sul gradino e lascia scendere i talloni.",
+  "Sali sulle punte più in alto che puoi, tieni un attimo, poi abbassa i talloni lentamente.",
+  "Tieni le ginocchia quasi tese e non rimbalzare."
+ ],
+ "noop:deadlift": [
+  "Mettiti con il bilanciere sopra il centro dei piedi, abbassati e prendilo appena fuori dalle gambe.",
+  "Contrai l'addome, spingi il pavimento e alzati con il bilanciere vicino alle gambe. Posalo allo stesso modo.",
+  "La schiena resta dritta per tutto il tempo. Se si curva, usa meno peso."
+ ],
+ "noop:face-pull": [
+  "Metti la corda all'altezza del viso e fai un passo indietro con le braccia tese.",
+  "Tira la corda verso il viso con i gomiti in fuori, poi lasciala tornare lentamente.",
+  "Usa poco peso e tieni le spalle basse."
+ ],
+ "noop:farmer-carry": [
+  "Solleva un manubrio pesante per mano con la schiena dritta e stai in piedi diritto.",
+  "Cammina a passi corti e regolari per la distanza o il tempo previsti.",
+  "Spalle basse e addome contratto. Posa i pesi con controllo."
+ ],
+ "noop:front-squat": [
+  "Appoggia il bilanciere davanti sulle spalle con i gomiti alti e i piedi alla larghezza delle spalle.",
+  "Scendi dritto finché la schiena resta dritta, poi risali.",
+  "Tieni i gomiti alti così il bilanciere non rotola. I talloni restano a terra."
+ ],
+ "noop:hip-thrust": [
+  "Appoggia la parte alta della schiena a una panca e metti il bilanciere imbottito sulle anche, piedi piatti a terra.",
+  "Alza le anche finché il corpo è dritto dalle spalle alle ginocchia, poi abbassale lentamente.",
+  "Stringi i glutei in alto e non inarcare la parte bassa della schiena."
+ ],
+ "noop:incline-dumbbell-press": [
+  "Inclina leggermente la panca e tieni un manubrio per mano all'altezza del petto.",
+  "Spingi i due manubri finché le braccia sono tese, poi abbassali lentamente.",
+  "La schiena resta sulla panca. Scendi solo finché i gomiti sono poco sotto."
+ ],
+ "noop:lat-pulldown": [
+  "Siediti con le cosce sotto il cuscino e prendi la barra più larga delle spalle.",
+  "Tira la barra alla parte alta del petto, poi lasciala salire lentamente finché le braccia sono tese.",
+  "Inclinati solo un po' indietro e non tirare la barra dietro la nuca."
+ ],
+ "noop:lateral-raise": [
+  "In piedi, un manubrio per mano lungo i fianchi, i gomiti un po' piegati.",
+  "Alza le braccia ai lati fino all'altezza delle spalle, poi abbassale lentamente.",
+  "Usa poco peso e niente slancio. Tieni le spalle lontane dalle orecchie."
+ ],
+ "noop:leg-curl": [
+  "Metti il rullo appena sopra i talloni e le ginocchia all'altezza del perno.",
+  "Piega le ginocchia il più possibile, poi torna lentamente.",
+  "Le anche restano sul cuscino. Non lasciar cadere il peso."
+ ],
+ "noop:leg-extension": [
+  "Siediti con la schiena appoggiata, il rullo in fondo alle tibie e le ginocchia all'altezza del perno.",
+  "Stendi le gambe, tieni un attimo, poi abbassale lentamente.",
+  "Niente slancio e cosce sul sedile."
+ ],
+ "noop:leg-press": [
+  "Siediti con la schiena aderente allo schienale e i piedi sulla pedana alla larghezza delle anche.",
+  "Sblocca il freno, piega lentamente le ginocchia e spingi di nuovo la pedana.",
+  "La parte bassa della schiena resta appoggiata. Non bloccare le ginocchia in alto."
+ ],
+ "noop:overhead-press": [
+  "In piedi, piedi alla larghezza delle anche, tieni il bilanciere alle spalle con le mani appena fuori.",
+  "Contrai l'addome e spingi il bilanciere dritto in alto finché le braccia sono tese. Poi abbassalo con controllo.",
+  "Non inclinarti all'indietro. Sposta un po' la testa per far passare il bilanciere."
+ ],
+ "noop:plank": [
+  "Appoggiati su avambracci e punte dei piedi, con i gomiti sotto le spalle.",
+  "Forma una linea dritta dalla testa ai talloni, contrai addome e glutei e tieni.",
+  "Continua a respirare. Fermati quando i fianchi iniziano a scendere."
+ ],
+ "noop:pull-up": [
+  "Appenditi alla sbarra con i palmi in avanti e le mani un po' più larghe delle spalle.",
+  "Tira i gomiti in basso finché il mento supera la sbarra, poi scendi lentamente.",
+  "Non dondolare. Inizia ogni ripetizione con le braccia quasi tese."
+ ],
+ "noop:push-up": [
+  "Appoggia le mani un po' più larghe delle spalle e forma una linea dritta dalla testa ai talloni.",
+  "Abbassa il petto fin quasi a terra, poi spingiti di nuovo su.",
+  "Non far cadere i fianchi. Troppo difficile? Appoggia le mani su una panca o un tavolo."
+ ],
+ "noop:romanian-deadlift": [
+  "In piedi, il bilanciere davanti alle cosce e le ginocchia un po' piegate.",
+  "Porta le anche indietro e fai scendere il bilanciere lungo le gambe finché senti tirare dietro le cosce, poi risali.",
+  "Il bilanciere resta vicino alle gambe e la schiena dritta."
+ ],
+ "noop:seated-cable-row": [
+  "Siediti con i piedi sulla pedana, le ginocchia un po' piegate e la schiena dritta, e prendi l'impugnatura.",
+  "Tira l'impugnatura all'addome avvicinando le scapole, poi lasciala tornare lentamente.",
+  "Il busto resta quasi fermo. Non curvare la schiena in avanti."
+ ],
+ "noop:triceps-pushdown": [
+  "Mettiti davanti al cavo con l'impugnatura all'altezza del petto e i gomiti vicini al corpo.",
+  "Spingi l'impugnatura in basso finché le braccia sono tese, poi lasciala risalire lentamente.",
+  "Si muovono solo gli avambracci. I gomiti restano fermi."
+ ],
+ "noop:weighted-pull-up": [
+  "Aggancia il peso alla cintura e appenditi alla sbarra con i palmi in avanti.",
+  "Tira i gomiti in basso finché il mento supera la sbarra, poi scendi lentamente.",
+  "Aggiungi peso solo quando diverse trazioni pulite senza peso ti sembrano facili."
+ ]
+}

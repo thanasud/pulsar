@@ -20,13 +20,13 @@ import XCTest
 ///      (16→90 … 24→60 … 30→48) — the record period 60·fs/N, with no stable pulse underneath.
 ///
 ///   2. **The v2.8.6 notch does NOT fully neutralise this artifact, so the START BYTE is load-bearing.**
-///      Fed through the SHIPPED `PpgHr.derivePpgHr` lane, the #194-proposed span (start 25, before
-///      gravity@73) yields NO HR — good — but the SAME lane reading from offset 15 still emits a
+///      Fed through the SHIPPED `PpgHr.derivePpgHr` lane, the #194-proposed span (start 25) yields NO HR — good — but the SAME lane reading from offset 15 still emits a
 ///      fabricated 60 bpm at conf ≈ 0.32, because there the per-record waveforms are near-identical
 ///      (the slow unix tail) so the boundary discontinuity the notch keys on never fires. A v25 decoder
-///      that picked a start a few bytes off — entirely possible while the exact span is unpinned — would
-///      ship plausible-but-wrong HR. That is precisely why this stays held pending a non-resting,
-///      multi-strap, known-HR-≠-60 corpus (#194), and why this guard is executable rather than prose.
+///      that picked a start a few bytes off would ship plausible-but-wrong HR. The span is settled since
+///      (DX23876/noop_forge#87: base @19, deltas @23…70, see `Whoop4HistoricalV25Tests`), but heart rate
+///      from it is not: that still needs a non-resting, multi-strap, known-HR-≠-60 corpus (#194), so the
+///      windows are stored and never reach the lane.
 ///
 /// It does NOT wire v25 into the live HR lane.
 final class Whoop4HistoricalV25PpgTests: XCTestCase {

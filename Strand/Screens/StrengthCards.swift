@@ -322,7 +322,7 @@ extension StrengthView {
             let missing = reading.setsA == 0 ? Self.sideLabel(labels.a) : Self.sideLabel(labels.b)
             return String(localized: "no \(missing.lowercased()) sets this week")
         }
-        return String(format: "%.2f : 1", ratio)
+        return UnitFormatter.localizedMark(String(format: "%.2f : 1", ratio))
     }
 
     /// "· your usual 1.10–1.40", or a single figure when the quartiles coincide.
@@ -332,10 +332,10 @@ extension StrengthView {
     private func usualRatioText(for axis: StrengthBalance.Axis) -> String? {
         guard let band = model.typicalRatios[axis] else { return nil }
         if abs(band.upperBound - band.lowerBound) < 0.005 {
-            return String(format: String(localized: "· your usual %.2f"), band.lowerBound)
+            return UnitFormatter.localizedMark(String(format: String(localized: "· your usual %.2f"), band.lowerBound))
         }
-        return String(format: String(localized: "· your usual %.2f–%.2f"),
-                      band.lowerBound, band.upperBound)
+        return UnitFormatter.localizedMark(String(format: String(localized: "· your usual %.2f–%.2f"),
+                                                  band.lowerBound, band.upperBound))
     }
 
     private func balanceAccessibility(_ reading: StrengthBalance.Reading) -> String {

@@ -1,163 +1,163 @@
 # Persona riderPower
-engine 2
+engine 5
 Rides four days with a stated critical power of 250 W, strength declined.
 
 ## primaryFirst: 184 min a week, 12 weeks
 phases base×6 build×6
-coverage ride 0.87
+coverage ride 0.88
 week 1: 184 min
-  2 cycling easy 30' Easy ride with strides | steady s(1440), 4×(strides s(20), recover s(70))
-  4 cycling easy 30' Easy ride with strides | steady s(1440), 4×(strides s(20), recover s(70))
+  2 cycling easy 30' Easy ride with fast legs | warmup s(600), 6×(steady s(60), recover s(60)), cooldown s(480)
+  4 cycling easy 30' Easy ride with fast legs | warmup s(600), 6×(steady s(60), recover s(60)), cooldown s(480)
   6 cycling easy 102' key Long ride | steady s(6120)
   7 cycling easy 22' Easy ride | steady s(1320)
 week 2: 198 min
-  2 cycling easy 32' Easy ride with strides | steady s(1555), 4×(strides s(20), recover s(70))
-  4 cycling easy 32' Easy ride with strides | steady s(1555), 4×(strides s(20), recover s(70))
+  2 cycling easy 32' Easy ride with fast legs | warmup s(600), 6×(steady s(65), recover s(60)), cooldown s(480)
+  4 cycling easy 32' Easy ride with fast legs | warmup s(600), 6×(steady s(65), recover s(60)), cooldown s(480)
   6 cycling easy 110' key Long ride | steady s(6610)
   7 cycling easy 24' Easy ride | steady s(1426)
 week 3: 215 min
-  2 cycling easy 35' Easy ride with strides | steady s(1680), 4×(strides s(20), recover s(70))
-  4 cycling easy 35' Easy ride with strides | steady s(1680), 4×(strides s(20), recover s(70))
+  2 cycling easy 35' Easy ride with fast legs | warmup s(600), 6×(steady s(70), recover s(60)), cooldown s(480)
+  4 cycling easy 35' Easy ride with fast legs | warmup s(600), 6×(steady s(70), recover s(60)), cooldown s(480)
   6 cycling easy 119' key Long ride | steady s(7138)
   7 cycling easy 26' Easy ride | steady s(1540)
 week 4: 148 min
-  2 cycling easy 24' Easy ride with strides | steady s(1152), 4×(strides s(20), recover s(70))
-  4 cycling easy 24' Easy ride with strides | steady s(1152), 4×(strides s(20), recover s(70))
+  2 cycling easy 24' Easy ride with fast legs | warmup s(600), 6×(steady s(48), recover s(60)), cooldown s(480)
+  4 cycling easy 24' Easy ride with fast legs | warmup s(600), 6×(steady s(48), recover s(60)), cooldown s(480)
   6 cycling easy 82' key Long ride | steady s(4896)
   7 cycling easy 18' Easy ride | steady s(1056)
 week 5: 232 min
-  2 cycling easy 38' Easy ride with strides | steady s(1814), 4×(strides s(20), recover s(70))
-  4 cycling easy 38' Easy ride with strides | steady s(1814), 4×(strides s(20), recover s(70))
+  2 cycling easy 38' Easy ride with fast legs | warmup s(600), 6×(steady s(76), recover s(60)), cooldown s(480)
+  4 cycling easy 38' Easy ride with fast legs | warmup s(600), 6×(steady s(76), recover s(60)), cooldown s(480)
   6 cycling easy 128' key Long ride | steady s(7709)
   7 cycling easy 28' Easy ride | steady s(1663)
 week 6: 251 min
-  2 cycling easy 41' Easy ride with strides | steady s(1959), 4×(strides s(20), recover s(70))
-  4 cycling easy 41' Easy ride with strides | steady s(1959), 4×(strides s(20), recover s(70))
+  2 cycling easy 41' Easy ride with fast legs | warmup s(600), 6×(steady s(82), recover s(60)), cooldown s(480)
+  4 cycling easy 41' Easy ride with fast legs | warmup s(600), 6×(steady s(82), recover s(60)), cooldown s(480)
   6 cycling easy 139' key Long ride | steady s(8326)
   7 cycling easy 30' Easy ride | steady s(1796)
 week 7: 236 min
-  2 cycling threshold 45' key Threshold ride | warmup s(600), work s(1500), cooldown s(600)
-  4 cycling hard 45' key Intervals | warmup s(600), 6×(work s(180), recover s(120)), cooldown s(300)
+  2 cycling threshold 45' key Threshold ride | warmup s(600), 3×(work s(480), recover s(120)), cooldown s(300)
+  4 cycling tempo 45' key Tempo ride | warmup s(480), steady s(120), 3×(work s(420), recover s(180)), cooldown s(300)
   6 cycling easy 113' key Long ride | steady s(6780)
-  7 cycling easy 33' Easy ride | steady s(1620), 4×(strides s(20), recover s(70))
-week 8: 252 min
-  2 cycling threshold 48' key Threshold ride | warmup s(600), work s(1607), cooldown s(600)
-  4 cycling hard 48' key Intervals | warmup s(600), 6×(work s(193), recover s(120)), cooldown s(300)
+  7 cycling easy 33' Easy ride | steady s(1980)
+week 8: 246 min
+  2 cycling threshold 45' key Threshold ride | warmup s(600), 3×(work s(480), recover s(120)), cooldown s(300)
+  4 cycling tempo 45' key Tempo ride | warmup s(480), steady s(120), 3×(work s(420), recover s(180)), cooldown s(300)
   6 cycling easy 121' key Long ride | steady s(7265)
-  7 cycling easy 35' Easy ride | steady s(1736), 4×(strides s(20), recover s(70))
-week 9: 272 min
-  2 cycling threshold 52' key Threshold ride | warmup s(600), work s(1723), cooldown s(600)
-  4 cycling hard 52' key Intervals | warmup s(600), 6×(work s(207), recover s(120)), cooldown s(300)
+  7 cycling easy 35' Easy ride | steady s(2122)
+week 9: 258 min
+  2 cycling threshold 45' key Threshold ride | warmup s(600), 3×(work s(480), recover s(120)), cooldown s(300)
+  4 cycling tempo 45' key Tempo ride | warmup s(480), steady s(120), 3×(work s(420), recover s(180)), cooldown s(300)
   6 cycling easy 130' key Long ride | steady s(7786)
-  7 cycling easy 38' Easy ride | steady s(1860), 4×(strides s(20), recover s(70))
+  7 cycling easy 38' Easy ride | steady s(2274)
 week 10: 188 min
-  2 cycling threshold 36' key Threshold ride | warmup s(600), work s(1200), cooldown s(600)
-  4 cycling hard 36' key Intervals | warmup s(600), 6×(work s(144), recover s(120)), cooldown s(300)
+  2 cycling threshold 36' key Threshold ride | warmup s(600), 3×(work s(384), recover s(120)), cooldown s(300)
+  4 cycling tempo 36' key Tempo ride | warmup s(480), steady s(96), 3×(work s(336), recover s(180)), cooldown s(300)
   6 cycling easy 90' key Long ride | steady s(5424)
-  7 cycling easy 26' Easy ride | steady s(1296), 4×(strides s(20), recover s(70))
-week 11: 290 min
-  2 cycling threshold 55' key Threshold ride | warmup s(600), work s(1846), cooldown s(600)
-  4 cycling hard 55' key Intervals | warmup s(600), 6×(work s(222), recover s(120)), cooldown s(300)
+  7 cycling easy 26' Easy ride | steady s(1584)
+week 11: 270 min
+  2 cycling threshold 45' key Threshold ride | warmup s(600), 3×(work s(480), recover s(120)), cooldown s(300)
+  4 cycling tempo 45' key Tempo ride | warmup s(480), steady s(120), 3×(work s(420), recover s(180)), cooldown s(300)
   6 cycling easy 139' key Long ride | steady s(8343)
-  7 cycling easy 41' Easy ride | steady s(1994), 4×(strides s(20), recover s(70))
-week 12: 311 min
-  2 cycling threshold 59' key Threshold ride | warmup s(600), work s(1978), cooldown s(600)
-  4 cycling hard 59' key Intervals | warmup s(600), 6×(work s(237), recover s(120)), cooldown s(300)
+  7 cycling easy 41' Easy ride | steady s(2437)
+week 12: 283 min
+  2 cycling threshold 45' key Threshold ride | warmup s(600), 3×(work s(480), recover s(120)), cooldown s(300)
+  4 cycling tempo 45' key Tempo ride | warmup s(480), steady s(120), 3×(work s(420), recover s(180)), cooldown s(300)
   6 cycling easy 149' key Long ride | steady s(8941)
-  7 cycling easy 44' Easy ride | steady s(2136), 4×(strides s(20), recover s(70))
-content 22e6f5dc74ea90a0
+  7 cycling easy 44' Easy ride | steady s(2611)
+content 4d704e6045761785
 
 ## balanced: 170 min a week, 12 weeks
 phases base×6 build×6
 coverage ride 0.87
 week 1: 170 min
-  2 cycling easy 30' Easy ride with strides | steady s(1440), 4×(strides s(20), recover s(70))
+  2 cycling easy 30' Easy ride with fast legs | warmup s(600), 6×(steady s(60), recover s(60)), cooldown s(480)
   4 cycling easy 37' Easy ride | steady s(2220)
   6 cycling easy 103' key Long ride | steady s(6180)
 week 2: 187 min
-  2 cycling easy 33' Easy ride with strides | steady s(1578), 4×(strides s(20), recover s(70))
+  2 cycling easy 33' Easy ride with fast legs | warmup s(600), 6×(steady s(66), recover s(60)), cooldown s(480)
   4 cycling easy 41' Easy ride | steady s(2434)
   6 cycling easy 113' key Long ride | steady s(6774)
 week 3: 204 min
-  2 cycling easy 36' Easy ride with strides | steady s(1730), 4×(strides s(20), recover s(70))
+  2 cycling easy 36' Easy ride with fast legs | warmup s(600), 6×(steady s(72), recover s(60)), cooldown s(480)
   4 cycling easy 44' Easy ride | steady s(2668)
   6 cycling easy 124' key Long ride | steady s(7426)
 week 4: 136 min
-  2 cycling easy 24' Easy ride with strides | steady s(1152), 4×(strides s(20), recover s(70))
+  2 cycling easy 24' Easy ride with fast legs | warmup s(600), 6×(steady s(48), recover s(60)), cooldown s(480)
   4 cycling easy 30' Easy ride | steady s(1776)
   6 cycling easy 82' key Long ride | steady s(4944)
 week 5: 225 min
-  2 cycling easy 40' Easy ride with strides | steady s(1897), 4×(strides s(20), recover s(70))
+  2 cycling easy 40' Easy ride with fast legs | warmup s(600), 6×(steady s(79), recover s(60)), cooldown s(480)
   4 cycling easy 49' Easy ride | steady s(2924)
   6 cycling easy 136' key Long ride | steady s(8140)
 week 6: 245 min
-  2 cycling easy 43' Easy ride with strides | steady s(2079), 4×(strides s(20), recover s(70))
+  2 cycling easy 43' Easy ride with fast legs | warmup s(600), 6×(steady s(87), recover s(60)), cooldown s(480)
   4 cycling easy 53' Easy ride | steady s(3205)
   6 cycling easy 149' key Long ride | steady s(8923)
 week 7: 244 min
-  2 cycling threshold 47' key Threshold ride | warmup s(600), work s(1620), cooldown s(600)
-  4 cycling easy 56' Easy ride | steady s(3000), 4×(strides s(20), recover s(70))
+  2 cycling threshold 47' key Threshold ride | warmup s(600), 4×(work s(300), recover s(180)), cooldown s(300)
+  4 cycling easy 56' Easy ride | steady s(3360)
   6 cycling easy 141' key Long ride | steady s(8460)
-week 8: 248 min
-  2 cycling threshold 48' key Threshold ride | warmup s(600), work s(1643), cooldown s(600)
-  4 cycling easy 57' Easy ride | steady s(3043), 4×(strides s(20), recover s(70))
+week 8: 247 min
+  2 cycling threshold 47' key Threshold ride | warmup s(600), 4×(work s(300), recover s(180)), cooldown s(300)
+  4 cycling easy 57' Easy ride | steady s(3408)
   6 cycling easy 143' key Long ride | steady s(8582)
-week 9: 251 min
-  2 cycling threshold 48' key Threshold ride | warmup s(600), work s(1667), cooldown s(600)
-  4 cycling easy 58' Easy ride | steady s(3087), 4×(strides s(20), recover s(70))
+week 9: 250 min
+  2 cycling threshold 47' key Threshold ride | warmup s(600), 4×(work s(300), recover s(180)), cooldown s(300)
+  4 cycling easy 58' Easy ride | steady s(3457)
   6 cycling easy 145' key Long ride | steady s(8705)
 week 10: 196 min
-  2 cycling threshold 38' key Threshold ride | warmup s(600), work s(1296), cooldown s(600)
-  4 cycling easy 45' Easy ride | steady s(2400), 4×(strides s(20), recover s(70))
+  2 cycling threshold 38' key Threshold ride | warmup s(600), 4×(work s(240), recover s(180)), cooldown s(300)
+  4 cycling easy 45' Easy ride | steady s(2688)
   6 cycling easy 113' key Long ride | steady s(6768)
-week 11: 254 min
-  2 cycling threshold 49' key Threshold ride | warmup s(600), work s(1691), cooldown s(600)
-  4 cycling easy 58' Easy ride | steady s(3131), 4×(strides s(20), recover s(70))
+week 11: 252 min
+  2 cycling threshold 47' key Threshold ride | warmup s(600), 4×(work s(300), recover s(180)), cooldown s(300)
+  4 cycling easy 58' Easy ride | steady s(3507)
   6 cycling easy 147' key Long ride | steady s(8831)
-week 12: 258 min
-  2 cycling threshold 50' key Threshold ride | warmup s(600), work s(1715), cooldown s(600)
-  4 cycling easy 59' Easy ride | steady s(3176), 4×(strides s(20), recover s(70))
+week 12: 255 min
+  2 cycling threshold 47' key Threshold ride | warmup s(600), 4×(work s(300), recover s(180)), cooldown s(300)
+  4 cycling easy 59' Easy ride | steady s(3558)
   6 cycling easy 149' key Long ride | steady s(8958)
-content c1ce2a555ea6e6ce
+content 57ebe7dedc5e7c58
 
-## minimal: 50 min a week, 12 weeks
+## minimal: 70 min a week, 12 weeks
 phases base×6 build×6
-coverage ride 0.57
+coverage ride 0.64
 gives up ride
-week 1: 50 min
-  2 cycling easy 20' key Long ride | steady s(1200)
-  4 cycling easy 30' Easy ride with strides | steady s(1440), 4×(strides s(20), recover s(70))
-week 2: 55 min
-  2 cycling easy 22' key Long ride | steady s(1320)
-  4 cycling easy 33' Easy ride with strides | steady s(1584), 4×(strides s(20), recover s(70))
-week 3: 60 min
-  2 cycling easy 24' key Long ride | steady s(1452)
-  4 cycling easy 36' Easy ride with strides | steady s(1742), 4×(strides s(20), recover s(70))
-week 4: 40 min
-  2 cycling easy 16' key Long ride | steady s(960)
-  4 cycling easy 24' Easy ride with strides | steady s(1152), 4×(strides s(20), recover s(70))
-week 5: 67 min
-  2 cycling easy 27' key Long ride | steady s(1597)
-  4 cycling easy 40' Easy ride with strides | steady s(1917), 4×(strides s(20), recover s(70))
-week 6: 73 min
-  2 cycling easy 29' key Long ride | steady s(1757)
-  4 cycling easy 44' Easy ride with strides | steady s(2108), 4×(strides s(20), recover s(70))
-week 7: 63 min
-  2 cycling easy 27' key Long ride | steady s(1620)
-  4 cycling threshold 36' key Threshold ride | warmup s(600), work s(960), cooldown s(600)
-week 8: 63 min
-  2 cycling easy 27' key Long ride | steady s(1620)
-  4 cycling threshold 36' key Threshold ride | warmup s(600), work s(960), cooldown s(600)
-week 9: 63 min
-  2 cycling easy 27' key Long ride | steady s(1620)
-  4 cycling threshold 36' key Threshold ride | warmup s(600), work s(960), cooldown s(600)
-week 10: 51 min
-  2 cycling easy 22' key Long ride | steady s(1296)
-  4 cycling threshold 29' key Threshold ride | warmup s(600), work s(768), cooldown s(600)
-week 11: 63 min
-  2 cycling easy 27' key Long ride | steady s(1620)
-  4 cycling threshold 36' key Threshold ride | warmup s(600), work s(960), cooldown s(600)
-week 12: 63 min
-  2 cycling easy 27' key Long ride | steady s(1620)
-  4 cycling threshold 36' key Threshold ride | warmup s(600), work s(960), cooldown s(600)
-content 71b5643ba139cd9d
+week 1: 70 min
+  2 cycling easy 40' key Long ride | steady s(2400)
+  4 cycling easy 30' Easy ride with fast legs | warmup s(600), 6×(steady s(60), recover s(60)), cooldown s(480)
+week 2: 75 min
+  2 cycling easy 43' key Long ride | steady s(2592)
+  4 cycling easy 32' Easy ride with fast legs | warmup s(600), 6×(steady s(65), recover s(60)), cooldown s(480)
+week 3: 82 min
+  2 cycling easy 47' key Long ride | steady s(2799)
+  4 cycling easy 35' Easy ride with fast legs | warmup s(600), 6×(steady s(70), recover s(60)), cooldown s(480)
+week 4: 56 min
+  2 cycling easy 32' key Long ride | steady s(1920)
+  4 cycling easy 24' Easy ride with fast legs | warmup s(600), 6×(steady s(48), recover s(60)), cooldown s(480)
+week 5: 88 min
+  2 cycling easy 50' key Long ride | steady s(3023)
+  4 cycling easy 38' Easy ride with fast legs | warmup s(600), 6×(steady s(76), recover s(60)), cooldown s(480)
+week 6: 95 min
+  2 cycling easy 54' key Long ride | steady s(3265)
+  4 cycling easy 41' Easy ride with fast legs | warmup s(600), 6×(steady s(82), recover s(60)), cooldown s(480)
+week 7: 86 min
+  2 cycling easy 46' key Long ride | steady s(2760)
+  4 cycling threshold 40' key Threshold ride | warmup s(600), 4×(work s(240), recover s(120)), cooldown s(360)
+week 8: 86 min
+  2 cycling easy 46' key Long ride | steady s(2760)
+  4 cycling threshold 40' key Threshold ride | warmup s(600), 4×(work s(240), recover s(120)), cooldown s(360)
+week 9: 86 min
+  2 cycling easy 46' key Long ride | steady s(2760)
+  4 cycling threshold 40' key Threshold ride | warmup s(600), 4×(work s(240), recover s(120)), cooldown s(360)
+week 10: 69 min
+  2 cycling easy 37' key Long ride | steady s(2208)
+  4 cycling threshold 32' key Threshold ride | warmup s(600), 4×(work s(192), recover s(120)), cooldown s(360)
+week 11: 86 min
+  2 cycling easy 46' key Long ride | steady s(2760)
+  4 cycling threshold 40' key Threshold ride | warmup s(600), 4×(work s(240), recover s(120)), cooldown s(360)
+week 12: 86 min
+  2 cycling easy 46' key Long ride | steady s(2760)
+  4 cycling threshold 40' key Threshold ride | warmup s(600), 4×(work s(240), recover s(120)), cooldown s(360)
+content 5b5d4d128f8341ee

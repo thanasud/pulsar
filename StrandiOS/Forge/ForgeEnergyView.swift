@@ -17,9 +17,26 @@ struct ForgeEnergyView: View {
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var profile: ProfileStore
 
-    @State private var summaries: [DailyEnergySummary] = []
-    @State private var intake: [String: Double] = [:]
-    @State private var loaded = false
+    /// The days as the last read in this run found them (`ForgeLastValues`), so the page opened again draws its ring
+    /// at once; the store and the live day are read again behind them.
+    @State private var summaries: [DailyEnergySummary] = ForgeEnergyView.keptSummaries ?? [] {
+        didSet { barsMemo.key = nil }
+    }
+    @State private var intake: [String: Double] = ForgeLastValues.value(ForgeLastValues.dayKey("energy.page.intake")) ?? [:] {
+        didSet { barsMemo.key = nil }
+    }
+    /// The history bars, worked out once per change of the days, the intake or the chosen series: a finger moving over
+    /// the chart redraws the page many times a second.
+    @State private var barsMemo = BarsMemo()
+    private final class BarsMemo {
+        var key: String?
+        var bars: [Bar] = []
+    }
+    /// Figures to draw: read in this visit or kept from the last one.
+    @State private var loaded = ForgeEnergyView.keptSummaries != nil
+    /// This visit's read has started, so a return to the page does not read twice.
+    @State private var readThisVisit = false
+    private static var keptSummaries: [DailyEnergySummary]? { ForgeLastValues.value(ForgeLastValues.dayKey("energy.page.summaries")) }
     @State private var refreshingToday = false
     @State private var selectedDay = Self.startDay
 
@@ -28,8 +45,14 @@ struct ForgeEnergyView: View {
         #if DEBUG
         if let day = UserDefaults.standard.string(forKey: "forge.energyDay") { return day }
         #endif
-        return Repository.localDayKey(Date())
+        return todayKey
     }
+
+    /// The page's today: the LOGICAL day (`Repository.logicalDayKey`, rolling at 04:00), the day Today and its
+    /// Energy tile show. The page switched at midnight, so at 01:00 Today said Sunday and this page Monday with an
+    /// hour of burn (review 2026-12-17). The calendar row that starts at midnight stays out of reach until 04:00,
+    /// as it does on Today: its burn is still counted, and joins the day the wearer is in once it rolls.
+    private static var todayKey: String { Repository.logicalDayKey(Date()) }
     @State private var dayRate: EnergyDayRate?
     @State private var comparison = EnergyRateComparison.sevenDay
     @State private var comparisonPoints: [EnergyBurnRate.Point] = []
@@ -41,18 +64,18 @@ struct ForgeEnergyView: View {
     @State private var showDayPicker = false
     @State private var pickerDate = Date()
     /// The scale's look at the strap (`Repository.readScale`), read once the page has painted.
-    @State private var scale: ScaleCorrectionUpdate.Snapshot?
+    @State private var scale: ScaleCorrectionUpdate.Snapshot? = ForgeLastValues.value(ForgeLastValues.dayKey("energy.page.scale"))
 
     enum Series: Hashable { case burned, eaten, balance }
 
     /// The window the summaries load, and so how far back a day can be chosen.
     private static let historyDays = 30
 
-    private var isToday: Bool { selectedDay == Repository.localDayKey(Date()) }
+    private var isToday: Bool { selectedDay == Self.todayKey }
     private var summary: DailyEnergySummary? { summaries.last { $0.day == selectedDay } }
     private var eaten: Double? { intake[selectedDay] }
     private var earliestDate: Date {
-        Calendar.current.startOfDay(for: Date().addingTimeInterval(-Double(Self.historyDays - 1) * 86_400))
+        Calendar.current.startOfDay(for: Repository.logicalDay(Date()).addingTimeInterval(-Double(Self.historyDays - 1) * 86_400))
     }
 
     /// The split of active energy into movement and training, only on a day with a five-minute grid
@@ -62,7 +85,7 @@ struct ForgeEnergyView: View {
         return EnergyActiveBreakdown(activeKcal: summary?.activeBurnedSoFar, trainingFraction: dayRate.trainingFraction)
     }
 
-    private var usualTotal: Double? { Self.usualTotal(summaries, today: Repository.localDayKey(Date())) }
+    private var usualTotal: Double? { Self.usualTotal(summaries, today: Self.todayKey) }
 
     /// A usual day: the median total of the finished days in the window, from five of them. The page and
     /// Today's Energy tile both read it here.
@@ -100,6 +123,14 @@ struct ForgeEnergyView: View {
                 }
                 if loaded && !summaries.isEmpty { history }
                 if loaded, let summary { calculation(summary) }
+                // What to eat for the goal, one tap from what the day burned; the plan links back the same way.
+                if loaded {
+                    NavigationLink(value: MoreDestination.energyPlan) {
+                        ForgeRow(systemImage: "target", tint: ForgeColor.secondary, title: String(localized: "Energy plan"))
+                            .forgeCard(radius: ForgeRadius.card, padding: 0)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 32)
@@ -143,6 +174,7 @@ struct ForgeEnergyView: View {
                 }
                 .padding(.horizontal, 14).frame(minHeight: 36)
                 .background(Capsule().fill(ForgeColor.card))
+                .tapArea(4)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Choose date"))
@@ -154,15 +186,17 @@ struct ForgeEnergyView: View {
 
     private var dayTitle: String {
         guard let date = WeightSeries.date(forDay: selectedDay) else { return selectedDay }
-        let cal = Calendar.current
-        if cal.isDateInToday(date) { return String(localized: "Today") }
-        if cal.isDateInYesterday(date) { return String(localized: "Yesterday") }
+        // Today and yesterday by the logical day, as the page's today is.
+        if selectedDay == Self.todayKey { return String(localized: "Today") }
+        if let today = WeightSeries.date(forDay: Self.todayKey),
+           let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today),
+           Repository.localDayKey(yesterday) == selectedDay { return String(localized: "Yesterday") }
         return date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(AppLanguage.activeLocale))
     }
 
     private func dayStep(_ days: Int, symbol: String, label: LocalizedStringKey) -> some View {
         let target = WeightSeries.date(forDay: selectedDay).map { $0.addingTimeInterval(Double(days) * 86_400) }
-        let allowed = target.map { $0 <= Date() && $0 >= earliestDate } ?? false
+        let allowed = target.map { Repository.localDayKey($0) <= Self.todayKey && $0 >= earliestDate } ?? false
         return Button {
             if let target { withAnimation(.snappy) { selectedDay = Repository.localDayKey(target) } }
         } label: {
@@ -179,7 +213,8 @@ struct ForgeEnergyView: View {
 
     private var dayPicker: some View {
         NavigationStack {
-            DatePicker("Choose date", selection: $pickerDate, in: earliestDate...Date(), displayedComponents: .date)
+            DatePicker("Choose date", selection: $pickerDate, in: earliestDate...Repository.logicalDay(Date()),
+                       displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .tint(ForgeColor.accent)
                 .padding(.horizontal, 16)
@@ -246,7 +281,7 @@ struct ForgeEnergyView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if let note = card.qualityNote {
+            if let note = card.figurelessNote ?? card.qualityNote {
                 Label(note, systemImage: "info.circle")
                     .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -295,7 +330,7 @@ struct ForgeEnergyView: View {
                 .contentTransition(.numericText())
             HStack(spacing: 4) {
                 Circle().fill(color).frame(width: 8, height: 8)
-                Text(title).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).lineLimit(1)
+                Text(title).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).lineLimit(2).minimumScaleFactor(0.8)
             }
         }
         .frame(maxWidth: .infinity)
@@ -407,9 +442,20 @@ struct ForgeEnergyView: View {
 
     /// The bars of the chosen series. Today stays out: its "so far" would read as a drop every morning.
     private var bars: [Bar] {
-        let today = Repository.localDayKey(Date())
+        let key = "\(series)|\(Self.todayKey)"
+        if barsMemo.key == key { return barsMemo.bars }
+        let built = makeBars()
+        barsMemo.key = key
+        barsMemo.bars = built
+        return built
+    }
+
+    private func makeBars() -> [Bar] {
+        let today = Self.todayKey
         var out: [Bar] = []
-        for s in summaries where s.day != today {
+        // Finished days only: today's "so far" would read as a drop every morning, and between midnight and 04:00
+        // the calendar row after it is younger still.
+        for s in summaries where s.day < today {
             guard let date = WeightSeries.date(forDay: s.day) else { continue }
             switch series {
             case .burned:
@@ -508,7 +554,10 @@ struct ForgeEnergyView: View {
                         }
                     }
                     .frame(height: 190)
-                    .accessibilityLabel(Text("Daily energy burn"))
+                    .spokenChart(series == .burned ? String(localized: "Daily energy burn")
+                                 : series == .eaten ? String(localized: "Eaten") : String(localized: "Balance"),
+                                 .dated(shown.map { (date: $0.date, value: $0.value) }), as: .number(unit: "kcal"),
+                                 reference: series == .burned ? usualTotal.map { .usual($0) } : nil)
                     // The dashed line's key sits under the chart: a word inside the plot lands on a bar.
                     if series == .burned, let usualTotal {
                         HStack(spacing: 6) {
@@ -574,23 +623,29 @@ struct ForgeEnergyView: View {
     private func reloadAfterScale() async {
         let analyticsProfile = Repository.analyticsProfile(profile)
         summaries = await repo.energySummaries(days: Self.historyDays, profile: analyticsProfile)
+        ForgeLastValues.keep(summaries, ForgeLastValues.dayKey("energy.page.summaries"))
         scale = await repo.readScale(profile: analyticsProfile)
+        ForgeLastValues.keep(scale, ForgeLastValues.dayKey("energy.page.scale"))
     }
 
     private func loadIfNeeded() async {
-        guard !loaded else { return }
+        guard !readThisVisit else { return }
+        readThisVisit = true
         let analyticsProfile = Repository.analyticsProfile(profile)
-        // Paint from the store first; only the live day is rebuilt on entry.
+        // Paint from the store first; only the live day is rebuilt on entry. Kept figures stay until then.
         summaries = await repo.energySummaries(days: Self.historyDays, profile: analyticsProfile)
         if let oldest = summaries.map(\.day).min() {
-            intake = await repo.intakeByDay(from: oldest, to: Repository.localDayKey(Date()))
+            intake = await repo.intakeByDay(from: oldest, to: Self.todayKey)
+            ForgeLastValues.keep(intake, ForgeLastValues.dayKey("energy.page.intake"))
         }
         loaded = true
         refreshingToday = true
         await repo.refreshWhoopEnergyModel(days: 1, profile: analyticsProfile)
         summaries = await repo.energySummaries(days: Self.historyDays, profile: analyticsProfile)
+        ForgeLastValues.keep(summaries, ForgeLastValues.dayKey("energy.page.summaries"))
         refreshingToday = false
         scale = await repo.readScale(profile: analyticsProfile)
+        ForgeLastValues.keep(scale, ForgeLastValues.dayKey("energy.page.scale"))
         if isToday { await loadDay() }
     }
 
@@ -719,6 +774,9 @@ struct ForgeEnergyRing: View {
 /// The scale against the strap (owner decisions 2026-11-27, Q10, Q33): its proposal with both figures, the
 /// correction in use with a way to switch it off, or what the scale still needs.
 struct ForgeScaleCard: View {
+    /// The Apple Watch is the active device: the copy names it where it says what measured the days.
+    @EnvironmentObject private var repo: Repository
+    private var watch: Bool { repo.activeDeviceIsAppleWatch }
     let snapshot: ScaleCorrectionUpdate.Snapshot
     let act: (Repository.ScaleAction) -> Void
 
@@ -733,11 +791,18 @@ struct ForgeScaleCard: View {
 
     /// The early look's direction in words, as the core decided it (`ScaleCorrectionUpdate.earlyWords`), never a
     /// figure to act on.
-    static func earlyLook(direction: String, percent: Int) -> String {
+    static func earlyLook(direction: String, percent: Int, watch: Bool = false) -> String {
+        if watch {
+            switch direction {
+            case "more": return String(localized: "First look: your scale reads about \(percent) % more than your Apple Watch. Sure only after six weeks.")
+            case "less": return String(localized: "First look: your scale reads about \(percent) % less than your Apple Watch. Sure only after six weeks.")
+            default: return String(localized: "First look: your scale and your Apple Watch agree so far. Sure only after six weeks.")
+            }
+        }
         switch direction {
-        case "more": String(localized: "First look: your scale reads about \(percent) % more than the strap. Sure only after six weeks.")
-        case "less": String(localized: "First look: your scale reads about \(percent) % less than the strap. Sure only after six weeks.")
-        default: String(localized: "First look: your scale and the strap agree so far. Sure only after six weeks.")
+        case "more": return String(localized: "First look: your scale reads about \(percent) % more than the strap. Sure only after six weeks.")
+        case "less": return String(localized: "First look: your scale reads about \(percent) % less than the strap. Sure only after six weeks.")
+        default: return String(localized: "First look: your scale and the strap agree so far. Sure only after six weeks.")
         }
     }
 
@@ -748,7 +813,8 @@ struct ForgeScaleCard: View {
                 switch snapshot.status {
                 case "proposed":
                     if let scaleKcal = snapshot.scaleKcal, let strapKcal = snapshot.strapKcal {
-                        Text("Your scale says \(kcal(scaleKcal)) kcal a day, the strap \(kcal(strapKcal)). Adjust the strap to your scale?")
+                        Text(watch ? "Your weigh-ins say \(kcal(scaleKcal)) kcal a day, your Apple Watch \(kcal(strapKcal)). Adjust the watch figures to your weigh-ins?"
+                                   : "Your weigh-ins say \(kcal(scaleKcal)) kcal a day, the strap \(kcal(strapKcal)). Adjust the strap to your weigh-ins?")
                             .font(.body).foregroundStyle(ForgeColor.text).fixedSize(horizontal: false, vertical: true)
                     }
                     HStack {
@@ -758,7 +824,7 @@ struct ForgeScaleCard: View {
                 case "active":
                     let since = snapshot.sinceDay.flatMap(WeightSeries.date(forDay:))?
                         .formatted(date: .abbreviated, time: .omitted) ?? ""
-                    Text("Adjusted to your scale since \(since): \(percent).")
+                    Text("Adjusted to your weigh-ins since \(since): \(percent).")
                         .font(.body).foregroundStyle(ForgeColor.text).fixedSize(horizontal: false, vertical: true)
                     if snapshot.holding {
                         Text("Paused for a few weeks: something just changed your water balance.")
@@ -766,7 +832,7 @@ struct ForgeScaleCard: View {
                     }
                     Button("Switch off") { act(.off) }.buttonStyle(.bordered)
                 case "off":
-                    Text("Off. Days show what the strap measured.")
+                    Text(watch ? "Off. Days show what your Apple Watch measured." : "Off. Days show what the strap measured.")
                         .font(.body).foregroundStyle(ForgeColor.text)
                     Button("Switch on again") { act(.on) }.buttonStyle(.bordered)
                 default:
@@ -776,12 +842,14 @@ struct ForgeScaleCard: View {
                         } else if snapshot.tooUncertain {
                             Text("Your weigh-ins still swing too much for a reliable figure.")
                         } else {
-                            Text("Your scale can check the strap after six weeks: \(snapshot.completeDays) of 21 fully logged days, \(snapshot.weighIns) of 10 weigh-ins.")
+                            // Counters stop at their target: "28 of 21" read as a mistake.
+                            Text(watch ? "Your weigh-ins can check your Apple Watch's calorie figure after six weeks: \(min(snapshot.completeDays, 21)) of 21 fully logged days, \(min(snapshot.weighIns, 10)) of 10 weigh-ins."
+                                       : "Your weigh-ins can check the strap's calorie figure after six weeks: \(min(snapshot.completeDays, 21)) of 21 fully logged days, \(min(snapshot.weighIns, 10)) of 10 weigh-ins.")
                         }
                     }
                     .font(.body).foregroundStyle(ForgeColor.secondary).fixedSize(horizontal: false, vertical: true)
                     if let direction = snapshot.earlyDirection, !snapshot.holding, !snapshot.tooUncertain {
-                        Text(Self.earlyLook(direction: direction, percent: snapshot.earlyPercent ?? 0))
+                        Text(Self.earlyLook(direction: direction, percent: snapshot.earlyPercent ?? 0, watch: watch))
                             .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }

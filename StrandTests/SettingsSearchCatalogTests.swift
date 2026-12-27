@@ -101,6 +101,13 @@ final class SettingsSearchCatalogTests: XCTestCase {
                           "a specific query that keeps every section is not a filter")
     }
 
+    /// Search words are English; the core's table takes a word typed in another language to them.
+    func testAWordInAnotherLanguageFindsItsSection() {
+        XCTAssertTrue(SettingsSearchCatalog.matching("Kalorien").contains { $0.id == .profile })
+        XCTAssertTrue(SettingsSearchCatalog.matching("Benachrichtigungen").contains { $0.id == .notifications })
+        XCTAssertTrue(SettingsSearchCatalog.matching("sauvegarde").contains { $0.id == .backup })
+    }
+
     func testNonsenseMatchesNothing() {
         XCTAssertTrue(SettingsSearchCatalog.matching("qwertyuiop").isEmpty)
     }

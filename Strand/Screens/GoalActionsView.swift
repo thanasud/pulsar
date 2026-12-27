@@ -132,7 +132,7 @@ struct GoalActionEditorView: View {
                         Text("Read from your daily step total — strap or Health, whichever your source preference resolves to. An estimate, not an exact count.")
                             .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
                     } else if kind == .sleep {
-                        Stepper(String(format: "%.1f h", sleepHours), value: $sleepHours, in: 4...12, step: 0.5)
+                        Stepper(String(format: "%.1f h", locale: .current, sleepHours), value: $sleepHours, in: 4...12, step: 0.5)
                     } else if kind == .calories {
                         Stepper("\(activeKcal.formatted()) kcal", value: $activeKcal, in: 100...2_000, step: 50)
                         Text("Checked against NOOP's own active-energy estimate, not a measured figure.")

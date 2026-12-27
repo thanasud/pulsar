@@ -47,7 +47,7 @@ struct CoachMemoryModelRow: View {
                     Text(failure == .checksum
                          ? "The download did not match the expected file and was thrown away. Try again."
                          : "The download did not finish. Try again later.")
-                        .font(StrandFont.footnote).foregroundStyle(StrandPalette.statusWarning)
+                        .font(StrandFont.footnote).foregroundStyle(StrandPalette.statusWarningForeground)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

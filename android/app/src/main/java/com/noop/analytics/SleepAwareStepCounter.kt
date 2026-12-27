@@ -52,24 +52,6 @@ object SleepAwareStepCounter {
         }
     }
 
-    /** Preserve scored stages while edited leading/trailing edges remain conservatively inside sleep. */
-    fun withBounds(session: DetectedSleep, start: Long, end: Long): DetectedSleep =
-        session.copy(start = start, end = end)
-
-    /** Effective bounds + stage content affecting exactly this cycle; unrelated sleep edits stay out. */
-    fun contextSignature(sessions: List<DetectedSleep>, onset: Long, endExclusive: Long): String =
-        sessions.asSequence()
-            .filter { it.end > onset && it.start < endExclusive }
-            .sortedWith(compareBy<DetectedSleep> { it.start }.thenBy { it.end })
-            .joinToString("|") { session ->
-                buildString {
-                    append(session.start).append('-').append(session.end)
-                    for (stage in session.stages.sortedBy { it.start }) {
-                        append(':').append(stage.start).append('-').append(stage.end).append('=').append(stage.stage)
-                    }
-                }
-            }
-
     /** Same nullable convention as [StepsCounter.stepsInWindow]: no accepted movement is `null`. */
     fun stepsInWindow(
         samples: List<StepSample>,

@@ -42,6 +42,11 @@ enum CoreStrapBattery {
     }
 
     static func run(_ args: [String: Any]) -> Output {
+        output(status(args), hoursLeft: (args["hoursLeft"] as? NSNumber)?.doubleValue)
+    }
+
+    /// The status from the host's link and stored reading, for this page and for Strap Health (`strap.health`).
+    static func status(_ args: [String: Any]) -> StrapBatteryStatus {
         let connected = args["connected"] as? Bool ?? false
         let link: StrapBatteryStatus.Link = connected ? .connected : (args["searching"] as? Bool ?? false) ? .searching : .notConnected
         let stored = (args["stored"] as? [String: Any]).flatMap { s -> StrapBatteryStatus.Reading? in
@@ -49,14 +54,13 @@ enum CoreStrapBattery {
             return StrapBatteryStatus.Reading(percent: p, readAt: t)
         }
         let now = (args["now"] as? NSNumber)?.intValue ?? Int(Date().timeIntervalSince1970)
-        let status = StrapBatteryStatus.resolve(
+        return StrapBatteryStatus.resolve(
             strapIsActive: args["active"] as? Bool ?? false, link: link,
             livePercent: (args["livePercent"] as? NSNumber)?.doubleValue,
             liveReadAt: (args["liveReadAt"] as? NSNumber)?.intValue,
             liveCharging: args["liveCharging"] as? Bool,
             stored: stored, wristThisLink: args["wrist"] as? Bool,
             now: now, calendar: .current)
-        return output(status, hoursLeft: (args["hoursLeft"] as? NSNumber)?.doubleValue)
     }
 
     static func output(_ status: StrapBatteryStatus, hoursLeft: Double?) -> Output {

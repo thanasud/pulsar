@@ -81,8 +81,10 @@ enum CoreActivity {
         let dataThrough = await ActivitySuggestions.dataThrough(store: reader.store, deviceId: reader.activeDeviceId)
         let sessions = (try? await reader.store.loggedSessionSpans(from: from, to: now + 1)) ?? []
         // The wearer's own sessions of the last half year teach which kind a span most likely is (`ActivityLikeBefore`).
-        let history = await reader.rawWorkoutRows(from: now - ActivityLikeBefore.historyDays * 86_400, to: now + 86_400,
-                                                  dismissedDetectedSpans: [])
+        let history = ActivityLikeBefore.trusted(
+            await reader.rawWorkoutRows(from: now - ActivityLikeBefore.historyDays * 86_400, to: now + 86_400,
+                                        dismissedDetectedSpans: []),
+            preferences: (try? await reader.store.conversationPreferences()) ?? [:])
         return ActivitySuggestions.resolve(candidates: candidates, answers: answers, workouts: workouts,
                                            sessions: sessions, legacyDismissed: legacy, settings: settings,
                                            dataThrough: dataThrough, history: history)

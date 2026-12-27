@@ -1,4 +1,5 @@
 import Foundation
+import StrandCore
 
 /// The guided goal-setup wizard's state, held OUTSIDE the view that draws it.
 ///
@@ -85,8 +86,8 @@ final class GoalOnboardingDraft: ObservableObject {
     /// confirm step previews and what gets saved can never disagree.
     var goal: CoachGoal {
         CoachGoal(kind: kind, title: title,
-                  baseline: Double(baselineText.replacingOccurrences(of: ",", with: ".")).map(kind.stored(fromShown:)),
-                  target: Double(targetText.replacingOccurrences(of: ",", with: ".")).map(kind.stored(fromShown:)),
+                  baseline: CoachGoalRange.stored(baselineText, kind: kind),
+                  target: CoachGoalRange.stored(targetText, kind: kind),
                   targetDate: hasTargetDate ? targetDate : nil,
                   motivation: motivation,
                   motivationTags: CoachGoal.MotivationTag.allCases.filter { motivationTags.contains($0) },
@@ -146,11 +147,81 @@ enum CoachGoalRange {
         Double(text.replacingOccurrences(of: ",", with: "."))
     }
 
+    /// A stored value as a field shows it: a weight in the wearer's unit to one decimal, everything else as it is.
+    static func text(_ stored: Double?, kind: CoachGoal.Kind) -> String {
+        guard let stored else { return "" }
+        return String(format: "%g", kind == .weight ? (kind.shown(stored) * 10).rounded() / 10 : stored)
+    }
+
+    /// `text` with the unit behind a weight, for a line of its own.
+    static func shownText(_ stored: Double, kind: CoachGoal.Kind) -> String {
+        text(stored, kind: kind) + (kind == .weight ? " " + kind.shownUnit : "")
+    }
+
+    /// A field's text back in the stored unit. A field that still reads as it was loaded keeps `old` exactly:
+    /// 85 kg shown as 187.4 lb would come back as 85.003, and the goal's reached waypoints are kept by value.
+    static func stored(_ text: String, kind: CoachGoal.Kind, keeping old: Double? = nil) -> Double? {
+        if let old, text == self.text(old, kind: kind) { return old }
+        return value(text).map(kind.stored(fromShown:))
+    }
+
     /// True when this range is worth saving. A kind NOOP doesn't quantify has no range to judge, and a
     /// half-filled one is a legitimate work-in-progress — only two equal numbers are refused.
     static func isUsable(kind: CoachGoal.Kind, baselineText: String, targetText: String) -> Bool {
         guard kind.isQuantified,
               let baseline = value(baselineText), let target = value(targetText) else { return true }
         return baseline != target
+    }
+}
+
+/// The start of a weight goal in the one-page editor, shared by the Apple view and the Android core
+/// (`CoreGoalEditor`): whether the goal can count from a day, what it starts at, why that cannot be saved and the
+/// measure it is stored with. The rules themselves are `WeightGoalStart`.
+struct WeightGoalStartEdit {
+    /// The goal being edited, nil for a new one.
+    let existing: CoachGoal?
+    let kind: CoachGoal.Kind
+    let startDay: String?
+    /// The weigh-in `startDay` supplies.
+    let entry: WeightEntry?
+    /// What the wearer weighs now (`WeightGoalStart.currentKg`).
+    let currentKg: Double?
+
+    private var existingWeight: CoachGoal? { existing?.kind == .weight ? existing : nil }
+
+    /// A goal that keeps a weight has no start to count from.
+    var isOffered: Bool { kind == .weight && existingWeight?.measure?.band == nil }
+    var usesDay: Bool { isOffered && startDay != nil }
+
+    /// The goal's start in the stored unit: the day's weigh-in, else what the field says.
+    func baseline(text: String) -> Double? {
+        usesDay ? entry?.value : CoachGoalRange.stored(text, kind: kind,
+                                                       keeping: existing?.kind == kind ? existing?.baseline : nil)
+    }
+
+    /// Which way the goal moves the weight: as its stored range points, else its template. A new goal points from
+    /// today's weight to its target.
+    func direction(target: Double?) -> WeightGoalStart.Direction? {
+        if let goal = existingWeight {
+            if let stored = WeightGoalStart.direction(from: goal.baseline, to: goal.target) { return stored }
+            if goal.templateId == GoalTemplateID.weightLose.rawValue { return .lose }
+            if goal.templateId == GoalTemplateID.weightGain.rawValue { return .gain }
+        }
+        return WeightGoalStart.direction(from: currentKg, to: target)
+    }
+
+    func problem(baseline: Double?, target: Double?) -> WeightGoalStart.Problem? {
+        guard isOffered else { return nil }
+        return WeightGoalStart.problem(direction: direction(target: target), startDay: startDay, startKg: baseline,
+                                       targetKg: target)
+    }
+
+    /// The measure to store: the goal's own with this start day. Nil leaves a goal without one as it was.
+    var measure: GoalMeasureSpec? {
+        guard isOffered else { return nil }
+        var spec = existingWeight?.measure
+        if spec == nil, startDay != nil { spec = GoalMeasureSpec(metric: .weight) }
+        spec?.startDay = startDay
+        return spec
     }
 }

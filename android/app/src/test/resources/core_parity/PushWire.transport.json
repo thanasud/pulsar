@@ -1,0 +1,43 @@
+{
+  "cases" : [
+    {
+      "input" : {
+        "body" : "eyJiYXRjaElkIjoiNjM2ZGU3ODctMTFlMy01ZjA5LWE0MzctOGNmNDZmMmRiYzgwIiwiZGVsaXZlcnkiOiJhcHBlbmQiLCJkZXZpY2VJZCI6InN0cmFwLWEiLCJlbmRDdXJzb3IiOnsia2V5U2hhMjU2IjoiODdkZGZmMWM1NTFmNWE2YTJhYWMxMzY4Yzk5NmZmZjE5YmIwM2QxMzJjNTQ1N2RiODFjMjEzYjU0YTk4NDE0MyIsInJvd0lkIjozfSwicHJvdG9jb2xWZXJzaW9uIjoiMS4wIiwicmVjb3JkQ291bnQiOjMsInNvdXJjZUlkIjoiM2EzNDg2ZGQtNTAzMC00ZTE3LWEwMGQtYTc4MTM5OTg5MGY5Iiwic3RhcnRDdXJzb3IiOm51bGwsInN0cmVhbSI6ImhyU2FtcGxlIiwidHlwZSI6ImJhdGNoIn0KeyJkYXRhIjp7ImJwbSI6NjB9LCJrZXkiOnsidHMiOjE3OTc0MDAwMDB9LCJ0eXBlIjoicmVjb3JkIn0KeyJkYXRhIjp7ImJwbSI6NjF9LCJrZXkiOnsidHMiOjE3OTc0MDAwMDF9LCJ0eXBlIjoicmVjb3JkIn0KeyJkYXRhIjp7ImJwbSI6NjJ9LCJrZXkiOnsidHMiOjE3OTc0MDAwMDJ9LCJ0eXBlIjoicmVjb3JkIn0K",
+        "headers" : {
+          "Accept" : "application\/json",
+          "Content-Type" : "application\/x-ndjson; charset=utf-8"
+        },
+        "token" : "parity-token"
+      },
+      "output" : {
+        "body" : "eyJiYXRjaElkIjoiNjM2ZGU3ODctMTFlMy01ZjA5LWE0MzctOGNmNDZmMmRiYzgwIiwiZGVsaXZlcnkiOiJhcHBlbmQiLCJkZXZpY2VJZCI6InN0cmFwLWEiLCJlbmRDdXJzb3IiOnsia2V5U2hhMjU2IjoiODdkZGZmMWM1NTFmNWE2YTJhYWMxMzY4Yzk5NmZmZjE5YmIwM2QxMzJjNTQ1N2RiODFjMjEzYjU0YTk4NDE0MyIsInJvd0lkIjozfSwicHJvdG9jb2xWZXJzaW9uIjoiMS4wIiwicmVjb3JkQ291bnQiOjMsInNvdXJjZUlkIjoiM2EzNDg2ZGQtNTAzMC00ZTE3LWEwMGQtYTc4MTM5OTg5MGY5Iiwic3RhcnRDdXJzb3IiOm51bGwsInN0cmVhbSI6ImhyU2FtcGxlIiwidHlwZSI6ImJhdGNoIn0KeyJkYXRhIjp7ImJwbSI6NjB9LCJrZXkiOnsidHMiOjE3OTc0MDAwMDB9LCJ0eXBlIjoicmVjb3JkIn0KeyJkYXRhIjp7ImJwbSI6NjF9LCJrZXkiOnsidHMiOjE3OTc0MDAwMDF9LCJ0eXBlIjoicmVjb3JkIn0KeyJkYXRhIjp7ImJwbSI6NjJ9LCJrZXkiOnsidHMiOjE3OTc0MDAwMDJ9LCJ0eXBlIjoicmVjb3JkIn0K",
+        "contentEncoding" : "gzip",
+        "headers" : {
+          "Accept" : "application\/json",
+          "Authorization" : "Bearer parity-token",
+          "Content-Type" : "application\/x-ndjson; charset=utf-8"
+        }
+      }
+    },
+    {
+      "input" : {
+        "body" : "eyJiYXRjaElkIjoiMGRkZjRmOTktOGZhMS01OTc2LWI2ZWItNTdhM2ZiZTA1ZTg3IiwiZGVsaXZlcnkiOiJyZXBsYWNlX3dpbmRvdyIsImRldmljZUlkIjoiZm9vZC1sb2ciLCJlbmRDdXJzb3IiOm51bGwsInByb3RvY29sVmVyc2lvbiI6IjEuMSIsInJlY29yZENvdW50IjoyLCJzb3VyY2VJZCI6IjNhMzQ4NmRkLTUwMzAtNGUxNy1hMDBkLWE3ODEzOTk4OTBmOSIsInN0YXJ0Q3Vyc29yIjpudWxsLCJzdHJlYW0iOiJmb29kIiwidHlwZSI6ImJhdGNoIiwid2luZG93Ijp7ImVuZEV4Y2x1c2l2ZSI6IjIwMjYtMTItMTciLCJwYXJ0IjoxLCJwYXJ0cyI6MSwicmVwbGFjZW1lbnRJZCI6ImNlOWZhOGIxLTBmNTQtNTA3OC1iM2U0LTZkNDRlNmExY2I5OSIsInNlbGVjdG9yIjoiZGF5Iiwic3RhcnRJbmNsdXNpdmUiOiIyMDI2LTEyLTE2In19CnsiZGF0YSI6eyJicmFuZCI6bnVsbCwiZXN0aW1hdGVkTnV0cmllbnRzIjpbXSwiZm9vZElkIjoiY3VzdG9tOmJhc21hdGkiLCJncmFtcyI6MTUwLjAsImxvZ2dlZEF0IjoxNzk3NDIwNjAwLCJtZWFsIjoibHVuY2giLCJuYW1lIjoiQmFzbWF0aSByaWNlLCBjb29rZWQiLCJudXRyaWVudHMiOnsiY2FyYnNfZyI6NDIuMywiZW5lcmd5X2tjYWwiOjE5NS4wLCJmYXRfZyI6MC42LCJmaWJlcl9nIjowLjYsInByb3RlaW5fZyI6NC4xfSwib3JpZ2luIjoicmVjaXBlIiwicGVyMTAwZyI6eyJjYXJic19nIjoyOC4yLCJlbmVyZ3lfa2NhbCI6MTMwLjAsImZhdF9nIjowLjQsImZpYmVyX2ciOjAuNCwicHJvdGVpbl9nIjoyLjd9LCJwb3J0aW9uSWQiOiJwb3J0aW9uLTdmM2EiLCJwb3J0aW9uTGFiZWwiOm51bGwsInJlY2lwZUlkIjoicmVjaXBlLWN1cnJ5IiwidXBkYXRlZEF0IjoxNzk3NDIwNjA1fSwia2V5Ijp7ImRheSI6IjIwMjYtMTItMTYiLCJpZCI6ImUtMTAxIn0sInR5cGUiOiJyZWNvcmQifQp7ImRhdGEiOnsiYnJhbmQiOm51bGwsImVzdGltYXRlZE51dHJpZW50cyI6WyJpcm9uX21nIl0sImZvb2RJZCI6ImN1c3RvbTpsZW50aWxzIiwiZ3JhbXMiOjEyMC4wLCJsb2dnZWRBdCI6MTc5NzQyMDYwMCwibWVhbCI6Imx1bmNoIiwibmFtZSI6IlJlZCBsZW50aWxzLCBjb29rZWQiLCJudXRyaWVudHMiOnsiY2FyYnNfZyI6MjQuMSwiZW5lcmd5X2tjYWwiOjEzOS4yLCJpcm9uX21nIjozLjAsInByb3RlaW5fZyI6MTAuOH0sIm9yaWdpbiI6InJlY2lwZSIsInBlcjEwMGciOnsiY2FyYnNfZyI6MjAuMSwiZW5lcmd5X2tjYWwiOjExNi4wLCJpcm9uX21nIjoyLjUsInByb3RlaW5fZyI6OS4wfSwicG9ydGlvbklkIjoicG9ydGlvbi03ZjNhIiwicG9ydGlvbkxhYmVsIjpudWxsLCJyZWNpcGVJZCI6InJlY2lwZS1jdXJyeSIsInVwZGF0ZWRBdCI6MTc5NzQyMDYwNX0sImtleSI6eyJkYXkiOiIyMDI2LTEyLTE2IiwiaWQiOiJlLTEwMiJ9LCJ0eXBlIjoicmVjb3JkIn0K",
+        "headers" : {
+          "Accept" : "application\/json",
+          "Content-Type" : "application\/x-ndjson; charset=utf-8"
+        },
+        "token" : "parity-token"
+      },
+      "output" : {
+        "body" : "eyJiYXRjaElkIjoiMGRkZjRmOTktOGZhMS01OTc2LWI2ZWItNTdhM2ZiZTA1ZTg3IiwiZGVsaXZlcnkiOiJyZXBsYWNlX3dpbmRvdyIsImRldmljZUlkIjoiZm9vZC1sb2ciLCJlbmRDdXJzb3IiOm51bGwsInByb3RvY29sVmVyc2lvbiI6IjEuMSIsInJlY29yZENvdW50IjoyLCJzb3VyY2VJZCI6IjNhMzQ4NmRkLTUwMzAtNGUxNy1hMDBkLWE3ODEzOTk4OTBmOSIsInN0YXJ0Q3Vyc29yIjpudWxsLCJzdHJlYW0iOiJmb29kIiwidHlwZSI6ImJhdGNoIiwid2luZG93Ijp7ImVuZEV4Y2x1c2l2ZSI6IjIwMjYtMTItMTciLCJwYXJ0IjoxLCJwYXJ0cyI6MSwicmVwbGFjZW1lbnRJZCI6ImNlOWZhOGIxLTBmNTQtNTA3OC1iM2U0LTZkNDRlNmExY2I5OSIsInNlbGVjdG9yIjoiZGF5Iiwic3RhcnRJbmNsdXNpdmUiOiIyMDI2LTEyLTE2In19CnsiZGF0YSI6eyJicmFuZCI6bnVsbCwiZXN0aW1hdGVkTnV0cmllbnRzIjpbXSwiZm9vZElkIjoiY3VzdG9tOmJhc21hdGkiLCJncmFtcyI6MTUwLjAsImxvZ2dlZEF0IjoxNzk3NDIwNjAwLCJtZWFsIjoibHVuY2giLCJuYW1lIjoiQmFzbWF0aSByaWNlLCBjb29rZWQiLCJudXRyaWVudHMiOnsiY2FyYnNfZyI6NDIuMywiZW5lcmd5X2tjYWwiOjE5NS4wLCJmYXRfZyI6MC42LCJmaWJlcl9nIjowLjYsInByb3RlaW5fZyI6NC4xfSwib3JpZ2luIjoicmVjaXBlIiwicGVyMTAwZyI6eyJjYXJic19nIjoyOC4yLCJlbmVyZ3lfa2NhbCI6MTMwLjAsImZhdF9nIjowLjQsImZpYmVyX2ciOjAuNCwicHJvdGVpbl9nIjoyLjd9LCJwb3J0aW9uSWQiOiJwb3J0aW9uLTdmM2EiLCJwb3J0aW9uTGFiZWwiOm51bGwsInJlY2lwZUlkIjoicmVjaXBlLWN1cnJ5IiwidXBkYXRlZEF0IjoxNzk3NDIwNjA1fSwia2V5Ijp7ImRheSI6IjIwMjYtMTItMTYiLCJpZCI6ImUtMTAxIn0sInR5cGUiOiJyZWNvcmQifQp7ImRhdGEiOnsiYnJhbmQiOm51bGwsImVzdGltYXRlZE51dHJpZW50cyI6WyJpcm9uX21nIl0sImZvb2RJZCI6ImN1c3RvbTpsZW50aWxzIiwiZ3JhbXMiOjEyMC4wLCJsb2dnZWRBdCI6MTc5NzQyMDYwMCwibWVhbCI6Imx1bmNoIiwibmFtZSI6IlJlZCBsZW50aWxzLCBjb29rZWQiLCJudXRyaWVudHMiOnsiY2FyYnNfZyI6MjQuMSwiZW5lcmd5X2tjYWwiOjEzOS4yLCJpcm9uX21nIjozLjAsInByb3RlaW5fZyI6MTAuOH0sIm9yaWdpbiI6InJlY2lwZSIsInBlcjEwMGciOnsiY2FyYnNfZyI6MjAuMSwiZW5lcmd5X2tjYWwiOjExNi4wLCJpcm9uX21nIjoyLjUsInByb3RlaW5fZyI6OS4wfSwicG9ydGlvbklkIjoicG9ydGlvbi03ZjNhIiwicG9ydGlvbkxhYmVsIjpudWxsLCJyZWNpcGVJZCI6InJlY2lwZS1jdXJyeSIsInVwZGF0ZWRBdCI6MTc5NzQyMDYwNX0sImtleSI6eyJkYXkiOiIyMDI2LTEyLTE2IiwiaWQiOiJlLTEwMiJ9LCJ0eXBlIjoicmVjb3JkIn0K",
+        "contentEncoding" : "gzip",
+        "headers" : {
+          "Accept" : "application\/json",
+          "Authorization" : "Bearer parity-token",
+          "Content-Type" : "application\/x-ndjson; charset=utf-8"
+        }
+      }
+    }
+  ],
+  "function" : "PushWire.transport"
+}

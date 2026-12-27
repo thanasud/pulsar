@@ -51,14 +51,17 @@ struct MorningSuggestionCard: View {
             pending: store.pending, today: today, unsettledWake: unsettledWake)
     }
 
+    private struct Trigger: Equatable { let consent: Bool, active: Bool }
+
     var body: some View {
         content
-            .task(id: coach.dataConsent) { await maybeGenerate() }
             // Resume (phone in pocket overnight → back on Today next morning) is the day-change signal
             // that matters in practice. Deliberately NOT keyed on the day itself: TodayView.body
             // re-evaluates ~1 Hz while a strap streams, which would re-fire the trigger every tick.
-            .onChangeCompat(of: scenePhase) { phase in
-                if phase == .active { Task { await maybeGenerate() } }
+            // The card is empty until this has run, so it cannot hang on the content as `.task` and
+            // `.onChange` do. Its own `Task`: leaving the app must not cut off a brief being written.
+            .taskEvenWhileEmpty(id: Trigger(consent: coach.dataConsent, active: scenePhase == .active)) {
+                if scenePhase == .active { Task { await maybeGenerate() } }
             }
     }
 

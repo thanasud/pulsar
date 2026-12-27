@@ -41,14 +41,18 @@ enum TrainingLoadLanes {
         var pauseDays: Set<String>
         /// A break or illness the wearer declared is in force now.
         var declaredAway: Bool
+        /// The day the wearer said they were back on their feet after an illness (`IllnessComeback`), which starts
+        /// the light week however short the illness was.
+        var illnessEndedOn: String?
 
         init(whoMinutesByDay: [String: Double]?, start: LaneHistoryStart, trainingDays: Set<String> = [],
-             pauseDays: Set<String> = [], declaredAway: Bool = false) {
+             pauseDays: Set<String> = [], declaredAway: Bool = false, illnessEndedOn: String? = nil) {
             self.whoMinutesByDay = whoMinutesByDay
             self.start = start
             self.trainingDays = trainingDays
             self.pauseDays = pauseDays
             self.declaredAway = declaredAway
+            self.illnessEndedOn = illnessEndedOn
         }
 
         /// Nothing read from the store: guards fall back to session minutes and the series' own first day.
@@ -56,7 +60,8 @@ enum TrainingLoadLanes {
 
         /// Where the wearer stands on `today`: away, back in the light week, or neither (`TrainingComeback`).
         func comeback(today: String) -> TrainingComeback.Reading {
-            TrainingComeback.reading(trainingDays: trainingDays, today: today, declaredAway: declaredAway)
+            TrainingComeback.reading(trainingDays: trainingDays, today: today, declaredAway: declaredAway,
+                                     illnessEndedOn: illnessEndedOn)
         }
     }
 
@@ -89,7 +94,8 @@ enum TrainingLoadLanes {
                        trainingDays: trainingDays,
                        pauseDays: TrainingComeback.pauseDays(trainingDays: trainingDays, from: fromDay, through: toDay,
                                                              declared: declared),
-                       declaredAway: status == .onBreak || status == .sick)
+                       declaredAway: status == .onBreak || status == .sick,
+                       illnessEndedOn: IllnessComeback.endedOn())
     }
 
     /// `history(reader:fromDay:toDay:)` over the `days` days up to `now`, the window the lanes are read over.

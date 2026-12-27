@@ -276,7 +276,7 @@ enum CoreStudioEditor {
         ["top": top, "child": child ?? NSNull(), "id": step.id, "symbol": StudioStepText.symbol(step.role),
          "hard": StudioEnduranceEdit.isHard(step), "title": StudioEnduranceEdit.title(step),
          "target": StudioStepText.target(step.target, detailed: detailed), "length": StudioStepText.length(step.length),
-         "step": CoreStudio.encode(step) ?? NSNull()]
+         "tip": StudioStepText.tip(step.cue) ?? NSNull(), "step": CoreStudio.encode(step) ?? NSNull()]
     }
 
     private static func enduranceView(_ session: StudioSession, detailed: Bool) -> [String: Any] {

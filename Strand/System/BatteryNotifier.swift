@@ -4,7 +4,7 @@ import StrandAnalytics
 
 /// Surfaces the strap battery state as a user notification — a LOW warning when the cell falls to
 /// the threshold so the user can top up before tonight's sleep, and a CHARGED note when it reaches
-/// 100%. Mirrors `IllnessNotifier`: requestAuthorization() up front when the toggle is enabled,
+/// 100%. Mirrors `IllnessNotifier`: the switch asks for the permission (`NotificationAccess`),
 /// status-only check at fire time, and the persisted gate advances even when delivery is deferred.
 /// On-device only; gated behind the user's "Battery alerts" setting (default ON) by the caller (#368).
 enum BatteryNotifier {
@@ -121,13 +121,6 @@ enum BatteryNotifier {
         }
     }
 
-    /// Ask up front (called when the user enables the alerts) so the system dialog appears at a
-    /// predictable moment, not on the first low-battery crossing.
-    static func requestAuthorization() {
-        UNUserNotificationCenter.current()
-            .requestAuthorization(options: [.alert, .sound]) { _, _ in }
-    }
-
     /// Run the policy against a fresh battery reading and post at most one notification per genuine
     /// crossing. No-op when the setting is off. The persisted flags are written back ALWAYS (so the
     /// gate advances even if the user declined notifications or delivery is deferred — mirroring how
@@ -156,9 +149,8 @@ enum BatteryNotifier {
         // banner + any still-pending request) so it can't linger after the cell discharges.
         if result.clearFull {
             Task { @MainActor in UpdateStore.shared.removeMessages(.batteryFull) }
-            let center = UNUserNotificationCenter.current()
-            center.removeDeliveredNotifications(withIdentifiers: ["battery-full"])
-            center.removePendingNotificationRequests(withIdentifiers: ["battery-full"])
+            NotificationQueue.removeDelivered(["battery-full"])
+            NotificationQueue.removePending(["battery-full"])
         }
     }
 

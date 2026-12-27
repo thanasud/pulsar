@@ -106,13 +106,18 @@ public func isPlausibleHistoricalUnix(_ ts: Int, wallNow: Int,
 /// (`Reassembler.belowMinimumLengthDrops`, folded into `FrameRejectTally`) precisely so it stays visible.
 ///
 /// Accepted side effect: on a noisy link the raw archives grow. The existing eviction rule bounds that.
-public func rejectedHistoricalRecords(_ rawFrames: [[UInt8]], family: DeviceFamily) -> [[UInt8]] {
+///
+/// `parsed` is `parseFrame`'s answer for each of `rawFrames`, in the same order, for a caller that already has it.
+/// Without it, or when the counts differ, a frame whose verdict is needed is parsed here.
+public func rejectedHistoricalRecords(_ rawFrames: [[UInt8]], parsed: [ParsedFrame]? = nil,
+                                      family: DeviceFamily) -> [[UInt8]] {
+    let known = parsed?.count == rawFrames.count ? parsed : nil
     // The type byte sits at the inner-record start: frame[4] on WHOOP 4.0, frame[8] on WHOOP 5/MG
     // (the puffin envelope is 4 bytes longer). hist_version sits one byte past the type+seq+cmd
     // header — frame[5] (4.0) / frame[9] (5/MG) — same shift.
     let typeIndex = family == .whoop5 ? 8 : 4
     let versionIndex = family == .whoop5 ? 9 : 5
-    return rawFrames.filter { f in
+    return rawFrames.enumerated().filter { i, f in
         // Only genuine HISTORICAL_DATA records (47). Console (50) and METADATA frames have a
         // different type byte, so they never pass this gate — they are excluded by construction.
         guard f.count > typeIndex, Int(f[typeIndex]) == 47 else { return false }
@@ -121,7 +126,7 @@ public func rejectedHistoricalRecords(_ rawFrames: [[UInt8]], family: DeviceFami
         // is dropped by the extraction like any other, which leaves it stored nowhere while the section
         // is acked anyway. Bind the skip to the verdict, not to the version byte alone.
         if family == .whoop5, f.count > versionIndex, Int(f[versionIndex]) == 26 {
-            let p = parseFrame(f, family: family)
+            let p = known?[i] ?? parseFrame(f, family: family)
             return !(p.ok && p.crcOK != false)
         }
         // v16 ECG (#2847): the same clause for the same reason. An intact R16 record's 500 three-byte
@@ -144,7 +149,7 @@ public func rejectedHistoricalRecords(_ rawFrames: [[UInt8]], family: DeviceFami
             // skip on the verdict alone sent such a frame nowhere at all: a 1,484-byte one with both CRCs
             // valid was skipped here and dropped by the extraction. The archive is its only copy.
             guard Whoop5Ecg.isR16Record(f) else { return true }
-            let p = parseFrame(f, family: family)
+            let p = known?[i] ?? parseFrame(f, family: family)
             return !(p.ok && p.crcOK != false)
         }
         // UNMAPPED LAYOUT (5/MG) — archive UNCONDITIONALLY, whatever it decoded.
@@ -161,7 +166,7 @@ public func rejectedHistoricalRecords(_ rawFrames: [[UInt8]], family: DeviceFami
         // (`RawHistoryArchive.evictLines`) evicts entirely-zero-payload frames first, so a firmware that
         // banks empty placeholder records at 1 Hz cannot push out the one informative frame either.
         if family == .whoop5, isUnmappedWhoop5HistoricalRecord(f) { return true }
-        let p = parseFrame(f, family: family)
+        let p = known?[i] ?? parseFrame(f, family: family)
         // NOT INTACT → ARCHIVE. Reading the verdict this way round is the whole point of this reader
         // (D8): the frame cannot be turned into rows, so its bytes are the only thing left to keep.
         // With the verdict widened to cover the header checksum and the structural length, this branch
@@ -169,12 +174,13 @@ public func rejectedHistoricalRecords(_ rawFrames: [[UInt8]], family: DeviceFami
         // `crcOK` half stays for exactly that reason: every condition here can only add to the archive.
         if !p.ok || p.crcOK == false { return true }
         // Unmapped layout: the envelope parsed but no usable biometrics decoded. A record is genuinely
-        // undecodable only if it has no timestamp, or NEITHER heart rate NOR motion. v25 (issue #30)
-        // carries gravity but no per-second HR (PPG-derived), so a gravity-bearing record is real data
-        // the sleep stager uses — keep it. Only HR-less AND gravity-less type-47 records are rejected.
+        // undecodable only if it has no timestamp, or none of heart rate, motion and an optical window.
+        // The window is the WHOOP 4.0 v25 record (DX23876/noop_forge#87): it is banked in `ppgWaveform`, on
+        // the same terms as v26 above, so the archive is not its only copy.
         return p.parsed["unix"]?.intValue == nil
-            || (p.parsed["heart_rate"]?.intValue == nil && p.parsed["gravity_x"]?.doubleValue == nil)
-    }
+            || (p.parsed["heart_rate"]?.intValue == nil && p.parsed["gravity_x"]?.doubleValue == nil
+                && p.parsed["ppg_waveform"]?.intArrayValue == nil)
+    }.map(\.element)
 }
 
 /// A rejected history frame whose entire record PAYLOAD is zero — a valid header + trailing CRC wrapping
@@ -224,56 +230,23 @@ public func extractHistoricalStreams(_ parsed: [ParsedFrame],
         guard let d = deviceTs else { return nil }
         return wallClockRef + (d - deviceClockRef)
     }
-    // FIX #72: type-47 `unix` and EVENT `event_timestamp` are the strap RTC's own real-unix seconds.
-    // When the strap RTC is grossly stale (it sat unused for months, so its clock is months behind),
-    // those land far in the past — live HR works but all offloaded history is misdated. Correct them by
-    // the (wall - device) clock offset, but ONLY when the strap is grossly stale, and SNAPPED to a 5-min
-    // grid so the same record re-syncs to the SAME corrected ts (offloaded rows dedupe by (deviceId, ts);
-    // an un-snapped, slightly-different offset on re-sync would duplicate every row). For a normal or
-    // identity clockRef the offset is ~0 (< threshold) → rawTs is returned unchanged (current behavior).
-    let staleThreshold = histStaleClockThresholdSec
-    let snapGranularity = 300            // 5 min
-    let clockOffset = wallClockRef - deviceClockRef
-    // The wall "now" the plausibility gate's FUTURE bound measures against. A record genuinely can't
-    // post-date its own capture, so the ground truth for "future" is the LIVE wall clock. We take the
-    // LATER of the live clock and `wallClockRef` so neither a synthetic/older ref (RawHistoryArchive's
-    // identity `wallClockRef == 0`, unit fixtures, or a session ref a hair behind a just-captured record)
-    // nor a paused live clock wrongly rejects a real record. The MIN_PLAUSIBLE_UNIX floor is unconditional
-    // and still catches the far-past garbage in every caller. Genuine future garbage (pikapik's records
-    // dated beyond now, the field's year-2081 overshoot) is still > now + FUTURE_MARGIN → dropped. (#547)
-    let wallNow = wallNowOverride ?? max(wallClockRef, Int(Date().timeIntervalSince1970))
+    // The stale-clock correction (#72) and the plausibility bounds (#547), in one place with the rule that divides
+    // a chunk at a strap's pairing, so the two can never date one record differently.
+    let clock = HistoricalRecordClock(deviceClockRef: deviceClockRef, wallClockRef: wallClockRef,
+                                      sessionOldestUnix: sessionOldestUnix, sessionNewestUnix: sessionNewestUnix,
+                                      wallNow: wallNowOverride)
     // PRIMARY FIX (#547): a record's own decoded ts must be near "now". A bad-clock strap emits records
     // whose unix is scattered garbage (far-past, a bogus 2027, even future dates); trusted verbatim, one
     // polluted block was re-attributed to every day and a future row surfaced as "last night". Returns
     // nil for an out-of-bounds ts so EVERY call site can skip the record. Applied to BOTH the raw
     // pass-through branch and the corrected branch, so a clock-correction can never re-introduce a bad ts.
     func correctedWall(_ rawTs: Int) -> Int? {
-        let candidate: Int
-        if abs(clockOffset) <= staleThreshold {
-            candidate = rawTs
-        } else {
-            // sign-aware round-half-up snap to the nearest `snapGranularity`
-            let snapped = (clockOffset >= 0
-                ? (clockOffset + snapGranularity / 2)
-                : (clockOffset - snapGranularity / 2)) / snapGranularity * snapGranularity
-            let corrected = rawTs + snapped
-            // A fully-drained strap whose RTC has reset to ~epoch (year ~1971) reports a near-zero
-            // deviceClockRef while its offloaded frames still carry the true-unix rawTs. clockOffset is
-            // then ~decades, and this "correction" hurls every historical sample into the future
-            // (observed in the field: year 2081), which silently breaks sleep & recovery because the
-            // night never lands on the right day. A historical record can never post-date its own
-            // capture, so when corrected overshoots wall time the offset was bogus — keep the raw ts.
-            // The genuine stale case (strap behind real time) has corrected <= wallClockRef, so this
-            // guard is a no-op there. (PR #471, @cataboysbusiness-debug)
-            candidate = corrected <= wallClockRef + snapGranularity ? corrected : rawTs
-        }
+        let candidate = clock.candidate(rawTs)
         // Final ingest gate (#547): drop the record if the resolved ts is implausible — either by the
         // absolute floor OR, when the strap's GET_DATA_RANGE markers are known, by sitting months outside
         // the strap's OWN banked window (wandering-clock pollution that clears the absolute floor). Counted
         // once per session via `droppedImplausible` so a bad-clock strap is visible in the diag/strap-log seam.
-        guard isPlausibleHistoricalUnix(candidate, wallNow: wallNow,
-                                        sessionOldestUnix: sessionOldestUnix,
-                                        sessionNewestUnix: sessionNewestUnix) else {
+        guard clock.isPlausible(candidate) else {
             droppedImplausible += 1
             // #324: track the epoch SPAN of the dropped (bad-clock) records — the strap's OWN dated value,
             // so the Backfiller can log whether the whole poisoned range is future-dated or mixed.
@@ -318,7 +291,10 @@ public func extractHistoricalStreams(_ parsed: [ParsedFrame],
             // the waveform that produced it was discarded here). A v26 record carries no
             // heart_rate/spo2/gravity, so it adds nothing to the branches below — handled here only.
             if let samples = p["ppg_waveform"]?.intArrayValue, !samples.isEmpty {
-                ppgRecords.append((ts: ts, samples: samples))
+                // A WHOOP 4.0 v25 window (DX23876/noop_forge#87) is banked the same way but never reaches the
+                // estimator: it is sampled at 26 Hz, not 24, and #194 withdrew heart rate from this record.
+                // Records are 0.96 s apart, so two of a burst's 40 can share a second and the store keeps the first.
+                if p["hist_version"]?.intValue != 25 { ppgRecords.append((ts: ts, samples: samples)) }
                 out.ppgWaveform.append(PpgWaveformSample(ts: ts, samples: samples,
                                                          burstIndex: p["burst_index"]?.intValue,
                                                          baseCode: p["ppg_base_code"]?.intValue))
@@ -348,9 +324,18 @@ public func extractHistoricalStreams(_ parsed: [ParsedFrame],
                 // interval at the frame put ~1.5s of beats on 1s of clock. See RrBatchTimestamps.
                 let source = p["rr_source_channel"]?.intValue.flatMap(RRSourceChannel.init(rawValue:))
                     ?? (family == .whoop4 ? .whoop4Historical : nil)
-                for placed in RrBatchTimestamps.spread(frameTs: ts, rrMs: rrs) {
-                    out.rr.append(RRInterval(ts: placed.ts, rrMs: placed.rrMs, srcChannel: source,
-                                             transport: .whoopHistorical))
+                // A v24 record with a stand-in (#134) is spread over the list as the strap wrote it, so its real
+                // beats keep the second they were stored under before stand-ins were left out: a chunk the strap
+                // sends again after the update dedupes instead of storing them a second time one second off.
+                let asRead = p["rr_as_read"]?.intArrayValue
+                for placed in RrBatchTimestamps.spread(frameTs: ts, rrMs: asRead ?? rrs) {
+                    let interval = RRInterval(ts: placed.ts, rrMs: placed.rrMs, srcChannel: source,
+                                              transport: .whoopHistorical)
+                    if asRead != nil, Whoop4RRStandIn.valuesMs.contains(placed.rrMs) {
+                        out.rrStandIns.intervals.append(interval)
+                    } else {
+                        out.rr.append(interval)
+                    }
                 }
             }
             if let red = p["spo2_red"]?.intValue {
@@ -490,9 +475,7 @@ public func extractHistoricalStreams(_ parsed: [ParsedFrame],
             // drop the row unless the resulting wall ts is plausible (mirrors the type-47/EVENT gate).
             var rtTs: Int?
             if let w = wall(p["timestamp"]?.intValue) {
-                if isPlausibleHistoricalUnix(w, wallNow: wallNow,
-                                             sessionOldestUnix: sessionOldestUnix,
-                                             sessionNewestUnix: sessionNewestUnix) { rtTs = w }
+                if clock.isPlausible(w) { rtTs = w }
                 else { droppedImplausible += 1 }
             }
             if let ts = rtTs, let bpm = p["heart_rate"]?.intValue, bpm > 0 {

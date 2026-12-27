@@ -392,6 +392,13 @@ public enum AnalysisRecipe {
     // trend, volume tolerance, critical speed from GPS efforts, recovery hours, adherence), one row per day. The
     // rebuild's `.athleteModel` step computes it after the series it reads were rebuilt; the daily pass keeps it
     // current. No stored input is rewritten.
+    // AI-40 also carries (2026-12-09, fork, NOOP without a strap): Effort credits each heart-rate reading of a
+    // sparse-cadence stream (a watch's, median gap of four minutes or more) with up to one and a half times
+    // that gap, at most ten minutes, instead of two minutes (`StrainScorer.gapCapMinutes`); every strap stream
+    // keeps two minutes and scores bit-identically. An Apple Watch owns a day only while it is the active
+    // device (`resolveDayOwner`), its nights are taken as the watch reports them through the provided-night
+    // path, and its own days are scored into `apple-watch-noop` (`WatchParallelScoring`). The full rebuild
+    // scores every day again; a strap wearer's days do not move.
     // AI-40 also carries (2026-12-10, fork): a cycle's temperature rise is "three over six" (`CycleShiftRule`)
     // instead of the first single elevated night after the period, and the cycle length comes only from logged
     // period starts. Nothing of it is stored: the cycle page, the phase, the fertile-days history, the training
@@ -413,17 +420,49 @@ public enum AnalysisRecipe {
     // gravity, as the day scan stages such a night) instead of keeping reclipped stages that call the added time
     // awake. The rebuild stages edited nights again; a store that already ran AI-40 (13.1.0 and the testing builds)
     // gets it from the heal signature (`|restage=2`), which stages every edited night in the heal window once more.
-    public static let currentVersion = 40
+    // AI-40 also carries (2026-12-10, fork, NOOP without a strap): while a watch is the active device, a workout
+    // that watch recorded with its own active energy (an Apple Health workout for the Apple Watch, a Health
+    // Connect one for the Health Connect watch) prices the energy buckets the watch measured with that figure
+    // instead of heart rate, pace or the sport's table (`EnergyModelRefresh.recordedWorkoutShares`), so the
+    // day's training share equals the session's own figure. The existing `energyHistory` step rebuilds it; a
+    // strap wearer's buckets, and a strap's history read under the watch, are priced as before.
+    // AI-41 (2026-12-16, fork, plan "Topf aus Zutaten"): the journal answers food questions from the food log
+    // (`JournalFoodDay`: fruit and vegetables, meat, dairy, oily fish, free sugar and the macro grams on every day,
+    // fibre, processed food, the eating window and the last meal before sleep on a complete day), and a day's food
+    // log counts as complete by a rule instead of a switch (`FoodDayComplete`: the day is over and 80 % of the usual
+    // intake is logged; old marks still count). The rebuild writes the food answers over the whole food log
+    // (`.journalFood`, before the journal effects read them) and every step that read the marks (the energy history's
+    // digestion, the scale and the diet tracker read live) runs again as part of the one rebuild. AI-40 shipped in
+    // 13.1.0, so this is a bump of its own.
+    // AI-41 also carries (2026-12-16, fork, NOOP without a strap; both branches met unshipped on the test branch
+    // 2026-12-18, so they share the one bump of this release): 13.1.0 and 13.1.1 shipped AI-40 and the watch's
+    // analysis changes above were merged after them, so a store that ran AI-40 never derived them. AI-41 carries them, and three more of the same branch: only one wearable read from Apple Health or Health
+    // Connect stands in for a strap (`HealthWearableSource`: the wearer's pick, else the one read last, else the
+    // most measured), so a ring's and a watch's readings never mix into one night or baseline; a day only the
+    // watch measured takes the platform's own calories instead of the energy model's price
+    // (`EnergyModelRefresh.watchOnlyDays`, the owner's decision of 2026-12-09), and the summaries skip the
+    // retired whole-day estimate stored beside it. The full rebuild scores every day again (a strap wearer's
+    // days do not move) and its `energyHistory` step removes a watch-only day's model rows.
+    // AI-42 (2026-12-23, DX23876/noop#134): a WHOOP 4.0 v24 record writes exactly 333, 500 or 2400 ms, with bit 0 of
+    // frame byte @32 set, where it has no beat, and about one interval in ten of a night was such a stand-in on the
+    // reporter's strap. They no longer reach the beats (`Whoop4RRStandIn`), so HRV, Charge, the sleep stages, the
+    // rhythm page and everything else read from R-R move on a 4.0. Rows stored before are marked, never deleted,
+    // where a kept frame or the same second's record shows them (`WhoopStore.repairWhoop4StandInBeats`, a legacy
+    // repair); the rest stay beats. Every day is scored again by the standard rebuild. AI-41 is in no
+    // release yet; the bump is its own (owner decision 2026-12-23) so a build that already ran AI-41 rebuilds too.
+    // AI-42 also reads a night's skin temperature on the scale its own rows show (`skinTempFamily(of:)`) instead of
+    // the registered model's, so nights from before a change between a 4.0 and a 5.0/MG get theirs back.
+    public static let currentVersion = 42
 
-    /// The first recipe whose migration is the full rebuild. A store below it may still owe the legacy
-    /// repairs of older recipes, which fix stored inputs rather than derive anything (`LegacyRepair`).
+    /// The first recipe whose migration is the full rebuild. Repairs of stored inputs (`LegacyRepair`) are owed by
+    /// the recipe that shipped each one, before and after this.
     public static let oneRuleRecipe = 31
 
     /// The work every recipe bump does, in order. A step is done for one target recipe once its cursor
     /// position says so, so an interrupted rebuild resumes at the step it was in; the recipe cursor itself
     /// moves only after the last step.
     public enum RebuildStep: Int, CaseIterable, Sendable {
-        /// Legacy input repairs a store below `oneRuleRecipe` still owes (`legacyRepairs(from:)`).
+        /// The repairs of stored inputs a store still owes (`legacyRepairs(from:)`).
         case legacyRepairs
         /// Every AgeLess week is deleted, so the daily pass rebuilds them all from the banked inputs.
         case healthspanReset
@@ -445,6 +484,9 @@ public enum AnalysisRecipe {
         case cardioLoad
         /// The energy history over every day with raw strap data, at least the standard refresh window.
         case energyHistory
+        /// The journal's food answers over the whole food log (`JournalSources.refreshFood`, AI-41), before the
+        /// journal effects read them.
+        case journalFood
         /// What each journal behaviour does to the mornings after it, over the whole journal
         /// (`JournalEffectsPass`), after the daily step stored every day's scores it compares.
         case journalEffects
@@ -484,6 +526,8 @@ public enum AnalysisRecipe {
         case workoutEnergy
         /// AI-19: Apple daily projections retained from before their repair.
         case healthProjections
+        /// AI-42: WHOOP 4.0 stand-in intervals stored as beats, marked where the store can still show them.
+        case whoop4StandInBeats
     }
 
     /// The legacy repairs a migration from `from` still owes, in order.
@@ -491,6 +535,7 @@ public enum AnalysisRecipe {
         var repairs: [LegacyRepair] = []
         if from < 15 { repairs.append(.workoutEnergy) }
         if from < 19 { repairs.append(.healthProjections) }
+        if from < 42 { repairs.append(.whoop4StandInBeats) }
         return repairs
     }
 

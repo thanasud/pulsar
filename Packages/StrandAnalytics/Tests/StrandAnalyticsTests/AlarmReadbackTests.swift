@@ -162,6 +162,7 @@ final class AlarmReadbackTests: XCTestCase {
                                              sentDeviceId: "whoop-a", reportedDeviceId: "whoop-a"), .mismatch)
     }
 
+<<<<<<< HEAD
     // MARK: - Stored status (WHOOP 5/MG Alarms screen)
 
     func testStored_missingOrNonPositiveSentEpoch_isNotSent() {
@@ -276,4 +277,32 @@ final class AlarmReadbackTests: XCTestCase {
                                  noneAt: nil, reportedDeviceId: "w5"),
             .other(epoch: sent + 121))
     }
+=======
+    /// The strap rings, the next day's time goes out at once and is refused: nothing is cleared while it may still buzz.
+    func testARepeatStaysBackWhileTheStrapMayStillBeRinging() {
+        let rang = 1_798_059_600
+        XCTAssertEqual(AlarmReadback.repeatHold(lastFired: rang, now: rang), 180)
+        XCTAssertEqual(AlarmReadback.repeatHold(lastFired: rang, now: rang + 179), 1)
+        XCTAssertEqual(AlarmReadback.repeatHold(lastFired: rang, now: rang + 180), 0)
+        XCTAssertEqual(AlarmReadback.repeatHold(lastFired: rang, now: rang - 60), 0, "a clock set back holds nothing")
+        XCTAssertEqual(AlarmReadback.repeatHold(lastFired: 0, now: 20), 0, "it never rang")
+    }
+
+    /// The report of DX23876/noop_forge#165: 07:00 sent, the strap still names 11:00.
+    func testAnArmTheStrapDidNotKeepIsSentAgainAFewTimes() {
+        let now = 1_798_037_365, seven = 1_798_059_600, eleven = 1_798_074_000
+        let kept = AlarmReadback.verdict(sentEpoch: seven, reportedEpoch: eleven,
+                                         sentDeviceId: "whoop-a", reportedDeviceId: "whoop-a")
+        for refusal in [kept, .reportsNoAlarm] {
+            XCTAssertTrue(AlarmReadback.shouldRepeatArm(refusal, sentEpoch: seven, now: now, repeats: 0))
+            XCTAssertTrue(AlarmReadback.shouldRepeatArm(refusal, sentEpoch: seven, now: now, repeats: 1))
+            XCTAssertFalse(AlarmReadback.shouldRepeatArm(refusal, sentEpoch: seven, now: now, repeats: 2))
+            XCTAssertFalse(AlarmReadback.shouldRepeatArm(refusal, sentEpoch: seven, now: seven, repeats: 0),
+                           "a wake time that has come is not armed again")
+        }
+        for other in [AlarmReadback.Verdict.matches, .differentStrap, .unattributed, .staleReadback] {
+            XCTAssertFalse(AlarmReadback.shouldRepeatArm(other, sentEpoch: seven, now: now, repeats: 0))
+        }
+    }
+>>>>>>> v13.2.0-dx
 }

@@ -3,13 +3,14 @@ package com.noop.push
 import android.content.Context
 import android.content.SharedPreferences
 import com.noop.data.SecurePrefs
-import java.security.MessageDigest
 import java.util.UUID
 
 /** Stores configuration without ever placing the bearer token in ordinary preferences. */
 class SelfHostedPushSettings private constructor(
     private val prefs: SharedPreferences,
     private val secrets: Lazy<SharedPreferences>,
+    /** The core's endpoint rule ([PushEndpointPolicy.validate]); tests supply their own, the JVM has no core. */
+    private val validate: (String) -> PushEndpointPolicy.Result = PushEndpointPolicy::validate,
 ) {
     enum class RunState { IDLE, QUEUED, RUNNING, CONTINUING, RETRYING, COMPLETE, FAILED }
 
@@ -26,13 +27,17 @@ class SelfHostedPushSettings private constructor(
         val currentStream: String?,
         val supportedStreams: List<String>?,
         val capabilitiesCheckedAt: Long?,
+        /** How many streams the receiver's protocol version offers, for "N of M"; 0 when not known. */
+        val capabilitiesOffered: Int = 0,
+        /** The agent inbox switch; it holds only while push itself is set up and on. */
+        val inboxEnabled: Boolean = false,
     ) {
         val ready: Boolean get() = enabled && endpoint != null && hasToken
     }
 
     fun snapshot(): Snapshot {
         val enabled = prefs.getBoolean(KEY_ENABLED, false)
-        val endpoint = (PushEndpointPolicy.validate(prefs.getString(KEY_ENDPOINT, "").orEmpty()) as? PushEndpointPolicy.Result.Valid)?.endpoint
+        val endpoint = (validate(prefs.getString(KEY_ENDPOINT, "").orEmpty()) as? PushEndpointPolicy.Result.Valid)?.endpoint
         val capabilities = capabilitiesFor(endpoint)
         return Snapshot(
             enabled = enabled,
@@ -50,6 +55,8 @@ class SelfHostedPushSettings private constructor(
             supportedStreams = capabilities,
             capabilitiesCheckedAt = prefs.getLong(KEY_CAPABILITIES_AT, 0L)
                 .takeIf { it > 0 && capabilities != null },
+            capabilitiesOffered = prefs.getInt(KEY_CAPABILITIES_OFFERED, 0).takeIf { capabilities != null } ?: 0,
+            inboxEnabled = enabled && prefs.getBoolean(KEY_INBOX, false),
         )
     }
 
@@ -65,7 +72,23 @@ class SelfHostedPushSettings private constructor(
     /** Plain-pref gate used by stale workers before opening Room or Android Keystore. */
     fun enabledEndpoint(): PushEndpointPolicy.ValidEndpoint? {
         if (!prefs.getBoolean(KEY_ENABLED, false)) return null
-        return (PushEndpointPolicy.validate(endpointText()) as? PushEndpointPolicy.Result.Valid)?.endpoint
+        return (validate(endpointText()) as? PushEndpointPolicy.Result.Valid)?.endpoint
+    }
+
+    /** Whether a push run also asks the endpoint's inbox for food blocks. Off by default; needs push on. */
+    fun inboxEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false) && prefs.getBoolean(KEY_INBOX, false)
+
+    /** Turning the inbox on needs a configured, enabled push; false when that is missing. */
+    fun setInboxEnabled(enabled: Boolean): Boolean = synchronized(statusLock) {
+        if (enabled && !snapshot().ready) return@synchronized false
+        check(prefs.edit().putBoolean(KEY_INBOX, enabled).commit()) { "Could not persist the inbox switch" }
+        true
+    }
+
+    fun legacyProgressAdopted(): Boolean = prefs.getBoolean(KEY_LEGACY_ADOPTED, false)
+
+    fun markLegacyProgressAdopted() {
+        prefs.edit().putBoolean(KEY_LEGACY_ADOPTED, true).apply()
     }
 
     fun token(): String? = secrets.value.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() }
@@ -83,7 +106,7 @@ class SelfHostedPushSettings private constructor(
 
     /** Saving a different normalized URL changes the progress namespace; token rotation does not. */
     fun saveEndpoint(raw: String): PushEndpointPolicy.Result {
-        val validation = PushEndpointPolicy.validate(raw)
+        val validation = validate(raw)
         val normalized = (validation as? PushEndpointPolicy.Result.Valid)?.endpoint?.url
             ?: return validation
         val edit = prefs.edit().putString(KEY_ENDPOINT, normalized)
@@ -114,16 +137,8 @@ class SelfHostedPushSettings private constructor(
         true
     }
 
-    fun progressNamespace(
-        sourceId: String,
-        endpoint: PushEndpointPolicy.ValidEndpoint,
-        protocolVersion: String = PushProtocol.VERSION,
-        receiverStateId: String = PushCapabilities.UNSCOPED_RECEIVER_STATE_ID,
-    ): String =
-        MessageDigest.getInstance("SHA-256").digest(
-            "$sourceId\u0000${endpoint.url}\u0000$protocolVersion\u0000$receiverStateId".toByteArray(),
-        )
-            .take(12).joinToString("") { "%02x".format(it) }
+    // The progress namespace (source, endpoint, protocol version, receiver state) is the core's
+    // (`PushNamespace.of`, `Packages/StrandPush`), together with the cursors and the cycle state.
 
     fun recordSuccess(atMillis: Long = System.currentTimeMillis()) = updateWhileEnabled {
         it.putLong(KEY_LAST_SUCCESS, atMillis).remove(KEY_LAST_ERROR)
@@ -147,19 +162,22 @@ class SelfHostedPushSettings private constructor(
     fun recordRunning() = updateWhileEnabled { it.putString(KEY_RUN_STATE, RunState.RUNNING.name) }
 
     fun recordCurrentStream(stream: String) = updateWhileEnabled {
-        require(stream in PushCapabilities.ALL.wireNames) { "unknown push stream" }
+        require(stream.matches(STREAM_NAME)) { "unknown push stream" }
         if (prefs.getString(KEY_CURRENT_STREAM, null) == stream) return@updateWhileEnabled it
         it.putString(KEY_CURRENT_STREAM, stream)
     }
 
     fun recordCapabilities(
         endpoint: PushEndpointPolicy.ValidEndpoint,
-        capabilities: PushCapabilities,
+        streams: List<String>,
+        offered: Int = 0,
         atMillis: Long = System.currentTimeMillis(),
     ) = synchronized(statusLock) {
+        require(streams.all { it.matches(STREAM_NAME) }) { "unknown push stream" }
         check(prefs.edit()
             .putString(KEY_CAPABILITIES_ENDPOINT, endpoint.url)
-            .putString(KEY_CAPABILITIES_STREAMS, capabilities.wireNames.joinToString(","))
+            .putString(KEY_CAPABILITIES_STREAMS, streams.joinToString(","))
+            .putInt(KEY_CAPABILITIES_OFFERED, offered.coerceAtLeast(0))
             .putLong(KEY_CAPABILITIES_AT, atMillis)
             .commit()) { "Could not persist receiver capabilities" }
     }
@@ -203,63 +221,12 @@ class SelfHostedPushSettings private constructor(
         val encoded = prefs.getString(KEY_CAPABILITIES_STREAMS, "").orEmpty()
         if (encoded.isEmpty()) return emptyList()
         val names = encoded.split(',')
-        val known = PushCapabilities.ALL.wireNames.toSet()
-        return names.takeIf { it.size == it.distinct().size && it.all(known::contains) }
+        return names.takeIf { it.size == it.distinct().size && it.all { name -> name.matches(STREAM_NAME) } }
     }
 
     private fun clearCapabilities() {
         prefs.edit().remove(KEY_CAPABILITIES_ENDPOINT)
             .remove(KEY_CAPABILITIES_STREAMS).remove(KEY_CAPABILITIES_AT).apply()
-    }
-
-    fun nextDeviceIndex(namespace: String): Int = prefs.getInt("$KEY_NEXT_DEVICE.$namespace", 0).coerceAtLeast(0)
-
-    fun saveNextDeviceIndex(namespace: String, index: Int) {
-        require(index >= 0)
-        prefs.edit().putInt("$KEY_NEXT_DEVICE.$namespace", index).apply()
-    }
-
-    fun cycleNeedsAnotherPass(namespace: String): Boolean =
-        prefs.getBoolean("$KEY_CYCLE_MORE.$namespace", false)
-
-    fun saveCycleNeedsAnotherPass(namespace: String, needed: Boolean) {
-        prefs.edit().putBoolean("$KEY_CYCLE_MORE.$namespace", needed).apply()
-    }
-
-    fun cycleHadRejection(namespace: String): Boolean = prefs.getBoolean("$KEY_CYCLE_REJECTED.$namespace", false)
-
-    fun saveCycleHadRejection(namespace: String, rejected: Boolean) {
-        prefs.edit().putBoolean("$KEY_CYCLE_REJECTED.$namespace", rejected).apply()
-    }
-
-    /** Persists only a safe category/status, never an exception message or response body. */
-    fun cycleFailure(namespace: String): PushFailure? {
-        val code = prefs.getString("$KEY_CYCLE_FAILURE_CODE.$namespace", null)
-            ?.let { stored -> PushFailureCode.entries.firstOrNull { it.name == stored } }
-            ?: return null
-        val status = prefs.getInt("$KEY_CYCLE_FAILURE_STATUS.$namespace", 0)
-            .takeIf { it in 100..599 }
-        val receiverCode = prefs.getString("$KEY_CYCLE_FAILURE_RECEIVER_CODE.$namespace", null)
-            ?.takeIf { it.matches(Regex("[a-z][a-z0-9_]{0,63}")) }
-        return PushFailure(code, status, receiverCode)
-    }
-
-    fun saveCycleFailure(namespace: String, failure: PushFailure?) {
-        val editor = prefs.edit()
-        if (failure == null) {
-            editor.remove("$KEY_CYCLE_FAILURE_CODE.$namespace")
-                .remove("$KEY_CYCLE_FAILURE_STATUS.$namespace")
-                .remove("$KEY_CYCLE_FAILURE_RECEIVER_CODE.$namespace")
-        } else {
-            editor.putString("$KEY_CYCLE_FAILURE_CODE.$namespace", failure.code.name)
-            failure.httpStatus?.let {
-                editor.putInt("$KEY_CYCLE_FAILURE_STATUS.$namespace", it)
-            } ?: editor.remove("$KEY_CYCLE_FAILURE_STATUS.$namespace")
-            failure.receiverCode?.let {
-                editor.putString("$KEY_CYCLE_FAILURE_RECEIVER_CODE.$namespace", it)
-            } ?: editor.remove("$KEY_CYCLE_FAILURE_RECEIVER_CODE.$namespace")
-        }
-        check(editor.commit()) { "Could not persist push failure category" }
     }
 
     companion object {
@@ -279,12 +246,11 @@ class SelfHostedPushSettings private constructor(
         private const val KEY_CAPABILITIES_ENDPOINT = "capabilities_endpoint"
         private const val KEY_CAPABILITIES_STREAMS = "capabilities_streams"
         private const val KEY_CAPABILITIES_AT = "capabilities_at"
-        private const val KEY_NEXT_DEVICE = "next_device"
-        private const val KEY_CYCLE_MORE = "cycle_more"
-        private const val KEY_CYCLE_REJECTED = "cycle_rejected"
-        private const val KEY_CYCLE_FAILURE_CODE = "cycle_failure_code"
-        private const val KEY_CYCLE_FAILURE_STATUS = "cycle_failure_status"
-        private const val KEY_CYCLE_FAILURE_RECEIVER_CODE = "cycle_failure_receiver_code"
+        private const val KEY_CAPABILITIES_OFFERED = "capabilities_offered"
+        private const val KEY_INBOX = "inbox_enabled"
+        private const val KEY_LEGACY_ADOPTED = "legacy_progress_adopted"
+        /** A stream's wire name as the core's registry spells them (`hrSample`, `food`, ...). */
+        private val STREAM_NAME = Regex("[a-z][A-Za-z0-9]{0,63}")
         private const val MAX_STATUS_CHARS = 300
         private val statusLock = Any()
 
@@ -293,7 +259,19 @@ class SelfHostedPushSettings private constructor(
             lazy(LazyThreadSafetyMode.SYNCHRONIZED) { SecurePrefs.of(context.applicationContext, SECRETS) },
         )
 
-        internal fun forTest(prefs: SharedPreferences, secrets: SharedPreferences) =
-            SelfHostedPushSettings(prefs, lazyOf(secrets))
+        internal fun forTest(
+            prefs: SharedPreferences,
+            secrets: SharedPreferences,
+            validate: (String) -> PushEndpointPolicy.Result = ::testValidate,
+        ) = SelfHostedPushSettings(prefs, lazyOf(secrets), validate)
+
+        /** For JVM tests only, where the core is absent: any https URL, as given, trimmed. */
+        private fun testValidate(raw: String): PushEndpointPolicy.Result {
+            val url = raw.trim()
+            if (!url.startsWith("https://")) return PushEndpointPolicy.Result.Invalid(PushEndpointPolicy.Problem.UNSUPPORTED_SCHEME)
+            val host = url.removePrefix("https://").substringBefore('/').substringBefore(':')
+            if (host.isEmpty()) return PushEndpointPolicy.Result.Invalid(PushEndpointPolicy.Problem.MISSING_HOST)
+            return PushEndpointPolicy.Result.Valid(PushEndpointPolicy.ValidEndpoint(url, host))
+        }
     }
 }

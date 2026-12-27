@@ -32,8 +32,7 @@ object CoreTrendsChange {
     internal fun parse(json: JSONObject): Summary? {
         if (json.has("error")) return null
         val list = json.optJSONArray("rows")
-        val rows = (0 until (list?.length() ?: 0)).map { i ->
-            val r = list!!.getJSONObject(i)
+        val rows = list.jsonObjects().map { r ->
             Row(key = r.optString("key"), source = r.optString("source"), change = r.optDouble("change", 0.0),
                 verdict = when (r.optString("verdict")) {
                     "better" -> Verdict.Better

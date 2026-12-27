@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="phone_alarm_follow_label">Использовать будильник телефона</string>
-    <string name="phone_alarm_follow_help">Ремешок вибрирует, когда звонит следующий будильник телефона, так что будильник ставится один раз. Если на телефоне нет будильника, ремешок молчит.</string>
+    <string name="phone_alarm_follow_help">Браслет вибрирует, когда звонит следующий будильник телефона, так что будильник ставится один раз. Если на телефоне нет будильника, браслет молчит.</string>
     <string name="phone_alarm_follow_next">Следующая вибрация %1$s, по будильнику телефона.</string>
-    <string name="phone_alarm_follow_none">На телефоне не установлен будильник, поэтому ремешок не завибрирует.</string>
+    <string name="phone_alarm_follow_none">На телефоне не установлен будильник, поэтому браслет не завибрирует.</string>
 </resources>

@@ -117,7 +117,8 @@ final class CoreCycleTests: XCTestCase {
     func testTheLogRoundTripsAndFlowStartsACycle() async throws {
         let store = try await WhoopStore.inMemory()
         let reader = StoreReader(store: store, activeDeviceId: "my-whoop", registeredWhoopIds: [])
-        let today = StoreReader.localDayKey(Date())
+        // The page's today is the logical day (04:00 roll), so the test also passes when it runs after midnight.
+        let today = LogicalDay.key(Date())
         let log = CoreCycle.LogDay(flow: 3, symptoms: ["cramps", "bogus"], moods: ["calm"], ovulationTest: false)
         let empty = CoreCycle.LogDay(flow: nil, symptoms: [], moods: [], ovulationTest: false)
         let started = await CoreCycle.save(store: store, day: today, log: log, previous: empty, starts: [])
@@ -135,6 +136,31 @@ final class CoreCycleTests: XCTestCase {
         let cleared = await CoreCycle.read(reader: reader, showFertile: false, learning: false, dismissedWorkouts: [])
         XCTAssertNil(cleared.todayLog.flow)
         XCTAssertEqual(cleared.starts, [today])
+    }
+
+    /// The cycle page's day is the logical day: a period logged at 01:30 on the 21st belongs to the 20th, the day
+    /// Today still shows, and the page opened at 04:30 on the 21st is on the 21st (cycle day 2).
+    func testTheCyclePageDayRollsAt4AM() async throws {
+        let store = try await WhoopStore.inMemory()
+        let reader = StoreReader(store: store, activeDeviceId: "my-whoop", registeredWhoopIds: [])
+        let calendar = Calendar.current
+        let night = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 11, day: 21, hour: 1, minute: 30)))
+        let morning = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 11, day: 21, hour: 4, minute: 30)))
+        let atNight = await CoreCycle.read(reader: reader, showFertile: false, learning: false, dismissedWorkouts: [],
+                                           now: night)
+        XCTAssertEqual(atNight.today, "2026-11-20")
+        let log = CoreCycle.LogDay(flow: 3, symptoms: [], moods: [], ovulationTest: false)
+        let empty = CoreCycle.LogDay(flow: nil, symptoms: [], moods: [], ovulationTest: false)
+        _ = await CoreCycle.save(store: store, day: atNight.today, log: log, previous: empty, starts: [])
+        let stillNight = await CoreCycle.read(reader: reader, showFertile: false, learning: false, dismissedWorkouts: [],
+                                              now: night)
+        XCTAssertEqual(stillNight.todayLog.flow, 3)
+        XCTAssertEqual(stillNight.snapshot.cycleDay, 1)
+        let next = await CoreCycle.read(reader: reader, showFertile: false, learning: false, dismissedWorkouts: [],
+                                        now: morning)
+        XCTAssertEqual(next.today, "2026-11-21")
+        XCTAssertNil(next.todayLog.flow)
+        XCTAssertEqual(next.snapshot.cycleDay, 2)
     }
 
     func testTheIllnessReadingReadsItsOwnCycleContextBehindTheGate() async throws {

@@ -428,8 +428,8 @@ public enum HealthWriteback {
     // MARK: - Beat-to-beat (heartbeat series)
 
     /// One heartbeat-series sample: its start (unix seconds) and each beat's offset from it.
-    public struct HeartbeatSeriesChunk: Equatable {
-        public struct Beat: Equatable {
+    public struct HeartbeatSeriesChunk: Equatable, Sendable {
+        public struct Beat: Equatable, Sendable {
             public let offset: Double
             /// The beat does not follow the previous one directly: beats between them were not recorded.
             public let precededByGap: Bool

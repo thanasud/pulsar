@@ -36,6 +36,22 @@ public enum DaytimeStress {
 
     /// Minimum HR samples in an hour before its mean HR is trusted (~5 min at 1 Hz).
     public static let minHourHRSamples: Int = 300
+    /// A watch day (`analyze`'s `movement` given): an hour scores from this many readings spread over at least
+    /// `minSparseHourSpanSeconds`, since a watch reads heart rate every few minutes rather than every second. Its
+    /// readings lean to a still wrist, which is when stress shows in the pulse; walking hours are masked by the
+    /// watch's own steps and energy instead of a wrist accelerometer. An estimate, shown as one.
+    public static let minSparseHourReadings: Int = 6
+    public static let minSparseHourSpanSeconds: Int = 2_400
+    /// A five-minute bucket of the watch's movement counts as walking from this many steps or this much active
+    /// energy: about 50 steps or 3 kcal a minute.
+    public static let movementWalkSteps: Int = 250
+    public static let movementWalkKcal: Double = 15
+
+    /// Whether today holds enough heart rate to score any hour: the dense floor, or on a watch day the sparse one.
+    public static func hasEnoughForAnHour(_ hr: [HRSample], watchDay: Bool) -> Bool {
+        hr.count >= (watchDay ? minSparseHourReadings : minHourHRSamples)
+    }
+
     /// Bucket width for the timeline, in seconds (one hour).
     public static let bucketSeconds: Int = 3_600
     /// How far the DISPLAY timeline slides its window between points.
@@ -357,7 +373,10 @@ public enum DaytimeStress {
                                gravity: [GravitySample] = [],
                                tzOffsetSeconds: Int = 0,
                                mode: ScoringMode = .dayRelative,
-                               includeTimeline: Bool = false) -> Result {
+                               includeTimeline: Bool = false,
+                               // A watch day's movement (`WatchMovement`): its hours score from sparse
+                               // readings and its walking is masked from steps. nil for every other day.
+                               movement: [SparseHeartRateFill.Activity]? = nil) -> Result {
         // v7.0.2 perf (#707): buckets the day's full HR + R-R streams into per-hour aggregates and runs an
         // RMSSD per hour — invoked from the Stress view, so a `body` re-evaluation re-buckets the whole day.
         // Memoize on the streams' fingerprint + tz offset + scoring mode; result is a small `Result`, raw
@@ -382,10 +401,13 @@ public enum DaytimeStress {
             // The flag is part of the KEY, not just the call. Without it a screen read (false)
             // would seed the cache with a hourly-only result and the next widget read (true) would be
             // handed it, silently losing the sliding series with nothing to show why.
-            tz: tzOffsetSeconds, mode: modeKey, includeTimeline: includeTimeline)
+            tz: tzOffsetSeconds, mode: modeKey, includeTimeline: includeTimeline,
+            movement: movement.map { m in StreamFingerprint.of(m, ts: { $0.start }, quant: {
+                ($0.steps ?? -1) &* 31 &+ Int((($0.activeKcal ?? -1) * 10).rounded())
+            }) })
         return analyzeCache.value(key) {
             analyzeUncached(hr: hr, rr: rr, gravity: gravity, tzOffsetSeconds: tzOffsetSeconds,
-                            mode: mode, includeTimeline: includeTimeline)
+                            mode: mode, includeTimeline: includeTimeline, movement: movement)
         }
     }
 
@@ -399,6 +421,7 @@ public enum DaytimeStress {
     private struct StressKey: Hashable {
         let hr: StreamFingerprint; let rr: StreamFingerprint; let gravity: StreamFingerprint
         let tz: Int; let mode: ModeKey; let includeTimeline: Bool
+        let movement: StreamFingerprint?
     }
 
     /// Hashable fingerprint of `ScoringMode` for the memo cache — `BaselineState` itself isn't
@@ -414,7 +437,8 @@ public enum DaytimeStress {
     private static func analyzeUncached(hr: [HRSample], rr: [RRInterval],
                                         gravity: [GravitySample],
                                         tzOffsetSeconds: Int, mode: ScoringMode,
-                                        includeTimeline: Bool) -> Result {
+                                        includeTimeline: Bool,
+                                        movement: [SparseHeartRateFill.Activity]?) -> Result {
         guard !hr.isEmpty else { return .empty }
 
         // 1) Bucket HR + R-R into LOCAL hour-of-day buckets, keyed by the bucket start
@@ -429,6 +453,17 @@ public enum DaytimeStress {
             for s in rr { m[bucketOf(s.ts + tzOffsetSeconds, phase: phase), default: []].append(Double(s.rrMs)) }
             return m
         }
+        // A watch hour's readings must spread over the hour, so a few seconds of readings cannot stand for it.
+        func hrSpans(_ phase: Int) -> [Int: (lo: Int, hi: Int)] {
+            var m: [Int: (lo: Int, hi: Int)] = [:]
+            guard movement != nil else { return m }
+            for s in hr {
+                let b = bucketOf(s.ts + tzOffsetSeconds, phase: phase)
+                let e = m[b] ?? (s.ts, s.ts)
+                m[b] = (min(e.lo, s.ts), max(e.hi, s.ts))
+            }
+            return m
+        }
         let hrByBucket = hrBuckets(0)
         let rrByBucket = rrBuckets(0)
 
@@ -436,19 +471,23 @@ public enum DaytimeStress {
         //    beats can't fabricate variability). An hour with < minHourHRSamples HR is
         //    left unscored (noData) — never invented.
         struct HourAgg { let bucket: Int; let meanHR: Double?; let rmssd: Double?; let nHR: Int }
-        func aggregate(_ hrGrid: [Int: [Double]], _ rrGrid: [Int: [Double]]) -> [HourAgg] {
+        func aggregate(_ hrGrid: [Int: [Double]], _ rrGrid: [Int: [Double]],
+                       _ spans: [Int: (lo: Int, hi: Int)]) -> [HourAgg] {
             let ordered = hrGrid.keys.sorted()
             var out: [HourAgg] = []
             out.reserveCapacity(ordered.count)
             for b in ordered {
                 let hrs = hrGrid[b] ?? []
-                let mHR = hrs.count >= minHourHRSamples ? mean(hrs) : nil
+                let covered = hrs.count >= minHourHRSamples
+                    || (movement != nil && hrs.count >= minSparseHourReadings
+                        && (spans[b].map { $0.hi - $0.lo } ?? 0) >= minSparseHourSpanSeconds)
+                let mHR = covered ? mean(hrs) : nil
                 let rrRes = HRVAnalyzer.analyze(rawRR: rrGrid[b] ?? [])
                 out.append(HourAgg(bucket: b, meanHR: mHR, rmssd: rrRes.rmssd, nHR: hrs.count))
             }
             return out
         }
-        let aggs = aggregate(hrByBucket, rrByBucket)
+        let aggs = aggregate(hrByBucket, rrByBucket, hrSpans(0))
 
         // 2b) Motion gate: bucket the day's gravity-derived activity by the SAME local hour and mark
         //     each hour AMBULATORY when at least `activityMaskFraction` of its records clear the
@@ -479,7 +518,24 @@ public enum DaytimeStress {
             }
             return out
         }
-        let activeFracByBucket = activeFractions(0)
+        // A watch day's walking, from its five-minute movement buckets: the share of an hour's buckets that
+        // walked. Merged with the wrist gravity by taking the larger share.
+        func movementFractions(_ phase: Int) -> [Int: Double] {
+            guard let movement, !movement.isEmpty else { return [:] }
+            var counts: [Int: (active: Int, total: Int)] = [:]
+            for bucket in movement {
+                let b = bucketOf(bucket.start + tzOffsetSeconds, phase: phase)
+                var e = counts[b] ?? (0, 0)
+                e.total += 1
+                if (bucket.steps ?? 0) >= movementWalkSteps || (bucket.activeKcal ?? 0) >= movementWalkKcal { e.active += 1 }
+                counts[b] = e
+            }
+            return counts.compactMapValues { $0.total > 0 ? Double($0.active) / Double($0.total) : nil }
+        }
+        func motionFractions(_ phase: Int) -> [Int: Double] {
+            activeFractions(phase).merging(movementFractions(phase), uniquingKeysWith: { max($0, $1) })
+        }
+        let activeFracByBucket = motionFractions(0)
         func isAmbulatory(_ bucket: Int) -> Bool {
             (activeFracByBucket[bucket] ?? 0) >= activityMaskFraction
         }
@@ -598,8 +654,9 @@ public enum DaytimeStress {
         let timeline: [HourPoint] = {
             guard includeTimeline,
                   timelineStepSeconds > 0, timelineStepSeconds < bucketSeconds else { return points }
-            let midAggs = aggregate(hrBuckets(timelineStepSeconds), rrBuckets(timelineStepSeconds))
-            return (points + scoreGrid(midAggs, activeFractions(timelineStepSeconds)))
+            let midAggs = aggregate(hrBuckets(timelineStepSeconds), rrBuckets(timelineStepSeconds),
+                                    hrSpans(timelineStepSeconds))
+            return (points + scoreGrid(midAggs, motionFractions(timelineStepSeconds)))
                 .sorted { $0.startTs < $1.startTs }
         }()
 

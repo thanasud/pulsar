@@ -154,8 +154,8 @@ enum JourneyExplain {
     /// to make in prose.
     ///
     /// It compares two fractions: how far along the baseline→target range the CURRENT measurement sits,
-    /// and how much of the createdAt→targetDate runway has elapsed. Nothing is predicted and nothing is
-    /// extrapolated; if either fraction can't be computed from real data, the answer is `.notMeasurable`,
+    /// and how much of the time from the goal's start (`measurementStart`, the start its course counts from too) to
+    /// its target date has elapsed. Nothing is predicted and nothing is extrapolated; if either fraction can't be computed from real data, the answer is `.notMeasurable`,
     /// which is a correct and common answer.
     static func trend(goal: CoachGoal, current: Double?, now: Date = Date()) -> Trend {
         guard goal.kind.isQuantified,
@@ -170,8 +170,8 @@ enum JourneyExplain {
             return Trend(verdict: .notMeasurable,
                          line: String(localized: "Without a target date there's no pace to measure against — only where you are now."))
         }
-        let total = targetDate.timeIntervalSince(goal.createdAt)
-        let elapsed = now.timeIntervalSince(goal.createdAt)
+        let total = targetDate.timeIntervalSince(goal.measurementStart)
+        let elapsed = now.timeIntervalSince(goal.measurementStart)
         guard total > 0, elapsed > 0 else {
             return Trend(verdict: .notMeasurable,
                          line: String(localized: "The runway for this goal has no length yet, so there's nothing to compare against."))

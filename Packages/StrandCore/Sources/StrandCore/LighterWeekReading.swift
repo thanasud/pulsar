@@ -59,9 +59,9 @@ public enum LighterWeekReading {
         DietPlan.decode(dietPlanJSON)?.goal == .lose
     }
 
-    static func sessions(of id: String, library: [TrainingExercise], workouts: [HevyWorkout],
-                         templates: [String: HevyExerciseTemplate],
-                         tzOffsetSeconds: Int) -> [LighterWeekOffer.Session] {
+    public static func sessions(of id: String, library: [TrainingExercise], workouts: [HevyWorkout],
+                                templates: [String: HevyExerciseTemplate],
+                                tzOffsetSeconds: Int) -> [LighterWeekOffer.Session] {
         var best: [String: Double] = [:]
         for sibling in ExerciseIdentity.siblings(of: id, in: library) {
             for point in StrengthSession.exerciseHistory(templateId: sibling, workouts: workouts, templates: templates,

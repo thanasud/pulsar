@@ -116,8 +116,8 @@ final class CoreSleepEditTests: XCTestCase {
         XCTAssertTrue(answer.contains("\"ok\":true"), answer)
     }
 
-    /// A block the night names but the store no longer holds makes the correction partial, not whole.
-    func testAPartlyReachableCorrectionSaysSo() async throws {
+    /// A block the store no longer holds is no longer part of the night: the correction reached all there is.
+    func testACorrectionPastABlockThatHasGoneIsWhole() async throws {
         let (store, reader) = try await store()
         let blocks: [[String: Any]] = [["deviceId": computed as Any, "startTs": bed],
                                        ["deviceId": computed as Any, "startTs": bed - 7_200]]
@@ -126,8 +126,21 @@ final class CoreSleepEditTests: XCTestCase {
                                            "now": wake + 3_600, "deviceId": imported],
                                           store: store, reader: reader)
         let answer = try XCTUnwrap(raw)
-        XCTAssertTrue(answer.contains("\"outcome\":\"partial\""), answer)
+        XCTAssertTrue(answer.contains("\"outcome\":\"saved\""), answer)
         XCTAssertTrue(answer.contains("\"ok\":true"), answer)
+    }
+
+    /// The night was detected again while the page stood open: its block is found by the hours it covered.
+    func testABlockReplacedSinceIsFoundByItsWindow() async throws {
+        let (store, reader) = try await store()
+        let blocks: [[String: Any]] = [["deviceId": computed as Any, "startTs": bed - 40,
+                                        "effectiveStartTs": bed - 40, "endTs": wake]]
+        let raw = await CoreSleepEdit.run("sleep.editTimes",
+                                          ["blocks": blocks, "start": bed + 600, "end": wake,
+                                           "now": wake + 3_600, "deviceId": imported],
+                                          store: store, reader: reader)
+        let answer = try XCTUnwrap(raw)
+        XCTAssertTrue(answer.contains("\"outcome\":\"saved\""), answer)
     }
 
     /// The blocks say, per row, whether the wearer's own hand made them: the delete question needs that

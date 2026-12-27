@@ -47,6 +47,9 @@ public struct WatchTrainingPack: Codable, Equatable, Sendable {
     public var exercises: [TrainingExercise]
     public var history: [NativeWorkout]
     public var plannedRoutineIds: [UUID]
+    /// The phone's day (yyyy-MM-dd) `plannedRoutineIds` were read for. Nil from an older phone, or when nothing is
+    /// planned.
+    public var plannedDay: String?
     public var settings: Settings
     public var cardioSports: [CardioSport]
     /// Records, progress and the week's muscles. Nil from a phone that predates them.
@@ -68,13 +71,14 @@ public struct WatchTrainingPack: Codable, Equatable, Sendable {
                 exercises: [TrainingExercise], history: [NativeWorkout], plannedRoutineIds: [UUID],
                 settings: Settings, cardioSports: [CardioSport], progress: WatchStrengthProgress? = nil,
                 studioDay: String? = nil, studioSessions: [StudioSession]? = nil,
-                athleteProfile: AthleteProfile? = nil) {
+                athleteProfile: AthleteProfile? = nil, plannedDay: String? = nil) {
         self.revision = revision
         self.generatedAt = generatedAt
         self.routines = routines
         self.exercises = exercises
         self.history = history
         self.plannedRoutineIds = plannedRoutineIds
+        self.plannedDay = plannedDay
         self.settings = settings
         self.cardioSports = cardioSports
         self.progress = progress
@@ -88,6 +92,13 @@ public struct WatchTrainingPack: Codable, Equatable, Sendable {
     public func studioSessions(on day: String) -> [StudioSession] {
         guard studioDay == day else { return [] }
         return studioSessions ?? []
+    }
+
+    /// The routines planned for `day`: none when the phone read them for another day. A watch away from the phone
+    /// overnight offered yesterday's workout as today's.
+    public func plannedRoutineIds(on day: String) -> [UUID] {
+        guard let plannedDay else { return plannedRoutineIds }
+        return plannedDay == day ? plannedRoutineIds : []
     }
 
     /// A content revision: FNV-1a 64 over the encoded pack with revision and time blanked, so the same
@@ -120,14 +131,17 @@ public struct WatchCompletedWorkout: Codable, Equatable, Sendable {
         public var avgHr: Double?
         public var maxHr: Double?
         public var elevationGainMeters: Double?
+        /// Recorded time, pauses left out. Nil from an older watch.
+        public var durationS: Double?
         public init(sportId: String, distanceMeters: Double?, activeKcal: Double?, avgHr: Double?, maxHr: Double?,
-                    elevationGainMeters: Double?) {
+                    elevationGainMeters: Double?, durationS: Double? = nil) {
             self.sportId = sportId
             self.distanceMeters = distanceMeters
             self.activeKcal = activeKcal
             self.avgHr = avgHr
             self.maxHr = maxHr
             self.elevationGainMeters = elevationGainMeters
+            self.durationS = durationS
         }
     }
 

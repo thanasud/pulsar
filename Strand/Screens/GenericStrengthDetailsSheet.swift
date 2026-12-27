@@ -94,9 +94,9 @@ struct GenericStrengthDetailsSheet: View {
                     }
                     .labelsHidden()
                 }
-                Text("Effort scale")
+                Text("Set effort")
                     .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
-                Picker("Effort scale", selection: draft.usesRIR) {
+                Picker("Set effort", selection: draft.usesRIR) {
                     Text("RIR").tag(true); Text("RPE").tag(false)
                 }
                 .pickerStyle(.segmented)

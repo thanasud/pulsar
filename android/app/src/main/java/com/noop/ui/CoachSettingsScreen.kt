@@ -1,6 +1,9 @@
 package com.noop.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.Switch
 import com.noop.R
+import com.noop.ai.AiProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,9 +28,12 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.noop.ui.forge.ForgeCard
 import com.noop.ui.forge.ForgeMetrics
+import com.noop.ui.forge.ForgePageLoading
 import com.noop.ui.forge.ForgeTokens
 import com.noop.ui.forge.HubDivider
 import com.noop.ui.forge.HubRow
+import com.noop.ui.forge.MenuHue
+import com.noop.ui.forge.MenuTopic
 import com.noop.ui.forge.resolve
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -123,26 +129,30 @@ fun CoachSettingsScreen(vm: CoachViewModel, onOpenIdentity: (() -> Unit)? = null
                     // The six pages of the iOS hub as one grouped card of Settings rows (icon tile, title, subtitle,
                     // chevron). Goal & Journey and the Today entry live elsewhere now, as on iOS.
                     val open = onOpenSection
-                    val words = rememberCoachPageWords()
+                    val words = coachPageWords()
                     ForgeCard(Modifier.fillMaxWidth(), radius = ForgeMetrics.groupedRadius, contentPadding = 0.dp) {
                         var first = true
                         @Composable fun hubRow(icon: ImageVector, tint: Color, title: String, subtitle: String, onOpen: () -> Unit) {
-                            if (!first) HubDivider()
+                            if (!first) HubDivider(com.noop.ui.forge.MenuRowLabelInset)
                             first = false
                             HubRow(icon, tint, title, subtitle, onOpen)
                         }
                         fun w(k: String, fallback: String = "") = words[k] ?: fallback
-                        if (open != null) hubRow(Icons.Rounded.Tune, ForgeTokens.Color.systemOrange.resolve(),
+                        // Symbols in their menu topics (ForgeMenuHues); no hue twice on this page.
+                        if (open != null) hubRow(Icons.Rounded.Tune, MenuTopic.coach.color(),
                             w(CW.personality), w(CW.personalityDetail)) { open(CoachSettingsSection.Coaching) }
-                        if (open != null) hubRow(Icons.Rounded.Forum, ForgeTokens.Color.systemTeal.resolve(),
+                        // coach purple is the personality's
+                        if (open != null) hubRow(Icons.Rounded.Forum, MenuHue.teal.color(),
                             w(CW.chat), w(CW.chatDetail)) { open(CoachSettingsSection.Chat) }
-                        if (open != null) hubRow(Icons.Rounded.NotificationsActive, ForgeTokens.Color.systemRed.resolve(),
+                        // no topic of its own; alerts in red
+                        if (open != null) hubRow(Icons.Rounded.NotificationsActive, MenuHue.red.color(),
                             w(CW.contact), w(CW.contactDetail)) { open(CoachSettingsSection.Contact) }
-                        if (onOpenMemory != null) hubRow(Icons.Rounded.Psychology, ForgeTokens.Color.systemPurple.resolve(),
+                        // coach purple is the personality's; what it keeps in mind
+                        if (onOpenMemory != null) hubRow(Icons.Rounded.Psychology, MenuTopic.mind.color(),
                             w(CW.memory, stringResource(R.string.coach_memory)), w(CW.memoryDetail)) { onOpenMemory() }
-                        if (open != null) hubRow(Icons.Rounded.Lock, ForgeTokens.Color.systemIndigo.resolve(),
+                        if (open != null) hubRow(Icons.Rounded.Lock, MenuTopic.neutral.color(),
                             w(CW.privacy), w(CW.privacyDetail)) { open(CoachSettingsSection.Privacy) }
-                        if (open != null) hubRow(Icons.Rounded.Link, ForgeTokens.Color.systemBlue.resolve(),
+                        if (open != null) hubRow(Icons.Rounded.Link, MenuTopic.device.color(),
                             w(CW.connection), w(CW.connectionDetail)) { open(CoachSettingsSection.Connection) }
                     }
                 }
@@ -247,27 +257,33 @@ private fun CoachForgetKeyCard(vm: CoachViewModel) {
     )
 }
 
-/**
- * Which model answers, and the control that refreshes the list of them.
- *
- * This lives HERE rather than on the setup card because of where a key exists. The setup card renders
- * only while `isConfigured` is false, which for a cloud provider means no key is stored, and the
- * Refresh control is gated on having one: `enabled = hasKey` inside a screen that only appears when
- * `!hasKey` can never be true. So for OpenAI, Anthropic and Gemini that button was permanently
- * disabled, and the live catalogue those three publish was unreachable. A key exists by definition on
- * this screen, so both the picker and the refresh work.
- *
- * The PROVIDER deliberately stays on the setup card (which the Connection page opens on a tap). A stored key records which provider it belongs to
- * and is never sent anywhere else (AiKeyStore.read(ctx, provider)), so switching provider here would
- * leave a key that cannot be used and a screen that cannot fix it.
- */
+@Composable
+private fun CatalogueSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f), style = NoopType.footnote, color = Palette.textPrimary)
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+internal fun NewModelNotice(vm: CoachViewModel) {
+    val catalogue by vm.catalogue.collectAsStateWithLifecycle()
+    val additions = catalogue.additions
+    if (additions.isEmpty()) return
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.coach_new_models, additions.take(3).joinToString()),
+             modifier = Modifier.weight(1f), style = NoopType.footnote, color = Palette.accent)
+        TextButton(onClick = vm::dismissNewModels) { Text(stringResource(R.string.forge_hint_dismiss)) }
+    }
+}
+
 @Composable
 private fun CoachModelCard(vm: CoachViewModel) {
     val context = LocalContext.current
     val provider by vm.provider.collectAsStateWithLifecycle()
     val model by vm.model.collectAsStateWithLifecycle()
-    val availableModels by vm.availableModels.collectAsStateWithLifecycle()
-    val refreshingModels by vm.refreshingModels.collectAsStateWithLifecycle()
+    val catalogue by vm.catalogue.collectAsStateWithLifecycle()
+    val refreshingModels by vm.refreshingModels.collectAsStateWithLifecycle(initialValue = false)
 
     NoopCard(padding = 14.dp, tint = Palette.chargeColor) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -279,14 +295,23 @@ private fun CoachModelCard(vm: CoachViewModel) {
                 )
                 RefreshModelsButton(
                     refreshing = refreshingModels,
-                    enabled = vm.hasKey(context),
-                    onClick = { vm.refreshModels(context) },
+                    enabled = vm.isConfigured(context),
+                    onClick = vm::refreshModels,
                 )
             }
-            ModelDropdown(
-                models = availableModels,
+            if (provider != AiProvider.CUSTOM) {
+                LaunchedEffect(provider) { vm.checkModels() }
+                CatalogueSwitch(stringResource(R.string.coach_check_models), catalogue.daily, vm::setDaily)
+                // Within the model's own line only (owner decision 2026-12-21): a newer Terra replaces Terra, never Astra.
+                CatalogueSwitch(stringResource(R.string.coach_follow_model_line), catalogue.follow, vm::setFollow)
+                Text(stringResource(R.string.coach_follow_model_line_note), style = NoopType.footnote, color = Palette.textSecondary)
+                NewModelNotice(vm)
+            }
+            ModelPicker(
+                models = catalogue.models,
                 selected = model,
-                onSelect = { vm.selectModel(context, it) },
+                onSelect = vm::selectModel,
+                acceptsModel = { id -> id.isNotBlank() },
             )
             // "Test connection" (`connectionTestRow`): one tiny request in the coach's own format.
             val settings by vm.coachSettings.collectAsStateWithLifecycle()
@@ -406,11 +431,12 @@ private fun MorningBriefCard(vm: CoachViewModel) {
                 )
             }
             if (enabled) {
+                if (NoopPrefs.coachEnabled(context)) WristChannelShortcut(CoachBriefScheduler.CHANNEL_ID)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.coach_morning_brief_time), style = NoopType.subhead, color = Palette.textPrimary, modifier = Modifier.weight(1f))
                     TimeChip(
                         minutes = minutes,
-                        accessibilityLabel = "Morning brief time",
+                        accessibilityLabel = stringResource(R.string.coach_morning_brief_time),
                         onPicked = { vm.setBriefMinutes(context, it) },
                     )
                 }
@@ -559,6 +585,7 @@ private fun CoachRemindersCard() {
     var checkIn by remember { mutableStateOf(CoachReminders.checkIn(context)) }
     var planOn by remember { mutableStateOf(CoachReminders.planRemindersEnabled(context)) }
     var info by remember { mutableStateOf<com.noop.core.CoreCoach.CheckIn?>(null) }
+    var read by remember { mutableStateOf(false) }
     val permission = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
     fun askPermission() {
@@ -572,7 +599,10 @@ private fun CoachRemindersCard() {
         info = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             com.noop.core.CoreRead.open(context); com.noop.core.CoreCoach.checkIn(checkIn.timeMinutes)
         }
+        read = true
     }
+    // Every card of "When the coach gets in touch" waits for the coach to start: this last one says so for the page.
+    if (info == null && !read) ForgePageLoading()
     val l = info?.labels ?: return
     fun save(next: CoachReminders.CheckIn) {
         val learned = next.copy(wakeMinutes = info?.wakeMinutes ?: next.wakeMinutes)
@@ -633,6 +663,7 @@ private fun CoachRemindersCard() {
                 })
             }
             if (planOn && notificationsOff) Text(l["planDenied"].orEmpty(), style = NoopType.footnote, color = Palette.statusCritical)
+            if ((planOn || checkIn.enabled) && NoopPrefs.coachEnabled(context)) WristChannelShortcut(CoachReminders.CHANNEL_ID)
         }
     }
 }

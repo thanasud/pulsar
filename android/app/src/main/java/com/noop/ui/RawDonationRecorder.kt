@@ -24,13 +24,15 @@ object RawDonationRecorder {
     private data class Window(val start: Double, val duration: Double)
 
     private var windows: List<Window> = emptyList()
-    private var sessionId: String? = null
+    /** Written last by [begin], which runs on a background thread, so [tick] sees the windows with it. */
+    @Volatile private var sessionId: String? = null
     private var sport: String = ""
     private var recordingSince: Long = 0
     private var recordedMs: Long = 0
     @Volatile private var armed = false
 
-    /** Called when a workout starts. Returns quietly when this sport was not ticked. */
+    /** Called when a workout starts, off the main thread (it waits for the core). Returns quietly when this sport was
+     *  not ticked. */
     fun begin(sport: String, expectedSeconds: Double = 2700.0) {
         val answer = SwiftCore.call("donation.plan",
                                     JSONObject().put("sport", sport).put("expected", expectedSeconds).toString())
@@ -67,7 +69,9 @@ object RawDonationRecorder {
         val id = sessionId ?: return reset()
         if (armed) close(ble)
         val seconds = (recordedMs / 1000L).toInt()
-        if (seconds >= 30) {
+        val sport = this.sport
+        // The files are read and the core told on a thread of their own: the workout ends on the main thread.
+        if (seconds >= 30) kotlin.concurrent.thread(name = "donation-finish") { runCatching {
             val store = ImuSessionFileStore(context)
             val payload = payload(store, id)
             SwiftCore.call("donation.record", JSONObject()
@@ -78,7 +82,7 @@ object RawDonationRecorder {
             RawDonationCapture.payloadProvider = { wanted ->
                 if (wanted == id) payload(ImuSessionFileStore(context), id) else ByteArray(0)
             }
-        }
+        } }
         reset()
     }
 

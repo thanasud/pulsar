@@ -44,13 +44,18 @@ public final class AnalysisRuns {
 
     /// Queues a pass. A request for another strap keeps its own pass, and a whole-history request stays one when a
     /// later ordinary request joins it, since only the first asks for the days the second would leave alone. For the
-    /// same reason a pass that derives every day stays one when a post-offload pass joins it, either way round.
+    /// same reason a pass that derives every day stays one when a post-offload pass or one about an edit joins it,
+    /// either way round. What an edit named is never dropped: no fingerprint shows a changed workout later, and a
+    /// night older than the usual window is reached only by the pass that names it.
     public func request(_ request: Request) {
         requested += 1
         if let last = waiting.last, last.request.deviceId == request.deviceId {
             var joined = request
             joined.settings.historyRescore = request.settings.historyRescore || last.request.settings.historyRescore
             joined.settings.afterOffload = request.settings.afterOffload && last.request.settings.afterOffload
+            joined.settings.everyDay = request.settings.derivesEveryDay || last.request.settings.derivesEveryDay
+            joined.settings.editedWorkoutSpans = last.request.settings.editedWorkoutSpans + request.settings.editedWorkoutSpans
+            joined.settings.editedSleepDays = last.request.settings.editedSleepDays + request.settings.editedSleepDays
             waiting[waiting.count - 1] = (joined, requested)
         } else {
             waiting.append((request, requested))

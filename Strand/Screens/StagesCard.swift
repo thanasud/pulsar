@@ -57,6 +57,15 @@ struct StageDetailView: View {
     /// The Sleep-chart shape (Settings → Appearance → Sleep chart), so the Today host card switches with
     /// the Sleep tab and Android's `StagesHostCard`. Display-only. (#sleep-chart-style)
     @AppStorage(SleepChartStyle.storageKey) private var sleepChartStyleRaw = SleepChartStyle.classic.rawValue
+    /// A shape that wins over the stored one: the iPhone Sleep page's Mac chart passes the stepped shape the wearer
+    /// picked there, so it never falls back to the rows its other choice already draws.
+    var styleOverride: SleepChartStyle? = nil
+
+    init(night: Night, intervals: [SleepInterval], styleOverride: SleepChartStyle? = nil) {
+        self.night = night
+        self.intervals = intervals
+        self.styleOverride = styleOverride
+    }
 
     var body: some View {
         // `stageCard` carries its own per-window `.task(id:)` HR load; clearing the
@@ -74,6 +83,7 @@ struct StageDetailView: View {
         // "stages approximate (on-device)" one that describes NOOP's own sparse-motion staging.
         let stageCaption = repo.activeDeviceIsOura
             ? String(localized: "raw on-device stages")
+            : repo.activeDeviceIsAppleWatch ? String(localized: "stages from your Apple Watch")
             : String(localized: "stages approximate (on-device)")
         let subtitle = isPersisted
             ? String(localized: "\(durationText(night.timeInBed)) in bed · \(efficiencyText(night)) efficiency · \(stageCaption)")
@@ -83,7 +93,7 @@ struct StageDetailView: View {
                 // #sleep-chart-style: Classic keeps the per-stage timeline ROWS (ryanAtriumAi #988);
                 // Filled/Ribbon draw the WHOOP-style stepped hypnogram with the breakdown rows as the
                 // legend — switching with the Sleep tab and Android's StagesHostCard.
-                let chartStyle = SleepChartStyle.resolve(sleepChartStyleRaw)
+                let chartStyle = styleOverride ?? SleepChartStyle.resolve(sleepChartStyleRaw)
                 switch chartStyle {
                 case .classic:
                     stageTimelineCard(s, subtitle: subtitle, intervals: intervals, night: night)
@@ -481,7 +491,7 @@ struct StageDetailView: View {
         // Light display smoothing (90s) keeps WHOOP's fine tick texture while dropping epoch noise;
         // the hypnogram needed 300s because stages shared one staircase — rows tolerate detail.
         let smoothed = Hypnogram.displaySmoothed(intervals.sorted { $0.start < $1.start }, minDuration: 90)
-        let origin = smoothed.first?.start ?? 0
+        let origin = Night.chartOrigin
         let span = max(1, (smoothed.map(\.end).max() ?? 1) - origin)
         VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             // WHOOP's hero pair: HOURS OF SLEEP + RESTORATIVE SLEEP (deep + REM), each against
@@ -700,7 +710,7 @@ struct StageDetailView: View {
 
     private func efficiencyText(_ night: Night) -> String {
         let e = efficiencyPct(night)
-        return e.map { "\(Int($0.rounded()))%" } ?? "—"
+        return e.map { UnitFormatter.percent($0) } ?? "—"
     }
 
     /// Efficiency in percent, through the one resolver every sleep screen reads (`Night.efficiencyPct`,

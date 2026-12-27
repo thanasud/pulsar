@@ -169,8 +169,7 @@ extension Baselines {
         var kept: [Double?] = []
         var dropped = 0
         for (i, v) in values.enumerated() {
-            if i < dayKeys.count, let d = fmt.date(from: dayKeys[i]),
-               d.timeIntervalSince1970 < baselineEpoch {
+            if i < dayKeys.count, nightPredates(dayKeys[i], epoch: baselineEpoch) {
                 dropped += 1
                 continue
             }

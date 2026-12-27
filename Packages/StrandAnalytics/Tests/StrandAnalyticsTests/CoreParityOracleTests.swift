@@ -353,16 +353,6 @@ final class CoreParityOracleTests: XCTestCase {
                        StepSample(ts: $0["ts"] as! Int, counter: $0["counter"] as! Int, activityClass: $0["cls"] as? Int)
                    }))
                }),
-        Oracle(name: "HRVReadiness.evaluate",
-               inputs: cases(50, seed: 18) { r in
-                   let base = r.double(20...120)
-                   return ["hrv": (0..<r.int(0...40)).map { _ in r.chance(0.15) ? NSNull() as Any : base + r.double(-30...30) as Any }]
-               },
-               run: { a in
-                   guard let res = HRVReadiness.evaluate(avgHrv: (a["hrv"] as! [Any]).map { $0 as? Double }) else { return NSNull() }
-                   return ["tier": String(describing: res.tier), "baseline": res.baseline7Ms, "low": res.normalLowMs,
-                           "high": res.normalHighMs]
-               }),
         Oracle(name: "StepsEstimateEngine.estimate",
                inputs: cases(50, seed: 19) { r in
                    ["motion": r.double(-10...20_000), "coefficient": r.double(-1...3)]
@@ -488,23 +478,6 @@ final class CoreParityOracleTests: XCTestCase {
                        mode = ["hr": h.baseline, "hrSpread": h.spread, "rmssd": nn(rm?.baseline), "rmssdSpread": nn(rm?.spread)]
                    }
                    return ["aggregates": aggregates.map { ["hr": nn($0.hr), "rmssd": nn($0.rmssd)] }, "mode": mode]
-               }),
-        Oracle(name: "ActivityCostEngine.evaluate",
-               inputs: cases(25, seed: 28) { r in
-                   let start = 20_600, n = r.int(10...90)
-                   var sports: [String: [String]] = [:]
-                   for s in ["running", "cycling", "strength"].prefix(r.int(1...3)) {
-                       sports[s] = (0..<n).filter { _ in r.chance(0.2) }.map { day(start + $0) }
-                   }
-                   var rec: [String: Double] = [:]
-                   for d in 0..<n where r.chance(0.85) { rec[day(start + d)] = r.double(10...99) }
-                   return ["sports": sports, "recovery": rec]
-               },
-               run: { a in
-                   ActivityCostEngine.evaluate(activityDaysBySport: (a["sports"] as! [String: [String]]).mapValues(Set.init),
-                                               recoveryByDay: a["recovery"] as! [String: Double]).map {
-                       ["sport": $0.sport, "delta": $0.delta, "next": $0.meanNextMorning, "base": $0.baselineMean]
-                   }
                }),
         Oracle(name: "SleepEdits",
                inputs: cases(60, seed: 29) { r in

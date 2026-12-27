@@ -55,4 +55,13 @@ class SelectedModelSeedTest {
         // Nothing known at all: unchanged from the old hardcoded default.
         assertEquals(WhoopModel.WHOOP4, resolveSelectedModel(recorded = null, remembered = null))
     }
+
+    /** The strap alarm asks for its consent on a 5.0/MG that is out of reach too: no link, no detection. */
+    @Test
+    fun aStoredFiveMgCountsWithoutALink() {
+        assertEquals(true, isFiveMgStrap(detected = false, stored = WhoopModel.WHOOP5_MG))
+        assertEquals(true, isFiveMgStrap(detected = true, stored = null))
+        assertEquals(false, isFiveMgStrap(detected = false, stored = WhoopModel.WHOOP4))
+        assertEquals(false, isFiveMgStrap(detected = false, stored = null))
+    }
 }

@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.TimeZone
 
 /** #1946: a carried prior-night metric value must be stamped with its day so it is not passed off
  *  as tonight's read. The [Metric] data class now carries `latestDay` alongside `latest`, and
@@ -68,6 +69,21 @@ class SleepCarriedStampTest {
         assertTrue("caption must be a Resource", caption is DisplayText.Resource)
         val resolved = caption.asString()
         assertTrue("caption must contain 'Carried': $resolved", resolved!!.contains("Carried"))
+    }
+
+    /** The stamp names the day of the key in every time zone. The key is parsed at midnight UTC, which is
+     *  still the day before everywhere west of it. */
+    @Test fun theStampNamesTheKeysDayInEveryTimeZone() {
+        val saved = TimeZone.getDefault()
+        try {
+            for (zone in listOf("Pacific/Pago_Pago", "America/Los_Angeles", "UTC", "Pacific/Kiritimati")) {
+                TimeZone.setDefault(TimeZone.getTimeZone(zone))
+                val label = Metric.shortDayLabel("2026-08-25")
+                assertTrue("$zone: got $label", label.contains("25") && !label.contains("24"))
+            }
+        } finally {
+            TimeZone.setDefault(saved)
+        }
     }
 
     /** A nil latest has no stamp — the tile falls through to "vs typical" or "—". */

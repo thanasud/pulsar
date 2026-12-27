@@ -87,7 +87,8 @@ object DayCycleScene {
  * the backdrop's window position and size, kept current by the backdrop.
  */
 @Stable
-class SceneGlass(val painter: Painter, val wash: Array<Pair<Float, Color>>, val sceneHeight: Float) {
+class SceneGlass(val painter: Painter, val wash: Array<Pair<Float, Color>>, val sceneHeight: Float,
+                 val colorFilter: androidx.compose.ui.graphics.ColorFilter? = null) {
     var origin by mutableStateOf(Offset.Zero)
     var size by mutableStateOf(IntSize.Zero)
 
@@ -100,7 +101,7 @@ class SceneGlass(val painter: Painter, val wash: Array<Pair<Float, Color>>, val 
         val dw = img.width * scale; val dh = img.height * scale
         translate(origin.x - at.x, origin.y - at.y) {
             clipRect(0f, 0f, w, h) {
-                translate((w - dw) / 2, 0f) { with(painter) { draw(Size(dw, dh)) } }
+                translate((w - dw) / 2, 0f) { with(painter) { draw(Size(dw, dh), colorFilter = colorFilter) } }
             }
             drawRect(Brush.verticalGradient(*wash, startY = 0f, endY = h), size = Size(w, h))
         }
@@ -169,10 +170,16 @@ internal val SCENE_WASH_STOPS: List<Pair<Float, Float>> = listOf(
     0.00f to 0.05f + 0.12f, 0.22f to 0.05f, 0.34f to 0.145f, 0.62f to 0.62f, 0.92f to 1f, 1f to 1f,
 )
 
-/** Today's day scene calmer than the painting (calm-chrome round, owner 2026-12-14): 70 % of its colour, as iOS's
- *  `ForgeTodayMotif.saturation`. The rings carry the page's colour. */
-private val CALM_SCENE = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
-    androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0.7f) })
+/** Today's day scene calmer than the painting (calm-chrome round, owner 2026-12-14): 60 % of its colour since the
+ *  calm round (2026-12-18), and a little darker, 10 % in the dark appearance and 3 % in the light, as iOS's
+ *  `ForgeTodayMotif`. The rings carry the page's colour. */
+private fun calmScene(dark: Boolean): androidx.compose.ui.graphics.ColorFilter {
+    val keep = if (dark) 0.90f else 0.97f
+    return androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply {
+        setToSaturation(0.6f)
+        timesAssign(androidx.compose.ui.graphics.ColorMatrix().apply { setToScale(keep, keep, keep, 1f) })
+    })
+}
 
 /**
  * The backdrop behind [content] for [kind], with the ink for text drawn straight on it and the status bar icons that
@@ -196,7 +203,11 @@ fun ForgeSceneBackdrop(kind: ForgeBackdrop, modifier: Modifier = Modifier, conte
     val washStops = remember(colors.canvas) {
         SCENE_WASH_STOPS.map { (at, alpha) -> at to colors.canvas.copy(alpha = alpha) }.toTypedArray()
     }
-    val glass = remember(painter, washStops, sceneHeightPx) { SceneGlass(painter, washStops, sceneHeightPx) }
+    val calm = remember(colors.dark) { calmScene(colors.dark) }
+    // The glass draws the scene through the same filter, so a card shows the calmer picture that lies behind it.
+    val glass = remember(painter, washStops, sceneHeightPx, calm, kind) {
+        SceneGlass(painter, washStops, sceneHeightPx, if (kind == ForgeBackdrop.Night) null else calm)
+    }
     // Dusk, night and first light are dark scenes: the header on Today takes the on-dark ink even in the light
     // appearance (`DayCycleScene.isDark`, as `ScreenScaffold` does on iOS); the night band is dark at every hour.
     val sceneDark = when {
@@ -222,7 +233,7 @@ fun ForgeSceneBackdrop(kind: ForgeBackdrop, modifier: Modifier = Modifier, conte
             fullScene -> Box(Modifier.fillMaxWidth().height(SCENE_BEHIND_CARDS_HEIGHT)) {
                 Image(painter, contentDescription = null, contentScale = ContentScale.Crop,
                       alignment = Alignment.TopCenter, modifier = Modifier.matchParentSize(),
-                      colorFilter = if (kind == ForgeBackdrop.Night) null else CALM_SCENE)
+                      colorFilter = if (kind == ForgeBackdrop.Night) null else calm)
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(*washStops)))
                 if (kind == ForgeBackdrop.Night) {
                     Box(Modifier.fillMaxWidth().height(250.dp).background(Brush.verticalGradient(
@@ -231,7 +242,7 @@ fun ForgeSceneBackdrop(kind: ForgeBackdrop, modifier: Modifier = Modifier, conte
             }
             kind == ForgeBackdrop.Scene -> Box(Modifier.fillMaxWidth().height(SCENE_HEIGHT)) {
                 Image(painter, contentDescription = null, contentScale = ContentScale.Crop,
-                      alignment = Alignment.TopCenter, modifier = Modifier.matchParentSize(), colorFilter = CALM_SCENE)
+                      alignment = Alignment.TopCenter, modifier = Modifier.matchParentSize(), colorFilter = calm)
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(*washStops)))
             }
             kind == ForgeBackdrop.Night -> Box(Modifier.fillMaxWidth().height(NIGHT_HEIGHT)) {

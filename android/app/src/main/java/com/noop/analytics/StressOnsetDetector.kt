@@ -23,8 +23,8 @@ package com.noop.analytics
  *
  * HONEST / NON-CLINICAL: "stress" is an autonomic PROXY (HRV-down vs the user's OWN baseline), never a
  * diagnosis. The card the caller shows says "HRV dipped while you were still" — never "you are stressed".
- * On fire: a single confirming buzz + a passive in-app card; NEVER a push notification unless the user
- * opted into notifications (matches DaytimeStress's "passive suggestion, never a notification" stance).
+ * The Android caller offers the breathing card and its local notification. The notification listener
+ * handles wrist delivery independently.
  *
  * All `ts`/`nowSec` are wall-clock unix SECONDS. Outputs are APPROXIMATE, not medical advice.
  */
@@ -74,7 +74,7 @@ object StressOnsetDetector {
      * All default OFF / safe — manual-first ethos (the feature is opt-in per layer).
      */
     data class Config(
-        /** Master "stress check-ins (haptic)" toggle (default OFF). Inert when off. */
+        /** Master stress check-in toggle (default OFF). Inert when off. */
         val enabled: Boolean = false,
         /** Auto-nudge sub-toggle (default OFF) — when off the detector still reports state but never fires. */
         val autoNudge: Boolean = false,
@@ -153,11 +153,11 @@ object StressOnsetDetector {
      * replayed window can't re-fire.
      */
     data class Decision(
-        /** True if the app should offer the breathing cue now (single confirming buzz + passive card). */
+        /** True if the app should offer the breathing cue now. */
         val shouldNudge: Boolean,
         /** Why (whether or not it nudged). */
         val reason: Reason,
-        /** Buzz loops to play when [shouldNudge] (the confirming buzz). */
+        /** Legacy loop count retained for detector compatibility. Android uses the notification channel pattern. */
         val buzzLoops: Int,
         /** The fast short-window RMSSD this tick (ms), or null when insufficient — for logs / the card. */
         val fastRMSSD: Double?,

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Package C (one voice, 2026-12-17): English only; translations follow in the catalogue round. -->
+<resources>
+    <!-- The workout rating notification's answer buttons: the group and the rating it writes. -->
+    <string name="c_rating_easy">Locker, %1$d</string>
+    <string name="c_rating_moderate">Moderat, %1$d</string>
+    <string name="c_rating_hard">Hart, %1$d</string>
+    <string name="c_rating_very_hard">Sehr hart, %1$d</string>
+    <string name="c_rating_max">Alles gegeben, %1$d</string>
+    <!-- The strain target notification, with the score's name as the app shows it (WHOOP's English name by default). -->
+    <string name="c_strain_target_title">Strain-Ziel erreicht</string>
+    <string name="c_strain_target_body">Du hast dein heutiges Strain-Ziel von %1$d erreicht.</string>
+</resources>

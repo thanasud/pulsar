@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings pages of the strength logger. -->
+<resources>
+    <string name="strength_warmup_steps">Warm-up steps</string>
+    <string name="strength_rest_timer">Rest timer</string>
+    <string name="strength_owned_weights">Weights I have</string>
+    <string name="strength_timed_done_title">Set complete</string>
+    <string name="strength_timed_done_body">Your timed set is ready to finish.</string>
+</resources>

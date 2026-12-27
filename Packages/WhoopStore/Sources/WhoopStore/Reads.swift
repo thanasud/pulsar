@@ -65,7 +65,7 @@ extension WhoopStore {
     /// scorable (#172). The PPG `bpm` is REAL, so it is ROUND-ed to the `HRSample.bpm` Int domain.
     public nonisolated func hrSamples(deviceId: String, from: Int, to: Int, limit: Int) async throws -> [HRSample] {
         try await asyncRead { db in
-            try Row.fetchAll(db, sql: """
+            let rows = try Row.fetchCursor(db, sql: """
                 SELECT ts, bpm FROM (
                     SELECT ts, bpm FROM hrSample
                     WHERE deviceId = ? AND ts >= ? AND ts <= ?
@@ -80,7 +80,14 @@ extension WhoopStore {
                 """, arguments: [deviceId, from, to,
                                  deviceId, from, to,
                                  limit])
-                .map { HRSample(ts: $0["ts"], bpm: $0["bpm"]) }
+            // A cursor builds each sample as its row is stepped. `Row.fetchAll(...).map` first copied every row
+            // into an array of `Row`s, then built the samples: a long scan held twice over. Same rows, same order,
+            // same values (the PPG rounding is done in SQL, as before).
+            var samples: [HRSample] = []
+            while let row = try rows.next() {
+                samples.append(HRSample(ts: row["ts"], bpm: row["bpm"]))
+            }
+            return samples
         }
     }
 
@@ -156,7 +163,7 @@ extension WhoopStore {
     /// `HRSample` for a question whose answer is one bit.
     ///
     /// BOTH tables, because `hrSamples` is a UNION and "has heart rate" has always meant either of them.
-    /// A WHOOP 4.0 v25 record stores no per-second HR at all — it is PPG-derived and lands in
+    /// A 5/MG v26 record stores no per-second HR at all — it is PPG-derived and lands in
     /// `ppgHrSample` — so checking `hrSample` alone would have quietly stopped those days from owning
     /// themselves. The union's `NOT EXISTS` de-dupe does not affect PRESENCE: a ppgHr row suppressed
     /// because an hrSample shares its ts implies hrSample is non-empty, so "union non-empty" is exactly
@@ -542,7 +549,7 @@ extension WhoopStore {
             let fetchTo = to < Int.max - segment ? RRTransportReconciler.segmentEnd(to) : to
             // The Oura beat channel is chosen per UTC hour (upstream 9670774ef): one small materialised
             // choice per hour, looked up by each beat, over the same span and suspect predicate as the read.
-            var rows = try Row.fetchAll(db, sql: """
+            let cursor = try Row.fetchCursor(db, sql: """
                 WITH ouraHour AS (
                     SELECT ts / 3600 AS h, SUM(srcChannel = 1) > SUM(srcChannel <> 1) AS green
                     FROM rrInterval
@@ -558,12 +565,15 @@ extension WhoopStore {
                 ORDER BY ts ASC, ord ASC, rrMs ASC, seq ASC LIMIT :lim
                 """, arguments: ["d": deviceId, "f": from, "t": to, "ff": fetchFrom, "ft": fetchTo,
                                  "rrx": RRSourceChannel.spo2Ibi.rawValue, "lim": candidateLimit])
-                .map { row in
-                    RRInterval(ts: row["ts"], rrMs: row["rrMs"],
-                               srcChannel: (row["srcChannel"] as Int?).flatMap(RRSourceChannel.init(rawValue:)),
-                               transport: (row["transport"] as Int?).flatMap(RRTransport.init(rawValue:)),
-                               ord: row["ord"] as Int?, seq: row["seq"])
-                }
+            // A cursor builds each beat as its row is stepped, as `hrSamples` does: `Row.fetchAll(...).map` held
+            // every row twice over. Same rows, same order, same values.
+            var rows: [RRInterval] = []
+            while let row = try cursor.next() {
+                rows.append(RRInterval(ts: row["ts"], rrMs: row["rrMs"],
+                                       srcChannel: (row["srcChannel"] as Int?).flatMap(RRSourceChannel.init(rawValue:)),
+                                       transport: (row["transport"] as Int?).flatMap(RRTransport.init(rawValue:)),
+                                       ord: row["ord"] as Int?, seq: row["seq"]))
+            }
             // A fetch cut off by the candidate cap may end halfway through a segment, whose choice would
             // then rest on part of its beats. Leave that segment out while another one remains to read.
             if rows.count == candidateLimit, let last = rows.last {
@@ -875,15 +885,22 @@ extension WhoopStore {
 
     public nonisolated func gravitySamples(deviceId: String, from: Int, to: Int, limit: Int) async throws -> [GravitySample] {
         try await asyncRead { db in
-            try Row.fetchAll(db, sql: """
+            // A cursor builds each sample as its row is stepped. `Row.fetchAll(...).map` first copied every row
+            // into an array of `Row`s, then built the samples: a whole night of 1 Hz gravity held twice over.
+            // Same rows, same order, same values.
+            let rows = try Row.fetchCursor(db, sql: """
                 SELECT ts, x, y, z, dynAccel FROM gravitySample
                 WHERE deviceId = ? AND ts >= ? AND ts <= ?
                 ORDER BY ts ASC LIMIT ?
                 """, arguments: [deviceId, from, to, limit])
+            var samples: [GravitySample] = []
+            while let row = try rows.next() {
                 // dynAccel (v31) reads back nil for any pre-v31 row and for any WHOOP 4.0 record. The
                 // sleep stager reads x/y/z only — this column is carried, never scored.
-                .map { GravitySample(ts: $0["ts"], x: $0["x"], y: $0["y"], z: $0["z"],
-                                     dynAccel: $0["dynAccel"]) }
+                samples.append(GravitySample(ts: row["ts"], x: row["x"], y: row["y"], z: row["z"],
+                                             dynAccel: row["dynAccel"]))
+            }
+            return samples
         }
     }
 
@@ -1056,6 +1073,7 @@ extension WhoopStore {
         ("ecgWaveform", "ecgWaveformSample"),
         ("v18Aux", "v18AuxSample"),
         ("whoop4Aux", "whoop4AuxSample"),
+        ("spo2Pct", "spo2PctSample"),
     ]
 
     /// The raw outbox alone: batch count and total byteSize, with NO decoded-table counting.
@@ -1104,16 +1122,20 @@ extension WhoopStore {
     /// History is what only an offload brings (motion and skin temperature, either is enough: a WHOOP 4.0 banks no
     /// motion stream every minute). Live heart rate keeps arriving over the standard profile while the offload is
     /// stalled, which is exactly the state `StrapSyncHealth` exists to name. Each MAX seeks the `(deviceId, ts)` key.
-    public func latestStrapTimes(deviceId: String) async throws -> (history: Int?, live: Int?) {
+    ///
+    /// `history` and `live` are when the data was recorded, `arrived` is when an offload last stored something new. After
+    /// days apart the two lie days apart: the strap hands over its oldest data first.
+    public func latestStrapTimes(deviceId: String) async throws -> (history: Int?, live: Int?, arrived: Int?) {
         try syncRead { db in
             let row = try Row.fetchOne(db, sql: """
                 SELECT MAX(COALESCE((SELECT MAX(ts) FROM gravitySample WHERE deviceId = :d), 0),
                            COALESCE((SELECT MAX(ts) FROM skinTempSample WHERE deviceId = :d), 0)) AS h,
-                       COALESCE((SELECT MAX(ts) FROM hrSample WHERE deviceId = :d), 0) AS l
-                """, arguments: ["d": deviceId])
+                       COALESCE((SELECT MAX(ts) FROM hrSample WHERE deviceId = :d), 0) AS l,
+                       (SELECT value FROM cursors WHERE name = :c) AS a
+                """, arguments: ["d": deviceId, "c": Self.historyArrivedCursor(deviceId: deviceId)])
             let history: Int = row?["h"] ?? 0
             let live: Int = row?["l"] ?? 0
-            return (history > 0 ? history : nil, live > 0 ? live : nil)
+            return (history > 0 ? history : nil, live > 0 ? live : nil, row?["a"])
         }
     }
 }

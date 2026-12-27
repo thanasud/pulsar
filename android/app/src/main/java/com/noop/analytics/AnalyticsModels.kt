@@ -109,28 +109,6 @@ data class DetectedSleep(
     val hrOnly: Boolean = false,
 )
 
-/**
- * AASM-style metrics from a session's stage segments.
- * Mirrors Swift `SleepStager.HypnogramMetrics`.
- */
-data class HypnogramMetrics(
-    val tibS: Double,
-    val tstS: Double,
-    val sptS: Double,
-    val solS: Double,
-    /** NaN if no REM. */
-    val remLatencyS: Double,
-    val wasoS: Double,
-    val efficiency: Double,
-    val disturbances: Int,
-    val deepMin: Double,
-    val remMin: Double,
-    val lightMin: Double,
-    val deepPct: Double,
-    val remPct: Double,
-    val lightPct: Double,
-)
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Workout detection output shapes (WorkoutDetector.swift)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -141,34 +119,6 @@ data class HypnogramMetrics(
 data class ActivityPoint(
     val ts: Long,
     val intensity: Double,
-)
-
-/**
- * A detected workout window. All intensity fields are APPROXIMATE.
- * Mirrors Swift `ExerciseSession`.
- */
-data class ExerciseSession(
-    val start: Long,
-    val end: Long,
-    val avgHR: Double,
-    val peakHR: Int,
-    val strain: Double?,
-    val durationS: Double,
-    /** Edwards zone (0–5) time breakdown as % of HR samples; sums to 100. */
-    val zoneTimePct: Map<Int, Double>,
-    /** Mean Karvonen %HRR over the bout, clamped [0, 100], or null. */
-    val avgHRRPct: Double?,
-    /** Effective HRmax used for zone math (bpm), or null. */
-    val hrmax: Double?,
-    /** "caller" | "observed" | "tanaka" | "unknown". */
-    val hrmaxSource: String,
-    val caloriesKcal: Double?,
-    val caloriesKJ: Double?,
-    /** #1545: how much of the bout the HR sensor actually saw, as a percentage of 60-second buckets that
-     *  contain at least one reading. null when not measured. A WHOOP 4.0's optical sensor is weak under
-     *  gripping — exactly what lifting is — so a low Effort has two very different causes: the metric not
-     *  rating the work, or the strap not having seen it. Those deserve opposite advice. */
-    val hrCoveragePct: Double? = null,
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -253,91 +203,3 @@ data class Deviation(
 // Engine orchestration shapes (AnalyticsEngine.swift)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/**
- * Baselines passed in by the caller (built from prior nights via Baselines).
- * Mirrors Swift `AnalyticsEngine.ProfileBaselines`.
- */
-data class ProfileBaselines(
-    val hrv: BaselineState? = null,
-    val restingHR: BaselineState? = null,
-    val resp: BaselineState? = null,
-    val skinTemp: BaselineState? = null,
-)
-
-/**
- * The full analysis result for one day. Mirrors Swift `AnalyticsEngine.DayResult`.
- *
- * NOTE: [daily] is the Room entity com.noop.data.DailyMetric (cache shape, with
- * recovery/strain/sleep rolled up). The detected sleep sessions are the analytics
- * [DetectedSleep] shape; persistence to com.noop.data.SleepSession rows is wired
- * by the caller (the engine port maps DetectedSleep → SleepSession when upserting).
- */
-data class DayResult(
-    /** DailyMetric in the Room cache shape (recovery/strain/sleep rolled up). */
-    val daily: com.noop.data.DailyMetric,
-    /** Detected sleep sessions (rich, with stage segments). */
-    val sleepSessions: List<DetectedSleep>,
-    /** Detected workout/exercise sessions. */
-    val workouts: List<ExerciseSession>,
-    /** Charge (recovery) score [0,100] or null (cold-start / no HRV baseline). */
-    val recovery: Double?,
-    /** Effort (strain) score [0,100] or null (insufficient HR samples / invalid HRR). */
-    val strain: Double?,
-    /**
-     * Rest (sleep_performance) composite [0,100] or null (no asleep time). The persistence /
-     * series layer stores this under the `sleep_performance` key. Replaces the bare efficiency
-     * proxy (duration-vs-need 0.50 + efficiency 0.20 + restorative 0.20 + consistency 0.10).
-     */
-    val rest: Double? = null,
-    /**
-     * Wear-gated mean in-bed skin temperature (°C) for this night, or null when no worn in-bed
-     * samples were available. Baseline-INDEPENDENT (like avgHrv): the caller seeds a personal
-     * skin-temp baseline from these nightly means and re-derives [com.noop.data.DailyMetric.skinTempDevC]
-     * in a second pass. APPROXIMATE. (PR #85)
-     */
-    val nightlySkinTempC: Double? = null,
-    /** Per-score certainty tier for Charge (recovery). Mirrors Swift. */
-    val chargeConfidence: ScoreConfidence = ScoreConfidence.CALIBRATING,
-    /** Per-score certainty tier for Effort (strain). Mirrors Swift. */
-    val effortConfidence: ScoreConfidence = ScoreConfidence.CALIBRATING,
-    /** Per-score certainty tier for Rest (sleep_performance composite). Mirrors Swift. */
-    val restConfidence: ScoreConfidence = ScoreConfidence.CALIBRATING,
-    /**
-     * Per-session per-epoch MOTION magnitudes (H8), keyed by each matched session's detected start
-     * ([DetectedSleep.start]), on the same 30 s epoch grid as that session's `stagesJSON`. The caller
-     * persists these via `WhoopRepository.persistSessionMotion` after upserting the sleep-session rows. A
-     * session with too little gravity to grid is OMITTED (no key), so the caller never persists a fabricated
-     * zero series. Mirrors Swift `DayResult.sessionMotionByStart`. (H8)
-     */
-    val sessionMotionByStart: Map<Long, List<Double>> = emptyMap(),
-    /**
-     * Per-session per-epoch BAND sleep_state (#175), keyed by each matched session's detected start, on the
-     * same 30 s grid as `stagesJSON` / [sessionMotionByStart]. The strap's OWN @81 code (0 wake/1 still/2
-     * asleep/3 up) gridded per session, for the caller to persist via `WhoopRepository.persistSessionSleepState`.
-     * A session with no band-state samples is OMITTED (no key), so the caller persists NULL there rather than a
-     * fabricated array. Feeds the H7 re-onset CONFIRM guard on the NEXT pass; never overrides the derived
-     * hypnogram. Empty for an unbanded window (a WHOOP 4.0 other than v24). Mirrors Swift `DayResult.sessionSleepStateByStart`. (#175)
-     */
-    val sessionSleepStateByStart: Map<Long, List<Int>> = emptyMap(),
-    /**
-     * Whether this day's on-device sleep staging ran on SPARSE motion coverage
-     * ([SleepStager.isGravitySparse], #345) — the same signal that downgrades Rest confidence. The caller
-     * stamps it onto each persisted `SleepSession.stagingSparse` so the Sleep tab can caption a possibly
-     * under-detected night ("slept 8h, shows 1h"). Transient (not persisted on DayResult itself). Mirrors
-     * the value Swift's `analyzeDay` writes directly onto its `CachedSleepSession.stagingSparse`.
-     */
-    val gravitySparse: Boolean = false,
-    /**
-     * #1545: where the detector lost every candidate workout on this day. null only when detection did not
-     * run. Always populated otherwise — including (especially) when [workouts] is empty, which is the case
-     * the counts exist to explain. Trailing + defaulted so every existing construction site is unchanged.
-     */
-    val detectionFunnel: WorkoutDetector.DetectionFunnel? = null,
-    /**
-     * The bounds of the day's MAIN-night group, the SAME `mainGroup` the sleep aggregates and the
-     * refused-main-night HRV rule use; empty when the day has no main night. Exposed so the `hrv diag` line
-     * can describe the night the #1118 gate actually judged instead of re-deriving it (#2425). Trailing +
-     * defaulted so every existing construction site is unchanged. Mirrors Swift `DayResult.mainNightBlocks`.
-     */
-    val mainNightBlocks: List<SleepStageTotals.NightBlock> = emptyList(),
-)

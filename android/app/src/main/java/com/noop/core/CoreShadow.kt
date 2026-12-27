@@ -20,11 +20,24 @@ import kotlinx.coroutines.flow.update
  */
 object CoreShadow {
     private const val TAG = "CoreShadow"
-    private const val PREFS = "forge"
     @Volatile private var started = false
     private val revision = MutableStateFlow(0L)
     val dataRevision = revision.asStateFlow()
-    fun noteDataChanged() { revision.update { it + 1 } }
+    private val outside = MutableStateFlow(0L)
+    /**
+     * Changes the store's per-kind counters cannot see: a user action, an import, a preference, the language or new
+     * analysis choices. Every screen keyed on kinds reloads on it too; only the daily pass after a sync is filtered.
+     */
+    val outsideRevision = outside.asStateFlow()
+    fun noteDataChanged() {
+        outside.update { it + 1 }
+        noteStoreChanged()
+    }
+    private fun noteStoreChanged() {
+        revision.update { it + 1 }
+        CoreRevisions.refresh()
+    }
+    @Volatile private var lastAnalysisChoices: List<Any>? = null
 
     /**
      * Opens the core's store and starts the session once per process; after that, re-points the running session
@@ -68,11 +81,20 @@ object CoreShadow {
         // An unreadable registry keeps the list the core already has (null) instead of narrowing it.
         val registered = app?.let { a ->
             runCatching {
-                kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { a.deviceRegistry.all() }
+                kotlinx.coroutines.runBlocking { a.deviceRegistry.all() }
             }.onFailure { Log.w(TAG, "registry unreadable; the core keeps its registered straps: ${it.message}") }
                 .getOrNull()
         }?.let(::registeredWhoopIds)
         SwiftCore.call("shadow.devices", devicesArgs(activeId.orEmpty(), registered))
+        activeId?.let(::noteActive)
+    }
+
+    @Volatile private var lastActive: String? = null
+    /** A changed strap writes no counted table, yet every read follows it: every screen reloads, as before the kinds. */
+    private fun noteActive(id: String) {
+        val previous = lastActive
+        lastActive = id
+        if (previous != null && previous != id) noteDataChanged()
     }
 
     /**
@@ -80,7 +102,7 @@ object CoreShadow {
      * a strap switch reach the core under the new id. Cheap; safe on the Bluetooth thread.
      */
     fun followActive(activeId: String) {
-        if (started) SwiftCore.call("shadow.devices", devicesArgs(activeId, null))
+        if (started) { SwiftCore.call("shadow.devices", devicesArgs(activeId, null)); noteActive(activeId) }
     }
 
     /** The registry's WHOOP ids in registry order, as Room's `rawWhoopSourceIds` filters them. */
@@ -128,6 +150,7 @@ object CoreShadow {
             .put("home", File(context.filesDir, "core-home").apply { mkdirs() }.path)
         // Always named, English included: "no table" and "nobody told us" must not look the same.
         args.put("lang", languageTag(context))
+        putConventions(context, args)
         localizationFile(context, dir)?.let { args.put("l10n", it.path) }
         val result = SwiftCore.call("core.setResources", args.toString())
         val ready = runCatching { org.json.JSONObject(result.orEmpty()).optBoolean("ok") }.getOrDefault(false)
@@ -138,9 +161,9 @@ object CoreShadow {
     // The BLS food table (`FoodCatalog`); the core builds its search file from it on first use.
     private val RESOURCES = listOf("whoop_protocol.json", "exercise-catalog.json", "food-bls.tsv", "food-bls.json")
 
-    // Read beside the catalogue by `ExerciseTitles` in the core; the codes are its `tableCodes`.
+    // Read beside the catalogue by `ExerciseTitles` and `ExerciseInstructions` in the core; the codes are its `tableCodes`.
     private val OPTIONAL_RESOURCES = listOf("de", "es", "fr", "it", "pl", "pt-PT", "ru", "zh-Hans", "zh-Hant")
-        .map { "exercise-titles.$it.json" }
+        .flatMap { listOf("exercise-titles.$it.json", "exercise-instructions.$it.json") } + "exercise-instructions.en.json"
 
     /**
      * The wearer's language as a tag ("de", "es", "pt-PT"): the app's own choice, or the phone's.
@@ -198,11 +221,33 @@ object CoreShadow {
         context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
     }.getOrNull()
 
+    /** The language, region and clock the core was last given; null before its start. */
+    @Volatile
+    private var sentConventions: String? = null
+
+    private fun conventions(context: Context): String =
+        languageTag(context) + (if (com.noop.ui.ClockPrefs.uses24Hour(context)) "|24" else "|12")
+
+    /**
+     * How the app writes numbers, dates and times, for the text the core writes: Foundation on Android knows neither
+     * the phone's region nor its 24-hour switch and would use English marks in every language. The region comes from
+     * the same tag as the language, as the Compose screens' own numbers do.
+     */
+    private fun putConventions(context: Context, args: org.json.JSONObject) {
+        args.put("region", java.util.Locale.forLanguageTag(languageTag(context)).country)
+        args.put("clock24", com.noop.ui.ClockPrefs.uses24Hour(context))
+        sentConventions = conventions(context)
+    }
+
+    /** Whether the phone's language, region or 24-hour switch changed since the core was told, while the app was away. */
+    fun conventionsChanged(context: Context): Boolean = sentConventions.let { it != null && it != conventions(context) }
+
     /** Re-reads the language after the wearer picked another one in Settings, without restarting the core. */
     fun applyLanguage(context: Context) {
         if (!SwiftCore.available) return
         val dir = File(context.filesDir, "core-resources").apply { mkdirs() }
         val args = org.json.JSONObject().put("lang", languageTag(context))
+        putConventions(context, args)
         localizationFile(context, dir)?.let { args.put("l10n", it.path) }
         SwiftCore.call("core.setLanguage", args.toString())
         noteDataChanged()
@@ -234,10 +279,19 @@ object CoreShadow {
                 effortBanister: Boolean, sleepStagerV2: Boolean, motionAwareWake: Boolean, deepHrvWindow: Boolean,
                 dayCycleMode: String, healthspan: Boolean, rhythmAge: Boolean, extras: String) {
         if (started) {
+            MainThreadBusyMeter.start()
             SwiftCore.shadowAnalyze(age, sex, weightKg, heightCm, hrMaxOverride, effortBanister,
                                     sleepStagerV2, motionAwareWake, deepHrvWindow, dayCycleMode,
                                     healthspan, rhythmAge, extras)
-            noteDataChanged()
+            // The same choices as last time change only what the store counts; new ones (a profile edit, a Lab
+            // switch) can change any screen, so they reload everything as before.
+            val choices = listOf(age, sex, weightKg, heightCm, hrMaxOverride, effortBanister, sleepStagerV2,
+                                 motionAwareWake, deepHrvWindow, dayCycleMode, healthspan, rhythmAge,
+                                 org.json.JSONObject(extras).apply {
+                                     remove("editedWorkouts"); remove("editedSleepDays")
+                                 }.toString())
+            if (choices == lastAnalysisChoices) noteStoreChanged()
+            else { lastAnalysisChoices = choices; noteDataChanged() }
         }
     }
 
@@ -252,8 +306,9 @@ object CoreShadow {
     fun awaitQueuedAnalysis(): Boolean {
         check(android.os.Looper.myLooper() != android.os.Looper.getMainLooper())
         val completed = started && SwiftCore.shadowAwaitQueuedEvents()
-        if (completed) noteDataChanged()
+        if (completed) noteStoreChanged()
         flushPassLog()
+        MainThreadBusyMeter.stop()?.let { line -> passLogSink?.invoke(line) }
         return completed
     }
 
@@ -273,10 +328,15 @@ object CoreShadow {
      * one pass cover the whole history with unchanged days reused, for a switch that moves only some old days.
      * [afterOffload] makes it the pass after a completed offload, as Apple runs that one: skipped when nothing new
      * was banked, and only the days whose raw data moved derived again.
+     * [editedWorkouts] are the spans of the workouts the wearer just added, changed or deleted, before and after:
+     * the pass derives the days they touch and keeps every other day that did not move (Apple's `editedWorkouts`).
+     * [editedSleepDays] are the wake days of nights just corrected, deleted, restored or added; it reaches back to them.
      */
     fun extras(context: Context, profile: com.noop.ui.ProfileStore, dismissedSleep: List<Pair<Long, Long>>,
                dismissedWorkouts: List<Pair<Long, Long>>, spo2CandidateDisplay: Boolean,
-               historyRescore: Boolean = false, afterOffload: Boolean = false): String =
+               historyRescore: Boolean = false, afterOffload: Boolean = false,
+               editedWorkouts: List<Pair<Long, Long>> = emptyList(),
+               editedSleepDays: List<String> = emptyList()): String =
         org.json.JSONObject().apply {
             // The automatic maximum heart rate the screens read is the one the pass scores with: ask the core, off the main thread.
             CoreProfile.refreshMaxHeartRate(profile)
@@ -287,6 +347,10 @@ object CoreShadow {
             put("effortStrengthBonus", CoreFeatures.effortStrengthBonus(context))
             put("historyRescore", historyRescore)
             put("afterOffload", afterOffload)
+            if (editedSleepDays.isNotEmpty()) put("editedSleepDays", org.json.JSONArray(editedSleepDays))
+            if (editedWorkouts.isNotEmpty()) {
+                put("editedWorkouts", org.json.JSONArray(editedWorkouts.map { "${it.first}:${it.second}" }))
+            }
             put("hrvBaselineEpoch", NoopPrefs.of(context).getLong(Baselines.hrvBaselineEpochKey, 0L).toDouble())
             put("recoveryBaselineEpoch", NoopPrefs.of(context).getLong(Baselines.recoveryBaselineEpochKey, 0L).toDouble())
             put("dismissedSleep", org.json.JSONArray(dismissedSleep.map { "${it.first}:${it.second}" }))

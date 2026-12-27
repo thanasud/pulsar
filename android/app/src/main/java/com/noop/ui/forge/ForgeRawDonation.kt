@@ -60,6 +60,7 @@ internal fun RawDonationSection() {
     var ticked by remember { mutableStateOf(emptySet<String>()) }
     var keepCopy by remember { mutableStateOf(false) }
     var rows by remember { mutableStateOf(emptyList<DonationRow>()) }
+    var rowsRead by remember { mutableStateOf(false) }
     var canSend by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf<String?>(null) }
@@ -71,6 +72,7 @@ internal fun RawDonationSection() {
         ticked = (0 until (sports?.length() ?: 0)).mapNotNull { sports?.optString(it) }.toSet()
         keepCopy = root?.optBoolean("keepCopy") == true
         rows = parseRows(withContext(Dispatchers.IO) { SwiftCore.call("donation.pending", "{}") })
+        rowsRead = true
         val page = withContext(Dispatchers.IO) { SwiftCore.call("project.cached", "{}") }
         canSend = runCatching { JSONObject(page ?: "{}") }.getOrNull()?.isNull("service") == false
     }
@@ -130,7 +132,9 @@ internal fun RawDonationSection() {
 
     SectionHeader(stringResource(R.string.donation_yours_title))
     ForgeCard(Modifier.fillMaxWidth(), radius = ForgeMetrics.groupedRadius) {
-        if (rows.isEmpty()) {
+        if (!rowsRead) {
+            ForgeLinesLoading()
+        } else if (rows.isEmpty()) {
             Text(stringResource(R.string.donation_none), style = Forge.type.body,
                  color = Forge.colors.textSecondary)
         } else {

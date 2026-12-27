@@ -66,7 +66,7 @@ struct AsleepDurationCard: View {
                                    valueRange: Self.trendRange(pts),
                                    showsBars: true,
                                    height: NoopMetrics.chartHeight,
-                                   valueFormat: { String(format: "%.1f h", $0) },
+                                   valueFormat: { String(format: "%.1f h", locale: .current, $0) },
                                    accessibilityLabel: String(localized: "Hours asleep trend"))
                     } else {
                         Self.sparsePlaceholder
@@ -75,9 +75,9 @@ struct AsleepDurationCard: View {
                 footer: {
                     HStack {
                         ChartFooter([
-                            ("Avg",    avg.map { String(format: "%.1f h", $0) } ?? "—"),
-                            ("Min",    pts.map(\.value).min().map { String(format: "%.1f h", $0) } ?? "—"),
-                            ("Max",    pts.map(\.value).max().map { String(format: "%.1f h", $0) } ?? "—"),
+                            ("Avg",    avg.map { String(format: "%.1f h", locale: .current, $0) } ?? "—"),
+                            ("Min",    pts.map(\.value).min().map { String(format: "%.1f h", locale: .current, $0) } ?? "—"),
+                            ("Max",    pts.map(\.value).max().map { String(format: "%.1f h", locale: .current, $0) } ?? "—"),
                             ("Nights", "\(pts.count)"),
                         ])
                         durationTrendStat(pts)
@@ -120,7 +120,7 @@ struct AsleepDurationCard: View {
         let delta = Self.durationTrendChange(points)
         let deltaText = delta.map {
             let sign = $0 >= 0 ? "+" : "−"
-            return "\(sign)\(String(format: "%.1f h", abs($0)))"
+            return "\(sign)\(String(format: "%.1f h", locale: .current, abs($0)))"
         }
         VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
             Text("Trend")

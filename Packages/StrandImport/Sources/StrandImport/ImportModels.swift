@@ -716,6 +716,11 @@ public enum ImportError: Error, Equatable, Sendable, CustomStringConvertible, Lo
     case missingEntry(String)
     case xmlParseFailed(String)
     case emptyExport(String)
+    /// The archive opened, but what was needed in it could not be read.
+    case damagedEntry(String)
+    case tooLarge(String)
+    /// Oura's raw heart-rate log alone: the right brand, the wrong file of its export (#857).
+    case heartRateLogOnly(String)
 
     public var description: String {
         switch self {
@@ -724,12 +729,14 @@ public enum ImportError: Error, Equatable, Sendable, CustomStringConvertible, Lo
         case .missingEntry(let e):    return "Required entry not found: \(e)"
         case .xmlParseFailed(let m):  return "XML parse failed: \(m)"
         case .emptyExport(let m):     return "Export contained no usable data: \(m)"
+        case .damagedEntry(let e):    return "Entry could not be read: \(e)" // i18n: ignore log text, the screen says ImportProblem
+        case .tooLarge(let m):        return "Too large: \(m)"
+        case .heartRateLogOnly(let m): return "Only a raw heart-rate log: \(m)" // i18n: ignore log text, the screen says ImportProblem
         }
     }
 
-    /// Honest, human-readable failure text surfaced in the import UI. Without this the enum bridges to
-    /// NSError positionally and the user sees an opaque "…ImportError erreur 4" with no clue what went
-    /// wrong (#857). `LocalizedError.errorDescription` is what `Error.localizedDescription` returns, so
-    /// the Data Sources screen now shows the same plain sentence `description` carries.
+    /// The technical text in one honest sentence. Without this the enum bridges to NSError positionally and reads
+    /// as an opaque "…ImportError erreur 4" (#857). It is for the log and the developer: what a screen says is
+    /// `ImportProblem`, in the wearer's language and with the next step.
     public var errorDescription: String? { description }
 }

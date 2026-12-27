@@ -221,12 +221,14 @@ internal fun ForgeRoutineEditorPage(routineId: String?, planId: String?, onClose
                 picking = true
             }
 
+            RoutineCircuitsCard(current) { op, args -> edit(op, args) }
+
             // How the whole routine is meant to move, unless an exercise says otherwise.
             ForgeCard(Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.forge_routine_progression), style = Forge.type.headline,
                      color = Forge.colors.text)
                 Spacer(Modifier.height(ForgeMetrics.space2))
-                ProgressionPicker(current.defaultProgression.policy, allowDefault = false) { policy ->
+                ProgressionPicker(current.defaultProgression.policy) { policy ->
                     edit("defaultProgression", JSONObject().put("policy", policy))
                 }
                 HubDivider()
@@ -302,15 +304,7 @@ private fun ExerciseDetailPage(entry: CorePlans.RoutineExerciseDetail, onBack: (
                                { onEdit("warmupRest", JSONObject().put("value", warmupRest + 15)) })
         }
 
-        ForgeCard(Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.forge_routine_progression), style = Forge.type.headline,
-                 color = Forge.colors.text)
-            Spacer(Modifier.height(ForgeMetrics.space2))
-            ProgressionPicker(entry.progression?.policy, allowDefault = true) { policy ->
-                if (policy == null) onEdit("exerciseProgression", JSONObject())
-                else onEdit("exerciseProgression", JSONObject().put("value", true).put("policy", policy))
-            }
-        }
+        ExerciseProgressionCards(entry, onEdit)
 
         ForgeCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable {
@@ -400,14 +394,14 @@ private fun setSummary(entry: CorePlans.RoutineExerciseDetail): String {
 }
 
 @Composable
-private fun ProgressionPicker(policy: String?, allowDefault: Boolean, onPick: (String?) -> Unit) {
+private fun ProgressionPicker(policy: String, onPick: (String) -> Unit) {
     val options = buildList {
-        if (allowDefault) add(null to stringResource(R.string.forge_routine_progression_default))
         add("off" to stringResource(R.string.forge_routine_progression_off))
         add("linear" to stringResource(R.string.forge_routine_progression_linear))
         add("double_progression" to stringResource(R.string.forge_routine_progression_double))
         add("greyskull_lp" to "Greyskull LP")
         add("time" to stringResource(R.string.forge_routine_progression_time))
+        add("triple_progression" to com.noop.core.StudioText.t("Triple progression"))
     }
     options.forEach { (value, label) ->
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { onPick(value) },

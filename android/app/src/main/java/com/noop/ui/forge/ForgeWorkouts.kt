@@ -1,6 +1,7 @@
 package com.noop.ui.forge
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -9,7 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import com.noop.core.StudioText
 import com.noop.core.CoreWorkouts
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,7 +41,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -51,6 +56,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.noop.R
 import com.noop.data.WorkoutRow
@@ -65,8 +72,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.temporal.TemporalAdjusters
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Fork (DX23876), Forge parity 2026-11: the Workouts page as iOS's `ForgeWorkoutsView`: thirteen weeks of activity as a
@@ -85,50 +92,92 @@ internal fun ForgeWorkoutsPage(viewModel: AppViewModel, onBack: () -> Unit) {
     }
     val onManage = { managing = true }
     val colors = Forge.colors
-    val all by viewModel.workouts.collectAsState()
+    val loaded by viewModel.workouts.collectAsState()
+    // An empty list before the first read is loading: the page said "0 this week" over a store full of sessions.
+    val read by viewModel.workoutsRead.collectAsState()
+    // The shared undo bar (decision 7, 2026-12-17; iOS `ForgeWorkoutsView.deleteWithUndo`): a deleted session leaves
+    // the page at once and is deleted when the bar goes.
+    val undo = rememberForgeUndoState()
+    var hidden by remember { mutableStateOf(emptySet<String>()) }
+    val all = remember(loaded, hidden) { if (hidden.isEmpty()) loaded else loaded.filter { workoutKey(it) !in hidden } }
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val sundayFirst = WeekStartPrefs.sundayFirst(context)
     val firstDay = if (sundayFirst) DayOfWeek.SUNDAY else DayOfWeek.MONDAY
-    fun weekStart(d: LocalDate): LocalDate = d.with(TemporalAdjusters.previousOrSame(firstDay))
-    fun dayOf(r: WorkoutRow): LocalDate = Instant.ofEpochSecond(r.startTs).atZone(zone).toLocalDate()
-    val thisWeek = weekStart(today)
-    val first = thisWeek.minusWeeks(12)
-    val rows = all.filter { !dayOf(it).isBefore(first) }.sortedByDescending { it.startTs }
+    // Worked out once per change of the list, the day or the first weekday, as iOS's `Memo`: the page draws again on
+    // every read that comes back, and each time grouped the quarter anew.
+    val quarter = remember(all, zone, today, firstDay) { WorkoutQuarter.of(all, zone, today, firstDay) }
+    val rows = quarter.rows
+    val weeks = quarter.weeks
+    val thisWeek = quarter.thisWeek
     var editing by remember { mutableStateOf<Pair<WorkoutRow?, Boolean>?>(null) }
     var detail by remember { mutableStateOf<WorkoutRow?>(null) }
     val titles = rememberSessionTitles(rows)
     BackHandler(onBack = onBack)
-    SettingsColumn {
-        PageTitle(stringResource(R.string.forge_wk_title), onBack)
-        Row(horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.space2)) {
-            ActionChip(Icons.Rounded.Add, stringResource(R.string.forge_wk_add), prominent = true) { editing = null to false }
-            ActionChip(Icons.Rounded.FilterList, stringResource(R.string.forge_wk_manage), prominent = false, onClick = onManage)
+    val deleteWithUndo: (WorkoutRow) -> Unit = { row ->
+        val key = workoutKey(row)
+        hidden = hidden + key
+        val day = Instant.ofEpochSecond(row.startTs).atZone(zone).toLocalDate()
+            .format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), DAY_MONTH_ONLY), Locale.getDefault()))
+        undo.offer(context.getString(R.string.forge_b_deleted, "${WorkoutEditing.displaySport(row.sport)}, $day"),
+                   failure = context.getString(R.string.forge_b_not_deleted_workout),
+                   undo = { hidden = hidden - key },
+                   commit = {
+                       val deleted = viewModel.deleteWorkoutsNow(listOf(row))
+                       hidden = hidden - key
+                       deleted
+                   })
+    }
+    Box(Modifier.fillMaxSize()) {
+    val weekOfFormat = remember {
+        DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), DAY_MONTH_ONLY), Locale.getDefault())
+    }
+    // Thirteen weeks of sessions: a week is built when it scrolls into view. The head stays one item, so a card in it
+    // that has nothing to show leaves no gap.
+    SettingsLazyColumn {
+        item(key = "head") {
+            Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
+                PageTitle(stringResource(R.string.forge_wk_title), onBack)
+                Row(horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.space2)) {
+                    ActionChip(Icons.Rounded.Add, stringResource(R.string.forge_wk_add), prominent = true) { editing = null to false }
+                    ActionChip(Icons.Rounded.FilterList, stringResource(R.string.forge_wk_manage), prominent = false, onClick = onManage)
+                }
+                CalendarCard(quarter, today)
+                WeekNumbers(quarter.current, loading = !read)
+                // Heart rate after training over time (wave 2, the long view); hidden until enough sessions.
+                ForgeHeartRecoveryCard()
+            }
         }
-        val weekOfFormat = DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), DAY_MONTH_ONLY), Locale.getDefault())
-        CalendarCard(rows, first, today, ::dayOf)
-        WeekNumbers(rows.filter { !dayOf(it).isBefore(thisWeek) })
-        rows.groupBy { weekStart(dayOf(it)) }.toSortedMap(compareByDescending { it }).forEach { (start, week) ->
-            Text(when (start) {
-                thisWeek -> stringResource(R.string.forge_wk_this_week)
-                thisWeek.minusWeeks(1) -> stringResource(R.string.forge_wk_last_week)
-                else -> stringResource(R.string.forge_wk_week_of, start.format(weekOfFormat))
-            }, style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold), color = Forge.sceneInk.secondary,
-                 modifier = Modifier.padding(start = ForgeMetrics.space1, top = ForgeMetrics.space1))
-            ForgeCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-                week.forEachIndexed { i, row ->
-                    if (i > 0) Box(Modifier.padding(start = 64.dp).fillMaxWidth().height(ForgeMetrics.hairline).background(colors.divider))
-                    SessionRow(viewModel, row, sessionName(row, titles), onOpen = { detail = row }, onEdit = { r, copy -> editing = r to copy })
+        items(weeks.size, key = { weeks[it].first.toString() }) { index ->
+            val (start, week) = weeks[index]
+            Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
+                Text(when (start) {
+                    thisWeek -> stringResource(R.string.forge_wk_this_week)
+                    thisWeek.minusWeeks(1) -> stringResource(R.string.forge_wk_last_week)
+                    else -> stringResource(R.string.forge_wk_week_of, start.format(weekOfFormat))
+                }, style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold), color = Forge.sceneInk.secondary,
+                     modifier = Modifier.padding(start = ForgeMetrics.space1, top = ForgeMetrics.space1))
+                ForgeCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+                    week.forEachIndexed { i, row ->
+                        if (i > 0) Box(Modifier.padding(start = 64.dp).fillMaxWidth().height(ForgeMetrics.hairline).background(colors.divider))
+                        SessionRow(viewModel, row, sessionName(row, titles), onOpen = { detail = row }, onEdit = { r, copy -> editing = r to copy },
+                                   onDelete = deleteWithUndo)
+                    }
                 }
             }
         }
-        if (rows.isEmpty()) {
-            Text(stringResource(R.string.forge_wk_empty), style = Forge.type.body, color = Forge.sceneInk.secondary,
-                 modifier = Modifier.padding(horizontal = ForgeMetrics.space1))
+        if (rows.isEmpty() && read) item(key = "empty") {
+            Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
+                ForgePagePhoto(R.drawable.empty_workouts)
+                Text(stringResource(R.string.forge_wk_empty), style = Forge.type.body, color = Forge.sceneInk.secondary,
+                     modifier = Modifier.padding(horizontal = ForgeMetrics.space1))
+            }
         }
     }
+    ForgeUndoBarHost(undo, Modifier.align(Alignment.BottomCenter))
+    }
     detail?.let { row ->
-        com.noop.ui.WorkoutDetailSheet(vm = viewModel, row = row, onDismiss = { detail = null }, actions = {
+        ForgeWorkoutDetail(vm = viewModel, row = row, onDismiss = { detail = null }, actions = {
             ForgeWorkoutActions(viewModel, row, onEdit = { r, copy -> detail = null; editing = r to copy }, onRemoved = { detail = null })
         })
     }
@@ -143,11 +192,13 @@ internal fun ForgeWorkoutsPage(viewModel: AppViewModel, onBack: () -> Unit) {
  */
 @Composable
 internal fun rememberSessionTitles(rows: List<WorkoutRow>): Map<String, String> {
-    val revision by com.noop.core.CoreShadow.dataRevision.collectAsState()
+    // The names live on the strength sessions alone (native and Hevy), so a pass that only scored days reads none.
+    val revision = rememberDataKey("strength", "workouts")
     val from = rows.minOfOrNull { it.startTs } ?: 0L
     val to = rows.maxOfOrNull { it.startTs } ?: 0L
-    val titles by androidx.compose.runtime.produceState(emptyMap<String, String>(), from, to, rows.size, revision) {
-        value = if (rows.isEmpty()) emptyMap()
+    // Opens on the names it held for this span when the page was last shown, and reads again behind them.
+    val titles by produceCachedState("workouts.titles.$from.$to.${rows.size}", emptyMap<String, String>(), revision) {
+        if (rows.isEmpty()) emptyMap()
                 else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     com.noop.core.CoreWorkoutRows.sessionTitles(from, to + 1)
                 }
@@ -161,7 +212,7 @@ internal fun rememberSessionName(row: WorkoutRow): String = sessionName(row, rem
 
 /** The row's own name when the wearer gave the session one, else its sport, as iOS's lists show it. */
 internal fun sessionName(row: WorkoutRow, titles: Map<String, String>): String =
-    titles[com.noop.core.CoreWorkoutRows.titleKey(row)] ?: WorkoutEditing.localizedSport(row.sport)
+    titles[com.noop.core.CoreWorkoutRows.titleKey(row)] ?: WorkoutEditing.shownSport(row.sport)
 
 /** The day and month skeleton for "Week of …", localised by `getBestDateTimePattern`. */
 private const val DAY_MONTH_ONLY = "dMMM"
@@ -171,8 +222,9 @@ private const val DAY_MONTH_ONLY = "dMMM"
 @Composable
 private fun ActionChip(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, prominent: Boolean, onClick: () -> Unit) {
     val colors = Forge.colors
-    val fill = if (prominent) colors.charge else colors.inset
-    val ink = if (prominent) Color.White else colors.text
+    // The Training tab's orange, as iOS: Charge's green is a score's colour, not an action's.
+    val fill = if (prominent) forgeTabTint(ForgeTab.Training) else colors.inset
+    val ink = if (prominent) (if (colors.dark) Color.Black else Color.White) else colors.text
     Row(Modifier.heightIn(min = 44.dp).clip(CircleShape).background(fill).combinedClickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = ForgeMetrics.space4), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -181,16 +233,18 @@ private fun ActionChip(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
     }
 }
 
-/** Active energy (or Effort when energy is missing) per day for the last 13 weeks, one column per week. */
+/**
+ * Active energy (or Effort when energy is missing) per day for the last 13 weeks, one column per week. One drawing:
+ * the 91 days as boxes of their own were measured, clipped and layered one by one when the page opened.
+ */
 @Composable
-private fun CalendarCard(rows: List<WorkoutRow>, first: LocalDate, today: LocalDate, dayOf: (WorkoutRow) -> LocalDate) {
+private fun CalendarCard(quarter: WorkoutQuarter, today: LocalDate) {
     val colors = Forge.colors
-    val load = rows.groupBy(dayOf).mapValues { (_, r) -> r.sumOf { it.energyKcal ?: (it.strain ?: 0.0) * 8 } }
+    val load = quarter.load
     val top = (load.values.maxOrNull() ?: 1.0).coerceAtLeast(1.0)
-    val dark = colors.dark
-    val steps = if (dark) listOf(0xFF6E2412, 0xFFA83A16, 0xFFE0601E, 0xFFFF9447) else listOf(0xFFFFD8BF, 0xFFFFB07A, 0xFFF5803A, 0xFFD4560F)
+    val steps = if (colors.dark) HEAT_DARK else HEAT_LIGHT
     val label = stringResource(R.string.forge_wk_cal_label)
-    val value = pluralStringResource(R.plurals.forge_wk_cal_value, load.keys.size, load.keys.size)
+    val value = pluralStringResource(R.plurals.forge_wk_cal_value, load.size, load.size)
     ForgeCard(Modifier.fillMaxWidth(), contentPadding = ForgeMetrics.space4) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(stringResource(R.string.forge_wk_13), style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold), color = colors.text,
@@ -198,19 +252,26 @@ private fun CalendarCard(rows: List<WorkoutRow>, first: LocalDate, today: LocalD
             Text(stringResource(R.string.forge_wk_13_sub), style = Forge.type.caption, color = colors.textSecondary)
         }
         Spacer(Modifier.height(ForgeMetrics.space2))
-        Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = label; stateDescription = value },
-            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Canvas(Modifier.fillMaxWidth().layout { measurable, constraints ->
+            // Square days: seven rows of a cell that thirteen columns leave room for.
+            val gap = 4.dp.toPx()
+            val cell = ((constraints.maxWidth - 12 * gap) / 13).coerceAtLeast(0f)
+            val height = (7 * cell + 6 * gap).roundToInt()
+            val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth, height))
+            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        }.clearAndSetSemantics { contentDescription = label; stateDescription = value }) {
+            val gap = 4.dp.toPx()
+            val cell = (size.width - 12 * gap) / 13
+            val corner = CornerRadius(4.dp.toPx())
             repeat(13) { w ->
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    repeat(7) { d ->
-                        val day = first.plusDays((w * 7 + d).toLong())
-                        val v = load[day] ?: 0.0
-                        val fill = when {
-                            day.isAfter(today) -> Color.Transparent
-                            v > 0 -> Color(steps[minOf(3, (v / top * 4).toInt())])
-                            else -> colors.inset
-                        }
-                        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(4.dp)).background(fill))
+                // The oldest week stands where reading starts.
+                val x = (if (layoutDirection == LayoutDirection.Rtl) 12 - w else w) * (cell + gap)
+                repeat(7) { d ->
+                    val day = quarter.first.plusDays((w * 7 + d).toLong())
+                    val v = load[day] ?: 0.0
+                    if (!day.isAfter(today)) {
+                        drawRoundRect(if (v > 0) steps[minOf(3, (v / top * 4).toInt())] else colors.inset,
+                                      Offset(x, d * (cell + gap)), Size(cell, cell), corner)
                     }
                 }
             }
@@ -218,26 +279,32 @@ private fun CalendarCard(rows: List<WorkoutRow>, first: LocalDate, today: LocalD
     }
 }
 
+private val HEAT_DARK = listOf(Color(0xFF6E2412), Color(0xFFA83A16), Color(0xFFE0601E), Color(0xFFFF9447))
+private val HEAT_LIGHT = listOf(Color(0xFFFFD8BF), Color(0xFFFFB07A), Color(0xFFF5803A), Color(0xFFD4560F))
+
 /** This week's count, time and Effort total, as iOS's `weekNumbers`. */
 @Composable
-private fun WeekNumbers(week: List<WorkoutRow>) {
+private fun WeekNumbers(week: List<WorkoutRow>, loading: Boolean) {
     val effortFormat = rememberEffortFormat()
     val minutes = week.sumOf { (it.durationS ?: (it.endTs - it.startTs).coerceAtLeast(0).toDouble()) / 60 }.let { Math.round(it).toInt() }
     val time = if (minutes < 60) stringResource(R.string.forge_wk_min, minutes)
                else stringResource(R.string.forge_wk_h_min, minutes / 60, "%02d".format(minutes % 60))
     ForgeCard(Modifier.fillMaxWidth(), contentPadding = ForgeMetrics.space4) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Stat(week.size.toString(), stringResource(R.string.forge_wk_this_week_n), Modifier.weight(1f))
-            Stat(time, stringResource(R.string.forge_wk_time), Modifier.weight(1f))
-            Stat(effortFormat(week.mapNotNull { it.strain }.sum()), stringResource(R.string.forge_wk_effort_total), Modifier.weight(1f))
+            Stat(week.size.toString().takeUnless { loading }, stringResource(R.string.forge_wk_this_week_n), Modifier.weight(1f))
+            Stat(time.takeUnless { loading }, stringResource(R.string.forge_wk_time), Modifier.weight(1f))
+            Stat(effortFormat(week.mapNotNull { it.strain }.sum()).takeUnless { loading }, stringResource(R.string.forge_wk_effort_total), Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun Stat(value: String, label: String, modifier: Modifier) {
+private fun Stat(value: String?, label: String, modifier: Modifier) {
     Column(modifier.semantics(mergeDescendants = true) {}) {
-        Text(value, style = Forge.type.title2.copy(fontWeight = FontWeight.Bold), color = Forge.colors.text, maxLines = 1)
+        if (value == null) ForgeLoadingBar(44.dp, 22.dp, Modifier.padding(vertical = 3.dp))
+        // Shrinks before it is cut, as iOS's `minimumScaleFactor(0.5)`: "1 Std. 45 Min." lost its last word in a third
+        // of the card.
+        else ForgeFitText(value, Forge.type.title2.copy(fontWeight = FontWeight.Bold), Forge.colors.text, minScale = 0.5f)
         Text(label, style = Forge.type.caption, color = Forge.colors.textSecondary)
     }
 }
@@ -245,7 +312,8 @@ private fun Stat(value: String, label: String, modifier: Modifier) {
 /** One session: its sport, when and how long (and how far), its Effort; holding it shows what can be done with it. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SessionRow(viewModel: AppViewModel, row: WorkoutRow, name: String, onOpen: () -> Unit, onEdit: (WorkoutRow, Boolean) -> Unit) {
+private fun SessionRow(viewModel: AppViewModel, row: WorkoutRow, name: String, onOpen: () -> Unit, onEdit: (WorkoutRow, Boolean) -> Unit,
+                       onDelete: ((WorkoutRow) -> Unit)? = null) {
     val context = LocalContext.current
     val colors = Forge.colors
     val effortFormat = rememberEffortFormat()
@@ -270,8 +338,8 @@ private fun SessionRow(viewModel: AppViewModel, row: WorkoutRow, name: String, o
             Spacer(Modifier.width(ForgeMetrics.space3))
             Column(Modifier.weight(1f)) {
                 Text(name, style = Forge.type.body.copy(fontWeight = FontWeight.SemiBold),
-                     color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(parts.joinToString(" · "), style = Forge.type.caption, color = colors.textSecondary, maxLines = 1,
+                     color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(parts.joinToString(" · "), style = Forge.type.caption, color = colors.textSecondary, maxLines = 2,
                      overflow = TextOverflow.Ellipsis)
             }
             row.strain?.let { e ->
@@ -285,11 +353,14 @@ private fun SessionRow(viewModel: AppViewModel, row: WorkoutRow, name: String, o
             // The menu hangs from the button, as iOS's; a long press on the row opens the same one there.
             Box {
                 ForgeWorkoutMoreButton { menu = true }
-                ForgeWorkoutMenu(viewModel, row, expanded = menu, onDismiss = { menu = false }, onEdit = onEdit)
+                ForgeWorkoutMenu(viewModel, row, expanded = menu, onDismiss = { menu = false }, onEdit = onEdit, onDelete = onDelete)
             }
         }
     }
 }
+
+/** A session's natural key, as the classic list selects it. */
+private fun workoutKey(row: WorkoutRow): String = "${row.startTs}|${row.sport}"
 
 /** The "•••" with its menu in one, for a workout's own page; [onRemoved] closes that page after a delete. */
 @Composable
@@ -313,11 +384,12 @@ internal fun ForgeWorkoutMoreButton(onClick: () -> Unit) {
 
 /**
  * A workout's choices, the classic list's: a detected bout is re-labelled, edited or dismissed, a manual one edited or
- * deleted, imported history copied, or removed when it came from Health Connect or Apple Health. Shared by the Workouts page and the Training tab's recent list.
+ * deleted, imported history copied, edited or removed (`CoreWorkouts.canRemove`). Shared by the Workouts page and the Training tab's recent list.
  */
 @Composable
 internal fun ForgeWorkoutMenu(viewModel: AppViewModel, row: WorkoutRow, expanded: Boolean, onDismiss: () -> Unit,
-                              onEdit: (WorkoutRow, Boolean) -> Unit, onRemoved: () -> Unit = {}) {
+                              onEdit: (WorkoutRow, Boolean) -> Unit, onRemoved: () -> Unit = {},
+                              onDelete: ((WorkoutRow) -> Unit)? = null) {
     val colors = Forge.colors
     var relabel by remember { mutableStateOf(false) }
     var confirmRemoval by remember { mutableStateOf(false) }
@@ -335,9 +407,19 @@ internal fun ForgeWorkoutMenu(viewModel: AppViewModel, row: WorkoutRow, expanded
                 DropdownMenuItem(text = { Text(stringResource(R.string.l10n_workouts_screen_edit_b454359e)) },
                                  onClick = { onDismiss(); onEdit(row, false) })
                 DropdownMenuItem(text = { Text(stringResource(R.string.l10n_workouts_screen_delete_f6fdbe48), color = colors.effort) },
-                                 onClick = { onDismiss(); viewModel.deleteWorkout(row); onRemoved() })
+                                 onClick = {
+                                     onDismiss()
+                                     // A list with the undo bar takes the delete (iOS `forgeWorkoutDelete`); otherwise it goes now.
+                                     if (onDelete != null) onDelete(row) else { viewModel.deleteWorkout(row); onRemoved() }
+                                 })
             }
-            else -> if (CoreWorkouts.canRemove(row.source)) {
+            else -> if (CoreWorkouts.isStrengthImport(row.source)) {
+                // Deleting takes its sets along; editing would lose them, so a copy stands in for it.
+                DropdownMenuItem(text = { Text(stringResource(R.string.l10n_workouts_screen_duplicate_as_manual_2d580d46)) },
+                                 onClick = { onDismiss(); onEdit(WorkoutEditing.asManualCopy(row), true) })
+                DropdownMenuItem(text = { Text(stringResource(R.string.l10n_workouts_screen_delete_f6fdbe48), color = colors.effort) },
+                                 onClick = { onDismiss(); confirmRemoval = true })
+            } else if (CoreWorkouts.canRemove(row.source)) {
                 // Edited in place: [ForgeWorkoutEditDialog] saves the correction and removes this import, so the
                 // list never holds the session twice. onEdit gets the ORIGINAL here, with copy = true.
                 DropdownMenuItem(text = { Text(stringResource(R.string.l10n_workouts_screen_edit_b454359e)) },
@@ -345,7 +427,7 @@ internal fun ForgeWorkoutMenu(viewModel: AppViewModel, row: WorkoutRow, expanded
                 DropdownMenuItem(text = { Text(stringResource(R.string.l10n_workouts_screen_delete_f6fdbe48), color = colors.effort) },
                                  onClick = { onDismiss(); confirmRemoval = true })
             } else {
-                // An import NOOP cannot remove (a WHOOP export, Hevy, Oura) stays read-only: only a copy.
+                // An import NOOP cannot remove (a WHOOP export, Oura) stays read-only: only a copy.
                 DropdownMenuItem(text = { Text(stringResource(R.string.l10n_workouts_screen_duplicate_as_manual_2d580d46)) },
                                  onClick = { onDismiss(); onEdit(WorkoutEditing.asManualCopy(row), true) })
             }
@@ -355,7 +437,7 @@ internal fun ForgeWorkoutMenu(viewModel: AppViewModel, row: WorkoutRow, expanded
         AlertDialog(
             onDismissRequest = { confirmRemoval = false },
             title = { Text(stringResource(R.string.forge_workout_remove_import)) },
-            text = { Text(stringResource(removeImportMessage(row.source))) },
+            text = { Text(removeImportMessage(row.source)) },
             confirmButton = {
                 TextButton(onClick = { confirmRemoval = false; viewModel.removeImportedWorkout(row, onRemoved) }) {
                     Text(stringResource(R.string.l10n_workouts_screen_delete_f6fdbe48), color = ForgeTokens.Color.systemRed.resolve())
@@ -366,16 +448,24 @@ internal fun ForgeWorkoutMenu(viewModel: AppViewModel, row: WorkoutRow, expanded
     }
     DropdownMenu(expanded = relabel, onDismissRequest = { relabel = false }) {
         WorkoutEditing.relabelSports.forEach { sport ->
-            DropdownMenuItem(text = { Text(sport) }, onClick = { relabel = false; viewModel.relabelDetected(row, sport) })
+            DropdownMenuItem(text = { Text(sport) }, onClick = {
+                // The detected session is replaced by a new one, so a page on the old one closes.
+                relabel = false; viewModel.relabelDetected(row, sport); onRemoved()
+            })
         }
     }
 }
 
-/** What removing an import keeps, by where it came from: Health Connect, Apple Health or an imported file. */
-internal fun removeImportMessage(source: String): Int = when {
-    CoreWorkouts.isHealthConnect(source) -> R.string.forge_workout_remove_import_hc
-    CoreWorkouts.isActivityFile(source) -> R.string.forge_workout_remove_import_file
-    else -> R.string.forge_workout_remove_import_apple
+/** What removing an import keeps, by where it came from: a health store, a Hevy account or an imported file. */
+@Composable
+internal fun removeImportMessage(source: String): String = when {
+    CoreWorkouts.isHealthConnect(source) -> stringResource(R.string.forge_workout_remove_import_hc)
+    CoreWorkouts.isHevyAccount(source) ->
+        StudioText.t("It stays in Hevy. NOOP removes its sets too and will not import it again.")
+    CoreWorkouts.isStrengthImport(source) ->
+        StudioText.t("Your file is not changed. NOOP removes its sets too and will not import this session again.")
+    CoreWorkouts.isActivityFile(source) -> stringResource(R.string.forge_workout_remove_import_file)
+    else -> stringResource(R.string.forge_workout_remove_import_apple)
 }
 
 /**

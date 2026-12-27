@@ -28,9 +28,22 @@ enum CoreGoalState {
         try GoalPreferenceImage(serialized: try await store.goalPreferenceState())
     }
 
+    /// How often a change is tried on a newer image before it gives up.
+    static let attempts = 8
+
     /// A failed mutation or commit never publishes its image. Another caller can commit while this
     /// one awaits SQLite, so compare the persisted source image before replacing the whole state.
+    /// When another caller was faster, `body` runs again on the newer image: several cards read the goals at
+    /// once when Today opens, and each reading saves what it settled, so all but one came back empty. `body` can
+    /// therefore run more than once and must change nothing outside its context.
     static func change<T>(store: WhoopStore, _ body: (Context) throws -> T) async throws -> T {
+        for _ in 1..<attempts {
+            do { return try await changeOnce(store: store, body) } catch Failure.concurrentChange { continue }
+        }
+        return try await changeOnce(store: store, body)
+    }
+
+    private static func changeOnce<T>(store: WhoopStore, _ body: (Context) throws -> T) async throws -> T {
         let previous = try await store.goalPreferenceState()
         let (result, replacement) = try withImage(previous) { context in
             let result = try body(context)

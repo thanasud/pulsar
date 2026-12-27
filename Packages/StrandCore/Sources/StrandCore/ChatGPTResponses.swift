@@ -10,6 +10,7 @@ public enum ChatGPTResponses {
 
     /// One input turn. Tool rounds add the call the model made and the output the app computed for it.
     public enum InputItem: Equatable, Sendable {
+        case reasoning(String)
         case user(String)
         case userWithImage(text: String, imageDataURL: String)
         case assistant(String)
@@ -18,6 +19,8 @@ public enum ChatGPTResponses {
 
         var json: [String: Any] {
             switch self {
+            case .reasoning(let content):
+                return ["type": "reasoning", "encrypted_content": content, "summary": []]
             case .user(let text):
                 return ["role": "user", "content": text]
             case .userWithImage(let text, let url):
@@ -45,11 +48,12 @@ public enum ChatGPTResponses {
             self.name = name; self.description = description; self.parameters = parameters
         }
         var json: [String: Any] {
-            ["type": "function", "name": name, "description": description, "parameters": parameters]
+            ["type": "function", "name": name, "description": description, "parameters": parameters, "strict": false]
         }
     }
 
-    public static func requestBody(model: String, instructions: String, input: [InputItem], tools: [Tool]) -> Data {
+    public static func requestBody(model: String, instructions: String, input: [InputItem], tools: [Tool],
+                                   maxOutputTokens: Int? = nil) -> Data {
         var body: [String: Any] = [
             "model": model,
             "instructions": instructions,
@@ -57,6 +61,7 @@ public enum ChatGPTResponses {
             "store": false,
             "stream": true,
         ]
+        if let maxOutputTokens { body["max_output_tokens"] = maxOutputTokens }
         if !tools.isEmpty {
             body["tools"] = tools.map(\.json)
             body["tool_choice"] = "auto"
@@ -85,6 +90,7 @@ public enum ChatGPTResponses {
         case incomplete(reason: String?)
         /// Reasoning happened; tracked, never shown as the answer.
         case reasoning
+        case encryptedReasoning(String)
         case other
     }
 
@@ -96,9 +102,13 @@ public enum ChatGPTResponses {
         case "response.output_text.delta":
             return .textDelta(obj["delta"] as? String ?? "")
         case "response.output_item.done":
-            guard let item = obj["item"] as? [String: Any], item["type"] as? String == "function_call",
-                  let name = item["name"] as? String else { return .other }
-            let callID = (item["call_id"] as? String) ?? (item["id"] as? String) ?? ""
+            guard let item = obj["item"] as? [String: Any] else { return .other }
+            if item["type"] as? String == "reasoning", let content = item["encrypted_content"] as? String {
+                return .encryptedReasoning(content)
+            }
+            guard item["type"] as? String == "function_call",
+                  let name = item["name"] as? String,
+                  let callID = item["call_id"] as? String, !callID.isEmpty else { return .other }
             return .functionCall(callID: callID, name: name, arguments: item["arguments"] as? String ?? "{}")
         case "response.completed":
             let response = obj["response"] as? [String: Any]

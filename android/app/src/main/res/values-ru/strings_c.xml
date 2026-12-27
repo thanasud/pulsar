@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="c_rating_easy">Легко, %1$d</string>
+    <string name="c_rating_moderate">Умеренно, %1$d</string>
+    <string name="c_rating_hard">Тяжело, %1$d</string>
+    <string name="c_rating_very_hard">Очень тяжело, %1$d</string>
+    <string name="c_rating_max">Всё что было, %1$d</string>
+    <string name="c_strain_target_title">Цель Strain достигнута</string>
+    <string name="c_strain_target_body">Сегодняшняя цель Strain достигнута: %1$d.</string>
+</resources>

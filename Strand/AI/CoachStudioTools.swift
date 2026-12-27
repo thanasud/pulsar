@@ -239,6 +239,7 @@ enum StudioToolSchema {
         "start": ["type": "string", "description": "\"HH:mm\"."],
         "key": ["type": "boolean", "description": "The session the week is built around."],
         "race": ["type": "boolean", "description": "The race of a dated goal."],
+        "follows": ["type": "string", "description": "Id of the same day's session this one follows without a break: the ride before a run."],
         "serves": list(["type": "string"], "Goal ids."),
         "exercises": list(exercise),
         "steps": list(step, "Endurance steps in order."),
@@ -251,7 +252,9 @@ enum StudioToolSchema {
     static let goal: [String: Any] = ["type": "object", "required": ["kind"], "properties": [
         "kind": choice(StudioGoal.Kind.allCases.map(\.rawValue)),
     ], "description": "id; due_day (yyyy-MM-dd); tier \(words(StudioGoal.EventTier.allCases)) (a: the season peaks for it); "
-        + "sport_family; distance_m; target_time (\"h:mm:ss\"); target_weight_kg; lifts [{exercise_id, target_kg}]; "
+        + "sport_family; distance_m; multisport \(words(StudioMultisport.Format.allCases)) (a triathlon or duathlon race, instead of "
+        + "sport_family and distance_m) with an optional weak_side (swimming, cycling, running); open_water (true: long swims "
+        + "outside the pool); target_time (\"h:mm:ss\"); target_weight_kg; lifts [{exercise_id, target_kg}]; "
         + "regions [\(words(TrainingBodyRegion.allCases.filter { $0 != .other }))]; sport \(words(StudioGoal.Sport.allCases)); "
         + "season_start and season_end (yyyy-MM-dd, a sport goal's season: pre-season before, one strength session a week in it)."]
 

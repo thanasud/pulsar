@@ -78,7 +78,9 @@ public enum BlockPrescription {
                                           repsMin: template.repsMin, repsMax: template.repsMax,
                                           targetDurationS: template.targetDurationS,
                                           targetDistanceM: template.targetDistanceM,
-                                          intensifierConfiguration: template.intensifierConfiguration))
+                                          intensifierConfiguration: template.intensifierConfiguration,
+                                          tempo: template.tempo, targetRIR: template.targetRIR,
+                                          holdPerRepS: template.holdPerRepS))
             }
             return out
         }

@@ -88,7 +88,7 @@ fun rememberReduceMotion(): Boolean {
  * Backed by Compose snapshot state, so a write from the receiver recomposes exactly the surfaces that
  * read it.
  */
-private object PowerSaveMonitor {
+internal object PowerSaveMonitor {
     val isSaving = mutableStateOf(false)
     private var registered = false
 
@@ -138,7 +138,7 @@ fun rememberPowerSaveMode(): Boolean {
  * listeners weakly, so this object retains both the preferences and listener for the process lifetime.
  * One observer feeds Compose snapshot state to every looping surface, avoiding a listener per composable.
  */
-private object QuietMotionMonitor {
+internal object QuietMotionMonitor {
     val enabled = mutableStateOf(false)
     private var preferences: SharedPreferences? = null
     private var listener: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -324,6 +324,9 @@ fun Modifier.staggeredAppear(index: Int, isVisible: Boolean = true): Modifier = 
         .graphicsLayer { translationY = if (!isVisible) 0f else (1f - progress) * rise }
 }
 
+/** How early [cappedFrameLoop] asks for its next frame: one frame of a 120 Hz panel. */
+private const val FRAME_LEAD_MS = 9L
+
 /**
  * The frame clock for decorative animation, capped at [maxFps] and handing [onTick] the seconds elapsed since the
  * last tick. Each tick redraws, and an uncapped clock follows the panel: at 120 Hz the liquid and ring Canvas layers
@@ -345,6 +348,9 @@ suspend fun cappedFrameLoop(maxFps: Int, onTick: (Double) -> Unit): Nothing {
                 }
             }
         }
+        // Asleep until shortly before the next tick is due. Asking for every frame woke the main thread at the panel's
+        // own rate, 120 times a second for a 30 fps drift, only to find nothing to do.
+        kotlinx.coroutines.delay((minIntervalNanos / 1_000_000 - FRAME_LEAD_MS).coerceAtLeast(0))
     }
 }
 

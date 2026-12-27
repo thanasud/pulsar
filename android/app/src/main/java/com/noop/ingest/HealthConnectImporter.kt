@@ -29,6 +29,7 @@ import com.noop.analytics.RouteMath
 import com.noop.data.AppleDaily
 import com.noop.data.AppleStepHour
 import com.noop.data.DailyMetric
+import com.noop.core.ImportFailures
 import com.noop.data.ImportSummary
 import com.noop.data.MetricSeriesRow
 import com.noop.data.SleepSession
@@ -97,6 +98,9 @@ object HealthConnectImporter {
      * drift into disagreeing.
      */
     private const val NOTHING_FOUND = "No Health Connect data found to import."
+
+    /** The core's words for an import without a named cause; what happened goes to the log. */
+    private fun failedText() = ImportFailures.text(ImportFailures.Problem.UNKNOWN, ImportFailures.Source.APPLE_HEALTH)
 
     /**
      * Opt-in profile weight sync, in one place because two callers need it: the whole-window [import] at
@@ -213,9 +217,6 @@ object HealthConnectImporter {
     fun requestFor(types: Set<ImportType>): Set<String> =
         if (types.isEmpty()) emptySet() else permissionsFor(types) + HISTORY_PERMISSION
 
-    internal fun recordTypesFor(types: Set<ImportType>): Set<KClass<out Record>> =
-        types.mapTo(linkedSetOf()) { it.recordType }
-
     internal fun readableRecordTypes(
         types: Set<ImportType>,
         grantedPermissions: Set<String>,
@@ -236,6 +237,37 @@ object HealthConnectImporter {
      * import the same span.
      */
     private const val HYDRATION_WINDOW_DAYS = 30L
+
+    /** The app's label for a Health Connect writer ("Oura", "Samsung Health"), its package when it has none. */
+    private fun appLabel(context: Context, pkg: String): String = runCatching {
+        val pm = context.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    }.getOrNull() ?: KNOWN_WRITERS[pkg] ?: pkg
+
+    /** Labels for common writers, for when Android does not let NOOP see the app (package visibility). */
+    private val KNOWN_WRITERS = mapOf(
+        "com.ouraring.oura" to "Oura",
+        "com.samsung.android.shealth" to "Samsung Health",
+        "com.google.android.apps.fitness" to "Google Fit",
+        "com.fitbit.FitbitMobile" to "Fitbit",
+        "com.garmin.android.apps.connectmobile" to "Garmin Connect",
+        "com.huawei.health" to "Huawei Health",
+        "com.mi.health" to "Mi Fitness",
+        "com.xiaomi.wearable" to "Mi Fitness",
+        "com.withings.wiscale2" to "Withings",
+        "com.ultrahuman.android" to "Ultrahuman",
+        "fi.polar.polarflow" to "Polar Flow",
+        "com.huami.watch.hmwatchmanager" to "Zepp",
+    )
+
+    /** Health Connect's device type as the core's wearable kind (`HealthWearableSource.Kind`). */
+    private fun deviceKind(type: Int?): String = when (type) {
+        androidx.health.connect.client.records.metadata.Device.TYPE_WATCH -> "watch"
+        androidx.health.connect.client.records.metadata.Device.TYPE_RING -> "ring"
+        androidx.health.connect.client.records.metadata.Device.TYPE_FITNESS_BAND -> "band"
+        androidx.health.connect.client.records.metadata.Device.TYPE_PHONE -> "phone"
+        else -> "other"
+    }
 
     /**
      * The selected types. A selection stored per type wins, even an empty one (the wearer switched
@@ -315,22 +347,6 @@ object HealthConnectImporter {
         if (inferred.isNotEmpty()) setSelectedTypes(context, inferred)
     }
 
-    /**
-     * Whether the user has been asked about every permission of the selected types (#949/#645).
-     *
-     * The stored value is the union of permissions previously presented, not just the last selected
-     * set. Narrowing a selection therefore never causes another prompt; selecting a new type prompts
-     * once. Declining is remembered: a type the wearer turned down in Health Connect's own screen is not
-     * asked for again on the next tap (owner decision 2026-11-14); they can still allow it there.
-     *
-     * The old implementation stored all permissions as the same comma-separated signature. Parsing
-     * it as an asked set makes this migration backward-compatible without a preference rewrite.
-     */
-    fun hasUnaskedPermissions(
-        context: Context,
-        types: Set<ImportType> = selectedTypes(context),
-    ): Boolean = unaskedPermissions(askedPermissions(context), types).isNotEmpty()
-
     /** Record that the user has now been asked about the selected types' permissions. */
     fun markPermissionsAsked(
         context: Context,
@@ -340,6 +356,11 @@ object HealthConnectImporter {
         prefs(context).edit().putString(PERMISSION_SIGNATURE_KEY, asked.sorted().joinToString(",")).apply()
     }
 
+    /**
+     * The selected types' permissions the wearer was never asked for (#949/#645). The stored set is the union of
+     * everything asked so far, so narrowing the selection never prompts again. Declining is remembered: a type
+     * turned down in Health Connect's own screen is not asked for on the next tap (owner decision 2026-11-14).
+     */
     internal fun unaskedPermissions(
         asked: Set<String>,
         types: Set<ImportType>,
@@ -456,7 +477,7 @@ object HealthConnectImporter {
         val today = LocalDate.now(zone)
         val depthMonths = months ?: NoopPrefs.importMonths(context)
         val blocks = ImportBlocks.monthly(start = today.minusMonths(depthMonths), end = today, zone = zone)
-        if (blocks.isEmpty()) return ImportSummary.failure(SOURCE, "The import window is empty.")
+        if (blocks.isEmpty()) return ImportSummary.failure(SOURCE, failedText(), "empty window")
 
         // Read ONCE for the whole import: it is a store read over every strap source and cannot change
         // between two blocks of one run. Passed down so no block reads it again.
@@ -502,6 +523,8 @@ object HealthConnectImporter {
         // Once, after the last block, so it reads everything the import wrote rather than one month's
         // worth. See the skipped call inside [import].
         syncProfileWeight(context, repo)
+        // What sensors measured in the workouts that are stored now; does nothing until the wearer turned it on.
+        TrainingHealthConnect.run(context)
 
         val total = counts.values.sum()
         // Stamped once, with the whole import's totals. Per block it would have reported the last month
@@ -518,8 +541,8 @@ object HealthConnectImporter {
             // brought no rows usually found plenty and had already imported all of it, and telling the
             // wearer nothing was found would be a different and untrue claim. This is the sentence the
             // whole-window import has always ended on.
-            message = if (total == 0) "Nothing new to import from Health Connect."
-            else "Imported $total rows from Health Connect.",
+            message = if (total == 0) context.getString(com.noop.R.string.forge_refresh_hc_nothing)
+            else "$SOURCE: " + com.noop.core.StudioText.t("Entries imported: %lld", total),
         )
     }
 
@@ -545,7 +568,8 @@ object HealthConnectImporter {
         isFirstBlock: Boolean,
     ): ImportSummary {
         if (sdkStatus(context) != HealthConnectClient.SDK_AVAILABLE) {
-            return ImportSummary.failure(SOURCE, "Health Connect is not available on this device.")
+            return ImportSummary.failure(
+                SOURCE, context.getString(com.noop.R.string.l10n_onboarding_screen_health_connect_is_not_available_on_0336b16d), "not available")
         }
 
         // Fork (DX23876), 2026-11-15: from here on the import is doing work that can take minutes, so it
@@ -579,7 +603,7 @@ object HealthConnectImporter {
         val granted = try {
             client.permissionController.getGrantedPermissions()
         } catch (e: Exception) {
-            return ImportSummary.failure(SOURCE, "Could not read Health Connect permissions: ${e.message}")
+            return ImportSummary.failure(SOURCE, failedText(), "could not read permissions: ${e.message}")
         }
         // #645 follow-up: a user who predates the category selector has nothing stored — recover their
         // real scope from the grants before deciding what to read, or the first import after the update
@@ -594,8 +618,7 @@ object HealthConnectImporter {
         // granted. The user choosing exactly what NOOP can see is the intended behaviour.
         if (!anySelectedGranted(effectiveTypes, granted)) {
             return ImportSummary.failure(
-                SOURCE,
-                "No selected Health Connect data types are granted. Allow at least one selected type, then import.",
+                SOURCE, context.getString(com.noop.R.string.cx_hc_not_granted), "nothing selected is granted",
             )
         }
 
@@ -634,6 +657,10 @@ object HealthConnectImporter {
         // #949: imported water, ml per local day. Separate from `acc` because it is written to the
         // hydration source (HydrationStore), not the health-connect aggregates.
         val hydrationMl = HashMap<String, Double>()
+        // The water window in LOGICAL days (rolling at 04:00, `HydrationStore.dayKey`), the days hand-logged water and
+        // Today use: a drink at 01:30 counts to the evening before, imported or tapped. One reading of the clock for
+        // the read range and the window written below, so the two cannot straddle a rollover.
+        val hydrationToday = com.noop.ui.logicalDayNow(zone)
         // Whether the water read actually COMPLETED. Distinct from "found nothing": the write below
         // replaces the stored figure, so a swallowed read error must not be mistaken for an authoritative
         // zero and wipe 30 days of imported water.
@@ -647,6 +674,8 @@ object HealthConnectImporter {
         // silently fall back to the phone's zone and undo the fix for exactly the travelled sessions
         // it exists for. Index-parallel to [workouts] — append to both together.
         val workoutDays = ArrayList<String>()
+        // The app that wrote each session, index-parallel too; stored beside it so the coach can leave out Strava's.
+        val workoutWriters = ArrayList<String>()
         // (startEpochS, endEpochS, kcal) of every active-calorie record, so an imported exercise
         // session can be credited with the calories burned inside its window (#117). Garmin/Fit write
         // ActiveCaloriesBurned as interval records; ExerciseSessionRecord itself carries no energy.
@@ -659,6 +688,14 @@ object HealthConnectImporter {
         // screen (which reads repo.sleepSessions) fell to its empty state. Keep each night's bounds +
         // per-stage minutes here, paired with its wake day for the coveredDays gate at write-out.
         val hcSleepSessions = ArrayList<Pair<String, SleepSession>>()
+        // A wearable's own readings for the core (NOOP without a strap): heart rate, every night with its stages,
+        // HRV and respiratory rate, each with its writer, so the core reads one watch, ring or band
+        // (`CoreHealthPlatform`, `HealthWearableSource`).
+        val watchReadings = com.noop.core.CoreHealthPlatform()
+        fun wearable(metadata: androidx.health.connect.client.records.metadata.Metadata): Int {
+            val pkg = metadata.dataOrigin.packageName
+            return watchReadings.source(pkg, appLabel(context, pkg), deviceKind(metadata.device?.type))
+        }
         // Sessions whose route Health Connect holds back until the wearer allows routes there ([routesAwaitingConsent]).
         var routesHeldBack = 0
         // The phone's steps per HOUR and per source, for the core's gap rule: a walk inside a stretch the
@@ -685,6 +722,8 @@ object HealthConnectImporter {
                 val b = bucket(dayOf(r.startTime, r.startZoneOffset))
                 val src = r.metadata.dataOrigin.packageName
                 b.stepsBySource[src] = (b.stepsBySource[src] ?: 0L) + r.count
+                watchReadings.movement(r.startTime.epochSecond, r.endTime.epochSecond, r.count, null,
+                                       wearable(r.metadata))
                 spreadOverHours(r.startTime, r.endTime, r.count, zone) { hour, steps ->
                     if (hour >= hourlyStepsFrom) {
                         val byHour = stepsByHourBySource.getOrPut(hour) { HashMap() }
@@ -710,15 +749,19 @@ object HealthConnectImporter {
                 val b = bucket(dayOf(r.startTime, r.startZoneOffset))
                 val src = r.metadata.dataOrigin.packageName
                 b.activeKcalBySource[src] = (b.activeKcalBySource[src] ?: 0.0) + r.energy.inKilocalories
+                watchReadings.movement(r.startTime.epochSecond, r.endTime.epochSecond, null,
+                                       r.energy.inKilocalories, wearable(r.metadata))
                 activeKcalRecords.add(
                 KcalRecord(r.startTime.epochSecond, r.endTime.epochSecond, r.energy.inKilocalories, src))
             }
             // --- Heart rate (instantaneous samples) -> per-day average ---
             readSelected(HeartRateRecord::class) { r ->
+                val src = wearable(r.metadata)
                 for (s in r.samples) {
                     val b = bucket(dayOf(s.time, r.startZoneOffset))
                     b.hrSum += s.beatsPerMinute
                     b.hrCount += 1
+                    watchReadings.heartRate(s.time.epochSecond, s.beatsPerMinute, src)
                 }
             }
             // --- Resting heart rate -> per-day average (rounded to Int) ---
@@ -732,6 +775,7 @@ object HealthConnectImporter {
                 val b = bucket(dayOf(r.time, r.zoneOffset))
                 b.hrvSum += r.heartRateVariabilityMillis
                 b.hrvCount += 1
+                watchReadings.hrvRmssd(r.time.epochSecond, r.heartRateVariabilityMillis, wearable(r.metadata))
             }
             // --- Sleep sessions -> per-day total sleep minutes, assigned to the WAKE day ---
             readSelected(SleepSessionRecord::class) { r ->
@@ -756,6 +800,14 @@ object HealthConnectImporter {
                     endTs = r.endTime.epochSecond,
                     stagesJSON = hcStagesJson(r),
                 ))
+                val source = r.metadata.dataOrigin.packageName
+                val src = wearable(r.metadata)
+                if (r.stages.isEmpty()) {
+                    watchReadings.sleepStage(r.startTime.epochSecond, r.endTime.epochSecond, "sleeping", source, src)
+                } else for (st in r.stages) {
+                    watchReadings.sleepStage(st.startTime.epochSecond, st.endTime.epochSecond, hcStageName(st.stage),
+                                             source, src)
+                }
             }
             // --- SpO2 (%) -> per-day average ---
             readSelected(OxygenSaturationRecord::class) { r ->
@@ -768,6 +820,7 @@ object HealthConnectImporter {
                 val b = bucket(dayOf(r.time, r.zoneOffset))
                 b.respSum += r.rate
                 b.respCount += 1
+                watchReadings.respiratoryRate(r.time.epochSecond, r.rate, wearable(r.metadata))
             }
             // --- VO2 max (ml/kg/min) -> latest value of the day wins ---
             readSelected(Vo2MaxRecord::class) { r ->
@@ -857,6 +910,7 @@ object HealthConnectImporter {
                 // Count exercises per local day on the start day for the WHOOP daily backfill.
                 val startDay = dayOf(r.startTime, r.startZoneOffset)
                 workoutDays.add(startDay)   // #1002: index-parallel to the add() just above
+                workoutWriters.add(r.metadata.dataOrigin.packageName)   // index-parallel as well
                 bucket(startDay).exerciseCount += 1
             }
 
@@ -960,24 +1014,25 @@ object HealthConnectImporter {
             // because a phone and a watch both measure THE SAME walk; two apps writing water are logging
             // DIFFERENT drinks — a smart bottle and a manual entry are two real glasses, not one counted
             // twice. Taking the max here would silently drop whichever app logged less.
-            val hydrationStart = LocalDate.now(zone).minusDays(HYDRATION_WINDOW_DAYS - 1)
-                .atStartOfDay(zone).toInstant()
+            val hydrationStart = hydrationToday.minusDays(HYDRATION_WINDOW_DAYS - 1)
+                .atTime(com.noop.ui.LOGICAL_DAY_ROLLOVER_TIME).atZone(zone).toInstant()
             hydrationReadOk = readSelected(
                 HydrationRecord::class, TimeRangeFilter.between(hydrationStart, end),
             ) { r ->
                 // #1002: hydration deliberately keeps the PHONE's zone, unlike every other record here.
-                // Its write is a windowed REPLACE: `windowDays` below is built from LocalDate.now(zone),
+                // Its write is a windowed REPLACE: `windowDays` below is built from `hydrationToday`,
                 // and HydrationStore.importWindow keeps only keys IN that window — anything else is
                 // dropped, not merged. Keying a record by its own offset can move it a day off the phone
                 // zone, so a drink near either edge of the window would land outside it and be silently
                 // discarded. Losing water quietly in a replace path is a worse bug than the one this fixes
                 // (see #986). Correcting it properly means making the window offset-aware too, which is a
                 // change to shared code with an iOS twin, so it is left for its own PR.
-                val day = dayOf(r.startTime, null)
+                // The logical day in the phone's zone, as a tapped drink is keyed (`HydrationStore.log`).
+                val day = HydrationStore.dayKey(r.startTime.epochSecond)
                 hydrationMl[day] = (hydrationMl[day] ?: 0.0) + r.volume.inMilliliters
             }
         } catch (e: Exception) {
-            return ImportSummary.failure(SOURCE, "Health Connect read failed: ${e.message}")
+            return ImportSummary.failure(SOURCE, failedText(), "read failed: ${e.message}")
         }
 
         // Zero-fill the whole hydration window and write it, BEFORE the "nothing found" bail below:
@@ -997,9 +1052,8 @@ object HealthConnectImporter {
             HealthPermission.getReadPermission(HydrationRecord::class) in granted &&
             NoopPrefs.hydrationTracking(context)
         ) {
-            val today = LocalDate.now(zone)
             val windowDays = (0 until HYDRATION_WINDOW_DAYS.toInt())
-                .map { today.minusDays(it.toLong()).toString() }
+                .map { hydrationToday.minusDays(it.toLong()).toString() }
             try {
                 HydrationStore.setImported(repo, HydrationStore.importWindow(windowDays, hydrationMl))
             } catch (e: Exception) {
@@ -1165,6 +1219,8 @@ object HealthConnectImporter {
                 stale.forEach { repo.deleteWorkout(it) }
             }
             changed = com.noop.core.CoreHealthConnect.store(appleRows, hourRows, metricSeriesRows, dailyRows, workouts)
+            // The watch's own readings, stored by the core under its own device; they never touch the strap's.
+            watchReadings.store(context, window.readStart.epochSecond, window.readEnd.epochSecond)
             // #983: write the collected sleep sessions under WHOOP, but ONLY for days the strap does not
             // already cover (same guard as the daily rows) so a real strap night is never shadowed.
             sleepRows = changedSleep(
@@ -1179,11 +1235,12 @@ object HealthConnectImporter {
                 val longest = workouts.indices.groupBy { workouts[it].startTs to workouts[it].sport }
                     .map { (_, same) -> same.maxBy { workouts[it].endTs } }
                 fileWorkoutHeartRate(context, longest.map { workouts[it] },
-                                     longest.mapIndexed { i, from -> i to workoutSamples[from].orEmpty() }.toMap())
+                                     longest.mapIndexed { i, from -> i to workoutSamples[from].orEmpty() }.toMap(),
+                                     longest.map { workoutWriters[it] })
             }
         } catch (e: Exception) {
             ImportProgress.problem(context, kindKey = null, reason = e.message ?: e::class.java.simpleName)
-            return ImportSummary.failure(SOURCE, "Saving Health Connect data failed: ${e.message}")
+            return ImportFailures.of(SOURCE, ImportFailures.Source.APPLE_HEALTH, ImportFailures.problem(e), "saving failed: ${e.message}")
         }
 
         // Opt-in profile weight sync. Hooked here rather than at the callers so every entry point
@@ -1255,10 +1312,9 @@ object HealthConnectImporter {
         val stepsByHourBySource = HashMap<Long, HashMap<String, Long>>()
         val todayStart = today.atStartOfDay(zone).toEpochSecond()
         val selfPackage = context.packageName // #528: skip our own writes (see readAll / isSelfWritten)
-        // readAll swallows a failed read (the map stays empty), so a flaky provider degrades to the stored
-        // row below rather than clobbering it with zero. Whether it finished matters for the HOURLY rows
-        // too, and for them it is worse: an hour's row is REPLACED, so a read that died on a later page
-        // would write a third of an hour over the complete figure the last full import left.
+        // readAll swallows a failed read, so whether it finished is asked for: the day's and the hours' rows are
+        // REPLACED, and a read that died on a later page would write part of a day over the complete figure the
+        // last full import left.
         val stepsReadOk = readAll(
             client, StepsRecord::class,
             // #1002: reach back an extra day. The FILTER is in the phone's zone but the day key below is
@@ -1296,17 +1352,20 @@ object HealthConnectImporter {
         val existing = try {
             repo.appleDaily(HC_DEVICE, dayKey, dayKey).firstOrNull()
         } catch (e: Exception) {
-            null
+            // The row could not be read, so what an upsert would wipe is unknown: leave it alone.
+            return null
         }
-        // Zero is indistinguishable from "no data yet today" — never overwrite a stored count with it.
-        if (sum <= 0L) return existing?.steps
+        // Zero is indistinguishable from "no data yet today", and a read that died on a later page holds only part
+        // of the day: neither overwrites a stored count. An unchanged count writes nothing, so a resume without new
+        // steps does not make every screen read again.
+        if (sum <= 0L || !stepsReadOk || existing?.steps == sum.toInt()) return existing?.steps
 
         val updated = existing?.copy(steps = sum.toInt())
             ?: AppleDaily(deviceId = HC_DEVICE, day = dayKey, steps = sum.toInt())
         try {
             if (existing == null) repo.upsertDevice(HC_DEVICE, name = "Health Connect")
             repo.upsertAppleDaily(listOf(updated))
-            val hourRows = if (!stepsReadOk) emptyList() else stepsByHourBySource.mapNotNull { (hour, bySource) ->
+            val hourRows = stepsByHourBySource.mapNotNull { (hour, bySource) ->
                 val steps = maxSourceLong(bySource)
                 if (steps > 0L) AppleStepHour(deviceId = HC_DEVICE, ts = hour, steps = steps.toInt()) else null
             }
@@ -1463,6 +1522,16 @@ object HealthConnectImporter {
         }
         seg("light", light); seg("deep", deep); seg("rem", rem); seg("awake", awake)
         return if (arr.length() == 0) null else arr.toString()
+    }
+
+    /** The core's name for a Health Connect sleep stage (`HealthPlatformIngest.stage`). */
+    private fun hcStageName(stage: Int): String = when (stage) {
+        SleepSessionRecord.STAGE_TYPE_LIGHT -> "light"
+        SleepSessionRecord.STAGE_TYPE_DEEP -> "deep"
+        SleepSessionRecord.STAGE_TYPE_REM -> "rem"
+        SleepSessionRecord.STAGE_TYPE_AWAKE, SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED -> "awake"
+        SleepSessionRecord.STAGE_TYPE_OUT_OF_BED -> "outOfBed"
+        else -> "sleeping"
     }
 
     /** SleepSessionRecord stage ints that count as "asleep". */
@@ -1816,15 +1885,18 @@ object HealthConnectImporter {
      * Hands each session's heart rate to the shared core, which files it by the minute and works out the session's
      * Effort from it (or from the strap's trace when the strap was worn), as iOS does for Apple Health's workouts
      * (`WorkoutHeartRateFills.fillHealthConnect`, AI-35). Best effort: a failure leaves the sessions without Effort.
+     * [writers] are the apps that wrote them: Strava's never reach the coach, and neither does an unknown one (G8).
      */
-    private fun fileWorkoutHeartRate(context: Context, workouts: List<WorkoutRow>, samples: Map<Int, List<Pair<Long, Long>>>) {
+    private fun fileWorkoutHeartRate(context: Context, workouts: List<WorkoutRow>, samples: Map<Int, List<Pair<Long, Long>>>,
+                                     writers: List<String>) {
         if (!com.noop.core.SwiftCore.available || workouts.isEmpty()) return
         runCatching {
             val list = org.json.JSONArray()
             workouts.forEachIndexed { i, w ->
                 val pts = org.json.JSONArray()
                 samples[i].orEmpty().forEach { (ts, bpm) -> pts.put(org.json.JSONArray().put(ts).put(bpm)) }
-                list.put(org.json.JSONObject().put("startTs", w.startTs).put("sport", w.sport).put("samples", pts))
+                list.put(org.json.JSONObject().put("startTs", w.startTs).put("sport", w.sport).put("samples", pts)
+                    .put("writer", writers[i]))
             }
             val args = org.json.JSONObject().put("workouts", list)
                 .put("maxHR", com.noop.ui.ProfileStore.from(context).hrMax.toDouble())

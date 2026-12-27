@@ -78,7 +78,7 @@ enum TrainingFlagshipText {
 
     static func moment(_ m: TrainingMoments.Moment) -> String {
         switch m.kind {
-        case .firstSession: return String(localized: "Your first session. A great start!")
+        case .firstSession: return String(localized: "Your first training day. A great start!")
         case .firstEnoughWeek: return String(localized: "Your first week with enough movement. Well done!")
         case .comeback: return String(localized: "You are back. That is the hardest step.")
         case .walkStepUp:
@@ -122,11 +122,6 @@ enum TrainingFlagshipText {
         lane == .strength
             ? String(localized: "Strength: getting to know you, day \(day) of \(total)")
             : String(localized: "Cardio: getting to know you, day \(day) of \(total)")
-    }
-
-    static func enoughSource(ownGoal: Bool) -> String {
-        ownGoal ? String(localized: "Against your own weekly goal")
-                : String(localized: "Against the WHO guideline for your focus")
     }
 
     // MARK: How was yesterday? (Q72) and the modes
@@ -341,11 +336,6 @@ enum TrainingFlagshipText {
     }
     static var unwellRowCaption: String { String(localized: "Chest pain, dizziness or a racing heart") }
 
-    /// "Walking plan · Stage 2 of 12".
-    static func planStage(_ kind: LadderPlan.Kind, _ step: Int, _ count: Int) -> String {
-        "\(planName(kind)) · \(stepOf(step, count))"
-    }
-
     /// "Running plan · 9 weeks to your race" or "Walking plan · Stage 2 of 12".
     static func planLine(_ plan: LadderPlan, step: Int, today: String) -> String {
         "\(planName(plan.kind)) · \(planProgress(plan, step: step, today: today))"
@@ -356,6 +346,10 @@ enum TrainingFlagshipText {
     static var yourPlans: String { String(localized: "Your plans") }
     static var startTraining: String { String(localized: "Start training") }
     static var newPlan: String { String(localized: "New plan") }
+    /// The card in place of "New plan" while no plan is followed: the short way to a first week.
+    static var firstPlanTitle: String { String(localized: "A week that fits you") }
+    static var firstPlanStart: String { String(localized: "Build my first week") }
+    static var firstPlanOther: String { String(localized: "Other ways to start") }
     static var newPlanQuestion: String { String(localized: "Which plan?") }
     static var strengthPlan: String { String(localized: "Strength plan") }
     static var strengthPlanPitch: String {
@@ -364,13 +358,7 @@ enum TrainingFlagshipText {
     static var planSettings: String { String(localized: "Plan settings") }
     static var moreToday: String { String(localized: "More for today") }
     static var trainingSettings: String { String(localized: "Training settings") }
-    static var trainingSettingsCaption: String { String(localized: "Focus, view, pulse and health") }
     static var fitnessProgress: String { String(localized: "Fitness & progress") }
-    static var fitnessProgressCaption: String { String(localized: "Your tests, what works and your VO₂max") }
-    static var openWholePlan: String { String(localized: "Open the whole plan") }
-    static var changeDaysCaption: String {
-        String(localized: "Your stage stays. Only the coming days move.")
-    }
 
     /// The strength plan's progress in words, from the one block rule (`TrainingBlockState`): the block's week, a
     /// lighter week or a finished block; a plan without a block says how many days it trains.
@@ -936,6 +924,37 @@ enum WeekReviewText {
     static func lastWeek(today: String) -> (from: String, to: String) {
         let monday = PlannedWeek.weekStart(containing: today, weekStart: .monday)
         return (PlannedWeek.addDays(monday, -7), PlannedWeek.addDays(monday, -1))
+    }
+}
+
+/// The words of the first time with an exercise and of a busy station, shared with the Android core.
+enum LoggerHelpText {
+    static func firstTime(_ hint: FirstTimeGuide.Hint) -> String {
+        switch hint {
+        case .startWithBar:
+            return String(localized: "First time? Do a few with the empty bar, then add weight until the last ones feel like work.")
+        case .pickWeight:
+            return String(localized: "First time? Pick a weight you could lift a few times more than asked. The first set shows the rest.")
+        case .goUp: return String(localized: "That was easy. Add a little weight for the next set.")
+        case .goDown: return String(localized: "That was heavy. Take a little less for the next set.")
+        case .askYourself:
+            return String(localized: "Could you have done four more? Then add a little weight. Not even one more? Take a little less.")
+        }
+    }
+
+    static var taken: String { String(localized: "Machine is taken") }
+    static var takenTitle: String { String(localized: "What do you want to do meanwhile?") }
+    static var doLater: String { String(localized: "Do it at the end") }
+    static var wait: String { String(localized: "I will wait") }
+
+    /// What to do while the station is taken: `ExerciseSwap.whileTaken` without the exercises a joint report holds back
+    /// or the workout already has, and with the ones the wearer knows first.
+    static func whileTaken(_ exercise: TrainingExercise, library: [TrainingExercise], equipment: Set<String>,
+                           inWorkout: [String], performance: TrainingPerformanceHistory, today: String) -> [TrainingExercise] {
+        let reports = ExerciseSwap.decode(UserDefaults.standard.string(forKey: ExerciseSwap.settingsKey))
+        return ExerciseSwap.whileTaken(exercise, library: library, equipment: equipment,
+                                       leavingOut: ExerciseSwap.held(reports, today: today).union(inWorkout),
+                                       doneBefore: Set(library.map(\.id).filter(performance.wasDone)))
     }
 }
 

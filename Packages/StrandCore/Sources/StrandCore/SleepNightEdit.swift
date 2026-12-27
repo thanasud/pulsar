@@ -90,15 +90,28 @@ public enum SleepNightEdit {
     public struct BlockKey: Equatable, Sendable {
         public let deviceId: String?
         public let startTs: Int
-        public init(deviceId: String?, startTs: Int) {
+        /// The window the row was drawn with, when the caller knows it. With it a row that has been replaced
+        /// since (an analysis pass re-detects a night with an onset a few seconds off) is found again.
+        public let window: Range<Int>?
+        public init(deviceId: String?, startTs: Int, window: Range<Int>? = nil) {
             self.deviceId = deviceId
             self.startTs = startTs
+            self.window = window
+        }
+
+        init(_ session: CachedSleepSession) {
+            self.init(deviceId: session.deviceId, startTs: session.startTs,
+                      window: session.effectiveStartTs < session.endTs ? session.effectiveStartTs..<session.endTs : nil)
         }
     }
 
     // MARK: - Finding the night's own rows
 
     /// The stored rows for [keys], oldest first, skipping any key no namespace holds.
+    ///
+    /// A key that names its window and whose own row has gone is answered by the row that took its place: one
+    /// of the same lane covering most of the same hours. Refusing there told a wearer that their night could
+    /// not be found while it stood on the screen (tester report 2026-12-24).
     ///
     /// For a caller that holds keys rather than rows (Android, across the bridge). The Apple apps already
     /// hold the sessions the night was drawn from and pass those straight to [editTimes].
@@ -108,6 +121,7 @@ public enum SleepNightEdit {
         // A row already found for one key is not found again for another: two keys sharing an onset name
         // two rows, so the second is looked for in the other lanes.
         var claimed: [Int: Set<String>] = [:]
+        var replaced: [BlockKey] = []
         for key in keys {
             // The same key twice is the same row, not a second one to look for elsewhere.
             if let lane = key.deviceId, claimed[key.startTs]?.contains(lane) == true { continue }
@@ -116,9 +130,37 @@ public enum SleepNightEdit {
                                           excluding: claimed[key.startTs] ?? []) {
                 claimed[key.startTs, default: []].insert(owned.owner)
                 found.append(owned.session)
+            } else {
+                replaced.append(key)
+            }
+        }
+        // Only after every key that still has its own row took it, so no fragment is claimed by its neighbour.
+        for key in replaced {
+            guard let window = key.window else { continue }
+            let lanes = key.deviceId.map { [$0] } ?? ownerIds
+            for lane in lanes {
+                guard let row = await successor(store: store, lane: lane, of: window, taken: claimed) else { continue }
+                claimed[row.startTs, default: []].insert(lane)
+                found.append(row)
+                break
             }
         }
         return found.sorted { $0.effectiveStartTs < $1.effectiveStartTs }
+    }
+
+    /// The row of `lane` that covers most of `window`: the overlap is more than half of the shorter of the two,
+    /// so a nap beside the night or a neighbouring fragment that only touches it is never taken for it.
+    private static func successor(store: WhoopStore, lane: String, of window: Range<Int>,
+                                  taken: [Int: Set<String>]) async -> CachedSleepSession? {
+        let rows = (try? await store.sleepSessions(deviceId: lane, from: window.lowerBound - 86_400,
+                                                   to: window.upperBound, limit: 200)) ?? []
+        func overlap(_ row: CachedSleepSession) -> Int {
+            min(row.endTs, window.upperBound) - max(row.effectiveStartTs, window.lowerBound)
+        }
+        return rows.filter { row in
+            guard taken[row.startTs]?.contains(lane) != true else { return false }
+            return 2 * overlap(row) > min(row.endTs - row.effectiveStartTs, window.count)
+        }.max { overlap($0) < overlap($1) }
     }
 
     /// The row with this detected onset and the namespace that owns it, or nil when none does.
@@ -216,7 +258,17 @@ public enum SleepNightEdit {
                                    newEndTs: newEndTs, allowRelocation: allowRelocation, now: now,
                                    restage: restage, willRetire: willRetire, rollback: rollback,
                                    detail: &detail)
-        return (result, detail)
+        guard case .failure(.ownerUnresolved) = result else { return (result, detail) }
+        // The page was drawn from rows that have been replaced or retired since: a pass that re-detected the
+        // night, or the wearer's own correction a moment ago. Correct the night as it is stored now, once.
+        let current = await rows(store: store, ownerIds: ownerIds, keys: group.map(BlockKey.init))
+        guard !current.isEmpty else { return (result, detail) }
+        var secondDetail: String?
+        let second = await attempt(store: store, ownerIds: ownerIds, group: current, newStartTs: newStartTs,
+                                   newEndTs: newEndTs, allowRelocation: allowRelocation, now: now,
+                                   restage: restage, willRetire: willRetire, rollback: rollback,
+                                   detail: &secondDetail)
+        return (second, secondDetail)
     }
 
     private static func attempt(

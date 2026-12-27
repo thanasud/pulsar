@@ -82,7 +82,7 @@ public struct MeasuredRestingRate: Equatable, Codable, Sendable {
 
     /// More than a year old on `today`.
     public func isOld(today: Date, calendar: Calendar = .current) -> Bool {
-        let parts = day.split(separator: "-").compactMap { Int($0) }
+        let parts = DayKeyNumbers.of(day)
         let keys = calendar.gregorianForDayKeys
         guard parts.count == 3,
               let measured = keys.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])),

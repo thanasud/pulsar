@@ -33,6 +33,9 @@ struct DataSourcesView: View {
     @State private var hevyKeyDraft = ""
     @State private var confirmHevyForget = false
     @State private var hevyAutoInterval = HevySyncState.autoInterval
+    /// The intervals.icu row's state ("Not connected", "Connected as …"), read when the page appears rather than on
+    /// every redraw, since it reads the Keychain.
+    @State private var intervalsICULine = ""
     // Activity-file (GPX / TCX / FIT) import state — same lightweight, self-contained pattern: parse the
     // file, upsert one workout row under the "activity-file" source, and persist optional measured
     // summaries like file steps under that source, refresh. No HR Effort is touched.
@@ -87,6 +90,9 @@ struct DataSourcesView: View {
                 appleHealthCard.staggeredAppear(index: 1)
                 nutritionCard.staggeredAppear(index: 3)
                 hevyCard.staggeredAppear(index: 4)
+                #if os(iOS)
+                intervalsICUCard.staggeredAppear(index: 4)
+                #endif
                 liftingCard.staggeredAppear(index: 5)
                 activityFileCard.staggeredAppear(index: 6)
                 #if OURA_CLOUD_IMPORT
@@ -280,6 +286,26 @@ struct DataSourcesView: View {
             Text("This deletes the sessions, sets and exercises NOOP synced from Hevy. Your Hevy account is untouched.")
         }
     }
+
+    #if os(iOS)
+    /// The intervals.icu lane: its own page (`IntervalsICUView`), reached from here like the other sources.
+    private var intervalsICUCard: some View {
+        card(title: "intervals.icu", icon: "figure.run",
+             subtitle: String(localized: "Send your values and workouts to your own intervals.icu account, and fetch activities and your plan back.")) {
+            NavigationLink {
+                IntervalsICUView()
+            } label: {
+                SettingsLinkLabel(title: Text(verbatim: "intervals.icu"), value: intervalsICULine)
+            }
+            .buttonStyle(.plain)
+        }
+        .onAppear {
+            intervalsICULine = IntervalsICUApp.isConnected
+                ? String(localized: "Connected as \(IntervalsICUApp.athleteName ?? IntervalsICUSettings.load().athleteID)")
+                : String(localized: "Not connected")
+        }
+    }
+    #endif
 
     /// Connection state at a glance. `nil` while the card is idle and unconnected — an empty pill is
     /// noise on a source nobody has set up.
@@ -507,8 +533,35 @@ struct DataSourcesView: View {
         case .failure(let error):
             // Surface the failure instead of swallowing it (#179) — a silent return read as
             // "import does nothing", with no clue why.
-            NSLog("Import: file picker failed for \(target) — \(error.localizedDescription)")
+            pickFailed(ImportFailure(error), for: target)
         }
+    }
+
+    /// A picker that could not hand the file over says so on the card it was opened from.
+    private func pickFailed(_ failure: ImportFailure, for target: ImportTarget) {
+        switch target {
+        case .whoop: model.failImport(.whoop, failure)
+        case .appleHealth: model.failImport(.appleHealth, failure)
+        case .xiaomi: model.failImport(.xiaomi, failure)
+        case .nutrition:
+            nutritionSummary = said(failure, .nutrition)
+            nutritionFailed = true
+        case .lifting:
+            liftingSummary = said(failure, .lifting)
+            liftingFailed = true
+        case .activityFile:
+            activityFileSummary = said(failure, .activity)
+            activityFileFailed = true
+        case .wearable:
+            wearableSummary = said(failure, .wearable)
+            wearableFailed = true
+        }
+    }
+
+    /// The words for a failed import. The technical text goes to the log with it, so no caller can forget it.
+    private func said(_ failure: ImportFailure, _ source: ImportProblemText.Source) -> String {
+        logImport("\(source.rawValue) failed: \(failure.problem.rawValue) (\(failure.technical))")
+        return ImportProblemText.message(failure.problem, source)
     }
 
     private func handlePickedURL(_ url: URL, for target: ImportTarget) {
@@ -552,14 +605,14 @@ struct DataSourcesView: View {
                 let data = try Data(contentsOf: url)
                 let result = NutritionCsvImporter.parse(data: data)
                 guard result.importedDays > 0 else {
-                    nutritionSummary = String(localized: "No usable rows found. Check the file has a date column (yyyy-MM-dd) and daily totals.")
+                    nutritionSummary = ImportProblemText.message(.nothingUsable, .nutrition)
                     nutritionFailed = true
                     logImport("Nutrition CSV: no usable rows (\(result.skippedRows) skipped)")
                     nutritionImporting = false
                     return
                 }
                 guard let store = await repo.storeHandle() else {
-                    nutritionSummary = String(localized: "Couldn't open the local store.")
+                    nutritionSummary = said(ImportFailure(problem: .storeUnavailable, technical: "store not open"), .nutrition)
                     nutritionFailed = true
                     nutritionImporting = false
                     return
@@ -579,9 +632,8 @@ struct DataSourcesView: View {
                 nutritionFailed = false
                 logImport("Nutrition CSV: \(result.importedDays) days, \(points.count) values, \(result.skippedRows) rejected")
             } catch {
-                nutritionSummary = String(localized: "Import failed: \(error.localizedDescription)")
+                nutritionSummary = said(ImportFailure(error), .nutrition)
                 nutritionFailed = true
-                logImport("Nutrition CSV failed: \(error.localizedDescription)")
             }
             nutritionImporting = false
         }
@@ -599,17 +651,17 @@ struct DataSourcesView: View {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 let data = try Data(contentsOf: url)
-                guard data.count <= LiftingHistoryImport.maximumBytes else { throw LiftingHistoryImport.ImportError.tooLarge }
+                guard data.count <= LiftingHistoryImport.maximumBytes else { throw ImportError.tooLarge("lifting log") }
                 let result = LiftingImporter.parse(data: data)
                 guard result.sessionCount > 0 else {
-                    liftingSummary = String(localized: "No workouts found. Point at a Hevy CSV export or a Liftosaur JSON export.")
+                    liftingSummary = ImportProblemText.message(.nothingUsable, .lifting)
                     liftingFailed = true
                     logImport("Lifting log: no workouts found (\(result.skipped) skipped)")
                     liftingImporting = false
                     return
                 }
                 guard let store = await repo.storeHandle() else {
-                    liftingSummary = String(localized: "Couldn't open the local store.")
+                    liftingSummary = said(ImportFailure(problem: .storeUnavailable, technical: "store not open"), .lifting)
                     liftingFailed = true
                     liftingImporting = false
                     return
@@ -634,9 +686,8 @@ struct DataSourcesView: View {
                 liftingFailed = false
                 logImport("Lifting log: \(result.sessionCount) workouts, \(result.skipped) rejected")
             } catch {
-                liftingSummary = String(localized: "Import failed: \(error.localizedDescription)")
+                liftingSummary = said(ImportFailure(error), .lifting)
                 liftingFailed = true
-                logImport("Lifting log failed: \(error.localizedDescription)")
             }
             liftingImporting = false
         }
@@ -668,7 +719,7 @@ struct DataSourcesView: View {
                 // Cap the read so a hostile huge file can't OOM us before the parser's own guards.
                 let data = try Data(contentsOf: url, options: [.mappedIfSafe])
                 if data.count > ActivityFileImporter.maxBytes {
-                    activityFileSummary = String(localized: "That file is too large to import.")
+                    activityFileSummary = ImportProblemText.message(.tooLarge, .activity)
                     activityFileFailed = true
                     logImport("Workout file failed: file too large")
                     activityFileImporting = false
@@ -676,14 +727,14 @@ struct DataSourcesView: View {
                 }
                 let result = ActivityFileImporter.parse(data: data, filename: url.lastPathComponent)
                 guard let activity = result.activity, let s = activity.durationS, s > 0 else {
-                    activityFileSummary = String(localized: "No usable activity found. Point at a .gpx, .tcx or .fit workout file.")
+                    activityFileSummary = ImportProblemText.message(.nothingUsable, .activity)
                     activityFileFailed = true
                     logImport("Workout file: no usable activity found")
                     activityFileImporting = false
                     return
                 }
                 guard let store = await repo.storeHandle() else {
-                    activityFileSummary = String(localized: "Couldn't open the local store.")
+                    activityFileSummary = said(ImportFailure(problem: .storeUnavailable, technical: "store not open"), .activity)
                     activityFileFailed = true
                     activityFileImporting = false
                     return
@@ -702,57 +753,22 @@ struct DataSourcesView: View {
                     distanceM: activity.distanceM,
                     zonesJSON: nil,
                     notes: activity.importNote(),
-                    steps: activity.steps                 // #1058: per-session steps, summed into the day below
+                    steps: activity.steps                 // #1058: per-session steps, summed into the day
                 )
-                try await store.upsertWorkouts([row], deviceId: ActivityFileImporter.sourceId)
+                // #1058: the row and the day's activity-file step total (the sum over all that day's sessions)
+                // land in one transaction (`ActivityFileImport.upsertKeepingDaySteps`, shared with Android): a
+                // corrected file without steps takes its old steps out of the day instead of leaving them there.
+                // #137 (A): the ride's real per-sample HR goes in with them, under the activity-file source, in
+                // place of what an earlier import of the same session left. A file without timestamped HR (a pure
+                // GPS track) stores none, so day Effort stays honestly dark.
+                try await ActivityFileImport.upsertKeepingDaySteps(row, start: activity.start,
+                                                                   heartRate: activity.hrSamples, store: store)
                 // v78: the file's climb sits beside the row, where every reader of elevation looks for it.
                 if let ascent = activity.ascentM {
                     try await store.upsertWorkoutElevations([WorkoutElevationRow(
                         key: WorkoutKey(deviceId: ActivityFileImporter.sourceId, startTs: row.startTs, sport: row.sport),
                         ascentM: ascent, descentM: nil, source: WorkoutElevationSource.file,
                         updatedAtTs: Int(Date().timeIntervalSince1970))])
-                }
-
-                // #137 (A): persist the ride's real per-sample HR under the activity-file source. The
-                // insert is keyed on (deviceId, ts), so re-importing the same file is idempotent (an
-                // identical ts overwrites, never duplicates). Skipped when the file carried no
-                // timestamped HR (a pure GPS track) — nothing to store, so day Effort stays honestly dark.
-                if !activity.hrSamples.isEmpty {
-                    let hr = activity.hrSamples.map { HRSample(ts: $0.ts, bpm: $0.bpm) }
-                    _ = try? await store.insert(Streams(hr: hr), deviceId: ActivityFileImporter.sourceId)
-                }
-                // #1058: recompute the day's activity-file step total as the SUM over ALL that day's
-                // sessions (now that each carries its own steps), so a second file for the same day ADDS
-                // to the first instead of clobbering it. Idempotent on re-import: the file's workout row
-                // (keyed on startTs+sport) is replaced, not duplicated, so the re-summed total is unchanged.
-                // Only recompute when THIS file contributed steps (a foot sport); a cycling import leaves
-                // the day's step total untouched.
-                if (activity.steps ?? 0) > 0 {
-                    let dayStart = Calendar.current.startOfDay(for: activity.start)
-                    let dayEnd = Calendar.current.date(byAdding: .day, value: 1, to: dayStart)
-                        ?? dayStart.addingTimeInterval(86_400)
-                    let daySteps = (try? await store.sumWorkoutSteps(
-                        deviceId: ActivityFileImporter.sourceId,
-                        from: Int(dayStart.timeIntervalSince1970),
-                        to: Int(dayEnd.timeIntervalSince1970))) ?? 0
-                    if daySteps > 0 {
-                        let metric = DailyMetric(
-                            day: Repository.localDayKey(activity.start),
-                            totalSleepMin: nil,
-                            efficiency: nil,
-                            deepMin: nil,
-                            remMin: nil,
-                            lightMin: nil,
-                            disturbances: nil,
-                            restingHr: nil,
-                            avgHrv: nil,
-                            recovery: nil,
-                            strain: nil,
-                            exerciseCount: nil,
-                            steps: daySteps
-                        )
-                        _ = try? await store.upsertDailyMetrics([metric], deviceId: ActivityFileImporter.sourceId)
-                    }
                 }
 
                 // #137 (B1): register `activity-file` as an `.activityFile` device so the per-day owner
@@ -777,13 +793,12 @@ struct DataSourcesView: View {
                 )
 
                 await repo.refresh()
-                activityFileSummary = ActivityFileImporter.summaryText(activity)
+                activityFileSummary = String(localized: "Imported 1 workout")
                 activityFileFailed = false
                 logImport("Workout file (\(sport)): 1 workout imported")
             } catch {
-                activityFileSummary = String(localized: "Import failed: \(error.localizedDescription)")
+                activityFileSummary = said(ImportFailure(error), .activity)
                 activityFileFailed = true
-                logImport("Workout file failed: \(error.localizedDescription)")
             }
             activityFileImporting = false
         }
@@ -801,7 +816,7 @@ struct DataSourcesView: View {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 guard let store = await repo.storeHandle() else {
-                    wearableSummary = String(localized: "Couldn't open the local store.")
+                    wearableSummary = said(ImportFailure(problem: .storeUnavailable, technical: "store not open"), .wearable)
                     wearableFailed = true
                     wearableImporting = false
                     return
@@ -833,13 +848,12 @@ struct DataSourcesView: View {
                                 domain: .dataImport)
                 }
                 await repo.refresh()
-                wearableSummary = WearableExportImporter.summaryText(result)
+                wearableSummary = result.brand.displayName + " · " + ImportProblemText.done(result.summary)
                 wearableFailed = false
                 logImport("\(result.brand.displayName) export: \(result.days.count) days, \(result.sleeps.count) sleeps, \(result.summary.skippedSpans) rejected")
             } catch {
-                wearableSummary = String(localized: "Import failed: \(error.localizedDescription)")
+                wearableSummary = said(ImportFailure(error, file: url), .wearable)
                 wearableFailed = true
-                logImport("Wearable export failed: \(error.localizedDescription)")
             }
             wearableImporting = false
         }
@@ -881,8 +895,8 @@ struct DataSourcesView: View {
                 appleHealthDeletedSummary = String(localized: "Removed all Apple Health imported data.")
                 logImport("Apple Health: imported data removed")
             } catch {
-                appleHealthDeletedSummary = String(localized: "Couldn't remove the data: \(error.localizedDescription)")
-                logImport("Apple Health delete failed: \(error.localizedDescription)")
+                appleHealthDeletedSummary = String(localized: "The data could not be removed. Try again.")
+                logImport("Apple Health delete failed: \(ImportFailure(error).technical)")
             }
             appleHealthDeleting = false
         }

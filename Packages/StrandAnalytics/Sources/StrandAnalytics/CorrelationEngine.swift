@@ -1,4 +1,5 @@
 import Foundation
+import WhoopStore
 
 // CorrelationEngine.swift — relationships between two daily series.
 //
@@ -164,10 +165,9 @@ public enum CorrelationEngine {
     /// deterministic and timezone-free. Returns nil if the input can't be parsed.
     static func shiftDay(_ day: String, by delta: Int) -> String? {
         if delta == 0 { return day }
-        let parts = day.split(separator: "-", omittingEmptySubsequences: false)
-        guard parts.count == 3,
-              let y = Int(parts[0]), let m = Int(parts[1]), let d = Int(parts[2]),
-              (1...12).contains(m), d >= 1 else { return nil }
+        let parts = DayKeyNumbers.of(day)
+        guard parts.count == 3 else { return nil }
+        let (y, m, d) = (parts[0], parts[1], parts[2])
 
         var comps = DateComponents()
         comps.year = y; comps.month = m; comps.day = d

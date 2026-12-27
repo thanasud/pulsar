@@ -58,6 +58,8 @@ struct ForgePageSection {
 
     static func of(_ page: ArrangeablePage, _ id: String) -> ForgePageSection {
         switch (page, id) {
+        case (.sleep, "week"): return .init(title: String(localized: "Your week"), symbol: "calendar.day.timeline.left")
+        case (.sleep, "stages"): return .init(title: String(localized: "Stages"), symbol: "chart.bar.doc.horizontal")
         case (.sleep, "night"): return .init(title: String(localized: "Last night"), symbol: "moon.stars")
         case (.sleep, "details"): return .init(title: String(localized: "What shaped the night"), symbol: "chart.bar.xaxis")
         case (.sleep, "tonight"): return .init(title: String(localized: "Tonight"), symbol: "bed.double")
@@ -72,7 +74,7 @@ struct ForgePageSection {
         case (.health, "vitals"): return .init(title: String(localized: "Vitals"), symbol: "heart.text.square")
         case (.health, "cycle"): return .init(title: String(localized: "Cycle"), symbol: "drop")
         case (.health, "longTerm"): return .init(title: String(localized: "Long term"), symbol: "chart.line.uptrend.xyaxis")
-        case (.health, "areas"): return .init(title: String(localized: "Areas"), symbol: "square.grid.2x2")
+        case (.health, "areas"): return .init(title: String(localized: "All in Health"), symbol: "list.bullet")
         default: return .init(title: id, symbol: "rectangle")
         }
     }
@@ -233,6 +235,7 @@ struct ForgeArrangeHint: View {
                 Button { withAnimation(.snappy) { seen = true } } label: {
                     Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(ForgeColor.tertiary)
                         .frame(width: 32, height: 32)
+                        .tapArea(6)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("Close"))

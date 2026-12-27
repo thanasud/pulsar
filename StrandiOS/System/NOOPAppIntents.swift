@@ -2,6 +2,8 @@
 import Foundation
 import AppIntents
 import StrandAnalytics
+import StrandCore
+import StrandDesign
 
 /// Queue of actions requested by an App Intent while the app may be suspended. Intents can't reach
 /// into the running `AppModel` directly (BLE only lives in the foreground app), so they enqueue here
@@ -168,13 +170,20 @@ struct ClearStrapAlarmIntent: AppIntent {
 /// `openAppWhenRun` stays false; there's nothing for the foreground app to do.
 struct RecoveryStatusIntent: AppIntent {
     static let title: LocalizedStringResource = "Recovery Status"
-    static let description = IntentDescription("Hear today's Charge (recovery) score.")
+    static let description = IntentDescription("Hear today's recovery score.")
 
+    /// The answer in the score's name the wearer chose (`DomainTheme.productName`, as Today and the widgets say it),
+    /// and the day it is from when it is not today's (`WidgetSnapshot.chargeAge`, the widgets' and the watch's rule).
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard let snap = WidgetSnapshot.load(), let recovery = snap.recovery else {
-            return .result(dialog: "No recovery score yet today.")
+        let name = DomainTheme.charge.productName
+        let now = Date()
+        guard let stored = WidgetSnapshot.load(), let recovery = stored.forDisplay(now: now).recovery else {
+            return .result(dialog: "No \(name) score yet today.")
         }
-        return .result(dialog: "Your Charge is \(recovery) percent.")
+        if let age = stored.chargeAge(now: now) {
+            return .result(dialog: "Your last \(name) is \(recovery) percent (\(age)).")
+        }
+        return .result(dialog: "Your \(name) is \(recovery) percent.")
     }
 }
 
@@ -250,7 +259,92 @@ struct OpenGoalsIntent: AppIntent {
     }
 }
 
-/// Surfaces NOOP's intents to Siri, Spotlight, and the Shortcuts gallery without any user setup.
+/// "Log food from text" (plan "Topf aus Zutaten", Q9): a food block from a chat app, handed to NOOP from the share
+/// sheet or a Shortcuts automation. The app opens on the Food page with the block in its preview; nothing is logged
+/// before the preview says so (a sure block only with the wearer's switch on).
+struct LogFoodTextIntent: AppIntent {
+    static let title: LocalizedStringResource = "Log Food from Text"
+    static let description = IntentDescription("Open a pre-formatted food block from your AI app in NOOP's food preview.")
+    static let openAppWhenRun = true
+
+    @Parameter(title: "Food block")
+    var text: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        FoodBlockInbox.put(text)
+        return .result()
+    }
+}
+
+enum QuickLogShortcutError: Error, CustomLocalizedStringResourceConvertible {
+    case notRunning
+    case implausible
+    case noRecentSession
+    case notSaved
+
+    var localizedStringResource: LocalizedStringResource {
+        switch self {
+        case .notRunning: return "NOOP is still starting. Try again in a moment."
+        case .implausible: return "That value looks wrong, so nothing was logged."
+        case .noRecentSession: return "No workout ended in the last day and a half."
+        case .notSaved: return "NOOP could not save it. Open NOOP and try again."
+        }
+    }
+}
+
+/// One tap of water outside the app (the Action button, a Shortcut, Siri), as the watch's Water button logs it:
+/// the same quick-add the Log sheet's water button writes (`Repository.logHydration`).
+struct LogWaterIntent: AppIntent {
+    static let title: LocalizedStringResource = "Log Water"
+    static let description = IntentDescription("Log water you drank, in millilitres.")
+    static let openAppWhenRun = false
+
+    @Parameter(title: "Amount (ml)", default: 250)
+    var amount: Int
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        // The watch's plausibility bounds for one drink.
+        guard (1...3000).contains(amount) else { throw QuickLogShortcutError.implausible }
+        guard let repo = await BackupDataIntent.repository() else { throw QuickLogShortcutError.notRunning }
+        let total = await repo.logHydration(amountMl: amount)
+        return .result(dialog: "Logged \(amount) ml of water. Today: \(Int(total.rounded())) ml.")
+    }
+}
+
+/// The 1 to 10 question after a workout, answered outside the app: the rating is stored for the session that ended
+/// last (`SessionRatingReminders.latestToRate`, within a day and a half), as the card and the notification write it.
+struct RateWorkoutIntent: AppIntent {
+    static let title: LocalizedStringResource = "Rate Workout"
+    static let description = IntentDescription("Rate your last workout from 1 (very easy) to 10 (all you had).")
+    static let openAppWhenRun = false
+
+    @Parameter(title: "Rating (1 to 10)", inclusiveRange: (1, 10))
+    var rating: Int
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard (1...10).contains(rating) else { throw QuickLogShortcutError.implausible }
+        guard let repo = await BackupDataIntent.repository() else { throw QuickLogShortcutError.notRunning }
+        let now = Int(Date().timeIntervalSince1970)
+        let sessions = await repo.trainingSessions(from: now - SessionRatingReminders.shortcutWindowSeconds - 86_400,
+                                                   to: now)
+        guard let session = SessionRatingReminders.latestToRate(sessions.sessions, now: now) else {
+            throw QuickLogShortcutError.noRecentSession
+        }
+        guard await repo.recordSessionRPE(Double(rating), startTs: session.row.startTs, sport: session.row.sport,
+                                          sessionId: session.id) else { throw QuickLogShortcutError.notSaved }
+        // The reminder for this session has nothing left to ask.
+        SessionRPEReminder.cancel(startTs: session.row.startTs)
+        let sport = session.row.sport
+        return .result(dialog: "Rated \(sport) \(rating) out of 10.")
+    }
+}
+
+/// Surfaces NOOP's intents to Siri, Spotlight, and the Shortcuts gallery without any user setup. The system takes ten
+/// App Shortcuts at most and this list holds ten; "Log Water" and "Rate Workout" are in the Shortcuts app and on the
+/// Action button as actions of their own, without a phrase here.
 struct NOOPShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: SyncStrapIntent(),
@@ -273,7 +367,7 @@ struct NOOPShortcuts: AppShortcutsProvider {
                     shortTitle: "Buzz Strap",
                     systemImageName: "waveform.path")
         AppShortcut(intent: RecoveryStatusIntent(),
-                    phrases: ["How's my recovery in \(.applicationName)", "What's my Charge in \(.applicationName)"],
+                    phrases: ["How's my recovery in \(.applicationName)", "What's my recovery in \(.applicationName)"],
                     shortTitle: "Recovery Status",
                     systemImageName: "bolt.heart.fill")
         AppShortcut(intent: GoalsStatusIntent(),
@@ -284,6 +378,10 @@ struct NOOPShortcuts: AppShortcutsProvider {
                     phrases: ["Open my goals in \(.applicationName)", "Show my \(.applicationName) goals"],
                     shortTitle: "Open Goals",
                     systemImageName: "target")
+        AppShortcut(intent: LogFoodTextIntent(),
+                    phrases: ["Log food from text in \(.applicationName)"],
+                    shortTitle: "Log Food from Text",
+                    systemImageName: "text.badge.plus")
         // The automatic backup a Shortcuts automation can run (Discord 2026-11-14): the file goes where the
         // next step saves it.
         AppShortcut(intent: BackupDataIntent(),

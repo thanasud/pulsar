@@ -1,4 +1,6 @@
 import XCTest
+import StrandCore
+import StrandDesign
 
 final class WidgetSnapshotTests: XCTestCase {
     func testAltStoreProvisionedGroupWinsOverBuildTimeIdentifier() {
@@ -178,6 +180,28 @@ final class WidgetSnapshotTests: XCTestCase {
             previous: nil, now: nextDay, calendar: calendar))
     }
 
+    /// A strap that streams all night crosses 04:00 without a new calendar day: the first tick after it builds in full.
+    func testLiveUpdateRequiresFullBuildAfterTheAppsDayRollsAtFour() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let threeFifty = Date(timeIntervalSince1970: TimeInterval(20_000 * 86_400 + 3 * 3600 + 50 * 60))
+        let previous = renderedSnapshot(updated: threeFifty)
+        XCTAssertFalse(WidgetSnapshot.liveUpdateRequiresFullBuild(
+            previous: previous, now: threeFifty.addingTimeInterval(5 * 60), calendar: calendar))
+        XCTAssertTrue(WidgetSnapshot.liveUpdateRequiresFullBuild(
+            previous: previous, now: threeFifty.addingTimeInterval(11 * 60), calendar: calendar))
+    }
+
+    /// The widgets' day (`WidgetDay`, StrandDesign) and the app's (`LogicalDay`, StrandCore) are one rule, hour by hour
+    /// over a year, the nights the clocks change included.
+    func testTheWidgetsDayIsTheAppsDay() {
+        var now = Date(timeIntervalSince1970: 1_767_225_600)
+        for _ in 0..<(366 * 24) {
+            XCTAssertEqual(WidgetDay.key(now), LogicalDay.key(now))
+            now.addTimeInterval(3_600)
+        }
+    }
+
     /// Effort belongs to one day, which rolls at 04:00; Charge and Rest are carried.
     func testYesterdaysEffortIsNotDrawnAfterTheDayRolls() {
         var calendar = Calendar(identifier: .gregorian)
@@ -194,6 +218,7 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(morning.rest, 95)
     }
 
+<<<<<<< HEAD
     func testMaskedGroupNameHidesTeamIDSuffixAndForeignGroups() {
         let configured = "group.com.thanasud.noop.staging"
         XCTAssertEqual(WidgetSnapshot.maskedGroupName(configured, configuredGroup: configured), configured)
@@ -271,5 +296,55 @@ final class WidgetSnapshotTests: XCTestCase {
                 + "published 2023-11-14T22:13:20Z, last read 2023-11-14T22:15:20Z (no data)"
         )
         XCTAssertFalse(line.contains("TEAM999"))
+=======
+    /// The first nights: the count travels with the snapshot, a snapshot from before the field still decodes, a changed
+    /// count reaches the widgets, and it is not claimed once the app's day has rolled.
+    func testTheNightsUntilTheFirstChargeTravelWithTheSnapshot() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let evening = Date(timeIntervalSince1970: TimeInterval(20_000 * 86_400 + 22 * 3600))
+        let snap = WidgetSnapshot(recovery: nil, bpm: nil, batteryPct: 80, bonded: true, updated: evening,
+                                  chargeNightsLeft: 2)
+        let data = try JSONEncoder().encode(snap)
+        XCTAssertEqual(try JSONDecoder().decode(WidgetSnapshot.self, from: data).chargeNightsLeft, 2)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        json["chargeNightsLeft"] = nil
+        let old = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertNil(old.chargeNightsLeft)
+        XCTAssertEqual(old.batteryPct, 80)
+
+        var next = snap
+        next.chargeNightsLeft = 1
+        XCTAssertTrue(WidgetSnapshot.glanceContentChanged(from: snap, to: next))
+        XCTAssertTrue(WidgetSnapshot.ringsContentChanged(from: snap, to: next))
+
+        XCTAssertEqual(snap.forDisplay(now: evening.addingTimeInterval(5 * 3600), calendar: calendar).chargeNightsLeft, 2)
+        XCTAssertNil(snap.forDisplay(now: evening.addingTimeInterval(8 * 3600), calendar: calendar).chargeNightsLeft)
+    }
+
+    /// A widget names a score's age by the watch's rule (`ScoreFreshness`): a carried night reads "Yesterday", and a
+    /// snapshot the app has not refreshed for a day and a half states no score at all.
+    func testAWidgetNamesTheAgeOfACarriedChargeAndHidesStaleScores() {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        let now = f.date(from: "2026-12-17 09:00")!
+        let today = WidgetSnapshot(recovery: 70, bpm: nil, batteryPct: nil, bonded: true, updated: now,
+                                   rest: 88, scoreDay: "2026-12-17")
+        XCTAssertNil(today.chargeAge(now: now))
+        XCTAssertNil(today.scoresAge(now: now))
+        let carried = WidgetSnapshot(recovery: 64, bpm: nil, batteryPct: nil, bonded: true, updated: now,
+                                     rest: 80, scoreDay: "2026-12-17", chargeDay: "2026-12-16", restDay: "2026-12-16")
+        XCTAssertEqual(carried.chargeAge(now: now), ScoreFreshness.text(scoreDay: "2026-12-16", asOf: now, now: now))
+        XCTAssertEqual(carried.forDisplay(now: now).recovery, 64, "a carried night is shown, with its age")
+        let later = now.addingTimeInterval(40 * 3600)
+        let stale = today.forDisplay(now: later)
+        XCTAssertNil(stale.recovery)
+        XCTAssertNil(stale.rest)
+        XCTAssertNotNil(today.chargeAge(now: later), "a stale score names its age")
+        // An older snapshot without its day claims no age while it is fresh.
+        let old = WidgetSnapshot(recovery: 70, bpm: nil, batteryPct: nil, bonded: true, updated: now)
+        XCTAssertNil(old.chargeAge(now: now))
+>>>>>>> v13.2.0-dx
     }
 }

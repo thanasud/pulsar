@@ -73,10 +73,18 @@ class PoseStillCoverageTest {
      */
     private val directManipulation = setOf("SleepScreen.kt")
 
+    /**
+     * Files that wait a counted number of frames and stop: a load spread over frames, not an animation. Quieting it
+     * in battery saver would leave rows out. [aCountedWaitHasNoOpenLoop] keeps such a file from gaining a loop.
+     *
+     * `ForgeLongList.kt` builds the rows of a long card twenty per frame.
+     */
+    private val countedWaits = setOf("ForgeLongList.kt")
+
     private fun animatingFiles(): List<File> =
         uiDir().walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
-            .filterNot { it.name in directManipulation }
+            .filterNot { it.name in directManipulation || it.name in countedWaits }
             .filter { f ->
                 val code = stripComments(f.readText())
                 code.contains("withFrameNanos") || code.contains("rememberInfiniteTransition")
@@ -97,6 +105,20 @@ class PoseStillCoverageTest {
             emptyList<String>(),
             ungated.map { it.name },
         )
+    }
+
+    @Test
+    fun aCountedWaitHasNoOpenLoop() {
+        for (name in countedWaits) {
+            val file = uiDir().walkTopDown().firstOrNull { it.name == name }
+            assertNotNull("$name is gone: take it off the list", file)
+            val code = stripComments(file!!.readText())
+            val waits = Regex("withFrameNanos\\s*\\{").findAll(code).count()
+            val counted = Regex("repeat\\([^)]*\\)\\s*\\{\\s*withFrameNanos\\s*\\{").findAll(code).count()
+            assertTrue("$name waits for no frame any more: take it off the list", waits > 0)
+            assertEquals("$name waits for frames outside a counted repeat", waits, counted)
+            assertTrue("$name has an open loop", !code.contains("while (") && !code.contains("rememberInfiniteTransition"))
+        }
     }
 
     /** The gate combines all three live signals. Losing one is silent, so pin their exact census here. */

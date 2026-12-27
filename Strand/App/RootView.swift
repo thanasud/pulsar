@@ -394,10 +394,16 @@ struct RootView: View {
             case .backupSync: selection = .backupSync
             // The guide page is iOS-only; macOS lands on Settings, which lists Help.
             case .howItWorks: selection = .settings
+            // The morning letter and yesterday's journal open as sheets on the iPhone; the Mac lists both on its pages.
+            case .morningLetter: selection = .today
+            case .journalYesterday: selection = .insights
+            // The vitals widget is iOS-only; a forwarded URL lands on Health.
+            case .healthTab: selection = .health
             case nil: break
             }
             if dest != nil { router.requestedDestination = nil }
         }
+        .modifier(NotificationTapHost(open: openTapped))
         // "Ask coach" tapped on a metric card (#P11): select the Coach pane. CoachView then consumes the
         // engine's pending card context on appear (or via the same notification if it's already up) and
         // gives a short read of that metric.
@@ -448,6 +454,35 @@ struct RootView: View {
         // Activity detection: a notification tap or "Other kind…" opens the logging sheet from any screen.
         .activitySuggestionSheetHost(repo)
         .yesterdayCheckSheetHost()
+    }
+
+    /// Selects the page a tapped notification leads to (`NotificationRoute`). What only the iPhone draws lands on the
+    /// nearest page the Mac lists; a message without a page of its own stands in Today's bell.
+    private func openTapped(_ tap: NotificationTap) {
+        if let id = tap.messageId { UpdateStore.shared.markMessageRead(id) }
+        switch tap.page {
+        case .today, .updates, .letter, .helpTopic: selection = .today
+        case .devices: selection = .devices
+        case .backupSync: selection = .backupSync
+        case .sleep, .jetLag: selection = .sleep
+        case .windDown, .alarms: selection = .smartAlarm
+        case .goals: selection = .goalJourney
+        case .trends: selection = .trends
+        case .coach:
+            guard coachEnabled else { selection = .today; return }
+            if let id = tap.messageId { _ = AppModel.shared?.coach.openCoachMessage(id: id) }
+            selection = .coach
+        case .breathe: selection = .breathe
+        case .journal: selection = .insights
+        case .food: selection = .today
+        case .weight: selection = .body
+        case .training: selection = .training
+        case .trainingLoad: selection = .trainingLoad
+        case .workouts: selection = .workouts
+        case .activeWorkout: session.present()
+        case .cycle: selection = .health
+        case .reports: selection = .roadmap
+        }
     }
 
     /// The filter text that actually applies: trimmed, so a whitespace-only query is no query at all.

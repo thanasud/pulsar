@@ -115,26 +115,6 @@ enum class ScoreSection {
         get() = "${(sampleFraction * 100).roundToInt()}"
 }
 
-/**
- * One-time first-run flag for the Today "New here?" scoring-guide card. A tiny self-contained
- * plain-prefs store, so the card's seen-state lives next to the screen that owns it and never
- * touches the unrelated onboarding/changelog prefs.
- */
-object ScoringGuidePrefs {
-    private const val FILE = "noop_scoring_guide_prefs"
-    private const val KEY_CARD_SEEN = "scoringGuideCardSeen"
-
-    private fun prefs(ctx: Context) =
-        ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-
-    /** Whether the one-time first-run card has been seen/dismissed (default false = show it once). */
-    fun cardSeen(ctx: Context): Boolean =
-        prefs(ctx).getBoolean(KEY_CARD_SEEN, false)
-
-    /** Set once the user opens the guide from the card OR dismisses it — either way it never returns. */
-    fun setCardSeen(ctx: Context) =
-        prefs(ctx).edit().putBoolean(KEY_CARD_SEEN, true).apply()
-}
 
 /**
  * The scoring-guide sheet. [initialSection], when set, scrolls to and briefly highlights that

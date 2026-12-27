@@ -65,7 +65,19 @@ public enum TrainingComeback {
     }
 
     /// The reading for `today` from the training days of the window and whether a break or illness is declared now.
-    public static func reading(trainingDays: Set<String>, today: String, declaredAway: Bool = false) -> Reading {
+    /// `illnessEndedOn` is the day the wearer answered "Back on your feet?" with yes (plan "lebendig", step 4): the
+    /// light week starts that day, however short the illness was, as Q73 promises the way back after one.
+    public static func reading(trainingDays: Set<String>, today: String, declaredAway: Bool = false,
+                               illnessEndedOn: String? = nil) -> Reading {
+        let plain = plainReading(trainingDays: trainingDays, today: today, declaredAway: declaredAway)
+        guard !plain.away, let ended = illnessEndedOn, ended <= today,
+              StrengthSession.daysBetween(ended, and: today) < lightWeekDays,
+              plain.returnedOn.map({ $0 < ended }) ?? true else { return plain }
+        return Reading(away: false, daysSinceTraining: plain.daysSinceTraining, returnedOn: ended,
+                       lightUntil: WeeklyDigestEngine.addDays(ended, lightWeekDays - 1))
+    }
+
+    static func plainReading(trainingDays: Set<String>, today: String, declaredAway: Bool) -> Reading {
         let past = trainingDays.filter { $0 <= today }.sorted()
         guard let last = past.last else {
             return Reading(away: declaredAway, daysSinceTraining: nil, returnedOn: nil, lightUntil: nil)

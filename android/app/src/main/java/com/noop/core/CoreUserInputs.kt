@@ -4,7 +4,6 @@ import android.content.Context
 import com.noop.NoopApplication
 import com.noop.data.JournalEntry
 import com.noop.data.MetricSeriesRow
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -19,14 +18,15 @@ class CoreUserInputs(private val context: Context) {
         private val migration = Mutex()
         fun isWater(source: String, key: String) = source == "hydration" && key in listOf("hydration", "hydrationImported")
 
-        /** Blocking adapter for existing JNI screen entry points; callers already run on IO threads. */
+        /** Blocking adapter for existing JNI screen entry points; callers already run on IO threads, which the work
+         *  itself must not need ([CoreThreads]). */
         fun ensure(context: Context): Boolean = runCatching {
             val app = context.applicationContext as NoopApplication
             runBlocking { app.repository.ensureSharedJournalHydration() }
         }.isSuccess
     }
 
-    suspend fun ensure(snapshot: suspend () -> Pair<List<JournalEntry>, List<MetricSeriesRow>>) = withContext(Dispatchers.IO) {
+    suspend fun ensure(snapshot: suspend () -> Pair<List<JournalEntry>, List<MetricSeriesRow>>) = withContext(CoreThreads.inputs) {
         migration.withLock {
             CoreRead.open(context)
             val status = JSONObject(call("input.ownership", JSONObject()))
@@ -38,7 +38,7 @@ class CoreUserInputs(private val context: Context) {
         }
     }
 
-    suspend fun journal(source: String, from: String, to: String): List<JournalEntry> = withContext(Dispatchers.IO) {
+    suspend fun journal(source: String, from: String, to: String): List<JournalEntry> = withContext(CoreThreads.inputs) {
         val rows = JSONArray(call("input.journalRead", JSONObject().put("source", source).put("from", from).put("to", to)))
         (0 until rows.length()).map { rows.getJSONObject(it) }.map {
             JournalEntry(source, it.getString("day"), it.getString("question"), it.getBoolean("answeredYes"),
@@ -47,44 +47,44 @@ class CoreUserInputs(private val context: Context) {
         }
     }
 
-    suspend fun writeJournal(rows: List<JournalEntry>) = withContext(Dispatchers.IO) {
+    suspend fun writeJournal(rows: List<JournalEntry>) = withContext(CoreThreads.inputs) {
         for ((source, entries) in rows.groupBy { it.deviceId }) {
             change("input.journalWrite", JSONObject().put("source", source).put("rows", JSONArray(entries.map(::journalJSON))))
         }
     }
 
-    suspend fun deleteJournal(source: String, day: String, question: String) = withContext(Dispatchers.IO) {
+    suspend fun deleteJournal(source: String, day: String, question: String) = withContext(CoreThreads.inputs) {
         change("input.journalDelete", JSONObject().put("source", source).put("day", day).put("question", question))
     }
 
-    suspend fun replaceJournal(source: String, from: String, to: String, rows: List<JournalEntry>) = withContext(Dispatchers.IO) {
+    suspend fun replaceJournal(source: String, from: String, to: String, rows: List<JournalEntry>) = withContext(CoreThreads.inputs) {
         require(rows.all { it.deviceId == source })
         change("input.journalReplace", JSONObject().put("source", source).put("from", from).put("to", to)
             .put("rows", JSONArray(rows.map(::journalJSON))))
     }
 
-    suspend fun water(key: String, from: String, to: String): List<MetricSeriesRow> = withContext(Dispatchers.IO) {
+    suspend fun water(key: String, from: String, to: String): List<MetricSeriesRow> = withContext(CoreThreads.inputs) {
         val rows = JSONArray(call("input.waterRead", JSONObject().put("key", key).put("from", from).put("to", to)))
         (0 until rows.length()).map { rows.getJSONObject(it) }.map {
             MetricSeriesRow("hydration", it.getString("day"), it.getString("key"), it.getDouble("value"))
         }
     }
 
-    suspend fun waterKeys(): List<String> = withContext(Dispatchers.IO) {
+    suspend fun waterKeys(): List<String> = withContext(CoreThreads.inputs) {
         val keys = JSONArray(call("input.waterKeys", JSONObject()))
         (0 until keys.length()).map { keys.getString(it) }
     }
 
-    suspend fun waterCount(key: String): Int = withContext(Dispatchers.IO) {
+    suspend fun waterCount(key: String): Int = withContext(CoreThreads.inputs) {
         JSONObject(call("input.waterCount", JSONObject().put("key", key))).getInt("count")
     }
 
-    suspend fun writeWater(rows: List<MetricSeriesRow>) = withContext(Dispatchers.IO) {
+    suspend fun writeWater(rows: List<MetricSeriesRow>) = withContext(CoreThreads.inputs) {
         require(rows.all { isWater(it.deviceId, it.key) })
         change("input.waterWrite", JSONObject().put("rows", JSONArray(rows.map(::waterJSON))))
     }
 
-    suspend fun deleteWater(key: String, day: String? = null) = withContext(Dispatchers.IO) {
+    suspend fun deleteWater(key: String, day: String? = null) = withContext(CoreThreads.inputs) {
         change(if (day == null) "input.waterDeleteSeries" else "input.waterDelete",
             JSONObject().put("key", key).apply { if (day != null) put("day", day) })
     }

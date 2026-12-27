@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w2_jetlag_title">时区变化</string>
+    <string name="w2_jetlag_all_in">规划时区变化</string>
+    <string name="w2_jetlag_all_in_sub">出行期间的光照与睡眠时间</string>
+    <plurals name="w2_jetlag_hours_ahead">
+        <item quantity="other">快 %d 小时</item>
+    </plurals>
+    <plurals name="w2_jetlag_hours_behind">
+        <item quantity="other">慢 %d 小时</item>
+    </plurals>
+    <string name="w2_jetlag_hm_ahead">快 %1$d 小时 %2$d 分钟</string>
+    <string name="w2_jetlag_hm_behind">慢 %1$d 小时 %2$d 分钟</string>
+    <string name="w2_jetlag_card_day">第 %1$d 天，共 %2$d 天：比之前的时间%3$s。</string>
+    <string name="w2_jetlag_card_today">今天：%1$s 至 %2$s 接触日光，%3$s 至 %4$s 保持低光照，%5$s 左右上床。</string>
+    <string name="w2_jetlag_see_plan">查看计划</string>
+    <string name="w2_jetlag_not_this_trip">这次行程不需要</string>
+    <string name="w2_jetlag_not_this_trip_hint">不再为这次行程提供计划</string>
+    <string name="w2_jetlag_notification_title">新时区</string>
+    <string name="w2_jetlag_notification_body">你的手机现在是 %1$s。Forge 准备了光照与睡眠计划，帮助你的生物钟跟上。</string>
+    <string name="w2_jetlag_channel">时区变化</string>
+    <string name="w2_jetlag_day_of">你的计划第 %1$d 天，共 %2$d 天</string>
+    <string name="w2_jetlag_starts">%1$s 开始，共 %2$d 天</string>
+    <string name="w2_jetlag_ended">这个计划已结束。你的生物钟现在应该已调到当地时间。</string>
+    <string name="w2_jetlag_pace">你的生物钟每天大约调整一小时。这个计划会用 %1$d 天把你的睡眠从之前的时间调到当地时间。</string>
+    <string name="w2_jetlag_basis_standard">计划以标准的夜晚（%1$s 至 %2$s）为起点，因为手环还没有记录到足够多你的夜晚。</string>
+    <string name="w2_jetlag_basis_nights">计划以你出行前的日常睡眠（%1$s 至 %2$s）为起点，依据你最近 %3$d 个夜晚得出。</string>
+    <string name="w2_jetlag_guidance">这是基于生物钟研究中光照与睡眠时间的一般建议，并不是对你生物钟的测量。时间均为你目的地的当地时间。</string>
+    <string name="w2_jetlag_day">第 %1$d 天</string>
+    <string name="w2_jetlag_today">今天</string>
+    <string name="w2_jetlag_light">%1$s 至 %2$s 接触日光</string>
+    <string name="w2_jetlag_dim">%1$s 至 %2$s 保持低光照</string>
+    <string name="w2_jetlag_bed">%1$s 左右上床，%2$s 左右起床</string>
+    <string name="w2_jetlag_coffee">如果喝咖啡，最后一杯不要晚于 %1$s</string>
+    <string name="w2_jetlag_no_plan_needed">你的生物钟相差不到一小时，一天内就会跟上，不需要计划。</string>
+    <string name="w2_jetlag_plan_different">规划其他行程</string>
+    <string name="w2_jetlag_decline">这次行程不要提供</string>
+    <string name="w2_jetlag_decline_sub">不在「今天」显示卡片，也不发通知</string>
+    <string name="w2_jetlag_remove">移除行程</string>
+    <string name="w2_jetlag_remove_confirm">移除这次行程？</string>
+    <string name="w2_jetlag_cancel">取消</string>
+    <string name="w2_jetlag_empty_title">没有已规划的行程</string>
+    <string name="w2_jetlag_empty_body">要跨越时区吗？输入你的目的地和时间，Forge 会根据你平时的夜晚，逐日规划光照与睡眠。当手机时区变化达到两小时或以上时，Forge 会自动提供这项计划。</string>
+    <string name="w2_jetlag_plan_trip">规划行程</string>
+    <string name="w2_jetlag_difference">时差</string>
+    <string name="w2_jetlag_same_time">与此处时间相同</string>
+    <string name="w2_jetlag_of_here">比此处%1$s</string>
+    <string name="w2_jetlag_travel_day">出行日</string>
+    <string name="w2_jetlag_only_difference">只保存时差，不会保存你的目的地。</string>
+    <string name="w2_jetlag_make_plan">制定计划</string>
+    <string name="w2_jetlag_choose">选择</string>
+</resources>

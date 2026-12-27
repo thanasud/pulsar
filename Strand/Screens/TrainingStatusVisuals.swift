@@ -2,6 +2,7 @@ import SwiftUI
 import Charts
 import StrandDesign
 import StrandAnalytics
+import StrandCore
 
 // MARK: - How a Training Load band and verdict look
 //
@@ -293,11 +294,8 @@ struct LoadRatioChart: View {
 
     /// The lane's days, oldest first; nil where the day had no comparison yet.
     private var days: [Sample?] {
-        let parser = DateFormatter()
-        parser.locale = Locale(identifier: "en_US_POSIX")
-        parser.dateFormat = "yyyy-MM-dd"
-        return points.map { point -> Sample? in
-            guard let date = parser.date(from: point.day),
+        points.map { point -> Sample? in
+            guard let date = StoreReader.localDay(fromKey: point.day),
                   let value = lane == .strength ? point.strength : point.cardio else { return nil }
             return Sample(date: date, value: value)
         }
@@ -406,7 +404,8 @@ struct LoadRatioChart: View {
         .liquidSelectionHaptic(trigger: focus?.date)
         .animation(NoopMotion.card, value: lane)
         .frame(height: 190)
-        .accessibilityLabel(Text("Load against your usual"))
+        .spokenChart(String(localized: "Load against your usual"),
+                     .dated(samples.map { (date: $0.date, value: $0.value) }), as: .number(decimals: 2), reference: .usual(1))
     }
 
 }
@@ -524,11 +523,8 @@ struct VO2maxSparkline: View {
     }
 
     private var points: [Point] {
-        let parser = DateFormatter()
-        parser.locale = Locale(identifier: "en_US_POSIX")
-        parser.dateFormat = "yyyy-MM-dd"
-        return readings.compactMap { reading in
-            parser.date(from: reading.day).map { Point(date: $0, value: reading.value) }
+        readings.compactMap { reading in
+            StoreReader.localDay(fromKey: reading.day).map { Point(date: $0, value: reading.value) }
         }
     }
 
@@ -688,10 +684,7 @@ struct StatusHistoryStrip: View {
 
     /// "2026-07-20" → "20 Jul", in the wearer's locale.
     static func shortDate(_ day: String) -> String {
-        let parser = DateFormatter()
-        parser.locale = Locale(identifier: "en_US_POSIX")
-        parser.dateFormat = "yyyy-MM-dd"
-        guard let date = parser.date(from: day) else { return day }
+        guard let date = StoreReader.localDay(fromKey: day) else { return day }
         return date.formatted(.dateTime.day().month(.abbreviated))
     }
 }

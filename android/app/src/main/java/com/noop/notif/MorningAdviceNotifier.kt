@@ -1,5 +1,6 @@
 package com.noop.notif
 
+import com.noop.notif.NotificationOpen.opensVoice
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -26,14 +27,17 @@ import java.util.Calendar
  * coach's morning brief is on, which opens with the same advice. Default off. The advice itself is the core's.
  */
 object MorningAdviceNotifier {
-    private const val CHANNEL = "noop_morning_advice"
+    internal const val CHANNEL = "noop_morning_advice"
     private const val ID = 4221
+
+    internal fun enabled(context: Context) =
+        NoopPrefs.of(context).getBoolean(TrainingGuidancePrefs.MORNING_ADVICE, false) &&
+            !com.noop.ui.CoachBriefSettings.from(context).enabled
 
     suspend fun postIfDue(context: Context) = withContext(Dispatchers.IO) {
         runCatching {
             val prefs = NoopPrefs.of(context)
-            if (!prefs.getBoolean(TrainingGuidancePrefs.MORNING_ADVICE, false)) return@runCatching
-            if (com.noop.ui.CoachBriefSettings.from(context).enabled) return@runCatching
+            if (!enabled(context)) return@runCatching
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
             if (hour < 5 || hour >= 12) return@runCatching
             // Already posted today: nothing to read.
@@ -51,16 +55,25 @@ object MorningAdviceNotifier {
             // sent advice or one the budget or the mode ruled out is done for the day; one the sleep window, the
             // wind-down or the quiet hours held back is asked again on the next pass (`Decision.settles`).
             val id = "morningAdvice-${g.today}"
+            // One voice outside the app each morning, none once the app spoke inside, and none while a morning voice
+            // before it is on (`ConversationGate`, decision 3).
+            if (!ConversationGate.holdsTheMorning(context, "morningAdvice") ||
+                !ConversationGate.voice("morningAdvice", id, mode = "peek").speak) {
+                prefs.edit().putString(TrainingGuidancePrefs.MORNING_ADVICE_DAY, g.today).apply()
+                return@runCatching
+            }
             val decision = com.noop.core.CoreRhythm.decide(context, "morningAdvice", id)
             if (decision != null && !decision.settles) return@runCatching
             prefs.edit().putString(TrainingGuidancePrefs.MORNING_ADVICE_DAY, g.today).apply()
             if (decision != null && !decision.sends) return@runCatching
-            post(context, g.advice, id)
+            val answer = ConversationGate.voice("morningAdvice", id)
+            if (!answer.speak) return@runCatching
+            post(context, g.advice, id, answer)
         }
     }
 
     @SuppressLint("MissingPermission") // guarded by areNotificationsEnabled() + runCatching
-    private fun post(context: Context, a: CoreTrainingGuidance.Advice, id: String) {
+    private fun post(context: Context, a: CoreTrainingGuidance.Advice, id: String, answer: ConversationGate.Answer) {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         ensureChannel(context)
         // The core's sentences where it gave them (the same as iOS and the Today card), the old resources otherwise.
@@ -83,16 +96,16 @@ object MorningAdviceNotifier {
             "noNight" -> R.string.forge_tg_reason_no_night
             else -> R.string.forge_tg_reason_steady
         })
-        val open = PendingIntent.getActivity(context, 5, TrainingNotificationOpen.intent(context, id),
+        val open = PendingIntent.getActivity(context, 5, TrainingNotificationOpen.intent(context, id).opensVoice("morningAdvice"),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_heart)
             .setContentTitle(stance).setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(open).setAutoCancel(true)
-            .setCategory(NotificationCompat.CATEGORY_STATUS).setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_STATUS).stage(answer)
             .build()
-        NotificationManagerCompat.from(context).notify(ID, n)
+        WristNotifications.post(context, CHANNEL, ID, n)
     }
 
     private fun ensureChannel(context: Context) {
@@ -101,7 +114,7 @@ object MorningAdviceNotifier {
             val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (mgr.getNotificationChannel(CHANNEL) != null) return
             mgr.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.forge_tg_morning_title),
-                NotificationManager.IMPORTANCE_LOW))
+                ConversationGate.importance("morningAdvice")))
         }
     }
 }

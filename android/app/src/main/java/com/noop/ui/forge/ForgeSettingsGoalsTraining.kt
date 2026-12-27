@@ -1,6 +1,9 @@
 package com.noop.ui.forge
 
+import com.noop.ui.WristChannelShortcut
+import com.noop.notif.ActivitySuggestionNotifier
 import android.content.Context
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,12 +30,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.noop.R
 import com.noop.core.CorePrefs
-import com.noop.core.CoreTrainingReminders
-import com.noop.notif.SessionRatingReminderWorker
 import com.noop.ui.NoopPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
@@ -42,47 +43,45 @@ import java.util.Locale
  * shared core's settings ([CorePrefs]), where goals and Momentum read them, as Apple's UserDefaults do.
  */
 @Composable
-internal fun GoalsSettingsSection(viewModel: com.noop.ui.AppViewModel) {
+internal fun GoalsSettingsSection(viewModel: com.noop.ui.AppViewModel, scroll: ScrollState, target: NotificationTarget?) {
     val context = LocalContext.current
-    val stored = remember { CorePrefs.read(context) }
-    var longTerm by remember { mutableStateOf(stored.optInt(CorePrefs.LONG_TERM_LIMIT, 5)) }
-    var period by remember { mutableStateOf(stored.optInt(CorePrefs.PERIOD_LIMIT, 6)) }
-    var stepGoal by remember { mutableStateOf(stored.optInt(CorePrefs.STEP_GOAL, 0)) }
-    var motivation by remember { mutableStateOf(stored.optBoolean(CorePrefs.MOTIVATION, true)) }
-    var invite by remember { mutableStateOf(!stored.optBoolean(CorePrefs.INVITE_DISMISSED, false)) }
+    val stored = rememberCorePrefs()
     val streaks by viewModel.streaks.collectAsState()
-    var restDays by remember {
-        mutableStateOf(stored.optJSONArray(CorePrefs.REST_WEEKDAYS)?.let { a -> (0 until a.length()).map(a::getInt).toSet() }
-                           ?: emptySet())
-    }
-    fun save(key: String, value: Any) = CorePrefs.write(context, key, value)
+    if (!stored.loaded) { ForgePageLoading(4); return }
+    val longTerm = stored.int(CorePrefs.LONG_TERM_LIMIT, 5)
+    val period = stored.int(CorePrefs.PERIOD_LIMIT, 6)
+    val stepGoal = stored.int(CorePrefs.STEP_GOAL, 0)
+    val motivation = stored.bool(CorePrefs.MOTIVATION, true)
+    val invite = !stored.bool(CorePrefs.INVITE_DISMISSED, false)
+    val restDays = stored.ints(CorePrefs.REST_WEEKDAYS)
+    fun save(key: String, value: Any) = stored.write(context, key, value)
 
     SettingsCard(stringResource(R.string.forge_sg_how_many), stringResource(R.string.forge_sg_limit_note)) {
         SettingRow(stringResource(R.string.forge_sg_long_term_limit, longTerm)) {
-            Stepper("", onMinus = { if (longTerm > 1 && save(CorePrefs.LONG_TERM_LIMIT, longTerm - 1)) longTerm-- },
-                    onPlus = { if (longTerm < 10 && save(CorePrefs.LONG_TERM_LIMIT, longTerm + 1)) longTerm++ })
+            Stepper("", onMinus = { if (longTerm > 1) save(CorePrefs.LONG_TERM_LIMIT, longTerm - 1) },
+                    onPlus = { if (longTerm < 10) save(CorePrefs.LONG_TERM_LIMIT, longTerm + 1) })
         }
         RowDivider()
         SettingRow(stringResource(R.string.forge_sg_period_limit, period)) {
-            Stepper("", onMinus = { if (period > 1 && save(CorePrefs.PERIOD_LIMIT, period - 1)) period-- },
-                    onPlus = { if (period < 12 && save(CorePrefs.PERIOD_LIMIT, period + 1)) period++ })
+            Stepper("", onMinus = { if (period > 1) save(CorePrefs.PERIOD_LIMIT, period - 1) },
+                    onPlus = { if (period < 12) save(CorePrefs.PERIOD_LIMIT, period + 1) })
         }
     }
     SettingsCard(stringResource(R.string.forge_sg_rest_days), stringResource(R.string.forge_sg_rest_days_note)) {
-        RestDaysPicker(context, restDays) { days -> if (save(CorePrefs.REST_WEEKDAYS, days.sorted())) restDays = days }
+        RestDaysPicker(context, restDays) { days -> save(CorePrefs.REST_WEEKDAYS, days.sorted()) }
     }
     SettingsCard(stringResource(R.string.forge_sg_step_goal), stringResource(R.string.forge_sg_step_goal_note)) {
         SettingRow(if (stepGoal > 0) stringResource(R.string.forge_sg_steps, stepGoal) else stringResource(R.string.forge_sg_not_set)) {
-            Stepper("", onMinus = { val v = (stepGoal - 500).coerceAtLeast(0); if (save(CorePrefs.STEP_GOAL, v)) stepGoal = v },
-                    onPlus = { val v = (stepGoal + 500).coerceAtMost(30_000); if (save(CorePrefs.STEP_GOAL, v)) stepGoal = v })
+            Stepper("", onMinus = { save(CorePrefs.STEP_GOAL, (stepGoal - 500).coerceAtLeast(0)) },
+                    onPlus = { save(CorePrefs.STEP_GOAL, (stepGoal + 500).coerceAtMost(30_000)) })
         }
     }
-    GoalNotificationsCard(inSettings = true)
+    SettingsShortcutTarget(scroll, target == NotificationTarget.Goals) { GoalNotificationsCard() }
     val longestText = if (streaks.longest == 1) stringResource(R.string.forge_sg_longest_one)
                       else stringResource(R.string.forge_sg_longest_n, streaks.longest)
     SettingsCard(stringResource(R.string.forge_sg_motivation), longestText) {
         ToggleRow(stringResource(R.string.forge_sg_motivation_switch), stringResource(R.string.forge_sg_motivation_note),
-                  motivation) { on -> if (save(CorePrefs.MOTIVATION, on)) motivation = on }
+                  motivation) { on -> save(CorePrefs.MOTIVATION, on) }
         RowDivider()
         // Day streak (#569): consecutive days with a Charge score, beside the switch as on iOS.
         SettingRow(stringResource(R.string.forge_sg_streak)) {
@@ -93,7 +92,7 @@ internal fun GoalsSettingsSection(viewModel: com.noop.ui.AppViewModel) {
     }
     SettingsCard(null, null) {
         ToggleRow(stringResource(R.string.forge_sg_invite), null, invite) { on ->
-            if (save(CorePrefs.INVITE_DISMISSED, !on)) invite = on
+            save(CorePrefs.INVITE_DISMISSED, !on)
         }
         RowDivider()
         LinkRow(stringResource(R.string.forge_sg_explainer), null) {
@@ -127,29 +126,38 @@ private fun RestDaysPicker(context: Context, selected: Set<Int>, onChange: (Set<
 
 /**
  * Fork (DX23876), Android parity plan 2.3: Settings › Training as iOS has it (`trainingCard`, `guidedTrainingCard`),
- * limited to what Android's training uses: the session rating reminder, the weight unit, a new exercise's sets and
+ * limited to what Android's training uses: the weight unit, a new exercise's sets and
  * rest, per-set effort, the rest timer, the exercise media and workout suggestions.
  */
 @Composable
-internal fun TrainingSettingsSection(onOpenMedia: () -> Unit, onOpenEquipment: () -> Unit, onOpenDonation: () -> Unit) {
+internal fun TrainingSettingsSection(
+    viewModel: com.noop.ui.AppViewModel,
+    scroll: ScrollState,
+    target: NotificationTarget?,
+    fromStrapActions: Boolean,
+    onOpenMedia: () -> Unit,
+    onOpenEquipment: () -> Unit,
+    onOpenStrength: (ForgeSettingsSub) -> Unit,
+    onOpenDonation: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { NoopPrefs.of(context) }
-    val stored = remember { CorePrefs.read(context) }
-    var rating by remember { mutableStateOf(CoreTrainingReminders.prompt(context)) }
-    var effort by remember { mutableStateOf(prefs.getString(CorePrefs.EFFORT_SCALE, null) ?: stored.optString(CorePrefs.EFFORT_SCALE, "rpe")) }
-    var unit by remember { mutableStateOf(prefs.getString(CorePrefs.WEIGHT_UNIT, null) ?: stored.optString(CorePrefs.WEIGHT_UNIT, "kilograms")) }
-    var sets by remember { mutableStateOf(stored.optInt(CorePrefs.NEW_EXERCISE_SETS, 3)) }
-    var rest by remember { mutableStateOf(stored.optInt(CorePrefs.DEFAULT_REST, prefs.getInt(CorePrefs.DEFAULT_REST, 120))) }
-    var warmupRest by remember { mutableStateOf(stored.optInt(CorePrefs.WARMUP_REST, 60)) }
+    val stored = rememberCorePrefs()
+    if (!stored.loaded) { ForgePageLoading(4); return }
+    val effort = stored.string(CorePrefs.EFFORT_SCALE) ?: "rpe"
+    // Unset, the unit follows the app's unit system (iOS `resolveWeightUnit`), as the logger and the step do.
+    val unit = stored.string(CorePrefs.WEIGHT_UNIT) ?: if (TrainingStepPrefs.pounds(context)) "pounds" else "kilograms"
+    val sets = stored.int(CorePrefs.NEW_EXERCISE_SETS, 3)
+    val rest = stored.int(CorePrefs.DEFAULT_REST, prefs.getInt(CorePrefs.DEFAULT_REST, 120))
+    val warmupRest = stored.int(CorePrefs.WARMUP_REST, 60)
     var restPause by remember { mutableStateOf(TrainingStepPrefs.restPauseSeconds(context)) }
-    var weightStepKg by remember(unit) { mutableStateOf(TrainingStepPrefs.weightIncrementKg(context)) }
+    var weightStepKg by remember(unit) { mutableStateOf(TrainingStepPrefs.weightIncrementKg(context, unit == "pounds")) }
     var guidedTraining by remember { mutableStateOf(com.noop.ui.LiveSessionPrefs.enabled(context)) }
     var feedback by remember { mutableStateOf(RestTimerPrefs.feedback(context)) }
-    var doubleTap by remember { mutableStateOf(RestTimerPrefs.strapDoubleTap(context)) }
     var sound by remember { mutableStateOf(RestTimerPrefs.sound(context)) }
     var vibration by remember { mutableStateOf(RestTimerPrefs.haptics(context)) }
-    var strapBuzz by remember { mutableStateOf(RestTimerPrefs.strapBuzz(context)) }
+    var early by remember { mutableStateOf(RestTimerPrefs.early(context)) }
     var keepOn by remember { mutableStateOf(RestTimerPrefs.keepScreenOn(context)) }
     var workoutView by remember { mutableStateOf(prefs.getString(WORKOUT_LAYOUT, "list") ?: "list") }
     var media by remember { mutableStateOf(prefs.getString("training.mediaPresentation", "large") ?: "large") }
@@ -168,19 +176,7 @@ internal fun TrainingSettingsSection(onOpenMedia: () -> Unit, onOpenEquipment: (
     SettingsCard(stringResource(R.string.forge_st_logging), stringResource(R.string.forge_st_set_effort_note)) {
         SettingRow(stringResource(R.string.forge_st_set_effort)) {
             MenuPicker(effortLabels[effortIds.indexOf(effort).coerceAtLeast(0)], effortLabels.indices.toList(), label = { effortLabels[it] }) { i ->
-                if (CorePrefs.write(context, CorePrefs.EFFORT_SCALE, effortIds[i])) effort = effortIds[i]
-            }
-        }
-    }
-    val ratingIds = listOf("off", "whenUseful", "always")
-    val ratingLabels = listOf(stringResource(R.string.forge_rating_reminder_off),
-        stringResource(R.string.forge_rating_reminder_useful), stringResource(R.string.forge_rating_reminder_always))
-    SettingsCard(null, stringResource(R.string.forge_st_rating_note)) {
-        SettingRow(stringResource(R.string.forge_st_rating)) {
-            MenuPicker(ratingLabels[ratingIds.indexOf(rating).coerceAtLeast(0)], ratingLabels.indices.toList(), label = { ratingLabels[it] }) { i ->
-                rating = ratingIds[i]
-                prefs.edit().putString(CoreTrainingReminders.PREFERENCE, rating).apply()
-                scope.launch { withContext(Dispatchers.IO) { SessionRatingReminderWorker.synchronize(context) } }
+                stored.write(context, CorePrefs.EFFORT_SCALE, effortIds[i])
             }
         }
     }
@@ -189,7 +185,7 @@ internal fun TrainingSettingsSection(onOpenMedia: () -> Unit, onOpenEquipment: (
     SettingsCard(null, stringResource(R.string.forge_st_weight_unit_note)) {
         SettingRow(stringResource(R.string.forge_st_weight_unit)) {
             MenuPicker(unitLabels[unitIds.indexOf(unit).coerceAtLeast(0)], unitLabels.indices.toList(), label = { unitLabels[it] }) { i ->
-                if (CorePrefs.write(context, CorePrefs.WEIGHT_UNIT, unitIds[i])) unit = unitIds[i]
+                stored.write(context, CorePrefs.WEIGHT_UNIT, unitIds[i])
             }
         }
     }
@@ -210,25 +206,29 @@ internal fun TrainingSettingsSection(onOpenMedia: () -> Unit, onOpenEquipment: (
     }
     SettingsCard(null, null) {
         SettingRow(stringResource(R.string.forge_st_new_sets, sets)) {
-            Stepper("", onMinus = { if (sets > 1 && CorePrefs.write(context, CorePrefs.NEW_EXERCISE_SETS, sets - 1)) sets-- },
-                    onPlus = { if (sets < 6 && CorePrefs.write(context, CorePrefs.NEW_EXERCISE_SETS, sets + 1)) sets++ })
+            Stepper("", onMinus = { if (sets > 1) stored.write(context, CorePrefs.NEW_EXERCISE_SETS, sets - 1) },
+                    onPlus = { if (sets < 6) stored.write(context, CorePrefs.NEW_EXERCISE_SETS, sets + 1) })
         }
     }
     SettingsCard(stringResource(R.string.forge_st_rest_times), null) {
         SettingRow(stringResource(R.string.forge_st_default_rest, rest)) {
-            Stepper("", onMinus = { val v = (rest - 15).coerceAtLeast(0); if (CorePrefs.write(context, CorePrefs.DEFAULT_REST, v)) rest = v },
-                    onPlus = { val v = (rest + 15).coerceAtMost(600); if (CorePrefs.write(context, CorePrefs.DEFAULT_REST, v)) rest = v })
+            Stepper("", onMinus = { stored.write(context, CorePrefs.DEFAULT_REST, (rest - 15).coerceAtLeast(0)) },
+                    onPlus = { stored.write(context, CorePrefs.DEFAULT_REST, (rest + 15).coerceAtMost(600)) })
         }
         RowDivider()
         SettingRow(stringResource(R.string.forge_st_warmup_rest, warmupRest)) {
-            Stepper("", onMinus = { val v = (warmupRest - 15).coerceAtLeast(0); if (CorePrefs.write(context, CorePrefs.WARMUP_REST, v)) warmupRest = v },
-                    onPlus = { val v = (warmupRest + 15).coerceAtMost(300); if (CorePrefs.write(context, CorePrefs.WARMUP_REST, v)) warmupRest = v })
+            Stepper("", onMinus = { stored.write(context, CorePrefs.WARMUP_REST, (warmupRest - 15).coerceAtLeast(0)) },
+                    onPlus = { stored.write(context, CorePrefs.WARMUP_REST, (warmupRest + 15).coerceAtMost(300)) })
         }
         RowDivider()
         SettingRow(stringResource(R.string.fsp1_rest_pause, restPause)) {
             Stepper("", onMinus = { val v = (restPause - 5).coerceAtLeast(5); restPause = v; TrainingStepPrefs.setRestPauseSeconds(context, v) },
                     onPlus = { val v = (restPause + 5).coerceAtMost(60); restPause = v; TrainingStepPrefs.setRestPauseSeconds(context, v) })
         }
+        RowDivider()
+        LinkRow(stringResource(R.string.strength_rest_timer), null) { onOpenStrength(ForgeSettingsSub.RestTimer) }
+        RowDivider()
+        LinkRow(stringResource(R.string.strength_warmup_steps), null) { onOpenStrength(ForgeSettingsSub.WarmupSteps) }
     }
     SettingsCard(stringResource(R.string.forge_st_timer_ends), stringResource(R.string.forge_st_timer_note)) {
         ToggleRow(stringResource(R.string.forge_st_show_notification), null, feedback) {
@@ -238,11 +238,21 @@ internal fun TrainingSettingsSection(onOpenMedia: () -> Unit, onOpenEquipment: (
             sound = it; prefs.edit().putBoolean(RestTimerPrefs.SOUND, it).apply()
         }
         ToggleRow(stringResource(R.string.forge_st_vibration), null, vibration) { vibration = it; prefs.edit().putBoolean(RestTimerPrefs.HAPTICS, it).apply() }
-        ToggleRow(stringResource(R.string.forge_st_strap_buzz), null, strapBuzz) { strapBuzz = it; RestTimerPrefs.setStrapBuzz(context, it) }
+        ToggleRow(stringResource(R.string.forge_st_notify_early), null, early) {
+            early = it
+            prefs.edit().putBoolean(RestTimerPrefs.EARLY, it).apply()
+        }
+        if (feedback) WristChannelShortcut(RestNotification.channelId(sound, vibration, RestRules.sound))
     }
-    SettingsCard(stringResource(R.string.forge_st_strap), stringResource(R.string.forge_tap_setting_note)) {
-        ToggleRow(stringResource(R.string.forge_tap_setting), null, doubleTap) {
-            doubleTap = it; prefs.edit().putBoolean(RestTimerPrefs.STRAP_DOUBLE_TAP, it).apply()
+    SettingsShortcutTarget(scroll, target == NotificationTarget.Training) { TrainingAlertsCard(viewModel) }
+    SettingsShortcutTarget(scroll, target == NotificationTarget.TargetZone) { TrainingWristCard() }
+    SettingsShortcutTarget(scroll, fromStrapActions) {
+        var doubleTap by remember { mutableStateOf(RestTimerPrefs.strapDoubleTap(context)) }
+        SettingsCard(null, stringResource(R.string.forge_tap_setting_note)) {
+            ToggleRow(stringResource(R.string.forge_tap_setting), null, doubleTap) {
+                doubleTap = it
+                prefs.edit().putBoolean(RestTimerPrefs.STRAP_DOUBLE_TAP, it).apply()
+            }
         }
     }
     val viewIds = listOf("focus", "list", "compact")
@@ -251,6 +261,21 @@ internal fun TrainingSettingsSection(onOpenMedia: () -> Unit, onOpenEquipment: (
     val mediaIds = listOf("large", "small", "hidden")
     val mediaLabels = listOf(stringResource(R.string.forge_st_media_large), stringResource(R.string.forge_st_media_small),
                              stringResource(R.string.forge_st_media_hidden))
+    var detail by remember { mutableStateOf<com.noop.core.CoreWorkoutDetail.Page?>(null) }
+    LaunchedEffect(Unit) {
+        detail = core(context) { com.noop.core.CoreWorkoutDetail.page(prefs.getString(com.noop.core.CoreWorkoutDetail.KEY, null), null) }
+    }
+    detail?.let { d ->
+        val current = d.levels.firstOrNull { it.key == d.level } ?: d.levels.last()
+        SettingsCard(null, d.levels.joinToString("\n") { it.title + ": " + it.line }) {
+            SettingRow(d.menu) {
+                MenuPicker(current.title, d.levels.indices.toList(), label = { d.levels[it].title }) { i ->
+                    prefs.edit().putString(com.noop.core.CoreWorkoutDetail.KEY, d.levels[i].key).apply()
+                    detail = d.copy(level = d.levels[i].key)
+                }
+            }
+        }
+    }
     SettingsCard(stringResource(R.string.forge_st_during), null) {
         SettingRow(stringResource(R.string.forge_wl_view)) {
             MenuPicker(viewLabels[viewIds.indexOf(workoutView).coerceAtLeast(0)], viewLabels.indices.toList(), label = { viewLabels[it] }) { i ->
@@ -269,6 +294,8 @@ internal fun TrainingSettingsSection(onOpenMedia: () -> Unit, onOpenEquipment: (
         LinkRow(stringResource(R.string.forge_st_manage_media), null, onClick = onOpenMedia)
         RowDivider()
         LinkRow(stringResource(R.string.fsp1_equipment_title), null, onClick = onOpenEquipment)
+        RowDivider()
+        LinkRow(stringResource(R.string.strength_owned_weights), null) { onOpenStrength(ForgeSettingsSub.OwnedWeights) }
     }
     SettingsCard(null, stringResource(R.string.forge_st_keep_screen_note)) {
         ToggleRow(stringResource(R.string.forge_st_keep_screen), null, keepOn) {
@@ -324,6 +351,7 @@ internal fun TrainingSettingsSection(onOpenMedia: () -> Unit, onOpenEquipment: (
                 notify = on
                 activityPrefs.edit().putBoolean(com.noop.core.CoreActivity.KEY_NOTIFY, on).apply()
             }
+            if (notify) WristChannelShortcut(ActivitySuggestionNotifier.CHANNEL_ID)
         }
     }
 }
@@ -343,13 +371,57 @@ internal object TrainingStepPrefs {
     val kilogramChoices = listOf(0.5, 1.0, 1.25, 2.0, 2.5, 5.0)
     val poundChoicesKg = listOf(1.0, 2.5, 5.0, 10.0).map { it / com.noop.ui.UnitFormatter.POUNDS_PER_KILOGRAM }
 
-    /** The step in force for the weight unit chosen under Training, in kilograms: 2.5 kg, or 5 lb, until one is picked. */
-    fun weightIncrementKg(context: Context): Double {
-        val prefs = NoopPrefs.of(context)
-        val pounds = prefs.getString(CorePrefs.WEIGHT_UNIT, null) == "pounds"
-        val stored = prefs.getString(if (pounds) WEIGHT_STEP_LB else WEIGHT_STEP_KG, null)?.toDoubleOrNull()?.takeIf { it > 0 }
-        return stored ?: if (pounds) 5.0 / com.noop.ui.UnitFormatter.POUNDS_PER_KILOGRAM else 2.5
+    /**
+     * Whether lifts are in pounds: Training's own choice, else the app's unit system (iOS `resolveWeightUnit`, the
+     * rule `strengthUnits()` follows). An imperial phone with no Training choice is a pound gym.
+     */
+    fun pounds(context: Context): Boolean = when (NoopPrefs.of(context).getString(CorePrefs.WEIGHT_UNIT, null)) {
+        "pounds" -> true
+        "kilograms" -> false
+        else -> com.noop.ui.UnitPrefs.system(context) == com.noop.ui.UnitSystem.IMPERIAL
     }
+
+    /** The step in force for the weight unit in force, in kilograms: 2.5 kg, or 5 lb, until one is picked. */
+    fun weightIncrementKg(context: Context, pounds: Boolean = TrainingStepPrefs.pounds(context)): Double =
+        storedStepKg(context, pounds) ?: if (pounds) 5.0 / com.noop.ui.UnitFormatter.POUNDS_PER_KILOGRAM else 2.5
+
+    /** The step stored for one unit, in kilograms, or null while none was picked. */
+    fun storedStepKg(context: Context, pounds: Boolean): Double? =
+        NoopPrefs.of(context).getString(if (pounds) WEIGHT_STEP_LB else WEIGHT_STEP_KG, null)?.toDoubleOrNull()?.takeIf { it > 0 }
+
+    /**
+     * What the core needs to resolve a set's weight step by the iPhone's rule (`training.coach.afterSet`), as stored:
+     * Training's unit choice and the app's unit system, the step and the plate calculator's plates kept per unit. The
+     * core picks the unit and the defaults; Kotlin only reads.
+     */
+    fun coreArgs(context: Context): org.json.JSONObject {
+        val prefs = NoopPrefs.of(context)
+        val system = if (com.noop.ui.UnitPrefs.system(context) == com.noop.ui.UnitSystem.IMPERIAL) "imperial" else "metric"
+        return org.json.JSONObject().apply {
+            prefs.getString(CorePrefs.WEIGHT_UNIT, null)?.let { put("unit", it) }
+            put("system", system)
+            storedStepKg(context, pounds = false)?.let { put("stepKg", it) }
+            storedStepKg(context, pounds = true)?.let { put("stepLbKg", it) }
+            prefs.getString(PLATES_KG, null)?.let { put("platesKg", it) }
+            prefs.getString(PLATES_LB, null)?.let { put("platesLbKg", it) }
+        }
+    }
+
+    /**
+     * The same for the core to keep (`training.round.settings`), with the training places. Every key is named, so one the
+     * wearer cleared here is cleared there; an older copy in the core cannot outlive it.
+     */
+    fun roundArgs(context: Context): org.json.JSONObject = coreArgs(context).apply {
+        listOf("unit", "stepKg", "stepLbKg", "platesKg", "platesLbKg").forEach { if (!has(it)) put(it, org.json.JSONObject.NULL) }
+        put("profiles", NoopPrefs.of(context).getString(EQUIPMENT_PROFILES, null) ?: org.json.JSONObject.NULL)
+    }
+
+    /** Where "Available equipment" keeps the places and today's one. */
+    const val EQUIPMENT_PROFILES = "training.equipmentProfiles"
+
+    /** The plate calculator's plates per unit (`ForgePlateCalculator`, iOS `platePairsKey`), in kilograms. */
+    private const val PLATES_KG = "training.plateCalculator.available"
+    private const val PLATES_LB = "training.plateCalculator.availableLbKg"
 
     fun setWeightIncrementKg(context: Context, kilograms: Double, pounds: Boolean) {
         NoopPrefs.of(context).edit().putString(if (pounds) WEIGHT_STEP_LB else WEIGHT_STEP_KG, kilograms.toString()).apply()

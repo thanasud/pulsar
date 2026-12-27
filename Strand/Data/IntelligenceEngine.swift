@@ -29,6 +29,8 @@ extension DailyAnalysis: @retroactive ObservableObject {
         case .noStore: return String(localized: "No on-device store yet.")
         case .noCurrentDayActivity: return String(localized: "No current-day activity data was available.")
         case .reanalysisUnfinished: return String(localized: "The reanalysis did not finish.")
+        case .noScoredNights:
+            return String(localized: "No scored nights yet. Wear the strap overnight while it is connected to this phone, and your three daily scores are worked out here, without any cloud.")
         }
     }
 

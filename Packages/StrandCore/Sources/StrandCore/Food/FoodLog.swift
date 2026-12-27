@@ -40,6 +40,35 @@ public enum FoodLog {
         public var totals: NutrientAmounts
     }
 
+    /// One thing eaten within a meal: a single entry, or every ingredient of one portion from a pot (N4). Counts
+    /// of what was eaten (repeats, sentences, the coach's list) count dishes, so a pot of eight ingredients is one.
+    public struct Dish: Equatable, Sendable, Identifiable {
+        public var id: String { portionId ?? entries.first?.id ?? "" }
+        /// The pot portion's id; nil for a single entry.
+        public var portionId: String?
+        /// The pot it came from, for its name; nil for a single entry.
+        public var recipeId: String?
+        public var entries: [FoodLogEntry]
+        public var totals: NutrientAmounts { .sum(entries.map { NutrientAmounts(stored: $0.totals) }) }
+    }
+
+    /// `entries` as dishes, in order of their first entry: entries of one pot portion together, every other entry
+    /// on its own.
+    public static func dishes(_ entries: [FoodLogEntry]) -> [Dish] {
+        var out: [Dish] = []
+        var index: [String: Int] = [:]
+        for entry in entries.sorted(by: { ($0.loggedAt, $0.createdAt, $0.id) < ($1.loggedAt, $1.createdAt, $1.id) }) {
+            if let portion = entry.portionId {
+                if let at = index[portion] { out[at].entries.append(entry); continue }
+                index[portion] = out.count
+                out.append(Dish(portionId: portion, recipeId: entry.recipeId, entries: [entry]))
+            } else {
+                out.append(Dish(portionId: nil, recipeId: nil, entries: [entry]))
+            }
+        }
+        return out
+    }
+
     /// How far apart two entries can be and still be one meal.
     public static let mealGap: TimeInterval = 45 * 60
 
@@ -76,6 +105,24 @@ public enum FoodLog {
                           totals: .sum(entries.map { NutrientAmounts(stored: $0.totals) }))
     }
 
+    /// The ids a delete of `ids` takes from `entries`: an entry of a pot portion takes its whole portion, as
+    /// `FoodPot.delete` does, so a page hiding a delete it has not committed yet hides exactly what will go.
+    public static func removalIds(_ ids: [String], in entries: [FoodLogEntry]) -> Set<String> {
+        let asked = Set(ids)
+        let portions = Set(entries.filter { asked.contains($0.id) }.compactMap(\.portionId))
+        return asked.union(entries.filter { $0.portionId.map(portions.contains) == true }.map(\.id))
+    }
+
+    /// The same day without the entries in `hidden` (a delete waiting on its undo bar, decision 7, 2026-12-17): the
+    /// meals and the totals are worked out again from what is left, so the plate never counts a hidden entry.
+    public static func hiding(_ hidden: Set<String>, in summary: DaySummary, calendar: Calendar = .current) -> DaySummary {
+        let gone = removalIds(Array(hidden), in: summary.entries)
+        guard summary.entries.contains(where: { gone.contains($0.id) }) else { return summary }
+        let kept = summary.entries.filter { !gone.contains($0.id) }
+        return DaySummary(day: summary.day, entries: kept, meals: meals(kept, calendar: calendar),
+                          totals: .sum(kept.map { NutrientAmounts(stored: $0.totals) }))
+    }
+
     /// BLS entries under the catalogue's name in the app language, whichever language they were logged in; an
     /// entry the catalogue cannot find (not prepared yet, or an id it no longer has) keeps its stored name.
     public static func named(_ entries: [FoodLogEntry], catalog: FoodCatalog = .shared) async -> [FoodLogEntry] {
@@ -98,13 +145,18 @@ public enum FoodLog {
 
     // MARK: Entries
 
+    /// The day an entry eaten at `at` belongs to: its LOGICAL day (`LogicalDay`, rolling at 04:00), so a snack at
+    /// 00:30 counts to the evening it ends, the day Today and the Food page still show. Fixed when the entry is
+    /// written (the day totals are banked by it); entries stored before 2026-12-18 keep their calendar day.
+    public static func day(of at: Date) -> String { LogicalDay.key(at) }
+
     /// A new entry for `grams` of `item`, eaten at `at`. Pure, so the arithmetic is testable on its own.
     public static func entry(for item: FoodItem, grams: Double, at: Date, origin: FoodLogEntry.Origin,
                              portionLabel: String? = nil, meal: MealKind? = nil, photoId: String? = nil,
                              id: String = UUID().uuidString, now: Date = Date()) -> FoodLogEntry {
         let stamp = Int(now.timeIntervalSince1970)
         return FoodLogEntry(
-            id: id, loggedAt: Int(at.timeIntervalSince1970), day: StoreReader.localDayKey(at), meal: meal?.rawValue,
+            id: id, loggedAt: Int(at.timeIntervalSince1970), day: day(of: at), meal: meal?.rawValue,
             foodId: item.id, name: item.name, brand: item.brand, grams: grams, portionLabel: portionLabel,
             per100g: item.per100g.stored, totals: item.per100g.scaled(toGrams: grams).stored, origin: origin,
             recipeId: item.source == .recipe ? String(item.id.dropFirst("recipe:".count)) : nil,
@@ -120,7 +172,7 @@ public enum FoodLog {
         totals[.carbsG] = carbsG
         totals[.fatG] = fatG
         let stamp = Int(now.timeIntervalSince1970)
-        return FoodLogEntry(id: id, loggedAt: Int(at.timeIntervalSince1970), day: StoreReader.localDayKey(at),
+        return FoodLogEntry(id: id, loggedAt: Int(at.timeIntervalSince1970), day: day(of: at),
                             meal: meal?.rawValue, foodId: nil, name: name, grams: nil, per100g: nil,
                             totals: totals.stored, origin: .quick, createdAt: stamp, updatedAt: stamp)
     }
@@ -137,10 +189,14 @@ public enum FoodLog {
             if portionLabel == nil, let old = entry.grams, abs(old - grams) >= 0.01 {
                 next.portionLabel = entry.portionLabel.map(Self.isMillilitres) == true ? "\(amountText(grams)) ml" : nil
             }
+            // An amount the wearer typed is no longer the photo's estimate.
+            if let old = entry.grams, abs(old - grams) >= 0.01 {
+                next.estimatedKeys = FoodEstimate.markingAmount(entry.estimatedKeys, estimated: false)
+            }
         }
         if let at {
             next.loggedAt = Int(at.timeIntervalSince1970)
-            next.day = StoreReader.localDayKey(at)
+            next.day = day(of: at)
         }
         if let meal { next.meal = meal?.rawValue }
         if let portionLabel { next.portionLabel = portionLabel }
@@ -170,7 +226,9 @@ public enum FoodLog {
         next.brand = item.brand
         next.per100g = item.per100g.stored
         next.totals = item.per100g.scaled(toGrams: grams).stored
-        next.estimatedKeys = item.estimatedKeys ?? []
+        // The product's marks follow it; whether the amount was a photo's estimate is the entry's own.
+        next.estimatedKeys = FoodEstimate.markingAmount(item.estimatedKeys ?? [],
+                                                        estimated: FoodEstimate.isAmountEstimated(entry.estimatedKeys))
         guard next != entry else { return nil }
         next.updatedAt = Int(now.timeIntervalSince1970)
         return next
@@ -183,8 +241,8 @@ public enum FoodLog {
     public static func recentEntries(store: WhoopStore, foodIds: Set<String>, days: Int = 14,
                                      now: Date = Date()) async -> [FoodLogEntry] {
         guard !foodIds.isEmpty, days > 0 else { return [] }
-        let from = StoreReader.localDayKey(now.addingTimeInterval(-Double(days - 1) * 86_400))
-        let entries = (try? await store.foodLogEntries(from: from, to: StoreReader.localDayKey(now))) ?? []
+        let window = LogicalDay.keys(endingAt: now, count: days)
+        let entries = (try? await store.foodLogEntries(from: window[0], to: window[window.count - 1])) ?? []
         return entries.filter { entry in
             entry.grams != nil && entry.per100g != nil && entry.foodId.map(foodIds.contains) == true
         }
@@ -193,7 +251,11 @@ public enum FoodLog {
 
     @discardableResult
     public static func save(store: WhoopStore, _ entries: [FoodLogEntry]) async -> Bool {
-        (try? await store.saveFoodLogEntries(entries)) ?? false
+        let saved = (try? await store.saveFoodLogEntries(entries)) ?? false
+        // A meal eaten during a running fast: the next screen asks once whether it ended the fast (`FastingTimer`).
+        if saved { await FastingTimer.noteMeal(store: store, loggedAt: entries.map(\.loggedAt),
+                                               now: Int(Date().timeIntervalSince1970)) }
+        return saved
     }
 
     @discardableResult
@@ -214,18 +276,25 @@ public enum FoodLog {
         let stamp = Int(now.timeIntervalSince1970)
         var out: [FoodLogEntry] = []
         for day in days {
-            guard let start = WeightSeries.date(forDay: day) else { continue }
+            // A pot portion copied is a portion of its own, so deleting the copy never takes the original (N1). As a
+            // copy (origin .copy) it is not taken from the pot: it gives nothing back and is never restated (D3).
+            var portions: [String: String] = [:]
             for entry in entries {
                 let eaten = Date(timeIntervalSince1970: TimeInterval(entry.loggedAt))
-                let time = calendar.dateComponents([.hour, .minute, .second], from: eaten)
-                guard let at = calendar.date(bySettingHour: time.hour ?? 12, minute: time.minute ?? 0,
-                                             second: time.second ?? 0, of: start) else { continue }
+                // The same clock time on that LOGICAL day: a snack at 00:30 copied to the 5th is eaten in the night
+                // after the 5th, so it is shown on the 5th and not on the 4th.
+                guard let at = LogicalDay.moment(onDay: day, timeOf: eaten, calendar: calendar) else { continue }
                 var copy = entry
                 copy.id = UUID().uuidString
                 copy.loggedAt = Int(at.timeIntervalSince1970)
-                copy.day = StoreReader.localDayKey(at)
+                copy.day = Self.day(of: at)
                 copy.origin = .copy
                 copy.healthId = nil
+                if let portion = entry.portionId {
+                    let next = portions[portion] ?? UUID().uuidString
+                    portions[portion] = next
+                    copy.portionId = next
+                }
                 copy.createdAt = stamp
                 copy.updatedAt = stamp
                 out.append(copy)
@@ -392,7 +461,7 @@ public enum FoodLibrary {
         if let kept = await keptVersion(store: store, of: id) { return kept }
         if id.hasPrefix("recipe:") {
             let recipeId = String(id.dropFirst("recipe:".count))
-            return ((try? await store.foodRecipes()) ?? []).first { $0.id == recipeId }.flatMap(FoodLog.item(for:))
+            return ((try? await store.foodRecipes(includingHidden: true)) ?? []).first { $0.id == recipeId }.flatMap(FoodLog.item(for:))
         }
         return await catalog.item(id: id)
     }

@@ -71,7 +71,6 @@ enum CoreSleepReadouts {
             state = "empty"; headline = String(localized: "No nights yet"); unit = nil
             lead = String(localized: "Your sleep debt appears after the first night with the strap.")
         }
-        let highest = s.points.map(\.debtMin).max() ?? 0
         var figures = [
             Figure(title: String(localized: "Your need"), value: duration(s.needMin),
                    words: String(localized: "Each night is measured against this."), day: nil),
@@ -97,7 +96,7 @@ enum CoreSleepReadouts {
             emptyChart: String(localized: "No nights with sleep in this span yet. The line fills in night by night as you wear the strap to bed."),
             gapsNote: (s.points.last?.segment ?? 0) > 0 ? String(localized: "Gaps are nights without a record.") : nil,
             chartLabel: String(localized: "Sleep debt night by night"),
-            chartValue: String(localized: "Highest \(duration(highest)), now \(duration(s.currentDebtMin ?? 0))"),
+            chartValue: ChartSpeech.summary(s.points.map(\.debtMin), as: .duration),
             figures: figures,
             footnote: String(localized: "A short night adds to the debt and a longer one pays it back. Only your last 14 nights with sleep count, the recent ones most."))
     }

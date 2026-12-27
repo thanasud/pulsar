@@ -94,6 +94,9 @@ public struct AthleteProfile: Codable, Equatable, Sendable {
     public var aerobicDecoupling: StudioEstimate?
     /// Easy running minutes a week the wearer has sustained over the last four weeks.
     public var recentRunMinutesPerWeek: Int?
+    /// Minutes a week per endurance sport the wearer has sustained over the last four weeks; nil in every stored
+    /// profile from before planning engine 4, which knew running only. Read `weeklyMinutes(_:)`.
+    public var recentMinutesPerWeek: [PlannedDay.Family: Int]?
     /// Longest session per family over the last four weeks, minutes.
     public var longestRecentMinutes: [PlannedDay.Family: Int]
 
@@ -123,7 +126,8 @@ public struct AthleteProfile: Codable, Equatable, Sendable {
                 adherenceByWeekday: [TrainingWeekday: StudioEstimate] = [:],
                 usualStartByWeekday: [TrainingWeekday: Int] = [:], durationKept: StudioEstimate? = nil,
                 computedFor: String, sex: StudioSex = .unspecified, criticalPower: StudioEstimate? = nil,
-                criticalSwimSpeed: StudioEstimate? = nil) {
+                criticalSwimSpeed: StudioEstimate? = nil,
+                recentMinutesPerWeek: [PlannedDay.Family: Int]? = nil) {
         self.oneRepMax = oneRepMax; self.strengthGainPerWeek = strengthGainPerWeek
         self.volumeTolerance = volumeTolerance; self.experience = experience
         self.criticalSpeed = criticalSpeed; self.dPrime = dPrime; self.maxHeartRate = maxHeartRate
@@ -132,7 +136,29 @@ public struct AthleteProfile: Codable, Equatable, Sendable {
         self.recoveryHours = recoveryHours; self.adherenceByWeekday = adherenceByWeekday
         self.usualStartByWeekday = usualStartByWeekday; self.durationKept = durationKept
         self.computedFor = computedFor; self.sex = sex; self.criticalPower = criticalPower
-        self.criticalSwimSpeed = criticalSwimSpeed
+        self.criticalSwimSpeed = criticalSwimSpeed; self.recentMinutesPerWeek = recentMinutesPerWeek
+    }
+
+    /// The minutes a week the wearer sustains in one sport, nil without a session of it. Runs read their own value
+    /// first, the one a stated amount fills (`StudioSetup.effectiveProfile`).
+    public func weeklyMinutes(_ family: PlannedDay.Family) -> Int? {
+        family == .running ? recentRunMinutesPerWeek ?? recentMinutesPerWeek?[.running] : recentMinutesPerWeek?[family]
+    }
+
+    /// Minutes a week across the endurance sports trained for performance; walks and hikes stay out, since they do not
+    /// make an athlete's week a high-volume one. Nil when nothing is known.
+    public var weeklyEnduranceMinutes: Int? {
+        let known = [PlannedDay.Family.running, .cycling, .swimming, .rowing].compactMap(weeklyMinutes)
+        return known.isEmpty ? nil : known.reduce(0, +)
+    }
+
+    /// The profile a plan of an older engine is checked with: without the weekly minutes that engine did not know, so
+    /// a plan already running is never cut by a limit it was not built with.
+    func read(forEngine version: Int) -> AthleteProfile {
+        guard version < 4 else { return self }
+        var p = self
+        p.recentMinutesPerWeek = nil
+        return p
     }
 }
 
@@ -154,6 +180,8 @@ public struct StudioRequest: Equatable, Sendable {
     /// First day of the plan (a week start) and today.
     public var startDay: String
     public var today: String
+    /// The day dated goals are looked for from: a race before the plan's first day is no race of this plan.
+    var anchorDay: String { max(today, startDay) }
     /// Busy intervals from the device calendar per day (yyyy-MM-dd → [start, end) minutes), already stripped of titles.
     public var busy: [String: [ClosedRange<Int>]]
     /// Weeks to plan when no dated goal sets the length.
@@ -251,6 +279,13 @@ public struct StudioFinding: Codable, Equatable, Hashable, Sendable {
         case matchEveTooHard
         /// The day after a match holds strength, hard work or more than 30 minutes (slice 4a; Nédélec 2012).
         case matchRecoveryShort
+        /// The week asks more of the legs, every sport and the leg lifts together, than the weeks before prepared
+        /// (`StudioLegLoad`; engine 4). Repaired by shorter sessions where that is enough.
+        case legLoadSteep
+        /// Heavy leg work on the day after a hard session (engine 4).
+        case dayAfterHardNotEasy
+        /// More hard sessions, heavy leg days among them, than `maxHardSessions` (engine 4).
+        case tooManyHardSessions
     }
 
     public enum Severity: String, Codable, CaseIterable, Sendable { case info, notice, repaired, blocking }
@@ -282,9 +317,13 @@ public struct StudioAudit: Codable, Equatable, Sendable {
     /// Per goal: share of what the goal could use (same scale as the outlook coverage).
     public var goalCoverage: [String: Double]
     public var findings: [StudioFinding]
+    /// Per week: what the week asks of the legs across every sport (`StudioLegLoad`), nil in an audit from before.
+    public var weeklyLegLoad: [Double]?
 
     public init(effortMinutes: [[StudioEffort: Int]], hardSets: [[TrainingBodyRegion: Double]], weeklyLoad: [Double],
-                hardSpacingHours: [[Int]], goalCoverage: [String: Double], findings: [StudioFinding]) {
+                hardSpacingHours: [[Int]], goalCoverage: [String: Double], findings: [StudioFinding],
+                weeklyLegLoad: [Double]? = nil) {
+        self.weeklyLegLoad = weeklyLegLoad
         self.effortMinutes = effortMinutes; self.hardSets = hardSets; self.weeklyLoad = weeklyLoad
         self.hardSpacingHours = hardSpacingHours; self.goalCoverage = goalCoverage; self.findings = findings
     }

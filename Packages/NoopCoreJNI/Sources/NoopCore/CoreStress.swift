@@ -49,7 +49,7 @@ public enum CoreStress {
         }
         let result = DaytimeStress.analyze(hr: inputs.hr, rr: inputs.rr, gravity: inputs.gravity,
                                            tzOffsetSeconds: inputs.tzOffsetSeconds, mode: inputs.mode,
-                                           includeTimeline: true)
+                                           includeTimeline: true, movement: inputs.movement)
         if case .baselineRelative = inputs.mode { return (result, true) }
         return (result, false)
     }

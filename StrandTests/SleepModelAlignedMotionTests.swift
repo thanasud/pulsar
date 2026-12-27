@@ -1,5 +1,6 @@
 import XCTest
 import StrandAnalytics
+import WhoopStore
 @testable import Strand
 
 /// `SleepModel.alignedMotion` — trims a fragment's persisted motion (gridded from its DETECTED start) to
@@ -48,6 +49,22 @@ final class SleepModelAlignedMotionTests: XCTestCase {
         let aligned = SleepModel.alignedMotion(epochs, detectedStartTs: 0, effectiveStartTs: 2 * epochS,
                                                endTs: 8 * epochS)
         XCTAssertEqual(aligned, Array(epochs[2..<8]))
+    }
+
+    /// A bedtime moved an hour earlier leaves an hour with no stage. The charts start at that bedtime, where the
+    /// heart rate and the clock beside them start, not at the first stage.
+    func testTheNightsChartsStartAtAMovedBedtime() throws {
+        let detected = 1_780_000_000, moved = detected - 3600, wake = detected + 7 * 3600
+        let night = try XCTUnwrap(SleepModel.mergeDay([CachedSleepSession(
+            startTs: detected, endTs: wake, efficiency: nil, restingHr: nil, avgHrv: nil,
+            stagesJSON: "[{\"start\":\(detected),\"end\":\(detected + 7200),\"stage\":\"light\"},"
+                + "{\"start\":\(detected + 7200),\"end\":\(wake),\"stage\":\"deep\"}]",
+            startTsAdjusted: moved)], habitualMidsleepSec: nil, motionByStart: [:]))
+        XCTAssertEqual(night.session.effectiveStartTs, moved)
+        XCTAssertEqual(night.intervals.first?.start, 3600)
+        XCTAssertEqual(Night.chartOrigin, 0)
+        XCTAssertEqual(night.onsetDate.addingTimeInterval(night.intervals.map(\.end).max() ?? 0).timeIntervalSince1970,
+                       TimeInterval(wake))
     }
 
     func testDegenerateWindowReturnsEmpty() {

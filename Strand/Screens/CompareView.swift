@@ -905,7 +905,7 @@ struct CompareView: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(p.a.metric.title) versus \(p.b.metric.title), r equals \(String(format: "%.2f", p.r)), \(p.n) days")
+        .accessibilityLabel("\(p.a.metric.title) versus \(p.b.metric.title), r equals \(UnitFormatter.localizedMark(String(format: "%.2f", p.r))), \(p.n) days")
     }
 
     // MARK: - Insight language
@@ -926,7 +926,7 @@ struct CompareView: View {
     }
 
     private func signedR(_ r: Double) -> String {
-        (r >= 0 ? "+" : "−") + String(format: "%.2f", abs(r))
+        (r >= 0 ? "+" : "−") + UnitFormatter.localizedMark(String(format: "%.2f", abs(r)))
     }
 
     private func strengthWord(_ r: Double) -> String {

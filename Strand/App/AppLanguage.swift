@@ -89,12 +89,11 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     /// `activeLocale` built afresh; only `AppClock`'s memo calls it.
     static func bundleLocale() -> Locale {
         #if os(Android)
-        // The Android process bundle carries no localizations; the host names the wearer's language with the
-        // catalogue it loads (`CoreLocalization.load`), so month and weekday words follow the app language.
-        let bundleLanguage = CoreLocalization.language ?? "en"
+        // The Android process bundle carries no localizations and Foundation no region: the host names both with the
+        // catalogue it loads (`CoreLocalization`), so words, marks and dates follow the app language.
+        return CoreLocalization.locale
         #else
         let bundleLanguage = Bundle.main.preferredLocalizations.first ?? "en"
-        #endif
         let language = bundleLanguage.split(separator: "-").first.map(String.init) ?? bundleLanguage
         // Preserve the device's regional conventions (24-hour clock, date order, decimal separator) while
         // taking month/weekday words from the app language: English on a German device becomes `en_DE`.
@@ -106,5 +105,6 @@ enum AppLanguage: String, CaseIterable, Identifiable {
             return Locale(identifier: "\(language)_\(region)")
         }
         return Locale(identifier: language)
+        #endif
     }
 }

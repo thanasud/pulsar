@@ -10,7 +10,7 @@ import StrandDesign
 /// Read-only otherwise: it shows the database size, the leftover Inbox size, and any stranded import
 /// temp files. The button purges Inbox + temp and truncates the WAL — never touches live rows.
 struct StorageView: View {
-    @EnvironmentObject var model: AppModel
+    @UnobservedAppModel var model: AppModel
 
     @State private var report: AppModel.StorageReport?
     @State private var loading = true

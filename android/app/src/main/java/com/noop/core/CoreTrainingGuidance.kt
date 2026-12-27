@@ -188,7 +188,7 @@ object CoreTrainingGuidance {
                  if (o.isNull("yesterdayEffortText")) null else o.optString("yesterdayEffortText").takeIf { it.isNotEmpty() },
                  run {
                      val parts = o.optJSONArray("bodyCareParts"); val texts = o.optJSONArray("bodyCareTexts")
-                     (0 until minOf(parts?.length() ?: 0, texts?.length() ?: 0)).map { parts!!.optString(it) to texts!!.optString(it) }
+                     parts.jsonOptStrings().zip(texts.jsonOptStrings())
                  },
                  if (o.isNull("painCheckText")) null else o.optString("painCheckText").takeIf { it.isNotEmpty() })
     }.getOrNull()

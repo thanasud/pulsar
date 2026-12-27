@@ -34,7 +34,7 @@ struct HydrationView: View {
     @State private var importedML: Double = 0
     @State private var editingEntry: HydrationEntry?
     /// #798 - the user's custom container size (ml), editable from the custom-size sheet. Persisted local-only.
-    @AppStorage(HydrationStore.customSizeKey) private var customSizeML = HydrationGoal.cupML
+    @AppStorage(HydrationStore.customSizeKey) private var customSizeML = HydrationStore.localCupML
     @State private var showCustomSizeSheet = false
 
     /// "Card transparency" (0–100, default 100): fades the hydration cards in lockstep with the frosted
@@ -133,8 +133,8 @@ struct HydrationView: View {
                     .foregroundStyle(StrandPalette.textPrimary)
                 HStack(spacing: NoopMetrics.space2) {
                     forgeDrinkButton("Sip", systemImage: "drop", ml: HydrationGoal.sipML)
-                    forgeDrinkButton("Cup", systemImage: "cup.and.saucer.fill", ml: HydrationGoal.cupML)
-                    forgeDrinkButton("Bottle", systemImage: "drop.fill", ml: HydrationGoal.bottleML)
+                    forgeDrinkButton("Cup", systemImage: "cup.and.saucer.fill", ml: HydrationStore.localCupML)
+                    forgeDrinkButton("Bottle", systemImage: "waterbottle.fill", ml: HydrationGoal.bottleML)
                 }
                 HStack(spacing: NoopMetrics.space2) {
                     Button { Task { await add(ml: customSizeML) } } label: {
@@ -156,7 +156,7 @@ struct HydrationView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Set custom container size")
                 }
-                Text("Sip \(HydrationGoal.sipML) ml · Cup \(HydrationGoal.cupML) ml · Bottle \(HydrationGoal.bottleML) ml")
+                Text("Sip \(HydrationGoal.sipML) ml · Cup \(HydrationStore.localCupML) ml · Bottle \(HydrationGoal.bottleML) ml")
                     .font(StrandFont.footnote)
                     .foregroundStyle(StrandPalette.textTertiary)
             }
@@ -246,8 +246,8 @@ struct HydrationView: View {
         VStack(alignment: .leading, spacing: NoopMetrics.gap) {
             HStack(spacing: NoopMetrics.gap) {
                 logButton("Sip", systemImage: "drop", ml: HydrationGoal.sipML)
-                logButton("Cup", systemImage: "cup.and.saucer.fill", ml: HydrationGoal.cupML)
-                logButton("Bottle", systemImage: "drop.fill", ml: HydrationGoal.bottleML)
+                logButton("Cup", systemImage: "cup.and.saucer.fill", ml: HydrationStore.localCupML)
+                logButton("Bottle", systemImage: "waterbottle.fill", ml: HydrationGoal.bottleML)
             }
             // #798 - a custom container the user sizes themselves. Tapping logs it; the pencil opens the
             // size editor so a one-off mug / flask / glass can be set once and reused.
@@ -268,7 +268,7 @@ struct HydrationView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Set custom container size")
             }
-            Text("Sip \(HydrationGoal.sipML) ml · Cup \(HydrationGoal.cupML) ml · Bottle \(HydrationGoal.bottleML) ml")
+            Text("Sip \(HydrationGoal.sipML) ml · Cup \(HydrationStore.localCupML) ml · Bottle \(HydrationGoal.bottleML) ml")
                 .font(StrandFont.footnote)
                 .foregroundStyle(StrandPalette.textTertiary)
         }
@@ -506,12 +506,12 @@ struct HydrationView: View {
 
     /// Load today's total + the 7-day history + today's per-entry list from the store.
     private func reload() async {
-        totalML = await repo.hydrationTotal(day: Repository.localDayKey(Date()))
+        totalML = await repo.hydrationTotal(day: Repository.logicalDayKey(Date()))
         history = await repo.hydrationHistory(days: 7)
         entries = repo.hydrationEntries()
         // #949: `totalML` already includes this; read it separately so the drinks card can name where
         // the difference came from instead of leaving an unexplained gap between the ring and the list.
-        importedML = await repo.hydrationImportedTotal(day: Repository.localDayKey(Date()))
+        importedML = await repo.hydrationImportedTotal(day: Repository.logicalDayKey(Date()))
     }
 }
 

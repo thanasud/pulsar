@@ -25,6 +25,8 @@ object CoreLongTermGoals {
         val weeklyOn: Boolean = true, val weeklyTarget: Double = 3.0, val weeklyChoice: String = "workouts",
         val title: String = "", val motivation: String = "", val threshold: Double = 0.0, val band: Double = 1.0,
         val habitKey: String? = null, val habitWantsYes: Boolean = true,
+        /** The day a weight goal counts from (`yyyy-MM-dd`), null while its start is [baseline]. */
+        val startDay: String? = null,
     )
 
     data class Draft(
@@ -34,6 +36,8 @@ object CoreLongTermGoals {
         val perWeekStep: Double, val perWeekLow: Double, val perWeekHigh: Double,
         val sumStep: Double, val weeklyMetricOfGoal: String?, val risky: Boolean, val requiresReason: Boolean,
         val rate: String?,
+        /** The weigh-in the start day supplies, and the core's sentence when the start cannot be saved. */
+        val startReadingKg: Double? = null, val startReadingDay: String? = null, val startProblem: String? = null,
     )
 
     data class Created(val ok: Boolean, val error: String?, val goalId: String?, val existingId: String?,
@@ -170,7 +174,7 @@ object CoreLongTermGoals {
 
     private fun args(context: Context, dismissedWorkouts: List<String>): JSONObject {
         // The body-measurement unit, so the core shows weight goals in kg or lb as this phone does.
-        CorePrefs.write(context, "units.system", com.noop.ui.UnitPrefs.system(context).raw)
+        CorePrefs.writeBodyUnit(context)
         val profile = ProfileStore.from(context)
         return JSONObject().withGoalProfile(profile).withGoalHostSettings(context).put("sex", profile.sex).put("lastSync", goalLastSync(context))
             .put("ageless", CoreFeatures.healthspan(context)).put("profileWeightKg", profile.weightKg)
@@ -186,7 +190,7 @@ object CoreLongTermGoals {
         .put("targetDate", s.targetDate).put("openEnded", s.openEnded).put("fixedWeeks", s.fixedWeeks)
         .put("weeklyOn", s.weeklyOn).put("weeklyTarget", s.weeklyTarget).put("weeklyChoice", s.weeklyChoice)
         .put("title", s.title).put("motivation", s.motivation).put("threshold", s.threshold).put("band", s.band)
-        .put("habitWantsYes", s.habitWantsYes)
+        .put("habitWantsYes", s.habitWantsYes).put("startDay", s.startDay)
         .apply { if (s.template != null) put("template", s.template); if (s.habitKey != null) put("habitKey", s.habitKey) }
 
     internal fun parseDraft(json: String): Draft? {
@@ -202,10 +206,11 @@ object CoreLongTermGoals {
             weeklyTarget = s.optDouble("weeklyTarget", 3.0), weeklyChoice = s.optString("weeklyChoice", "workouts"),
             title = s.optString("title"), motivation = s.optString("motivation"),
             threshold = s.optDouble("threshold", 0.0), band = s.optDouble("band", 1.0), habitKey = s.str("habitKey"),
-            habitWantsYes = s.optBoolean("habitWantsYes", true),
+            habitWantsYes = s.optBoolean("habitWantsYes", true), startDay = s.str("startDay"),
         )
         return Draft(
-            state = state, shape = o.str("shape"), metric = o.str("metric"), weeklyMetric = o.str("weeklyMetric"),
+            startReadingKg = o.dbl("startReadingKg"), startReadingDay = o.str("startReadingDay"),
+            startProblem = o.str("startProblem"), state = state, shape = o.str("shape"), metric = o.str("metric"), weeklyMetric = o.str("weeklyMetric"),
             currentLevel = o.dbl("currentLevel"), collectedSoFar = o.optDouble("collectedSoFar", 0.0),
             hasMeasuredStart = o.optBoolean("hasMeasuredStart"),
             levelStep = o.optDouble("levelStep", 1.0), levelLow = o.optDouble("levelLow", 0.0),

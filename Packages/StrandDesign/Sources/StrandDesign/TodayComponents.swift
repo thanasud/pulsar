@@ -122,13 +122,17 @@ public struct TodayMetricTile<Accessory: View>: View {
     private let tintsSurface: Bool
     /// The figure alone, without a line under it: set larger to fill the tile.
     private let largeFigure: Bool
+    /// The tile's read has not come back yet (`LoadPhase.loading`): soft bars in the shapes of the figure and its
+    /// line stand where they will be, and nothing claims there is no data (W2-7). The caption is not drawn then;
+    /// it is spoken as the tile's value, so the caller passes the word for loading there.
+    private let placeholder: Bool
     @ViewBuilder private let accessory: () -> Accessory
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .title2) private var regularValueSize: CGFloat = 26
-    @ScaledMetric(relativeTo: .title3) private var denseValueSize: CGFloat = 22
-    @ScaledMetric(relativeTo: .largeTitle) private var largeValueSize: CGFloat = 40
-    @ScaledMetric(relativeTo: .title) private var largeDenseValueSize: CGFloat = 32
+    @ScaledMetric(relativeTo: .title2) private var regularValueSize: CGFloat = 22
+    @ScaledMetric(relativeTo: .title3) private var denseValueSize: CGFloat = 20
+    @ScaledMetric(relativeTo: .largeTitle) private var largeValueSize: CGFloat = 34
+    @ScaledMetric(relativeTo: .title) private var largeDenseValueSize: CGFloat = 28
 
     public init(label: Text,
                 systemImage: String,
@@ -147,9 +151,11 @@ public struct TodayMetricTile<Accessory: View>: View {
                 surfaceOpacity: Double = 1,
                 tintsSurface: Bool = true,
                 largeFigure: Bool = false,
+                placeholder: Bool = false,
                 @ViewBuilder accessory: @escaping () -> Accessory) {
         self.tintsSurface = tintsSurface
         self.largeFigure = largeFigure
+        self.placeholder = placeholder
         self.label = label
         self.systemImage = systemImage
         self.value = value
@@ -173,8 +179,21 @@ public struct TodayMetricTile<Accessory: View>: View {
         Text(caption)
             .font(StrandFont.footnote)
             .foregroundStyle(NoopVisualStyle.skin == .forge ? StrandPalette.textSecondary : StrandPalette.textTertiary)
-            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
+            // Two lines in the new design, so a German line such as "Aus deiner Herzfrequenz" wraps in a small
+            // tile instead of ending in "Aus deiner Herzf…" (unslop round 2026-12-18).
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : (NoopVisualStyle.skin == .forge ? 2 : 1))
             .minimumScaleFactor(0.7)
+    }
+
+    /// The move against the usual. The new design writes it as quiet grey text (owner, 2026-12-18): a coloured
+    /// chip on every tile made six spots of colour on one page.
+    @ViewBuilder private func deltaView(_ text: String) -> some View {
+        if NoopVisualStyle.skin == .forge {
+            Text(verbatim: text).font(StrandFont.caption.monospacedDigit()).foregroundStyle(StrandPalette.textSecondary)
+                .lineLimit(1)
+        } else {
+            TrendChip(text: text, color: deltaColor)
+        }
     }
 
     public var body: some View {
@@ -208,34 +227,43 @@ public struct TodayMetricTile<Accessory: View>: View {
             // Without a line under it the figure sits at the foot of the tile, so the tile reads as a square
             // with its number in it, not as a tall one with an empty lower half.
             if largeFigure { Spacer(minLength: 0) }
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(value)
-                    // The new design writes figures at medium weight: large, not loud.
-                    .font(StrandFont.number(largeFigure ? (dense ? largeDenseValueSize : largeValueSize) : (dense ? denseValueSize : regularValueSize),
-                                            weight: NoopVisualStyle.skin == .forge ? .medium : .semibold))
-                    .foregroundStyle(StrandPalette.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.58)
-                if !unit.isEmpty {
-                    Text(unit)
-                        .font(StrandFont.caption)
-                        .foregroundStyle(StrandPalette.textSecondary)
+            if placeholder {
+                // The figure's slot at the figure's height, then the line's, so the tile keeps its shape and its
+                // neighbours' height while it reads.
+                let figure = largeFigure ? (dense ? largeDenseValueSize : largeValueSize) : (dense ? denseValueSize : regularValueSize)
+                LoadingBar(width: figure * 2.2, height: figure * 0.78)
+                    .padding(.vertical, figure * 0.11)
+                if !largeFigure { LoadingBar(width: dense ? 56 : 72, height: dense ? 9 : 10).padding(.vertical, 2) }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(value)
+                        // The new design writes figures at medium weight: large, not loud.
+                        .font(StrandFont.number(largeFigure ? (dense ? largeDenseValueSize : largeValueSize) : (dense ? denseValueSize : regularValueSize),
+                                                weight: NoopVisualStyle.skin == .forge ? .regular : .semibold))
+                        .foregroundStyle(StrandPalette.textPrimary)
                         .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                if let delta, !dense { TrendChip(text: delta, color: deltaColor) }
-            }
-
-            // Three columns leave no room beside the number, where the chip was cut to "↘ -…". There it
-            // leads the caption line instead and keeps its full width; the caption gives way.
-            if dense, let delta {
-                HStack(spacing: 5) {
-                    TrendChip(text: delta, color: deltaColor).fixedSize()
-                    if let caption { captionText(caption) }
+                        .minimumScaleFactor(0.58)
+                    if !unit.isEmpty {
+                        Text(unit)
+                            .font(StrandFont.caption)
+                            .foregroundStyle(StrandPalette.textSecondary)
+                            .lineLimit(1)
+                    }
                     Spacer(minLength: 0)
+                    if let delta, !dense { deltaView(delta) }
                 }
-            } else if let caption {
-                captionText(caption)
+
+                // Three columns leave no room beside the number, where the chip was cut to "↘ -…". There it
+                // leads the caption line instead and keeps its full width; the caption gives way.
+                if dense, let delta {
+                    HStack(spacing: 5) {
+                        deltaView(delta).fixedSize()
+                        if let caption { captionText(caption) }
+                        Spacer(minLength: 0)
+                    }
+                } else if let caption {
+                    captionText(caption)
+                }
             }
 
             if progress != nil || reservesProgressSpace {
@@ -261,11 +289,11 @@ public struct TodayMetricTile<Accessory: View>: View {
             // keeps its air between the figure and the line instead of an empty strip below it.
             if sparklineHeight != nil, NoopVisualStyle.skin == .forge { Spacer(minLength: 0) }
             if let sparklineHeight {
-                if let sparkline, sparkline.count > 1 {
+                if !placeholder, let sparkline, sparkline.count > 1 {
                     Sparkline(
                         values: sparkline,
                         gradient: Gradient(colors: [sparkColor.opacity(0.42), sparkColor]),
-                        lineWidth: NoopVisualStyle.skin == .forge ? 2.5 : 2
+                        lineWidth: NoopVisualStyle.skin == .forge ? 1.5 : 2
                     )
                     .frame(height: sparklineHeight)
                     .accessibilityHidden(true)
@@ -292,8 +320,10 @@ public struct TodayMetricTile<Accessory: View>: View {
         .background(TodayCardSurface(tint: tintsSurface ? tint : nil, wash: tintsSurface ? tint : nil, cornerRadius: NoopMetrics.groupedRadius,
                                      surfaceOpacity: surfaceOpacity))
         .accessibilityElement(children: .combine)
-        // The chip is drawn without a caption and hidden from VoiceOver, so its text is spoken here.
-        .accessibilityValue(delta.map { Text(verbatim: $0) } ?? Text(verbatim: ""))
+        // The chip is drawn without a caption and hidden from VoiceOver, so its text is spoken here. A placeholder
+        // tile draws no caption: the caller's caption ("loading") is what VoiceOver says for it instead.
+        .accessibilityValue(placeholder ? Text(verbatim: caption ?? "")
+                            : delta.map { Text(verbatim: $0) } ?? Text(verbatim: ""))
     }
 }
 
@@ -314,7 +344,8 @@ public extension TodayMetricTile where Accessory == EmptyView {
          dense: Bool = false,
          surfaceOpacity: Double = 1,
          tintsSurface: Bool = true,
-         largeFigure: Bool = false) {
+         largeFigure: Bool = false,
+         placeholder: Bool = false) {
         self.init(
             label: label,
             systemImage: systemImage,
@@ -333,6 +364,7 @@ public extension TodayMetricTile where Accessory == EmptyView {
             surfaceOpacity: surfaceOpacity,
             tintsSurface: tintsSurface,
             largeFigure: largeFigure,
+            placeholder: placeholder,
             accessory: { EmptyView() }
         )
     }

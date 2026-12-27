@@ -3,7 +3,8 @@ import StrandDesign
 
 /// The dimensions for settings rows, their glyph column and their controls.
 enum SettingsListMetrics {
-    static let tile: CGFloat = 30
+    /// The row tile's side: Apple's Settings size, from the one menu tile (`MenuSymbolTile`).
+    static let tile: CGFloat = MenuSymbolTile.rowSize
     static let gap: CGFloat = 13
     static let radius: CGFloat = 26
     static let rowHeight: CGFloat = 52
@@ -11,38 +12,77 @@ enum SettingsListMetrics {
     static var separatorInset: CGFloat { tile + gap }
 }
 
-/// The glyph of a row's tile. A subject that has a colour of its own keeps it everywhere; any other symbol
-/// takes the page's colour.
+/// The glyph of a row's tile. In the new design every menu symbol sits on an Apple Settings tile in the colour of
+/// its topic (`MenuTopic`, `MenuSymbolTile`, owner decisions 2026-12-18): a row names its topic where the symbol alone is ambiguous, and
+/// names an explicit `hue` where a second row of the same topic would repeat a colour on its page. `tint` is
+/// for a colour that means something (a destructive row in red) and wins over both.
 struct SettingsIcon {
     let symbol: String
+    var topic: MenuTopic? = nil
+    var hue: AppleInspiredColorRole? = nil
     var tint: Color? = nil
 
-    init(_ symbol: String, tint: Color? = nil) {
+    init(_ symbol: String, topic: MenuTopic? = nil, hue: AppleInspiredColorRole? = nil, tint: Color? = nil) {
         self.symbol = symbol
+        self.topic = topic
+        self.hue = hue
         self.tint = tint
     }
 
-    var subjectColor: Color? { tint ?? Self.subjectColors[symbol] }
+    /// The menu hue of the symbol: the explicit hue, else the named topic, else red for a destructive symbol,
+    /// else the topic its symbol stands for.
+    var menuRole: AppleInspiredColorRole? {
+        if let hue { return hue }
+        if let topic { return topic.role }
+        if Self.destructiveSymbols.contains(symbol) { return .red }
+        return Self.symbolTopics[symbol]?.role
+    }
 
-    private static let subjectColors: [String: Color] = {
-        let families: [(Color, [String])] = [
-            (.red, ["heart.fill", "heart.text.square.fill", "bolt.heart.fill", "bell.fill", "exclamationmark.octagon.fill"]),
-            (.pink, ["heart.square.fill", "drop.fill", "drop.circle.fill", "figure.arms.open", "hand.raised.fill"]),
-            (.orange, ["ruler", "ruler.fill", "scalemass", "scalemass.fill", "flame.fill", "hand.draw.fill",
-                       "gauge.with.needle", "figure.walk", "figure.walk.motion", "fork.knife", "cup.and.saucer.fill"]),
-            (.yellow, ["bolt.fill", "star.fill", "sun.max.fill", "sun.horizon.fill", "trophy", "lightbulb.fill"]),
-            (.green, ["figure.run", "leaf.fill", "dumbbell", "dumbbell.fill", "battery.100percent",
-                      "figure.strengthtraining.traditional", "figure.strengthtraining.functional"]),
-            (.mint, ["globe", "wind", "lungs.fill", "checkmark.shield.fill"]),
-            (.teal, ["arrow.triangle.branch", "internaldrive", "externaldrive.fill", "location.fill", "waveform"]),
-            (.cyan, ["clock.fill", "timer", "stopwatch.fill", "thermometer.medium", "speaker.wave.2.fill"]),
-            (.blue, ["calendar", "iphone", "iphone.radiowaves.left.and.right", "applewatch",
-                     "sensor.tag.radiowaves.forward.fill", "arrow.triangle.2.circlepath", "stethoscope"]),
-            (.indigo, ["moon.fill", "moon.stars.fill", "moon.zzz.fill", "bed.double.fill", "dock.rectangle",
-                       "square.stack.fill", "square.stack.3d.up.fill"]),
-            (.purple, ["sparkles", "wand.and.stars", "paintpalette.fill", "eyedropper", "brain.head.profile"]),
+    /// Symbols of rows that delete or erase: red wherever they appear.
+    static let destructiveSymbols: Set<String> = ["trash", "trash.fill", "xmark.bin.fill", "exclamationmark.octagon.fill"]
+
+    var subjectColor: Color? { tint ?? menuRole?.menuColor }
+
+    /// The topic a symbol stands for wherever it appears. A symbol that can mean two things is left out, and
+    /// its rows name their topic.
+    static let symbolTopics: [String: MenuTopic] = {
+        let topics: [(MenuTopic, [String])] = [
+            (.heart, ["heart.fill", "heart.text.square.fill", "bolt.heart.fill", "waveform.path.ecg", "lungs.fill",
+                      "stethoscope", "waveform.path.ecg.rectangle", "heart.circle.fill", "cross.case.fill"]),
+            (.sleep, ["moon.fill", "moon.stars.fill", "moon.zzz.fill", "bed.double.fill", "alarm", "alarm.fill",
+                      "powersleep", "sunrise.fill"]),
+            (.training, ["figure.run", "dumbbell", "dumbbell.fill", "figure.strengthtraining.traditional",
+                         "figure.strengthtraining.functional", "gauge.with.needle", "flame.fill", "timer",
+                         "stopwatch.fill", "figure.walk", "figure.walk.motion", "plusminus", "figure.cooldown",
+                         "bolt.fill", "flame", "chair.lounge.fill", "chart.line.uptrend.xyaxis", "chart.bar.xaxis",
+                         "gauge.with.dots.needle.33percent"]),
+            (.food, ["fork.knife", "cup.and.saucer.fill", "leaf.fill", "battery.100percent", "battery.75percent",
+                     "bolt.batteryblock.fill", "battery.25", "battery.25percent", "hourglass"]),
+            (.water, ["drop.fill", "arrow.triangle.2.circlepath", "square.and.arrow.down", "externaldrive",
+                      "externaldrive.fill", "doc.zipper", "square.and.arrow.up.on.square", "arrow.down.doc.fill",
+                      "icloud.fill", "link", "internaldrive", "folder", "folder.fill", "icloud.and.arrow.up",
+                      "externaldrive.fill.badge.icloud", "square.and.arrow.up", "square.and.arrow.up.fill",
+                      "arrow.down.circle", "arrow.down.circle.fill", "tablecells", "doc.on.doc"]),
+            (.coach, ["sparkles", "brain.head.profile", "flask.fill", "flask", "testtube.2", "brain", "lightbulb.fill",
+                      "text.bubble", "text.bubble.fill", "bubble.left.and.bubble.right"]),
+            (.body, ["scalemass", "scalemass.fill", "ruler", "ruler.fill", "figure.stand", "person.fill",
+                     "figure.arms.open", "person.text.rectangle", "camera.fill", "drop.circle.fill", "thermometer.medium",
+                     "hand.raised.fill"]),
+            (.device, ["iphone", "applewatch", "sensor.tag.radiowaves.forward.fill", "sensor.tag.radiowaves.forward", "antenna.radiowaves.left.and.right",
+                       "iphone.radiowaves.left.and.right", "hand.tap.fill", "slider.horizontal.3", "gearshape.fill",
+                       "circle.lefthalf.filled", "paintpalette.fill", "eyedropper", "dock.rectangle", "hand.draw.fill",
+                       "square.grid.2x2.fill", "textformat", "globe", "gyroscope", "heart.square.fill",
+                       "app.badge.fill", "bell.badge.fill", "bell.fill", "bell.badge", "wand.and.stars", "clock.fill",
+                       "lock.iphone", "eye.fill", "square.stack.3d.up.fill", "speaker.wave.2.fill", "key.fill",
+                       "dot.radiowaves.up.forward", "antenna.radiowaves.left.and.right.slash", "shield", "lock.shield",
+                       "shield.lefthalf.filled", "sun.max.fill"]),
+            (.mind, ["wind", "face.smiling", "brain.filled.head.profile", "leaf.circle.fill"]),
+            (.journal, ["book.fill", "book.closed.fill", "note.text", "questionmark.circle.fill", "info.circle.fill",
+                        "map", "map.fill", "doc.text", "doc.text.fill", "graduationcap.fill", "text.book.closed.fill",
+                        "chevron.left.forwardslash.chevron.right"]),
+            (.goals, ["target", "star.fill", "trophy", "trophy.fill", "flag.fill", "rosette", "flag.checkered"]),
         ]
-        return Dictionary(families.flatMap { color, symbols in symbols.map { ($0, color) } },
+        return Dictionary(topics.flatMap { topic, symbols in symbols.map { ($0, topic) } },
                           uniquingKeysWith: { first, _ in first })
     }()
 }
@@ -52,19 +92,20 @@ private struct SettingsTintKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// The colour of the tiles on the current Settings page.
+    /// The colour of the tiles on the current Settings page: the classic look's fallback, and the new design's
+    /// for a symbol that names no topic.
     var settingsTint: Color {
         get { self[SettingsTintKey.self] }
         set { self[SettingsTintKey.self] = newValue }
     }
 }
 
-/// A settings glyph in a fixed column, with the classic tile treatment outside Forge.
+/// A settings glyph in a fixed column: on the shared menu tile in its topic's colour in the new design
+/// (`MenuSymbolTile`), on the classic tile outside it.
 struct SettingsTile: View {
     let icon: SettingsIcon
     var size: CGFloat = SettingsListMetrics.tile
     @Environment(\.settingsTint) private var pageTint
-    @AppStorage(AppleInspiredColorsPrefs.enabledKey) private var colouredIcons = AppleInspiredColorsPrefs.defaultEnabled
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
@@ -73,8 +114,7 @@ struct SettingsTile: View {
         let tint = icon.subjectColor ?? pageTint
         Group {
             if NoopVisualStyle.skin == .forge {
-                glyph.foregroundStyle(colouredIcons ? tint : StrandPalette.textSecondary)
-                    .frame(width: size, height: size)
+                MenuSymbolTile(symbol: icon.symbol, tint: tint, size: size)
             } else {
                 glyph.foregroundStyle(tint.gradient)
                     .frame(width: size, height: size)

@@ -1,5 +1,8 @@
 package com.noop.notif
 
+import android.app.PendingIntent
+import com.noop.ui.appLaunchIntent
+import com.noop.notif.NotificationOpen.opensMessage
 import android.annotation.SuppressLint
 import android.content.Context
 import androidx.core.app.NotificationCompat
@@ -23,6 +26,7 @@ import java.util.concurrent.TimeUnit
  */
 object AppMessageNotifier {
     private const val HELD_TAG = "noop-held-message"
+    private const val NOTIF_ID_STRAP_LOCKED = 4261   // 4251 is the stress check-in
 
     /**
      * Posts [kind] with [numbers] under [id] (default: one per kind and day) to the page and, when it is new and the
@@ -51,14 +55,18 @@ object AppMessageNotifier {
             decision.holds && decision.until != null -> decision.until
             else -> null
         } ?: return true
+        // The dial, a pause, the voice's switch and the day's one budget (decision 3), asked for the day it goes out.
+        if (!ConversationGate.message(kind, "message.${posted.id}", fireAtSeconds = sendAt.takeIf { it > 0 }).speak) {
+            return true
+        }
         if (sendAt * 1000 <= now) {
-            deliver(context, kind, posted.title, posted.body, notifId)
+            deliver(context, kind, posted.title, posted.body, notifId, posted.id)
         } else {
             // Held for the morning or waiting for the evening: a one-off worker posts it then.
             val request = OneTimeWorkRequestBuilder<HeldMessageWorker>()
                 .setInitialDelay((sendAt * 1000 - now).coerceAtLeast(60_000L), TimeUnit.MILLISECONDS)
                 .setInputData(workDataOf("kind" to kind, "title" to posted.title, "body" to posted.body,
-                                         "notifId" to notifId))
+                                         "notifId" to notifId, "messageId" to posted.id))
                 .addTag(HELD_TAG)
                 .build()
             WorkManager.getInstance(context.applicationContext)
@@ -68,14 +76,26 @@ object AppMessageNotifier {
         return true
     }
 
+    /** The message for a locked strap (`strap-locked`, Swift `AppModel`'s lock sink): raised once per strap when the
+     *  core's `strap.historyAccess` says "locked", taken back only when the strap says it is unlocked
+     *  and history arrives. */
+    fun updateStrapLocked(context: Context, access: String, lockState: String?, historyEmpty: Boolean) {
+        // Only the strap's own word: an empty offload has other causes (a clock never set).
+        if (access == "locked") {
+            raise(context, "strap-locked", emptyMap(), NOTIF_ID_STRAP_LOCKED, id = "strap-locked")
+        } else if (lockState == "unlocked" && !historyEmpty) {
+            withdraw(context, "strap-locked", NOTIF_ID_STRAP_LOCKED)
+        }
+    }
+
     /** Takes a notification posted for [kind] back, beside its message on the page. */
     fun withdraw(context: Context, kind: String, notifId: Int) {
         UpdateStore.from(context).removeMessages(kind)
         WorkManager.getInstance(context.applicationContext).cancelUniqueWork("$HELD_TAG-$kind")
-        runCatching { NotificationManagerCompat.from(context).cancel(notifId) }
+        runCatching { WristNotifications.cancel(context, notifId) }
     }
 
-    private const val MESSAGES_CHANNEL = "noop_messages"
+    internal const val MESSAGES_CHANNEL = "noop_messages"
 
     /** The channel for messages that are not about the strap battery, named like the page's section. */
     private fun messagesChannel(context: Context): String {
@@ -91,10 +111,12 @@ object AppMessageNotifier {
 
     /**
      * Posts the notification itself: on the battery channel for the battery, on the illness watch's own channel for
-     * the heads-up (with its note that it is no diagnosis) and on the messages channel otherwise.
+     * the heads-up (with its note that it is no diagnosis) and on the messages channel otherwise. A tap opens the page
+     * of the message [messageId] (`NotificationOpen`).
      */
     @SuppressLint("MissingPermission") // guarded by areNotificationsEnabled() + runCatching
-    internal fun deliver(context: Context, kind: String, title: String, body: String, notifId: Int) {
+    internal fun deliver(context: Context, kind: String, title: String, body: String, notifId: Int,
+                         messageId: String?) {
         runCatching {
             if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
             val channel = when {
@@ -105,18 +127,22 @@ object AppMessageNotifier {
             val urgent = kind == "battery-critical" || kind == "battery-bedtime" || kind == "night-missing" ||
                 kind == "illness"
             val bigText = if (kind == "illness") "$body\n${context.getString(R.string.illness_alert_disclaimer)}" else body
+            // The stage's loudness (decision 3): information arrives without a sound.
+            val stage = ConversationGate.voice("", "message.$kind", mode = "profile", message = kind)
             val n = NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_stat_heart)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
-                .setContentIntent(BatteryAlertNotifier.openIntent(context))
+                .setContentIntent(PendingIntent.getActivity(context, notifId, appLaunchIntent(context).opensMessage(kind, messageId),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                 .setAutoCancel(true)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 // The channel is IMPORTANCE_HIGH; an urgent message keeps the heads-up, the rest stay quieter.
                 .setPriority(if (urgent) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+                .setSilent(!stage.sound)
                 .build()
-            NotificationManagerCompat.from(context).notify(notifId, n)
+            WristNotifications.post(context, notifId, n)
         }
     }
 }
@@ -134,6 +160,7 @@ object MissingNightNotifier {
         SleepDebtNotifier.check(context)
         DayStreakNotifier.check(context)
         WeekRecapNotifier.check(context)
+        YearLetterNotifier.check(context)
         CoachMessageNotifier.check(context)
         DailyLetterNotifier.check(context)
         HelpTipNotifier.check(context)
@@ -188,7 +215,8 @@ class HeldMessageWorker(context: Context, params: WorkerParameters) : Worker(con
         // Put away or no longer true in the meantime: the message left the page, so the notification stays unsent.
         if (UpdateStore.from(applicationContext).messages.none { it.kind == kind }) return Result.success()
         AppMessageNotifier.deliver(applicationContext, kind, inputData.getString("title") ?: "",
-                                   inputData.getString("body") ?: "", inputData.getInt("notifId", 4299))
+                                   inputData.getString("body") ?: "", inputData.getInt("notifId", 4299),
+                                   inputData.getString("messageId"))
         return Result.success()
     }
 }
@@ -230,6 +258,24 @@ object DayStreakNotifier {
         runCatching {
             val finding = CoreRhythm.streakCheck(context) ?: return
             AppMessageNotifier.raise(context, finding.kind, finding.numbers, NOTIF_ID, finding.id)
+        }
+    }
+}
+
+/**
+ * The year letter offered by itself (wave 2, the long view): in the first two weeks of January, for a year with enough
+ * days, when the conversation ledger lets it speak (the core's `YearReviewRead.annual`). On the page only, never a
+ * notification. Twin of `YearLetterDelivery.checkAnnual`.
+ */
+object YearLetterNotifier {
+    private const val NOTIF_ID = 4231
+
+    fun check(context: Context) {
+        runCatching {
+            com.noop.core.CoreRead.open(context)
+            val dismissed = kotlinx.coroutines.runBlocking { com.noop.ui.forge.dismissedTrainingWorkouts(context) }
+            val letter = com.noop.core.CoreLongView.yearLetter(annual = true, dismissedWorkouts = dismissed) ?: return
+            AppMessageNotifier.raise(context, letter.kind, letter.numbers, NOTIF_ID, letter.id, mayNotify = false)
         }
     }
 }
@@ -328,7 +374,11 @@ object DailyLetterNotifier {
             val letter = store.postDailyLetter(draft) ?: return
             if (!letter.isNew || !letter.notify) return
             if (com.noop.ui.NoopPrefs.of(context).getBoolean(com.noop.core.CoreMessages.topicOffKey("coach"), false)) return
-            AppMessageNotifier.deliver(context, letter.kind, letter.title, letter.headline, NOTIF_ID)
+            // The letter is on the page either way; its notification asks the ledger, so a morning the app already
+            // spoke inside gets no push (iOS `AppMessageNotifier.letterMayPush`).
+            val morning = letter.kind == "morning-letter"
+            if (!ConversationGate.voice(if (morning) "morning-letter" else "evening-letter", "letter.${letter.id}").speak) return
+            AppMessageNotifier.deliver(context, letter.kind, letter.title, letter.headline, NOTIF_ID, letter.id)
         }
     }
 

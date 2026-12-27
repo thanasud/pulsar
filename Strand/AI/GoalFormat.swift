@@ -178,7 +178,9 @@ enum GoalFormat {
     /// Weekday initial for a day key ("M").
     static func weekdayInitial(_ day: String) -> String {
         guard let weekday = PeriodCalendar.weekday(day) else { return "" }
-        let symbols = Calendar.autoupdatingCurrent.veryShortStandaloneWeekdaySymbols
+        var calendar = Calendar.autoupdatingCurrent
+        calendar.locale = AppLanguage.activeLocale
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
         return symbols.indices.contains(weekday - 1) ? symbols[weekday - 1] : ""
     }
 

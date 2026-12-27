@@ -49,6 +49,7 @@ enum AnalysisProgressFormat {
                 String(format: String(localized: "%@ · %@"), locale: AppLanguage.activeLocale,
                        position, $0)
             } ?? position
+            guard p.showsEstimate(now: now) else { return head }
             guard let eta = p.estimatedSecondsRemaining(now: now) else {
                 return String(format: String(localized: "%@ · estimating…"),
                               locale: AppLanguage.activeLocale, head)

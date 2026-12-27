@@ -64,7 +64,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.buildAnnotatedString
@@ -73,10 +76,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.noop.ui.CardAppearance
 
 /** Whether card washes are drawn at all (off since the calm-chrome round, iOS `ForgeCardModifier.drawsWash`). */
 private const val DRAWS_CARD_WASH = false
+
+/**
+ * A page's picture: a photo across the width, rounded like a card and cropped from the top, above an empty state's
+ * title or at the head of a page. Decorative only, so a screen reader skips it.
+ */
+@Composable
+fun ForgePagePhoto(@androidx.annotation.DrawableRes photo: Int, modifier: Modifier = Modifier, height: Dp = 200.dp) {
+    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(photo), contentDescription = null,
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Alignment.TopCenter,
+        modifier = modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(ForgeMetrics.cardRadius)))
+}
 
 /**
  * A card as the iOS screens draw it (`NoopCardChrome` with iOS's quiet edges and quiet rims): an opaque raised
@@ -90,6 +105,7 @@ fun ForgeCard(modifier: Modifier = Modifier, radius: Dp = ForgeMetrics.cardRadiu
               fill: Color? = null, glass: Boolean = false,
               contentPadding: Dp = ForgeMetrics.cardPadding,
               wash: Color? = null,
+              minimumOpacity: Float = 0f,
               content: @Composable ColumnScope.() -> Unit) {
     val colors = Forge.colors
     val shape = RoundedCornerShape(radius)
@@ -101,7 +117,7 @@ fun ForgeCard(modifier: Modifier = Modifier, radius: Dp = ForgeMetrics.cardRadiu
     // The new design (preview) draws its cards as iOS's `ForgeCardModifier`: its own glass until a transparency is
     // chosen, no rim at any transparency, and the shadow fading with the fill.
     val newDesign = ForgeDesign.preview
-    val opacity = if (glass) 1f else forgeCardOpacity()
+    val opacity = if (glass) 1f else forgeCardOpacity().coerceAtLeast(minimumOpacity)
     val transparent = opacity < 1f && !newDesign
     val surface = when {
         !glass -> (fill ?: colors.surface).let { it.copy(alpha = it.alpha * opacity) }
@@ -216,8 +232,8 @@ enum class ChargeBand { Depleted, Low, Moderate, Primed, Peak;
     }
 }
 
-/** The ring colour of a Charge score: its band's stop on the recovery ramp (`chargeRingColor`). */
-fun ForgeColors.chargeRing(score: Double): Color = recoveryStops[ChargeBand.of(score).ordinal].second
+/** The ring colour of a Charge score: its band's colour in the chosen chart style (iOS `chargeRingColor`). */
+fun ForgeColors.chargeRing(score: Double): Color = chargeBands[ChargeBand.of(score).ordinal]
 
 /** The least height of a key metric tile (iOS `ForgeMetricTile.minHeight`). */
 internal val METRIC_TILE_MIN_HEIGHT = 132.dp
@@ -250,10 +266,20 @@ fun MetricTile(icon: ImageVector, tint: Color, label: String, value: String?, un
                       overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.padding(top = ForgeMetrics.space2 + ForgeMetrics.space1))
-        if (value == null) {
+        // Loading is not empty (`ForgeLoadPhase`, W2-7): before the page's first read, a calm bar in the figure's place.
+        if (ForgeLoadPhase.of(read = !LocalForgeLoading.current, hasValue = value != null) == ForgeLoadPhase.Loading) {
+            val loadingLabel = stringResource(R.string.forge_a_loading)
+            Box(Modifier.semantics { contentDescription = loadingLabel }, contentAlignment = Alignment.BottomStart) {
+                // Held at the height of a value line, as the empty tile below, so the row keeps its height.
+                Text(noData, style = metricTileFigure(), color = Color.Transparent, maxLines = 1, softWrap = false,
+                     modifier = Modifier.width(1.dp).clearAndSetSemantics {})
+                // Scaled with the figure (28 to 22, calm round 2026-12-18).
+                ForgeLoadingBar(50.dp, 17.dp, Modifier.padding(bottom = 4.dp))
+            }
+        } else if (value == null) {
             // Held at the height of a value line, so a tile without data stays as tall as its neighbour.
             Box(contentAlignment = Alignment.BottomStart) {
-                Text(noData, style = Forge.type.title1, color = Color.Transparent, maxLines = 1, softWrap = false,
+                Text(noData, style = metricTileFigure(), color = Color.Transparent, maxLines = 1, softWrap = false,
                      modifier = Modifier.width(1.dp).clearAndSetSemantics {})
                 // Two lines, so a longer quiet line ("Not synced yet") wraps in a narrow tile instead of being cut.
                 Text(noData, style = Forge.type.subhead, color = colors.textTertiary, maxLines = 2,
@@ -263,7 +289,7 @@ fun MetricTile(icon: ImageVector, tint: Color, label: String, value: String?, un
             Row(verticalAlignment = Alignment.Bottom) {
                 // The value and unit give way first, shrinking together until they fit (a narrow phone, a large
                 // font); the change chip always shows whole.
-                val title = Forge.type.title1
+                val title = metricTileFigure()
                 val small = Forge.type.subhead
                 var scale by remember(value, unit) { mutableFloatStateOf(1f) }
                 Text(
@@ -303,6 +329,10 @@ fun MetricTile(icon: ImageVector, tint: Color, label: String, value: String?, un
     }
 }
 
+/** A key metric tile's figure: 22 rather than the title's 28 (calm round, 2026-12-18, as iOS's `ForgeMetricTile`). */
+@Composable
+private fun metricTileFigure() = Forge.type.title1.copy(fontSize = 22.sp)
+
 /** The smallest a tile value shrinks to before it is cut. */
 private const val MIN_TILE_SCALE = 0.6f
 
@@ -324,12 +354,12 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
 @Stable
 class ForgeOverlay {
     /** One open page. Pages stack: a page opened from another lies over it, and closing it shows the one below. */
-    private class Entry(val page: @Composable () -> Unit, val dismiss: () -> Unit)
+    internal class Entry(val page: @Composable () -> Unit, val dismiss: () -> Unit)
 
     // A single slot let the page opened second (ECG from Heart and vitals) replace the first, and its closing
     // emptied the slot, so Back from ECG landed on the Health tab instead of the area it came from (2026-12-02).
     private val entries = androidx.compose.runtime.mutableStateListOf<Entry>()
-    internal val page: (@Composable () -> Unit)? get() = entries.lastOrNull()?.page
+    internal val pages: List<Entry> get() = entries
     internal fun dismiss() { entries.lastOrNull()?.dismiss?.invoke() }
     internal fun open(page: @Composable () -> Unit, dismiss: () -> Unit): Any = Entry(page, dismiss).also { entries.add(it) }
     internal fun close(token: Any) { entries.remove(token) }
@@ -351,12 +381,13 @@ fun ForgeOverlayHost(content: @Composable () -> Unit) {
         Box(Modifier.fillMaxSize()) {
             // The first page slides in over the tab and the last one slides out to it, as the pages inside a
             // stack already do; the closing page keeps drawing until its exit has run.
-            val current = overlay.page
-            var shown by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+            val open = overlay.pages.toList()
+            val current = open.lastOrNull()
+            var shown by remember { mutableStateOf<ForgeOverlay.Entry?>(null) }
             val progress = remember { Animatable(0f) }
             // A page fully in covers the tabs; while it slides in or out they still show. Derived, so the content
             // sees one change at the end of the slide, not one per frame.
-            val pageIn by remember { androidx.compose.runtime.derivedStateOf { overlay.page != null && progress.value >= 1f } }
+            val pageIn by remember { androidx.compose.runtime.derivedStateOf { overlay.pages.isNotEmpty() && progress.value >= 1f } }
             val coveredBelow = LocalForgeCovered.current
             CompositionLocalProvider(LocalForgeCovered provides (coveredBelow || pageIn)) { content() }
             LaunchedEffect(current) {
@@ -368,12 +399,28 @@ fun ForgeOverlayHost(content: @Composable () -> Unit) {
                     shown = null
                 }
             }
-            if (current != null) BackHandler { overlay.dismiss() }
-            (current ?: shown)?.let { page ->
+            val drawn = open.ifEmpty { listOfNotNull(shown) }
+            if (drawn.isNotEmpty()) {
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     translationX = (1f - progress.value) * size.width
                     alpha = progress.value
-                }) { page() }
+                }) {
+                    // Every open page stays composed. Drawing only the top one dropped the page below, and with it the
+                    // page it had just opened: a letter tapped in the inbox closed before it was seen (2026-12-23).
+                    drawn.forEach { entry ->
+                        androidx.compose.runtime.key(entry) {
+                            // Registered before the page's own handlers and after those of the pages below it, so Back
+                            // reaches the page on top first.
+                            BackHandler(enabled = entry === current) { overlay.dismiss() }
+                            CompositionLocalProvider(LocalForgeCovered provides (coveredBelow || (current != null && entry !== current))) {
+                                // Takes the touches its page leaves, so none reaches a page underneath.
+                                Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                                    awaitPointerEventScope { while (true) awaitPointerEvent() }
+                                }) { entry.page() }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -385,14 +432,19 @@ fun ForgeOverlayPage(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val overlay = LocalForgeOverlay.current
     val page by rememberUpdatedState(content)
     val dismiss by rememberUpdatedState(onDismiss)
+    // The host draws the page above the place that opened it, where the way to another tab is not set: a routine opened
+    // from the search closed its page and then went nowhere. The page takes the way along from where it was opened.
+    val select by rememberUpdatedState(LocalForgeTabSelect.current)
     DisposableEffect(overlay) {
-        val token = overlay.open(page = { page() }, dismiss = { dismiss() })
+        val token = overlay.open(
+            page = { CompositionLocalProvider(LocalForgeTabSelect provides { tab -> select(tab) }) { page() } },
+            dismiss = { dismiss() })
         onDispose { overlay.close(token) }
     }
 }
 
 /** The tone of a [ForgeBadgePill], as iOS's `ForgeBadge.Tone`. */
-internal enum class ForgeBadgeTone { Good, Attention, Neutral }
+internal enum class ForgeBadgeTone { Good, Attention, Critical, Neutral }
 
 /** iOS `ForgeBadge`: a short judgement on a tinted capsule, green for good, orange to look at, grey otherwise. */
 @Composable
@@ -401,64 +453,13 @@ internal fun ForgeBadgePill(text: String, tone: ForgeBadgeTone) {
     val (ink, wash) = when (tone) {
         ForgeBadgeTone.Good -> colors.charge to colors.charge.copy(alpha = 0.14f)
         ForgeBadgeTone.Attention -> colors.effort to colors.effort.copy(alpha = 0.14f)
+        ForgeBadgeTone.Critical -> com.noop.ui.Palette.statusCritical to com.noop.ui.Palette.statusCritical.copy(alpha = 0.14f)
         ForgeBadgeTone.Neutral -> colors.textSecondary to colors.inset
     }
-    Text(text, style = Forge.type.footnote.copy(fontWeight = FontWeight.SemiBold), color = ink, maxLines = 1,
-         modifier = Modifier.background(wash, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp))
-}
-
-/**
- * iOS `ForgeMetricTile`: the label, the figure with its unit, the week as a filled line with its weekday initials
- * under it, then a judgement badge. No line under a missing figure.
- */
-@Composable
-internal fun ForgeTrendTile(label: String, value: String?, unit: String, trend: List<Double>?, tint: Color,
-                            modifier: Modifier = Modifier, badge: Pair<String, ForgeBadgeTone>? = null,
-                            axisLabels: List<String>? = null, onClick: (() -> Unit)? = null) {
-    val colors = Forge.colors
-    ForgeCard(modifier.let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it },
-              contentPadding = 16.dp) {
-        Column(Modifier.heightIn(min = 100.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(label, style = Forge.type.footnote.copy(fontWeight = FontWeight.Medium), color = colors.textSecondary,
-                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(buildAnnotatedString {
-                append(value ?: "–")
-                if (value != null) withStyle(Forge.type.footnote.toSpanStyle().copy(color = colors.textSecondary)) {
-                    append(" " + unit)
-                }
-            }, style = Forge.type.title1, color = colors.text, maxLines = 1)
-            val line = trend?.takeIf { value != null && it.size > 1 }
-            if (line != null) TrendArea(line, tint) else Spacer(Modifier.height(30.dp))
-            if (line != null && axisLabels != null) Row(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
-                axisLabels.forEach { l ->
-                    Text(l, style = Forge.type.caption, color = colors.textTertiary, textAlign = TextAlign.Center,
-                         modifier = Modifier.weight(1f))
-                }
-            }
-            badge?.let { (text, tone) -> ForgeBadgePill(text, tone) }
-        }
-    }
-}
-
-/** The filled trend line of [ForgeTrendTile]: the line in [tint] over a soft wash of it, the last point marked. */
-@Composable
-private fun TrendArea(values: List<Double>, tint: Color) {
-    Canvas(Modifier.fillMaxWidth().height(30.dp).clearAndSetSemantics { }) {
-        val lo = values.min(); val hi = values.max()
-        val span = (hi - lo).takeIf { it > 0 } ?: 1.0
-        val pad = 3.dp.toPx()
-        val w = size.width - 2 * pad; val h = size.height - 2 * pad
-        val step = w / (values.size - 1)
-        fun at(i: Int, v: Double) = Offset(pad + i * step, pad + h - ((v - lo) / span).toFloat() * h)
-        val line = Path()
-        values.forEachIndexed { i, v -> val p = at(i, v); if (i == 0) line.moveTo(p.x, p.y) else line.lineTo(p.x, p.y) }
-        val area = Path().apply {
-            addPath(line); lineTo(at(values.lastIndex, values.last()).x, size.height); lineTo(pad, size.height); close()
-        }
-        drawPath(area, Brush.verticalGradient(listOf(tint.copy(alpha = 0.28f), tint.copy(alpha = 0f))))
-        drawPath(line, Brush.horizontalGradient(listOf(tint.copy(alpha = 0.55f), tint)),
-                 style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
+    // Never cut at a large font scale (review 2026-12-17): the verdict wraps in a rounded box instead.
+    Text(text, style = Forge.type.footnote.copy(fontWeight = FontWeight.SemiBold), color = ink,
+         modifier = Modifier.background(wash, androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+             .padding(horizontal = 10.dp, vertical = 3.dp))
 }
 
 /** iOS `ForgeDirection`: which way a figure moves its score, an arrow with "raises", "lowers" or "neutral". */

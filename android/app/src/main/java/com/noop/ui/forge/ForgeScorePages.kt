@@ -1,5 +1,7 @@
 package com.noop.ui.forge
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.noop.core.ChartFigure
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,15 +64,20 @@ internal fun effortTargetStored(charge: Double?): ClosedFloatingPointRange<Doubl
     com.noop.ui.optimalStrainRange(charge)?.let { (it.low * 100.0 / 21)..(it.high * 100.0 / 21) }
 
 @Composable
-private fun ScorePageHead(title: String, overline: String, onBack: () -> Unit) {
+internal fun ScorePageHead(title: String, overline: String?, onBack: () -> Unit) {
     PageTitle(title, onBack)
-    Text(overline, style = Forge.type.subhead, color = Forge.sceneInk.secondary,
-         modifier = Modifier.padding(start = ForgeMetrics.space4))
+    // On a page that can be turned to another day the bar names the day, so an overline saying the same is left out.
+    val day = LocalForgeScoreDay.current
+    if (overline != null && overline != day?.title) {
+        Text(overline, style = Forge.type.subhead, color = Forge.sceneInk.secondary,
+             modifier = Modifier.padding(start = ForgeMetrics.space4))
+    }
+    day?.let { ForgeScoreDayBar(it) }
 }
 
 /** The score's ring with its verdict in the score's colour under it and the page's sentence, centred. */
 @Composable
-private fun ScoreHero(value: Double?, tint: Color, metric: OrganicMetric, verdict: String?, name: String, sentence: String?,
+internal fun ScoreHero(value: Double?, tint: Color, metric: OrganicMetric, verdict: String?, name: String, sentence: String?,
                       format: ((Double) -> String)? = null) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (format != null) OrganicRing(value, tint, 170.dp, metric, format = format) else OrganicRing(value, tint, 170.dp, metric)
@@ -92,23 +98,30 @@ private fun ScoreHero(value: Double?, tint: Color, metric: OrganicMetric, verdic
 @Composable
 internal fun ScoreDailyChart(points: List<Pair<String, Double>>, maxValue: Double, tint: Color, bars: Boolean,
                              bands: List<ClosedFloatingPointRange<Double>?> = emptyList(), caption: String? = null,
+                             loading: Boolean = false, title: String? = null,
                              onHistory: (() -> Unit)? = null) {
     val colors = Forge.colors
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = ForgeMetrics.space1), verticalAlignment = Alignment.Bottom) {
-            Text(stringResource(R.string.forge_sp_last14), style = Forge.type.title2, color = Forge.sceneInk.text,
+            Text(title ?: stringResource(R.string.forge_sp_last14), style = Forge.type.title2, color = Forge.sceneInk.text,
                  modifier = Modifier.weight(1f))
             if (onHistory != null) Text(stringResource(R.string.forge_sp_history), style = Forge.type.subhead, color = colors.accent,
                                         modifier = Modifier.clickable(role = Role.Button, onClick = onHistory).padding(4.dp))
         }
         ForgeCard(Modifier.fillMaxWidth()) {
+            if (loading && points.size < 2) {
+                ForgeLinesLoading()
+                return@ForgeCard
+            }
             if (points.size < 2) {
                 Text(stringResource(R.string.forge_sp_not_enough), style = Forge.type.body, color = colors.textSecondary)
                 return@ForgeCard
             }
             val ticks = if (maxValue <= 21) listOf(0.0, 7.0, 14.0, 21.0) else listOf(0.0, 50.0, 100.0)
             Row {
-                Canvas(Modifier.weight(1f).height(150.dp)) {
+                Canvas(Modifier.weight(1f).height(150.dp)
+                           .spokenChart(stringResource(R.string.forge_sp_last14), points.map { it.second },
+                                        ChartFigure.Number(if (maxValue <= 21) 1 else 0))) {
                     val n = points.size
                     val slot = size.width / n
                     fun y(v: Double) = (size.height - v / maxValue * size.height).toFloat()
@@ -140,7 +153,7 @@ internal fun ScoreDailyChart(points: List<Pair<String, Double>>, maxValue: Doubl
                     ticks.reversed().forEach { Text(it.roundToInt().toString(), style = Forge.type.caption, color = colors.textTertiary) }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(end = 26.dp, top = 4.dp)) {
+            Row(Modifier.fillMaxWidth().padding(end = 26.dp, top = 4.dp).clearAndSetSemantics { }) {
                 val locale = Locale.getDefault()
                 points.forEachIndexed { i, (day, _) ->
                     val letter = runCatching { LocalDate.parse(day).dayOfWeek.getDisplayName(TextStyle.NARROW, locale) }.getOrDefault("")
@@ -158,7 +171,7 @@ internal fun ScoreDailyChart(points: List<Pair<String, Double>>, maxValue: Doubl
 
 /** "How X is made": a heading and one short paragraph, as iOS's `ForgeExplainer`. */
 @Composable
-private fun ScoreExplainer(title: String, text: String, picture: ExplainedScore? = null) {
+internal fun ScoreExplainer(title: String, text: String, picture: ExplainedScore? = null) {
     // iOS `ForgeExplainer`: the score's inputs drawn above its title and text.
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         picture?.let { ExplainerScoreInputs(it) }
@@ -171,7 +184,7 @@ private fun ScoreExplainer(title: String, text: String, picture: ExplainedScore?
 
 /** One "Why N?" row, as iOS's `ForgeWhyRow`: the factor, its value, its direction, the 0 to 100 track with the usual. */
 @Composable
-private fun WhyRow(label: String, value: String, delta: Int, usual: String?, track: Pair<Double, Double?>?,
+internal fun WhyRow(label: String, value: String, delta: Int, usual: String?, track: Pair<Double, Double?>?,
                    band: ClosedFloatingPointRange<Double>? = null) {
     // iOS `ForgeWhyRow`: the factor, its value and which way it moved the score in words, then a track with the usual
     // range as a band, the usual value as a mark and last night as a ringed dot.
@@ -199,9 +212,49 @@ private fun WhyRow(label: String, value: String, delta: Int, usual: String?, tra
                                        Size(3.dp.toPx(), size.height), CornerRadius(1.5f, 1.5f)) }
                 val x = (size.width * (v / 100)).toFloat().coerceIn(7.dp.toPx(), size.width - 7.dp.toPx())
                 drawCircle(colors.surfaceTop, 7.dp.toPx(), Offset(x, cy)); drawCircle(dot, 5.dp.toPx(), Offset(x, cy))
+                // The direction as a mark inside the dot too, not by colour alone (Forge round 2026-12-17), as iOS.
+                val a = 2.dp.toPx(); val sw = 1.2.dp.toPx()
+                when {
+                    delta > 0 -> { drawLine(colors.surfaceTop, Offset(x - a, cy + a / 2), Offset(x, cy - a / 2), sw)
+                                   drawLine(colors.surfaceTop, Offset(x, cy - a / 2), Offset(x + a, cy + a / 2), sw) }
+                    delta < 0 -> { drawLine(colors.surfaceTop, Offset(x - a, cy - a / 2), Offset(x, cy + a / 2), sw)
+                                   drawLine(colors.surfaceTop, Offset(x, cy + a / 2), Offset(x + a, cy - a / 2), sw) }
+                    else -> drawLine(colors.surfaceTop, Offset(x - a, cy), Offset(x + a, cy), sw)
+                }
             }
         }
         usual?.let { Text(it, style = Forge.type.footnote, color = colors.textSecondary) }
+    }
+}
+
+/** A day's sessions on the Effort page. Each opens itself, as iOS's rows push `ForgeRoute.workout` (`ForgeDayWorkoutRow`). */
+@Composable
+internal fun ForgeDayWorkouts(rows: List<com.noop.data.WorkoutRow>, format: (Double) -> String,
+                              onOpen: (com.noop.data.WorkoutRow) -> Unit) {
+    val colors = Forge.colors
+    ForgeCard(Modifier.fillMaxWidth()) {
+        val clock = rememberClockFormatter()
+        rows.forEachIndexed { i, row ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(ForgeMetrics.hairline).background(colors.divider))
+            val minutes = ((row.durationS ?: (row.endTs - row.startTs).toDouble()) / 60).toInt()
+            // Each session opens itself, as iOS's rows push `ForgeRoute.workout`.
+            Row(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button) { onOpen(row) }
+                    .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(rememberSessionName(row), style = Forge.type.body, color = colors.text)
+                    Text(stringResource(R.string.forge_pair_words,
+                                        java.time.Instant.ofEpochSecond(row.startTs).atZone(ZoneId.systemDefault()).format(clock),
+                                        stringResource(R.string.forge_tw_min, minutes)),
+                         style = Forge.type.footnote, color = colors.textSecondary)
+                }
+                row.strain?.let { s ->
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(format(s), style = Forge.type.headline, color = colors.text)
+                        Text(stringResource(R.string.forge_effort), style = Forge.type.caption, color = colors.textSecondary)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -219,13 +272,17 @@ internal fun ForgeEffortPage(viewModel: AppViewModel, effortStored: Double?, cha
     val target = todayEffortTarget(charge)
     val workouts by viewModel.workouts.collectAsState()
     var openWorkout by remember { mutableStateOf<com.noop.data.WorkoutRow?>(null) }
-    openWorkout?.let { row -> com.noop.ui.WorkoutDetailSheet(vm = viewModel, row = row, onDismiss = { openWorkout = null }) }
+    openWorkout?.let { row -> ForgeWorkoutDetail(vm = viewModel, row = row, onDismiss = { openWorkout = null }) }
     val today = LocalDate.now(ZoneId.systemDefault())
     val todays = workouts.filter { java.time.Instant.ofEpochSecond(it.startTs).atZone(ZoneId.systemDefault()).toLocalDate() == today }
         .sortedByDescending { it.startTs }
+    val workoutsRead by viewModel.workoutsRead.collectAsState()
     val coreRevision by com.noop.core.CoreShadow.dataRevision.collectAsState()
-    val days by produceState(emptyList<Triple<String, Double, Double?>>(), coreRevision) {
-        value = withContext(Dispatchers.IO) {
+    // The score pages open on what they read last (`ForgeTabCache`) and read again behind it, as iOS draws them
+    // from the daily rows in memory, so the chart does not pop in.
+    val daysKey = "score.effort.days.${viewModel.activeStrapId}.$today"
+    val days by produceCachedState(daysKey, emptyList<Triple<String, Double, Double?>>(), coreRevision) {
+        withContext(Dispatchers.IO) {
             CoreRead.open(context)
             val from = today.minusDays(30).toString(); val to = today.toString()
             val charges = CoreRead.series(CoreRead.Metric.Charge, from, to).associate { it.day to it.value }
@@ -245,40 +302,21 @@ internal fun ForgeEffortPage(viewModel: AppViewModel, effortStored: Double?, cha
         ScoreHero(effortStored, colors.effort, OrganicMetric.Effort,
                   target?.let { stringResource(R.string.forge_sp_target, whole(it.start), whole(it.endInclusive)) },
                   stringResource(R.string.forge_effort), sentence, format)
+        // A Lab switch adds rated strength sessions to Effort (decision 13): say so, with the way to it.
+        ForgeEffortLabNote()
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(effortStored?.let { stringResource(R.string.forge_sp_why, format(it)) } ?: stringResource(R.string.forge_sp_added),
                  style = Forge.type.title2, color = Forge.sceneInk.text, modifier = Modifier.padding(horizontal = ForgeMetrics.space1))
-            if (todays.isEmpty()) {
+            if (todays.isEmpty() && !workoutsRead) {
+                ForgeLinesLoading(lines = 1, modifier = Modifier.padding(horizontal = ForgeMetrics.space1))
+            } else if (todays.isEmpty()) {
                 Text(stringResource(R.string.forge_sp_no_workout), style = Forge.type.body, color = Forge.sceneInk.secondary,
                      modifier = Modifier.padding(horizontal = ForgeMetrics.space1))
-            } else ForgeCard(Modifier.fillMaxWidth()) {
-                val clock = rememberClockFormatter()
-                todays.forEachIndexed { i, row ->
-                    if (i > 0) Box(Modifier.fillMaxWidth().height(ForgeMetrics.hairline).background(colors.divider))
-                    val minutes = ((row.durationS ?: (row.endTs - row.startTs).toDouble()) / 60).toInt()
-                    // Each session opens itself, as iOS's rows push `ForgeRoute.workout`.
-                    Row(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button) { openWorkout = row }
-                            .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(rememberSessionName(row), style = Forge.type.body, color = colors.text)
-                            Text(stringResource(R.string.forge_pair_words,
-                                                java.time.Instant.ofEpochSecond(row.startTs).atZone(ZoneId.systemDefault()).format(clock),
-                                                stringResource(R.string.forge_tw_min, minutes)),
-                                 style = Forge.type.footnote, color = colors.textSecondary)
-                        }
-                        row.strain?.let { s ->
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(format(s), style = Forge.type.headline, color = colors.text)
-                                Text(stringResource(R.string.forge_effort), style = Forge.type.caption, color = colors.textSecondary)
-                            }
-                        }
-                    }
-                }
-            }
+            } else ForgeDayWorkouts(todays, format) { openWorkout = it }
         }
         ScoreDailyChart(days.map { it.first to shown(it.second) }, max, colors.effort, bars = true,
                         bands = days.map { d -> effortTargetStored(d.third)?.let { shown(it.start)..shown(it.endInclusive) } },
-                        caption = stringResource(R.string.forge_sp_band), onHistory = onHistory)
+                        caption = stringResource(R.string.forge_sp_band), loading = !ForgeTabCache.isRead(daysKey), onHistory = onHistory)
         ScoreExplainer(stringResource(R.string.forge_sp_effort_how), stringResource(R.string.forge_sp_effort_how_text), ExplainedScore.Effort)
         Spacer(Modifier.height(ForgeMetrics.space6))
     }
@@ -286,30 +324,36 @@ internal fun ForgeEffortPage(viewModel: AppViewModel, effortStored: Double?, cha
 
 /** The new design's Rest page (iOS `ForgeRestDetailView`), reading the Sleep tab's own night and model. */
 @Composable
-internal fun ForgeRestPage(viewModel: AppViewModel, rest: Double?, onBack: () -> Unit, onHistory: () -> Unit) {
+internal fun ForgeRestPage(viewModel: AppViewModel, rest: Double?, onBack: () -> Unit, onHistory: () -> Unit,
+                           carriedCaption: String? = null) {
     val context = LocalContext.current
     val colors = Forge.colors
     val coreRevision by com.noop.core.CoreShadow.dataRevision.collectAsState()
     val recentDays by viewModel.recentDays.collectAsState()
-    val night by produceState<CoreRead.Night?>(null, coreRevision) {
-        value = withContext(Dispatchers.IO) {
+    // Opens on the night, model and chart this page read last (`ForgeTabCache`), as iOS's Rest page draws the model
+    // the Sleep store already holds, and reads again behind them.
+    val strap = viewModel.activeStrapId
+    val night by produceCachedState<CoreRead.Night?>("score.rest.night.$strap", null, coreRevision) {
+        withContext(Dispatchers.IO) {
             CoreRead.open(context)
             val now = System.currentTimeMillis() / 1000
             CoreRead.nights(now - 3 * 86_400, now + 86_400).maxByOrNull { it.endTs }
         }
     }
-    val model by produceState<com.noop.ui.SleepModel?>(null, coreRevision, recentDays) {
-        value = withContext(Dispatchers.IO) { runCatching { nightDetailModel(viewModel, recentDays) }.getOrNull() }
+    val model by produceCachedState<com.noop.ui.SleepModel?>("score.rest.model.$strap", null, coreRevision, recentDays) {
+        withContext(Dispatchers.IO) { runCatching { nightDetailModel(viewModel, recentDays) }.getOrNull() }
     }
-    val days by produceState(emptyList<Pair<String, Double>>(), coreRevision) {
-        value = withContext(Dispatchers.IO) {
+    val daysKey = "score.rest.days.$strap.${LocalDate.now()}"
+    val days by produceCachedState(daysKey, emptyList<Pair<String, Double>>(), coreRevision) {
+        withContext(Dispatchers.IO) {
             val today = LocalDate.now()
             CoreRead.series(CoreRead.Metric.Rest, today.minusDays(30).toString(), today.toString()).takeLast(14).map { it.day to it.value }
         }
     }
     val clock = rememberClockFormatter()
     SettingsColumn {
-        ScorePageHead(stringResource(R.string.forge_rest), stringResource(R.string.forge_last_night), onBack)
+        // Whose night a carried Rest is, as the ring's line names it (`TodaySnapshot.restCarriedDay`).
+        ScorePageHead(stringResource(R.string.forge_rest), carriedCaption ?: stringResource(R.string.forge_last_night), onBack)
         val sentence = night?.let { n ->
             val zone = ZoneId.systemDefault()
             stringResource(R.string.forge_sp_asleep_span, TodayTimeline.hoursMinutes(SleepSummary.of(n).asleepMin.toDouble()),
@@ -332,7 +376,7 @@ internal fun ForgeRestPage(viewModel: AppViewModel, rest: Double?, onBack: () ->
                                  stringResource(R.string.forge_sl_restorative) to m.restorative)
                 .filter { !((it.second.latest ?: 0.0) == 0.0 && (it.second.typical ?: 0.0) == 0.0) }
             if (factors.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(rest?.let { stringResource(R.string.forge_sp_why, percentText(it)) } ?: stringResource(R.string.forge_sp_shaped),
+                Text(rest?.let { stringResource(R.string.forge_sp_why, scorePercentText(it)) } ?: stringResource(R.string.forge_sp_shaped),
                      style = Forge.type.title2, color = Forge.sceneInk.text, modifier = Modifier.padding(horizontal = ForgeMetrics.space1))
                 ForgeCard(Modifier.fillMaxWidth()) {
                     factors.forEachIndexed { i, (label, metric) ->
@@ -348,14 +392,53 @@ internal fun ForgeRestPage(viewModel: AppViewModel, rest: Double?, onBack: () ->
                 }
             }
         }
-        ScoreDailyChart(days, 100.0, colors.rest, bars = false, onHistory = onHistory)
+        ScoreDailyChart(days, 100.0, colors.rest, bars = false, loading = !ForgeTabCache.isRead(daysKey), onHistory = onHistory)
         ScoreExplainer(stringResource(R.string.forge_sp_rest_how), stringResource(R.string.forge_sp_rest_how_text), ExplainedScore.Rest)
         Spacer(Modifier.height(ForgeMetrics.space6))
     }
 }
 
+/** The "Why N %?" card: each driver with its figure, its usual range and which way it moved the score. */
+@Composable
+internal fun ChargeDriversCard(drivers: List<com.noop.analytics.ChargeDriver>,
+                               ranges: Map<com.noop.analytics.ChargeDriverLabel, com.noop.core.CoreChargeRange.Range>) {
+    val colors = Forge.colors
+    ForgeCard(Modifier.fillMaxWidth()) {
+        drivers.forEachIndexed { i, d ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(ForgeMetrics.hairline).background(colors.divider))
+            val range = ranges[d.label]
+            val decimals = if (d.label == com.noop.analytics.ChargeDriverLabel.HEART_RATE_VARIABILITY ||
+                               d.label == com.noop.analytics.ChargeDriverLabel.RESTING_HEART_RATE) 0 else 1
+            val unit = when (d.label) {
+                com.noop.analytics.ChargeDriverLabel.HEART_RATE_VARIABILITY -> " ms"
+                com.noop.analytics.ChargeDriverLabel.RESTING_HEART_RATE -> " bpm"
+                com.noop.analytics.ChargeDriverLabel.RESPIRATORY_RATE -> " /min"
+                else -> " °C"
+            }
+            fun f(x: Double) = String.format(Locale.getDefault(), "%.${decimals}f", x)
+            val usual = range?.let {
+                stringResource(R.string.forge_ch_usually, stringResource(R.string.forge_ch_span, f(it.low), f(it.high)) + unit)
+            }
+            // The value as iOS's `ForgeToday.driverValue` words it: "/min" for breaths, "°C vs usual" for skin.
+            val value = when (d.unit) {
+                com.noop.analytics.ChargeDriverUnit.BREATHS_PER_MINUTE -> f(d.value) + " /min"
+                // The third place this figure is printed, and the third that got it wrong: the
+                // unit comes from the wearer's setting (`UnitFormatter.skinTempDeviation`), as
+                // iOS's `ForgeToday.driverValue` has resolved it since #622.
+                com.noop.analytics.ChargeDriverUnit.CELSIUS_DEVIATION ->
+                    stringResource(R.string.forge_ch_temp_vs_usual,
+                                   com.noop.ui.UnitFormatter.skinTempDeviation(
+                                       d.value, com.noop.ui.UnitPrefs.temperature(LocalContext.current)))
+                else -> driverValue(d)
+            }
+            WhyRow(driverLabel(d.label), value, d.deltaPoints.coerceIn(-1, 1), usual,
+                   range?.let { it.position to null }, range?.let { it.bandLow..it.bandHigh })
+        }
+    }
+}
+
 /** A whole percent in the wearer's locale ("82 %" or "82%"). */
-private fun percentText(value: Double): String =
+internal fun scorePercentText(value: Double): String =
     java.text.NumberFormat.getPercentInstance(java.util.Locale.getDefault()).format(value.roundToInt() / 100.0)
 
 /**
@@ -381,8 +464,9 @@ internal fun ForgeChargePage(viewModel: AppViewModel, onBack: () -> Unit, onHist
     val drivers = remember(baselines, row, traits) { com.noop.ui.recoveryChargeDrivers(baselines, row, traits) }
     val tier = remember(baselines, row) { com.noop.ui.chargeConfidenceTier(baselines, row) }
     // Each driver's usual range from the 30 nights before the shown one, placed by the shared core.
-    val ranges by produceState(emptyMap<com.noop.analytics.ChargeDriverLabel, com.noop.core.CoreChargeRange.Range>(), row, recent) {
-        value = withContext(Dispatchers.IO) {
+    val ranges by produceCachedState("score.charge.ranges.${viewModel.activeStrapId}.${row?.day}",
+                                     emptyMap<com.noop.analytics.ChargeDriverLabel, com.noop.core.CoreChargeRange.Range>(), row, recent) {
+        withContext(Dispatchers.IO) {
             val r = row ?: return@withContext emptyMap()
             val before = recent.filter { it.day < r.day }.takeLast(30)
             fun figure(label: com.noop.analytics.ChargeDriverLabel, d: com.noop.data.DailyMetric): Double? = when (label) {
@@ -400,8 +484,9 @@ internal fun ForgeChargePage(viewModel: AppViewModel, onBack: () -> Unit, onHist
         }
     }
     val coreRevision by com.noop.core.CoreShadow.dataRevision.collectAsState()
-    val days by produceState(emptyList<Pair<String, Double>>(), coreRevision) {
-        value = withContext(Dispatchers.IO) {
+    val daysKey = "score.charge.days.${viewModel.activeStrapId}.${LocalDate.now()}"
+    val days by produceCachedState(daysKey, emptyList<Pair<String, Double>>(), coreRevision) {
+        withContext(Dispatchers.IO) {
             CoreRead.open(context)
             val now = LocalDate.now()
             CoreRead.series(CoreRead.Metric.Charge, now.minusDays(30).toString(), now.toString()).takeLast(14).map { it.day to it.value }
@@ -422,17 +507,19 @@ internal fun ForgeChargePage(viewModel: AppViewModel, onBack: () -> Unit, onHist
         else stringResource(R.string.forge_last_night)
     SettingsColumn {
         ScorePageHead(stringResource(R.string.forge_charge), overline, onBack)
-        ScoreHero(pct, colors.charge, OrganicMetric.Charge, bandWord, stringResource(R.string.forge_charge), null)
+        // The band's colour, as Today's ring draws the same figure (`chargeRing`, one resolver for both).
+        ScoreHero(pct, pct?.let { colors.chargeRing(it) } ?: colors.charge, OrganicMetric.Charge, bandWord,
+                  stringResource(R.string.forge_charge), null)
         // Only today's own Charge sets today's target; a carried one names its night above instead.
-        val todayTarget = todayEffortTarget(pct)
-        if (!carried) todayTarget?.let { t ->
+        val todayTarget = todayEffortTarget(if (carried) null else pct)
+        todayTarget?.let { t ->
             Text(stringResource(R.string.forge_ch_target, whole(t.start), whole(t.endInclusive)),
                  style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold), color = colors.effort,
                  textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
         if (drivers.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.padding(horizontal = ForgeMetrics.space1), verticalAlignment = Alignment.CenterVertically) {
-                Text(pct?.let { stringResource(R.string.forge_sp_why, percentText(it)) } ?: stringResource(R.string.forge_sp_shaped),
+                Text(pct?.let { stringResource(R.string.forge_sp_why, scorePercentText(it)) } ?: stringResource(R.string.forge_sp_shaped),
                      style = Forge.type.title2, color = Forge.sceneInk.text, modifier = Modifier.weight(1f))
                 ForgeBadgePill(stringResource(when (tier) {
                     com.noop.analytics.ScoreConfidence.CALIBRATING -> R.string.forge_ch_calibrating
@@ -440,38 +527,7 @@ internal fun ForgeChargePage(viewModel: AppViewModel, onBack: () -> Unit, onHist
                     else -> R.string.forge_ch_reliable
                 }), ForgeBadgeTone.Neutral)
             }
-            ForgeCard(Modifier.fillMaxWidth()) {
-                drivers.forEachIndexed { i, d ->
-                    if (i > 0) Box(Modifier.fillMaxWidth().height(ForgeMetrics.hairline).background(colors.divider))
-                    val range = ranges[d.label]
-                    val decimals = if (d.label == com.noop.analytics.ChargeDriverLabel.HEART_RATE_VARIABILITY ||
-                                       d.label == com.noop.analytics.ChargeDriverLabel.RESTING_HEART_RATE) 0 else 1
-                    val unit = when (d.label) {
-                        com.noop.analytics.ChargeDriverLabel.HEART_RATE_VARIABILITY -> " ms"
-                        com.noop.analytics.ChargeDriverLabel.RESTING_HEART_RATE -> " bpm"
-                        com.noop.analytics.ChargeDriverLabel.RESPIRATORY_RATE -> " /min"
-                        else -> " °C"
-                    }
-                    fun f(x: Double) = String.format(Locale.getDefault(), "%.${decimals}f", x)
-                    val usual = range?.let {
-                        stringResource(R.string.forge_ch_usually, stringResource(R.string.forge_ch_span, f(it.low), f(it.high)) + unit)
-                    }
-                    // The value as iOS's `ForgeToday.driverValue` words it: "/min" for breaths, "°C vs usual" for skin.
-                    val value = when (d.unit) {
-                        com.noop.analytics.ChargeDriverUnit.BREATHS_PER_MINUTE -> f(d.value) + " /min"
-                        // The third place this figure is printed, and the third that got it wrong: the
-                        // unit comes from the wearer's setting (`UnitFormatter.skinTempDeviation`), as
-                        // iOS's `ForgeToday.driverValue` has resolved it since #622.
-                        com.noop.analytics.ChargeDriverUnit.CELSIUS_DEVIATION ->
-                            stringResource(R.string.forge_ch_temp_vs_usual,
-                                           com.noop.ui.UnitFormatter.skinTempDeviation(
-                                               d.value, com.noop.ui.UnitPrefs.temperature(LocalContext.current)))
-                        else -> driverValue(d)
-                    }
-                    WhyRow(driverLabel(d.label), value, d.deltaPoints.coerceIn(-1, 1), usual,
-                           range?.let { it.position to null }, range?.let { it.bandLow..it.bandHigh })
-                }
-            }
+            ChargeDriversCard(drivers, ranges)
         }
         // While the coach is on, the one question iOS offers here.
         if (com.noop.ui.BottomBarStyleStore.coachEnabled) {
@@ -483,7 +539,7 @@ internal fun ForgeChargePage(viewModel: AppViewModel, onBack: () -> Unit, onHist
                          com.noop.ui.CoachHandoff.pendingPrompt = prompt; onBack(); select(ForgeTab.Coach)
                      }.padding(horizontal = 14.dp, vertical = 10.dp))
         }
-        ScoreDailyChart(days, 100.0, colors.charge, bars = false, onHistory = onHistory)
+        ScoreDailyChart(days, 100.0, colors.charge, bars = false, loading = !ForgeTabCache.isRead(daysKey), onHistory = onHistory)
         ScoreExplainer(stringResource(R.string.forge_ch_how), stringResource(R.string.forge_ch_how_text), ExplainedScore.Charge)
         Spacer(Modifier.height(ForgeMetrics.space6))
     }

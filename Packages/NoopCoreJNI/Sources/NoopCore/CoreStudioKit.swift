@@ -30,7 +30,7 @@ enum CoreStudioKit {
         switch session.content {
         case .endurance:
             out["content"] = "endurance"
-            out["detail"] = StudioKind.effortWord(session.effort)
+            out["detail"] = StudioSessionText.follows(session) ?? StudioKind.effortWord(session.effort)
             subtitle = "\(subtitle) · \(StudioKind.effortWord(session.effort))"
             // The steps along the card's foot, only when the session has a shape (a steady one reads as a progress bar).
             let bars = StudioProfileBar.bars(for: session)
@@ -50,6 +50,7 @@ enum CoreStudioKit {
             out["content"] = "none"
         }
         var parts = [StudioKind.name(session.family), StudioSessionText.title(session), subtitle]
+        if let follows = StudioSessionText.follows(session) { parts.append(follows) }
         if session.isKey { parts.append(String(localized: "studio.session.key", defaultValue: "Matters most this week")) }
         out["accessibility"] = parts.joined(separator: ", ")
         return out

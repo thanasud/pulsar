@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w2_jetlag_title">Mudança de fuso horário</string>
+    <string name="w2_jetlag_all_in">Planear uma mudança de fuso horário</string>
+    <string name="w2_jetlag_all_in_sub">Horas de luz e sono para uma viagem</string>
+    <plurals name="w2_jetlag_hours_ahead">
+        <item quantity="one">%d hora à frente</item>
+        <item quantity="many">%d horas à frente</item>
+        <item quantity="other">%d horas à frente</item>
+    </plurals>
+    <plurals name="w2_jetlag_hours_behind">
+        <item quantity="one">%d hora atrás</item>
+        <item quantity="many">%d horas atrás</item>
+        <item quantity="other">%d horas atrás</item>
+    </plurals>
+    <string name="w2_jetlag_hm_ahead">%1$d h %2$d min à frente</string>
+    <string name="w2_jetlag_hm_behind">%1$d h %2$d min atrás</string>
+    <string name="w2_jetlag_card_day">Dia %1$d de %2$d: %3$s em relação a antes.</string>
+    <string name="w2_jetlag_card_today">Hoje: luz do dia das %1$s às %2$s, luz fraca das %3$s às %4$s, cama por volta das %5$s.</string>
+    <string name="w2_jetlag_see_plan">Ver o plano</string>
+    <string name="w2_jetlag_not_this_trip">Não para esta viagem</string>
+    <string name="w2_jetlag_not_this_trip_hint">deixar de oferecer o plano para esta viagem</string>
+    <string name="w2_jetlag_notification_title">Novo fuso horário</string>
+    <string name="w2_jetlag_notification_body">O teu telemóvel está agora em %1$s. O Forge tem um plano de luz e sono para ajudar o teu relógio biológico a acompanhar.</string>
+    <string name="w2_jetlag_channel">Mudanças de fuso horário</string>
+    <string name="w2_jetlag_day_of">Dia %1$d de %2$d do teu plano</string>
+    <string name="w2_jetlag_starts">Começa %1$s, %2$d dias</string>
+    <string name="w2_jetlag_ended">Este plano terminou. O teu relógio biológico já deve estar na hora local.</string>
+    <string name="w2_jetlag_pace">O teu relógio biológico avança cerca de uma hora por dia. Este plano leva o teu sono da hora anterior para a hora local ao longo de %1$d dias.</string>
+    <string name="w2_jetlag_basis_standard">Parte de uma noite padrão, das %1$s às %2$s, porque a pulseira ainda não viu noites suficientes tuas.</string>
+    <string name="w2_jetlag_basis_nights">Parte do teu sono habitual antes da viagem, das %1$s às %2$s, lido das tuas últimas %3$d noites.</string>
+    <string name="w2_jetlag_guidance">Orientação geral da investigação sobre o relógio biológico, a luz e a hora do sono, não uma medição do teu relógio biológico. As horas são a hora local do sítio para onde vais.</string>
+    <string name="w2_jetlag_day">Dia %1$d</string>
+    <string name="w2_jetlag_today">Hoje</string>
+    <string name="w2_jetlag_light">Procura luz do dia das %1$s às %2$s</string>
+    <string name="w2_jetlag_dim">Mantém a luz fraca das %1$s às %2$s</string>
+    <string name="w2_jetlag_bed">Deita-te por volta das %1$s, levanta-te por volta das %2$s</string>
+    <string name="w2_jetlag_coffee">Se tomares café, o último até às %1$s</string>
+    <string name="w2_jetlag_no_plan_needed">O teu relógio biológico está desfasado menos de uma hora e acompanha num dia, sem precisar de plano.</string>
+    <string name="w2_jetlag_plan_different">Planear outra viagem</string>
+    <string name="w2_jetlag_decline">Não oferecer para esta viagem</string>
+    <string name="w2_jetlag_decline_sub">Sem cartão em Hoje e sem notificação</string>
+    <string name="w2_jetlag_remove">Remover viagem</string>
+    <string name="w2_jetlag_remove_confirm">Remover esta viagem?</string>
+    <string name="w2_jetlag_cancel">Cancelar</string>
+    <string name="w2_jetlag_empty_title">Nenhuma viagem planeada</string>
+    <string name="w2_jetlag_empty_body">Vais atravessar fusos horários? Indica para onde vais e quando, e o Forge planeia a luz e o sono dia a dia a partir das tuas noites habituais. Quando o telemóvel muda de fuso horário em duas horas ou mais, o Forge oferece isto automaticamente.</string>
+    <string name="w2_jetlag_plan_trip">Planear uma viagem</string>
+    <string name="w2_jetlag_difference">Diferença horária</string>
+    <string name="w2_jetlag_same_time">A mesma hora que aqui</string>
+    <string name="w2_jetlag_of_here">%1$s daqui</string>
+    <string name="w2_jetlag_travel_day">Dia de viagem</string>
+    <string name="w2_jetlag_only_difference">Só a diferença horária é guardada, nunca o sítio para onde vais.</string>
+    <string name="w2_jetlag_make_plan">Criar o plano</string>
+    <string name="w2_jetlag_choose">Escolher</string>
+</resources>

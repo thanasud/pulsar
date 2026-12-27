@@ -324,6 +324,8 @@ data class FrameCheck(
 )
 
 object Framing {
+    /** The GET_HELLO revision whose reply carries the strap's lock state (Swift `HelloLockState.revision`). */
+    const val HELLO_LOCK_REVISION: Byte = 3
 
     // MARK: - validation
 
@@ -709,6 +711,20 @@ object Framing {
                     // the evidence instead; see [firmwareGateDiagnostic].
                     parsed["fw_gate"] = firmwareGateDiagnostic(pay, i)
                 }
+                // Lock state of a revision-3 hello (Swift `HelloLockState`): error byte bits 0x80 not
+                // initialised, 0x40 locked, else unlocked; u32 LE counter of entitlement seconds after it.
+                if (pay.size > 105 && (pay[2].toInt() and 0xFF) == 3) {
+                    val error = pay[105].toInt() and 0xFF
+                    parsed["lock_state"] = when {
+                        error and 0x80 != 0 -> "not_initialised"
+                        error and 0x40 != 0 -> "locked"
+                        else -> "unlocked"
+                    }
+                    if (pay.size >= 113) {
+                        parsed["lock_counter_s"] = (pay[109].toLong() and 0xFF) or ((pay[110].toLong() and 0xFF) shl 8) or
+                            ((pay[111].toLong() and 0xFF) shl 16) or ((pay[112].toLong() and 0xFF) shl 24)
+                    }
+                }
             }
         }
     }
@@ -840,6 +856,26 @@ object Framing {
                 frame.u16(22, limit)?.let { raw -> if (raw <= 1100) parsed["battery_pct"] = raw.toDouble() / 10.0 }
                 frame.u8(25, limit)?.let { ch -> if (ch <= 1) parsed["battery_charging"] = ch }
                 frame.u8(26, limit)?.let { on -> if (on <= 1) parsed["wrist_on"] = on }
+            }
+        } else if (EventNumber.fromRaw(evVal) == EventNumber.CAPTOUCH_AUTOTHRESHOLD_ACTION) {
+            // Event 32 on a WHOOP 4.0: the wear detector's report (32-byte body at @16). Twin of Swift PostHooks
+            // "event"; the evidence is in its comment. Only when @7 is 0, u16@14 declares 32, the frame holds the
+            // body and f32@44 is finite.
+            val stab = frame.u32(44, limit)?.let { java.lang.Float.intBitsToFloat(it.toInt()) }
+            if (frame.u8(7, limit) == 0 && frame.u16(14, limit) == 32 && limit >= 48 && stab != null && stab.isFinite()) {
+                val from = frame.u8(16, limit)
+                val to = frame.u8(17, limit)
+                if (from != null && to != null) {
+                    parsed["wear_state_from"] = from
+                    parsed["wear_state_to"] = to
+                    parsed["wear_off_body"] = if (to == 3) 1 else 0
+                    frame.u8(18, limit)?.let { parsed["wear_reason"] = it }
+                    frame.u8(19, limit)?.let { parsed["wear_ir_near_x16"] = it }
+                    frame.u8(20, limit)?.let { parsed["wear_ir_ratio_x4"] = it }
+                    frame.u8(21, limit)?.let { parsed["wear_ambient_x16"] = it }
+                    frame.u8(22, limit)?.let { parsed["wear_cap_touch"] = if (it != 0) 1 else 0 }
+                    frame.u16(38, limit)?.let { parsed["wear_state_count"] = it }
+                }
             }
         }
     }

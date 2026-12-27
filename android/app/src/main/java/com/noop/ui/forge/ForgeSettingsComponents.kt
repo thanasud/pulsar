@@ -132,7 +132,6 @@ import com.noop.ble.PuffinExperiment
 import com.noop.core.CoreShadow
 import com.noop.push.SelfHostedPushScreen
 import com.noop.ui.AppViewModel
-import com.noop.ui.AutomationsScreen
 import com.noop.ui.CardAppearance
 import com.noop.ui.BackupSyncScreen
 import com.noop.ui.ClassicSettingsCard
@@ -187,7 +186,10 @@ internal fun SettingsColumn(scroll: androidx.compose.foundation.ScrollState = re
     )
 }
 
-internal val SettingsGlyphSize = 30.dp
+internal val SettingsGlyphSize = MenuTileSize
+
+/** Where a menu row's label starts in a card with [ForgeMetrics.space4] of side padding: the divider's inset under it. */
+internal val MenuRowLabelInset = ForgeMetrics.space4 + MenuTileSize + ForgeMetrics.space3
 
 /** One hub row as iOS draws it: glyph, title over subtitle, chevron. */
 @Composable
@@ -211,17 +213,8 @@ private fun HubRowLayout(icon: ImageVector, tint: Color, title: String, subtitle
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = ForgeMetrics.space4, vertical = ForgeMetrics.space3),
         verticalAlignment = Alignment.CenterVertically) {
-        if (followsIconColors) ForgeMenuIcon(icon, tint, SettingsGlyphSize)
-        else Box(Modifier.size(SettingsGlyphSize), contentAlignment = Alignment.Center) {
-            if (ForgeDesign.preview) {
-                Icon(icon, contentDescription = null, tint = if (ForgeIconColors.enabled) tint else colors.textSecondary,
-                     modifier = Modifier.size(16.dp))
-            } else {
-                Box(Modifier.matchParentSize().background(tint, RoundedCornerShape(8.4.dp)), contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-                }
-            }
-        }
+        // The menu-colour rule (ForgeMenuHues, revision 2 of 2026-12-18): the symbol on its hue's tile, on every hub row.
+        ForgeMenuIcon(icon, tint, SettingsGlyphSize)
         Spacer(Modifier.width(ForgeMetrics.space3))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space1)) {
             Text(title, style = Forge.type.body, color = colors.text)
@@ -347,11 +340,14 @@ internal fun SettingRow(label: String, control: @Composable () -> Unit) {
     }
 }
 
-/** A short Settings choice, with the same outlined selection and glyph column as on iOS. */
+/**
+ * A short Settings choice, with the same outlined selection and glyph column as on iOS. [tint] is the symbol's menu
+ * colour ([MenuTopic]); without one it is the accent.
+ */
 @Composable
 internal fun <T> SettingsChoiceRow(
     title: String, icon: ImageVector, options: List<T>, selected: T,
-    label: @Composable (T) -> String, onSelect: (T) -> Unit,
+    label: @Composable (T) -> String, tint: Color? = null, onSelect: (T) -> Unit,
 ) {
     if (!ForgeDesign.preview) {
         SettingRow(title) { MenuPicker(label(selected), options, label, onSelect) }
@@ -361,10 +357,7 @@ internal fun <T> SettingsChoiceRow(
     Column(Modifier.fillMaxWidth().padding(vertical = ForgeMetrics.space1),
            verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space3)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.space3)) {
-            Box(Modifier.size(SettingsGlyphSize), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(ForgeMetrics.space4),
-                     tint = if (ForgeIconColors.enabled) colors.accent else colors.textSecondary)
-            }
+            ForgeMenuIcon(icon, tint ?: colors.accent, SettingsGlyphSize)
             Text(title, style = Forge.type.body, color = colors.text)
         }
         Row(Modifier.fillMaxWidth().background(colors.inset, CircleShape).padding(2.dp).selectableGroup()) {
@@ -390,10 +383,12 @@ internal fun <T> SettingsChoiceRow(
 
 /** A row that opens something: title over an optional detail line, then a chevron. */
 @Composable
-internal fun LinkRow(title: String, detail: String?, busy: Boolean = false, onClick: () -> Unit) {
+internal fun LinkRow(title: String, detail: String?, busy: Boolean = false, enabled: Boolean = true,
+                     trailingIcon: ImageVector = Icons.Rounded.ChevronRight, onClick: () -> Unit) {
     val colors = Forge.colors
     Row(Modifier.fillMaxWidth().heightIn(min = ForgeMetrics.minHitTarget)
-            .clickable(enabled = !busy, role = Role.Button, onClick = onClick)
+            .alpha(if (enabled) 1f else Palette.disabledOpacity)
+            .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick)
             .padding(vertical = ForgeMetrics.space2),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -404,7 +399,7 @@ internal fun LinkRow(title: String, detail: String?, busy: Boolean = false, onCl
         if (busy) {
             CircularProgressIndicator(Modifier.size(18.dp), color = colors.textTertiary, strokeWidth = 2.dp)
         } else {
-            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.textTertiary, modifier = Modifier.size(18.dp))
+            Icon(trailingIcon, contentDescription = null, tint = colors.textTertiary, modifier = Modifier.size(18.dp))
         }
     }
 }

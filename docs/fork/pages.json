@@ -36,7 +36,7 @@
   ],
   "not_pages": {
     "ios": {
-      "tab:more": "the new design has no More tab (tag 4); the More index is route:allfeatures"
+      "tab:more": "the new design has no More tab (tag 4); every screen is listed under its tab's All in list (2026-12-17)"
     },
     "android": {}
   },
@@ -45,7 +45,7 @@
     {"ios": "ForgeSettingsRoute.appleWatch (ForgeWatchSettingsView)", "android": "n/a", "note": "listed only with a paired watch"},
     {"ios": "TabRoute.sleepAdd, workoutDetail, periodGoal, metricSourced, effort", "android": "-", "note": "need a stored record or a readout; reached by taps"},
     {"ios": "ForgeRoute.workout(startTs:sport:)", "android": "ForgeTrainingSessionDetailPage", "note": "needs a stored workout"},
-    {"ios": "-", "android": "ForgeSettingsSub: StepsCalibration, StrapConnection, FusedRecord, Charge, SelfHostedPush, HowNoopWorks, HowScores, ModelComparison, TestCentreModes, TestCentreCollector, TestCentreProtocol, TestCentreDiagnostics, TestCentreExport, TestCentreExperimental, ClassicTestCentre, HealthWellness, Advanced, WhatsNew, Acknowledgements, HrZones, ProjectRoadmap, ProjectProblems, ProjectWishes, RawDonation, AllSettings, WristAlerts, NapDetection, Rhythm", "note": "Android Settings screens one level down without a start route; each is one settingsSubs entry once iOS has a route of the same name"},
+    {"ios": "-", "android": "ForgeSettingsSub: StepsCalibration, StrapConnection, FusedRecord, Charge, HowNoopWorks, HowScores, ModelComparison, TestCentreModes, TestCentreCollector, TestCentreProtocol, TestCentreDiagnostics, TestCentreExport, TestCentreExperimental, ClassicTestCentre, HealthWellness, Advanced, WhatsNew, Acknowledgements, HrZones, ProjectRoadmap, ProjectProblems, ProjectWishes, RawDonation, AllSettings, WristAlerts, NapDetection, Rhythm", "note": "Android Settings screens one level down without a start route; each is one settingsSubs entry once iOS has a route of the same name"},
     {"ios": "sheets: start workout, add workout, weigh-in, activity status, live session cover, What's New", "android": "same", "note": "opened by actions; the harness screens cover some on iOS"}
   ],
   "pages": [
@@ -65,7 +65,7 @@
       "tier": "core",
       "scrolls": true,
       "ios": {"status": "opens", "launch": "tab:health", "aliases": ["tab:trends"]},
-      "android": {"status": "opens", "launch": "tab:health", "aliases": ["tab:trends"]}
+      "android": {"status": "opens", "launch": "tab:health", "aliases": ["tab:trends", "route:health"]}
     },
     {
       "id": "tab:training",
@@ -127,7 +127,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:allfeatures"},
+      "ios": {"status": "missing", "reason": "removed 2026-12-17: every screen is listed under its tab's All in list, and search finds them"},
       "android": {"status": "opens", "launch": "tab:more"}
     },
     {
@@ -275,6 +275,24 @@
       "android": {"status": "opens", "launch": "route:page-notifications"}
     },
     {
+      "id": "page-wristalerts",
+      "title": "Wrist Alerts",
+      "group": "settings",
+      "tier": "core",
+      "scrolls": true,
+      "ios": {"status": "n/a", "reason": "Android notification listener settings have their own page on Android."},
+      "android": {"status": "opens", "launch": "route:page-wristalerts"}
+    },
+    {
+      "id": "page-quiethours",
+      "title": "Quiet Hours",
+      "group": "settings",
+      "tier": "core",
+      "scrolls": true,
+      "ios": {"status": "n/a", "reason": "The iPhone keeps the quiet hours without a settings page of their own; the times follow the sleep window."},
+      "android": {"status": "opens", "launch": "route:page-quiethours"}
+    },
+    {
       "id": "page-coach",
       "title": "AI Coach settings",
       "group": "coach",
@@ -365,6 +383,15 @@
       "android": {"status": "opens", "launch": "route:sub-backupsync", "aliases": ["route:backup", "route:backupsync"]}
     },
     {
+      "id": "sub-selfhostedpush",
+      "title": "Self-hosted push",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:sub-selfhostedpush", "aliases": ["route:selfhostedpush", "route:more-selfhostedpush"]},
+      "android": {"status": "opens", "launch": "route:sub-selfhostedpush"}
+    },
+    {
       "id": "sub-storage",
       "title": "Storage",
       "group": "settings",
@@ -390,6 +417,15 @@
       "scrolls": true,
       "ios": {"status": "opens", "launch": "route:sub-datasources", "aliases": ["route:datasources", "route:more-datasources", "route:tab-datasources"]},
       "android": {"status": "opens", "launch": "route:sub-datasources", "aliases": ["route:datasources"]}
+    },
+    {
+      "id": "sub-intervalsicu",
+      "title": "intervals.icu",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:intervalsicu", "aliases": ["route:more-intervalsicu"]},
+      "android": {"status": "missing", "reason": "ForgeSettingsSub.IntervalsICU has no start route in ForgeDemoStart yet"}
     },
     {
       "id": "sub-testcentre",
@@ -426,6 +462,60 @@
       "scrolls": true,
       "ios": {"status": "opens", "launch": "route:sub-equipment"},
       "android": {"status": "opens", "launch": "route:sub-equipment"}
+    },
+    {
+      "id": "sub-straphealth",
+      "title": "Strap Health",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:sub-straphealth"},
+      "android": {"status": "opens", "launch": "route:sub-straphealth"}
+    },
+    {
+      "id": "sub-trainingsensors",
+      "title": "Training sensors",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:sub-trainingsensors"},
+      "android": {"status": "opens", "launch": "route:sub-trainingsensors"}
+    },
+    {
+      "id": "sub-sensortest",
+      "title": "Test a sensor",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:sub-sensortest"},
+      "android": {"status": "opens", "launch": "route:sub-sensortest"}
+    },
+    {
+      "id": "sub-warmupsteps",
+      "title": "Warm-up steps",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:sub-warmupsteps"},
+      "android": {"status": "opens", "launch": "route:sub-warmupsteps"}
+    },
+    {
+      "id": "sub-resttimer",
+      "title": "Rest timer",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:sub-resttimer"},
+      "android": {"status": "opens", "launch": "route:sub-resttimer"}
+    },
+    {
+      "id": "sub-ownedweights",
+      "title": "Weights I have",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:sub-ownedweights"},
+      "android": {"status": "opens", "launch": "route:sub-ownedweights"}
     },
     {
       "id": "sub-exercisemedia",
@@ -716,67 +806,58 @@
       "android": {"status": "missing", "reason": "no start route for one metric's detail"}
     },
     {
-      "id": "health",
-      "title": "Health (full page)",
+      "id": "vitalbands",
+      "title": "Your vitals (each vital against the usual)",
       "group": "health",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:tab-health", "aliases": ["route:more-health", "screen:health"]},
-      "android": {"status": "opens", "launch": "route:health"}
+      "ios": {"status": "opens", "launch": "route:vitalbands"},
+      "android": {"status": "opens", "launch": "route:vitalbands"}
     },
     {
-      "id": "focus-fitness",
-      "title": "Health focus: Fitness",
-      "group": "health",
+      "id": "jetlag",
+      "title": "Time zones (jet-lag plan)",
+      "group": "jet-lag",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:focus-fitness"},
-      "android": {"status": "missing", "reason": "no start route for the Health tab's focus pages"}
+      "ios": {"status": "opens", "launch": "route:jetlag"},
+      "android": {"status": "opens", "launch": "route:jetlag"}
     },
     {
-      "id": "focus-sleep",
-      "title": "Health focus: Sleep",
-      "group": "health",
+      "id": "learned",
+      "title": "What Forge learned",
+      "group": "learned-about-you",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:focus-sleep"},
-      "android": {"status": "missing", "reason": "no start route for the Health tab's focus pages"}
+      "ios": {"status": "opens", "launch": "route:learned"},
+      "android": {"status": "opens", "launch": "route:learned"}
     },
     {
-      "id": "focus-vitals",
-      "title": "Health focus: Heart and vitals",
-      "group": "health",
+      "id": "accuracy",
+      "title": "How accurate is Forge?",
+      "group": "accuracy",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:focus-vitals"},
-      "android": {"status": "missing", "reason": "no start route for the Health tab's focus pages"}
+      "ios": {"status": "opens", "launch": "route:accuracy"},
+      "android": {"status": "opens", "launch": "route:accuracy"}
     },
     {
-      "id": "focus-body",
-      "title": "Health focus: Body and nutrition",
-      "group": "health",
+      "id": "yearletter",
+      "title": "Year letter (coach letter view)",
+      "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:focus-body"},
-      "android": {"status": "missing", "reason": "no start route for the Health tab's focus pages"}
+      "ios": {"status": "opens", "launch": "route:yearletter"},
+      "android": {"status": "opens", "launch": "route:yearletter"}
     },
     {
-      "id": "focus-mind",
-      "title": "Health focus: Mind and stress",
-      "group": "health",
+      "id": "inbox",
+      "title": "Messages (letters and app messages, one inbox)",
+      "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:focus-mind"},
-      "android": {"status": "missing", "reason": "no start route for the Health tab's focus pages"}
-    },
-    {
-      "id": "focus-more",
-      "title": "Health focus: More",
-      "group": "health",
-      "tier": "extended",
-      "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:focus-more"},
-      "android": {"status": "missing", "reason": "no start route for the Health tab's focus pages"}
+      "ios": {"status": "opens", "launch": "route:inbox"},
+      "android": {"status": "missing", "reason": "the inbox opens from the bell and search on Android; no start route yet"}
     },
     {
       "id": "stress",
@@ -975,6 +1056,42 @@
       "scrolls": true,
       "ios": {"status": "opens", "launch": "route:muscles"},
       "android": {"status": "missing", "reason": "no start route; the body map sits on Strength"}
+    },
+    {
+      "id": "trainingstudio",
+      "title": "Training Studio",
+      "group": "training",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:trainingstudio"},
+      "android": {"status": "opens", "launch": "route:trainingstudio"}
+    },
+    {
+      "id": "race",
+      "title": "Race",
+      "group": "training",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:race"},
+      "android": {"status": "opens", "launch": "route:race"}
+    },
+    {
+      "id": "strengthchanges",
+      "title": "Changes to your plan",
+      "group": "training",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:strengthchanges"},
+      "android": {"status": "opens", "launch": "route:strengthchanges"}
+    },
+    {
+      "id": "endurancestrength",
+      "title": "Strength for endurance",
+      "group": "training",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:endurancestrength"},
+      "android": {"status": "opens", "launch": "route:endurancestrength"}
     },
     {
       "id": "cardio",

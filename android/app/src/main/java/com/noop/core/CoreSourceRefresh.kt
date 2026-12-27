@@ -41,6 +41,9 @@ object CoreSourceRefresh {
 
         /** Only the strap was asked: no claim about freshness, but not silence either. */
         data object StrapAsked : Verdict
+
+        /** Nothing could be asked, and the strap in use is why: it is paired, only not reachable right now. */
+        data object StrapNotReady : Verdict
         data class Brought(val total: Int, val only: Source? = null) : Verdict
         data class Partial(val failed: List<Source>, val brought: Int) : Verdict
     }

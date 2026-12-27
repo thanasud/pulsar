@@ -148,7 +148,7 @@ public enum MorningAdvice {
     /// 0. a warning sign is open (`TrainingSafety`): rest; 1. unwell: rest; 2. recovery strained while a lane is well above usual: rest; 3. Charge under 34: easy;
     /// 4. one lane well above usual: easy for that lane, the other stays free; 5. a planned session: steady,
     /// shorter or lighter at a middle Charge; 6. behind the goal with Charge from 67, recovery not strained:
-    /// push; 7. otherwise steady. Without a measured night the advice never pushes.
+    /// push; 7. otherwise steady. Without a measured night the advice never pushes and never calls the wearer recovered.
     public static func resolve(_ input: MorningAdviceInput) -> MorningAdviceReading {
         let state: AdviceState = input.trainedToday ? .done : (input.night == .pending ? .waitingForNight : .ready)
         let anyWellAbove = input.strengthBand == .muchHigher || input.cardioBand == .muchHigher
@@ -172,8 +172,10 @@ public enum MorningAdvice {
         } else if anyWellAbove {
             (stance, reason) = (.easy, .bothWellAbove)
         } else if input.plannedToday {
-            if let c = chargeKnown, c < highCharge { (stance, reason) = (.steady, .plannedShorter) }
-            else { (stance, reason) = (.steady, .planned) }
+            // `.planned` says "you are recovered enough", which only a measured night can say. Without one the plan
+            // stands and the reason names the missing night. While the night is still awaited the state speaks.
+            if let c = chargeKnown { (stance, reason) = (.steady, c < highCharge ? .plannedShorter : .planned) }
+            else { (stance, reason) = (.steady, state == .waitingForNight ? .planned : .noNight) }
         } else if input.behindGoal, let c = chargeKnown, c >= highCharge, input.recovery != .strained,
                   !input.ateTooLittle, !input.noPush {
             (stance, reason) = (.push, .behindGoal)

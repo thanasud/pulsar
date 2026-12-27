@@ -55,7 +55,7 @@ the WHOOP 5/MG tables below.
 | Type 40 realtime | The WHOOP 4 type-40 layout and the standard Heart Rate Service are separate sources. Do not apply the WHOOP 5/MG packet-40 absolute offsets below. |
 | Type 43 realtime raw | Several legacy layouts exist. Command 63 controls the observed R10/R11 stream; command 82 does not stop it. Preserve an unknown layout instead of guessing from type alone. |
 | Type 47 v24 | Schema-backed legacy biometric/optical/IMU record. On one 41.17.6.0 offload all 1,704 records were CRC-valid v24; HR agreed with `60000 / mean(R-R)` to about 1 bpm and gravity magnitude was about 1 g. This is one capture, not a generation default. |
-| Type 47 v25 | Version 41.17.6.0 also produces this 84-byte frame depending on device configuration: layout byte 25 at frame 5, Unix seconds `u32le` at 11, sensor block from 23 and three signed movement values at 73/75/77. Interpreting those values as gravity scaled by `1/16384` is observation-based, not a confirmed device parameter. No per-second HR field is mapped. |
+| Type 47 v25 | Version 41.17.6.0 also writes this 84-byte frame, in bursts of 40 about every 20 minutes beside its per-second v24 records: layout byte 25 at frame 5, Unix seconds `u32le` at 11, subseconds `u16le` (1/32768 s) at 15, burst index at 17, and one 25-sample optical window: `i32le` first sample at 19, then 24 saturating `i16le` deltas at 23. The `f32le` at 71 is the v24 motion intensity of the same tick. It holds no gravity and no per-second HR. |
 | Legacy v5/7/9/12 | Retained layout variants. Their documentation is not proof that every field was independently captured on current firmware. |
 | Legacy IMU block | Payload length 1,917 means declared length 1,924. The layout has 100 signed `i16le` samples per axis at the offsets listed in the [WHOOP 4 profile](PROTOCOL_WHOOP4.md#legacy-imu-layout). Scales `1/4096` and `2000/32768` are commonly applied interpretations, not confirmed device parameters. |
 
@@ -123,19 +123,26 @@ in the complete WHOOP 4 frame; version is byte 5.
 | Offset | Width/type | Field | Validation boundary |
 |---:|---|---|---|
 | 11 | 4/u32 | Unix seconds | capture-backed |
+| 17 | 2/u16 | capacitive wear sensor status | bits 11/14/15 one-hot; can disagree with the strap's own wear decision |
 | 21 | 1/u8 | Heart rate | capture-backed bpm |
 | 22 | 1/u8 | R-R count | frame bounds apply |
 | 23 | 2 × count | R-R intervals | milliseconds; zero omitted |
-| 33, 35 | 2/u16 each | green and red/IR-labelled raw optical scalars | labels come from the legacy layout; not calibrated wavelength proof |
+| 32 | bit 0 | R-R quality flag | set on nearly every stand-in interval (333/500/2,400 ms; 12,756 of 12,759); on other intervals it marks poorer beats, see below |
+| 33 | 1/u8 | packed optical spectral candidates | not green light |
+| 35 | 1/u8 | beat confidence, 255 best | the strap's own score |
 | 40/44/48 | 4/f32 | gravity vector | capture cross-check near 1 g |
-| 55 | 1/u8 | skin-contact state | zero is the retained off-wrist interpretation |
-| 56/60/64 | 4/f32 | second gravity vector | physical distinction from first vector unresolved |
-| 68/70 | 2/u16 | named `spo2_red`/`spo2_ir`, but not red/IR samples on a WHOOP 4.0 | slow reference words (see BLE_REVERSE_ENGINEERING.md); not an SpO2 signal or percentage |
-| 72 | 2/u16 | skin-temperature raw ADC | not centidegrees; family-specific provisional conversion only |
-| 74 | 2/u16 | ambient-light raw | uncalibrated |
-| 76/78 | 2/u16 | LED-drive words | units and channel assignment unresolved |
-| 80 | 2/u16 | respiration-adjacent raw | not breaths/minute |
-| 82 | 2/u16 | signal-quality word | scale/polarity unresolved |
+| 52 | 4/f32 | scratch value, content changes | mostly a delayed copy of the motion at 36, or a constant; its top byte at 55 is **not** a skin-contact state |
+| 56/60/64 | 4/f32 | copy of the gravity vector at 40/44/48 | byte-identical |
+| 68/70 | 2/u16 | capacitive sensor references; named `spo2_red`/`spo2_ir` | no light, no SpO2 signal or percentage |
+| 72/74 | 2/u16 | capacitive sensor live counts | not a temperature, not ambient light |
+| 76 | 2/u16 | skin temperature, 0.1 °C | absolute accuracy unchecked |
+| 78/80/82 | 2/u16 each | optical slot-control words 1–3 | not respiration, not a signal quality |
+
+Bit 0 of @32 was checked against the optical waveform the strap stores in v25 records (one strap, one wearer,
+13 bursts of 38 s, daytime). Intervals without the bit matched an independently detected pulse interval within
+40 ms in 89 % of 298 cases; intervals with it, stand-ins left out, in 32 % of 82. Most of that gap is between
+bursts, but it holds inside them too (odds ratio 2.5, permutation p 0.014, 8 bursts). This describes the flag; it
+is not a reason to change a score yet.
 
 One version-identified 41.17.6.0 offload contained 1,704
 CRC-valid v24 records; HR and R-R arithmetic agreed to roughly one bpm and gravity
@@ -146,12 +153,37 @@ v12 device validation.
 
 ### WHOOP 4 historical v25 and unknown versions
 
-**Documented for this version; observed in device captures:** depending on device
-configuration, 41.17.6.0 produces v25 as an 84-byte complete frame with layout
-byte 25 at 5, seconds at 11, a sensor block from 23 and signed movement values at
-73/75/77. Interpreting those values as gravity divided by 16384 is observation-based,
-not a confirmed device parameter. Forty-five mapped records had gravity magnitude about 0.94–0.99 g. No
-per-second HR field is mapped; do not infer HR from the waveform.
+**Observed in device captures:** 41.17.6.0 writes v25 as an 84-byte complete frame with layout
+byte 25 at 5, in bursts of 40 about every 20 minutes, beside the v24 records of the same clock
+ticks. Seconds are at 11, subseconds (1/32768 s) at 15 and a burst index at 17.
+
+The record is one optical window in the encoding 5/MG v26 uses: an absolute `i32le` sample at 19 and
+24 `i16le` deltas from 23, clamped at the i16 rails, so 25 samples at about 26 per second. On one strap,
+739 v25 records had a live R11 frame of the same tick: 734 equal samples 0, 2, ..., 48 of its slot 1
+lane A exactly, and the other five differ only where a delta is at a rail. Which LED and photodiode
+that lane is remains open. NOOP stores the windows (`ppgWaveformSample`) and derives nothing from
+them; do not infer HR (#194).
+
+The `f32le` at 71 equals the v24 motion intensity (frame 36) of the same tick and the `u16le` at 75 equals
+its optical control word (frame 78). Until 2026-12-24 NOOP read 73/75/77 as gravity divided by 16384. The
+magnitude of 0.94–0.99 g that supported it is the upper half of the float at 71: every f32 from 0.008 to
+0.5 reads as 0.94 to 0.98 that way. A v25 record holds no gravity.
+
+The control word can change inside a burst (5 of 20 bursts on one strap). The old third axis was two flag bytes, 77
+and 78, read as one `i16le`: 0, 1 or 256. In 800 v25 records of that strap, each paired by clock tick with its v24 record:
+
+- Byte 77 equals bit 0 of v24 frame byte 32, and of byte 84, in all 800 (252 set). Against the v24 record one to
+  three ticks away it agrees in 574 to 608, so it is a value of that tick. The two v24 bits equal each other in all
+  29,696 v24 records.
+- That v24 bit accompanies the stand-in R-R values (DX23876/noop#134) and is also set on records without any R-R
+  interval, so it is not a stand-in flag by itself. What it reports is not established.
+- Bytes 77 and 78 were never both set. Byte 78 was 0 whenever byte 77 was set or the motion intensity was 0.03 or
+  more (372 of 372). Otherwise it was 1 in all 120 records whose v24 record has no R-R interval, and in 47 of 308 with one.
+
+NOOP decodes neither byte. These are associations on one strap, not meanings.
+
+The records of a burst are 0.96 s apart and `ppgWaveformSample` holds one row per second, so the second of two
+windows that start in the same second is not stored (32 of those 800).
 
 Versions 5/7/9, 12/24 and 25 have distinct documented maps. An otherwise unknown
 WHOOP 4 version remains an unknown layout even if some values resemble v24.
@@ -564,7 +596,7 @@ wavelength and calibrated sample units remain unresolved.
 | 15 | u32 | Retained Unix-seconds timestamp |
 | 19 | u16 | Additional timestamp word; tick scale unresolved |
 | 21 | u16 | Burst counter; wraps modulo 65536 |
-| 23 | u32 | Absolute first optical code, retained raw |
+| 23 | i32 | Absolute first optical code, retained raw; signed, and codes below zero occur |
 | 27+2i | i16, i=0…23 | Adjacent delta for sample i+1 |
 | 75 | f32 | Summary motion value; physical conversion not established here |
 | 79 | u16 | Summary status, raw |

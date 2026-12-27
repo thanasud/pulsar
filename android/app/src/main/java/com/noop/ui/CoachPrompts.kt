@@ -41,6 +41,12 @@ object CoachHandoff {
 
     fun consumeCard(): Pair<String, String>? = pendingCard.also { pendingCard = null }
 
+    /** The follow-ups [pendingCard] brings along instead of the general ones, read once with it. */
+    @Volatile
+    var pendingCardQuestions: List<String>? = null
+
+    fun consumeCardQuestions(): List<String>? = pendingCardQuestions.also { pendingCardQuestions = null }
+
     /** A sentence for the composer to finish, not to send (the planner's "Tell the coach about you"), read once. */
     @Volatile
     var pendingComposer: String? = null

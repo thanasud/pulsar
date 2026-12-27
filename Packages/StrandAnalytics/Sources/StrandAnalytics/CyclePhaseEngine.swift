@@ -1,4 +1,5 @@
 import Foundation
+import WhoopStore
 
 // CyclePhaseEngine.swift — on-device menstrual-cycle PHASE AWARENESS from the nightly skin-temperature
 // series, corroborated by the luteal resting-HR rise and the luteal HRV drop. Pure, deterministic, DB-free.
@@ -331,10 +332,9 @@ public enum CyclePhaseEngine {
     }
 
     static func parseDay(_ day: String) -> Date? {
-        let parts = day.split(separator: "-", omittingEmptySubsequences: false)
-        guard parts.count == 3,
-              let y = Int(parts[0]), let m = Int(parts[1]), let d = Int(parts[2]),
-              (1...12).contains(m), d >= 1, d <= 31 else { return nil }
+        let parts = DayKeyNumbers.of(day)
+        guard parts.count == 3 else { return nil }
+        let (y, m, d) = (parts[0], parts[1], parts[2])
         var comps = DateComponents()
         comps.year = y; comps.month = m; comps.day = d
         var cal = Calendar(identifier: .gregorian)

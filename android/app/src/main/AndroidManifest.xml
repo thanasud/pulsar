@@ -59,10 +59,8 @@
     <!-- Android 13+ (API 33+): the ongoing "strap connected" notification is user-dismissable and
          must be granted at runtime. Requested in MainActivity alongside the BLE permissions. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
-    <!-- Optional call alerts. Requested only when the user enables "Phone calls"; NOOP does not
-         request READ_CALL_LOG and never reads incoming numbers, contacts, or call history. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <!-- K4: Coach voice input. The on-device SpeechRecognizer transcribes the user's spoken
          question locally; only the resulting TEXT ever reaches the AI provider (via the same
@@ -78,6 +76,8 @@
          use-case grant the Play policy allows for a genuine user-set wake alarm. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Keeps the phone awake for the few seconds in which a strap alarm is cleared and sent again. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Re-arm the guaranteed alarm after a reboot so an overnight restart can't silently drop it. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Sideload-only (Play restricts this; NOOP doesn't ship there): the Settings "Keep NOOP alive
@@ -147,6 +147,13 @@
          written as a NutritionRecord (FoodHealthConnect). Requested from the Food data page only. -->
     <uses-permission android:name="android.permission.health.READ_NUTRITION" />
     <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
+    <!-- Blood pressure for the health records (BloodPressureHealthConnect). Read-only; asked for from the switch on the
+         Health records page only, never with the general import. MUST be declared or Health Connect drops the request. -->
+    <uses-permission android:name="android.permission.health.READ_BLOOD_PRESSURE" />
+    <!-- Power and speed of a workout (TrainingHealthConnect). Read-only; asked for from the switch under Training sensors
+         only, never with the general import. MUST be declared or Health Connect drops the request. -->
+    <uses-permission android:name="android.permission.health.READ_POWER" />
+    <uses-permission android:name="android.permission.health.READ_SPEED" />
     <!-- Training Studio (decision S7): the device calendar's busy times only (no title, place or name), read when
          the wearer turns on "Use my calendar" in the plan builder; nothing is written, stored or sent. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
@@ -165,6 +172,11 @@
 
     <!-- Resolve the Health Connect provider on Android 14+ (platform) and earlier (app). -->
     <queries>
+        <!-- Resolve labels for launchable apps seen by the wrist notification listener. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <package android:name="com.google.android.apps.healthdata" />
         <!-- So the connection helper can detect the official WHOOP app and deep-link to its
              info screen (a strap only pairs with one app at a time). Android 11+ visibility. -->
@@ -195,6 +207,9 @@
         android:theme="@style/Theme.NOOP"
         tools:targetApi="34"
         android:enableOnBackInvokedCallback="true">
+        <!-- Lets Perfetto and Android Studio's profiler record the speed intervals (`NoopTrace`) in a release
+             build without making it debuggable (owner's yes, 2026-12-18). Android 10 and newer. -->
+        <profileable android:shell="true" tools:targetApi="29" />
 
         <!--
           MainActivity no longer carries the LAUNCHER intent-filter itself. The home-screen entry
@@ -207,6 +222,7 @@
         -->
         <activity
             android:name="com.noop.ui.MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.NOOP">
@@ -220,10 +236,25 @@
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>
+            <!-- A food block shared as text from a chat app (plan "Topf aus Zutaten", Q9): it opens in the food block
+                 preview (`FoodBlockShare`), which logs nothing before the wearer or the sure-block switch allows it. -->
+            <intent-filter android:label="@string/food_block_share_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
 
         <!-- Sign in with ChatGPT: the browser returns here once the loopback listener has read the callback
              (`ChatGPTLogin`). It only brings NOOP back to the front; the URL carries nothing. -->
+        <!-- The launcher shortcuts "Log water" and "Rate workout" (`QuickShortcuts`): no page of its own. -->
+        <activity
+            android:name="com.noop.ui.QuickLogActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name="com.noop.ui.ChatGPTReturnActivity"
             android:exported="true"
@@ -293,6 +324,64 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice|location" />
 
+        <!-- Forge wave 2: Quick Settings tiles, Android's side of the iPhone's Control Center controls. -->
+        <service
+            android:name="com.noop.tiles.SyncStrapTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_heart"
+            android:label="@string/w23_tile_sync"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name="com.noop.tiles.LiveHeartRateTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_heart"
+            android:label="@string/w23_tile_live_hr"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name="com.noop.notif.QuietHoursProvider"
+            android:exported="true"
+            android:permission="android.permission.BIND_CONDITION_PROVIDER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.ConditionProviderService" />
+            </intent-filter>
+        </service>
+        <receiver android:name="com.noop.notif.QuietHoursReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED" />
+                <action android:name="android.app.action.AUTOMATIC_ZEN_RULE_STATUS_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Forge wave 2: a time zone change looks for a trip and may send the one jet-lag notification. -->
+        <receiver android:name="com.noop.notif.JetLagZoneReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver android:name="com.noop.notif.PhoneCallReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+
         <!-- Wrist alerts: this is what makes NOOP appear in Android's Notification Access list. The
              system binds it (guarded by BIND_NOTIFICATION_LISTENER_SERVICE) only after the user grants
              access; it reads which app posted a notification — never the content — to buzz the strap,
@@ -315,6 +404,16 @@
         <!-- The activity-detection notification buttons: save, not training (fork, ActivitySuggestionNotifier.kt). -->
         <receiver
             android:name="com.noop.notif.ActivitySuggestionActionReceiver"
+            android:exported="false" />
+
+        <!-- The workout rating notification's answer buttons (fork, SessionRatingReminderWorker.kt). -->
+        <receiver
+            android:name="com.noop.notif.SessionRatingActionReceiver"
+            android:exported="false" />
+
+        <!-- The journal reminder's five mood faces (JournalReminder.kt). -->
+        <receiver
+            android:name="com.noop.notif.JournalMoodReceiver"
             android:exported="false" />
 
         <!-- The goal notification buttons: tick off, remind in an hour (fork, GoalNoticeNotifier.kt). -->
@@ -549,6 +648,17 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_food_info" />
         </receiver>
+        <receiver
+            android:name="com.noop.widget.TonightWidgetReceiver"
+            android:exported="true"
+            android:label="@string/fw_name_tonight">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tonight_info" />
+        </receiver>
 
         <!-- Owner decisions 2026-11-26: the four weight widgets (iOS WeightTrackerWidgets) and their colour choice. -->
         <receiver
@@ -604,6 +714,31 @@
             </intent-filter>
         </activity>
 
+        <!-- The Log widget (iOS NOOPLogWidget): up to four entries, each logged with one tap. The tap's receiver is
+             ours alone; the widget's own is exported so the launcher can update it. -->
+        <receiver
+            android:name="com.noop.widget.QuickLogWidgetReceiver"
+            android:exported="true"
+            android:label="@string/ql_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_log_widget_info" />
+        </receiver>
+        <receiver
+            android:name="com.noop.widget.QuickLogTapReceiver"
+            android:exported="false" />
+        <activity
+            android:name="com.noop.widget.QuickLogWidgetConfigureActivity"
+            android:exported="true"
+            android:theme="@style/Theme.NOOP">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- Parity plan 2.3: the goals widget (iOS NOOPGoalWidget), drawn from what the app stored. -->
         <receiver
             android:name="com.noop.widget.GoalsWidgetReceiver"
@@ -615,17 +750,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/goals_widget_info" />
-        </receiver>
-
-        <!-- Optional native phone-call alerts. The receiver only reacts to ringing/offhook/idle state
-             and never reads the incoming-number extra. Delivery is gated by the Notifications screen
-             settings and by the just-in-time READ_PHONE_STATE runtime permission. -->
-        <receiver
-            android:name="com.noop.notif.PhoneCallReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.PHONE_STATE" />
-            </intent-filter>
         </receiver>
 
         <!-- Smart alarm (#207): the guaranteed wake. AlarmManager fires this receiver at the latest

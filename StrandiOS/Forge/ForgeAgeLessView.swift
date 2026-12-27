@@ -17,6 +17,8 @@ struct ForgeAgeLessView: View {
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var profile: ProfileStore
     @State private var snapshot: HealthspanSnapshot?
+    /// The weeks have been read once (or the profile holds no sex to read them for).
+    @State private var read = false
     @State private var index: Int?
     @State private var scrolledPast = false
 
@@ -44,10 +46,18 @@ struct ForgeAgeLessView: View {
                     }
                     if let vo2 = week.inputs.vo2max { fitnessQuestion(vo2) }
                     more
+                } else if !read {
+                    ForgePageLoading(cards: 2)
                 } else {
-                    // No sex in the profile, too few nights, or still loading: the shipped section says which.
+                    // No sex in the profile or too few nights: the shipped section says which.
+                    GoalHeroImage(name: "ageLessIntroPhoto")
+                        .frame(height: NoopMetrics.tileHeight)
+                        .clipShape(RoundedRectangle(cornerRadius: ForgeRadius.card))
                     ForgeAgeLessBuilding().frame(maxWidth: .infinity, alignment: .leading).forgeCard(radius: ForgeRadius.card, padding: 16)
                 }
+                // Fitness age, which stood only on the Health Monitor (navigation round 2026-12-17): it is one
+                // more age, so it lives with AgeLess, whether or not AgeLess has enough weeks yet.
+                FitnessAgeSection()
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 32)
@@ -56,8 +66,11 @@ struct ForgeAgeLessView: View {
         .forgeDetailBar(title: "AgeLess", showsTitle: scrolledPast)
         .toolbar { ToolbarItem(placement: .primaryAction) { HealthspanInfoButton().labelStyle(.iconOnly) } }
         .task(id: repo.refreshSeq) {
-            guard let sex = HealthspanEngine.Sex(profileValue: profile.sex) else { snapshot = nil; return }
-            snapshot = await HealthspanSnapshot.load(repo: repo, age: profile.exactAge, sex: sex)
+            guard let sex = HealthspanEngine.Sex(profileValue: profile.sex) else { snapshot = nil; read = true; return }
+            let loaded = await HealthspanSnapshot.load(repo: repo, age: profile.exactAge, sex: sex)
+            guard !Task.isCancelled else { return }
+            snapshot = loaded
+            read = true
         }
     }
 
@@ -197,7 +210,17 @@ struct ForgeAgeLessView: View {
                 }
             }
             .frame(height: 140)
-            .accessibilityLabel(Text("AgeLess age over time"))
+            .spokenChart(String(localized: "AgeLess age over time"), .placed(weeks.map { i, w in
+                (at: Double(i), when: Self.weekLabel(w.day), value: w.result.healthspanAge)
+            }), as: .number(decimals: 1))
+            // The drag for a reader who cannot see where to touch: up and down step through the weeks.
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: index = min(shown + 1, snapshot.weeks.count - 1)
+                case .decrement: index = max(shown - 1, 0)
+                @unknown default: break
+                }
+            }
             if let first = snapshot.weeks.first, snapshot.weeks.count > 1 {
                 let change = snapshot.weeks[shown].result.healthspanAge - first.result.healthspanAge
                 Text("\(HealthspanSection.signedYears(change)) since \(Self.weekLabel(first.day))")
@@ -312,6 +335,7 @@ struct ForgeYearsBar: View {
 /// sex in the profile, too few nights) it still opens the page, which says what is missing.
 struct ForgeAgeLessSummary: View {
     let week: HealthspanWeek?
+    var loading = false
 
     var body: some View {
         NavigationLink(value: ForgeRoute.ageless) {
@@ -333,6 +357,8 @@ struct ForgeAgeLessSummary: View {
                     if let pace = week.pace {
                         Text(ForgeAgeLessView.paceSentence(pace)).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                     }
+                } else if loading {
+                    ForgeLinesLoading()
                 } else {
                     Text("Your health age").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 }
@@ -399,6 +425,7 @@ struct ForgeAgeLessGoalButton: View {
                 Label("Set as goal", systemImage: "target").font(.system(.footnote, weight: .semibold))
                     .foregroundStyle(ForgeColor.chargeInk).padding(.horizontal, 10).frame(minHeight: 30)
                     .background(Capsule().fill(ForgeColor.charge.opacity(ForgeOpacity.wash)))
+                    .tapArea(7)
             }
             .buttonStyle(.plain)
         }

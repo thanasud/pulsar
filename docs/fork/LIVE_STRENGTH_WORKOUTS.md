@@ -20,9 +20,9 @@ The running logger and iOS Live Activity now resolve the next open set through t
 
 ## Hevy-style logger layout
 
-The shipping logger is `NativeWorkoutLoggerView` (Training hub). The older Lift Log screens (`LiftLogView`,
-`LiftSessionView`, `LiftLiveActivity`) are not reachable from anywhere and are not documented here as a
-feature. The logger has three layouts, chosen from its menu or under Settings › Training › Workout view:
+The shipping logger is `NativeWorkoutLoggerView` (Training hub). Upstream's Lift Log stays dormant (decision
+2026-09-17): `LiftSessionView` and `LiftLiveActivity` are reachable from nowhere, and its list screen and session
+bar were removed on 2026-12-17 (`aacd34974`). None of it is documented here as a feature. The logger has three layouts, chosen from its menu or under Settings › Training › Workout view:
 **One exercise**, **All exercises** and **Compact**. It opens on all exercises by default; a layout chosen before keeps its choice. One slim header row carries duration, volume, completed sets and, with a source, the live heart rate, which opens the full heart-rate view on a tap. Volume counts completed working sets with a load: warm-ups, plain bodyweight and assistance stay out, and a weighted bodyweight set counts its added load. In the list, finishing an exercise scrolls to the next one, except between exercises of one superset. Rest, note and progression sit in one row of small buttons; the note is written in its own sheet and shown under the exercise title. Set numbers sit in small boxes: every warm-up reads "W" and working sets count from one, on the Lock Screen too. The number pad carries the plate calculator while a weight is typed. Prefilled values read grey until they are typed, copied from the previous column or the set is completed; that state is kept beside the running draft so a relaunch keeps it. The exercise name opens the library's exercise page.
 
 **Analysis migration required: no.** Presentation and active-session state only; stored workout values and historical analysis are unchanged.

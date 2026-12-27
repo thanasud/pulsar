@@ -19,6 +19,7 @@ let package = Package(
         .package(path: "../StrandTraining"),
         .package(path: "../StrandImport"),
         .package(path: "../SemanticMemory"),
+        .package(path: "../StrandPush"),
     ],
     targets: [
         // jni.h and the looper come from the NDK sysroot on Android; elsewhere the header is empty and unused.
@@ -34,6 +35,7 @@ let package = Package(
                            .product(name: "StrandTraining", package: "StrandTraining"),
                            .product(name: "StrandImport", package: "StrandImport"),
                            .product(name: "SemanticMemory", package: "SemanticMemory"),
+                           .product(name: "StrandPush", package: "StrandPush"),
                            .target(name: "CJNI", condition: .when(platforms: [.android])),
                            .target(name: "llama", condition: .when(platforms: [.android]))],
             // Set for the app sources the core compiles (`Sources/NoopCore/Shared`), where a few Apple-only
@@ -43,7 +45,8 @@ let package = Package(
             "NoopCore", .product(name: "WhoopStore", package: "WhoopStore"),
             .product(name: "StrandAnalytics", package: "StrandAnalytics"),
             .product(name: "StrandTraining", package: "StrandTraining"),
-            .product(name: "WhoopProtocol", package: "WhoopProtocol")],
+            .product(name: "WhoopProtocol", package: "WhoopProtocol"),
+            .product(name: "StrandPush", package: "StrandPush")],
             resources: [.copy("Fixtures")], swiftSettings: [.define("NOOP_CORE_TESTS")]),
     ]
 )

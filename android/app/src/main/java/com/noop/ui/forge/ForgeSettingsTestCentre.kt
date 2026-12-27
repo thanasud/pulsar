@@ -16,13 +16,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.noop.ble.WhoopModel
+import com.noop.core.StudioText
 import com.noop.ui.AppViewModel
+import com.noop.ui.watchActive
 import com.noop.ui.DebugExportScheduler
 import com.noop.ui.DebugExportSettings
 import com.noop.ui.LogExport
@@ -39,9 +40,11 @@ internal fun TestCentreSettingsPage(viewModel: AppViewModel, title: String, onBa
                                     onOpen: (ForgeSettingsSub) -> Unit) {
     val context = LocalContext.current
     // The same 5/MG gate the classic screen reads: the stored model, or a 5/MG seen live this session.
-    val live by viewModel.live.collectAsStateWithLifecycle()
+    val live = rememberLive(viewModel) { it.steady() }
     val selectedModelName = remember { NoopPrefs.of(context).getString("noop.selectedWhoopModel", null) }
-    val is5MG = selectedModelName == WhoopModel.WHOOP5_MG.name || live.whoop5Detected
+    // A watch has no strap: the raw-data collector and the 5/MG diagnostics stay out, as on iOS.
+    val watch = viewModel.watchActive()
+    val is5MG = (selectedModelName == WhoopModel.WHOOP5_MG.name || live.whoop5Detected) && !watch
     SettingsColumn {
         PageTitle(title, onBack)
         // The same tile-and-line head as the index pages carry, with iOS's stethoscope on the Test Centre's own colour.
@@ -89,9 +92,13 @@ internal fun TestCentreSettingsPage(viewModel: AppViewModel, title: String, onBa
                 LinkRow(stringResource(R.string.l10n_test_centre_screen_test_modes_e21f1d3c),
                         stringResource(R.string.fsw3_modes_detail)) { onOpen(ForgeSettingsSub.TestCentreModes) }
                 RowDivider()
-                LinkRow(stringResource(R.string.fsw3_collector),
-                        stringResource(if (is5MG) R.string.fsw3_for_5mg else R.string.fsw3_collector_40)) {
-                    onOpen(ForgeSettingsSub.TestCentreCollector)
+                LinkRow(StudioText.t("Training sensors"), StudioText.t("New, please test")) { onOpen(ForgeSettingsSub.SensorTest) }
+                if (!watch) {
+                    RowDivider()
+                    LinkRow(stringResource(R.string.fsw3_collector),
+                            stringResource(if (is5MG) R.string.fsw3_for_5mg else R.string.fsw3_collector_40)) {
+                        onOpen(ForgeSettingsSub.TestCentreCollector)
+                    }
                 }
                 if (is5MG) {
                     RowDivider()

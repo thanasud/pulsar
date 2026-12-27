@@ -24,22 +24,42 @@ final class WeightTrackerModel: ObservableObject {
     /// "goal" or "dietPlan": where the goal on the page came from; nil without one.
     @Published private(set) var goalFromPlan = false
     @Published private(set) var loaded = false
+    /// Weigh-ins whose delete waits on the undo bar: out of the chart, the trend, the latest weight and the logbook
+    /// until the delete is written or taken back.
+    private(set) var hiddenIds: Set<String> = []
+    private var entries: [WeightEntry] = []
+    private var plan: DietPlan?
 
     func reload(repo: Repository) async {
         let prefs = GoalPreferences.standard
         stored = WeightTrackerPreparation.stored(prefs)
         let plan = DietPlan.decode(UserDefaults.standard.string(forKey: DietPlan.storageKey))
+        self.plan = plan
         let goals = CoachGoalStore.shared
         goalFromPlan = !goals.activeGoals.contains { $0.kind == .weight && $0.target != nil }
             && WeightTrackerPreparation.goal(goals: goals, plan: plan) != nil
         if let store = await repo.storeHandle() {
-            snapshot = await WeightTrackerPreparation.snapshot(store: store, reader: repo.storeReader(store), goals: goals,
-                                                               prefs: prefs, plan: plan)
+            entries = await WeightTrackerPreparation.entries(store: store, reader: repo.storeReader(store))
             #if os(iOS)
-            WeightWidgetPublisher.publish(snapshot)
+            // The widget shows what the store holds; a delete still waiting on the bar is not written yet.
+            WeightWidgetPublisher.publish(WeightTrackerPreparation.snapshot(entries: entries, goals: goals, prefs: prefs,
+                                                                            plan: plan))
             #endif
+            publish()
         }
         loaded = true
+    }
+
+    /// Takes weigh-ins out of the page while their delete waits on the undo bar, or puts them back.
+    func setHidden(_ id: String, _ hidden: Bool) {
+        if hidden { hiddenIds.insert(id) } else { hiddenIds.remove(id) }
+        publish()
+    }
+
+    private func publish() {
+        let shown = hiddenIds.isEmpty ? entries : entries.filter { !hiddenIds.contains($0.id) }
+        snapshot = WeightTrackerPreparation.snapshot(entries: shown, goals: CoachGoalStore.shared,
+                                                     prefs: GoalPreferences.standard, plan: plan)
     }
 
     func save(_ next: WeightTracker.Stored, repo: Repository) async {
@@ -63,6 +83,9 @@ struct WeightDetailView: View {
     @State private var historyRange: HistoryRange = .quarter
     @State private var reportPeriod: WeightTracker.Period = .month
     @State private var showArchive = false
+    /// The shared undo bar (decision 7, 2026-12-17): a deleted weigh-in leaves the logbook at once and is deleted when
+    /// the bar goes.
+    @StateObject private var undo = ForgeUndoQueue()
 
     enum WeightSection: Hashable { case overview, history, reports }
     enum HistoryRange: Int, CaseIterable, Identifiable {
@@ -88,12 +111,13 @@ struct WeightDetailView: View {
                 .toolbar { ToolbarItem(placement: .primaryAction) { settingsButton } }
             }
         }
+        .forgeUndoBar(undo)
         .task { await model.reload(repo: repo) }
         .onReceive(goalStore.$goals.dropFirst()) { _ in Task { await model.reload(repo: repo) } }
         .sheet(item: $editing) { draft in
             WeightLogSheet(draft: draft, unitSystem: units,
                            onSave: { kg, at, note, mark in await save(draft: draft, kg: kg, at: at, note: note, waterMark: mark) },
-                           onDelete: draft.isExisting ? { await delete(id: draft.id) } : nil)
+                           onDelete: draft.isExisting ? { deleteWithUndo(draft) } : nil)
         }
         .sheet(item: $editingEvent) { draft in
             WeightEventSheet(draft: draft,
@@ -214,7 +238,7 @@ struct WeightDetailView: View {
                 Text("\(m.reachedCount) of \(m.route.count) stops reached")
                     .font(StrandFont.footnote.weight(.semibold)).foregroundStyle(StrandPalette.textSecondary)
                 // Where the ring counts from: without it "0 % of the way" beside "−3 kg since start" read as a fault.
-                Text("From \(mass(goal.baseline)) on \(goalStart(goal.createdAt)), when the goal was set.")
+                Text("From \(mass(goal.baseline)) on \(goalStart(goal.createdAt)).")
                     .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
             }
         }
@@ -278,7 +302,7 @@ struct WeightDetailView: View {
                         Text(wishSourceLine(s.rates)).font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
                         if s.rates.wishIsSteep {
                             Label("More than about 1 % of your weight a week is a lot to sustain.", systemImage: "exclamationmark.triangle")
-                                .font(StrandFont.footnote).foregroundStyle(StrandPalette.statusWarning)
+                                .font(StrandFont.footnote).foregroundStyle(StrandPalette.statusWarningForeground)
                         }
                     }
                 }
@@ -517,7 +541,10 @@ struct WeightDetailView: View {
                     AxisValueLabel { if let kg = v.as(Double.self) { Text(mass(kg, decimals: 0)) } }
                 } }
                 .frame(height: 220)
-                .accessibilityLabel(Text("Weight history"))
+                .spokenChart(String(localized: "Weight history"), [
+                    .dated(trend.map { (date: $0.date, value: $0.kg) }, name: String(localized: "Trend")),
+                    .dated(raw.map { (date: $0.date, value: $0.kg) }, name: String(localized: "Scale")),
+                ], as: .mass(units))
                 Text("Dots: what the scale said. Line: the trend.")
                     .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
             }
@@ -732,7 +759,15 @@ struct WeightDetailView: View {
 
     private func perWeek(_ kg: Double) -> String { String(localized: "\(signedMass(kg)) a week") }
 
-    private func relative(_ date: Date) -> String { min(date, Date()).formatted(.relative(presentation: .named)) }
+    /// "yesterday", "9 days ago", "3 weeks ago". Two weeks are counted in days: the system's own wording goes by
+    /// calendar weeks and called a weigh-in of nine days ago "2 weeks ago".
+    private func relative(_ date: Date) -> String {
+        let calendar = Calendar.current
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
+                                           to: calendar.startOfDay(for: Date())).day ?? 0
+        guard (2..<14).contains(days) else { return min(date, Date()).formatted(.relative(presentation: .named)) }
+        return RelativeDateTimeFormatter().localizedString(from: DateComponents(day: -days))
+    }
 
     // MARK: Mutations
 
@@ -748,10 +783,27 @@ struct WeightDetailView: View {
         await model.reload(repo: repo)
     }
 
-    private func delete(id: String) async {
-        _ = await repo.deleteWeight(id: id)
+    /// Answers whether the weigh-in was deleted, for the undo bar.
+    private func delete(id: String) async -> Bool {
+        let deleted = await repo.deleteWeight(id: id)
         await repo.reconcileProfileWeight(profile)
         await model.reload(repo: repo)
+        return deleted
+    }
+
+    /// The weigh-in leaves the logbook at once and is deleted when the undo bar goes (decision 7, 2026-12-17).
+    private func deleteWithUndo(_ draft: WeightLogDraft) {
+        let id = draft.id
+        model.setHidden(id, true)
+        let day = draft.at.formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.activeLocale))
+        undo.offer(String(localized: "Deleted: \(day), \(mass(draft.kg))"),
+                   failure: String(localized: "Not deleted. Your weigh-in is still there."),
+                   undo: { model.setHidden(id, false) },
+                   commit: {
+                       let deleted = await delete(id: id)
+                       model.setHidden(id, false)
+                       return deleted
+                   })
     }
 
     private func saveEvent(_ draft: WeightEventDraft) async {

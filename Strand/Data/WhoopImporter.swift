@@ -62,6 +62,8 @@ enum WhoopImporter {
     static func importExport(url: URL, into store: WhoopStore, deviceId: String,
                              trace: (@Sendable ([String]) -> Void)? = nil) async throws -> ImportSummary {
         let result = try ImportCoordinator().importWhoopExport(from: url)
+        // A WHOOP export without a single row used to end as "Imported 0 records".
+        guard result.summary.recordCount > 0 else { throw ImportError.emptyExport("no rows in the WHOOP tables") }
 
         // physiological_cycles → DailyMetric (one row per sleep-to-sleep day)
         var metrics: [DailyMetric] = []

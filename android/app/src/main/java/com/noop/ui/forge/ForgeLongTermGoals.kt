@@ -20,6 +20,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.HourglassBottom
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.TrackChanges
@@ -66,6 +67,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.noop.R
 import com.noop.core.CoreGoals
@@ -219,7 +221,7 @@ internal fun LongTermSetupPage(onBack: () -> Unit, onCreated: () -> Unit) {
         error?.let { Text(it, style = Forge.type.caption, color = ForgeTokens.Color.systemRed.resolve()) }
         if (step >= SetupStep.Value && draft != null) {
             val last = step == SetupStep.Preview
-            val ready = draft?.state?.let { it.template != JOURNAL_HABIT || it.habitKey != null } ?: false
+            val ready = draft?.startProblem == null && (draft?.state?.let { it.template != JOURNAL_HABIT || it.habitKey != null } ?: false)
             // A rhythm goal is its weekly goal, so it goes straight to the preview.
             val nextStep = if (step == SetupStep.Value && draft?.shape == "consistency") SetupStep.Preview
                            else SetupStep.entries.getOrElse(step.ordinal + 1) { SetupStep.Preview }
@@ -281,7 +283,7 @@ private fun ValueStep(d: CoreLongTermGoals.Draft, catalog: CoreLongTermGoals.Cat
         val habits = journalHabits()
         // "Keep a journal habit" says nothing on the list: the name follows the habit picked until the wearer types one.
         fun named(key: String?, yes: Boolean): String = key?.let { k ->
-            val item = habits.firstOrNull { it.id == k }
+            val item = habits?.firstOrNull { it.id == k }
             context.getString(if (yes) R.string.forge_goals_habit_do_title else R.string.forge_goals_habit_avoid_title,
                               item?.name ?: com.noop.core.CoreJournal.names[k] ?: k)
         } ?: ""
@@ -360,10 +362,25 @@ private fun ValueStep(d: CoreLongTermGoals.Draft, catalog: CoreLongTermGoals.Cat
                 }
                 val step = if (d.shape == "best") 0.5 else d.levelStep
                 val bodyUnits = com.noop.ui.UnitPrefs.system(LocalContext.current)
+                if (s.template in listOf("body.weightLose", "body.weightGain")) {
+                    WeightStartDateControl(s.startDay, d.startReadingKg, d.startReadingDay) { change(s.copy(startDay = it)) }
+                    RowDivider()
+                    if (s.startDay == null) {
+                        SettingRow(stringResource(R.string.goal_start_weight)) {
+                            Stepper(levelText(s.baseline, d.metric),
+                                onMinus = { change(s.copy(baseline = shownStep(s.baseline, d.metric, step, -1, bodyUnits).coerceAtLeast(d.levelLow))) },
+                                onPlus = { change(s.copy(baseline = shownStep(s.baseline, d.metric, step, 1, bodyUnits).coerceAtMost(d.levelHigh))) })
+                        }
+                        RowDivider()
+                    }
+                }
                 SettingRow(stringResource(R.string.forge_goals_target)) {
                     Stepper(levelText(s.target, d.metric),
                             onMinus = { change(s.copy(target = shownStep(s.target, d.metric, step, -1, bodyUnits).coerceAtLeast(if (d.shape == "best") step else d.levelLow))) },
                             onPlus = { change(s.copy(target = shownStep(s.target, d.metric, step, 1, bodyUnits).coerceAtMost(if (d.shape == "best") 500.0 else d.levelHigh))) })
+                }
+                d.startProblem?.let {
+                    Text(it, style = Forge.type.footnote, color = ForgeTokens.Color.systemOrange.resolve())
                 }
                 if (d.shape != "average") {
                     RowDivider()
@@ -442,15 +459,36 @@ private fun PreviewStep(d: CoreLongTermGoals.Draft, catalog: CoreLongTermGoals.C
     }
 }
 
+/**
+ * Where a weight goal starts, for the setup and the editor: typed, or on an earlier [day] (`yyyy-MM-dd`) whose weigh-in
+ * the core looks up. A start that cannot be saved is said by the screen around it (`startProblem`).
+ */
 @Composable
-private fun DateText(epoch: Double, onPicked: (Double) -> Unit) {
+internal fun WeightStartDateControl(day: String?, readingKg: Double?, readingDay: String?, onDay: (String?) -> Unit) {
+    fun epoch(key: String) = LocalDate.parse(key).atStartOfDay(ZoneId.systemDefault()).toEpochSecond().toDouble()
+    ForgeToggleRow(stringResource(R.string.goal_start_date), null, day != null) { useDate ->
+        onDay(if (useDate) LocalDate.now().toString() else null)
+    }
+    if (day != null) {
+        DateText(epoch(day), past = true) {
+            onDay(Instant.ofEpochSecond(it.toLong()).atZone(ZoneId.systemDefault()).toLocalDate().toString())
+        }
+        if (readingKg != null && readingDay != null) {
+            Text(stringResource(R.string.goal_start_reading, levelText(readingKg, "weight"), epochDate(epoch(readingDay))),
+                 style = Forge.type.footnote, color = Forge.colors.textSecondary)
+        }
+    }
+}
+
+@Composable
+private fun DateText(epoch: Double, past: Boolean = false, onPicked: (Double) -> Unit) {
     val context = LocalContext.current
     Text(epochDate(epoch), style = Forge.type.body, color = Forge.colors.accent,
          modifier = Modifier.clickable(role = Role.Button) {
              val d = Instant.ofEpochSecond(epoch.toLong()).atZone(ZoneId.systemDefault()).toLocalDate()
              android.app.DatePickerDialog(context, { _, y, m, day ->
                  onPicked(LocalDate.of(y, m + 1, day).atStartOfDay(ZoneId.systemDefault()).toEpochSecond().toDouble())
-             }, d.year, d.monthValue - 1, d.dayOfMonth).apply { datePicker.minDate = System.currentTimeMillis() }.show()
+             }, d.year, d.monthValue - 1, d.dayOfMonth).apply { if (past) datePicker.maxDate = System.currentTimeMillis() else datePicker.minDate = System.currentTimeMillis() }.show()
          }.padding(vertical = 8.dp))
 }
 
@@ -538,8 +576,9 @@ private fun AreaTile(area: String) {
 
 /** A long-term goal: its state and progress, what to do next, the weekly goals that serve it and its lifecycle. */
 @Composable
-internal fun LongTermGoalPage(goal: CoreGoals.LongTerm?, periods: List<CoreGoals.Period>, onBack: () -> Unit,
-                              onOpenPeriod: (String) -> Unit, onChanged: () -> Unit, onRemoved: () -> Unit) {
+internal fun LongTermGoalPage(goal: CoreGoals.LongTerm?, read: Boolean, periods: List<CoreGoals.Period>, onBack: () -> Unit,
+                              onOpenPeriod: (String) -> Unit, onChanged: () -> Unit, onRemoved: () -> Unit,
+                              onAskCoach: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf<CoreLongTermGoals.Page?>(null) }
@@ -562,6 +601,14 @@ internal fun LongTermGoalPage(goal: CoreGoals.LongTerm?, periods: List<CoreGoals
             after()
         }
     }
+    var editingGoal by rememberSaveable { mutableStateOf(false) }
+    if (editingGoal && goal != null) {
+        GoalEditorPage(goal.id) { saved ->
+            editingGoal = false
+            if (saved) { revision++; onChanged() }
+        }
+        return
+    }
     if (journeyOpen && goal != null) {
         BackHandler { journeyOpen = false }
         LongTermJourneyPage(goal.id, onBack = { journeyOpen = false }, onChanged = { revision++; onChanged() })
@@ -570,7 +617,9 @@ internal fun LongTermGoalPage(goal: CoreGoals.LongTerm?, periods: List<CoreGoals
     SettingsColumn {
         PageTitle(stringResource(R.string.forge_goals_long_term), onBack)
         if (goal == null) {
-            Text(stringResource(R.string.forge_goals_gone), style = Forge.type.subhead, color = Forge.sceneInk.secondary)
+            // Not found is only said once the goals were read: a restored page asked before that.
+            if (!read) ForgePageLoading()
+            else Text(stringResource(R.string.forge_goals_gone), style = Forge.type.subhead, color = Forge.sceneInk.secondary)
             return@SettingsColumn
         }
         val colors = Forge.colors
@@ -603,6 +652,7 @@ internal fun LongTermGoalPage(goal: CoreGoals.LongTerm?, periods: List<CoreGoals
                     }
                 }
             }
+            GoalTipCard(goal.id, revision, onAskCoach)
         }
         val children = periods.filter { it.parentGoalId == goal.id }
         if (children.isNotEmpty()) {
@@ -616,6 +666,10 @@ internal fun LongTermGoalPage(goal: CoreGoals.LongTerm?, periods: List<CoreGoals
         }
         LongTermSectionHeader(stringResource(R.string.forge_ltp_manage))
         ForgeCard(Modifier.fillMaxWidth(), radius = ForgeMetrics.groupedRadius) {
+            if (goal.canEdit) {
+                ForgeLinkRow(stringResource(R.string.forge_th_edit), detail = null) { editingGoal = true }
+                RowDivider()
+            }
             ForgeLinkRow(stringResource(R.string.forge_lj_open), detail = null) { journeyOpen = true }
             RowDivider()
             if (p != null) {
@@ -773,8 +827,10 @@ private fun LongTermJourneyPage(id: String, onBack: () -> Unit, onChanged: () ->
         }
         return
     }
+    var read by remember { mutableStateOf(false) }
     LaunchedEffect(id, revision) {
         journey = withContext(Dispatchers.IO) { CoreLongTermGoals.journey(context, dismissedTrainingWorkouts(context), id) }
+        read = true
     }
     fun change(action: String, reason: String? = null) = scope.launch {
         withContext(Dispatchers.IO) { CoreLongTermGoals.change(id, action, reason) }
@@ -784,7 +840,7 @@ private fun LongTermJourneyPage(id: String, onBack: () -> Unit, onChanged: () ->
     val colors = Forge.colors
     SettingsColumn {
         PageTitle(stringResource(R.string.forge_lj_title), onBack)
-        val j = journey ?: return@SettingsColumn
+        val j = journey ?: run { if (!read) ForgePageLoading(); return@SettingsColumn }
         when {
             j.status == "achieved" -> JourneyCard(stringResource(R.string.forge_lj_made_it),
                                                   stringResource(R.string.forge_lj_made_it_text))
@@ -975,6 +1031,41 @@ private fun MilestoneLine(point: CoreLongTermGoals.Point) {
              color = if (point.state == "open") Forge.colors.textSecondary else Forge.colors.text)
         if (point.state == "next") {
             Text(stringResource(R.string.forge_ltp_up_next), style = Forge.type.caption, color = positive)
+        }
+    }
+}
+
+/**
+ * The coach's tip under the insights (iOS `LongTermGoalTipCard`): two sentences on this goal's own figures, new at most
+ * once a day or when its state changes. Absent without the coach and while the first tip is on its way. A tap opens the
+ * coach with this goal as the topic.
+ */
+@Composable
+private fun GoalTipCard(goalId: String, revision: Int, onAskCoach: () -> Unit) {
+    val context = LocalContext.current
+    var tip by remember(goalId) { mutableStateOf<com.noop.core.CoreCoach.GoalTip?>(null) }
+    LaunchedEffect(goalId, revision) {
+        if (!com.noop.ui.NoopPrefs.coachEnabled(context) || !com.noop.ai.AiKeyStore.readConsent(context)) return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            if (!com.noop.core.CoreCoach.configureFromStores(context)) return@withContext
+            tip = com.noop.core.CoreCoach.goalTip(goalId, generate = false)
+            tip = com.noop.core.CoreCoach.goalTip(goalId, generate = true)
+        }
+    }
+    val t = tip ?: return
+    val colors = Forge.colors
+    ForgeCard(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = t.action) {
+        com.noop.ui.CoachHandoff.pendingCard = t.title to t.summary
+        com.noop.ui.CoachHandoff.pendingCardQuestions = t.questions
+        onAskCoach()
+    }, radius = ForgeMetrics.groupedRadius) {
+        Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space2)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
+                Text(t.heading, style = Forge.type.caption.copy(fontWeight = FontWeight.SemiBold), color = colors.accent)
+            }
+            Text(t.text, style = Forge.type.body, color = colors.text)
+            Text(t.action, style = Forge.type.footnote, color = colors.textSecondary)
         }
     }
 }

@@ -66,6 +66,7 @@ import com.noop.core.CoreEnergyPlan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
+import com.noop.ui.logicalDayNow
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.abs
@@ -231,7 +232,7 @@ private fun EffortDots(effort: Int) {
 }
 
 @Composable
-private fun ChoiceCard(@DrawableRes image: Int, title: String, detail: String, selected: Boolean, badge: String? = null,
+private fun ChoiceCard(@DrawableRes image: Int?, title: String, detail: String, selected: Boolean, badge: String? = null,
                        effort: Int? = null, enabled: Boolean = true, onClick: () -> Unit) {
     val colors = Forge.colors
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(ForgeMetrics.cardRadius))
@@ -239,8 +240,10 @@ private fun ChoiceCard(@DrawableRes image: Int, title: String, detail: String, s
             .border(BorderStroke(2.dp, if (selected) colors.accent else Color.Transparent), RoundedCornerShape(ForgeMetrics.cardRadius))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(12.dp),
            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Image(painterResource(image), null, contentScale = ContentScale.Crop,
-              modifier = Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(16.dp)))
+        if (image != null) {
+            Image(painterResource(image), null, contentScale = ContentScale.Crop,
+                  modifier = Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(16.dp)))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = Forge.type.headline, color = colors.text, modifier = Modifier.weight(1f))
             effort?.let { EffortDots(it) }
@@ -262,13 +265,15 @@ private fun CheckRow(title: String, on: Boolean, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun ExplainCard(title: String, text: String, art: String = "diet_explain_path") {
+private fun ExplainCard(title: String, text: String, art: String?) {
     val context = LocalContext.current
     var sources by remember { mutableStateOf(false) }
     ForgeCard(Modifier.fillMaxWidth()) {
-        Image(painterResource(dietArt(context, art, R.drawable.food_score_hero)), null, contentScale = ContentScale.Crop,
-              modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(16.dp)))
-        Spacer(Modifier.height(ForgeMetrics.space2))
+        if (art != null) {
+            Image(painterResource(dietArt(context, art, R.drawable.food_score_hero)), null, contentScale = ContentScale.Crop,
+                  modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(16.dp)))
+            Spacer(Modifier.height(ForgeMetrics.space2))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = Forge.type.headline, color = Forge.colors.text, modifier = Modifier.weight(1f))
             Icon(Icons.Rounded.Info, stringResource(R.string.diet_sources_title), tint = Forge.colors.textSecondary,
@@ -286,7 +291,8 @@ private fun ForecastChart(weeks: List<CoreDietPlan.Week>, goalKg: Double?) {
     if (shown.size < 2) return
     val values = shown.flatMap { listOf(it.lowKg, it.highKg) } + listOfNotNull(goalKg)
     val low = values.min() - 1; val high = values.max() + 1
-    Canvas(Modifier.fillMaxWidth().height(180.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(180.dp)
+               .spokenChart(stringResource(R.string.wt_title), shown.map { it.midKg }, massFigure())) {
         fun x(i: Int) = size.width * i / (shown.size - 1)
         fun y(v: Double) = (size.height * (1 - (v - low) / (high - low))).toFloat()
         val band = Path().apply {
@@ -351,12 +357,12 @@ internal fun ForgeDietPlanner(start: CoreDietPlan.Plan?, burnKcal: Double?, kcal
     val context = LocalContext.current
     val colors = Forge.colors
     val person = remember { dietPerson(context) }
-    var draft by remember { mutableStateOf(start ?: CoreDietPlan.Plan(startDay = LocalDate.now().toString(), startWeightKg = person.weightKg)) }
+    var draft by remember { mutableStateOf(start ?: CoreDietPlan.Plan(startDay = logicalDayNow().toString(), startWeightKg = person.weightKg)) }
     var step by remember { mutableIntStateOf(0) }
     var likesRules by remember { mutableStateOf(false) }
     var resolved by remember { mutableStateOf<CoreDietPlan.Resolved?>(null) }
     var suggestions by remember { mutableStateOf<List<CoreDietPlan.Suggestion>>(emptyList()) }
-    LaunchedEffect(draft) { resolved = withContext(Dispatchers.IO) { CoreDietPlan.resolve(draft, person, burnKcal, kcalPerKg, LocalDate.now().toString()) } }
+    LaunchedEffect(draft) { resolved = withContext(Dispatchers.IO) { CoreDietPlan.resolve(draft, person, burnKcal, kcalPerKg, logicalDayNow().toString()) } }
     LaunchedEffect(draft.keep, draft.strength, draft.mode, likesRules) {
         suggestions = withContext(Dispatchers.IO) { CoreDietPlan.suggest(draft.keep, likesRules, draft.strength, draft.mode) }
     }
@@ -384,12 +390,13 @@ internal fun ForgeDietPlanner(start: CoreDietPlan.Plan?, burnKcal: Double?, kcal
             fun title(@androidx.annotation.StringRes id: Int): @Composable () -> Unit = { Text(stringResource(id), style = Forge.type.title1, color = Forge.sceneInk.text) }
             when (step) {
                 0 -> {
-                    ExplainCard(stringResource(R.string.diet_explain_start_title), stringResource(R.string.diet_explain_start))
+                    ExplainCard(stringResource(R.string.diet_explain_start_title), stringResource(R.string.diet_explain_start),
+                                if (start == null) "diet_photo_start" else "diet_photo_change")
                     title(R.string.diet_q_mode)()
-                    ChoiceCard(R.drawable.food_score_hero, stringResource(R.string.diet_mode_simple), stringResource(R.string.diet_mode_simple_detail),
+                    ChoiceCard(null, stringResource(R.string.diet_mode_simple), stringResource(R.string.diet_mode_simple_detail),
                                draft.mode == "simple") { draft = draft.copy(mode = "simple", steering = "coached",
                                    form = if (draft.form in ADVANCED_FORMS) "balanced" else draft.form, pacePercent = minOf(draft.pacePercent, 1.0)) }
-                    ChoiceCard(R.drawable.food_motif_eggs, stringResource(R.string.diet_mode_advanced), stringResource(R.string.diet_mode_advanced_detail),
+                    ChoiceCard(null, stringResource(R.string.diet_mode_advanced), stringResource(R.string.diet_mode_advanced_detail),
                                draft.mode == "advanced") { draft = draft.copy(mode = "advanced") }
                 }
                 1 -> {
@@ -420,6 +427,7 @@ internal fun ForgeDietPlanner(start: CoreDietPlan.Plan?, burnKcal: Double?, kcal
                     }
                 }
                 2 -> {
+                    ForgePagePhoto(R.drawable.diet_photo_baseline, height = 96.dp)
                     title(R.string.diet_q_start)()
                     ForgeCard(Modifier.fillMaxWidth()) {
                         Row { Text(stringResource(R.string.diet_today), Modifier.weight(1f), color = colors.text); Text(kg(person.weightKg), color = colors.textSecondary) }
@@ -454,7 +462,7 @@ internal fun ForgeDietPlanner(start: CoreDietPlan.Plan?, burnKcal: Double?, kcal
                         val paces = if (draft.goal == "gain") listOf(R.string.diet_pace_gentle to 0.25, R.string.diet_pace_normal to 0.5)
                                     else listOf(R.string.diet_pace_gentle to 0.5, R.string.diet_pace_normal to 0.75, R.string.diet_pace_ambitious to 1.0)
                         paces.forEach { (name, p) ->
-                            ChoiceCard(R.drawable.food_motif_vegetables, stringResource(name), stringResource(R.string.diet_pace_detail, pct(p), kg(person.weightKg * p / 100)),
+                            ChoiceCard(null, stringResource(name), stringResource(R.string.diet_pace_detail, pct(p), kg(person.weightKg * p / 100)),
                                        abs(draft.pacePercent - p) < 0.01) { draft = draft.copy(pacePercent = p) }
                         }
                     } else {
@@ -470,6 +478,7 @@ internal fun ForgeDietPlanner(start: CoreDietPlan.Plan?, burnKcal: Double?, kcal
                     if (draft.goal == "lose") ExplainCard(stringResource(R.string.diet_explain_pace_title), stringResource(R.string.diet_explain_pace), "diet_explain_pace")
                 }
                 4 -> {
+                    ForgePagePhoto(R.drawable.diet_photo_preferences, height = 96.dp)
                     title(R.string.diet_q_keep)()
                     Text(stringResource(R.string.diet_keep_note), style = Forge.type.footnote, color = colors.textSecondary)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -489,7 +498,7 @@ internal fun ForgeDietPlanner(start: CoreDietPlan.Plan?, burnKcal: Double?, kcal
                         "closestToYourLog" -> R.string.diet_reason_log; "keepsWhatYouLove" -> R.string.diet_reason_keeps
                         "likesRules" -> R.string.diet_reason_rules; "strength" -> R.string.diet_reason_strength; else -> R.string.diet_reason_easy
                     })) { draft = it } }
-                    ExplainCard(stringResource(R.string.diet_explain_forms_title), stringResource(R.string.diet_explain_forms), "diet_form_mediterranean")
+                    ExplainCard(stringResource(R.string.diet_explain_forms_title), stringResource(R.string.diet_explain_forms), null)
                     Text(stringResource(R.string.diet_all_forms), style = Forge.type.subhead, color = colors.textSecondary)
                     FORMS.filter { (draft.mode == "advanced" || it !in ADVANCED_FORMS) && suggestions.none { s -> s.form == it } }
                         .forEach { f -> FormCard(f, draft, null) { draft = it } }
@@ -532,6 +541,7 @@ internal fun ForgeDietPlanner(start: CoreDietPlan.Plan?, burnKcal: Double?, kcal
                 }
                 else -> {
                     title(R.string.diet_q_summary)()
+                    ForgePagePhoto(R.drawable.diet_photo_summary, height = 76.dp)
                     r?.let { res ->
                         Text(listOfNotNull(goalName(res.goal), formName(draft.form), draft.addon?.let { addonName(it) }).joinToString(" · "), style = Forge.type.headline, color = Forge.sceneInk.text)
                         if (res.goal != "maintain") ForgeCard(Modifier.fillMaxWidth()) {
@@ -543,7 +553,7 @@ internal fun ForgeDietPlanner(start: CoreDietPlan.Plan?, burnKcal: Double?, kcal
                         res.notes.forEach { n -> noteText(n)?.let { Text(it, style = Forge.type.footnote, color = colors.textSecondary) } }
                     }
                     CheckRow(stringResource(R.string.diet_hide_numbers), draft.hideNumbers) { draft = draft.copy(hideNumbers = !draft.hideNumbers) }
-                    ExplainCard(stringResource(R.string.diet_explain_hold_title), stringResource(R.string.diet_explain_hold), "diet_explain_hold")
+                    ExplainCard(stringResource(R.string.diet_explain_hold_title), stringResource(R.string.diet_explain_hold), "diet_photo_timeline")
                 }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = ForgeMetrics.space3), verticalAlignment = Alignment.CenterVertically) {
@@ -555,7 +565,7 @@ internal fun ForgeDietPlanner(start: CoreDietPlan.Plan?, burnKcal: Double?, kcal
                         .clickable(role = Role.Button, enabled = !blocked) {
                         if (step < steps - 1) { step++; if (skipped(step)) step++ } else {
                             val saved = draft.copy(startWeightKg = person.weightKg,
-                                startDay = if (start == null || start.goal != draft.goal || start.form != draft.form) LocalDate.now().toString() else draft.startDay)
+                                startDay = if (start == null || start.goal != draft.goal || start.form != draft.form) logicalDayNow().toString() else draft.startDay)
                             CoreDietPlan.save(context, saved); onSaved(saved)
                         }
                     }.padding(horizontal = 28.dp, vertical = 14.dp)) {
@@ -628,7 +638,7 @@ internal fun DietPlanLine(plan: CoreDietPlan.Plan?, resolved: CoreDietPlan.Resol
     val colors = Forge.colors
     Row(Modifier.fillMaxWidth().clip(CircleShape).background(colors.surface).clickable(role = Role.Button, onClick = onClick).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Image(painterResource(plan?.let { dietFormArt(context, it.form) } ?: R.drawable.food_score_hero), null, contentScale = ContentScale.Crop,
+        Image(painterResource(plan?.let { dietFormArt(context, it.form) } ?: R.drawable.diet_photo_entry), null, contentScale = ContentScale.Crop,
               modifier = Modifier.size(40.dp).clip(CircleShape))
         Spacer(Modifier.width(ForgeMetrics.space3))
         Column(Modifier.weight(1f)) {
@@ -636,7 +646,7 @@ internal fun DietPlanLine(plan: CoreDietPlan.Plan?, resolved: CoreDietPlan.Resol
                  else if (resolved.goal == "maintain" || plan.hideNumbers) goalName(resolved.goal)
                  else listOf(goalName(resolved.goal), stringResource(R.string.diet_pace_a_week, pct(resolved.pacePercent))).joinToString(" · "),
                  style = Forge.type.subhead, color = colors.text)
-            Text(plan?.let { formName(it.form) } ?: stringResource(R.string.diet_plan_line_empty), style = Forge.type.footnote, color = colors.textSecondary, maxLines = 1)
+            Text(plan?.let { formName(it.form) } ?: stringResource(R.string.diet_plan_line_empty), style = Forge.type.footnote, color = colors.textSecondary, maxLines = 2)
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = colors.textSecondary)
     }
@@ -647,7 +657,8 @@ internal fun DietPlanLine(plan: CoreDietPlan.Plan?, resolved: CoreDietPlan.Resol
 internal fun ForgeDietPlanPage(plan: CoreDietPlan.Plan, resolved: CoreDietPlan.Resolved?, week: CoreDietPlan.Outcome?, weekApplied: Boolean,
                                planDay: CoreDietPlan.PlanDay? = null, advice: CoreDietPlan.AdviceReport? = null,
                                onAdvice: (CoreDietPlan.Advice) -> Unit = {}, onAdviceDismiss: (CoreDietPlan.Advice) -> Unit = {},
-                               onBack: () -> Unit, onEdit: () -> Unit, onEnd: () -> Unit, onPlanChange: (CoreDietPlan.Plan) -> Unit,
+                               onBack: () -> Unit, onEdit: () -> Unit, onEnd: (keepGoal: Boolean) -> Unit,
+                               onPlanChange: (CoreDietPlan.Plan) -> Unit,
                                onWeekAccept: () -> Unit, onWeekDecline: () -> Unit,
                                change: CoreDietPlan.Change? = null, onChangeApply: (CoreDietPlan.Plan) -> Unit = {},
                                onChangeDismiss: () -> Unit = {}, onAskCoach: (() -> Unit)? = null) {
@@ -689,6 +700,7 @@ internal fun ForgeDietPlanPage(plan: CoreDietPlan.Plan, resolved: CoreDietPlan.R
                 Text(stringResource(R.string.diet_this_week), style = Forge.type.subhead, color = colors.textSecondary)
                 if (w.hold != null) Text(holdText(w.hold), style = Forge.type.body, color = colors.text)
                 else {
+                    ForgePagePhoto(R.drawable.diet_photo_weekly, height = 72.dp)
                     val amount = kcalText(abs(w.changeKcal))
                     Text(stringResource(if (weekApplied) (if (w.changeKcal < 0) R.string.diet_week_lowered else R.string.diet_week_raised)
                                         else (if (w.changeKcal < 0) R.string.diet_week_lower_q else R.string.diet_week_raise_q), amount),
@@ -742,7 +754,23 @@ internal fun ForgeDietPlanPage(plan: CoreDietPlan.Plan, resolved: CoreDietPlan.R
         CheckRow(stringResource(R.string.diet_hide_numbers), plan.hideNumbers) { onPlanChange(plan.copy(hideNumbers = !plan.hideNumbers)) }
         Box(Modifier.fillMaxWidth().clip(CircleShape).background(colors.accent).clickable(role = Role.Button, onClick = onEdit).padding(14.dp),
             contentAlignment = Alignment.Center) { Text(stringResource(R.string.diet_change_plan), style = Forge.type.headline, color = colors.onAccent) }
-        TextButton(onClick = onEnd, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.diet_end_plan), color = colors.effort) }
+        var ending by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        TextButton(onClick = { ending = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.diet_end_plan), color = colors.effort)
+        }
+        // As iOS's end dialog: the plan's average day can stay as the wearer's own goal, or the goals from before act again.
+        if (ending) androidx.compose.material3.AlertDialog(onDismissRequest = { ending = false },
+            title = { Text(stringResource(R.string.diet_end_question)) },
+            text = { Text(stringResource(R.string.diet_end_message)) },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { ending = false; onEnd(true) }) { Text(stringResource(R.string.diet_end_keep)) }
+                    TextButton(onClick = { ending = false; onEnd(false) }) {
+                        Text(stringResource(R.string.diet_end_back), color = colors.effort)
+                    }
+                    TextButton(onClick = { ending = false }) { Text(stringResource(R.string.forge_cancel)) }
+                }
+            })
     }
 }
 

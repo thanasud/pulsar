@@ -108,7 +108,11 @@ object BackupSync {
 
     /** Newest snapshot by encoded time among [names] (non-snapshots ignored), or null if none. */
     fun latestSnapshot(names: List<String>): String? =
-        names.filter(::isSnapshot).maxByOrNull { snapshotTimeMs(it)!! }
+        timed(names).maxByOrNull { it.second }?.first
+
+    /** The snapshots among [names], each with its encoded time, read once. */
+    private fun timed(names: List<String>): List<Pair<String, Long>> =
+        names.mapNotNull { name -> snapshotTimeMs(name)?.let { name to it } }
 
     /**
      * Snapshots to DELETE to keep only the [keep] newest (oldest-first). Empty when within budget.
@@ -116,7 +120,7 @@ object BackupSync {
      * in the folder is never auto-deleted.
      */
     fun snapshotsToPrune(names: List<String>, keep: Int): List<String> {
-        val snaps = names.filter(::isSnapshot).sortedByDescending { snapshotTimeMs(it)!! }
+        val snaps = timed(names).sortedByDescending { it.second }.map { it.first }
         return if (snaps.size <= keep) emptyList() else snaps.drop(keep)
     }
 
@@ -127,11 +131,10 @@ object BackupSync {
      * a copy still being written). Names that are not snapshots are never touched.
      */
     fun snapshotsToPrune(docs: List<Pair<String, Long>>, keep: Int, nowMs: Long): List<String> {
-        val snaps = docs.filter { isSnapshot(it.first) }
-        val empty = snaps.filter { it.second == 0L }
-            .filter { nowMs - snapshotTimeMs(it.first)!! >= EMPTY_GRACE_MS }
+        val empty = timed(docs.filter { it.second == 0L }.map { it.first })
+            .filter { nowMs - it.second >= EMPTY_GRACE_MS }
             .map { it.first }
-        val real = snaps.filter { it.second != 0L }.map { it.first }
+        val real = docs.filter { it.second != 0L }.map { it.first }
         return snapshotsToPrune(real, keep) + empty
     }
 

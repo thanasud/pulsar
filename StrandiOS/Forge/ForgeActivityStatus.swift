@@ -45,7 +45,7 @@ struct ForgeStatusChip: View {
             .frame(minHeight: 22)
             .background(Capsule().fill(active ? ForgeColor.fill : ForgeColor.effort))
             .frame(minHeight: 32)
-            .contentShape(Rectangle())
+            .tapArea(6)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(status.state.displayName))
@@ -79,15 +79,23 @@ struct ForgeBellButton: View {
 
     var body: some View {
         let unread = updates.unreadCount
+        // Shown only while something is new (owner, 2026-12-18); the inbox stays reachable from search, and the
+        // sheet below stays attached, so a help topic's "Show me" still opens it.
         Button { HelpTour.mark(.bell, coachAvailable: CoachFeaturePrefs.isEnabled); open = true } label: {
-            ForgeHeaderIcon(symbol: unread > 0 ? "bell.fill" : "bell", glowing: unread > 0)
+            if unread > 0 {
+                ForgeHeaderIcon(symbol: "bell.fill", glowing: true)
+            } else {
+                Color.clear.frame(width: 0, height: 0)
+            }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text("Updates"))
+        .disabled(unread == 0)
+        .accessibilityHidden(unread == 0)
+        .accessibilityLabel(Text("Inbox"))
         .accessibilityValue(unread > 0 ? Text("\(unread) unread") : Text(""))
         .sheet(isPresented: $open) { UpdatesInboxView(onClose: { open = false }) }
-        // A help topic's "Show me" for the bell.
-        .onChange(of: router.presentUpdatesInbox) { _, asked in
+        // A help topic's "Show me" for the bell, or a tapped notification, which may have asked before Today was up.
+        .onChange(of: router.presentUpdatesInbox, initial: true) { _, asked in
             guard asked else { return }
             router.presentUpdatesInbox = false
             open = true

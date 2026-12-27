@@ -41,8 +41,7 @@ import java.time.temporal.ChronoUnit
  * filter the live path uses — so a malformed or oversized file is bounded and rejected, never able to
  * exhaust memory or push junk frames into the decoder. It NEVER touches the live BLE analyze path.
  *
- * parse/decode/summarize are pure so they are JVM unit-testable (CaptureImporterTest); only
- * importCapture touches the SAF Uri / Room / reject archive.
+ * parse/decode/summarize are pure so they are JVM unit-testable (CaptureImporterTest).
  */
 /** A multi-day capture is tens of MB; 256 M chars is a generous ceiling against a runaway file.
  *  File-level so the [JsonArrayScanner] (a separate top-level class below) shares the same cap. */
@@ -156,7 +155,7 @@ object CaptureImporter {
      * [ppgHrSubLagInterp] threads the opt-in "HR-from-PPG sub-lag interpolation" flag (Test Centre →
      * Experimental algorithms) into the v26 PPG-HR estimator, so an imported capture re-derives v26 HR
      * with the same variant the live offload / archive replay use. Kept a pure param (not a prefs read
-     * inside this pure decode) so it stays JVM unit-testable; the importCapture caller supplies it.
+     * inside this pure decode) so it stays JVM unit-testable; the caller supplies it.
      * Default false = byte-identical to today.
      */
     fun decode(parsed: Parsed, ppgHrSubLagInterp: Boolean = false): Decoded {
@@ -249,65 +248,6 @@ object CaptureImporter {
 
     // ---- IO: the entry the UI calls ----
 
-    /**
-     * Read the SAF [uri] capture.json, decode it, insert decoded streams under [deviceId], and
-     * reject-archive undecodable frames. Idempotent: re-importing dedupes via Room natural keys.
-     *
-     * The file is parsed by STREAMING one frame object at a time off the SAF input stream (see
-     * [parse]); a multi-day capture is never loaded whole into a String + JSONArray, which used to
-     * OOM (a 74 MB capture needs ~150 MB just for the UTF-16 String, before the DOM on top). The
-     * stream is bounded (size + frame-count caps) since the file is untrusted user input.
-     */
-    suspend fun importCapture(
-        context: Context,
-        uri: Uri,
-        repo: WhoopRepository,
-        archive: RawHistoryArchive,
-        deviceId: String = DEFAULT_DEVICE_ID,
-    ): ImportSummary {
-        val parsed = try {
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                input.bufferedReader(Charsets.UTF_8).use { parse(it) }
-            } ?: return ImportSummary.failure(SOURCE_LABEL, "Could not open the file.")
-        } catch (e: JSONException) {
-            return ImportSummary.failure(
-                SOURCE_LABEL, "Not a valid capture.json (expected a JSON array of frames).",
-            )
-        } catch (e: SecurityException) {
-            return ImportSummary.failure(SOURCE_LABEL, "No permission to read that file.")
-        } catch (e: Exception) {
-            return ImportSummary.failure(SOURCE_LABEL, "Could not read the file: ${e.message ?: "unknown error"}")
-        }
-
-        // Test Centre → Experimental algorithms: re-derive v26 PPG-HR with the opt-in sub-lag interpolation
-        // variant when the user has it on, matching the live offload / archive replay. Default OFF.
-        val decoded = decode(parsed, ppgHrSubLagInterp = PuffinExperiment.from(context).ppgHrSubLagInterp)
-
-        // Reject-archive undecodable offload frames FIRST — before the empty-batch early return — so a
-        // capture the current decoder can't map yet (e.g. a future record layout) is still preserved
-        // for a later release, exactly as the live offload archives undecodable history before acking.
-        for ((family, rej) in decoded.rejects) {
-            runCatching { archive.append(rej, trim = 0, family = family) }
-        }
-
-        if (decoded.batches.isEmpty()) {
-            val archived = decoded.rejects.values.sumOf { it.size }
-            return if (archived == 0) {
-                ImportSummary.failure(SOURCE_LABEL, "No historical WHOOP frames found in this file.")
-            } else {
-                ImportSummary.failure(
-                    SOURCE_LABEL,
-                    "No frames could be decoded yet; archived $archived undecodable frame(s) for a future decoder.",
-                )
-            }
-        }
-
-        var totals = InsertCounts()
-        for ((_, batch) in decoded.batches) {
-            totals = totals.plus(repo.insert(batch, deviceId))
-        }
-        return summarize(decoded, totals, parsed)
-    }
 }
 
 /**

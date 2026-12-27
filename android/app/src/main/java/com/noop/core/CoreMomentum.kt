@@ -73,6 +73,10 @@ object CoreMomentum {
         args.put("patternsShown", context.getSharedPreferences(CorePatternSuggestions.PREFS, Context.MODE_PRIVATE)
             .getBoolean(CorePatternSuggestions.SHOW_KEY, false))
         args.put("distanceSystem", com.noop.ui.UnitPrefs.distanceSystem(context).raw)
+        // The message list, so the morning talk can carry today's morning letter (it no longer opens by itself).
+        com.noop.ui.UpdateStore.from(context).inboxJson()?.let { args.put("inbox", it) }
+        // The session rating switch: off keeps the after-workout card from asking 1 to 10.
+        args.put("ratingPrompt", CoreTrainingReminders.prompt(context))
         live.healthAlert?.let { args.put("healthAlert", it) }
         live.strapHoursRemaining?.let { args.put("strapHoursRemaining", it) }
         live.cyclePhase?.let { args.put("cyclePhase", it) }

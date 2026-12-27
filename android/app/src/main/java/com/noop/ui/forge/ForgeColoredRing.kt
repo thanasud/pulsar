@@ -59,7 +59,7 @@ internal fun coloredRingTint(metric: OrganicMetric, score: Double?): Color {
  */
 @Composable
 internal fun ColoredScoreRing(score: Double?, metric: OrganicMetric, diameter: Dp, modifier: Modifier = Modifier,
-                              format: (Double) -> String = WHOLE_NUMBER) {
+                              format: (Double) -> String = WHOLE_NUMBER, loading: Boolean = false) {
     val colors = Forge.colors
     val tint = coloredRingTint(metric, score)
     val track = ForgeTokens.StrandPalette.coloredRingTrack.resolve()
@@ -89,7 +89,7 @@ internal fun ColoredScoreRing(score: Double?, metric: OrganicMetric, diameter: D
         val numberSize = with(density) { (ring * 0.36f).toSp() }
         val unitSize = with(density) { (ring * 0.16f).toSp() }
         val text = buildAnnotatedString {
-            append(if (score == null) "–" else format(score))
+            append(if (score == null) (if (loading) "" else "–") else format(score))
             if (score != null && metric != OrganicMetric.Effort) {
                 withStyle(SpanStyle(fontSize = unitSize, color = colors.textSecondary)) { append("%") }
             }

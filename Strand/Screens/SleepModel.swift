@@ -139,6 +139,11 @@ struct Night: Sendable {
                                         stored: session.efficiency)
     }
 
+    /// Where every chart of the night starts, in the seconds its `intervals` are counted in: the onset. The heart
+    /// rate and the clock under the lanes count from there, so the lanes must too; they used to start at the first
+    /// stage, which comes later when the wearer moved the bedtime back. Android counts from the onset as well.
+    static let chartOrigin: TimeInterval = 0
+
     /// The wall-clock start of the night (for the Hypnogram's clock labels).
     var onsetDate: Date { Date(timeIntervalSince1970: TimeInterval(session.effectiveStartTs)) }
 
@@ -250,9 +255,12 @@ struct SleepModel: Sendable {
         return f
     }()
 
+    /// UTC, the zone `dayKeyParser` reads the key in: midnight UTC is still the day before in every zone west
+    /// of it.
     private static let shortDayFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = AppLanguage.activeLocale
+        f.timeZone = TimeZone(identifier: "UTC")
         f.setLocalizedDateFormatFromTemplate("dMMM")
         return f
     }()
@@ -289,6 +297,10 @@ struct SleepModel: Sendable {
     /// Recency-weighted sleep-debt estimate across the latest 14 usable nights, with
     /// raw per-night deltas for context. Computed once per data change.
     let sleepDebtLedger: SleepDebtLedger
+
+    /// Asleep minutes outside each day's main night (`napSleepMinutesByDay`), the credit the ledger counted. Kept
+    /// so the sleep-debt page opens on the same map without decoding every day again.
+    let napSleepMinByDay: [String: Double]
 }
 
 /// Explicit inputs for `SleepModel.build(_:)` — a snapshot of the repository state the builder reads.
@@ -658,6 +670,7 @@ extension SleepModel {
             typicalLightMin: typicalStageMin(days: inputs.days, \.lightMin),
             trendPoints: durationTrendPoints(days: inputs.days),
             sleepDebtLedger: debtLedger(days: inputs.days, napSleepMinByDay: napSleepMinByDay,
-                                        restTraits: inputs.restTraits))
+                                        restTraits: inputs.restTraits),
+            napSleepMinByDay: napSleepMinByDay)
     }
 }

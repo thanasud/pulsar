@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="forge_h_usual_from_nights">
+        <item quantity="one">zwykle %1$s, z %2$d nocy</item>
+        <item quantity="few">zwykle %1$s, z %2$d nocy</item>
+        <item quantity="many">zwykle %1$s, z %2$d nocy</item>
+        <item quantity="other">zwykle %1$s, z %2$d nocy</item>
+    </plurals>
+    <string name="forge_h_tomorrow_title">Jutro rano</string>
+    <string name="forge_h_tomorrow_range">%1$s prawdopodobnie od %2$d do %3$d</string>
+    <string name="forge_h_tomorrow_about">około</string>
+    <plurals name="forge_h_tomorrow_assumes_nights">
+        <item quantity="one">Jeśli prześpisz dziś około %1$s, tak jak w ostatniej nocy (%2$d).</item>
+        <item quantity="few">Jeśli prześpisz dziś około %1$s, tak jak w ostatnich nocach (%2$d).</item>
+        <item quantity="many">Jeśli prześpisz dziś około %1$s, tak jak w ostatnich nocach (%2$d).</item>
+        <item quantity="other">Jeśli prześpisz dziś około %1$s, tak jak w ostatnich nocach (%2$d).</item>
+    </plurals>
+    <string name="forge_h_tomorrow_assumes_last_night">Jeśli prześpisz dziś około %1$s, tak jak ostatniej nocy.</string>
+    <string name="forge_h_tomorrow_assumes_need">Jeśli prześpisz dziś około %1$s, czyli swoje zapotrzebowanie na sen.</string>
+    <plurals name="forge_h_tomorrow_estimate_from">
+        <item quantity="one">Szacunek na podstawie dzisiejszego Strain i ostatniej ocenionej nocy (%1$d), nie pomiar.</item>
+        <item quantity="few">Szacunek na podstawie dzisiejszego Strain i ostatnich ocenionych nocy (%1$d), nie pomiar.</item>
+        <item quantity="many">Szacunek na podstawie dzisiejszego Strain i ostatnich ocenionych nocy (%1$d), nie pomiar.</item>
+        <item quantity="other">Szacunek na podstawie dzisiejszego Strain i ostatnich ocenionych nocy (%1$d), nie pomiar.</item>
+    </plurals>
+    <string name="forge_h_tomorrow_estimate_from_last_night">Szacunek na podstawie dzisiejszego Strain i ostatniej ocenionej nocy, nie pomiar.</string>
+    <string name="forge_h_tomorrow_building">Zakres się zawęża, gdy przybywa nocy.</string>
+    <string name="forge_h_tomorrow_spoken">%1$s, szacunek. %2$s. %3$s</string>
+    <string name="forge_h_partly_measured">Częściowo zmierzone</string>
+    <string name="forge_h_partly_measured_body">Tylko %1$d%% tej nocy ma dane o fazach. Sumy faz dotyczą tylko tej części nocy.</string>
+    <string name="forge_h_may_be_incomplete">Może być niepełne</string>
+    <string name="forge_h_may_be_incomplete_body">Twoja opaska zarejestrowała w nocy mało ruchu, więc ta noc może wyglądać na krótką. Upewnij się, że opaska w pełni się zsynchronizowała; wartości zostają bez zmian.</string>
+    <string name="forge_h_rough_stages">Ruch tej nocy był nierówny, więc fazy to przybliżone oszacowanie.</string>
+    <string name="forge_h_source_whoop_import">Z twojego eksportu WHOOP</string>
+    <string name="forge_h_source_device_stages">Fazy tak, jak zapisał je twój pierścień Oura</string>
+    <string name="forge_h_source_on_device">Wyliczone na tym telefonie z danych twojej opaski</string>
+    <string name="forge_h_hr_title">Tętno wokół nocy</string>
+    <string name="forge_h_hr_before_sleep">Przed snem</string>
+    <string name="forge_h_hr_asleep">Podczas snu</string>
+    <plurals name="forge_h_hr_pre_about">
+        <item quantity="one">Mniej więcej twoje zwykłe %1$d w pół godziny przed snem, z %2$d nocy.</item>
+        <item quantity="few">Mniej więcej twoje zwykłe %1$d w pół godziny przed snem, z %2$d nocy.</item>
+        <item quantity="many">Mniej więcej twoje zwykłe %1$d w pół godziny przed snem, z %2$d nocy.</item>
+        <item quantity="other">Mniej więcej twoje zwykłe %1$d w pół godziny przed snem, z %2$d nocy.</item>
+    </plurals>
+    <plurals name="forge_h_hr_pre_above">
+        <item quantity="one">O %1$d powyżej twojej normy (%2$d) w pół godziny przed snem, z %3$d nocy.</item>
+        <item quantity="few">O %1$d powyżej twojej normy (%2$d) w pół godziny przed snem, z %3$d nocy.</item>
+        <item quantity="many">O %1$d powyżej twojej normy (%2$d) w pół godziny przed snem, z %3$d nocy.</item>
+        <item quantity="other">O %1$d powyżej twojej normy (%2$d) w pół godziny przed snem, z %3$d nocy.</item>
+    </plurals>
+    <plurals name="forge_h_hr_pre_below">
+        <item quantity="one">O %1$d poniżej twojej normy (%2$d) w pół godziny przed snem, z %3$d nocy.</item>
+        <item quantity="few">O %1$d poniżej twojej normy (%2$d) w pół godziny przed snem, z %3$d nocy.</item>
+        <item quantity="many">O %1$d poniżej twojej normy (%2$d) w pół godziny przed snem, z %3$d nocy.</item>
+        <item quantity="other">O %1$d poniżej twojej normy (%2$d) w pół godziny przed snem, z %3$d nocy.</item>
+    </plurals>
+    <string name="forge_h_hr_settling">Twoja norma wciąż się ustala.</string>
+    <plurals name="forge_h_hr_dip_lower">
+        <item quantity="one">O %1$d%% niżej niż w poprzedzających godzinach czuwania (%2$d), gdy średnio wynosiło %3$d.</item>
+        <item quantity="few">O %1$d%% niżej niż w poprzedzających godzinach czuwania (%2$d), gdy średnio wynosiło %3$d.</item>
+        <item quantity="many">O %1$d%% niżej niż w poprzedzających godzinach czuwania (%2$d), gdy średnio wynosiło %3$d.</item>
+        <item quantity="other">O %1$d%% niżej niż w poprzedzających godzinach czuwania (%2$d), gdy średnio wynosiło %3$d.</item>
+    </plurals>
+    <plurals name="forge_h_hr_dip_higher">
+        <item quantity="one">O %1$d%% wyżej niż w poprzedzających godzinach czuwania (%2$d), gdy średnio wynosiło %3$d.</item>
+        <item quantity="few">O %1$d%% wyżej niż w poprzedzających godzinach czuwania (%2$d), gdy średnio wynosiło %3$d.</item>
+        <item quantity="many">O %1$d%% wyżej niż w poprzedzających godzinach czuwania (%2$d), gdy średnio wynosiło %3$d.</item>
+        <item quantity="other">O %1$d%% wyżej niż w poprzedzających godzinach czuwania (%2$d), gdy średnio wynosiło %3$d.</item>
+    </plurals>
+    <string name="forge_h_hr_footnote">To opisuje noc. Jedna noc nie pokazuje, co ją spowodowało.</string>
+</resources>

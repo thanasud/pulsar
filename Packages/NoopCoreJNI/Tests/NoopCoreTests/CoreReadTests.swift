@@ -37,6 +37,51 @@ final class CoreReadTests: XCTestCase {
         XCTAssertEqual(rest, [CoreRead.Point(day: "2026-10-02", value: 88)])
     }
 
+    /// A corrected night reads as Today's ring does, although its stored point still holds the old score.
+    func testARestWithItsOwnTraitsFollowsTheRow() async throws {
+        let r = try await reader()
+        _ = try await r.store.upsertMetricSeries([MetricPoint(day: "2026-10-02", key: "sleep_need_min", value: 450)],
+                                                 deviceId: "my-whoop-noop")
+        let rows = try await r.store.dailyMetrics(deviceId: "my-whoop-noop", from: "2026-10-01", to: "2026-10-03")
+        let ring = TodaySnapshot.restValue(day: "2026-10-02", days: rows, importedPct: nil,
+                                           restTraits: await r.restTraits(from: "2026-10-02", to: "2026-10-02"))
+        let rest = await CoreRead.series(.rest, from: "2026-10-01", to: "2026-10-03", reader: r)
+        XCTAssertNotNil(ring)
+        XCTAssertNotEqual(ring, 88)
+        XCTAssertEqual(rest.map(\.value), [ring])
+    }
+
+    /// The wearer shortened a night an import described: the ring and the Rest page show the same corrected score.
+    func testARestFollowsACorrectedNightOverAnImportedRow() async throws {
+        let r = try await reader()
+        let day = "2026-10-02"
+        _ = try await r.store.upsertDailyMetrics([
+            DailyMetric(day: day, totalSleepMin: 480, efficiency: 0.95, deepMin: 90, remMin: 100, lightMin: 290,
+                        disturbances: 2, restingHr: 52, avgHrv: 60, recovery: 70, strain: 40, exerciseCount: 0),
+        ], deviceId: "my-whoop")
+        _ = try await r.store.upsertMetricSeries([MetricPoint(day: day, key: "sleep_need_min", value: 450)],
+                                                 deviceId: "my-whoop-noop")
+        let wake = Int(try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 2, hour: 7)))
+            .timeIntervalSince1970)
+        let bed = wake - 5 * 3_600
+        _ = try await r.store.upsertSleepSessions([
+            CachedSleepSession(startTs: bed, endTs: wake, efficiency: 0.9, restingHr: 52, avgHrv: 60,
+                               stagesJSON: "[{\"start\":\(bed),\"end\":\(wake),\"stage\":\"light\"}]", userEdited: true),
+        ], deviceId: "my-whoop-noop")
+        let rows = await r.dailyRows(from: day, to: day)
+        XCTAssertEqual(rows.first?.totalSleepMin, 300, "the correction reaches the row")
+        let ring = TodaySnapshot.restValue(day: day, days: rows, importedPct: nil,
+                                           restTraits: await r.restTraits(from: day, to: day))
+        let rest = await CoreRead.series(.rest, from: day, to: day, reader: r)
+        XCTAssertNotNil(ring)
+        XCTAssertEqual(rest.map(\.value), [ring])
+        let slept = await CoreRead.series(.sleepMinutes, from: day, to: day, reader: r)
+        XCTAssertEqual(slept.map(\.value), [300])
+        let document = await CoreRead.day(day, reader: r)
+        XCTAssertEqual(document?.sleepMinutes, 300)
+        XCTAssertEqual(document?.rest, ring)
+    }
+
     /// The exact text the Android parser reads (android CoreReadTest pins the same literal): a missing value is
     /// left out, not written as null.
     func testADayDocumentIsTheTextAndroidParses() async throws {

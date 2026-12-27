@@ -114,8 +114,12 @@ final class ActiveSessionController: ObservableObject {
             return titles
         }
         app.strengthWorkoutWatchCommandHandler = { [weak self] command in
-            guard let self, self.handledWatchOperations.insert(command.operationId).inserted else { return }
+            guard let self, self.handledWatchOperations.insert(command.operationId).inserted else { return .done }
+            // A message can wake the app before it has reopened the session the message is about.
+            await self.waitForRestore()
+            if command.kind == .finish { return await self.finishFromWatch(sessionId: command.sessionId) }
             self.strength?.handleWatchCommand(command)
+            return .done
         }
         app.strengthWorkoutWatchTelemetryHandler = { [weak self] telemetry in
             guard let self, telemetry.sessionId == self.strength?.draft.trainingSessionId else { return }
@@ -129,13 +133,15 @@ final class ActiveSessionController: ObservableObject {
         }
         // Republish only on the edge of a cardio session starting or ending, never per heart-rate sample.
         app.$activeWorkout
-            .map { $0 != nil }
-            .removeDuplicates()
-            .sink { [weak self] active in
+            .map { $0?.sport }
+            .removeDuplicates { ($0 == nil) == ($1 == nil) }
+            .sink { [weak self] sport in
                 guard let self else { return }
+                let active = sport != nil
                 // A cardio session records live samples, so the session — not whichever screen is open —
                 // keeps the strap's realtime stream armed until it ends. Minimizing no longer starves it.
-                if active { self.holdCardioHeartRate() } else { self.releaseCardioHeartRate() }
+                // The sport is the value being written (this sink runs before `activeWorkout` holds it).
+                if let sport { self.holdCardioHeartRate(sport: sport) } else { self.releaseCardioHeartRate() }
                 self.publishActivity()
                 if !active, self.strength == nil, self.app.workoutCompletion == nil { self.isPresented = false }
                 self.objectWillChange.send()
@@ -163,7 +169,7 @@ final class ActiveSessionController: ObservableObject {
             .store(in: &cancellables)
         // The system surfaces follow the live values, at most every two seconds: heart rate for both kinds,
         // distance for a GPS session. Elapsed time and rest countdowns are rendered by the system itself.
-        app.$bpm.map { _ in () }
+        app.liveHeartRate.$reading.map { _ in () }
             .merge(with: app.gpsRecorder.$distanceM.map { _ in () })
             .merge(with: watchHeartRate.$bpm.map { _ in () })
             .throttle(for: .seconds(2), scheduler: RunLoop.main, latest: true)
@@ -227,14 +233,17 @@ final class ActiveSessionController: ObservableObject {
             async let exercises = repo.nativeTrainingExercises()
             async let plan = repo.nativeTrainingPlan(weekStartsOn: TrainingWeekStart(
                 rawValue: UserDefaults.standard.string(forKey: TrainingPreferences.weekStartKey) ?? "") ?? .monday)
+            async let programs = repo.nativeTrainingPrograms()
+            async let feedback = repo.muscleFeedback()
             async let workouts = repo.nativeWorkouts()
             async let resolved = repo.resolvedStrengthHistory(days: ResolvedStrengthHistory.allHistoryDays)
             let loadedExercises = await exercises
             let loadedWorkouts = await workouts
             update(context: TrainingStartContext(
-                exercises: loadedExercises, plan: await plan, workouts: loadedWorkouts,
+                exercises: loadedExercises, plan: await plan, programs: await programs, workouts: loadedWorkouts,
                 performance: TrainingPerformanceHistory(native: loadedWorkouts, resolved: await resolved,
-                                                        exercises: loadedExercises)))
+                                                        exercises: loadedExercises),
+                muscleFeedback: await feedback))
         }
         contextLoad = task
         await task.value
@@ -428,13 +437,18 @@ final class ActiveSessionController: ObservableObject {
 
     /// Called by the logger once a strength workout is saved.
     func strengthFinished(_ workout: NativeWorkout) {
+<<<<<<< HEAD
         liftMotion.finish(workout, draft: strength?.draft)
         if let draft = strength?.draft { retireLegacyRecording(for: draft) }
+=======
+        let ended = strength?.draft
+        if let ended { retireLegacyRecording(for: ended) }
+>>>>>>> v13.2.0-dx
         strength = nil
         publishActivity()
         isPresented = false
         watchHeartRate.reset()
-        app.strengthWorkoutWatchStateSink?(nil)
+        publishCompanionEnd(ended, phase: .completed)
         contextLoaded = false
         completedWorkout = workout
         // The goal cards read their own snapshots. Without this the training hub showed "10 workouts" in its
@@ -448,15 +462,41 @@ final class ActiveSessionController: ObservableObject {
         routinesRevision += 1
     }
 
+<<<<<<< HEAD
     /// Called by the logger once a strength workout is thrown away.
     func strengthDiscarded() {
         liftMotion.discard(strength?.draft.id)
         if let draft = strength?.draft { retireLegacyRecording(for: draft) }
+=======
+    /// Called by the logger once a strength workout is thrown away. `draft` names it when it was never reopened
+    /// (a forgotten session found at launch).
+    func strengthDiscarded(_ draft: WorkoutDraft? = nil) {
+        let ended = strength?.draft ?? draft
+        if let ended { retireLegacyRecording(for: ended) }
+>>>>>>> v13.2.0-dx
         strength = nil
         publishActivity()
         isPresented = false
         watchHeartRate.reset()
-        app.strengthWorkoutWatchStateSink?(nil)
+        publishCompanionEnd(ended, phase: .discarded)
+    }
+
+    /// "End" on the watch: saves the session it names, whether or not the logger is on screen. The wearer
+    /// confirmed it on the wrist, so nothing is asked here, and a set changed on the phone in the meantime does
+    /// not turn it down.
+    private func finishFromWatch(sessionId: UUID) async -> StrengthWorkoutCompanionCommand.Answer {
+        guard let strength, !strength.isRetrospective, strength.draft.trainingSessionId == sessionId else {
+            return .unknownSession
+        }
+        guard Self.holdsWorkWorthKeeping(strength.draft) else { return .noCompletedSet }
+        guard let workout = await strength.finish() else { return .notSaved }
+        strengthFinished(workout)
+        return .done
+    }
+
+    private func waitForRestore() async {
+        await restoreIfNeeded()
+        while restoring { try? await Task.sleep(nanoseconds: 50_000_000) }
     }
 
     private func finishRunning() async -> Bool {
@@ -504,7 +544,7 @@ final class ActiveSessionController: ObservableObject {
             // lose by ending it and nothing worth interrupting a launch for.
             guard Self.holdsWorkWorthKeeping(draft) else {
                 let session = makeSession(draft)
-                if await session.discard() { strengthDiscarded() }
+                if await session.discard() { strengthDiscarded(draft) }
                 return
             }
             staleDraft = draft
@@ -554,10 +594,15 @@ final class ActiveSessionController: ObservableObject {
                 isPresented = true
             }
         case .discard:
+<<<<<<< HEAD
             if await session.discard() {
                 liftMotion.discard(draft.id)
                 strengthDiscarded()
             } else { errorMessage = session.errorMessage }
+=======
+            if await session.discard() { strengthDiscarded(draft) }
+            else { errorMessage = session.errorMessage }
+>>>>>>> v13.2.0-dx
         }
     }
 
@@ -600,6 +645,19 @@ final class ActiveSessionController: ObservableObject {
             exerciseTitle: exerciseTitle, setNumber: setNumber,
             setCount: draft.exercises.reduce(0) { $0 + $1.sets.count }, startedAtTs: draft.startedAt,
             bpm: bpm, heartRateZone: zone, restEndsAtTs: draft.timer?.endsAtTs, phase: phase))
+    }
+
+    /// The last word on a session the watch recorded beside: without it the watch kept recording after the phone
+    /// had saved or discarded the workout.
+    private func publishCompanionEnd(_ draft: WorkoutDraft?, phase: StrengthWorkoutCompanionState.Phase) {
+        guard let draft, draft.physiologyProvider == .appleWatch, let sessionId = draft.trainingSessionId else {
+            app.strengthWorkoutWatchStateSink?(nil)
+            return
+        }
+        app.strengthWorkoutWatchStateSink?(.init(
+            sessionId: sessionId, revision: draft.updatedAt, title: draft.title, exerciseTitle: nil, setNumber: nil,
+            setCount: draft.exercises.reduce(0) { $0 + $1.sets.count }, startedAtTs: draft.startedAt,
+            bpm: nil, restEndsAtTs: nil, phase: phase))
     }
 
     // MARK: - System surfaces
@@ -651,7 +709,7 @@ final class ActiveSessionController: ObservableObject {
             return LiveWorkoutActivitySnapshot(
                 kind: .cardio, title: WorkoutSource.localizedDisplaySport(workout.sport), startedAt: workout.start,
                 pausedAt: workout.pausedAt, pausedSeconds: workout.pausedDuration,
-                bpm: app.bpm, zone: zone(app.bpm),
+                bpm: app.workoutLiveBpm, zone: zone(app.workoutLiveBpm),
                 // A static ActivityKit snapshot cannot expire a pace on missing updates; keep the
                 // lock screen to durable distance/time rather than leave a stale current pace there.
                 distanceM: hasRoute ? gps.distanceM : nil, paceSecPerKm: nil,
@@ -665,16 +723,20 @@ final class ActiveSessionController: ObservableObject {
 
     private var cardioHeartRateHeld = false
 
-    private func holdCardioHeartRate() {
+    /// Held for the whole cardio session: the strap's realtime stream, and for a watch wearer the Apple Watch's
+    /// session (`LiveHeartRateHub`), which the watch keeps in Health when the workout ends.
+    private func holdCardioHeartRate(sport: String) {
         guard !cardioHeartRateHeld else { return }
         cardioHeartRateHeld = true
         app.startRealtimeHR()
+        app.liveHeartRate.acquire(.cardioWorkout, sport: sport)
     }
 
     private func releaseCardioHeartRate() {
         guard cardioHeartRateHeld else { return }
         cardioHeartRateHeld = false
         app.stopRealtimeHR()
+        app.liveHeartRate.release(.cardioWorkout)
     }
 
     private var liveHeartRateHeld = false

@@ -32,22 +32,4 @@ class PushTransportFailureTest {
             assertFalse(failure.safeCode.contains("example", ignoreCase = true))
         }
     }
-
-    @Test fun httpStatusesMapWithoutIncludingBodiesOrEndpoints() {
-        val cases = mapOf(
-            401 to PushFailureCode.HTTP_AUTH,
-            404 to PushFailureCode.HTTP_NOT_FOUND,
-            408 to PushFailureCode.HTTP_TIMEOUT,
-            413 to PushFailureCode.HTTP_TOO_LARGE,
-            415 to PushFailureCode.HTTP_MEDIA_TYPE,
-            422 to PushFailureCode.HTTP_PROTOCOL_REJECTED,
-            429 to PushFailureCode.HTTP_RATE_LIMIT,
-            503 to PushFailureCode.HTTP_SERVER,
-        )
-        for ((status, expected) in cases) {
-            val failure = PushFailure.http(status)
-            assertEquals(expected, failure.code)
-            assertEquals(status, failure.httpStatus)
-        }
-    }
 }

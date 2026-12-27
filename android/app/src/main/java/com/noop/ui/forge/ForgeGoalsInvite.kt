@@ -137,7 +137,10 @@ internal fun ForgeGoalsIntro(onDone: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(vertical = ForgeMetrics.space6),
                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space3)) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = ForgeMetrics.space4).heightIn(min = 170.dp), contentAlignment = Alignment.CenterStart) {
-                    GoalsIntroDemo(page)
+                    Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space3)) {
+                        if (page == 0) ForgePagePhoto(R.drawable.goal_journey_photo, height = 96.dp)
+                        GoalsIntroDemo(page)
+                    }
                 }
                 Text(stringResource(INTRO_PAGES[page].first), style = Forge.type.title2, color = colors.text, textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth().padding(horizontal = ForgeMetrics.space4))
                 Text(stringResource(INTRO_PAGES[page].second), style = Forge.type.body, color = colors.textSecondary,

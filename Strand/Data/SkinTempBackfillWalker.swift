@@ -97,7 +97,6 @@ actor SkinTempBackfillWalker {
                 store: store, devices: regDevices, activeId: activeId,
                 registry: registry, fallbackDeviceId: MetricResolver.whoopSource)
 
-            let family = DailyAnalysis.skinTempFamily(forOwner: owner, devices: regDevices)
             let tolerance = DailyAnalysis.skinTempWornToleranceSec(forOwner: owner, devices: regDevices)
 
             // Read the raw streams for this night's window — same limits the scoring pass uses.
@@ -108,6 +107,7 @@ actor SkinTempBackfillWalker {
                 noRawData.append(candidate.day)
                 continue
             }
+            let family = DailyAnalysis.skinTempFamily(forOwner: owner, devices: regDevices, samples: skin)
             let hr = (try? await store.hrSamples(
                 deviceId: owner, from: candidate.from, to: candidate.to,
                 limit: StreamReadCap.hr)) ?? []
@@ -177,9 +177,9 @@ actor SkinTempBackfillWalker {
     /// `(ts + offsetSec) ∈ [dayStart, +86400)`, so `dayStart = utcMidnight(day) - tzOffset`.
     static func localMidnightUnix(forDay day: String, tzOffsetSeconds: Int) -> Int {
         // Parse the yyyy-MM-dd key to a UTC midnight, then shift by the tz offset to get local midnight.
-        let parts = day.split(separator: "-")
-        guard parts.count == 3,
-              let y = Int(parts[0]), let m = Int(parts[1]), let d = Int(parts[2]) else { return 0 }
+        let parts = DayKeyNumbers.of(day)
+        guard parts.count == 3 else { return 0 }
+        let (y, m, d) = (parts[0], parts[1], parts[2])
         var comps = DateComponents()
         comps.year = y; comps.month = m; comps.day = d
         comps.hour = 0; comps.minute = 0; comps.second = 0

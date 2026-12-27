@@ -69,39 +69,6 @@ object StoreProbeTally {
         gravityFpNanos.addAndGet(nanos)
     }
 
-    /** Zero the counters at the start of a pass, so a line describes ONE pass and never accumulates across
-     *  the back-to-back passes an offload storm is made of. */
-    fun reset() {
-        dayOwnerCalls.set(0); dayOwnerNanos.set(0)
-        ownerHrCalls.set(0); ownerHrNanos.set(0)
-        gravityFpCalls.set(0); gravityFpNanos.set(0)
-    }
-
-    /** This pass's line, in the shared format. */
-    fun line(): String = logLine(
-        listOf(
-            Triple("dayOwner", dayOwnerCalls.get(), dayOwnerNanos.get() / 1_000_000_000.0),
-            Triple("ownerHr", ownerHrCalls.get(), ownerHrNanos.get() / 1_000_000_000.0),
-            Triple("gravityFp", gravityFpCalls.get(), gravityFpNanos.get() / 1_000_000_000.0),
-        )
-    )
-
-    /**
-     * Render ordered `(name, calls, seconds)` probes as one line.
-     *
-     * [calls] is printed beside the time because the two answer different questions: the time says whether
-     * this is where the pass went, and the count says whether the loop issued the number of round trips it
-     * was believed to (sixty per steps pass, one per day). A count that is right with a time that is large
-     * is a slow query; a count that is wrong is a different bug entirely, and one line should not be able
-     * to hide either. Byte-identical to the Swift `StoreProbeTally.logLine`.
-     */
-    fun logLine(probes: List<Triple<String, Long, Double>>): String {
-        val parts = probes.map { "${it.first}=${it.second}/${millis(it.third)}ms" }
-        val total = probes.sumOf { it.third }
-        return "analyzeRecent storeProbes total=${millis(total)}ms " +
-            if (parts.isEmpty()) "(no probes)" else parts.joinToString(" ")
-    }
-
     /** Seconds to whole milliseconds, floored at zero. The clamp is the parity contract, not defensive
      *  habit: a negative or non-finite input is where Swift's round-half-away-from-zero and Kotlin's
      *  round-half-up disagree, at exactly -0.5 ms, and both sides render into one shared strap log. The

@@ -3,6 +3,9 @@ package com.noop.ingest
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
+/** A picked file over the size its importer reads; its own type, so a screen can say so ([com.noop.core.ImportFailures]). */
+class InputTooLargeException(message: String) : IllegalStateException(message)
+
 /**
  * Read a whole stream into memory, refusing to exceed [cap] bytes.
  *
@@ -40,7 +43,7 @@ internal fun InputStream.readCapped(cap: Long, what: String = "Input"): ByteArra
         val n = read(chunk)
         if (n < 0) break
         total += n
-        if (total > cap) throw IllegalStateException("$what exceeds $cap bytes")
+        if (total > cap) throw InputTooLargeException("$what exceeds $cap bytes")
         buffer.write(chunk, 0, n)
     }
     return buffer.toByteArray()

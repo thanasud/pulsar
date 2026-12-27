@@ -2,6 +2,7 @@ import SwiftUI
 import StrandDesign
 import StrandAnalytics   // ConnectionReadout - the #987 clock-latch / RTC-epoch readout parsers
 import WhoopStore
+import StrandCore
 import OuraProtocol
 import WhoopProtocol   // Whoop5Ecg.WristSelection — the MG ECG wrist-selection step
 
@@ -90,32 +91,6 @@ private struct DevicesContent: View {
     /// "make active". An import source is a data partition, not a live device; offering it here would let
     /// activating it demote the live WHOOP driving BLE routing + day-owner priority 0.
     private var activatableDevices: [PairedDevice] { activeDevices.filter { !$0.isImportSource } }
-
-    /// #987: the active+connected strap's clock state, from the SAME pure ConnectionReadout parsers the
-    /// Test Centre Connection panel binds (one source of truth). nil (no row at all) until the WHOOP path
-    /// has produced any clock signal - a routed frame, a clock correlation, or a data-range reply - so a
-    /// generic HR strap or an idle card never shows a fabricated "waiting" state. One computation for
-    /// both the line and the warning (the log scan is the cost worth paying once, not twice).
-    ///
-    /// #1818: the battery term reads `batterySamples.last`, NOT `batteryPct`. `batteryPct` deliberately
-    /// outlives the link (`clearBiometrics` leaves it) so Today/the widget can show a last-known charge,
-    /// and a 21 h old reading is indistinguishable from a fresh one there (#530). Withdrawing the "charge
-    /// it" advice on a stale 100% would suppress it in exactly the case it is right - a strap that ran
-    /// flat, which is what reset the RTC, reconnecting before its first battery event. `batterySamples`
-    /// is cleared on disconnect, so `.last` is a reading from THIS link or nothing.
-    private var strapClockState: (line: String, warning: String?)? {
-        guard live.connected else { return nil }
-        let deviceClock = live.clockCorrelatedDevice
-        guard deviceClock != nil || live.strapRange != nil || live.lastFrameAtUnix != nil else { return nil }
-        let latched = ConnectionReadout.clockLatchedLabel(deviceClockUnix: deviceClock,
-                                                          strapNewestUnix: live.strapRange?.newestUnix)
-        let frame = ConnectionReadout.lastFrameLabel(lastFrameUnix: live.lastFrameAtUnix,
-                                                     nowUnix: Int(Date().timeIntervalSince1970))
-        let warning = ConnectionReadout.rtcWarning(deviceClockUnix: deviceClock,
-                                                   strapNewestUnix: live.strapRange?.newestUnix,
-                                                   batteryPct: live.batterySamples.last?.soc)
-        return (String(localized: "Clock latched: \(latched) · last frame \(frame)"), warning)
-    }
 
     /// #802: same shape and copy as `LiveView.reconnectGuideBanner`. Duplicated rather than hoisted
     /// because the two live in different view files with no shared banner container today; the STRING is
@@ -256,16 +231,31 @@ private struct DevicesContent: View {
             } else if model.whoopFoldOffered {
                 whoopFoldOffer
             }
+<<<<<<< HEAD
             DeviceSyncStatusCard(hasStrap: activeDevices.contains { $0.status == .active && SourceCoordinator.isWhoop($0) })
                 // #1300 tier 2: compute the two-strap comparison off the giant body-modifier chain (attaching
                 // .task to the whole `body` tips the iOS type-check budget on this already-heavy view).
                 .task(id: activeDevices.count) { await loadStrapCompare() }
+=======
+            // Records from before a strap was paired, whatever became of that strap since.
+            OlderStrapRecordsCard(place: .devices)
+            DeviceSyncStatusCard()
+            SettingsSubGroup {
+                SettingsSubLink(title: "Strap Health", hint: Text("Last night, skin contact, clock and battery")) { StrapHealthView() }
+            }
+>>>>>>> v13.2.0-dx
             // UPPERCASE overline section header, matching the liquid Today. Counts the paired bands so the
             // multi-WHOOP reality reads at a glance.
             sectionHead(NoopVisualStyle.skin == .forge ? "Your bands" : "YOUR BANDS", trailing: activeDevices.count == 1
                         ? String(localized: "1 paired")
                         : String(localized: "\(activeDevices.count) paired"))
                 .task(id: registry.devices.count) { await model.refreshWhoopFoldOffer() }
+                // #1300 tier 2: compute the two-strap comparison off the giant body-modifier chain (attaching
+                // .task to the whole `body` tips the iOS type-check budget on this already-heavy view). On this
+                // heading, which always stands: the sync card above draws nothing without a link, and a task on
+                // nothing never runs.
+                .task(id: activeDevices.count) { await loadStrapCompare() }
+                .background { OlderStrapRecordsTicker() }
             // #1300: a prominent switcher to flip which strap is active — the "switch, don't combine"
             // option for a user with two straps (e.g. a 4.0 + a 5/MG). Shown only with 2+ straps, so it
             // auto-collapses when one is forgotten. Reuses the existing active-strap confirmation.
@@ -289,6 +279,9 @@ private struct DevicesContent: View {
                 // restart without the strap it is unknown and saved readings would vanish with it. The sheet
                 // itself says when a new reading cannot start.
                 let ecgReadingGate = device.status == .active && ecgEnabled && SourceCoordinator.isWhoop(device)
+                // Whether the active strap gives its history (`StrapHistoryAccess`), resolved here so the card
+                // call stays small enough for the type checker.
+                let strapLock = StrapLockInfo.active(device, live: live)
                 DeviceCard(
                     device: device,
                     isActive: device.status == .active,
@@ -346,12 +339,13 @@ private struct DevicesContent: View {
                     // Historical record layout (v24/v25 on WHOOP 4.0) observed from this connection's
                     // backfill. Distinct from the strap firmware build shown as FW.
                     liveHistoryLayout: (device.status == .active && live.connected) ? live.strapRange?.firmwareLayout : nil,
-                    // #987: clock latch + frame freshness + the 1970/71 RTC warning, active card only.
-                    liveClockLine: device.status == .active ? strapClockState?.line : nil,
-                    liveClockWarning: device.status == .active ? strapClockState?.warning : nil,
+                    liveStrapLock: strapLock,
                     onMakeActive: { switchTarget = device },
                     onRename: { renameDraft = device.nickname ?? device.displayName; renameTarget = device },
                     onRemove: { removeTarget = device },
+                    // The strap in use only: the link goes to it, whatever card was tapped.
+                    onConnect: device.status == .active && SourceCoordinator.isWhoop(device) ? { model.scan() } : nil,
+                    onDisconnect: device.status == .active && SourceCoordinator.isWhoop(device) ? { model.disconnect() } : nil,
                     // Restart is offered only for a live-connected WHOOP that is NOT a 4.0: the strap-log
                     // analysis on #275 showed no safe frame reboots a 4.0 (empty bodies are ignored; any
                     // non-empty body just wedges the BLE link for ~7s, sensor stays on), so a 4.0 Restart
@@ -395,6 +389,12 @@ private struct DevicesContent: View {
             addButton
                 .staggeredAppear(index: activeDevices.count)
 
+            SettingsSubGroup {
+                SettingsSubLink(title: "Training sensors", hint: Text("Power meter, foot pod, cadence sensor or smart trainer")) {
+                    TrainingSensorsView()
+                }
+            }
+
             // #1300 tier 2: read-only "compare straps" card — how the two straps' most recent shared day
             // lines up per metric (agree / a little different / conflict), reusing the fusion tolerances.
             // Never mixes into a score (I2). Shown only when 2 WHOOP straps share a readable day.
@@ -409,6 +409,7 @@ private struct DevicesContent: View {
         .sheet(isPresented: $showAddWizard) {
             AddDeviceWizard(live: live) { showAddWizard = false }
                 .environmentObject(model)
+                .environmentObject(model.liveHR)
                 .environmentObject(live)
         }
         // Switch confirm
@@ -559,7 +560,7 @@ private struct DevicesContent: View {
 
     private var removedSection: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.sectionSpacing) {
-            sectionHead("REMOVED", trailing: String(localized: "Data kept"))
+            sectionHead(NoopVisualStyle.skin == .forge ? "Removed" : "REMOVED", trailing: String(localized: "Data kept"))
             ForEach(removedDevices) { device in
                 DeviceCard(
                     device: device,
@@ -868,8 +869,13 @@ private struct DeviceSyncStatusCard: View {
 // MARK: - Device card pill state (pure, testable)
 
 /// The device card's state-pill label/tone/pulsing, as a priority-ordered pure decision (#221): archived
+<<<<<<< HEAD
 /// beats everything; on the active card, reconnecting > bond-refused > live > not connected; a non-active
 /// card is "Paired". The order mirrors the Kotlin `devicePillState` in DevicesScreen.kt (see
+=======
+/// beats everything; on the active card, reconnecting > bond-refused > live > strap without a link > plain
+/// active (`expectsLink` is false for an import or a watch, in use without one); a non-active card is "Paired". Mirrors the Kotlin `devicePillState` in DevicesScreen.kt exactly (see
+>>>>>>> v13.2.0-dx
 /// `DevicePillStateTests` / the Kotlin `DevicePillStateTest`), so a future edit to either side can't
 /// silently reorder "Connected · not paired" vs "Active · Live" without a test catching it. The last word differs:
 /// here a device without a link says so, and only one that never has a link (`hasLink`, an Apple Watch) is "In use".
@@ -880,6 +886,7 @@ struct DevicePillState: Equatable {
     var showsDot: Bool = true
 
     static func resolve(isArchived: Bool, isActive: Bool, isReconnecting: Bool,
+<<<<<<< HEAD
                          bondRefused: Bool, isLiveConnected: Bool, hasLink: Bool = true) -> DevicePillState {
         if isArchived { return DevicePillState(label: "Removed", tone: .neutral, showsDot: false) }
         guard isActive else { return DevicePillState(label: "Paired", tone: .neutral) }
@@ -888,6 +895,18 @@ struct DevicePillState: Equatable {
         if isLiveConnected { return DevicePillState(label: "Active · Live", tone: .positive, pulsing: true) }
         return hasLink ? DevicePillState(label: "Not connected", tone: .neutral)
             : DevicePillState(label: "In use", tone: .positive)
+=======
+                         bondRefused: Bool, isLiveConnected: Bool,
+                         expectsLink: Bool = false) -> DevicePillState {
+        if isArchived { return DevicePillState(label: String(localized: "Removed"), tone: .neutral, showsDot: false) }
+        guard isActive else { return DevicePillState(label: String(localized: "Paired"), tone: .neutral) }
+        if isReconnecting { return DevicePillState(label: String(localized: "Reconnecting…"), tone: .warning, pulsing: true) }
+        if bondRefused { return DevicePillState(label: String(localized: "Connected · not paired"), tone: .warning) }
+        if isLiveConnected { return DevicePillState(label: String(localized: "Active · Live"), tone: .positive, pulsing: true) }
+        // A green "Active" on the strap in use read as "connected" while nothing came in (tester, 2026-12-24).
+        if expectsLink { return DevicePillState(label: String(localized: "Not connected"), tone: .warning) }
+        return DevicePillState(label: String(localized: "Active"), tone: .positive)
+>>>>>>> v13.2.0-dx
     }
 }
 
@@ -928,17 +947,15 @@ private struct DeviceCard: View {
     var liveFirmware: String? = nil
     /// The active+connected strap's observed banked-history record layout (`hist_version`).
     var liveHistoryLayout: Int? = nil
-    /// #987: the active+connected strap's clock-state line ("Clock latched: yes · last frame 12s ago"),
-    /// nil for every other card. Built by the parent off the same pure ConnectionReadout parsers the
-    /// Test Centre Connection panel binds, so the two readouts can never disagree.
-    var liveClockLine: String? = nil
-    /// #987: the plain-words warning when the strap RTC reads ~1970/71 (never set, so it banks no
-    /// history) - the single most common "no history" root cause, surfaced where the user looks first.
-    var liveClockWarning: String? = nil
+    /// The active strap's lock state and whether it gives its stored history, nil for every other card.
+    var liveStrapLock: StrapLockInfo? = nil
     var dimmed: Bool = false
     var onMakeActive: () -> Void
     var onRename: () -> Void
     var onRemove: (() -> Void)?
+    /// Connect and disconnect by hand, the way back when the automatic reconnect stays stuck (WHOOP only).
+    var onConnect: (() -> Void)? = nil
+    var onDisconnect: (() -> Void)? = nil
     /// Restart the strap (WHOOP-only, connected-only; confirmation-gated by the parent). nil for a
     /// non-WHOOP source or a device that isn't the live-connected one. (#166)
     var onReboot: (() -> Void)? = nil
@@ -1040,27 +1057,20 @@ private struct DeviceCard: View {
                     .accessibilityLabel(hint)
                 }
 
+                // The strap in use without a link: the way back on the card, not only in its menu.
+                if isActive, !isLiveConnected, !isReconnecting, let onConnect {
+                    Button("Reconnect") { onConnect() }
+                        .buttonStyle(NoopButtonStyle(.secondary, fullWidth: true))
+                }
+
                 // Live battery for the active+connected device, shown as a liquid tube that fills to the
                 // charge — same surface for WHOOP / strap / FTMS. The tube reads the charge band's colour.
                 if let pct = liveBatteryPct {
                     batteryTube(pct)
                 }
 
-                // #987: strap clock state for the active+connected strap - "clock latched" + frame
-                // freshness, with the plain amber 1970/71 warning when the RTC was never set (the strap
-                // banks no history in that state, which otherwise looks like a NOOP sync bug).
-                if let clockLine = liveClockLine {
-                    Text(clockLine)
-                        .font(StrandFont.footnote)
-                        .foregroundStyle(StrandPalette.textTertiary)
-                        .accessibilityLabel(clockLine)
-                }
-                if let warning = liveClockWarning {
-                    Text(warning)
-                        .font(StrandFont.footnote)
-                        .foregroundStyle(StrandPalette.statusWarningForeground)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel(warning)
+                if let access = liveStrapLock?.access {
+                    StrapHistoryAccessNote(access: access)
                 }
 
                 HStack(spacing: 6) {
@@ -1074,6 +1084,14 @@ private struct DeviceCard: View {
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textSecondary)
                             .accessibilityLabel("Firmware version \(fw)")
+                    }
+                    // The strap's own lock state (revision-3 hello), in plain words beside the firmware, so a
+                    // wearer sees it without the strap log.
+                    if let lock = liveStrapLock?.lockState, lock == "locked" || lock == "unlocked" {
+                        Text("·").font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
+                        Text(lock == "locked" ? String(localized: "Strap locked") : String(localized: "Strap unlocked"))
+                            .font(StrandFont.footnote.weight(lock == "locked" ? .semibold : .regular))
+                            .foregroundStyle(lock == "locked" ? StrandPalette.statusWarningForeground : StrandPalette.textSecondary)
                     }
                     // #592: strap pack voltage beside the percent, when the battery event has reported it.
                     if let mv = liveBatteryMv {
@@ -1214,7 +1232,12 @@ private struct DeviceCard: View {
     private var pillState: DevicePillState {
         DevicePillState.resolve(isArchived: device.status == .archived, isActive: isActive,
                                  isReconnecting: isReconnecting, bondRefused: bondRefused,
+<<<<<<< HEAD
                                  isLiveConnected: isLiveConnected, hasLink: device.sourceKind != .liveAppleWatch)
+=======
+                                 isLiveConnected: isLiveConnected,
+                                 expectsLink: SourceCoordinator.isWhoop(device))
+>>>>>>> v13.2.0-dx
     }
 
     private var statePill: some View {
@@ -1246,6 +1269,14 @@ private struct DeviceCard: View {
                     }
                 }
             } else {
+                if let onConnect, let onDisconnect {
+                    if isLiveConnected {
+                        Button { onDisconnect() } label: { Label("Disconnect", systemImage: "xmark.circle") }
+                    } else {
+                        Button { onConnect() } label: { Label("Reconnect", systemImage: "arrow.triangle.2.circlepath") }
+                    }
+                    Divider()
+                }
                 if !isActive && !device.isImportSource {
                     Button { onMakeActive() } label: { Label("Make active", systemImage: "bolt.fill") }
                 }
@@ -1322,12 +1353,16 @@ private struct DeviceCard: View {
         }
     }
 
+    /// The strap is the band, not a watch: drawn as one, it read as a second watch in the list.
     private var icon: String {
         if device.sourceKind == .ftms { return "figure.run.treadmill" }
         if device.sourceKind == .huami { return "waveform.path.ecg.rectangle" }
-        if device.sourceKind == .liveAppleWatch { return "applewatch" }
+        // Health's row names the wearable it reads (`AppleWatchDevice.device`): only an Apple Watch is drawn as one.
+        if device.sourceKind == .liveAppleWatch {
+            return AppleWatchDevice.otherSource(device.model) ? "waveform.path.ecg.rectangle" : "applewatch"
+        }
         if device.sourceKind == .oura { return "circle.circle" }
-        return SourceCoordinator.isWhoop(device) ? "applewatch.side.right" : "heart.circle"
+        return SourceCoordinator.isWhoop(device) ? "sensor.tag.radiowaves.forward" : "heart.circle"
     }
 
     /// The honest, per-model capability + function summary for this device's card.
@@ -1456,11 +1491,14 @@ struct DeviceCapabilityProfile {
                 (.steps, String(localized: "Steps")), (.spo2, String(localized: "Blood oxygen")), (.skinTemp, String(localized: "Wrist temp")),
             ]
             let captures = labels.filter { d.capabilities.contains($0.0) }.map { $0.1 }.joined(separator: " · ")
+            let other = AppleWatchDevice.otherSource(d.model)
             return DeviceCapabilityProfile(
-                displayModel: "Apple Watch",
+                displayModel: other ? d.model : "Apple Watch",
                 captures: captures.isEmpty ? String(localized: "Calibrating, no data yet") : captures,
                 powers: String(localized: "Powers Rest, Effort, Fitness Age and steps, plus Charge once recovery calibrates"),
-                footnote: String(localized: "Computed live from your Apple Watch via Health. Recovery needs about a week of nights to calibrate, and every watch-derived score is labelled with its confidence. Only the metrics your watch actually records are listed above."))
+                footnote: other
+                    ? String(localized: "Only the readings this device has delivered are listed. Recovery needs about a week of nights to calibrate.")
+                    : String(localized: "Computed live from your Apple Watch via Health. Recovery needs about a week of nights to calibrate, and every watch-derived score is labelled with its confidence. Only the metrics your watch actually records are listed above."))
         }
         // Generic heart-rate strap: live HR + R-R only; drives the live console + Effort, nothing nightly.
         // (Same WHOOP test as SourceCoordinator.isWhoop, inlined so this stays nonisolated.)
@@ -1480,7 +1518,7 @@ struct DeviceCapabilityProfile {
                 displayModel: "WHOOP 5.0 / MG",
                 captures: String(localized: "Heart rate · HRV · Blood oxygen · Skin temp* · Resp rate* · Steps* · Sleep · Strain · Battery"),
                 powers: whoopPowers,
-                footnote: String(localized: "* worked out on this iPhone: skin temp is a nightly ±°C deviation, steps are a raw motion count (#78). Blood oxygen is read at night and shown, never used in a score."))
+                footnote: String(localized: "* worked out on this device: skin temp is a nightly ±°C deviation, steps are a raw motion count. Blood oxygen is read at night and shown, never used in a score."))
         }
         // WHOOP 4.0 — NOOP's primary band; no steps over BLE.
         if model.contains("4") {
@@ -1976,7 +2014,7 @@ struct DeviceCardCatalog: View {
     }
 
     private static func watch(_ caps: Set<Metric>) -> PairedDevice {
-        PairedDevice(id: "apple-health", brand: "Apple", model: "Apple Watch", nickname: nil,
+        PairedDevice(id: HealthPlatformDevice.appleWatch, brand: "Apple", model: "Apple Watch", nickname: nil,
                      peripheralId: nil, sourceKind: .liveAppleWatch, capabilities: caps,
                      status: .paired, addedAt: 0, lastSeenAt: 0)
     }
@@ -2080,9 +2118,23 @@ struct BondRefusedDemoScreen: View {
     let model = AppModel()
     return DevicesView()
         .environmentObject(model)
+        .environmentObject(model.liveHR)
         .environmentObject(model.live)
         .frame(width: 480, height: 760)
         .background(StrandPalette.surfaceBase)
         .preferredColorScheme(.dark)
 }
 #endif
+
+/// The active strap's own lock state and the resolved history access, for its Devices card (`StrapHistoryAccess`).
+struct StrapLockInfo: Equatable {
+    let access: StrapHistoryAccess
+    let lockState: String?
+
+    /// Only for the active WHOOP; nil for every other card.
+    @MainActor static func active(_ device: PairedDevice, live: LiveState) -> StrapLockInfo? {
+        guard device.status == .active, SourceCoordinator.isWhoop(device) else { return nil }
+        let isWhoop5 = DeviceFamily.isWhoop5Registry(model: device.model, brand: device.brand)
+        return StrapLockInfo(access: StrapHistoryAccess.current(live, isWhoop5: isWhoop5), lockState: live.strapLockState)
+    }
+}

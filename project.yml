@@ -17,11 +17,19 @@ configFiles:
   Release: Config/BundleId.xcconfig
 settings:
   base:
+<<<<<<< HEAD
     MARKETING_VERSION: "13.1.6"
     # iOS build number (CFBundleVersion). GLOBAL so the iOS app AND its widget extension inherit the
     # SAME value — they must match or iOS warns "extension version must match parent app" (#416).
     # macOS sets its own CFBundleVersion on the Strand target and is unaffected by this.
     CURRENT_PROJECT_VERSION: "341"
+=======
+    MARKETING_VERSION: "13.2.0"
+    # iOS build number (CFBundleVersion). GLOBAL so the iOS app AND its widget extension inherit the
+    # SAME value — they must match or iOS warns "extension version must match parent app" (#416).
+    # macOS sets its own CFBundleVersion on the Strand target and is unaffected by this.
+    CURRENT_PROJECT_VERSION: "338"
+>>>>>>> v13.2.0-dx
     # WHICH BUILD this is, surfaced to runtime as the NOOPBuildStamp Info.plist key and read by
     # LiveState.buildStamp (Android's twin is BuildIdentity). Empty here on purpose: a build gets a
     # stamp only when the builder gives it one, and the readouts say "no build stamp" otherwise rather
@@ -88,6 +96,10 @@ packages:
     path: Packages/StrandCore
   StrandTraining:
     path: Packages/StrandTraining
+  # The self-hosted push and its agent inbox, shared with Android (docs/AGENT_BRIDGE.md). iPhone only on the
+  # Apple side; the Mac has no push.
+  StrandPush:
+    path: Packages/StrandPush
   # The iPhone <-> Apple Watch contract (bundle, writes, acks, outbox, training pack). Foundation and
   # StrandTraining only; tested with `swift test`.
   StrandWatchLink:
@@ -379,6 +391,10 @@ targets:
           # The automatic Hevy import. Default OFF: submitted only while the wearer chose an interval and a
           # Hevy key is stored. A refresh task; the foreground catches up on any run iOS skips.
           - $(PRODUCT_BUNDLE_IDENTIFIER).hevyimport
+          # The Experimental self-hosted push (docs/AGENT_BRIDGE.md). Default OFF: submitted only while push is
+          # switched on with an endpoint and token. A refresh task; iOS decides whether and when it runs, and
+          # the app also pushes when it opens and after a strap sync.
+          - $(PRODUCT_BUNDLE_IDENTIFIER).selfhostedpush
           # The opt-in scheduled morning brief. Default OFF and gated on a configured Coach with data
           # consent, so an install that never turns it on never submits this request at all. Submitted
           # for no-earlier-than the chosen time; iOS decides when the wake actually lands.
@@ -474,6 +490,7 @@ targets:
       - package: PolarProtocol
       - package: StrandWatchLink
       - package: StrandUtterance
+      - package: StrandPush
       - framework: Vendor/Nomic/llama.xcframework
         embed: true
       # The canonical Apple build is complete. Release packaging derives the free-Apple-ID
@@ -614,6 +631,8 @@ targets:
         # Keeps a running workout (and its sensors) alive with the wrist down.
         WKBackgroundModes:
           - workout-processing
+          # The wake-up alarm on the watch for a wearer without a strap (WatchSmartAlarm).
+          - alarm
         # A tap on a complication, a Smart Stack card or a control opens the matching page
         # (WatchDeepLink in StrandWatchLink).
         CFBundleURLTypes:

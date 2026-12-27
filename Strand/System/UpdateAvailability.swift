@@ -58,8 +58,10 @@ enum UpdateAvailability {
     /// which on iOS may be entirely reasonable, since acting means AltStore or a re-sign — is not told
     /// again tomorrow, and the day after. An app that nags about something the user cannot act on quickly
     /// teaches people to ignore the bell, which costs more than the feature is worth.
-    static func shouldPost(latest: String, current: String, lastPostedVersion: String?) -> Bool {
-        guard VersionCheck.isNewer(latest, than: current) else { return false }
+    /// [newer] is the update check's own answer, which for a testing build also counts a later release of
+    /// the same version (`BuildFreshness`); without it the version numbers decide.
+    static func shouldPost(latest: String, current: String, lastPostedVersion: String?, newer: Bool? = nil) -> Bool {
+        guard newer ?? VersionCheck.isNewer(latest, than: current) else { return false }
         return latest != lastPostedVersion
     }
 
@@ -73,8 +75,15 @@ enum UpdateAvailability {
     ///
     /// Must be evaluated even when the toggle is OFF: someone can post a row, switch the check off, then
     /// update — and the stale row would otherwise outlive the feature that made it.
-    static func shouldPruneAnnouncement(lastPostedVersion: String?, current: String) -> Bool {
+    /// [builtAfterRelease] is `BuildFreshness.builtAfterRelease` for the announced release, nil when its publication
+    /// day is unknown (a row posted before that day was kept): only a testing build of the same version made on a
+    /// later day than the release has caught up with it.
+    static func shouldPruneAnnouncement(lastPostedVersion: String?, current: String, testingBuild: Bool = false,
+                                        builtAfterRelease: Bool? = nil) -> Bool {
         guard let posted = lastPostedVersion, !posted.isEmpty else { return false }
+        // A testing build told about the release of its own version has caught up with it only once it was made
+        // after that release; without the release's day, only the release itself (stamped `release`) has.
+        if testingBuild && !VersionCheck.isNewer(current, than: posted) { return builtAfterRelease == true }
         return !VersionCheck.isNewer(posted, than: current)
     }
 
@@ -112,6 +121,8 @@ enum UpdateWatch {
         static let enabled = "updates.autoCheck"
         static let lastCheckedAt = "updates.lastCheckedAt"
         static let lastPostedVersion = "updates.lastPostedVersion"
+        /// GitHub's `published_at` of the announced release, so a later testing build can tell it caught up.
+        static let lastPostedPublishedAt = "updates.lastPostedPublishedAt"
     }
 
     /// The real marketing version straight from the bundle (CFBundleShortVersionString, set from
@@ -142,12 +153,18 @@ enum UpdateWatch {
         let d = UserDefaults.standard
         // Runs before every guard below, including the toggle: a stale announcement must not outlive the
         // feature that posted it (see `shouldPruneAnnouncement`).
+        let stamp = BuildFreshness.parse(LiveState.buildStamp)
+        let posted = d.string(forKey: Keys.lastPostedVersion)
+        let postedPublishedAt = d.string(forKey: Keys.lastPostedPublishedAt)
+        let builtAfterRelease = BuildFreshness.builtAfterRelease(publishedAt: postedPublishedAt, stamp: stamp)
         if UpdateAvailability.shouldPruneAnnouncement(
-            lastPostedVersion: d.string(forKey: Keys.lastPostedVersion), current: currentVersion) {
+            lastPostedVersion: posted, current: currentVersion,
+            testingBuild: stamp?.isTesting ?? false, builtAfterRelease: builtAfterRelease) {
             for item in UpdateStore.shared.items where item.kind == .newVersion {
                 UpdateStore.shared.remove(item.id)
             }
             d.removeObject(forKey: Keys.lastPostedVersion)
+            d.removeObject(forKey: Keys.lastPostedPublishedAt)
         }
         guard !inFlight else { return }
         guard UpdateAvailability.shouldCheckNow(enabled: isEnabled,
@@ -163,9 +180,11 @@ enum UpdateWatch {
             guard let release = await UpdateChecker.fetchLatest() else { return }
             guard UpdateAvailability.shouldPost(latest: release.version,
                                                 current: currentVersion,
-                                                lastPostedVersion: d.string(forKey: Keys.lastPostedVersion))
+                                                lastPostedVersion: d.string(forKey: Keys.lastPostedVersion),
+                                                newer: UpdateChecker.isNewer(release, than: currentVersion))
             else { return }
             d.set(release.version, forKey: Keys.lastPostedVersion)
+            d.set(release.publishedAt, forKey: Keys.lastPostedPublishedAt)
             // Localized HERE, at the platform edge, so the row reads in the user's language like the
             // What's New row beside it. `composeMessage` only assembles what it is handed.
             let body = String(localized: "You're on \(currentVersion). Open Settings and use Check for updates to see what's new and download \(release.version).")

@@ -38,7 +38,7 @@ enum GoalSafetyGate {
         let verdict: Verdict
         /// The implied rate in the goal's own unit per week (signed: negative = a decrease).
         let ratePerWeek: Double?
-        /// Human phrasing of the rate, e.g. "2.5 kg/week (3.1% of body weight)".
+        /// Human phrasing of the rate in the app's language (`GoalPaceText`), e.g. "2.50 kg/week (3.1% of your body weight every week)".
         let rateDescription: String?
         /// What to tell the user. nil when `.ok` / `.notApplicable`.
         let warning: String?
@@ -71,7 +71,13 @@ enum GoalSafetyGate {
 
     /// Assess the rate `goal` implies. `bodyWeightKg` comes from the user's profile and is only used
     /// for weight goals (to normalise the rate); pass whatever the profile holds.
-    static func assess(goal: CoachGoal, bodyWeightKg: Double, now: Date = Date()) -> Assessment {
+    ///
+    /// `currentWeightKg` is what the wearer weighs now, where that is known. The rate still ahead is what is judged:
+    /// from there to the target in the weeks left. From the goal's start instead, a goal begun months ago at 100 kg,
+    /// now at 90 with 85 as its target, was warned about 15 kg in the weeks left for 5. Without it (no weigh-in) the
+    /// start stands in, as for a goal set today.
+    static func assess(goal: CoachGoal, bodyWeightKg: Double, currentWeightKg: Double? = nil,
+                       now: Date = Date()) -> Assessment {
         let none = Assessment(verdict: .notApplicable, ratePerWeek: nil,
                               rateDescription: nil, warning: nil)
         guard goal.kind.isQuantified,
@@ -80,13 +86,15 @@ enum GoalSafetyGate {
               let weeks = goal.weeksRemaining(from: now), weeks > 0
         else { return none }
 
-        let change = target - baseline
+        let change = target - (goal.kind == .weight ? currentWeightKg ?? baseline : baseline)
         let ratePerWeek = change / weeks
         guard abs(change) > 0 else { return none }
+        // Already past the target: nothing is left to lose or gain, so there is no pace.
+        if goal.kind == .weight, change * (target - baseline) <= 0 { return none }
 
         switch goal.kind {
         case .weight:
-            return assessWeight(ratePerWeek: ratePerWeek, bodyWeightKg: bodyWeightKg)
+            return assessWeight(ratePerWeek: ratePerWeek, bodyWeightKg: currentWeightKg ?? bodyWeightKg)
         case .run:
             return assessRunVolume(ratePerWeek: ratePerWeek, baseline: baseline)
         case .hardSets:
@@ -107,32 +115,25 @@ enum GoalSafetyGate {
         guard bodyWeightKg > 0 else {
             return Assessment(verdict: .notApplicable,
                               ratePerWeek: ratePerWeek,
-                              rateDescription: String(format: "%.2f kg/week", abs(ratePerWeek)),
-                              warning: "Add your body weight in your profile and I can sense-check this rate.")
+                              rateDescription: GoalPaceText.weightRate(ratePerWeek),
+                              warning: GoalPaceText.weightMissing)
         }
         let fraction = abs(ratePerWeek) / bodyWeightKg
-        let desc = String(format: "%.2f kg/week (%.1f%% of body weight per week)",
-                          abs(ratePerWeek), fraction * 100)
-        let direction = ratePerWeek < 0 ? "lose" : "gain"
+        let desc = GoalPaceText.weightRate(ratePerWeek, bodyWeightFraction: fraction)
 
         if fraction > weightVeryAggressiveFraction {
             return Assessment(
                 verdict: .veryAggressive,
                 ratePerWeek: ratePerWeek,
                 rateDescription: desc,
-                warning: "That works out to \(desc) — well beyond the pace usually considered "
-                    + "sustainable. There are real reasons to \(direction) faster than usual (a "
-                    + "deliberate cut, a high starting weight, medical supervision), so this is your "
-                    + "call — but tell me why and I'll note it. Either way: I plan your training, not "
-                    + "your nutrition, which is where most of this is actually decided.")
+                warning: GoalPaceText.weightFarTooFast(rate: desc, losing: ratePerWeek < 0))
         }
         if fraction > weightAggressiveFraction {
             return Assessment(
                 verdict: .aggressive,
                 ratePerWeek: ratePerWeek,
                 rateDescription: desc,
-                warning: "That's \(desc) — on the brisk side. Doable, but keep an eye on recovery, and "
-                    + "remember I plan your training, not your nutrition.")
+                warning: GoalPaceText.weightBrisk(rate: desc))
         }
         return Assessment(verdict: .ok, ratePerWeek: ratePerWeek, rateDescription: desc, warning: nil)
     }
@@ -147,35 +148,30 @@ enum GoalSafetyGate {
     /// From a standing start (no baseline sets) there is no percentage to take, and the honest lens is
     /// feasibility rather than safety — the same carve-out `assessRunVolume` makes.
     private static func assessSetVolume(ratePerWeek: Double, baseline: Double) -> Assessment {
-        let desc = String(format: "%.1f sets/week", abs(ratePerWeek))
+        let desc = GoalPaceText.setRate(ratePerWeek)
         guard ratePerWeek > 0, baseline > 0 else {
             return Assessment(verdict: .ok, ratePerWeek: ratePerWeek, rateDescription: desc, warning: nil)
         }
         let fraction = ratePerWeek / baseline
-        let pct = String(format: "%.0f%%", fraction * 100)
         if fraction > setVolumeVeryAggressiveFraction {
             return Assessment(
                 verdict: .veryAggressive,
                 ratePerWeek: ratePerWeek,
                 rateDescription: desc,
-                warning: "That means adding about +\(pct) of your weekly sets every week (\(desc)) — a "
-                    + "steep ramp for connective tissue, which adapts more slowly than muscle does. If "
-                    + "that is deliberate, tell me and I'll note it; otherwise a later date buys a lot.")
+                warning: GoalPaceText.setsFarTooFast(fraction: fraction, rate: desc))
         }
         if fraction > setVolumeAggressiveFraction {
             return Assessment(
                 verdict: .aggressive,
                 ratePerWeek: ratePerWeek,
                 rateDescription: desc,
-                warning: "That's about +\(pct) of your weekly sets per week (\(desc)) — a little above "
-                    + "the ~10%/week convention. Workable while you're recovering well; I'll watch your "
-                    + "set load ratio.")
+                warning: GoalPaceText.setsBrisk(fraction: fraction, rate: desc))
         }
         return Assessment(verdict: .ok, ratePerWeek: ratePerWeek, rateDescription: desc, warning: nil)
     }
 
     private static func assessRunVolume(ratePerWeek: Double, baseline: Double) -> Assessment {
-        let desc = String(format: "%.1f km/week", abs(ratePerWeek))
+        let desc = GoalPaceText.distanceRate(ratePerWeek)
         // Only a build-up carries progression risk; scaling back does not.
         guard ratePerWeek > 0 else {
             return Assessment(verdict: .ok, ratePerWeek: ratePerWeek, rateDescription: desc, warning: nil)
@@ -186,23 +182,19 @@ enum GoalSafetyGate {
             return Assessment(verdict: .ok, ratePerWeek: ratePerWeek, rateDescription: desc, warning: nil)
         }
         let fraction = ratePerWeek / baseline
-        let pct = String(format: "%.0f%%", fraction * 100)
         if fraction > runVolumeVeryAggressiveFraction {
             return Assessment(
                 verdict: .veryAggressive,
                 ratePerWeek: ratePerWeek,
                 rateDescription: desc,
-                warning: "That needs about +\(pct) volume per week (\(desc)) — a steep ramp, and ramping "
-                    + "is where running injuries usually come from. If you have a reason to push it "
-                    + "anyway, tell me and I'll note it; otherwise a later date would buy a lot of safety.")
+                warning: GoalPaceText.runningFarTooFast(fraction: fraction, rate: desc))
         }
         if fraction > runVolumeAggressiveFraction {
             return Assessment(
                 verdict: .aggressive,
                 ratePerWeek: ratePerWeek,
                 rateDescription: desc,
-                warning: "That's about +\(pct) volume per week (\(desc)) — a touch above the ~10%/week "
-                    + "convention. Workable if you're feeling good; I'll watch your load ratio.")
+                warning: GoalPaceText.runningBrisk(fraction: fraction, rate: desc))
         }
         return Assessment(verdict: .ok, ratePerWeek: ratePerWeek, rateDescription: desc, warning: nil)
     }

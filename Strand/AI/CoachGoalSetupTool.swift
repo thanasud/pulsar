@@ -152,6 +152,10 @@ extension AICoachEngine {
         } else {
             tags = existing?.motivationTags ?? []
         }
+        // A start day supplies the start's weight. A start the coach was given instead takes its place, or the goal
+        // would count from a day at a weight nobody weighed then.
+        var measure = existing?.measure
+        if baseline != existing?.baseline { measure?.startDay = nil }
         let goal = CoachGoal(id: existing?.id ?? UUID(), kind: kind, title: title,
                              baseline: baseline, target: target, targetDate: targetDate,
                              status: .active, motivation: existing?.motivation ?? "",
@@ -162,7 +166,7 @@ extension AICoachEngine {
                              // An update of a catalog goal keeps what it measures; dropping these turned
                              // it into a goal without a page.
                              milestones: existing?.milestones ?? [],
-                             templateId: existing?.templateId, measure: existing?.measure)
+                             templateId: existing?.templateId, measure: measure)
         return .init(value: .init(operation: operation, editingId: existing?.id, goal: goal,
                                  baselineEvidence: baselineEvidence), error: nil)
     }
@@ -359,10 +363,15 @@ extension AICoachEngine {
         return nil
     }
 
-    private static func parseSetupDay(_ text: String) -> Date? {
-        let parts = text.split(separator: "-").compactMap { Int($0) }
+    /// Noon of a `yyyy-MM-dd` day, or nil unless it is a real calendar day: the calendar would otherwise roll a
+    /// coach's "2026-02-30" into 2 March and set the goal on a day nobody named.
+    nonisolated static func parseSetupDay(_ text: String) -> Date? {
+        let parts = DayKeyNumbers.of(text)
         guard parts.count == 3 else { return nil }
-        return Calendar.autoupdatingCurrent.gregorianForDayKeys.date(from: DateComponents(year: parts[0], month: parts[1],
-                                                                       day: parts[2], hour: 12))
+        let calendar = Calendar.autoupdatingCurrent.gregorianForDayKeys
+        guard let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+        else { return nil }
+        let back = calendar.dateComponents([.year, .month, .day], from: date)
+        return back.year == parts[0] && back.month == parts[1] && back.day == parts[2] ? date : nil
     }
 }

@@ -71,6 +71,8 @@ struct StudioStartSheet: View {
     let hasCoach: Bool
     let offerWalk: Bool
     let offerRun: Bool
+    /// The plans of one kind only; the Studio's own page leaves them to the Training tab.
+    var offerSingle = true
     let pick: (StudioStartChoice) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -157,22 +159,24 @@ struct StudioStartSheet: View {
                         .disabled(!hasCoach)
                         .opacity(hasCoach ? 1 : 0.5)
                     }
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(String(localized: "Just one kind"))
-                            .font(ForgeFont.section).foregroundStyle(ForgeColor.text)
-                            .accessibilityAddTraits(.isHeader)
-                        ForgeGroup {
-                            row(.strength, symbol: "dumbbell.fill", tint: StudioKind.tint(.strength).color,
-                                title: TrainingFlagshipText.strengthPlan, subtitle: TrainingFlagshipText.strengthPlanPitch)
-                            if offerWalk {
-                                ForgeRowDivider(inset: 72)
-                                row(.walk, symbol: "figure.walk", tint: StudioKind.tint(.walking).color,
-                                    title: TrainingFlagshipText.planName(.walk), subtitle: TrainingFlagshipText.walkPlanPitch)
-                            }
-                            if offerRun {
-                                ForgeRowDivider(inset: 72)
-                                row(.run, symbol: "figure.run", tint: StudioKind.tint(.running).color,
-                                    title: TrainingFlagshipText.planName(.run), subtitle: TrainingFlagshipText.runPlanPitch)
+                    if offerSingle {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(String(localized: "Just one kind"))
+                                .font(ForgeFont.section).foregroundStyle(ForgeColor.text)
+                                .accessibilityAddTraits(.isHeader)
+                            ForgeGroup {
+                                row(.strength, symbol: "dumbbell.fill", tint: StudioKind.tint(.strength).color,
+                                    title: TrainingFlagshipText.strengthPlan, subtitle: TrainingFlagshipText.strengthPlanPitch)
+                                if offerWalk {
+                                    ForgeRowDivider(inset: 72)
+                                    row(.walk, symbol: "figure.walk", tint: StudioKind.tint(.walking).color,
+                                        title: TrainingFlagshipText.planName(.walk), subtitle: TrainingFlagshipText.walkPlanPitch)
+                                }
+                                if offerRun {
+                                    ForgeRowDivider(inset: 72)
+                                    row(.run, symbol: "figure.run", tint: StudioKind.tint(.running).color,
+                                        title: TrainingFlagshipText.planName(.run), subtitle: TrainingFlagshipText.runPlanPitch)
+                                }
                             }
                         }
                     }
@@ -309,7 +313,7 @@ struct StudioSystemDetail: View {
                     Text(String(localized: "A usual week")).font(ForgeFont.section).foregroundStyle(ForgeColor.text)
                         .accessibilityAddTraits(.isHeader)
                     weekStrip
-                    Text(String(localized: "You change the days and minutes on the next step."))
+                    Text(String(localized: "The figures are minutes. You change the days and minutes on the next step."))
                         .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 }
             }

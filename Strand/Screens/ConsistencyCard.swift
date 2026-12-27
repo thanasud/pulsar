@@ -32,7 +32,7 @@ struct ConsistencyCard: View {
                 label: "Consistency",
                 value: pctValue(cons.latest),
                 caption: tileCaption(latestDay: cons.latestDay, latest: cons.latest,
-                                     typical: cons.typical, suffix: "%"),
+                                     typical: cons.typical, suffix: UnitFormatter.percentSuffix),
                 accent: cons.latest.map { StrandPalette.recoveryColor($0) } ?? StrandPalette.textPrimary,
                 sparkline: spark(cons.series),
                 sparkColor: StrandPalette.metricCyan)
@@ -43,7 +43,7 @@ struct ConsistencyCard: View {
     // MARK: - Tile formatting (verbatim lift of the NightDetailCard "Consistency" tile helpers)
 
     private func pctValue(_ v: Double?) -> String {
-        v.map { "\(Int($0.rounded()))%" } ?? "—"
+        v.map { UnitFormatter.percent($0) } ?? "—"
     }
 
     /// #1946: a carried prior-day value is stamped "Carried · <date>" instead of "vs typical".
@@ -61,7 +61,7 @@ struct ConsistencyCard: View {
         let diff = latest - typical
         let sign = diff >= 0 ? "+" : "−"
         let mag = abs(diff)
-        let num = decimals == 0 ? "\(Int(mag.rounded()))" : String(format: "%.\(decimals)f", mag)
+        let num = decimals == 0 ? "\(Int(mag.rounded()))" : UnitFormatter.localizedMark(String(format: "%.\(decimals)f", mag))
         return String(localized: "\(sign)\(num)\(suffix) vs typical")
     }
 

@@ -507,4 +507,19 @@ final class StrengthProgressTests: XCTestCase {
         XCTAssertEqual(bench.bestE1RM?.value ?? 0, 93.333, accuracy: 0.01)
         XCTAssertNil(p.exercise("squat"))
     }
+
+    /// A watch that spent the night away from the phone still holds yesterday's pack.
+    func testRoutinesPlannedForAnotherDayAreNotTodays() {
+        let id = UUID()
+        func pack(_ day: String?) -> WatchTrainingPack {
+            WatchTrainingPack(revision: "", routines: [], exercises: [], history: [], plannedRoutineIds: [id],
+                              settings: .init(weightUnit: "kg", defaultRestSeconds: 120, autoStartRest: true),
+                              cardioSports: [], plannedDay: day)
+        }
+        XCTAssertEqual(pack("2026-12-24").plannedRoutineIds(on: "2026-12-24"), [id])
+        XCTAssertEqual(pack("2026-12-24").plannedRoutineIds(on: "2026-12-25"), [])
+        XCTAssertEqual(pack(nil).plannedRoutineIds(on: "2026-12-25"), [id], "an older phone names no day")
+        XCTAssertNotEqual(WatchTrainingPack.revision(of: pack("2026-12-24")),
+                          WatchTrainingPack.revision(of: pack("2026-12-25")), "the next day has to be sent again")
+    }
 }

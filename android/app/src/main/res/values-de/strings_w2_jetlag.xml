@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w2_jetlag_title">Zeitzonenwechsel</string>
+    <string name="w2_jetlag_all_in">Zeitzonenwechsel planen</string>
+    <string name="w2_jetlag_all_in_sub">Licht- und Schlafzeiten für eine Reise</string>
+    <plurals name="w2_jetlag_hours_ahead">
+        <item quantity="one">%d Stunde später</item>
+        <item quantity="other">%d Stunden später</item>
+    </plurals>
+    <plurals name="w2_jetlag_hours_behind">
+        <item quantity="one">%d Stunde früher</item>
+        <item quantity="other">%d Stunden früher</item>
+    </plurals>
+    <string name="w2_jetlag_hm_ahead">%1$d h %2$d min später</string>
+    <string name="w2_jetlag_hm_behind">%1$d h %2$d min früher</string>
+    <string name="w2_jetlag_card_day">Tag %1$d von %2$d: %3$s als vorher.</string>
+    <string name="w2_jetlag_card_today">Heute: Tageslicht %1$s bis %2$s, gedämpftes Licht %3$s bis %4$s, ins Bett gegen %5$s.</string>
+    <string name="w2_jetlag_see_plan">Plan ansehen</string>
+    <string name="w2_jetlag_not_this_trip">Nicht für diese Reise</string>
+    <string name="w2_jetlag_not_this_trip_hint">Plan für diese Reise nicht mehr anbieten</string>
+    <string name="w2_jetlag_notification_title">Neue Zeitzone</string>
+    <string name="w2_jetlag_notification_body">Die Uhrzeit auf deinem Telefon ist jetzt %1$s. Forge hat einen Plan für Licht und Schlaf, damit deine innere Uhr nachkommt.</string>
+    <string name="w2_jetlag_channel">Zeitzonenwechsel</string>
+    <string name="w2_jetlag_day_of">Tag %1$d von %2$d deines Plans</string>
+    <string name="w2_jetlag_starts">Beginnt %1$s, %2$d Tage</string>
+    <string name="w2_jetlag_ended">Dieser Plan ist zu Ende. Deine innere Uhr sollte jetzt auf Ortszeit sein.</string>
+    <string name="w2_jetlag_pace">Deine innere Uhr verschiebt sich um etwa eine Stunde pro Tag. Dieser Plan verschiebt deinen Schlaf über %1$d Tage von der bisherigen Zeit zur Ortszeit.</string>
+    <string name="w2_jetlag_basis_standard">Er geht von einer Standardnacht aus, %1$s bis %2$s, weil der Strap noch nicht genug deiner Nächte gesehen hat.</string>
+    <string name="w2_jetlag_basis_nights">Er geht von deinem üblichen Schlaf vor der Reise aus, %1$s bis %2$s, abgelesen aus deinen letzten %3$d Nächten.</string>
+    <string name="w2_jetlag_guidance">Allgemeine Hinweise aus der Forschung zur inneren Uhr über Licht und Schlafzeiten, keine Messung deiner inneren Uhr. Die Zeiten sind Ortszeit an deinem Reiseziel.</string>
+    <string name="w2_jetlag_day">Tag %1$d</string>
+    <string name="w2_jetlag_today">Heute</string>
+    <string name="w2_jetlag_light">Hol dir Tageslicht von %1$s bis %2$s</string>
+    <string name="w2_jetlag_dim">Gedämpftes Licht von %1$s bis %2$s</string>
+    <string name="w2_jetlag_bed">Ins Bett gegen %1$s, aufstehen gegen %2$s</string>
+    <string name="w2_jetlag_coffee">Wenn du Kaffee trinkst, den letzten bis %1$s</string>
+    <string name="w2_jetlag_no_plan_needed">Deine innere Uhr liegt weniger als eine Stunde daneben und folgt innerhalb eines Tages, kein Plan nötig.</string>
+    <string name="w2_jetlag_plan_different">Eine andere Reise planen</string>
+    <string name="w2_jetlag_decline">Für diese Reise nicht anbieten</string>
+    <string name="w2_jetlag_decline_sub">Keine Karte auf Heute und keine Mitteilung</string>
+    <string name="w2_jetlag_remove">Reise entfernen</string>
+    <string name="w2_jetlag_remove_confirm">Diese Reise entfernen?</string>
+    <string name="w2_jetlag_cancel">Abbrechen</string>
+    <string name="w2_jetlag_empty_title">Keine Reise geplant</string>
+    <string name="w2_jetlag_empty_body">Reist du über Zeitzonen? Gib ein, wohin du reist und wann. Forge plant dann Licht und Schlaf Tag für Tag aus deinen üblichen Nächten. Wechselt dein Telefon die Zeitzone um zwei Stunden oder mehr, bietet Forge das von selbst an.</string>
+    <string name="w2_jetlag_plan_trip">Reise planen</string>
+    <string name="w2_jetlag_difference">Zeitunterschied</string>
+    <string name="w2_jetlag_same_time">Gleiche Zeit wie hier</string>
+    <string name="w2_jetlag_of_here">%1$s als hier</string>
+    <string name="w2_jetlag_travel_day">Reisetag</string>
+    <string name="w2_jetlag_only_difference">Gespeichert wird nur der Zeitunterschied, nie dein Reiseziel.</string>
+    <string name="w2_jetlag_make_plan">Plan erstellen</string>
+    <string name="w2_jetlag_choose">Auswählen</string>
+</resources>

@@ -49,6 +49,7 @@ import com.noop.core.StudioText
 import com.noop.ui.forge.Forge
 import com.noop.ui.forge.ForgeCard
 import com.noop.ui.forge.ForgeOverlayPage
+import com.noop.ui.forge.rememberDataKey
 import com.noop.ui.forge.ForgeTokens
 import com.noop.ui.forge.resolve
 import kotlinx.coroutines.Dispatchers
@@ -83,7 +84,8 @@ fun StudioActiveCard(revision: Int, onStartRoutine: (String) -> Unit, onStartRou
     var guided by remember { mutableStateOf<JSONObject?>(null) }
     // The card's `.task`: the week behind, the lighter week, feedback and signals read again; at 17:00 on a day the
     // tab stays open, "Your week" is read once more (`StudioWeekRecap.showing`).
-    LaunchedEffect(revision, refresh) {
+    val data = rememberDataKey("strength", "workouts")
+    LaunchedEffect(revision, refresh, data) {
         card = withContext(Dispatchers.IO) {
             CoreStudio.call(context, "studio.entry.activeCard", JSONObject().put("refresh", true))
         }
@@ -133,6 +135,7 @@ fun StudioActiveCard(revision: Int, onStartRoutine: (String) -> Unit, onStartRou
                     }
                 }
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    c.str("firstLine")?.let { Text(it, color = Forge.colors.text, style = Forge.type.body) }
                     StudioSeasonBand(weeks = c.optJSONArray("seasonWeeks").objects(), currentWeek = current,
                                      eventWeek = c.int("eventWeek"), selected = selected,
                                      onSelectedChange = { selected = it }, compact = true)
@@ -181,6 +184,8 @@ fun StudioActiveCard(revision: Int, onStartRoutine: (String) -> Unit, onStartRou
                             }
                         }
                     }
+                    TrainingWeatherLine(refresh)
+                    RaceLineCard(plan, bare = true) { refresh++; onChanged() }
                 }
             }
         }
@@ -205,9 +210,12 @@ fun StudioActiveCard(revision: Int, onStartRoutine: (String) -> Unit, onStartRou
         val close = { openPlan = false; refresh++; onChanged() }
         ForgeOverlayPage(onDismiss = close) {
             androidx.activity.compose.BackHandler { close() }
-            StudioPlanView(plan = plan, onClose = close, onStartRoutine = onStartRoutineFromSheet?.let { start ->
-                { routine: JSONObject -> close(); start(routine.optString("id")) }
-            }, heartRate = heartRate)
+            // A host of its own, so the plan keeps its place while one of its pages opens over it.
+            com.noop.ui.forge.ForgeOverlayHost {
+                StudioPlanView(plan = plan, onClose = close, onStartRoutine = onStartRoutineFromSheet?.let { start ->
+                    { routine: JSONObject -> close(); start(routine.optString("id")) }
+                }, heartRate = heartRate)
+            }
         }
     }
     guided?.let { script ->

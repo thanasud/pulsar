@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """analyze_v25_waveform.py — pin the WHOOP 4.0 *v25* historical PPG span from a capture corpus (#194).
 
+SETTLED since (DX23876/noop_forge#87): the window is an i32 LE sample @19 and 24 i16 LE deltas @23..70, about
+26 samples per second, and @73 is the upper half of a float, not gravity. The app stores the windows and
+derives no HR from them. The sweep below reads the deltas as samples and stays as the record of #194.
+
 Reimplemented from @vulnix0x4's PR #307 (RFC for #194); the 1440/N disproof is @ryanbr's.
 
 WHOOP 4.0's offloaded type-47 **v25** record carries an optical PPG waveform (PostHooks labels bytes

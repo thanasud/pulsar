@@ -19,7 +19,7 @@ public enum NativeWorkoutEngine {
                 let semantics = planned.loadSemantics
                     ?? ExerciseLoadSemantics.defaultValue(for: definition?.mode ?? .weightReps,
                                                           equipmentIds: definition?.equipmentIds ?? [])
-                return NativeWorkoutExercise(
+                var entry = NativeWorkoutExercise(
                     exerciseId: planned.exerciseId,
                     routineId: routine.id,
                     sets: plannedSets(planned.sets),
@@ -31,10 +31,17 @@ public enum NativeWorkoutEngine {
                         equipmentIds: definition?.equipmentIds ?? [], loadSemantics: semantics,
                         barWeightKg: planned.barWeightKg),
                     note: planned.note)
+                entry.warmupSteps = planned.warmupSteps
+                return entry
             }
         }
-        return WorkoutDraft(title: title, startedAt: startTs, plannedDay: day,
-                            routineIds: routines.map(\.id), exercises: entries, tracker: tracker)
+        var draft = WorkoutDraft(title: title, startedAt: startTs, plannedDay: day,
+                                 routineIds: routines.map(\.id), exercises: entries, tracker: tracker)
+        let circuits = routines.flatMap { $0.circuits ?? [] }.filter { plan in
+            entries.contains { $0.supersetId == plan.groupId }
+        }
+        if !circuits.isEmpty { draft.circuits = circuits.map { CircuitRun(plan: $0) } }
+        return draft
     }
 
     /// Converts routine targets into performed-set rows and links drop/rest-pause rows to the nearest
@@ -47,7 +54,7 @@ public enum NativeWorkoutEngine {
             var set = NativeWorkoutSet(index: offset, phase: plan.phase,
                 intensifier: plan.intensifier, weightKg: plan.targetWeightKg, reps: plan.repsMin,
                 targetDurationS: plan.targetDurationS, durationS: plan.targetDurationS,
-                distanceM: plan.targetDistanceM)
+                distanceM: plan.targetDistanceM, holdPerRepS: plan.holdPerRepS)
             if plan.phase == .work && (plan.intensifier == .dropSet || plan.intensifier == .restPause),
                let originIndex {
                 let cluster = result[originIndex].clusterId ?? UUID()
@@ -105,7 +112,7 @@ public enum NativeWorkoutEngine {
             rightReps: measurementSource?.rightReps,
             targetDurationS: measurementSource?.targetDurationS,
             durationS: measurementSource?.durationS,
-            distanceM: measurementSource?.distanceM))
+            distanceM: measurementSource?.distanceM, holdPerRepS: measurementSource?.holdPerRepS))
         touch(&draft)
     }
 
@@ -315,29 +322,172 @@ public enum NativeWorkoutEngine {
         touch(&draft)
     }
 
+    /// Moves an exercise up or down by `offset` places. An offset that would leave the list is refused, so the
+    /// first exercise cannot go up and the last cannot go down.
+    public static func moveExercise(_ id: UUID, by offset: Int, in draft: inout WorkoutDraft) throws {
+        guard let from = draft.exercises.firstIndex(where: { $0.id == id }) else {
+            throw WorkoutMutationError.exerciseNotFound
+        }
+        try moveExercise(id, to: from + offset, in: &draft)
+    }
+
+    /// The exercises that move together: the superset `id` is in, or the exercise alone, in their order.
+    private static func group(of id: UUID, in draft: WorkoutDraft) -> [NativeWorkoutExercise] {
+        guard let exercise = draft.exercises.first(where: { $0.id == id }) else { return [] }
+        guard let superset = exercise.supersetId else { return [exercise] }
+        return draft.exercises.filter { $0.supersetId == superset }
+    }
+
+    /// Whether `postponeExercise` would change anything: an exercise that already stands last has no later place.
+    public static func canPostpone(_ id: UUID, in draft: WorkoutDraft) -> Bool {
+        let ids = Set(group(of: id, in: draft).map(\.id))
+        guard let last = draft.exercises.last else { return false }
+        return !ids.isEmpty && !ids.contains(last.id)
+    }
+
+    /// Moves an exercise to the end of the session, since its machine is taken right now, and the focus on to the next
+    /// one with open sets. A superset moves as a whole.
+    public static func postponeExercise(_ id: UUID, in draft: inout WorkoutDraft) {
+        guard canPostpone(id, in: draft) else { return }
+        let moving = group(of: id, in: draft), ids = Set(moving.map(\.id))
+        let from = draft.exercises.firstIndex { ids.contains($0.id) } ?? 0
+        let rest = draft.exercises.filter { !ids.contains($0.id) }
+        draft.exercises = rest + moving
+        let open = { (e: NativeWorkoutExercise) in e.sets.contains { !$0.isCompleted } }
+        if let next = rest.dropFirst(from).first(where: open) ?? rest.first(where: open) ?? moving.first {
+            draft.cursor = .init(exerciseId: next.id, setId: next.sets.first { !$0.isCompleted }?.id)
+        }
+        touch(&draft)
+    }
+
+    /// Changes a set's phase (warm-up or working) and its intensifier (none, to failure, AMRAP). Moved out of the
+    /// iPhone's session model so Android's logger answers the same way (`NativeWorkoutSessionModel.setKind`).
+    public static func setKind(_ setId: UUID, ofExercise exerciseId: UUID, phase: TrainingSetPhase,
+                               intensifier: TrainingSetIntensifier, in draft: inout WorkoutDraft) throws {
+        guard let e = draft.exercises.firstIndex(where: { $0.id == exerciseId }) else {
+            throw WorkoutMutationError.exerciseNotFound
+        }
+        guard let i = draft.exercises[e].sets.firstIndex(where: { $0.id == setId }) else {
+            throw WorkoutMutationError.setNotFound
+        }
+        draft.exercises[e].sets[i].phase = phase
+        draft.exercises[e].sets[i].intensifier = intensifier
+        touch(&draft)
+    }
+
+    /// A copy of a set right after it, with its numbers and its effort but not its completion. A drop or
+    /// rest-pause segment is copied as a plain set of its own.
+    public static func duplicateSet(_ setId: UUID, ofExercise exerciseId: UUID, in draft: inout WorkoutDraft) throws {
+        guard let e = draft.exercises.firstIndex(where: { $0.id == exerciseId }) else {
+            throw WorkoutMutationError.exerciseNotFound
+        }
+        guard let i = draft.exercises[e].sets.firstIndex(where: { $0.id == setId }) else {
+            throw WorkoutMutationError.setNotFound
+        }
+        let source = draft.exercises[e].sets[i]
+        let duplicate = NativeWorkoutSet(index: 0, phase: source.phase,
+                                         intensifier: source.isClusterSegment ? .none : source.intensifier,
+                                         weightKg: source.weightKg, reps: source.reps,
+                                         leftReps: source.leftReps, rightReps: source.rightReps,
+                                         targetDurationS: source.targetDurationS,
+                                         durationS: source.durationS, distanceM: source.distanceM,
+                                         effort: source.effort, holdPerRepS: source.holdPerRepS)
+        draft.exercises[e].sets.insert(duplicate, at: i + 1)
+        for index in draft.exercises[e].sets.indices { draft.exercises[e].sets[index].index = index }
+        touch(&draft)
+    }
+
+    /// Puts a warm-up ramp in front of an exercise's first working set, from that set's load
+    /// (`WarmupPlanner`). Nothing happens without a load to ramp from. The steps the routine gives this exercise win
+    /// over `steps`, which are the wearer's for every exercise.
+    @discardableResult
+    public static func addWarmup(to exerciseId: UUID, mode: TrainingMeasurementMode, incrementKg: Double = 2.5,
+                                 steps: [WarmupStep]? = nil, loads: [Double]? = nil,
+                                 in draft: inout WorkoutDraft) throws -> Int {
+        guard let e = draft.exercises.firstIndex(where: { $0.id == exerciseId }) else {
+            throw WorkoutMutationError.exerciseNotFound
+        }
+        let exercise = draft.exercises[e]
+        let firstWork = exercise.sets.first(where: { $0.phase == .work })
+        let suggestions = (exercise.warmupSteps ?? steps).map {
+            WarmupPlanner.suggestedSets(firstWorkSetKg: firstWork?.weightKg, mode: mode, incrementKg: incrementKg,
+                                        steps: $0, loads: loads)
+        } ?? WarmupPlanner.suggestedSets(firstWorkSetKg: firstWork?.weightKg, mode: mode,
+                                         incrementKg: incrementKg, count: 3)
+        guard !suggestions.isEmpty else { return 0 }
+        let sets = suggestions.map { suggestion in
+            NativeWorkoutSet(index: 0, phase: .warmup, weightKg: suggestion.targetWeightKg,
+                             reps: suggestion.repsMin ?? firstWork?.reps ?? 8)
+        }
+        let insertion = exercise.sets.firstIndex(where: { $0.phase == .work }) ?? exercise.sets.count
+        draft.exercises[e].sets.insert(contentsOf: sets, at: insertion)
+        for index in draft.exercises[e].sets.indices { draft.exercises[e].sets[index].index = index }
+        touch(&draft)
+        return sets.count
+    }
+
     /// Swaps an exercise in a session (Training Load plan Q29, the same on both platforms). An entry with nothing
     /// logged yet takes the replacement in place; once a set was recorded, the entry stays as what happened and the
     /// replacement goes in right after it with one set to fill.
-    public static func replaceExercise(_ id: UUID, with replacement: TrainingExercise, in draft: inout WorkoutDraft) {
+    ///
+    /// The replacement never keeps the weight of the exercise it replaces: 100 kg on a squat say nothing about a leg
+    /// press. It opens on `lastWeightKg`, what the wearer last lifted on it, or on an empty field.
+    ///
+    /// `standIn` marks a swap made only because the station was taken, so the routine is not asked to keep it.
+    /// `movesOn` is for the guided page, which shows one set: with a set logged, the open sets go over to the
+    /// replacement and the step with them, or the page would go on asking for the exercise just swapped away.
+    /// `incrementKg` is the step the replacement's weight moves in, for its warm-ups.
+    public static func replaceExercise(_ id: UUID, with replacement: TrainingExercise, lastWeightKg: Double? = nil,
+                                       standIn: Bool = false, movesOn: Bool = false, incrementKg: Double = 2.5,
+                                       in draft: inout WorkoutDraft) {
         guard let index = draft.exercises.firstIndex(where: { $0.id == id }) else { return }
+        let weight = replacement.mode == .weightReps ? lastWeightKg : nil
         if draft.exercises[index].sets.contains(where: \.isCompleted) {
-            let set = replacement.isUnilateral
-                ? NativeWorkoutSet(index: 0, weightKg: replacement.mode == .bodyweightReps ? nil : 0,
-                                   leftReps: 8, rightReps: 8)
-                : NativeWorkoutSet(index: 0, weightKg: replacement.mode == .bodyweightReps ? nil : 0, reps: 8)
+            let open = movesOn ? draft.exercises[index].sets.filter { !$0.isCompleted && $0.phase == .work && $0.parentSetId == nil } : []
+            let reps = open.isEmpty ? [8] : open.map { $0.reps ?? $0.leftReps ?? 8 }
+            let sets = reps.enumerated().map { i, reps in
+                replacement.isUnilateral ? NativeWorkoutSet(index: i, weightKg: weight, leftReps: reps, rightReps: reps)
+                                         : NativeWorkoutSet(index: i, weightKg: weight, reps: reps)
+            }
             var inserted = WorkoutDraft(title: draft.title, startedAt: draft.startedAt, plannedDay: draft.plannedDay,
                                         routineIds: draft.routineIds, exercises: [], tracker: draft.tracker)
-            addExercise(replacement.id, to: &inserted, sets: [set], definition: replacement)
+            addExercise(replacement.id, to: &inserted, sets: sets, definition: replacement)
+            if standIn { inserted.exercises[0].equipmentSnapshot?.standIn = true }
             draft.exercises.insert(inserted.exercises[0], at: index + 1)
+            if movesOn {
+                draft.exercises[index].sets.removeAll { !$0.isCompleted }
+                for s in draft.exercises[index].sets.indices { draft.exercises[index].sets[s].index = s }
+                draft.cursor = .init(exerciseId: inserted.exercises[0].id, setId: inserted.exercises[0].sets.first?.id)
+            }
         } else {
+            let step = incrementKg > 0 ? incrementKg : 2.5
+            // A warm-up keeps its share of the working weight, in steps a gym has.
+            let before = draft.exercises[index].sets.filter { $0.phase == .work }.compactMap(\.weightKg).max()
+            for s in draft.exercises[index].sets.indices {
+                let old = draft.exercises[index].sets[s]
+                if old.phase == .work {
+                    draft.exercises[index].sets[s].weightKg = weight
+                } else {
+                    let share = before.flatMap { top in old.weightKg.flatMap { top > 0 ? $0 / top : nil } }
+                    draft.exercises[index].sets[s].weightKg = weight.flatMap { kg in
+                        share.map { (kg * $0 / step).rounded(.down) * step }
+                    }
+                }
+            }
+            // Why the old exercise's target was what it was says nothing about the new one.
+            draft.exercises[index].progressionReason = nil
             draft.exercises[index].exerciseId = replacement.id
             draft.exercises[index].equipmentSnapshot = .init(
                 equipmentIds: replacement.equipmentIds,
                 loadSemantics: ExerciseLoadSemantics.defaultValue(for: replacement.mode,
-                                                                  equipmentIds: replacement.equipmentIds))
+                                                                  equipmentIds: replacement.equipmentIds),
+                standIn: standIn ? true : nil)
         }
     }
 
+    /// Joins exercises to one superset, wherever they stand in the session: they move together to where the first of
+    /// them is, in their present order, so the logger never shows a group with a stranger in the middle. A member of
+    /// another superset leaves it, and a group left with one member is dissolved.
     public static func formSuperset(_ ids: [UUID], in draft: inout WorkoutDraft) throws {
         let unique = Array(Set(ids))
         guard unique.count >= 2,
@@ -347,6 +497,16 @@ public enum NativeWorkoutEngine {
         let group = UUID()
         for i in draft.exercises.indices where unique.contains(draft.exercises[i].id) {
             draft.exercises[i].supersetId = group
+        }
+        let members = draft.exercises.filter { $0.supersetId == group }
+        let first = draft.exercises.firstIndex { $0.supersetId == group } ?? 0
+        draft.exercises.removeAll { $0.supersetId == group }
+        draft.exercises.insert(contentsOf: members, at: min(first, draft.exercises.count))
+        for lone in Set(draft.exercises.compactMap(\.supersetId))
+        where draft.exercises.filter({ $0.supersetId == lone }).count < 2 {
+            for i in draft.exercises.indices where draft.exercises[i].supersetId == lone {
+                draft.exercises[i].supersetId = nil
+            }
         }
         touch(&draft)
     }
@@ -367,10 +527,11 @@ public enum NativeWorkoutEngine {
         let exercises = draft.exercises.compactMap { exercise -> NativeWorkoutExercise? in
             var value = exercise
             value.sets = exercise.sets.filter(\.isCompleted)
+            value.warmupSteps = nil
             return value.sets.isEmpty ? nil : value
         }
         let validRPE = sessionRPE.flatMap { (1...10).contains($0) ? $0 : nil }
-        return NativeWorkout(id: draft.id, title: draft.title,
+        var workout = NativeWorkout(id: draft.id, title: draft.title,
                              startedAt: draft.startedAt, endedAt: endTs,
                              plannedDay: draft.plannedDay, routineIds: draft.routineIds,
                              exercises: exercises, tracker: draft.tracker,
@@ -379,6 +540,12 @@ public enum NativeWorkoutEngine {
                                 : (sessionRPEOrigin ?? .workoutCompletion),
                              note: draft.note,
                              pauseIntervals: draft.pauseIntervals)
+        // Only a circuit that was begun and still has a logged station is part of what happened.
+        let circuits = (draft.circuits ?? []).filter { run in
+            run.startedAtTs != nil && exercises.contains { $0.supersetId == run.plan.groupId }
+        }.map { $0.closed(at: endTs) }
+        workout.circuits = circuits.isEmpty ? nil : circuits
+        return workout
     }
 
     public static func completionValidation(for draft: WorkoutDraft) -> WorkoutCompletionValidation {

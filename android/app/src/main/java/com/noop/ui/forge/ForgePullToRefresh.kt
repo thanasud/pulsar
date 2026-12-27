@@ -35,11 +35,10 @@ import com.noop.ui.AppViewModel
 @Composable
 internal fun ForgePullToRefresh(viewModel: AppViewModel, content: @Composable () -> Unit) {
     val services by viewModel.refreshServices.collectAsStateWithLifecycle()
-    val live by viewModel.live.collectAsStateWithLifecycle()
     // Read live inside the gesture's own lambda: material3 1.2.1 captures `enabled` ONCE, so a plain
     // Boolean would freeze whatever was true at the first composition — the trap the classic Today
     // screen documents, where the strap is usually not connected yet when the tab first draws.
-    val strapReady = WhoopBleClient.canRequestSync(live.connected, live.bonded, live.backfilling)
+    val strapReady = rememberLive(viewModel) { WhoopBleClient.answersPull(it.connected, it.bonded) }
     var strapReadyNow by remember { mutableStateOf(strapReady) }
     strapReadyNow = strapReady
 
@@ -149,11 +148,14 @@ private fun RefreshVerdictLine(modifier: Modifier = Modifier) {
                 androidx.compose.ui.res.stringResource(com.noop.R.string.forge_refresh_failed, who)
             }
         }
+        is CoreSourceRefresh.Verdict.StrapNotReady ->
+            androidx.compose.ui.res.stringResource(com.noop.R.string.forge_refresh_strap_not_ready)
         // A pull that reached nothing: the one case where silence reads exactly like a broken gesture.
         is CoreSourceRefresh.Verdict.None ->
             androidx.compose.ui.res.stringResource(com.noop.R.string.forge_refresh_no_source)
     }
-    val unreached = shown is CoreSourceRefresh.Verdict.Partial || shown is CoreSourceRefresh.Verdict.None
+    val unreached = shown is CoreSourceRefresh.Verdict.Partial || shown is CoreSourceRefresh.Verdict.None ||
+        shown is CoreSourceRefresh.Verdict.StrapNotReady
     RefreshCard(text, if (unreached) androidx.compose.material.icons.Icons.Rounded.Warning
                       else androidx.compose.material.icons.Icons.Rounded.CheckCircle)
 }

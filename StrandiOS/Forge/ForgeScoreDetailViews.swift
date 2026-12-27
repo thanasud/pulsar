@@ -6,6 +6,25 @@ import StrandAnalytics
 import StrandCore
 import WhoopStore
 
+/// The one colour each score is drawn in (Forge round 2026-12-17, item 12): Charge in the colour of its band, Effort
+/// and Rest in their own. Today's rings, its pinned bar and the score pages all read it here, so the same Charge
+/// can never be orange on Today and green on its page.
+enum ForgeScoreTint {
+    /// The ring's colour in the living style; a still coloured ring (`ScoreRingStyle.colored`) picks its own.
+    static func living(_ metric: OrganicScoreMetric, score: Double?) -> Color {
+        switch metric {
+        case .charge: return score.map { StrandPalette.chargeRingColor($0) } ?? StrandPalette.organicMissing
+        case .effort: return StrandPalette.organicEffort
+        case .rest: return StrandPalette.organicRest
+        }
+    }
+
+    /// The colour a ring is shown in under the wearer's ring style, for a dot or a caption standing beside it.
+    static func shown(_ metric: OrganicScoreMetric, score: Double?, style: ScoreRingStyle) -> Color {
+        style == .colored ? StrandPalette.coloredRingTint(metric: metric, score: score) : living(metric, score: score)
+    }
+}
+
 /// The redesign's Effort page: the ring, today's target from the Coupled bands, what added to it today,
 /// the last 14 days and how Effort is made. The value is the one the Today ring shows (passed in, so the
 /// two can never disagree); the full metric history stays one tap away.
@@ -18,11 +37,16 @@ struct ForgeEffortDetailView: View {
     @AppStorage(CoachFeaturePrefs.enabledKey) private var coachFeatureEnabled = false
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.hundred.rawValue
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
+    @AppStorage(PuffinExperiment.watchEffortFillKey) private var watchEffortFill = false
     private var effortScale: EffortScale { UnitPrefs.resolveEffortScale(effortScaleRaw) }
-    @State private var todayWorkouts: [WorkoutRow] = []
+    /// Nil until today's sessions are read, so the card shows the loading treatment rather than "No workout yet".
+    @State private var todayWorkouts: [WorkoutRow]?
 
-    /// Today's target: Charge's band capped by the morning advice (Q14), the one the Today ring shows.
-    private var target: ClosedRange<Double>? { repo.trainingGuidance?.advice.effortTarget ?? ForgeToday.effortTargetStored(charge: charge) }
+    /// Today's target, the one Today shows: the morning advice's capped target, else Charge's band, and none from a
+    /// carried Charge (`TodaySnapshot.effortTarget`). `charge` is today's own Charge, nil when it was carried.
+    private var target: ClosedRange<Double>? {
+        TodaySnapshot.effortTarget(advice: repo.trainingGuidance?.advice.effortTarget, ownCharge: charge)
+    }
     private var shown: Double? { effortStored.map { UnitFormatter.effortValue($0, scale: effortScale) } }
 
     @State private var scrolledPast = false
@@ -51,8 +75,16 @@ struct ForgeEffortDetailView: View {
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    if watchEffortFill && repo.activeDeviceIsAppleWatch {
+                        Text("Partly estimated: the minutes between your watch's readings come from its movement.")
+                            .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .frame(maxWidth: .infinity)
+                // A Lab switch adds rated strength sessions to Effort (decision 13): say so, with the way to it.
+                ForgeEffortLabNote()
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text(effortStored.map { value -> LocalizedStringKey in
@@ -61,15 +93,19 @@ struct ForgeEffortDetailView: View {
                     } ?? "What added to it today")
                         .font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
                         .padding(.horizontal, 4)
-                    if todayWorkouts.isEmpty {
+                    if todayWorkouts == nil {
+                        // Still reading today's sessions: the calm stand-in in the shape of the line, never the
+                        // "no workout" sentence for a day that may have one (`LoadPhase`).
+                        ForgeLinesLoading().padding(.horizontal, 4)
+                    } else if let todayWorkouts, todayWorkouts.isEmpty {
                         Text("No workout yet today. Effort also counts everyday movement and heart rate through the day.")
                             .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary).padding(.horizontal, 4)
                     } else {
                         VStack(spacing: 0) {
-                            ForEach(Array(todayWorkouts.enumerated()), id: \.offset) { index, row in
+                            ForEach(Array((todayWorkouts ?? []).enumerated()), id: \.offset) { index, row in
                                 if index > 0 { Rectangle().fill(ForgeColor.separator).frame(height: 0.5) }
                                 NavigationLink(value: ForgeRoute.workout(startTs: row.startTs, sport: row.sport)) {
-                                    workoutRow(row)
+                                    ForgeDayWorkoutRow(row: row, scale: effortScale)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -89,7 +125,8 @@ struct ForgeEffortDetailView: View {
                                             ... UnitFormatter.effortValue($0.upperBound, scale: effortScale)
                                     }
                                 },
-                                caption: String(localized: "The shaded band is the target your Charge allowed on each day."))
+                                caption: String(localized: "The shaded band is the target your Charge allowed on each day."),
+                                loading: !repo.loaded)
 
                 ForgeExplainer(title: "How Effort is made",
                                text: "Effort adds up how hard your heart worked through the day against your own resting and maximum heart rate, workouts included. The target comes from this morning's Charge: more Charge, more room. Everything is calculated on this iPhone.") { ExplainerScoreInputs.effort }
@@ -108,6 +145,7 @@ struct ForgeEffortDetailView: View {
     }
 
     private var lastDays: [DailyMetric] { Array(repo.days.suffix(14).filter { $0.strain != nil }) }
+<<<<<<< HEAD
 
     /// One session of today: sport, start time and length, and the session's own Effort. Effort is not a
     /// sum of its sessions, so the rows list what happened without splitting the day's figure into shares.
@@ -134,26 +172,35 @@ struct ForgeEffortDetailView: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
+=======
+>>>>>>> v13.2.0-dx
 }
 
 /// The redesign's Rest page: the ring, how last night measured against the wearer's usual, the nights
 /// before, and how Rest is made. Reads the SAME sleep presentation model the Sleep screens use.
 struct ForgeRestDetailView: View {
     let rest: Double?
+    /// Whose night a carried Rest is ("Last night · 16 Dec"), from the ring's own resolver
+    /// (`TodaySnapshot.restCarriedDay`); nil for last night's own.
+    var carriedCaption: String? = nil
     var onAsk: (String) -> Void = { _ in }
 
     @EnvironmentObject private var repo: Repository
     @Environment(\.sleepPresentationStore) private var sceneSleepStore
     @AppStorage(CoachFeaturePrefs.enabledKey) private var coachFeatureEnabled = false
     private var sleepStore: SleepPresentationStore { sceneSleepStore ?? repo.sleepPresentation }
-    @State private var model: SleepModel?
+    /// The model this page read; until it lands, the one the store already holds (`peekPresentation`), so the
+    /// night's line and its factors draw on the first frame.
+    @State private var readModel: SleepModel?
+    @State private var readDone = false
+    private var model: SleepModel? { readDone ? readModel : sleepStore.peekPresentation(repo: repo)?.model }
 
     @State private var scrolledPast = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                ForgeDetailHeader(overline: String(localized: "Last night"), title: DomainTheme.rest.productName,
+                ForgeDetailHeader(overline: carriedCaption ?? String(localized: "Last night"), title: DomainTheme.rest.productName,
                                   scrolledPast: $scrolledPast)
                 VStack(spacing: 10) {
                     OrganicScoreHeroClock(dataReady: true) { frame in
@@ -218,7 +265,7 @@ struct ForgeRestDetailView: View {
                                         .flatMap { $0.isFinite ? (d.day, $0) : nil }
                                 }.suffix(14)),
                                 maxValue: 100, tint: ForgeColor.rest, bars: false,
-                                history: TabRoute.metric(HeroRingMetric.rest))
+                                history: TabRoute.metric(HeroRingMetric.rest), loading: !repo.loaded)
 
                 ForgeExplainer(title: "How Rest is made",
                                text: "Rest weighs how long you slept against what you needed, how well you slept, how regular your times were and how much deep and REM sleep you got. Everything is calculated on this iPhone.") { ExplainerScoreInputs.rest }
@@ -230,7 +277,9 @@ struct ForgeRestDetailView: View {
         .forgeDetailBar(title: DomainTheme.rest.productName, showsTitle: scrolledPast)
         .task {
             let revision = SleepPresentationRevision(repo: repo)
-            model = (try? await sleepStore.presentation(repo: repo, revision: revision))?.model
+            guard let read = try? await sleepStore.presentation(repo: repo, revision: revision) else { return }
+            readModel = read.model
+            readDone = true
         }
     }
 
@@ -298,6 +347,8 @@ struct ForgeDailyChart: View {
     /// The label under the newest mark when the keys are positions (`indexed`): the series has no dates,
     /// so only its newest point can be named.
     var lastLabel: String? = nil
+    /// The store is still being read, so an empty chart waits instead of saying there are too few days.
+    var loading = false
 
     /// Grid values on the score's own scale: halves on 0 to 100, sevens on Effort's 0 to 21.
     static func ticks(_ maxValue: Double) -> [Double] {
@@ -311,11 +362,16 @@ struct ForgeDailyChart: View {
         return ForgeDailyChart.weekdayLetter(points[index].0)
     }
 
+    /// The day of a mark in words, or its place in a series without dates.
+    private func spokenLabel(_ index: Int) -> String {
+        guard !indexed, let date = StoreReader.localDay(fromKey: points[index].0) else {
+            return axisLabel(index) ?? "\(index + 1)"
+        }
+        return date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(AppLanguage.activeLocale))
+    }
+
     static func weekdayLetter(_ dayKey: String) -> String? {
-        let parser = DateFormatter()
-        parser.locale = Locale(identifier: "en_US_POSIX")
-        parser.dateFormat = "yyyy-MM-dd"
-        guard let date = parser.date(from: dayKey) else { return nil }
+        guard let date = StoreReader.localDay(fromKey: dayKey) else { return nil }
         return date.formatted(.dateTime.weekday(.narrow).locale(AppLanguage.activeLocale))
     }
 
@@ -383,10 +439,15 @@ struct ForgeDailyChart: View {
                         }
                     }
                     .frame(height: 150)
+                    .spokenChart(title, .placed(points.enumerated().map { i, p in
+                        (at: Double(i), when: spokenLabel(i), value: p.1)
+                    }), as: .number(decimals: maxValue <= 21 ? 1 : 0))
                     if let caption {
                         Text(caption).font(.system(.footnote)).foregroundStyle(ForgeColor.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                } else if loading {
+                    ForgeLinesLoading()
                 } else {
                     Text("Not enough days yet.").font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
                 }
@@ -423,6 +484,8 @@ struct ForgeDetailHeader: View {
     @Binding var scrolledPast: Bool
     /// The page's picture beside the title; nil on the score pages, whose ring is their picture.
     var picture: PagePicture? = nil
+    /// Set on a score page that can be turned to another day (`ForgeScoreDayHost`).
+    @Environment(\.forgeScoreDay) private var scoreDay
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -431,9 +494,10 @@ struct ForgeDetailHeader: View {
                     .accessibilityAddTraits(.isHeader)
                 // Which day the page is about, in sentence case under the title: tracked capitals above
                 // it read as a label from another app.
-                if let overline {
+                if let overline, overline != scoreDay?.title {
                     Text(overline).font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
                 }
+                if let scoreDay { ForgeScoreDayBar(control: scoreDay).padding(.top, 4) }
             }
             .legibleOnPhoto()
             Spacer(minLength: 0)
@@ -523,8 +587,11 @@ struct ForgeWhyRow: View {
                             Capsule().fill(ForgeColor.chargeInk.opacity(0.55)).frame(width: 3, height: 14)
                                 .offset(x: max(0, min(w - 3, w * usual / 100 - 1.5)))
                         }
+                        // The direction as a symbol too, not by colour alone (Forge round 2026-12-17).
                         Circle().fill(dot).frame(width: 14, height: 14)
                             .overlay(Circle().strokeBorder(ForgeColor.card, lineWidth: 2))
+                            .overlay(Image(systemName: delta > 0 ? "arrow.up" : delta < 0 ? "arrow.down" : "minus")
+                                .font(.system(size: 7, weight: .heavy)).foregroundStyle(ForgeColor.card))
                             .offset(x: max(0, min(w - 14, w * track.value / 100 - 7)))
                     }
                     .frame(height: 14)

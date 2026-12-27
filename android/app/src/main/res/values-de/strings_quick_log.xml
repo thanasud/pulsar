@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Log widget (QuickLogWidget.kt), in the words of the iPhone widget. -->
+<resources>
+    <string name="ql_widget_name">Eintragen</string>
+    <string name="ql_widget_desc">Kaffee, Wasser, Stimmung, ein Medikament: bis zu vier Einträge mit einem Tippen.</string>
+    <string name="ql_widget_empty">Öffne NOOP einmal, damit sich dieses Widget füllt.</string>
+    <string name="ql_logged">Eingetragen</string>
+    <string name="ql_tap_to_log">Zum Erfassen tippen</string>
+    <string name="ql_choose_title">Einträge wählen</string>
+    <string name="ql_choose_text">Wähle bis zu vier Einträge, die dieses Widget mit einem Tippen einträgt.</string>
+</resources>

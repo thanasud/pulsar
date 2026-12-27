@@ -26,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -210,8 +209,10 @@ internal fun TodayDietGoalCard(onOpen: () -> Unit) {
     val context = LocalContext.current
     val colors = Forge.colors
     val revision by com.noop.core.CoreShadow.dataRevision.collectAsState()
-    val read by produceState<Pair<CoreDietPlan.Plan?, CoreDietPlan.Progress?>>(null to null, revision) {
-        value = withContext(Dispatchers.IO) {
+    // Opens on what it held when Today was last shown, and reads again behind it.
+    val readKey = "today.w.dietGoal.${com.noop.ui.logicalDayNow()}"
+    val read by produceCachedState<Pair<CoreDietPlan.Plan?, CoreDietPlan.Progress?>>(readKey, null to null, revision) {
+        withContext(Dispatchers.IO) {
             val plan = CoreDietPlan.load(context)
             CoreRead.open(context)
             plan to plan?.takeIf { !it.hideNumbers }?.let { runCatching { CoreDietPlan.progress(it, dietPerson(context), body = false) }.getOrNull() }
@@ -225,7 +226,11 @@ internal fun TodayDietGoalCard(onOpen: () -> Unit) {
         else ForgeCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
             ForgeTileHeader(stringResource(R.string.forge_dg_title), Icons.Rounded.Flag, colors.charge)
             Spacer(Modifier.height(ForgeMetrics.space3))
-            ForgeTileEmpty(Icons.Rounded.MonitorWeight, stringResource(when {
+            // Before the first read: quiet bars, never "no plan" (W2-7).
+            if (plan == null && !ForgeTabCache.isRead(readKey)) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ForgeLoadingBar(160.dp, 18.dp); ForgeLoadingBar(220.dp, 8.dp)
+            }
+            else ForgeTileEmpty(Icons.Rounded.MonitorWeight, stringResource(when {
                 plan == null -> R.string.forge_dg_no_plan
                 plan.hideNumbers -> R.string.forge_dg_hidden
                 else -> R.string.forge_dg_no_goal

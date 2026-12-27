@@ -132,10 +132,12 @@ internal object CoreSleepReadouts {
 internal fun ForgeSleepDebtPage(onBack: () -> Unit) {
     var spanIndex by rememberSaveable { mutableIntStateOf(0) }
     val revision by com.noop.core.CoreShadow.dataRevision.collectAsState()
-    val history by produceState<CoreSleepReadouts.DebtHistory?>(null, spanIndex, revision) {
+    // Opens on the span's last history (`ForgeTabCache`) instead of a spinner, and keeps the shown span on screen
+    // while another span is read.
+    val history by produceState(ForgeTabCache.get<CoreSleepReadouts.DebtHistory>("sleep.debt.$spanIndex"), spanIndex, revision) {
         value = withContext(Dispatchers.IO) {
             runCatching { CoreSleepReadouts.debtHistory(CoreSleepReadouts.spanNights[spanIndex]) }.getOrNull()
-        }
+        }.also { ForgeTabCache.put("sleep.debt.$spanIndex", it) }
     }
     SettingsColumn {
         PageTitle(history?.title, onBack)
@@ -295,8 +297,10 @@ private fun DebtFigures(h: CoreSleepReadouts.DebtHistory) {
 @Composable
 internal fun ForgeBedtimeRegularityCard() {
     val revision by com.noop.core.CoreShadow.dataRevision.collectAsState()
-    val bedtime by produceState<CoreSleepReadouts.Bedtime?>(null, revision) {
+    // Opens on the card the tab showed last (`ForgeTabCache`), so it draws at once and does not push the page down.
+    val bedtime by produceState(ForgeTabCache.get<CoreSleepReadouts.Bedtime>("sleep.bedtime"), revision) {
         value = withContext(Dispatchers.IO) { runCatching { CoreSleepReadouts.bedtime() }.getOrNull() }
+            .also { ForgeTabCache.put("sleep.bedtime", it) }
     }
     val b = bedtime ?: return
     val locale = Locale.getDefault()
@@ -385,7 +389,7 @@ private fun BedtimeWeekBars(b: CoreSleepReadouts.Bedtime) {
  * A monotone cubic through [points] (Fritsch and Carlson), as Swift Charts draws `.monotone`: smooth, and never above or
  * below its neighbours between two nights.
  */
-private fun monotonePath(points: List<Offset>): Path {
+internal fun monotonePath(points: List<Offset>): Path {
     val path = Path()
     if (points.isEmpty()) return path
     path.moveTo(points[0].x, points[0].y)

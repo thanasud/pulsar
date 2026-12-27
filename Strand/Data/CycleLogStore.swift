@@ -45,13 +45,6 @@ extension Repository {
         return await CycleLog.read(store: store, from: from, to: to)
     }
 
-    /// Replace one day's notes with `log`: rows that are no longer set are deleted, not zeroed.
-    func saveCycleLog(day: String, _ log: CycleLog.Day, previous: CycleLog.Day) async {
-        guard let store = await storeHandle() else { return }
-        await CycleLog.save(store: store, day: day, log, previous: previous)
-        noteCycleTrackingChanged()
-    }
-
     /// Saves today's notes, logging a new period start when flow begins with none in the last ten days.
     func saveCycleLogLoggingStart(day: String, _ log: CycleLog.Day, previous: CycleLog.Day, starts: [String]) async {
         guard let store = await storeHandle() else { return }

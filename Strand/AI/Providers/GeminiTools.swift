@@ -2,6 +2,7 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
+import StrandAnalytics
 
 /// Tool-calling and streaming for Google Gemini — the last provider stuck on the pre-baked context path,
 /// unable to reach `propose_plan`, `remember_fact`, `plot_metric` or any of the other tools, and showing
@@ -36,13 +37,16 @@ extension GeminiClient: ToolCallingClient, StreamingToolClient {
         var calledTools: [String] = []
 
         for _ in 0..<Self.maxToolRounds {
-            let body = Self.requestBody(systemPrompt: systemPrompt, contents: contents, tools: tools)
+            let body = Self.requestBody(model: model, systemPrompt: systemPrompt, contents: contents, tools: tools)
             let json = try await performRequest(
                 Self.request(key: key, model: model, body: body, streaming: false), session: session)
             let round = Self.parseCandidate(json)
 
             guard !round.calls.isEmpty else {
-                return CoachToolReply(text: round.text, toolsUsed: calledTools)
+                return CoachToolReply(
+                    text: CoachOutputBudget.marked(round.text,
+                                                   stoppedAtLimit: SseDeltas.geminiStoppedAtLimit(json)),
+                    toolsUsed: calledTools)
             }
             contents.append(Self.modelTurn(for: round.calls))
             contents.append(await Self.functionResponseTurn(for: round.calls,
@@ -54,12 +58,15 @@ extension GeminiClient: ToolCallingClient, StreamingToolClient {
         // way the Anthropic and OpenAI loops do.
         let closing = try await performRequest(
             Self.request(key: key, model: model,
-                         body: Self.requestBody(systemPrompt: systemPrompt,
+                         body: Self.requestBody(model: model, systemPrompt: systemPrompt,
                                                 contents: Self.closingContents(from: contents),
                                                 tools: []),
                          streaming: false),
             session: session)
-        return CoachToolReply(text: Self.parseCandidate(closing).text, toolsUsed: calledTools)
+        return CoachToolReply(
+            text: CoachOutputBudget.marked(Self.parseCandidate(closing).text,
+                                           stoppedAtLimit: SseDeltas.geminiStoppedAtLimit(closing)),
+            toolsUsed: calledTools)
     }
 
     // MARK: - Streaming tool loop
@@ -79,7 +86,7 @@ extension GeminiClient: ToolCallingClient, StreamingToolClient {
         var fullText = ""
 
         for _ in 0..<Self.maxToolRounds {
-            let body = Self.requestBody(systemPrompt: systemPrompt, contents: contents, tools: tools)
+            let body = Self.requestBody(model: model, systemPrompt: systemPrompt, contents: contents, tools: tools)
             let round = try await streamRound(
                 req: Self.request(key: key, model: model, body: body, streaming: true),
                 session: session
@@ -89,6 +96,10 @@ extension GeminiClient: ToolCallingClient, StreamingToolClient {
             }
 
             guard !round.calls.isEmpty else {
+                if round.stoppedAtLimit {
+                    fullText += CoachOutputBudget.cutoffNote
+                    await onDelta(CoachOutputBudget.cutoffNote)
+                }
                 return CoachToolReply(text: fullText, toolsUsed: calledTools)
             }
             contents.append(Self.modelTurn(for: round.calls))
@@ -97,14 +108,18 @@ extension GeminiClient: ToolCallingClient, StreamingToolClient {
                                                             called: &calledTools))
         }
 
-        let closingBody = Self.requestBody(systemPrompt: systemPrompt,
+        let closingBody = Self.requestBody(model: model, systemPrompt: systemPrompt,
                                            contents: Self.closingContents(from: contents), tools: [])
-        _ = try await streamRound(
+        let closing = try await streamRound(
             req: Self.request(key: key, model: model, body: closingBody, streaming: true),
             session: session
         ) { delta in
             fullText += delta
             await onDelta(delta)
+        }
+        if closing.stoppedAtLimit {
+            fullText += CoachOutputBudget.cutoffNote
+            await onDelta(CoachOutputBudget.cutoffNote)
         }
         return CoachToolReply(text: fullText, toolsUsed: calledTools)
     }
@@ -116,7 +131,7 @@ extension GeminiClient: ToolCallingClient, StreamingToolClient {
         req: URLRequest,
         session: URLSession,
         onDelta: (String) async -> Void
-    ) async throws -> (text: String, calls: [GeminiFunctionCall]) {
+    ) async throws -> (text: String, calls: [GeminiFunctionCall], stoppedAtLimit: Bool) {
         let (bytes, response) = try await session.coachBytes(for: req)
         guard let http = response as? HTTPURLResponse else {
             throw AICoachError.network("no HTTP response")
@@ -135,12 +150,14 @@ extension GeminiClient: ToolCallingClient, StreamingToolClient {
         var text = ""
         var calls: [GeminiFunctionCall] = []
         var sawAnything = false
+        var stoppedAtLimit = false
 
         for try await line in bytes.lines {
-            guard let payload = OpenAIClient.ssePayload(line) else { continue }
+            guard let payload = SseDeltas.dataPayload(fromLine: line) else { continue }
             guard let data = payload.data(using: .utf8),
                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
             sawAnything = true
+            if SseDeltas.geminiStoppedAtLimit(obj) { stoppedAtLimit = true }
             let chunk = Self.parseCandidate(obj)
             if !chunk.text.isEmpty {
                 text += chunk.text
@@ -155,7 +172,7 @@ extension GeminiClient: ToolCallingClient, StreamingToolClient {
         guard sawAnything else {
             throw AICoachError.network("The reply was cut off mid-stream — nothing arrived.")
         }
-        return (text, calls)
+        return (text, calls, stoppedAtLimit)
     }
 
     // MARK: - Pure wire building (no network — unit-tested)
@@ -167,21 +184,17 @@ extension GeminiClient: ToolCallingClient, StreamingToolClient {
         }
     }
 
-    /// The request body. `maxOutputTokens` stays at Gemini's own 4096: it counts THINKING tokens against
-    /// that cap, so the smaller visible-reply budget the other providers use starves a thinking model
-    /// into an empty reply (see `Gemini.send`).
-    static func requestBody(systemPrompt: String,
+    /// The request body. The output ceiling and Gemini 2.5's thinking budget come from
+    /// `CoachOutputBudget`: Gemini counts THINKING tokens against `maxOutputTokens`, so a smaller cap
+    /// starves a thinking model into an empty or cut-off reply (see `Gemini.send`).
+    static func requestBody(model: String,
+                            systemPrompt: String,
                             contents: [[String: Any]],
                             tools: [CoachTool]) -> [String: Any] {
-        // `generationConfig` is annotated rather than left to inference: an un-annotated
-        // `["temperature": 0.6, "maxOutputTokens": 4096]` infers as `[String: Double]`, quietly making
-        // the token cap a Double. It serialises the same either way, but it reads as an Int and anything
-        // inspecting it should find one.
-        let generationConfig: [String: Any] = ["temperature": 0.6, "maxOutputTokens": 4096]
         var body: [String: Any] = [
             "system_instruction": ["parts": [["text": systemPrompt]]],
             "contents": contents,
-            "generationConfig": generationConfig
+            "generationConfig": CoachOutputBudget.geminiGenerationConfig(model: model, temperature: 0.6)
         ]
         if !tools.isEmpty {
             body["tools"] = [["functionDeclarations": tools.map { $0.geminiFunctionSpec }]]

@@ -281,6 +281,7 @@ class StandardHrSource(
     private fun clearSensorState() {
         rateComputer.reset()
         lastSensorMetrics = SensorMetrics()
+        lastDevice?.address?.let(TrainingSensorHub::sourceLost)
         handler.post { guardedCallback("sensor-clear") { sensorSink(SensorMetrics()) } }
     }
 
@@ -624,6 +625,9 @@ class StandardHrSource(
      */
     private fun handleFitnessSensor(charUuid: UUID, data: ByteArray) = guardedCallback("sensor-parse") {
         val uuid16 = FITNESS_SENSOR_UUID16[charUuid] ?: return@guardedCallback
+        // Fork: a workout keeps what the sensor says (TrainingSensorHub), unless the hub hears it itself.
+        lastDevice?.address?.takeUnless(TrainingSensorHub::listensTo)
+            ?.let { TrainingSensorHub.received(TrainingSensorHub.short(charUuid), data.copyOf(), it) }
         val reading = FitnessSensor.decode(uuid16, data) ?: return@guardedCallback
         if (!loggedFirstSensor) {
             loggedFirstSensor = true

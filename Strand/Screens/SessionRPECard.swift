@@ -1,6 +1,7 @@
 import SwiftUI
 import StrandDesign
 import StrandCore
+import WhoopStore
 #if canImport(UserNotifications)
 import UserNotifications
 #endif
@@ -190,23 +191,82 @@ private extension SessionRPECard {
 }
 
 #if canImport(UserNotifications)
+/// The 1 to 10 question after a workout, outside the app (decision 3 of the app-wide review, 2026-12-17). A voice of the
+/// ledger (`NotificationVoice.workoutRating`): planned for half an hour after the session, it asks whether the dial,
+/// a pause or its switch lets it through then, and it yields when the app already asked about that session inside.
+/// Five grouped answers write the same session rating the card writes, in the notification centre and on the watch
+/// (which shows the phone's buttons and hands the answer back to it); a tap or "Rate exactly" opens this session's
+/// rating. A rating given anywhere takes a pending reminder back (`dropAnswered`, run whenever the app comes forward
+/// or goes back).
 enum SessionRPEReminder {
+    nonisolated static let category = "noop.sessionRating"
+    nonisolated static let rateAction = "noop.rating.open"
+    nonisolated static let idPrefix = "session-rpe-reminder-"
+    nonisolated static let startKey = "sessionRatingStartTs"
+    nonisolated static let sportKey = "sessionRatingSport"
+    nonisolated static let sessionKey = "sessionRatingSessionId"
+    nonisolated static let durationKey = "sessionRatingDurationS"
+
+    /// The label of one answer button: the group's word and the rating it writes.
+    static func title(_ answer: NotificationVoice.RatingAnswer) -> String {
+        switch answer.key {
+        case "easy": return String(localized: "Easy, \(answer.rpe)")
+        case "moderate": return String(localized: "Moderate, \(answer.rpe)")
+        case "hard": return String(localized: "Hard, \(answer.rpe)")
+        case "very-hard": return String(localized: "Very hard, \(answer.rpe)")
+        default: return String(localized: "All you had, \(answer.rpe)")
+        }
+    }
+
+    /// Adds the rating category to the ones already registered, instead of replacing them.
+    static func registerCategory() async {
+        let answers = NotificationVoice.ratingAnswers.map {
+            UNNotificationAction(identifier: NotificationVoice.ratingAction($0), title: title($0), options: [])
+        }
+        let open = UNNotificationAction(identifier: rateAction, title: String(localized: "Rate exactly"),
+                                        options: [.foreground])
+        let ours = UNNotificationCategory(identifier: category, actions: answers + [open], intentIdentifiers: [],
+                                          options: [.customDismissAction])
+        let centre = UNUserNotificationCenter.current()
+        let existing = await centre.notificationCategories()
+        centre.setNotificationCategories(existing.filter { $0.identifier != category }.union([ours]))
+    }
+
     static func synchronize(_ candidates: [SessionRatingReminders.Candidate], now: Int) async {
         let centre = UNUserNotificationCenter.current()
         let pending = await centre.pendingNotificationRequests()
         let allowed = Set(candidates.map(\.id))
         centre.removePendingNotificationRequests(withIdentifiers: pending.filter {
-            $0.identifier.hasPrefix("session-rpe-reminder-") && !allowed.contains($0.identifier)
+            $0.identifier.hasPrefix(idPrefix) && !allowed.contains($0.identifier)
         }.map(\.identifier))
         let settings = await centre.notificationSettings()
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
+        await registerCategory()
+        let book = await VoiceGate.book()
         for candidate in candidates {
+            let fire = Date(timeIntervalSince1970: Double(candidate.fireTs))
+            let entry = NotificationVoice.ratingEntryID(startTs: candidate.startTs)
+            // The dial, a pause running then, its switch, and the session's moment: when the app already asked about
+            // this session inside, the reminder stays unsent.
+            let may: Bool
+            if let book {
+                may = await book.mayPlan(.workoutRating, id: entry, fireDay: Repository.localDayKey(fire),
+                                         fireAt: candidate.fireTs, momentKey: String(candidate.startTs))
+            } else {
+                may = VoiceGate.mayPlan(.workoutRating, at: fire)
+            }
+            guard may else {
+                centre.removePendingNotificationRequests(withIdentifiers: [candidate.id])
+                continue
+            }
             let content = UNMutableNotificationContent()
             let sport = candidate.sport
             content.title = String(localized: "How did the session feel?")
             content.body = String(localized: "Rate \(sport) from 1 to 10 for your Session Load.")
-            content.sound = .default
-            content.userInfo = ["sessionRatingStartTs": candidate.startTs]
+            content.categoryIdentifier = category
+            content.userInfo = [startKey: candidate.startTs, sportKey: sport, sessionKey: candidate.sessionId,
+                                durationKey: candidate.endTs - candidate.startTs]
+            VoiceGate.dress(content, .workoutRating, id: entry, planned: true)
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: Double(max(1, candidate.fireTs - now)), repeats: false)
             try? await centre.add(UNNotificationRequest(identifier: candidate.id, content: content, trigger: trigger))
         }
@@ -217,11 +277,54 @@ enum SessionRPEReminder {
             let centre = UNUserNotificationCenter.current()
             let pending = await centre.pendingNotificationRequests()
             let ids = pending.filter {
-                ($0.content.userInfo["sessionRatingStartTs"] as? Int) == startTs
-                    || $0.identifier == "session-rpe-reminder-\(startTs)"
+                ($0.content.userInfo[startKey] as? Int) == startTs || $0.identifier == "\(idPrefix)\(startTs)"
             }.map(\.identifier)
             centre.removePendingNotificationRequests(withIdentifiers: ids)
+            let delivered = await centre.deliveredNotifications().filter {
+                ($0.request.content.userInfo[startKey] as? Int) == startTs
+            }.map(\.request.identifier)
+            centre.removeDeliveredNotifications(withIdentifiers: delivered)
         }
+    }
+
+    /// Takes back every pending reminder whose session got its rating since it was planned, wherever it was given
+    /// (the card, the moment after a workout, "How was yesterday?", the watch, a shortcut).
+    static func dropAnswered(store: WhoopStore) async {
+        let centre = UNUserNotificationCenter.current()
+        for request in await centre.pendingNotificationRequests() where request.identifier.hasPrefix(idPrefix) {
+            guard let start = request.content.userInfo[startKey] as? Int else { continue }
+            let rows = (try? await store.trainingSessionRatings(from: start, to: start)) ?? []
+            if rows.contains(where: { $0.workoutStartTs == start }) {
+                centre.removePendingNotificationRequests(withIdentifiers: [request.identifier])
+            }
+        }
+    }
+
+    /// The wearer answered the notification: a grouped answer is stored as the session's rating; a tap or "Rate
+    /// exactly" opens this session's rating; a dismissal puts it away in the ledger.
+    @MainActor
+    static func handle(actionIdentifier: String, userInfo: [AnyHashable: Any], deliveredAt: Date) async {
+        guard let start = userInfo[startKey] as? Int else { return }
+        let sport = userInfo[sportKey] as? String ?? ""
+        let entry = NotificationVoice.ratingEntryID(startTs: start)
+        let book = await VoiceGate.book()
+        // A planned notification is in the ledger once it arrived; record it before marking it.
+        await book?.recordArrived(NotificationVoice.workoutRating.candidate(id: entry, momentKey: String(start)),
+                                  day: Repository.localDayKey(deliveredAt), at: Int(deliveredAt.timeIntervalSince1970))
+        if actionIdentifier == UNNotificationDismissActionIdentifier {
+            await book?.putAway(entry)
+            return
+        }
+        if let rpe = NotificationVoice.rating(action: actionIdentifier) {
+            guard let repo = AppModel.shared?.repo ?? JournalReminder.repository else { return }
+            if await repo.recordSessionRPE(Double(rpe), startTs: start, sport: sport,
+                                           sessionId: userInfo[sessionKey] as? String) {
+                await book?.answered(entry, answer: String(rpe))
+            }
+            return
+        }
+        await book?.acted(entry)
+        YesterdayCheckCenter.shared.openRating(startTs: start, sport: sport, durationS: (userInfo[durationKey] as? Int).map(Double.init))
     }
 }
 #else

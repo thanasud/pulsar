@@ -139,6 +139,7 @@ enum CoreCoach {
         if op.hasPrefix("coach.semantic.") { return await CoreCoachMemory.run(op, args: args, coach: coach) }
         let id = (args["id"] as? String).flatMap(UUID.init(uuidString:))
         switch op {
+        case "coach.models": return await models(coach, args)
         case "coach.configure":
             configure(coach, args)
             return CoreRead.json(["configured": coach.isConfigured])
@@ -194,6 +195,27 @@ enum CoreCoach {
         case "coach.rate":
             if let id { coach.rate(id, (args["value"] as? NSNumber)?.intValue) }
             return CoreRead.json(State(coach))
+        case "coach.receipt.act":
+            // Undo of what a reply wrote, or "Not true" on a suggestion it held back (`CoachWriteReceipt`).
+            if let id, let receipt = (args["receipt"] as? String).flatMap(UUID.init(uuidString:)) {
+                _ = await coach.actOnReceipt(receipt, in: id)
+            }
+            return CoreRead.json(State(coach))
+        case "coach.letter.misfit":
+            // "Doesn't fit" on a letter (`CoachLetterFeedback`): "set" true or false records or takes it back; without
+            // "set" it only reads. Answers {"misfit": Bool, "shown": Bool, "words": {...}}; "shown" is false while the
+            // coach is off, since nothing else reads the verdict.
+            struct Misfit: Encodable { var misfit: Bool, shown: Bool, words: [String: String] }
+            let words = ["ask": CoachLetterFeedback.askTitle, "marked": CoachLetterFeedback.markedTitle,
+                         "note": CoachLetterFeedback.markedNote]
+            guard let letter = args["id"] as? String, !letter.isEmpty, CoachFeaturePrefs.isEnabled else {
+                return CoreRead.json(Misfit(misfit: false, shown: false, words: words))
+            }
+            if let on = args["set"] as? Bool, let kind = AppMessageKind(rawValue: args["kind"] as? String ?? "") {
+                await CoachLetterFeedback.setDoesNotFit(on, messageId: letter, kind: kind, store: reader.store)
+            }
+            return CoreRead.json(Misfit(misfit: await CoachLetterFeedback.doesNotFit(messageId: letter, store: reader.store),
+                                        shown: true, words: words))
         case "coach.version":
             if let id { coach.showVersion((args["index"] as? NSNumber)?.intValue ?? 0, of: id) }
             return CoreRead.json(State(coach))
@@ -290,6 +312,23 @@ enum CoreCoach {
             }
             struct Out: Encodable { var notes: [Note] }
             return CoreRead.json(Out(notes: notes.sorted { $0.date > $1.date }))
+        case "coach.goalTip":
+            // The coach's tip on a long-term goal's page (`LongTermGoalTipCard`): the tip kept for today, or with
+            // `generate` a new one when that is due, which blocks for one cheap call. Without the coach, a connection
+            // or the Data access the figures need it answers nothing, and the page shows no card.
+            guard let id = (args["goalId"] as? String).flatMap(UUID.init(uuidString:)),
+                  let found = try? await CoreLongTermGoals.reading(reader: reader, settings: hostSettings(args), id: id),
+                  LongTermGoalTipStore.allowed(found.reading, coach: coach) else { return "{}" }
+            let tips = LongTermGoalTipStore.shared
+            if args["generate"] as? Bool == true {
+                await tips.refreshIfNeeded(goal: found.goal, reading: found.reading, coach: coach)
+            }
+            guard let tip = tips.current(for: id, state: found.reading.state?.rawValue ?? "none") else { return "{}" }
+            let card = LongTermGoalTipStore.cardContext(goal: found.goal, reading: found.reading)
+            struct Tip: Encodable { let text, heading, action, title, summary: String; let suggestions: [String] }
+            return CoreRead.json(Tip(text: tip.text, heading: String(localized: "Coach tip"),
+                                     action: String(localized: "Ask the coach about this goal"),
+                                     title: card.title, summary: card.summary, suggestions: card.suggestions))
         case "coach.momentumWords":
             // The day's Momentum rows in the coach's words (`MomentumWords`), as Today does on iOS after its notes.
             // Blocking for the length of one cheap call; the screen reads the feed again when this wrote.
@@ -495,7 +534,8 @@ enum CoreCoach {
             let title = args["title"] as? String ?? ""
             coach.openedFromCard(CoachCardContext(
                 title: title, summary: args["summary"] as? String ?? "",
-                suggestions: [String(localized: "What does this mean for me?"),
+                suggestions: (args["suggestions"] as? [String]) ??
+                             [String(localized: "What does this mean for me?"),
                               String(localized: "Is this good, or something to watch?")]))
             Task { @MainActor in await coach.runCardAnalysisIfNeeded() }
             return #"{"ok":true}"#
@@ -570,7 +610,7 @@ enum CoreCoach {
     ///  - `coach.chatgpt.begin {port}` → `{url}` for the Custom Tab.
     ///  - `coach.chatgpt.isCallback {target}` → whether a loopback request is the callback.
     ///  - `coach.chatgpt.finish {target}` → the outcome, the page to answer the browser with, and the credential.
-    ///  - `coach.chatgpt.cancel`, `coach.chatgpt.signOut`, `coach.chatgpt.account`, `coach.chatgpt.models`.
+    ///  - `coach.chatgpt.cancel`, `coach.chatgpt.signOut`, `coach.chatgpt.account`.
     ///  - `coach.chatgpt.credential` → `{revision, credential}`: Kotlin keeps its encrypted copy in step with this
     ///    process's sign-in, a rotated refresh token or a sign-in OpenAI ended included (`ChatGPTAccount.revision`).
     private static func chatGPT(_ op: String, args: [String: Any]) async -> String {
@@ -613,15 +653,57 @@ enum CoreCoach {
             struct Credential: Encodable { var revision: Int; var credential: String }
             return CoreRead.json(Credential(revision: ChatGPTAccount.revision,
                                             credential: AIKeyStore.read(owner: ChatGPTAccount.owner) ?? ""))
-        case "coach.chatgpt.models":
-            do {
-                return CoreRead.json(["models": try await ChatGPTClient().fetchModels(key: "", session: .shared)])
-            } catch {
-                return CoreRead.json(["error": (error as? AICoachError)?.errorDescription ?? error.localizedDescription])
-            }
         default:
             return #"{"error":"unknownOp"}"#
         }
+    }
+
+    private struct ModelState: Encodable {
+        let models: [String]
+        let selected: String
+        let additions: [String]
+        let recommended: String?
+        let daily: Bool
+        let follow: Bool
+    }
+
+    private enum ModelAction: String {
+        case check, signedIn, refresh, reset, daily, follow, dismiss, select
+    }
+
+    private static func models(_ coach: AICoachEngine, _ args: [String: Any]) async -> String {
+        guard let provider = (args["provider"] as? String).flatMap(AIProvider.init(rawValue:)),
+              let action = (args["action"] as? String).flatMap(ModelAction.init(rawValue:)),
+              action != .signedIn || provider == .chatGPT else {
+            return CoreRead.json(["error": AICoachError.decode.localizedDescription])
+        }
+        let enabled = args["value"] as? Bool == true
+        if [.check, .signedIn, .refresh, .reset, .daily].contains(action) {
+            guard args["key"] is String else { return CoreRead.json(["error": AICoachError.noKey.localizedDescription]) }
+            configure(coach, args)
+        } else if coach.provider != provider {
+            coach.provider = provider
+        }
+        switch action {
+        case .check: await coach.checkModelsIfDue()
+        case .signedIn: await coach.chatGPTSignedIn()
+        case .refresh: await coach.refreshModels()
+        case .reset: coach.resetCatalogue(connected: enabled)
+        case .daily:
+            coach.checkDaily = enabled
+            if enabled { await coach.checkModelsIfDue() }
+        case .follow: coach.followRecommended = enabled
+        case .dismiss: coach.dismissNewModels()
+        case .select: coach.setCustomModel(args["model"] as? String ?? "")
+        }
+        guard coach.provider == provider else { return "{}" }
+        if (action == .refresh || action == .signedIn), let error = coach.errorText {
+            return CoreRead.json([coach.lastError == .badKey ? "badKey" : "error": error])
+        }
+        let state = coach.catalogue
+        return CoreRead.json(ModelState(models: coach.availableModels, selected: coach.model,
+                                        additions: state.additions, recommended: state.recommended,
+                                        daily: state.daily, follow: state.follow))
     }
 
     /// The Android settings in the engine's terms. The key goes to the in-memory secret vault for this process,
@@ -634,7 +716,10 @@ enum CoreCoach {
         if let raw = args["provider"] as? String, let provider = AIProvider(rawValue: raw), coach.provider != provider {
             coach.provider = provider
         }
-        if let model = args["model"] as? String, !model.isEmpty, coach.model != model { coach.model = model }
+        if let id = args["model"] as? String, !id.isEmpty || coach.provider.requiresModelChoice {
+            let model = coach.provider.restoredModel(id) ?? ""
+            if coach.model != model { coach.model = model }
+        }
         if let consent = args["consent"] as? Bool, coach.dataConsent != consent { coach.dataConsent = consent }
         if let url = args["customBaseUrl"] as? String, coach.customBaseURL != url { coach.customBaseURL = url }
         if let raw = args["customAuthHeader"] as? String, let header = CustomAIAuthHeader(rawValue: raw),
@@ -698,8 +783,18 @@ enum CoreCoach {
             var photoPath: String?
             var voicePath: String?
             var voiceOnDevice = false
+            /// What the reply wrote or held back, each with its one control (`CoachWriteReceipt`).
+            var receipts: [Receipt] = []
         }
         struct Saved: Encodable { var id: String, line: String, text: String, confirmed: Bool }
+        /// One write receipt: its line, its control's title, and once acted on the line that says so.
+        struct Receipt: Encodable {
+            var id: String, line: String, action: String, undone: Bool, undoneLine: String
+            /// A suggestion held back rather than a write: drawn with a pause sign.
+            var held: Bool
+        }
+        /// What leaves the device, said in the composer while it is about to leave (`CoachSendingText`).
+        var sendingHints: [String: String] = [:]
         /// The receipt's controls, worded by the iOS catalogue: confirm, edit, forget and the edit dialog's title.
         var receiptLabels = ["confirm": "That's right".localizedCatalogValue, "edit": "Edit".localizedCatalogValue,
                              "forget": "Forget".localizedCatalogValue, "editTitle": "Edit fact".localizedCatalogValue,
@@ -747,6 +842,10 @@ enum CoreCoach {
                     out.evidenceHeader = String(localized: "Grounded in \(tools.count) of your data sources")
                     out.evidence = tools.map { $0.evidenceTitle.localizedCatalogValue }
                 }
+                out.receipts = m.receipts.map { r in
+                    Receipt(id: r.id.uuidString, line: CoachReceiptText.line(r), action: CoachReceiptText.actionTitle(r),
+                            undone: r.isClosed, undoneLine: CoachReceiptText.undoneLine(r), held: r.kind == .heldBack)
+                }
                 out.saved = m.memoryWrites.compactMap { id in CoachMemory.shared.facts.first(where: { $0.id == id }) }.map { f in
                     Saved(id: f.id.uuidString,
                           line: f.verification == .pendingConfirmation
@@ -772,6 +871,9 @@ enum CoreCoach {
                 case AICoachError.Recovery.none: recovery = "none"
                 }
             }
+            sendingHints = ["photo": CoachSendingText.photo(coach.provider),
+                            "voiceMessage": CoachSendingText.voiceMessage(coach.provider),
+                            "dictation": CoachSendingText.dictation]
             canDeepen = coach.hasDeepAnalysisModel
             planWaiting = CoachPlanStore.shared.pending.count
             planLabel = planWaiting == 0 ? "Your plan".localizedCatalogValue
@@ -1085,7 +1187,7 @@ enum CorePlan {
         if cal.isDate(date, inSameDayAs: now) { return String(localized: "Today") }
         if let d = cal.date(byAdding: .day, value: 1, to: now), cal.isDate(date, inSameDayAs: d) { return String(localized: "Tomorrow") }
         if let d = cal.date(byAdding: .day, value: -1, to: now), cal.isDate(date, inSameDayAs: d) { return String(localized: "Yesterday") }
-        let out = DateFormatter(); out.setLocalizedDateFormatFromTemplate("EEEdMMM")
+        let out = DateFormatter(); out.locale = AppLanguage.activeLocale; out.setLocalizedDateFormatFromTemplate("EEEdMMM")
         return out.string(from: date)
     }
 }

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="forge_h_usual_from_nights">
+        <item quantity="one">di solito %1$s, su %2$d notte</item>
+        <item quantity="many">di solito %1$s, su %2$d di notti</item>
+        <item quantity="other">di solito %1$s, su %2$d notti</item>
+    </plurals>
+    <string name="forge_h_tomorrow_title">Domani mattina</string>
+    <string name="forge_h_tomorrow_range">%1$s probabile: da %2$d a %3$d</string>
+    <string name="forge_h_tomorrow_about">circa</string>
+    <plurals name="forge_h_tomorrow_assumes_nights">
+        <item quantity="one">Se stanotte dormi circa %1$s, come nelle tue ultime %2$d notti.</item>
+        <item quantity="many">Se stanotte dormi circa %1$s, come nelle tue ultime %2$d di notti.</item>
+        <item quantity="other">Se stanotte dormi circa %1$s, come nelle tue ultime %2$d notti.</item>
+    </plurals>
+    <string name="forge_h_tomorrow_assumes_last_night">Se stanotte dormi circa %1$s, come l\'ultima notte.</string>
+    <string name="forge_h_tomorrow_assumes_need">Se stanotte dormi circa %1$s, il tuo fabbisogno di sonno.</string>
+    <plurals name="forge_h_tomorrow_estimate_from">
+        <item quantity="one">Una stima basata sull\'Effort di oggi e sulle tue ultime %1$d notti valutate, non una misurazione.</item>
+        <item quantity="many">Una stima basata sull\'Effort di oggi e sulle tue ultime %1$d di notti valutate, non una misurazione.</item>
+        <item quantity="other">Una stima basata sull\'Effort di oggi e sulle tue ultime %1$d notti valutate, non una misurazione.</item>
+    </plurals>
+    <string name="forge_h_tomorrow_estimate_from_last_night">Una stima basata sull\'Effort di oggi e sulla tua ultima notte valutata, non una misurazione.</string>
+    <string name="forge_h_tomorrow_building">L\'intervallo si restringe man mano che arrivano più notti.</string>
+    <string name="forge_h_tomorrow_spoken">%1$s, stima. %2$s. %3$s</string>
+    <string name="forge_h_partly_measured">Misurata in parte</string>
+    <string name="forge_h_partly_measured_body">Solo il %1$d%% di questa notte ha dati sulle fasi. I totali delle fasi riguardano solo quella parte della notte.</string>
+    <string name="forge_h_may_be_incomplete">Potrebbe essere incompleta</string>
+    <string name="forge_h_may_be_incomplete_body">Il tuo bracciale ha registrato poco movimento durante la notte, quindi questa notte può risultare corta. Verifica che il bracciale si sia sincronizzato del tutto; i valori restano così come sono.</string>
+    <string name="forge_h_rough_stages">Il movimento è stato discontinuo questa notte, quindi le fasi sono una stima approssimativa.</string>
+    <string name="forge_h_source_whoop_import">Dalla tua esportazione WHOOP</string>
+    <string name="forge_h_source_device_stages">Fasi come le ha registrate il tuo anello Oura</string>
+    <string name="forge_h_source_on_device">Calcolato su questo telefono dai dati del tuo bracciale</string>
+    <string name="forge_h_hr_title">Frequenza cardiaca intorno alla notte</string>
+    <string name="forge_h_hr_before_sleep">Prima di dormire</string>
+    <string name="forge_h_hr_asleep">Addormentato</string>
+    <plurals name="forge_h_hr_pre_about">
+        <item quantity="one">Vicino al tuo valore abituale di %1$d nella mezz\'ora prima di dormire, su %2$d notte.</item>
+        <item quantity="many">Vicino al tuo valore abituale di %1$d nella mezz\'ora prima di dormire, su %2$d di notti.</item>
+        <item quantity="other">Vicino al tuo valore abituale di %1$d nella mezz\'ora prima di dormire, su %2$d notti.</item>
+    </plurals>
+    <plurals name="forge_h_hr_pre_above">
+        <item quantity="one">%1$d sopra il tuo valore abituale di %2$d nella mezz\'ora prima di dormire, su %3$d notte.</item>
+        <item quantity="many">%1$d sopra il tuo valore abituale di %2$d nella mezz\'ora prima di dormire, su %3$d di notti.</item>
+        <item quantity="other">%1$d sopra il tuo valore abituale di %2$d nella mezz\'ora prima di dormire, su %3$d notti.</item>
+    </plurals>
+    <plurals name="forge_h_hr_pre_below">
+        <item quantity="one">%1$d sotto il tuo valore abituale di %2$d nella mezz\'ora prima di dormire, su %3$d notte.</item>
+        <item quantity="many">%1$d sotto il tuo valore abituale di %2$d nella mezz\'ora prima di dormire, su %3$d di notti.</item>
+        <item quantity="other">%1$d sotto il tuo valore abituale di %2$d nella mezz\'ora prima di dormire, su %3$d notti.</item>
+    </plurals>
+    <string name="forge_h_hr_settling">Il tuo livello abituale si sta ancora assestando.</string>
+    <plurals name="forge_h_hr_dip_lower">
+        <item quantity="one">%1$d%% in meno rispetto a %2$d ora di veglia precedente, quando era in media %3$d.</item>
+        <item quantity="many">%1$d%% in meno rispetto alle %2$d di ore di veglia precedenti, quando era in media %3$d.</item>
+        <item quantity="other">%1$d%% in meno rispetto alle %2$d ore di veglia precedenti, quando era in media %3$d.</item>
+    </plurals>
+    <plurals name="forge_h_hr_dip_higher">
+        <item quantity="one">%1$d%% in più rispetto a %2$d ora di veglia precedente, quando era in media %3$d.</item>
+        <item quantity="many">%1$d%% in più rispetto alle %2$d di ore di veglia precedenti, quando era in media %3$d.</item>
+        <item quantity="other">%1$d%% in più rispetto alle %2$d ore di veglia precedenti, quando era in media %3$d.</item>
+    </plurals>
+    <string name="forge_h_hr_footnote">Questo descrive la notte. Una sola notte non mostra cosa l\'ha causata.</string>
+</resources>

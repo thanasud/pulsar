@@ -54,6 +54,20 @@ public enum FoodEstimate {
     public static let aiPrefix = "ai:"
     public static let aiSource = "ai"
 
+    /// Marks an entry whose AMOUNT was estimated, not weighed or chosen: the coach read it off a meal photo
+    /// (decision 7, 2026-12-17). Kept in the entry's marks beside the nutrient marks, so the saved row can still say
+    /// "estimated" after recognition is over. A new amount from the wearer retires it (`FoodLog.edited`).
+    public static let amountMark = "est:amount"
+
+    /// Whether an entry's marks say its amount was estimated from a photo.
+    public static func isAmountEstimated(_ keys: [String]?) -> Bool { keys?.contains(amountMark) ?? false }
+
+    /// `keys` with the amount mark added once, or taken out; the other marks and their order stay.
+    public static func markingAmount(_ keys: [String], estimated: Bool) -> [String] {
+        let rest = keys.filter { $0 != amountMark }
+        return estimated ? (rest + [amountMark]).sorted() : rest
+    }
+
     /// `item` with the model's free estimates for its gaps. Values outside zero to 1.5 times the highest any BLS
     /// food has (`ceiling`) are dropped: a model's guess must at least be possible for some real food.
     public static func filledByModel(_ item: FoodItem, values: [FoodNutrient: Double],

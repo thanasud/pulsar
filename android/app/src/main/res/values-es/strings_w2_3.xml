@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Forge wave 2, package 3: Quick Settings tiles and the fasting timer. English only; translations follow. -->
+<resources>
+    <!-- Fasting timer on the Nutrition page -->
+    <string name="w23_fasting">Ayuno</string>
+    <string name="w23_fasting_timer">Temporizador de ayuno</string>
+    <string name="w23_start">Empezar</string>
+    <string name="w23_end_fast">Terminar ayuno</string>
+    <string name="w23_start_fast">Empezar ayuno</string>
+    <string name="w23_keep_fasting">Seguir en ayunas</string>
+    <string name="w23_fasting_since">En ayunas desde %1$s</string>
+    <string name="w23_left">Quedan</string>
+    <string name="w23_length_reached">Duración alcanzada</string>
+    <string name="w23_length">Duración: %1$s</string>
+    <string name="w23_no_length">Sin duración fijada</string>
+    <string name="w23_hours">%1$d h</string>
+    <string name="w23_fasted">Ayunaste %1$s</string>
+    <string name="w23_time_range">%1$s a %2$s</string>
+    <string name="w23_delete">Eliminar</string>
+    <string name="w23_deleted_fast">Eliminado: ayuno de %1$s</string>
+    <string name="w23_not_deleted_fast">No eliminado. Tu ayuno sigue ahí.</string>
+    <string name="w23_meal_question">¿Esta comida terminó tu ayuno?</string>
+    <string name="w23_meal_question_body">Se registró una comida mientras tu ayuno está en curso. Al terminarlo, el ayuno cuenta hasta la comida.</string>
+    <!-- The ongoing notification while a fast runs -->
+    <string name="w23_channel">Temporizador de ayuno</string>
+    <string name="w23_notif_until">Duración elegida hasta las %1$s</string>
+    <!-- Quick Settings tiles -->
+    <string name="w23_tile_sync">Sincronizar strap</string>
+    <string name="w23_tile_live_hr">Frecuencia cardíaca en vivo</string>
+    <string name="w23_tile_syncing">Sincronizando</string>
+    <string name="w23_tile_not_connected">Strap no conectado</string>
+</resources>

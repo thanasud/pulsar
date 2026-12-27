@@ -160,7 +160,7 @@ enum CoreDietPlan {
                                 male: sex == "male" ? true : sex == "female" ? false : nil)
         let burn = double("burnKcal") ?? person.weightKg * 30
         let kcalPerKg = double("kcalPerKg")
-        let today = StoreReader.localDayKey(Date())
+        let today = LogicalDay.key(Date())
 
         switch op {
         case "food.planResolve":
@@ -183,7 +183,7 @@ enum CoreDietPlan {
             let training = await trainingDays(reader: reader, dismissed: args["dismissedWorkouts"] as? [String] ?? [],
                                               now: Int(Date().timeIntervalSince1970), history: ctx.history,
                                               weekStart: CoreTrainingWeek.weekStart(args))
-            let isComplete = ((try? await store.foodCompleteDays(from: day, to: day)) ?? []).contains(day)
+            let isComplete = await FoodDayComplete.isComplete(store: store, day: day, today: today)
             var wire = DayWire(result: r.result, dayKcal: r.calories.kcal, dayMacros: r.macros, phase: r.phase.rawValue,
                                activeBonusKcal: r.activeBonusKcal, isTrainingDay: r.isTrainingDay, planBurnKcal: r.planBurnKcal,
                                dayComplete: isComplete, expenditure: "missing", completeDays: complete.count,
@@ -224,8 +224,11 @@ enum CoreDietPlan {
                                               allDaysMeanKcal: double("allDaysMeanKcal"),
                                               formulaTdeeKcal: double("formulaTdeeKcal"),
                                               dailyDeltaKcal: double("dailyDeltaKcal"))
+            // The fixed goal lives in the core (`CalorieGoal`, D2); `fixedKcal` is the value Android kept before,
+            // handed over the first time only.
+            let fixedKcal = await CalorieGoal.read(store: store, adopting: double("fixedKcal"))
             guard let goal = FoodTargets.dayGoal(planDay: planDay, planResolved: planResolved,
-                                                 fixedKcal: double("fixedKcal"), energyPlan: energy,
+                                                 fixedKcal: fixedKcal, energyPlan: energy,
                                                  proteinPercent: double("proteinPercent"),
                                                  carbsPercent: double("carbsPercent"),
                                                  fatPercent: double("fatPercent")) else { return "null" }
@@ -331,13 +334,14 @@ enum CoreDietPlan {
             struct Wire: Encodable { var plannedThisWeek: [String]; var usualWeekdays: [Int] }
             return CoreRead.json(Wire(plannedThisWeek: planned, usualWeekdays: DietTrainingDays.usualWeekdays(logged: training.logged)))
         case "food.planDayComplete":
-            // Whether a day is marked as completely logged; the Food page shows the mark with or without a plan.
+            // Whether a day counts as completely logged (`FoodDayComplete`: over, and 80 % of the usual intake, or
+            // marked by hand before the switch was retired).
             let day = args["day"] as? String ?? today
-            let marked = ((try? await store.foodCompleteDays(from: day, to: day)) ?? []).contains(day)
-            return #"{"complete":\#(marked)}"#
+            let complete = await FoodDayComplete.isComplete(store: store, day: day, today: today)
+            return #"{"complete":\#(complete)}"#
         case "food.planSetDayComplete":
-            // Only completely logged days count toward the real burn, so a mark the store did not keep
-            // changes a number days later. `ok` says what the store did.
+            // Retired from the screens (N6, 2026-12-16); kept so an older shell does not fail. A mark it sets still
+            // counts. `ok` says what the store did.
             let marked = (try? await store.setFoodDayComplete(args["day"] as? String ?? today,
                                                               args["complete"] as? Bool ?? true)) != nil
             return #"{"ok":\#(marked)}"#
@@ -397,6 +401,16 @@ enum CoreDietPlan {
                                                       weighIns: weights, bodyFat: bodyFat, waist: waist,
                                                       strengthChangePercent: strength) else { return "null" }
             return CoreRead.json(ProgressWire(progress))
+        case "food.planPace":
+            // The plan's pace in kilograms a week, shown where the energy plan's own rate is locked under a plan.
+            guard let plan = DietPlan.decode(args["plan"] as? String) else { return "null" }
+            return CoreRead.json(["kgPerWeek": FoodGoalAuthority.planKgPerWeek(plan, person: person)])
+        case "food.planTakeover":
+            // The plan's average day kept as the wearer's own when the plan ends (`FoodGoalAuthority.takeover`).
+            guard let kept = FoodGoalAuthority.takeover(kcal: double("kcal") ?? 0, proteinG: double("proteinG"),
+                                                        carbsG: double("carbsG"), fatG: double("fatG"))
+            else { return "null" }
+            return CoreRead.json(kept)
         case "food.planFit":
             // Whether a food (by id or stored group) suits the plan: 1 suits, -1 kept rare, 0 neutral.
             guard let plan = DietPlan.decode(args["plan"] as? String),

@@ -389,6 +389,7 @@ private struct FormToggleRow: View {
     model.live.connected = true
     return NotificationSettingsView()
         .environmentObject(model)
+        .environmentObject(model.liveHR)
         .environmentObject(model.live)
         .frame(width: 760, height: 940)
         .background(StrandPalette.surfaceBase)

@@ -202,37 +202,25 @@ final class ActivityCostEngineTests: XCTestCase {
         XCTAssertEqual(cost(out, "charlie")!.delta, 10, accuracy: 1e-9)
     }
 
-    // MARK: - Sentence degradation
+    // MARK: - The baseline carries the figure too
 
-    func testSentenceFull() {
-        let c = ActivityCost(sport: "running", delta: 12.0, meanNextMorning: 58,
-                             baselineMean: 70, daysToBaseline: 2, n: 9, confidence: .solid)
-        XCTAssertEqual(c.sentence(),
-            "Sessions like this usually cost you about 12 Charge points the next morning "
-            + "and take about 2 days to bounce back (n=9).")
-    }
-
-    func testSentenceDropsDaysClauseWhenNil() {
-        let c = ActivityCost(sport: "running", delta: 12.0, meanNextMorning: 58,
-                             baselineMean: 70, daysToBaseline: nil, n: 9, confidence: .solid)
-        XCTAssertEqual(c.sentence(),
-            "Sessions like this usually cost you about 12 Charge points the next morning (n=9).")
-    }
-
-    func testSentenceBarelyMoves() {
-        let c = ActivityCost(sport: "walk", delta: 0.4, meanNextMorning: 69.6,
-                             baselineMean: 70, daysToBaseline: 1, n: 6, confidence: .building)
-        XCTAssertEqual(c.sentence(),
-            "Sessions like this barely move your next-day Charge (n=6).")
-    }
-
-    func testSentenceLiftDirectionAndSingularDay() {
-        // Negative delta → "lift"; daysToBaseline 1 → singular "day".
-        let c = ActivityCost(sport: "yoga", delta: -1.0, meanNextMorning: 71,
-                             baselineMean: 70, daysToBaseline: 1, n: 8, confidence: .solid)
-        XCTAssertEqual(c.sentence(),
-            "Sessions like this usually lift about 1 Charge point the next morning "
-            + "and take about 1 day to bounce back (n=8).")
+    /// Ten sessions against two untouched days is a guess about the untouched days, so it stays `.building`.
+    func testManySessionsOnAThinBaselineAreNotSolid() {
+        func out(restDays: Int) -> ActivityCost? {
+            var rec: [String: Double] = [:]
+            var tagged: Set<String> = []
+            for i in 0..<10 {
+                let d = CorrelationEngine.shiftDay("2026-03-01", by: i)!
+                tagged.insert(d)
+                rec[CorrelationEngine.shiftDay(d, by: 1)!] = 50
+            }
+            for i in 0..<restDays { rec[CorrelationEngine.shiftDay("2026-01-01", by: i)!] = 70 }
+            return ActivityCostEngine.evaluate(activityDaysBySport: ["run": tagged], recoveryByDay: rec).first
+        }
+        XCTAssertEqual(out(restDays: 2)?.n, 10)
+        XCTAssertEqual(out(restDays: 2)?.confidence, .building)
+        XCTAssertEqual(out(restDays: ActivityCostEngine.solidRestDays - 1)?.confidence, .building)
+        XCTAssertEqual(out(restDays: ActivityCostEngine.solidRestDays)?.confidence, .solid)
     }
 
     // MARK: - Empty input

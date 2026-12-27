@@ -210,7 +210,7 @@ final class BackfillerSessionTallyTests: XCTestCase {
     // MARK: - #1 records-bearing 0xFFFFFFFF END must NOT false-alarm "no banked history"
 
     /// A store that forwards the real decoded counts so the session tally reflects rows that genuinely
-    /// landed (the v25 record frames below each decode to one gravity sample).
+    /// landed (the v24 record below decodes to heart rate, beats and motion).
     private final class TallyStore: BackfillStoreWriting {
         @discardableResult
         func insert(_ streams: Streams, deviceId: String) async throws
@@ -233,14 +233,9 @@ final class BackfillerSessionTallyTests: XCTestCase {
         return out
     }
 
-    /// Three REAL WHOOP 4.0 v25 records (84 B, 1 Hz); each retro-decodes to one gravity sample. Reused
-    /// from RawHistoryArchiveReplayTests so the chunk genuinely persists rows this END.
-    private var v25RecordFrames: [[UInt8]] {
-        [
-            "aa50000c2f190013390000140d2b6a4075010068a2010032fdbcfd98fdd3fdccfd47ffb00366064f073e06c103d3016cffa2fc87fa2ffae5fdbe03140675060c0510012dff1bfec0018f3c500500010068dc8f44",
-            "aa50000c2f190014390000150d2b6a487001003ab301008dfd6afdaffda9fdaffd68fddbfb0dfc09fd77fe89fe62febffec9fe91ff0bff81ff5fff3e00d600790078ff3dff4bff801d553c5005010000d7c016b3",
-            "aa50000c2f190015390000160d2b6a586b01006d8f0100a3ff94ffc4ffbcffbeff22004a009400cb0048005d006b004400d700130115013301f20088001d0031ffd9fe5eff75ff0048933c50050001008bdf2c2c",
-        ].map(hexBytes)
+    /// A REAL WHOOP 4.0 v24 record, so the chunk genuinely persists rows this END.
+    private var recordFrames: [[UInt8]] {
+        ["aa6400a12f18054c1c0a023ed0266a5037805418016d022b0234020000000000006b07ff0085593c1f65cebed7b3e63eb85a5f3f000080401f65cebed7b3e63eb85a5f3f500264025d03640229014009010c020c00000000000f0001c4020000000000008fdeb278"].map(hexBytes)
     }
 
     /// Build a real WHOOP4 HISTORY_END frame (type 49, cmd 2) carrying the given trim. Payload layout is
@@ -266,10 +261,10 @@ final class BackfillerSessionTallyTests: XCTestCase {
             ackTrim: { _, _ in },
             log: { lines.append($0) })
         backfiller.begin(family: .whoop4)
-        for f in v25RecordFrames { await backfiller.ingest(f) }     // records arrive on the open chunk
+        for f in recordFrames { await backfiller.ingest(f) }     // records arrive on the open chunk
         await backfiller.ingest(historyEndFrame(trim: 0xFFFFFFFF))  // ...then a no-cursor END carrying them
 
-        XCTAssertTrue(backfiller.sessionRowsPersisted > 0, "the v25 records must have persisted rows")
+        XCTAssertTrue(backfiller.sessionRowsPersisted > 0, "the record must have persisted rows")
         let joined = lines.joined(separator: "\n")
         XCTAssertFalse(joined.contains("no banked history to offload"),
                        "a records-bearing 0xFFFFFFFF END must NOT emit the false no-history alarm")
@@ -342,54 +337,5 @@ final class BackfillerSessionTallyTests: XCTestCase {
                                               wallNowUnix: 1_700_000_000)
         XCTAssertFalse(line.contains("corrupt"), line)
         XCTAssertTrue(line.contains("If you have worn it"), line)
-    }
-
-    /// The banner is what the user READS; the log line needs a capture export. The standing banner
-    /// omitted the age entirely and PROMISED that charging "should" work - advice NOOP has effectively
-    /// retried on every connect for weeks, since it re-sends SET_CLOCK each time.
-    func testStaleRecordBannerDatesTheSilenceAndPromisesNothing() {
-        let line = Backfiller.staleRecordBanner(newestUnix: 1_785_692_420, wallNowUnix: 1_787_820_941)
-        XCTAssertTrue(line.contains("about 24 day(s) old"), line)
-        XCTAssertTrue(line.contains("If you have been wearing it"), line)
-        XCTAssertTrue(line.contains("official WHOOP app"), line)
-        XCTAssertFalse(line.contains("should start banking again"), line)
-        XCTAssertFalse(line.contains("\u{2014}"))
-    }
-
-    // ---- #1754: two distinct empty-offload banners ------------------------------------------
-
-    /// The no-flash-cursor banner (trim=0xFFFFFFFF) names the clock/charge cause — the existing copy,
-    /// now a named constant so the caller's branch reads as a choice between two states.
-    func testNoFlashCursorBannerNamesClockAndCharge() {
-        let line = Backfiller.noFlashCursorBanner
-        XCTAssertTrue(line.contains("no stored history to hand over"), line)
-        XCTAssertTrue(line.contains("clock has lost sync"), line)
-        XCTAssertTrue(line.contains("Fully charge it to 100%"), line)
-        XCTAssertFalse(line.contains("sensor front-end"), line)
-    }
-
-    /// The no-sensor-records banner (valid trim, advancing write pointer, zero rows) does NOT name
-    /// the clock — it points at the sensor front-end or power state, and asks for a strap log rather
-    /// than promising that charging will fix it.
-    func testNoSensorRecordsBannerDoesNotBlameTheClock() {
-        let line = Backfiller.noSensorRecordsBanner
-        XCTAssertTrue(line.contains("no sensor records"), line)
-        XCTAssertTrue(line.contains("flash cursor is valid and advancing"), line)
-        XCTAssertTrue(line.contains("not a clock problem"), line)
-        XCTAssertTrue(line.contains("sensor front-end or power"), line)
-        XCTAssertFalse(line.contains("clock has lost sync"), line)
-        XCTAssertFalse(line.contains("Fully charge it to 100%"), line)
-    }
-
-    /// The two banners must be distinct strings — a caller choosing between them must not get the
-    /// same copy for both states.
-    func testTheTwoBannersAreDistinct() {
-        XCTAssertNotEqual(Backfiller.noFlashCursorBanner, Backfiller.noSensorRecordsBanner)
-    }
-
-    /// No em-dash in either banner (project rule).
-    func testNoEmDashInEitherBanner() {
-        XCTAssertFalse(Backfiller.noFlashCursorBanner.contains("\u{2014}"))
-        XCTAssertFalse(Backfiller.noSensorRecordsBanner.contains("\u{2014}"))
     }
 }

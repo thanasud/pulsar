@@ -72,7 +72,16 @@ public enum MetricResolver {
         guard let store else {
             return MetricSeriesResolution(requestedSource: preferredSource, candidates: candidates, points: [])
         }
+        return await WhoopStore.sharingReads {
+            await resolve(store: store, key: key, candidates: candidates, preferredSource: preferredSource,
+                          actualWhoopSource: actualWhoopSource, from: from, to: to,
+                          suppressedSleepWakeDays: suppressedSleepWakeDays)
+        }
+    }
 
+    private static func resolve(store: WhoopStore, key: String, candidates: [MetricSourceCandidate],
+                                preferredSource: String, actualWhoopSource: String, from: String, to: String,
+                                suppressedSleepWakeDays: Set<String>) async -> MetricSeriesResolution {
         // First candidate wins per day; later candidates only fill days no earlier one covered.
         var byDay: [String: ResolvedMetricPoint] = [:]
         for candidate in candidates {
@@ -82,9 +91,48 @@ public enum MetricResolver {
                                                      source: candidate.source, sourceKey: candidate.key)
             }
         }
+        // Device change (NOOP without a strap, owner 2026-12-09): history carries on. A day the strap holds
+        // NOTHING for (no row under any of its ids) takes the earlier device's own scores, labelled by their
+        // source. A strap day is never filled from another device, even where one of its values is missing
+        // (decision 2026-08-25: no two devices within a day).
+        var resolvedCandidates = candidates
+        if preferredSource == whoopSource || preferredSource == actualWhoopSource {
+            // Read only once an earlier device holds a day no strap source answered; most wearers have none.
+            var strapDays: Set<String>?
+            for source in deviceFallbackSources {
+                let candidate = MetricSourceCandidate(source: source, key: key)
+                let rows = await rows(store: store, candidate: candidate, from: from, to: to)
+                guard !rows.isEmpty else { continue }
+                resolvedCandidates.append(candidate)
+                let open = rows.filter { byDay[$0.day] == nil }
+                guard !open.isEmpty else { continue }
+                let held: Set<String>
+                if let strapDays { held = strapDays } else {
+                    held = await Self.strapDays(store: store, actualWhoopSource: actualWhoopSource, from: from, to: to)
+                    strapDays = held
+                }
+                for row in open where !held.contains(row.day) {
+                    byDay[row.day] = ResolvedMetricPoint(day: row.day, value: row.value,
+                                                         source: candidate.source, sourceKey: candidate.key)
+                }
+            }
+        }
         let suppressed = isSleepDayMetricKey(key) ? suppressedSleepWakeDays : Set<String>()
         let points = byDay.values.filter { !suppressed.contains($0.day) }.sorted { $0.day < $1.day }
-        return MetricSeriesResolution(requestedSource: preferredSource, candidates: candidates, points: points)
+        return MetricSeriesResolution(requestedSource: preferredSource, candidates: resolvedCandidates, points: points)
+    }
+
+    /// Earlier devices whose own scores fill the days a strap holds nothing for, in order.
+    public static let deviceFallbackSources = [WatchParallelScoring.computedId]
+
+    /// The days any of the strap's ids (live, canonical, computed) holds a daily row for.
+    static func strapDays(store: WhoopStore, actualWhoopSource: String, from: String, to: String) async -> Set<String> {
+        var days = Set<String>()
+        for id in Set([actualWhoopSource, whoopSource, actualWhoopSource + "-noop", whoopSource + "-noop"]) {
+            let rows = (try? await store.dailyMetrics(deviceId: id, from: from, to: dayAfter(to))) ?? []
+            days.formUnion(rows.map(\.day))
+        }
+        return days
     }
 
     /// The app's one daily-steps reading, shared by the Today tile, the steps detail, the rolling tile and AgeLess,
@@ -93,7 +141,10 @@ public enum MetricResolver {
     /// its estimate); or the phone alone.
     public static func resolvedSteps(store: WhoopStore?, actualWhoopSource: String, from: String, to: String,
                                      source: StepsSource = .current) async -> MetricSeriesResolution {
-        mergedSteps(await stepsBySource(store: store, actualWhoopSource: actualWhoopSource, from: from, to: to),
+        // The strap's count, the phone's and the estimate read the same daily rows: one set of them for all three.
+        mergedSteps(await WhoopStore.sharingReads {
+                        await stepsBySource(store: store, actualWhoopSource: actualWhoopSource, from: from, to: to)
+                    },
                     actualWhoopSource: actualWhoopSource, source: source)
     }
 
@@ -209,7 +260,7 @@ public enum MetricResolver {
         let metricRows = (try? await store.metricSeries(deviceId: candidate.source, key: candidate.key,
                                                         from: from, to: to)) ?? []
         var byDay = Dictionary(metricRows.map { ($0.day, $0.value) }, uniquingKeysWith: { _, last in last })
-        if let dailyRows = try? await store.dailyMetrics(deviceId: candidate.source,
+        if dailyColumnKeys.contains(candidate.key), let dailyRows = try? await store.dailyMetrics(deviceId: candidate.source,
                                                          from: from, to: Self.dayAfter(to)) {
             let traits = candidate.key == "sleep_performance"
                 ? await RestTraitLookup.read(store: store, deviceIds: [candidate.source], from: from,
@@ -356,6 +407,13 @@ public enum MetricResolver {
         default:                 return nil
         }
     }
+
+    /// The keys `dailyColumn` answers. For any other the daily rows hold nothing, so `rows` does not read them.
+    static let dailyColumnKeys: Set<String> = [
+        "recovery", "hrv", "rhr", "resting_hr", "strain", "resp_rate", "spo2", "skin_temp", "sleep_total_min",
+        "asleep_min", "sleep_efficiency", "sleep_deep_min", "deep_min", "sleep_rem_min", "rem_min",
+        "sleep_light_min", "core_min", "sleep_performance", "steps",
+    ]
 
     private static let dayFormatter: DateFormatter = {
         let f = DateFormatter()

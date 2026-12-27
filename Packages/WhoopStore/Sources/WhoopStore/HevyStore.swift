@@ -88,7 +88,9 @@ extension WhoopStore {
                 }
             }
             for row in rows { try Self.writeWorkout(row, deviceId: "hevy", in: db) }
-            try Self.writeWorkoutSourceMetadata(metadata, in: db)
+            try Self.writeWorkoutSourceMetadata(metadata.filter {
+                try !Self.isRemovedImport(deviceId: Self.hevyLane.databaseValue, startTs: $0.startTs.databaseValue, in: db)
+            }, in: db)
             if let frontier {
                 try db.execute(sql: "INSERT INTO cursors (name,value) VALUES ('hevy:syncFrontier',?) ON CONFLICT(name) DO UPDATE SET value = MAX(value,excluded.value)", arguments: [frontier])
             }
@@ -102,6 +104,9 @@ extension WhoopStore {
         for w in workouts {
             if let source = try String.fetchOne(db, sql: "SELECT source FROM hevyWorkout WHERE id = ?", arguments: [w.id]),
                source != w.source.rawValue { throw HevyStoreWriteError.sourceConflict }
+            // A session the wearer deleted stays away with its sets, as the `workout` trigger keeps its row away.
+            if let lane = Self.strengthLane(w.source),
+               try Self.isRemovedImport(deviceId: lane.databaseValue, startTs: w.startTs.databaseValue, in: db) { continue }
             if Self.fileExportSources.contains(w.source) {
                 let sameStart = try String.fetchAll(db, sql: """
                     SELECT id FROM hevyWorkout WHERE source = ? AND startTs = ?
@@ -259,8 +264,8 @@ extension WhoopStore {
         }
     }
 
-    public func strengthExerciseMappings() async throws -> [String: StrengthExerciseMapping] {
-        return try syncRead { db in
+    public nonisolated func strengthExerciseMappings() async throws -> [String: StrengthExerciseMapping] {
+        return try await sharedRead("strengthExerciseMappings") { db in
             var result: [String: StrengthExerciseMapping] = [:]
             for row in try Row.fetchAll(db, sql: """
                 SELECT normalizedTitle, displayTitle, primaryMuscleGroup, secondaryMuscleGroupsJSON
@@ -286,16 +291,16 @@ extension WhoopStore {
     /// Reads the three tables with three queries and assembles in memory rather than one join per
     /// workout: a month of training is a few hundred sets, and the per-workout query shape is exactly
     /// the N+1 that made `workoutRows`' HR reconcile a launch-freeze suspect.
-    public func hevyWorkouts(from: Int, to: Int, limit: Int = 2000) async throws -> [HevyWorkout] {
+    public nonisolated func hevyWorkouts(from: Int, to: Int, limit: Int = 2000) async throws -> [HevyWorkout] {
         try await strengthWorkouts(from: from, to: to, limit: limit, sources: [.hevyAPI])
     }
 
     /// Complete strength history across API and offline imports. Exact duplicate sessions are
     /// collapsed for analysis, preferring API data and then the record with more set detail.
-    public func strengthWorkouts(from: Int, to: Int, limit: Int = 2000, offset: Int = 0,
+    public nonisolated func strengthWorkouts(from: Int, to: Int, limit: Int = 2000, offset: Int = 0,
                                  sources: Set<StrengthDataSource> = Set(StrengthDataSource.allCases)) async throws -> [HevyWorkout] {
         guard !sources.isEmpty else { return [] }
-        return try syncRead { db in
+        return try await asyncRead { db in
             let sourceValues = sources.map(\.rawValue).sorted()
             let sourceMarks = databaseQuestionMarks(count: sourceValues.count)
             var arguments: [DatabaseValueConvertible?] = [from, to]
@@ -403,8 +408,8 @@ extension WhoopStore {
 
     /// The whole exercise catalogue, by id. Small enough to hold in memory (a few hundred entries),
     /// and every consumer — muscle-group attribution, the coach's exercise search — wants it keyed.
-    public func hevyExerciseTemplates() async throws -> [String: HevyExerciseTemplate] {
-        try syncRead { db in
+    public nonisolated func hevyExerciseTemplates() async throws -> [String: HevyExerciseTemplate] {
+        try await sharedRead("hevyExerciseTemplates") { db in
             var out: [String: HevyExerciseTemplate] = [:]
             for row in try Row.fetchAll(db, sql: """
                 SELECT id, title, type, primaryMuscleGroup, secondaryMuscleGroupsJSON, equipment, isCustom
@@ -427,7 +432,7 @@ extension WhoopStore {
     }
 
     /// API catalogue plus durable local mappings used by offline file imports.
-    public func strengthExerciseTemplates() async throws -> [String: HevyExerciseTemplate] {
+    public nonisolated func strengthExerciseTemplates() async throws -> [String: HevyExerciseTemplate] {
         var result = try await hevyExerciseTemplates()
         for mapping in try await strengthExerciseMappings().values {
             let id = "local:\(mapping.normalizedTitle)"

@@ -535,6 +535,10 @@ class ProfileStore(private val prefs: SharedPreferences) {
             }
         }
         (values["profile.activityLevelOverride"] as? Number)?.let { activityLevelOverride = it.toInt() }
+        // The setters above write with `apply()`, and the app restarts right after a restore (`Runtime.exit`),
+        // which can drop a write still on its way to the disk. A synchronous commit writes the whole file as it
+        // stands in memory, these values included, and returns once it is on disk.
+        prefs.edit().commit()
     }
 
     /** Whether nobody has said who this is yet. The demo seed asks before it writes a synthetic person,

@@ -20,12 +20,34 @@ extension StudioAvailability {
         }
     }
 
-    /// A week of `days` days at `minutes` each.
-    public static func quick(days: Int, minutes: Int, profile: AthleteProfile) -> StudioAvailability {
+    /// `count` weekdays built around `kept`, the ones the wearer already trains on: all of them where the count allows
+    /// it, else the ones furthest apart; a day more goes where the widest gap is.
+    static func around(_ kept: [TrainingWeekday], count: Int) -> [TrainingWeekday] {
+        let own = Set(kept).sorted { $0.rawValue < $1.rawValue }
+        guard let first = own.first else { return quickDefaults(count) }
+        func gap(_ d: TrainingWeekday, _ picked: [TrainingWeekday]) -> Int {
+            picked.map { let g = abs($0.rawValue - d.rawValue); return min(g, 7 - g) }.min() ?? 7
+        }
+        var picked = own.count <= count ? own : [first]
+        while picked.count < count {
+            let open = (own.count > count ? own : TrainingWeekday.allCases).filter { !picked.contains($0) }
+            guard let widest = open.map({ gap($0, picked) }).max(),
+                  let next = open.first(where: { gap($0, picked) == widest }) else { break }
+            picked.append(next)
+        }
+        return picked.sorted { $0.rawValue < $1.rawValue }
+    }
+
+    /// A week of `days` days at `minutes` each. `keeping` names the weekdays a plan before this one stood on: they win
+    /// over the days read from the history, because the wearer chose them.
+    public static func quick(days: Int, minutes: Int, profile: AthleteProfile,
+                             keeping kept: [TrainingWeekday] = []) -> StudioAvailability {
         let count = min(max(days, 1), 7)
         let own = profile.adherenceByWeekday.filter { $0.value.basis != .population }
         var picked: [TrainingWeekday] = []
-        if own.count >= count {
+        if !kept.isEmpty {
+            picked = around(kept, count: count)
+        } else if own.count >= count {
             let ranked = own.sorted { a, b in
                 a.value.value != b.value.value ? a.value.value > b.value.value : a.key.rawValue < b.key.rawValue
             }.map(\.key)

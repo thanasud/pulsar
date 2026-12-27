@@ -200,15 +200,19 @@ enum GoalEventNotifier {
         let content = UNMutableNotificationContent()
         content.title = message.title
         content.body = message.body
-        content.sound = .default
         content.categoryIdentifier = !message.evening ? category
             : (message.tickGoalId != nil ? eveningTickCategory : eveningCategory)
         content.threadIdentifier = "noop.goals"
         if let goal = message.tickGoalId, let day = message.tickDay {
             content.userInfo = ["goalId": goal, "day": day]
         }
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: message.id, content: content,
-                                                                     trigger: nil))
+        VoiceGate.dress(content, .goals)
+        Task { @MainActor in
+            // One voice among the others (decision 3): the dial, a pause, the goals' own switch and the day's budget.
+            guard await VoiceGate.ask(.goals, id: "goal.\(message.id)") else { return }
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: message.id,
+                                                                                   content: content, trigger: nil))
+        }
     }
 
 }

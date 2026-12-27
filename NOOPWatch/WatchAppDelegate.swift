@@ -12,6 +12,11 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
         WatchWorkoutSession.shared.recoverActiveWorkout()
     }
 
+    /// A strength session that came back without its recording (a flat battery, a restart) gets one again.
+    func applicationDidBecomeActive() {
+        WatchStrengthSessionModel.shared.continueRecording()
+    }
+
     /// The phone started a workout on the watch (`HKHealthStore.startWatchApp(with:)`).
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
         DispatchQueue.main.async {

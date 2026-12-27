@@ -37,6 +37,22 @@ public enum HydrationGoal {
     public static let sipML = 30
     public static let cupML = 237     // a US cup (8 fl oz)
     public static let bottleML = 500  // a standard small water bottle
+    /// A metric glass, the cup outside the regions that measure drinks in US customary units.
+    public static let metricCupML = 250
+
+    /// The regions that measure a drink in US customary units: CLDR's "US" measurement system (the United
+    /// States, Liberia, Myanmar). Every other region is metric.
+    public static let usCustomaryRegions: Set<String> = ["US", "LR", "MM"]
+
+    /// The cup for the reader's region (ISO 3166 code, any case): a US cup of 8 fl oz where drinks are measured
+    /// in US customary units, a 250 ml glass everywhere else and when the region is unknown. The 237 ml cup
+    /// read as a stray figure to a metric reader. A DEFAULT only: the Cup button and the custom size before the
+    /// wearer sets one. An amount the wearer set is never replaced by it.
+    public static func cupML(regionCode: String?) -> Int {
+        guard let code = regionCode?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
+              usCustomaryRegions.contains(code) else { return metricCupML }
+        return cupML
+    }
 
     // MARK: - Pieces (each pure + independently testable; mirror the Kotlin twin)
 

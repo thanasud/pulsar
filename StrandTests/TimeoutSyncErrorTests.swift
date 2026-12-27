@@ -7,17 +7,15 @@ import XCTest
 /// failure. Twin of the Kotlin `TimeoutSyncErrorTest`.
 final class TimeoutSyncErrorTests: XCTestCase {
 
-    private let wentQuiet = "Sync interrupted - the strap went quiet. It will retry on the next sync."
-
     /// The regression: rows landed, so there is nothing to warn about.
     func testProductiveTimeoutRaisesNoBanner() {
-        XCTAssertNil(BLEManager.timeoutSyncError(futureClockBanner: nil, bankedThisOffload: true))
+        XCTAssertNil(BLEManager.timeoutSyncProblem(clockAhead: false, bankedThisOffload: true))
     }
 
     /// The case the banner exists for: the session held the radio and handed over nothing.
     func testStalledTimeoutStillWarns() {
-        XCTAssertEqual(BLEManager.timeoutSyncError(futureClockBanner: nil, bankedThisOffload: false),
-                       wentQuiet)
+        XCTAssertEqual(BLEManager.timeoutSyncProblem(clockAhead: false, bankedThisOffload: false),
+                       .strapQuiet)
     }
 
     /// Pins the predicate: banked iff at least one counter moved.
@@ -39,15 +37,15 @@ final class TimeoutSyncErrorTests: XCTestCase {
     /// #324/#928: a future-dated strap times out BECAUSE of its clock, so that banner names the real cause
     /// and must outrank the generic one — including on a stalled session.
     func testFutureClockBannerOutranksTheGenericWarning() {
-        XCTAssertEqual(BLEManager.timeoutSyncError(futureClockBanner: "clock is ahead",
-                                                   bankedThisOffload: false), "clock is ahead")
+        XCTAssertEqual(BLEManager.timeoutSyncProblem(clockAhead: true,
+                                                   bankedThisOffload: false), .clockAhead)
     }
 
     /// ...and it must survive a PRODUCTIVE timeout too: rows landing does not make a bad clock fine, and
     /// those rows are exactly the ones being misfiled.
     func testFutureClockBannerSurvivesAProductiveTimeout() {
-        XCTAssertEqual(BLEManager.timeoutSyncError(futureClockBanner: "clock is ahead",
-                                                   bankedThisOffload: true), "clock is ahead")
+        XCTAssertEqual(BLEManager.timeoutSyncProblem(clockAhead: true,
+                                                   bankedThisOffload: true), .clockAhead)
     }
 
     // MARK: - sessionEndedOutcome (#2387)
@@ -82,8 +80,8 @@ final class TimeoutSyncErrorTests: XCTestCase {
     func testOutcomeAsksAboutRowsNotProgress() {
         XCTAssertEqual(BLEManager.sessionEndedOutcome(reason: "timeout", bankedRows: false),
                        " outcome=nothing-banked")
-        XCTAssertNil(BLEManager.timeoutSyncError(
-            futureClockBanner: nil,
+        XCTAssertNil(BLEManager.timeoutSyncProblem(
+            clockAhead: false,
             bankedThisOffload: BLEManager.offloadBankedAnything(chunks: 3, rows: 0, deepPackets: 0)))
     }
 }

@@ -85,6 +85,9 @@ fun historicalLayoutSupport(
                 HistoricalLayoutSupport.DECODES_INTO_ITS_OWN_STREAM
             else HistoricalLayoutSupport.DECODES_WITHOUT_NAMED_SIGNAL
         DeviceFamily.WHOOP4 ->
-            if (carriesNamedSignal) HistoricalLayoutSupport.SUPPORTED else HistoricalLayoutSupport.UNMAPPED
+            if (!carriesNamedSignal) HistoricalLayoutSupport.UNMAPPED
+            // v25 holds optical windows only: it decodes, but no night can be staged from it.
+            else if (version == 25) HistoricalLayoutSupport.DECODES_WITHOUT_NAMED_SIGNAL
+            else HistoricalLayoutSupport.SUPPORTED
     }
 }

@@ -140,7 +140,7 @@ object CoreExerciseMedia {
             if (!row.moveToFirst() || row.getInt(row.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) != DownloadManager.STATUS_SUCCESSFUL) return true
             check(row.getString(row.getColumnIndexOrThrow(DownloadManager.COLUMN_URI)) == provider.getString("source"))
             val uri = Uri.parse(row.getString(row.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)))
-            check(uri.scheme == "file" && File(uri.path!!).canonicalFile == expected)
+            check(uri.scheme == "file" && File(checkNotNull(uri.path) { "download has no local path" }).canonicalFile == expected)
             expected
         } ?: return false
         if (downloadId(context) != id) return true

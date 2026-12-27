@@ -16,8 +16,13 @@ struct CoachLetterView: View {
     @ObservedObject private var updates = UpdateStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var opened = false
+<<<<<<< HEAD
     @State private var answering = false
     @State private var answerFailed = false
+=======
+    /// "Doesn't fit", as the conversation ledger holds it for this letter (forge rounds 2026-12-17, item 3).
+    @State private var misfit = false
+>>>>>>> v13.2.0-dx
 
     /// The letter as the inbox holds it now: the coach's words written after the page opened replace the app's.
     private var live: AppMessage { updates.messageInbox.messages.first { $0.id == message.id } ?? message }
@@ -28,9 +33,21 @@ struct CoachLetterView: View {
             StrandPalette.surfaceBase.ignoresSafeArea()
             if opened {
                 ScrollView {
-                    paper
-                        .padding(.horizontal, NoopMetrics.screenPadding)
-                        .padding(.vertical, 24)
+                    VStack(spacing: 16) {
+                        #if os(iOS)
+                        // The year letter heads itself with a photograph, decorative only; it lives in the iOS
+                        // catalogue, so the Mac shows the letter alone.
+                        if message.kind == .yearLetter {
+                            GoalHeroImage(name: "yearLetterHero")
+                                .frame(height: 200)
+                                .clipShape(RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous))
+                                .overlay(alignment: .topTrailing) { photoClose }
+                        }
+                        #endif
+                        if let year = content.year { yearLetter(year) } else { paper }
+                    }
+                    .padding(.horizontal, NoopMetrics.screenPadding)
+                    .padding(.vertical, 24)
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             } else {
@@ -38,6 +55,7 @@ struct CoachLetterView: View {
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
             }
         }
+        .task { misfit = await Self.readMisfit(message.id) }
         .onAppear {
             if reduceMotion { opened = true; return }
             withAnimation(StrandMotion.interactive.delay(0.35)) { opened = true }
@@ -115,6 +133,87 @@ struct CoachLetterView: View {
         }
     }
 
+    /// "Doesn't fit": the letter read the night or the week wrong. Recorded in the conversation ledger, read by the
+    /// next letters' prompts and listed on the learned page, where it can be taken back. Only while the coach is on:
+    /// nothing else reads it.
+    private var misfitRow: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                let next = !misfit
+                misfit = next
+                Task { await Self.writeMisfit(next, message: message) }
+            } label: {
+                Label(misfit ? CoachLetterFeedback.markedTitle : CoachLetterFeedback.askTitle,
+                      systemImage: misfit ? "checkmark.circle" : "hand.thumbsdown")
+                    .font(StrandFont.subhead)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(misfit ? StrandPalette.textSecondary : StrandPalette.accent)
+            .frame(minHeight: 44)
+            .accessibilityHint(misfit ? Text("Takes it back.")
+                               : Text("Tells \(identity.identity.name) this letter did not match how it was for you."))
+            if misfit {
+                Text(CoachLetterFeedback.markedNote)
+                    .font(StrandFont.caption)
+                    .foregroundStyle(StrandPalette.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private static func readMisfit(_ id: String) async -> Bool {
+        guard CoachFeaturePrefs.isEnabled, let repo = JournalReminder.repository,
+              let store = await repo.storeHandle() else { return false }
+        return await CoachLetterFeedback.doesNotFit(messageId: id, store: store)
+    }
+
+    private static func writeMisfit(_ on: Bool, message: AppMessage) async {
+        guard let repo = JournalReminder.repository, let store = await repo.storeHandle() else { return }
+        await CoachLetterFeedback.setDoesNotFit(on, messageId: message.id, kind: message.kind, store: store)
+    }
+
+    #if os(iOS)
+    /// The year letter runs over several screens, so it also closes at its top, not only below the last card.
+    private var photoClose: some View {
+        Button(action: onClose) {
+            Image(systemName: "xmark")
+                .font(StrandFont.subhead.weight(.semibold))
+                .foregroundStyle(StrandPalette.textPrimary)
+                .frame(width: 32, height: 32)
+                .background(.regularMaterial, in: Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(6)
+        .accessibilityLabel("Close")
+    }
+    #endif
+
+    private var closingButtons: some View {
+        HStack(spacing: 10) {
+            if let onTalk {
+                Button(action: onTalk) {
+                    Label("Talk about it", systemImage: "bubble.left.and.bubble.right")
+                }
+                .buttonStyle(.noopProminent)
+            }
+            Button("Close", action: onClose)
+                .buttonStyle(.bordered)
+        }
+        .padding(.top, 4)
+    }
+
+    /// The year letter is a page of figures rather than a sheet of paper (`YearLetterPageView`).
+    private func yearLetter(_ page: YearLetterPage) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            YearLetterPageView(page: page, from: String(localized: "From \(identity.identity.name)"),
+                               date: Date(timeIntervalSince1970: TimeInterval(message.createdAt)))
+            if CoachFeaturePrefs.isEnabled { misfitRow }
+            closingButtons
+        }
+    }
+
     private var paper: some View {
         VStack(alignment: .leading, spacing: 18) {
             // The coach large at the top, as someone writing in person (owner 2026-12-13).
@@ -140,17 +239,8 @@ struct CoachLetterView: View {
             Text(content.signature)
                 .font(StrandFont.headline.italic())
                 .foregroundStyle(StrandPalette.textSecondary)
-            HStack(spacing: 10) {
-                if let onTalk {
-                    Button(action: onTalk) {
-                        Label("Talk about it", systemImage: "bubble.left.and.bubble.right")
-                    }
-                    .buttonStyle(.noopProminent)
-                }
-                Button("Close", action: onClose)
-                    .buttonStyle(.bordered)
-            }
-            .padding(.top, 4)
+            if CoachFeaturePrefs.isEnabled { misfitRow }
+            closingButtons
         }
         .padding(22)
         .background(

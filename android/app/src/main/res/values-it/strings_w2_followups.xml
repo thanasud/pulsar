@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wave 2, package W2-9: the Android side of the iOS work wave 1 left open. English only; the coordinator translates. -->
+<resources>
+    <!-- How the Health Connect import ended (iOS AppleHealthView importSummary). -->
+    <string name="w2_hc_import_done">Importazione completata.</string>
+    <plurals name="w2_hc_import_done_days">
+        <item quantity="one">Importazione completata. NOOP ha ora i dati di Health Connect per %d giorno di quel periodo.</item>
+        <item quantity="many">Importazione completata. NOOP ha ora i dati di Health Connect per %d giorni di quel periodo.</item>
+        <item quantity="other">Importazione completata. NOOP ha ora i dati di Health Connect per %d giorni di quel periodo.</item>
+    </plurals>
+    <!-- How old a widget's scores are (iOS ScoreFreshness, WidgetScoreAge). -->
+    <string name="w2_age_today">Oggi</string>
+    <string name="w2_age_yesterday">Ieri</string>
+    <plurals name="w2_age_days_ago">
+        <item quantity="one">%d giorno fa</item>
+        <item quantity="many">%d giorni fa</item>
+        <item quantity="other">%d giorni fa</item>
+    </plurals>
+    <string name="w2_age_just_now">proprio ora</string>
+    <string name="w2_age_minutes">%d min fa</string>
+    <string name="w2_age_hours">%d h fa</string>
+    <string name="w2_age_days">%d g fa</string>
+    <string name="w2_scores_from">Punteggi di %s</string>
+    <!-- The launcher shortcuts (iOS LogWaterIntent, RateWorkoutIntent). -->
+    <string name="w2_shortcut_water">Registra acqua</string>
+    <string name="w2_shortcut_water_long">Registra 250 ml di acqua</string>
+    <string name="w2_shortcut_rate">Valuta allenamento</string>
+    <string name="w2_shortcut_rate_long">Valuta il tuo ultimo allenamento</string>
+    <string name="w2_shortcut_water_done">Registrati %1$d ml di acqua. Oggi: %2$d ml.</string>
+    <string name="w2_shortcut_rate_none">Nessun allenamento è finito nell\'ultimo giorno e mezzo.</string>
+    <string name="w2_shortcut_not_saved">Non salvato. Apri NOOP e riprova.</string>
+    <!-- The Lab note under a value a Lab switch changes (iOS ForgeLabNote). %s is the switch's name. -->
+    <string name="w2_lab_note">Dal Laboratorio: %s</string>
+    <string name="w2_lab_note_hint">Apri il Laboratorio, dove questo si può disattivare</string>
+    <!-- Still open from the last days (iOS MissedGoalsBlock). -->
+    <string name="w2_missed_title">Ancora aperto degli ultimi giorni</string>
+    <string name="w2_missed_all">Tutti (%d)</string>
+    <string name="w2_missed_yes">Sì</string>
+    <string name="w2_missed_no">No</string>
+    <!-- %s is the goal and the answer, for example "Meditate, Yes". -->
+    <string name="w2_missed_answered">Risposto: %s</string>
+    <string name="w2_missed_not_saved">Non salvato. La tua risposta è ancora aperta.</string>
+    <!-- The first nights on the home screen, before there is a Recovery: when it comes. -->
+    <plurals name="fw_in_nights">
+        <item quantity="one">tra %1$d notte</item>
+        <item quantity="many">tra %1$d notti</item>
+        <item quantity="other">tra %1$d notti</item>
+    </plurals>
+    <!-- %1$s is the name of the score. -->
+    <plurals name="fw_score_in_nights">
+        <item quantity="one">%1$s tra %2$d notte</item>
+        <item quantity="many">%1$s tra %2$d notti</item>
+        <item quantity="other">%1$s tra %2$d notti</item>
+    </plurals>
+    <!-- The Tonight widget: bedtime, the next alarm and the note to charge the strap. -->
+    <string name="fw_name_tonight">NOOP Stanotte</string>
+    <string name="fw_desc_tonight">L’ora di andare a letto per una notte completa, la prossima sveglia e un avviso se la fascia va prima ricaricata.</string>
+    <string name="fw_tonight">Stanotte</string>
+    <string name="fw_tonight_full">Ora di andare a letto per una notte completa</string>
+    <string name="fw_tonight_now">È ora di andare a letto</string>
+    <string name="fw_tonight_alarm">Sveglia %1$s</string>
+    <string name="fw_tonight_charge">Ricarica la fascia prima di dormire</string>
+</resources>

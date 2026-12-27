@@ -55,4 +55,37 @@ final class MissingNightRuleTests: XCTestCase {
         XCTAssertNil(MissingNightRule.evaluate(nights: [(at(1, 1) - 20 * 86_400, at(1, 7) - 20 * 86_400)],
                                                now: at(8, 12), wakeMinute: wake, calendar: calendar))
     }
+
+    // MARK: Why it is missing
+
+    private var lastNight: (start: Int, end: Int) {
+        MissingNightRule.lastNight(now: at(8, 10), bedtimeMinute: 23 * 60, wakeMinute: wake, calendar: calendar)
+    }
+
+    func testLastNightRunsFromTheUsualBedtimeToTodaysWake() {
+        XCTAssertEqual(lastNight.start, at(7, 23)); XCTAssertEqual(lastNight.end, at(8, 7))
+        // A bedtime after midnight belongs to the same calendar day.
+        let late = MissingNightRule.lastNight(now: at(8, 12), bedtimeMinute: 60, wakeMinute: 9 * 60, calendar: calendar)
+        XCTAssertEqual(late.start, at(8, 1)); XCTAssertEqual(late.end, at(8, 9))
+    }
+
+    func testNothingIsClaimedWhileTheNightMayStillBeOnTheStrap() {
+        XCTAssertNil(MissingNightRule.reason(night: lastNight, arrivedUntil: at(8, 1), coveredSeconds: 0,
+                                             offWrist: [(at(7, 14), at(8, 10))]))
+    }
+
+    func testAStrapThatReportedOffWristSaysSo() {
+        XCTAssertEqual(MissingNightRule.reason(night: lastNight, arrivedUntil: at(8, 9), coveredSeconds: 1200,
+                                               offWrist: [(at(7, 14), at(8, 10))]), .offWrist)
+    }
+
+    func testANightHandedOverNearlyEmptyIsHardlyRecorded() {
+        XCTAssertEqual(MissingNightRule.reason(night: lastNight, arrivedUntil: at(8, 9), coveredSeconds: 1200,
+                                               offWrist: [(at(7, 23), at(7, 23, 30))]), .hardlyRecorded)
+    }
+
+    func testAWellRecordedNightWithoutSleepGetsNoReason() {
+        XCTAssertNil(MissingNightRule.reason(night: lastNight, arrivedUntil: at(8, 9), coveredSeconds: 7 * 3600,
+                                             offWrist: [(at(7, 14), at(8, 10))]))
+    }
 }

@@ -6,7 +6,7 @@ import WhoopStore
 /// Exported workout files (GPX, TCX or FIT, from any brand) into the store, the same way on every platform: the
 /// iPhone's Training tab and Data Sources call it directly, Android through the core's `import.file` with kind
 /// `activity`. One file becomes one workout row under `ActivityFileImporter.sourceId`, with the climb the file
-/// carries, its timestamped heart rate and, for foot sports, the day's summed steps. Registering the source as a
+/// carries, its timestamped heart rate, what its sensors measured and, for foot sports, the day's summed steps. Registering the source as a
 /// device stays with each app's registry.
 ///
 /// Analysis migration required: no. The rows are the ones the single-file import already wrote; nothing derived
@@ -52,7 +52,12 @@ public enum ActivityFileImport {
 
     /// Import one file. Re-importing the same file replaces its row rather than adding a second one (the row is
     /// keyed on start and sport, the heart rate on its timestamps).
-    public static func importFile(_ file: File, store: WhoopStore, calendar: Calendar = .current) async -> Outcome {
+    ///
+    /// `provenance` is what the row's `source` column says. The row is always stored in the activity-file
+    /// namespace, so every reader of the workout union, the heart rate and the cross-source dedup sees it the same
+    /// way; a file fetched from intervals.icu passes `WorkoutSource.intervalsICUSource` so it is never sent back.
+    public static func importFile(_ file: File, store: WhoopStore, calendar: Calendar = .current,
+                                  provenance: String = ActivityFileImporter.sourceId) async -> Outcome {
         if file.data.count > ActivityFileImporter.maxBytes { return .tooLarge }
         let parsed = ActivityFileImporter.parse(data: file.data, filename: file.name)
         guard let activity = parsed.activity, let seconds = activity.durationS, seconds > 0 else { return .noActivity }
@@ -62,7 +67,7 @@ public enum ActivityFileImport {
             startTs: Int(activity.start.timeIntervalSince1970),
             endTs: Int(activity.end.timeIntervalSince1970),
             sport: sport,
-            source: source,
+            source: provenance,
             durationS: activity.durationS,
             energyKcal: activity.energyKcal,
             avgHr: activity.avgHr,
@@ -75,7 +80,8 @@ public enum ActivityFileImport {
         )
         do {
             try await store.upsertDevice(id: source, mac: nil, name: "Workout files")
-            try await store.upsertWorkouts([row], deviceId: source)
+            try await upsertKeepingDaySteps(row, start: activity.start, heartRate: activity.hrSamples, store: store,
+                                            calendar: calendar)
             let key = WorkoutKey(deviceId: source, startTs: row.startTs, sport: row.sport)
             if let ascent = activity.ascentM {
                 try await store.upsertWorkoutElevations([WorkoutElevationRow(
@@ -86,29 +92,42 @@ public enum ActivityFileImport {
             if activity.route.count >= 2 {
                 try await store.setWorkoutRoutePolyline(encodePolyline(activity.route), key: key)
             }
-            if !activity.hrSamples.isEmpty {
-                let hr = activity.hrSamples.map { HRSample(ts: $0.ts, bpm: $0.bpm) }
-                try await store.insert(Streams(hr: hr), deviceId: source)
-            }
-            // The day's file steps are the sum over all that day's sessions, so a second file adds to the first.
-            if (activity.steps ?? 0) > 0 {
-                let dayStart = calendar.startOfDay(for: activity.start)
-                let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart.addingTimeInterval(86_400)
-                let daySteps = try await store.sumWorkoutSteps(deviceId: source,
-                                                               from: Int(dayStart.timeIntervalSince1970),
-                                                               to: Int(dayEnd.timeIntervalSince1970))
-                if daySteps > 0 {
-                    let metric = DailyMetric(day: StoreReader.localDayKey(activity.start), totalSleepMin: nil,
-                                             efficiency: nil, deepMin: nil, remMin: nil, lightMin: nil,
-                                             disturbances: nil, restingHr: nil, avgHrv: nil, recovery: nil,
-                                             strain: nil, exerciseCount: nil, steps: daySteps)
-                    _ = try await store.upsertDailyMetrics([metric], deviceId: source)
-                }
-            }
+            // What the file's sensors measured, beside its own row (`SessionMeasures` decides which copy of a ride counts).
+            // A corrected file replaces all of it: a channel or length it no longer has goes too.
+            try await store.replaceSessionMeasures(activity.series, poolLengths: activity.poolLengths, source: .file, for: key)
             return .imported(sport: sport, startTs: row.startTs)
         } catch {
             return .failed(String(describing: error))
         }
+    }
+
+    /// Stores one activity-file session and its day's step total together (#1058). The total is the sum over all
+    /// of that day's sessions, so a second file adds to the first; it is written after every import, whatever
+    /// the file carried, because a re-import replaces its session's steps: a corrected file without steps takes
+    /// its old steps out of the day, and a day left with no steps has its total cleared instead of keeping the old
+    /// one. The file's heart rate goes in with it, in place of what an earlier import of the session left. One
+    /// transaction (`WhoopStore.upsertWorkoutKeepingDaySteps`), so when this write fails nothing changes, and only the
+    /// day's `steps` column is written.
+    ///
+    /// The transaction ends here. Elevation, route and the measured series are written after it, each on its own: when
+    /// one of those fails, the session is already stored, and importing the file again adds the rest.
+    public static func upsertKeepingDaySteps(_ row: WorkoutRow, start: Date, heartRate: [ActivityHRSample] = [],
+                                             store: WhoopStore, calendar: Calendar = .current) async throws {
+        let span = daySpan(containing: start, calendar: calendar)
+        try await store.upsertWorkoutKeepingDaySteps(row, deviceId: ActivityFileImporter.sourceId, day: span.key,
+                                                     dayFrom: Int(span.start.timeIntervalSince1970),
+                                                     dayTo: Int(span.end.timeIntervalSince1970),
+                                                     heartRate: heartRate.map { HRSample(ts: $0.ts, bpm: $0.bpm) })
+    }
+
+    /// The local day holding `date` in `calendar`'s time zone: its `yyyy-MM-dd` key and its [start, end) span, both
+    /// from ONE Gregorian calendar in that zone. The key and the span used to come from two clocks (the key from
+    /// the process's zone, the span from `calendar`), so a caller's zone that differs from the process's stored
+    /// the day's total under the neighbouring key. Gregorian whatever `calendar`'s own system, because day keys
+    /// are always Gregorian (`StoreReader.localDayKey`); the span is a calendar day, so 23 or 25 h across a
+    /// daylight-saving change. With the default `.current` calendar the key is the one `localDayKey` gives.
+    static func daySpan(containing date: Date, calendar: Calendar) -> (key: String, start: Date, end: Date) {
+        calendar.dayKeySpan(containing: date)
     }
 
     /// Google's encoded polyline at five decimals, the format Android's `RouteMath.decode` reads.

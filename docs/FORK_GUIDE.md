@@ -138,6 +138,15 @@ provider, source-built inbound Oura history import, manual public-release check,
 strength sync — inbound, with one outbound write the user reviews and sends by hand; see
 [`PRIVACY_SECURITY.md`](PRIVACY_SECURITY.md).
 
+### The self-hosted push may read food blocks back (2026-12-16)
+
+`AGENTS.md` (scope) allows #1314's push only one way and says it must "never read data back". The fork
+accepts one exception (owner, `fork/decisions.md`): the agent inbox of [`AGENT_BRIDGE.md`](AGENT_BRIDGE.md)
+fetches food blocks from the push endpoint's `/inbox`, only into the food block preview and never straight
+into the diary, behind its own switch, default off. Everything else an inbox carries is discarded. Plain HTTP
+goes only to numeric loopback, private LAN and Tailscale addresses; host names, `*.ts.net` included, need
+HTTPS. `AGENTS.md` keeps its upstream wording.
+
 ### The AI coach
 
 The coach, its memory and its tools are fork-only; upstream has no equivalent. Design and tool

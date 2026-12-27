@@ -25,6 +25,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.noop.core.CoreCoach
+import com.noop.core.CoreCoach.ModelAction
+import kotlinx.coroutines.CancellationException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -173,17 +175,10 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
     /** The currently selected model id. Persisted per provider. May be a custom/live id. */
     val model: StateFlow<String> = _model.asStateFlow()
 
-    private val _availableModels = MutableStateFlow(seedModels(_provider.value, _model.value))
-    /**
-     * The models offered in the picker for the current provider: the provider's curated list,
-     * plus any live-fetched ids merged in, plus the currently-selected id if it's a custom one.
-     * Re-seeded whenever the provider changes; extended by [refreshModels].
-     */
-    val availableModels: StateFlow<List<String>> = _availableModels.asStateFlow()
-
-    private val _refreshingModels = MutableStateFlow(false)
-    /** True while a live model-list fetch is in flight; the UI disables the Refresh action. */
-    val refreshingModels: StateFlow<Boolean> = _refreshingModels.asStateFlow()
+    private val _catalogue = MutableStateFlow(CoreCoach.Catalogue())
+    val catalogue = _catalogue.asStateFlow()
+    private val modelRequests = ModelRequests(viewModelScope)
+    val refreshingModels = modelRequests.refreshing
 
     private val _consent = MutableStateFlow(AiKeyStore.readConsent(app.applicationContext))
     /** Explicit permission for the coach to read & send the user's data. Off by default. */
@@ -334,7 +329,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                         // The core saved the sign-in; ChatGptCredentialSync has already copied it to AiKeyStore.
                         selectProvider(appCtx, AiProvider.CHATGPT)
                         _keyVersion.value += 1
-                        refreshModels(appCtx)
+                        updateModels(ModelAction.SIGNED_IN)
                     }
                     is com.noop.ai.ChatGPTLogin.Result.Failed ->
                         _error.value = result.message.ifBlank { getApplication<Application>().getString(R.string.chatgpt_sign_in_failed) }
@@ -358,6 +353,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                 CoreCoach.chatGptSignOut()
             }
             AiKeyStore.saveChatGpt(appCtx, "")
+            if (_provider.value == AiProvider.CHATGPT) updateModels(ModelAction.RESET)
             _messages.value = emptyList()
             conversationDay = null
             _keyVersion.value += 1
@@ -373,10 +369,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
     // MARK: - Selection mutators
 
-    /**
-     * Choose a provider; resets the model to that provider's stored/default model, re-seeds
-     * the available-models list for the new provider, and persists.
-     */
+    /** Restore the new provider’s selection and invalidate any response still in flight. */
     fun selectProvider(ctx: Context, p: AiProvider) {
         if (p == _provider.value) return
         // The message names a provider ("Your OpenAI API key was rejected"), so it cannot survive
@@ -388,114 +381,41 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         AiKeyStore.saveProvider(ctx, p)
         val resolved = AiKeyStore.readModel(ctx, p)
         _model.value = resolved
-        AiKeyStore.saveModel(ctx, p, resolved)
-        // Reset the picker to the new provider's catalogue (plus the resolved id if custom).
-        _availableModels.value = seedModels(p, resolved)
+        modelRequests.invalidate()
+        _catalogue.value = CoreCoach.Catalogue()
     }
 
-    /**
-     * Choose a model id and persist it for the current provider. Any non-blank id is accepted
-     * (curated, live-fetched, or a custom id typed by the user); a brand-new custom id is also
-     * merged into [availableModels] so it shows in the picker.
-     */
-    fun selectModel(ctx: Context, m: String) {
-        val id = m.trim()
-        if (id.isEmpty()) return
-        _model.value = id
-        AiKeyStore.saveModel(ctx, _provider.value, id)
-        if (!_availableModels.value.contains(id)) {
-            _availableModels.value = _availableModels.value + id
-        }
-    }
+    fun selectModel(id: String) = updateModels(ModelAction.SELECT, selection = id.trim())
+    fun dismissNewModels() = updateModels(ModelAction.DISMISS)
+    fun setDaily(enabled: Boolean) = updateModels(ModelAction.DAILY, enabled)
+    fun setFollow(enabled: Boolean) = updateModels(ModelAction.FOLLOW, enabled)
+    fun refreshModels() = updateModels(ModelAction.REFRESH)
+    fun checkModels() = updateModels(ModelAction.CHECK)
 
-    /**
-     * Best-effort: fetch the current provider's live model list using the saved key and merge
-     * the returned ids into [availableModels] (curated ids first, then any new live ids). Never
-     * throws and never changes the current selection; a failure simply leaves the list as-is.
-     */
-    fun refreshModels(ctx: Context, silent: Boolean = false) {
-        if (_refreshingModels.value) return
-        val appCtx = ctx.applicationContext
-        val p = _provider.value
-        val url = _customBaseUrl.value
-        // Clear before trying, not only on success. The setup card renders this now, so without it a
-        // stale message from the previous attempt would sit under a refresh that has just succeeded.
-        //
-        // [silent] leaves the error surface entirely alone, in both directions. An automatic refresh
-        // must not wipe a message the user is still reading, and must not raise one they never asked
-        // for: they opened a settings screen, they did not ask this provider anything. Matches the
-        // save/restore the Swift twin does around `refreshModels()`.
-        if (!silent) {
-            _error.value = null
-            _keyRejected.value = false
-        }
-        _refreshingModels.value = true
-        viewModelScope.launch {
+    private fun updateModels(action: ModelAction, value: Boolean = false, selection: String = _model.value) {
+        val ctx = getApplication<Application>()
+        val settings = coreSettings(ctx).copy(model = selection)
+        modelRequests.launch(action, value) {
             try {
-                val live = aiCoach.fetchModels(appCtx, p, url, _customAuthHeader.value)
-                if (p == _provider.value) {
-                    val merged = (_availableModels.value + live).distinct()
-                    _availableModels.value = merged
-                    // For Custom there's no curated/default model, adopt the first the server lists.
-                    if ((p == AiProvider.CUSTOM || p == AiProvider.CHATGPT) && merged.isNotEmpty() &&
-                        (_model.value.isBlank() || !merged.contains(_model.value))) {
-                        selectModel(appCtx, merged.first())
-                    }
-                    // Stamp only on a pull that actually returned something, so a provider that is
-                    // down does not buy itself a week of silence from [refreshModelsIfStale]. An empty
-                    // list is a failed pull in substance even though the call returned: a 200 with no
-                    // models is what a misconfigured proxy or a changed API looks like, and stamping it
-                    // would freeze the catalogue for a week with nothing to show for it. The Swift twin
-                    // reaches the same point through its `guard !ids.isEmpty`.
-                    if (live.isNotEmpty()) {
-                        NoopPrefs.setCoachModelsRefreshedAt(appCtx, p.name, System.currentTimeMillis())
-                    }
+                val state = withContext(Dispatchers.IO) { CoreCoach.models(settings, action, value) }
+                if (settings.provider != _provider.value) return@launch
+                if (state != null) _catalogue.value = state
+                val selected = state?.selected ?: selection.takeIf {
+                    action == ModelAction.SELECT && !settings.provider.requiresCore && it.isNotBlank()
                 }
+                if (selected != null && selected != _model.value) {
+                    _model.value = selected
+                    AiKeyStore.saveModel(ctx, settings.provider, selected)
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                // Best-effort about the LIST: whatever we already have stays. But a key the provider
-                // turned away is not a list problem, and swallowing it left Refresh looking like it
-                // simply did nothing. Refresh is one of the two places a wrong key shows itself, so it
-                // now says so and opens the field to fix it. Every other failure stays quiet, which is
-                // what "best-effort" was protecting. Mirrors the typed catch in Swift refreshModels.
-                if (!silent && e is AiKeyRejectedException) {
+                if (action == ModelAction.REFRESH || action == ModelAction.SIGNED_IN) {
                     _error.value = e.message
-                    _keyRejected.value = true
+                    _keyRejected.value = e is AiKeyRejectedException
                 }
-            } finally {
-                _refreshingModels.value = false
             }
         }
-    }
-
-    /**
-     * Pull the live catalogue at most once every [MODEL_REFRESH_INTERVAL_MS], so the picker offers what
-     * the provider sells today without this app shipping a build for every model release (#2255 had to
-     * hand-edit two lists to add one generation).
-     *
-     * Quiet about FAILURE: `silent` leaves the error surface untouched in both directions, so this
-     * neither wipes a message the user is reading nor raises one they never asked for. A failure leaves
-     * the built-in list in place, which is what they would have seen anyway, and the explicit Refresh
-     * control still reports properly for anyone who wants to know whether it worked.
-     *
-     * The refresh indicator DOES run while this is in flight: `_refreshingModels` is the re-entrancy
-     * guard as well as the spinner, so suppressing it would let a manual tap race this one for the
-     * model list. A briefly spinning control on a screen the user just opened is honest about what the
-     * app is doing; a banner about a provider they did not address is not.
-     *
-     * Requires a stored key, so it cannot fire during first-run setup where there is nothing to
-     * authenticate with. Custom is excluded: [connectCustom] already pulls its list on connect, and its
-     * server is the user's own machine rather than a vendor catalogue.
-     *
-     * Only the LIST moves. The selected model is never changed underneath the user: a new generation
-     * appears in the picker, it does not silently become what answers their questions.
-     */
-    fun refreshModelsIfStale(ctx: Context) {
-        val appCtx = ctx.applicationContext
-        val p = _provider.value
-        if (p == AiProvider.CUSTOM || !hasKey(appCtx)) return
-        val last = NoopPrefs.coachModelsRefreshedAt(appCtx, p.name)
-        if (!isCatalogueStale(last, System.currentTimeMillis())) return
-        refreshModels(appCtx, silent = true)
     }
 
     /**
@@ -508,7 +428,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         _customConnected.value = true
         AiKeyStore.saveCustomConnected(appCtx, true)
         _error.value = null
-        refreshModels(appCtx)
+        refreshModels()
     }
 
     // MARK: - Key management
@@ -540,16 +460,15 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         _error.value = null
         _keyRejected.value = false
         _keyVersion.value += 1
-        // #288: do NOT auto-fetch the provider's model list on key-save. For a cloud provider that GET hits
-        // the provider the MOMENT a key is saved (leaking IP + request timing + key-validity) — before the
-        // user has sent anything, in an app that is zero-network by default. The picker shows the curated
-        // shipped models (seedModels); the LIVE list is pulled only when the user taps Refresh (an explicit
-        // action that is its own consent) or sends. Local Custom servers still refresh on Connect.
+        // Saving a key never contacts the provider (#288). A new credential starts with daily checks and following
+        // the model's own line on (owner decision 2026-12-21); the first check runs when the Coach settings open.
+        updateModels(ModelAction.RESET, true)
     }
 
     /** Clear the stored key and reset the transcript back to the setup screen. */
     fun clearKey(ctx: Context) {
         AiKeyStore.clear(ctx)
+        updateModels(ModelAction.RESET)
         _messages.value = emptyList()
         // The day belongs to the transcript, so it goes with it. Harmless if left (a stale day only ever
         // clears an already-empty list) but it would be a field claiming something untrue.
@@ -567,6 +486,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         // A ChatGPT sign-in has no key to drop: disconnecting it is signing out.
         if (_provider.value == AiProvider.CHATGPT) { signOutOfChatGpt(ctx); return }
         AiKeyStore.clear(ctx)
+        updateModels(ModelAction.RESET)
         _customConnected.value = false
         AiKeyStore.saveCustomConnected(ctx, false)
         _messages.value = emptyList()
@@ -820,7 +740,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** "Ask coach" on a metric: the shared coach reads the card, and the chat follows the read as it does a reply. */
-    fun askAboutCard(ctx: Context, title: String, summary: String) {
+    fun askAboutCard(ctx: Context, title: String, summary: String, questions: List<String>? = null) {
         if (_sending.value) return
         val appCtx = ctx.applicationContext
         _error.value = null
@@ -829,7 +749,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val started = withContext(Dispatchers.IO) {
                     CoreCoach.configure(appCtx, coreSettings(appCtx), com.noop.ui.forge.dismissedTrainingWorkouts(appCtx)) &&
-                        CoreCoach.card(title, summary)
+                        CoreCoach.card(title, summary, questions)
                 }
                 if (started) { delay(STREAM_POLL_MS); followReply() }
             } finally {
@@ -874,6 +794,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun rate(id: String, value: Int?) = coreOp { CoreCoach.rate(id, value) }
+    fun actOnReceipt(messageId: String, receiptId: String) = coreOp { CoreCoach.actOnReceipt(messageId, receiptId) }
     fun showVersion(id: String, index: Int) = coreOp { CoreCoach.showVersion(id, index) }
     fun setTopic(topic: String?) = coreOp { CoreCoach.setTopic(topic) }
     fun setChatVerbosity(verbosity: String?) = coreOp { CoreCoach.setChatVerbosity(verbosity) }
@@ -1092,25 +1013,6 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
             return ends
         }
 
-        /** How long a pulled model catalogue is trusted before [refreshModelsIfStale] pulls again. */
-        internal const val MODEL_REFRESH_INTERVAL_MS = 7L * 24 * 60 * 60 * 1000
-
-        /**
-         * Whether a catalogue last pulled at [lastMillis] is due another pull at [nowMillis].
-         *
-         * Pure, and deliberately a companion function rather than logic buried in
-         * [refreshModelsIfStale]: CoachViewModel needs an Application, so nothing that lives on the
-         * instance can be pinned by a JVM test. [isStaleConversation] is split out for the same reason
-         * and tested the same way.
-         *
-         * A never-pulled catalogue (0) is stale, so the first visit fetches. A clock that has moved
-         * BACKWARDS yields a negative age and is treated as fresh, which keeps the cached list rather
-         * than refetching on every visit until the clock catches up. That matches the direction
-         * [isStaleConversation] chose for the same situation.
-         */
-        internal fun isCatalogueStale(lastMillis: Long, nowMillis: Long): Boolean =
-            nowMillis - lastMillis >= MODEL_REFRESH_INTERVAL_MS
-
         /**
          * The LOCAL epoch day an epoch-SECONDS instant falls on: the same value
          * `LocalDate.now().toEpochDay()` yields for "now", for a stored row's `createdAt`.
@@ -1136,14 +1038,5 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         internal fun isStaleConversation(lastEpochDay: Long?, todayEpochDay: Long): Boolean =
             lastEpochDay != null && todayEpochDay > lastEpochDay
 
-        /**
-         * Initial model list for [provider]: its curated ids, plus [selected] appended if it's a
-         * custom id not already in that list (so a previously-saved custom model still shows).
-         */
-        private fun seedModels(provider: AiProvider, selected: String): List<String> = when {
-            selected.isBlank() -> provider.models          // Custom has no default, start empty
-            provider.models.contains(selected) -> provider.models
-            else -> provider.models + selected
-        }
     }
 }

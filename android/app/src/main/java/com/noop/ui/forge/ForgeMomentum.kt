@@ -3,6 +3,7 @@ package com.noop.ui.forge
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,10 +41,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -72,7 +70,7 @@ internal fun rememberMomentumLive(viewModel: com.noop.ui.AppViewModel): CoreMome
     val alert by viewModel.healthAlert.collectAsState()
     val signals by viewModel.v5Signals.collectAsState()
     val cycleOn by viewModel.cycleTrackingEnabled.collectAsState()
-    val live by viewModel.live.collectAsState()
+    val live = rememberLive(viewModel) { it.steady() }
     val hours by produceState<Double?>(null, live.connected, live.charging, live.batteryPct, live.whoop5Detected) {
         value = if (!live.connected || live.charging == true) null else withContext(Dispatchers.IO) {
             runCatching {
@@ -152,19 +150,17 @@ internal fun ForgeTodayMomentum(viewModel: com.noop.ui.AppViewModel) {
     var tileHidden by remember { mutableStateOf(emptySet<String>()) }
     LaunchedEffect(state.messages) { tileHidden = withContext(Dispatchers.IO) { CoreMomentum.tileHidden(context) } }
     if (ForgeDesign.preview) {
-        // The new design's tile, as iOS's ForgeMomentumWidget (owner 2026-12-07): Momentum drawn as what it is, the
-        // app's messages and not a measure, in its own amber. The open messages lie as a stack of cards: the first one
-        // whole with its check mark, the next ones peeking out under it; a tap fans them out. With this tile on the
-        // board the card under the rings leaves Momentum to it, so every message has one place.
+        // The new design's tile, as iOS's ForgeMomentumWidget: the first open message on the card itself with its check
+        // mark, and under it how many more there are, which opens the page. With this tile on the board the card under
+        // the rings leaves Momentum to it, so every message has one place.
         val amber = ForgeTokens.StrandPalette.metricAmber.resolve()
         val day = com.noop.ui.logicalDayNow().toString()
         val doneRaw by MomentumDoneToday.state(context)
         val open = MomentumDoneToday.open(state.messages.orEmpty(), doneRaw, day)
         val rows = open.filter { it.kind !in tileHidden }
-        ForgeCard(Modifier.fillMaxWidth(), wash = amber) {
+        ForgeCard(Modifier.fillMaxWidth()) {
             Box(Modifier.fillMaxWidth().clickable { page = "momentum" }) {
-                ForgeTileHeader(stringResource(R.string.forge_mw_title), Icons.Rounded.AutoAwesome, amber,
-                                trailing = if (rows.size > 1) stringResource(R.string.forge_mw_open, rows.size) else null)
+                ForgeTileHeader(stringResource(R.string.forge_mw_title), Icons.Rounded.AutoAwesome, amber)
             }
             Spacer(Modifier.height(ForgeMetrics.space3))
             val first = rows.firstOrNull()
@@ -183,7 +179,7 @@ internal fun ForgeTodayMomentum(viewModel: com.noop.ui.AppViewModel) {
                     tileHidden = tileHidden + kind
                     scope.launch { withContext(Dispatchers.IO) { CoreMomentum.hideOnTile(context, kind) } }
                 }
-                MomentumStack(first, rows.drop(1), amber,
+                MomentumFirst(first, more = rows.size - 1, amber, onOpen = { page = "momentum" },
                               onDone = { MomentumDoneToday.add(context, first.kind, day) }, onHide = ::hide,
                               onAnswered = { retry++ })
             }
@@ -266,51 +262,45 @@ fun ForgeMomentumPage(onBack: () -> Unit, onDestination: (String) -> Unit) {
     }
 }
 
-/** The open messages as cards lying on each other (iOS `ForgeMomentumWidget.stack`, owner 2026-12-07: not a list that
- *  folds out): the first one whole, the edges of the next ones under it. Swiping the top card away or ticking it brings
- *  the next one up. */
+/** The first open message, the hint that it can be swiped away, and how many more there are (iOS `ForgeMomentumWidget`).
+ *  Swiping it away or ticking it brings the next one up. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun MomentumStack(first: CoreMomentum.Message, rest: List<CoreMomentum.Message>, amber: androidx.compose.ui.graphics.Color,
-                         onDone: () -> Unit, onHide: (String) -> Unit, onAnswered: () -> Unit = {}) {
-    val colors = Forge.colors
+private fun MomentumFirst(first: CoreMomentum.Message, more: Int, amber: androidx.compose.ui.graphics.Color, onOpen: () -> Unit,
+                          onDone: () -> Unit, onHide: (String) -> Unit, onAnswered: () -> Unit = {}) {
     val context = LocalContext.current
-    val peeks = minOf(rest.size, 2)
-    val shape = RoundedCornerShape(12.dp)
-    Column(Modifier.animateContentSize()) {
-        Box(Modifier.fillMaxWidth().padding(bottom = 10.dp * peeks)) {
-            // The edges of the next messages, each a little narrower and lower, as cards lying on each other.
-            for (depth in peeks downTo 1) {
-                Box(Modifier.matchParentSize().padding(horizontal = 14.dp * depth).offset(y = 10.dp * depth)
-                        .background(colors.surfaceTop.copy(alpha = if (colors.dark) 0.9f - 0.25f * depth else 1f - 0.2f * depth), shape)
-                        .border(1.dp, amber.copy(alpha = 0.30f - 0.08f * depth), shape))
-            }
-            androidx.compose.runtime.key(first.kind) {
-                val swipe = androidx.compose.material3.rememberSwipeToDismissBoxState(
-                    confirmValueChange = { value ->
-                        if (value == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) {
-                            MomentumSwipeHintState.markSeen(context)
-                            onHide(first.kind)
-                        }
-                        value == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart
-                    },
-                )
-                androidx.compose.material3.SwipeToDismissBox(state = swipe, enableDismissFromStartToEnd = false, backgroundContent = {}) {
-                    // Not a link, as on iOS: the tile's head opens the Momentum page.
-                    MomentumFrontCard(first, amber, onDone = onDone, onAnswered = onAnswered)
-                }
+    Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space2)) {
+        androidx.compose.runtime.key(first.kind) {
+            val swipe = androidx.compose.material3.rememberSwipeToDismissBoxState(
+                confirmValueChange = { value ->
+                    if (value == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) {
+                        MomentumSwipeHintState.markSeen(context)
+                        onHide(first.kind)
+                    }
+                    value == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart
+                },
+            )
+            androidx.compose.material3.SwipeToDismissBox(state = swipe, enableDismissFromStartToEnd = false, backgroundContent = {}) {
+                // Not a link, as on iOS: the tile's head opens the Momentum page.
+                MomentumRow(first, amber, onDone = onDone, onAnswered = onAnswered)
             }
         }
-        Spacer(Modifier.height(ForgeMetrics.space2))
         MomentumSwipeHint()
+        if (more > 0) {
+            HubDivider(0.dp)
+            Box(Modifier.fillMaxWidth().heightIn(min = 32.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen),
+                contentAlignment = Alignment.CenterStart) {
+                Text(com.noop.core.StudioText.t("%lld more", more), style = Forge.type.subhead, color = Forge.colors.textSecondary)
+            }
+        }
     }
 }
 
-/** The message on top: its mark and subject, the headline, the reason, the figure where the headline lacks it, and the
- *  check that puts it away for today. */
+/** The message on the card itself: its mark and subject, the headline, the reason, the figure where the headline lacks
+ *  it, and the check that puts it away for today. */
 @Composable
-private fun MomentumFrontCard(m: CoreMomentum.Message, amber: androidx.compose.ui.graphics.Color, onDone: () -> Unit,
-                              modifier: Modifier = Modifier, onAnswered: () -> Unit = {}) {
+private fun MomentumRow(m: CoreMomentum.Message, amber: androidx.compose.ui.graphics.Color, onDone: () -> Unit,
+                        onAnswered: () -> Unit = {}) {
     val colors = Forge.colors
     val tint = when (m.tone) {
         "positive" -> colors.charge
@@ -318,24 +308,21 @@ private fun MomentumFrontCard(m: CoreMomentum.Message, amber: androidx.compose.u
         "critical" -> colors.heart
         else -> amber
     }
-    val shape = RoundedCornerShape(12.dp)
-    Column(modifier.fillMaxWidth()
-               .background(colors.surfaceTop, shape)
-               .border(1.dp, Brush.verticalGradient(listOf(amber.copy(alpha = 0.45f), colors.divider)), shape)
-               .padding(16.dp),
-           verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ForgeCategoryMark(momentumIcon(m.kind), tint, 36.dp)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Box(Modifier.width(28.dp).height(36.dp), contentAlignment = Alignment.Center) {
+                Icon(momentumIcon(m.kind), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+            }
             Spacer(Modifier.width(ForgeMetrics.space3))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(topicRes(m.kind)), style = Forge.type.caption.copy(fontWeight = FontWeight.SemiBold), color = tint)
+                Text(stringResource(topicRes(m.kind)), style = Forge.type.caption, color = colors.textSecondary)
                 Text(m.headline, style = Forge.type.body.copy(fontWeight = FontWeight.SemiBold), color = colors.text)
             }
             val done = stringResource(R.string.forge_mt_done)
             Box(Modifier.size(44.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = done, onClick = onDone),
                 contentAlignment = Alignment.Center) {
-                Box(Modifier.size(36.dp).border(1.5.dp, tint.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Check, contentDescription = done, tint = tint, modifier = Modifier.size(18.dp))
+                Box(Modifier.size(36.dp).background(colors.textSecondary.copy(alpha = 0.12f), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Check, contentDescription = done, tint = colors.text, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -350,14 +337,44 @@ private fun MomentumFrontCard(m: CoreMomentum.Message, amber: androidx.compose.u
  *  "How did it feel?". A tap marks the answer at once, stores it through the core and reads the feed again. */
 @Composable
 internal fun MomentumAnswers(m: CoreMomentum.Message, tint: androidx.compose.ui.graphics.Color, onAnswered: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MomentumAnswerRow(m, tint, onAnswered)
+        MomentumOnward(m, tint)
+    }
+}
+
+/** Where the morning talk's one way on leads (plan "lebendig"): the shell opens it, as iOS `NavRouter.request`. */
+internal object MomentumRequest {
+    val pending = mutableStateOf<String?>(null)
+    /** Before a message id: that letter, from its tapped notification. */
+    const val LETTER = "letter:"
+}
+
+/** The morning talk's one way on: today's letter, or yesterday's open journal once answered (iOS `MomentumAnswers`). */
+@Composable
+private fun MomentumOnward(m: CoreMomentum.Message, tint: androidx.compose.ui.graphics.Color) {
+    val destination = m.destination ?: return
+    val title = m.actionTitle ?: return
+    if (destination != "morningLetter" && destination != "journalYesterday") return
+    androidx.compose.material3.TextButton(onClick = { MomentumRequest.pending.value = destination },
+        modifier = Modifier.heightIn(min = ForgeMetrics.minHitTarget)) {
+        Text(title, style = Forge.type.caption, color = tint)
+    }
+}
+
+@Composable
+private fun MomentumAnswerRow(m: CoreMomentum.Message, tint: androidx.compose.ui.graphics.Color, onAnswered: () -> Unit) {
     val key = m.answerKey ?: return
     if (m.answers.isEmpty()) return
     val scope = rememberCoroutineScope()
     var chosen by remember(m.kind, key, m.answered) { mutableStateOf(m.answered) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // A 1 to 10 rating fills the row in equal steps; three words keep their own width (iOS MomentumAnswers).
+    val scale = m.answers.size > 3
+    Row(Modifier.then(if (scale) Modifier.fillMaxWidth() else Modifier),
+        horizontalArrangement = Arrangement.spacedBy(if (scale) 4.dp else 8.dp)) {
         m.answers.forEach { answer ->
             val on = chosen == answer.value
-            Box(Modifier.clip(CircleShape)
+            Box(Modifier.then(if (scale) Modifier.weight(1f) else Modifier).clip(CircleShape)
                     .background(if (on) tint else tint.copy(alpha = 0.12f), CircleShape)
                     .clickable(role = androidx.compose.ui.semantics.Role.Button) {
                         chosen = answer.value
@@ -367,7 +384,8 @@ internal fun MomentumAnswers(m: CoreMomentum.Message, tint: androidx.compose.ui.
                         }
                     }
                     .semantics { selected = on }
-                    .padding(horizontal = 12.dp, vertical = 7.dp)) {
+                    .padding(horizontal = if (scale) 0.dp else 12.dp, vertical = 7.dp),
+                contentAlignment = Alignment.Center) {
                 Text(answer.title, style = Forge.type.caption, color = if (on) Forge.colors.surface else tint)
             }
         }

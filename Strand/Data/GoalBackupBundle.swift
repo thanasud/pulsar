@@ -63,4 +63,37 @@ enum GoalBackupBundle {
         }
         return written
     }
+
+    /// The goal state as readable JSON for "Export everything" (`ReadableExport`): every goal key with its value,
+    /// stored JSON written out as JSON, dates as ISO 8601, other bytes as base64. Nil when no goal state exists.
+    static func readableJSON(from defaults: any GoalPreferenceStorage) -> Data? {
+        let snapshot = GoalPreferenceImage(defaults.dictionaryRepresentation())
+        var entries: [String: Any] = [:]
+        for key in keys(in: snapshot) {
+            guard let value = snapshot.object(forKey: key) else { continue }
+            entries[key] = readable(value)
+        }
+        guard !entries.isEmpty else { return nil }
+        return try? JSONSerialization.data(withJSONObject: entries, options: [.prettyPrinted, .sortedKeys])
+    }
+
+    /// One stored value as something JSON can carry.
+    static func readable(_ value: Any) -> Any {
+        switch value {
+        case let data as Data:
+            if let json = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) { return json }
+            return data.base64EncodedString()
+        case let date as Date:
+            return ISO8601DateFormatter().string(from: date)
+        case let array as [Any]:
+            return array.map(readable)
+        case let dictionary as [String: Any]:
+            return dictionary.mapValues(readable)
+        // Plain Swift numbers first: on Android a property list decodes to them, not to NSNumber.
+        case is String, is Bool, is Int, is Double, is NSNumber:
+            return value
+        default:
+            return String(describing: value)
+        }
+    }
 }

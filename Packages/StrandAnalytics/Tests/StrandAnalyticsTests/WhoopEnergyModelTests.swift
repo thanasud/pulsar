@@ -634,4 +634,53 @@ final class WhoopEnergyModelTests: XCTestCase {
         XCTAssertNil(CausalWeightResolver.weight(
             at: 1_000_000 + 91 * 86_400, observations: [row]))
     }
+
+    /// The prepared history answers exactly as the per-question calculation it replaced, kept here word for word:
+    /// several weigh-ins a day from both sources, long gaps, unusable values, and a clock change.
+    func testThePreparedWeighInsAnswerAsThePerDayCalculationDid() {
+        func before(_ timestamp: Int, _ observations: [CausalWeightObservation], _ calendar: Calendar) -> Double? {
+            let eligible = observations.filter {
+                $0.timestamp <= timestamp && $0.weightKg.isFinite && (25...350).contains($0.weightKg)
+            }
+            var byDay: [Date: CausalWeightObservation] = [:]
+            for row in eligible.sorted(by: { $0.timestamp < $1.timestamp }) {
+                let day = calendar.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(row.timestamp)))
+                if let old = byDay[day], old.source.rawValue > row.source.rawValue { continue }
+                byDay[day] = row
+            }
+            let rows = byDay.sorted { $0.key < $1.key }
+            guard let last = rows.last,
+                  timestamp - Int(last.key.timeIntervalSince1970) <= 90 * 86_400 else { return nil }
+            var smoothed: Double?
+            var previousDay: Date?
+            for (day, row) in rows {
+                if let current = smoothed, let previousDay {
+                    let gap = max(1, calendar.dateComponents([.day], from: previousDay, to: day).day ?? 1)
+                    let keep = pow(CausalWeightResolver.dayDecay, Double(gap))
+                    smoothed = (1 - keep) * row.weightKg + keep * current
+                } else {
+                    smoothed = row.weightKg
+                }
+                previousDay = day
+            }
+            return smoothed
+        }
+        var seed: UInt64 = 20_261_222
+        func random(_ n: Int) -> Int { seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407; return Int((seed >> 33) % UInt64(n)) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        let start = 1_760_000_000
+        for _ in 0..<60 {
+            let observations = (0..<random(60)).map { _ in
+                CausalWeightObservation(timestamp: start + random(400) * 86_400 + random(86_400),
+                                        weightKg: random(25) == 0 ? .nan : 15 + Double(random(4_000)) / 40,
+                                        source: random(2) == 0 ? .health : .manual)
+            }
+            let history = CausalWeightHistory(observations, calendar: calendar)
+            for _ in 0..<40 {
+                let at = start - 5 * 86_400 + random(520) * 86_400 + random(86_400)
+                XCTAssertEqual(history.weight(at: at), before(at, observations, calendar))
+            }
+        }
+    }
 }

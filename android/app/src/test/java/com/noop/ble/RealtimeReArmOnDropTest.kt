@@ -60,4 +60,31 @@ class RealtimeReArmOnDropTest {
         assertFalse(WhoopBleClient.isDuplicateDisarm(null))
         assertFalse("a clock that went backwards is not a duplicate", WhoopBleClient.isDuplicateDisarm(-1))
     }
+
+    /** The strap rings, the next day's time is refused: nothing is cleared while it may still buzz. */
+    @Test
+    fun aRepeatStaysBackWhileTheStrapMayStillBeRinging() {
+        val rang = 1_798_059_600L
+        assertTrue(WhoopBleClient.alarmRepeatHoldSeconds(rang, rang) == 180L)
+        assertTrue(WhoopBleClient.alarmRepeatHoldSeconds(rang, rang + 179) == 1L)
+        assertTrue(WhoopBleClient.alarmRepeatHoldSeconds(rang, rang + 180) == 0L)
+        assertTrue(WhoopBleClient.alarmRepeatHoldSeconds(rang, rang - 60) == 0L)
+        assertTrue(WhoopBleClient.alarmRepeatHoldSeconds(0, 20) == 0L)
+    }
+
+    /** DX23876/noop_forge#165: 07:00 sent, the strap still names 11:00, so it is cleared and sent again. */
+    @Test
+    fun anArmTheStrapDidNotKeepIsSentAgainAFewTimes() {
+        val now = 1_798_037_365L
+        val seven = 1_798_059_600L
+        val kept = com.noop.analytics.AlarmReadback.verdict(seven, 1_798_074_000L, "whoop-a", "whoop-a")
+        for (refusal in listOf(kept, com.noop.analytics.AlarmReadback.Verdict.REPORTS_NO_ALARM)) {
+            assertTrue(WhoopBleClient.shouldRepeatAlarmArm(refusal, seven, now, repeats = 0))
+            assertTrue(WhoopBleClient.shouldRepeatAlarmArm(refusal, seven, now, repeats = 1))
+            assertFalse(WhoopBleClient.shouldRepeatAlarmArm(refusal, seven, now, repeats = 2))
+            assertFalse(WhoopBleClient.shouldRepeatAlarmArm(refusal, seven, seven, repeats = 0))
+        }
+        assertFalse(WhoopBleClient.shouldRepeatAlarmArm(com.noop.analytics.AlarmReadback.Verdict.MATCHES, seven, now, 0))
+        assertFalse(WhoopBleClient.shouldRepeatAlarmArm(com.noop.analytics.AlarmReadback.Verdict.DIFFERENT_STRAP, seven, now, 0))
+    }
 }

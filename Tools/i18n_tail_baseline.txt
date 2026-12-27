@@ -11,10 +11,10 @@
 # tell that from a cut-off sentence. Every locale's allowance includes a handful of those.
 
 values-de/strings.xml 2
-values-es/strings.xml 60
-values-fr/strings.xml 59
-values-it/strings.xml 61
-values-pl/strings.xml 60
-values-pt-rPT/strings.xml 60
-values-ru/strings.xml 60
-values-zh/strings.xml 54
+values-es/strings.xml 59
+values-fr/strings.xml 58
+values-it/strings.xml 60
+values-pl/strings.xml 59
+values-pt-rPT/strings.xml 59
+values-ru/strings.xml 59
+values-zh/strings.xml 53

@@ -51,7 +51,8 @@ object CoreEcg {
     internal fun parseComparison(json: String): Comparison? = runCatching {
         val o = JSONObject(json)
         val rows = o.getJSONArray("rows")
-        Comparison(parseDetail(o.getJSONObject("first").toString())!!, parseDetail(o.getJSONObject("second").toString())!!,
+        Comparison(checkNotNull(parseDetail(o.getJSONObject("first").toString())) { "first reading did not parse" },
+                   checkNotNull(parseDetail(o.getJSONObject("second").toString())) { "second reading did not parse" },
                    (0 until rows.length()).map { rows.getJSONObject(it) }.map {
                        ComparisonRow(it.getString("measure"), it.int("first"), it.int("second"), it.int("difference"))
                    })
@@ -78,7 +79,7 @@ object CoreEcg {
     }.getOrNull()
 
     private fun JSONObject.strings(k: String): List<String> =
-        optJSONArray(k).let { a -> (0 until (a?.length() ?: 0)).map { a!!.getString(it) } }
+        optJSONArray(k).let { a -> a.jsonStrings() }
     private fun JSONObject.dbl(k: String) = if (has(k) && !isNull(k)) getDouble(k) else null
     private fun JSONObject.int(k: String) = if (has(k) && !isNull(k)) getInt(k) else null
 
@@ -92,7 +93,7 @@ object CoreEcg {
         o.int("averageHr"), o.int("variability"), o.optInt("seconds"), o.optString("wrist"), o.optInt("resultCode"),
         o.int("quality"), o.optInt("missingSegments"), o.optInt("interruptions"), o.optString("status"),
         o.strings("unreadable"),
-        o.optJSONArray("excerpt").let { e -> (0 until (e?.length() ?: 0)).map { e!!.getInt(it) } },
+        o.optJSONArray("excerpt").let { e -> e.jsonInts() },
     )
 
     internal fun parseDetail(json: String): Detail? {
@@ -107,8 +108,8 @@ object CoreEcg {
                 listOf("P" to "pOnsetMs", "Q" to "qrsOnsetMs", "J" to "jPointMs", "T" to "tEndMs")
                     .mapNotNull { (label, key) -> a.dbl(key)?.let { label to it } },
                 a.dbl("prMs"), a.dbl("qrsMs"), a.dbl("qtMs"), a.dbl("qtcFridericiaMs"),
-                a.optJSONArray("beats").let { b -> (0 until (b?.length() ?: 0)).map { b!!.getDouble(it) } },
-                a.optJSONArray("intervals").let { b -> (0 until (b?.length() ?: 0)).map { b!!.getJSONObject(it) } }
+                a.optJSONArray("beats").let { b -> b.jsonDoubles() },
+                a.optJSONArray("intervals").let { b -> b.jsonObjects() }
                     .map { Interval(it.getDouble("seconds"), it.getDouble("ms"), it.optBoolean("irregular")) },
                 a.optDouble("intervalLowMs", 600.0), a.optDouble("intervalHighMs", 1200.0),
             )

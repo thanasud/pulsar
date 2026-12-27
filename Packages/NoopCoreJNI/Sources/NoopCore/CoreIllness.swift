@@ -24,6 +24,17 @@ enum CoreIllness {
         let kind: String, id: String, numbers: [String: Double], day: String
     }
 
+    /// `today.illnessHint`: the hint's words (`IllnessHintText`) over the same days the reading reads, under the
+    /// reading's `message` (raised or already unwell) that Android's banner already holds.
+    static func hint(args: [String: Any], reader: StoreReader, now: Date = Date()) async -> String {
+        let today = StoreReader.localDayKey(now)
+        let from = CycleSnapshot.add(-historyDays, to: today) ?? today
+        let days = StoreReader.mergeDaily(imported: await reader.unionDailyMetrics(from: from, to: today),
+                                          computed: await reader.unionComputedDailyMetrics(from: from, to: today))
+            .sorted { $0.day < $1.day }
+        return CoreRead.json(IllnessHintText.hint(days: days, message: args["message"] as? String))
+    }
+
     /// The history a reading needs: the baseline's month and the earlier cycles the wearer's own rise is learned from.
     static let historyDays = CycleCurrentPhase.illnessHistoryDays
 

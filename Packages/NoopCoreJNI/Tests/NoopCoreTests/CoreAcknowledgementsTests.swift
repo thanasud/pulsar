@@ -9,7 +9,7 @@ final class CoreAcknowledgementsTests: XCTestCase {
         let json = await CoreCall.run("about.acknowledgements", "{}")
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
         XCTAssertEqual((object["contributors"] as? [[String: Any]])?.count, Acknowledgements.contributors.count)
-        XCTAssertEqual((object["licenses"] as? [[String: Any]])?.count, 4)
+        XCTAssertEqual((object["licenses"] as? [[String: Any]])?.count, 5)
         XCTAssertEqual((object["content"] as? [[String: Any]])?.count, 3)
         XCTAssertEqual(object["attributionUrl"] as? String, Acknowledgements.attributionURL)
     }
@@ -25,7 +25,7 @@ final class CoreAcknowledgementsTests: XCTestCase {
 
     func testAndroidNeverNamesAnAppleOnlyDependency() {
         let titles = CoreAcknowledgements.wire(android: true).licenses.map(\.title)
-        XCTAssertEqual(titles, ["GRDB.swift", "ZIPFoundation", "Swift Crypto", "OpenStrap"])
+        XCTAssertEqual(titles, ["GRDB.swift", "ZIPFoundation", "Swift Crypto", "OpenStrap", "Domestique"])
         XCTAssertFalse(titles.contains("llama.cpp"))
         XCTAssertFalse(titles.contains("MarkdownUI"))
         XCTAssertEqual(CoreAcknowledgements.wire(android: false).licenses.count, Acknowledgements.bundledLicenses.count)

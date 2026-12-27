@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,11 +42,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material3.Icon
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import com.noop.R
+import kotlinx.coroutines.launch
 import com.noop.core.CoreMessages
 
 /**
@@ -61,7 +65,8 @@ fun CoachLetterPage(letter: CoreMessages.Letter, identity: com.noop.core.CoreCoa
     LaunchedEffect(Unit) {
         if (!opened) { kotlinx.coroutines.delay(350); opened = true }
     }
-    Box(Modifier.fillMaxSize().background(Palette.surfaceBase), contentAlignment = Alignment.Center) {
+    // The ground is the page's own (`NoopPageSurface`).
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         AnimatedVisibility(!opened, enter = fadeIn(), exit = fadeOut()) {
             Box(
                 Modifier.size(260.dp, 170.dp).clip(RoundedCornerShape(Metrics.cardRadius)).background(Palette.surfaceRaised)
@@ -79,6 +84,26 @@ fun CoachLetterPage(letter: CoreMessages.Letter, identity: com.noop.core.CoreCoa
         }
         AnimatedVisibility(opened, enter = fadeIn() + slideInVertically { it / 3 } + scaleIn(initialScale = 0.96f)) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Metrics.screenPadding)) {
+                // The year letter is a page of figures rather than a sheet of paper (iOS `yearLetter`).
+                letter.year?.let { year ->
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        // It opens on its own picture. Decorative only.
+                        // The page runs over several screens, so it also closes at its top (iOS `photoClose`).
+                        Box(contentAlignment = Alignment.TopEnd) {
+                            com.noop.ui.forge.ForgePagePhoto(R.drawable.year_letter_hero)
+                            androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.padding(6.dp)) {
+                                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.letter_close),
+                                     tint = Palette.textPrimary,
+                                     modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape)
+                                         .background(Palette.surfaceRaised.copy(alpha = 0.85f)).padding(7.dp).size(18.dp))
+                            }
+                        }
+                        YearLetterBody(year, letter.from, letter.date, identity)
+                        LetterMisfitRow(letter)
+                        LetterButtons(onTalk, onClose)
+                    }
+                    return@Column
+                }
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(Metrics.cardRadius)).background(Palette.surfaceRaised)
                         .padding(22.dp),
@@ -96,13 +121,19 @@ fun CoachLetterPage(letter: CoreMessages.Letter, identity: com.noop.core.CoreCoa
                     if (letter.figures.isNotEmpty()) LetterFigures(letter.figures)
                     letter.question?.let { LetterQuestion(it, letter.answer, letter.yes, letter.no, onAnswer) }
                     Text(letter.signature, style = NoopType.headline.copy(fontStyle = FontStyle.Italic), color = Palette.textSecondary)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (onTalk != null) Button(onClick = onTalk) { Text(stringResource(R.string.letter_talk)) }
-                        OutlinedButton(onClick = onClose) { Text(stringResource(R.string.letter_close)) }
-                    }
+                    LetterMisfitRow(letter)
+                    LetterButtons(onTalk, onClose)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LetterButtons(onTalk: (() -> Unit)?, onClose: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (onTalk != null) Button(onClick = onTalk) { Text(stringResource(R.string.letter_talk)) }
+        OutlinedButton(onClick = onClose) { Text(stringResource(R.string.letter_close)) }
     }
 }
 
@@ -152,5 +183,44 @@ private fun LetterFigures(figures: List<CoreMessages.Figure>) {
                 f.changeText?.let { Text(it, style = NoopType.caption, color = Palette.textTertiary) }
             }
         }
+    }
+}
+
+/**
+ * "Doesn't fit" (iOS `misfitRow`): the letter read the night or the week wrong. Recorded in the conversation ledger,
+ * read by the next letters and listed on the learned page, where it can be taken back. Only while the coach is on.
+ */
+@Composable
+private fun LetterMisfitRow(letter: CoreMessages.Letter) {
+    if (letter.kind.isEmpty()) return
+    var state by remember(letter.id) { mutableStateOf<com.noop.core.CoreCoach.LetterMisfit?>(null) }
+    LaunchedEffect(letter.id) {
+        state = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.noop.core.CoreCoach.letterMisfit(letter.id, letter.kind)
+        }
+    }
+    val s = state ?: return
+    if (!s.shown) return
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50)).clickable {
+                val next = !s.misfit
+                state = s.copy(misfit = next)
+                scope.launch {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        com.noop.core.CoreCoach.letterMisfit(letter.id, letter.kind, set = next)
+                    }?.let { state = it }
+                }
+            },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(if (s.misfit) Icons.Rounded.Check else Icons.Rounded.ThumbDown, contentDescription = null,
+                 tint = if (s.misfit) Palette.textSecondary else Palette.accent, modifier = Modifier.size(18.dp))
+            Text(s.words[if (s.misfit) "marked" else "ask"].orEmpty(), style = NoopType.subhead,
+                 color = if (s.misfit) Palette.textSecondary else Palette.accent)
+        }
+        if (s.misfit) Text(s.words["note"].orEmpty(), style = NoopType.caption, color = Palette.textTertiary)
     }
 }

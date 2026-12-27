@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import com.noop.core.StudioText
 import com.noop.R
 import androidx.compose.ui.res.stringResource
 import android.content.Context
@@ -101,10 +102,14 @@ internal fun sanitiseCaffeineMg(input: String?): Double? {
     return minOf(v, 2000.0)
 }
 
-/** Append a logged intake (newest-first) and persist. Returns the new list. */
-internal fun addCaffeineIntake(context: Context, atEpochSec: Long, mgInput: String?): List<CaffeineIntake> {
-    val intake = CaffeineIntake(UUID.randomUUID().toString(), atEpochSec, sanitiseCaffeineMg(mgInput))
-    val next = (listOf(intake) + loadCaffeineIntakes(context)).sortedByDescending { it.atEpochSec }
+/** Append a logged intake (newest-first) and persist. Returns the new list. [id] is the intake's own when it has one (a
+ *  tap on the Log widget); one already in the list adds nothing, as on iOS. */
+internal fun addCaffeineIntake(context: Context, atEpochSec: Long, mgInput: String?,
+                               id: String = UUID.randomUUID().toString()): List<CaffeineIntake> {
+    val intake = CaffeineIntake(id, atEpochSec, sanitiseCaffeineMg(mgInput))
+    val held = loadCaffeineIntakes(context)
+    if (held.any { it.id == id }) return held
+    val next = (listOf(intake) + held).sortedByDescending { it.atEpochSec }
     saveCaffeineIntakes(context, next)
     // Into the journal too (journal plan 2026-12-07), under the intake's id, so caffeine counts once.
     val app = context.applicationContext
@@ -181,7 +186,7 @@ fun CaffeineLogCard(journalRevision: Int = 0) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         Row(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
-                Overline("Log")
+                Overline(uiString(R.string.l10n_hydration_screen_log_8bf95ea3))
                 Text(uiString(R.string.l10n_caffeine_log_caffeine_22859fa3), style = NoopType.title2, color = Palette.textPrimary)
             }
         }
@@ -231,7 +236,7 @@ fun CaffeineLogCard(journalRevision: Int = 0) {
                         Spacer(Modifier.weight(1f))
                         TimeChip(
                             minutes = bedtimeMinutes,
-                            accessibilityLabel = "Bedtime for the caffeine cutoff",
+                            accessibilityLabel = uiString(R.string.caffeine_bedtime_cutoff_a11y),
                             onPicked = {
                                 bedtimeMinutes = it
                                 NoopPrefs.setCaffeineBedtimeMinutes(context, it)
@@ -271,11 +276,11 @@ fun CaffeineLogCard(journalRevision: Int = 0) {
                     Text(uiString(R.string.l10n_caffeine_log_had_it_8576ac66), style = NoopType.footnote, color = Palette.textSecondary)
                     Spacer(Modifier.weight(1f))
                     for (h in intArrayOf(0, 1, 2, 3)) {
-                        CaffeineChip(if (h == 0) "Now" else "${h}h ago") {
+                        CaffeineChip(if (h == 0) StudioText.t("Now") else StudioText.t("%lldh ago", h)) {
                             val at = (System.currentTimeMillis() / 1000L) - h * 3600L
                             intakes = addCaffeineIntake(context, at, mgDraft)
                             mgDraft = ""
-                            Toast.makeText(context, "Caffeine logged.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, uiString(R.string.caffeine_logged_toast), Toast.LENGTH_SHORT).show()
                         }
                         Spacer(Modifier.width(6.dp))
                     }
@@ -302,7 +307,7 @@ fun CaffeineLogCard(journalRevision: Int = 0) {
                                     Text(
                                         uiString(R.string.l10n_caffeine_log_after_your_clocklabel_cutoffminutes_cutoff_may_3c023900, clockLabel(cutoffMinutes)),
                                         style = NoopType.caption,
-                                        color = Palette.statusWarning,
+                                        color = Palette.statusWarningForeground,
                                     )
                                 }
                             }
@@ -343,16 +348,16 @@ private fun CaffeineActiveHint(estimate: CaffeineActiveEstimate, hasAnyLog: Bool
 
 private fun caffeineActiveDetail(estimate: CaffeineActiveEstimate): String {
     val parts = ArrayList<String>()
-    estimate.hoursSinceMostRecentActive?.let { parts.add("most recent intake about ${caffeineHoursLabel(it)} ago") }
-    if (estimate.activeIntakeCount > 1) parts.add("${estimate.activeIntakeCount} intakes still in the estimate")
+    estimate.hoursSinceMostRecentActive?.let { parts.add(uiString(R.string.caffeine_most_recent_intake_ago, caffeineHoursLabel(it))) }
+    if (estimate.activeIntakeCount > 1) parts.add(uiPlural(R.plurals.caffeine_intakes_in_estimate, estimate.activeIntakeCount, estimate.activeIntakeCount))
     val lead = if (parts.isEmpty()) "" else parts.joinToString(" · ") + ". "
-    return lead + "Rough guide only, based on what you logged."
+    return lead + StudioText.t("Rough guide only, based on what you logged.")
 }
 
 private fun caffeineHoursLabel(hrs: Double): String {
-    if (hrs < 1) return "under an hour"
+    if (hrs < 1) return StudioText.t("under an hour")
     val r = hrs.roundToInt()
-    return if (r == 1) "1 hour" else "$r hours"
+    return if (r == 1) StudioText.t("1 hour") else StudioText.t("%lld hours", r)
 }
 
 private fun caffeineIntakeLabel(intake: CaffeineIntake, context: Context): String {
@@ -360,7 +365,7 @@ private fun caffeineIntakeLabel(intake: CaffeineIntake, context: Context): Strin
     val time = java.text.SimpleDateFormat(
         ClockFormat.hourMinutePattern(ClockPrefs.uses24Hour(context)), java.util.Locale.getDefault(),
     ).format(java.util.Date(intake.atEpochSec * 1000L))
-    return if (intake.mg != null) "$time · ${intake.mg.roundToInt()} mg" else "$time · amount not logged"
+    return if (intake.mg != null) StudioText.t("%@ · %lld mg", time, intake.mg.roundToInt()) else StudioText.t("%@ · amount not logged", time)
 }
 
 /** A minutes-since-midnight value as a wall-clock label (e.g. "2:30 PM" / "14:30"), respecting the

@@ -1,5 +1,7 @@
 package com.noop.ui
 
+import com.noop.notif.NotificationOpen.opensVoice
+import com.noop.notif.stage
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -28,7 +30,7 @@ object CoachReminders {
     private const val PREFS = "noop_coach_reminders"
     private const val CHECKIN_WORK = "noop_coach_checkin_daily"
     private const val PLAN_TAG = "noop_coach_plan_reminder"
-    private const val CHANNEL_ID = "noop_coach_reminders"
+    internal const val CHANNEL_ID = "noop_coach_reminders"
     private const val CHECKIN_NOTIF_ID = 7101
 
     /** The check-in's settings: on, the mode (`fixed` or `afterWake`), the fixed time and the last learned wake. */
@@ -121,7 +123,8 @@ object CoachReminders {
     }
 
     @SuppressLint("MissingPermission") // guarded by areNotificationsEnabled() + runCatching
-    internal fun post(context: Context, id: Int, title: String, body: String) {
+    internal fun post(context: Context, id: Int, title: String, body: String,
+                      answer: com.noop.notif.ConversationGate.Answer, voice: String) {
         runCatching {
             if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -133,11 +136,12 @@ object CoachReminders {
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-                .setContentIntent(android.app.PendingIntent.getActivity(context, id, appLaunchIntent(context),
+                .setContentIntent(android.app.PendingIntent.getActivity(context, id, appLaunchIntent(context).opensVoice(voice),
                     android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
                 .setAutoCancel(true)
+                .stage(answer)
                 .build()
-            NotificationManagerCompat.from(context).notify(id, n)
+            com.noop.notif.WristNotifications.post(context, id, n)
         }
     }
 
@@ -146,8 +150,14 @@ object CoachReminders {
             val app = applicationContext
             if (!checkIn(app).enabled || !NoopPrefs.coachEnabled(app)) return Result.success()
             val p = prefs(app)
-            post(app, CHECKIN_NOTIF_ID, p.getString("checkin.title", null) ?: return Result.success(),
-                 p.getString("checkin.body", null).orEmpty())
+            val title = p.getString("checkin.title", null) ?: return Result.success()
+            // One voice says the morning (the letter and the brief hold it over the check-in), and the dial, a pause
+            // and the check-in's own switch govern it (decision 3, `ConversationGate`), asked when it fires.
+            if (!com.noop.notif.ConversationGate.holdsTheMorning(app, "coach-checkin")) return Result.success()
+            val answer = com.noop.notif.ConversationGate.voice("coach-checkin",
+                                                               "coach-checkin.${java.time.LocalDate.now()}")
+            if (!answer.speak) return Result.success()
+            post(app, CHECKIN_NOTIF_ID, title, p.getString("checkin.body", null).orEmpty(), answer, "coach-checkin")
             return Result.success()
         }
     }
@@ -157,7 +167,11 @@ object CoachReminders {
             val app = applicationContext
             if (!planRemindersEnabled(app) || !NoopPrefs.coachEnabled(app)) return Result.success()
             val id = inputData.getString("id") ?: return Result.success()
-            post(app, 7200 + (id.hashCode() and 0xFFFF), inputData.getString("title").orEmpty(), inputData.getString("body").orEmpty())
+            // The dial, a pause and the planned sessions' own switch (decision 3), asked when it fires.
+            val answer = com.noop.notif.ConversationGate.voice("training-plan", "plan.$id")
+            if (!answer.speak) return Result.success()
+            post(app, 7200 + (id.hashCode() and 0xFFFF), inputData.getString("title").orEmpty(),
+                 inputData.getString("body").orEmpty(), answer, "training-plan")
             return Result.success()
         }
     }

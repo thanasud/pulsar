@@ -13,6 +13,6 @@ let package = Package(
             // The shipped offline exercise catalogue (MIT data, no media — see BundledExerciseCatalog).
             resources: [.process("Resources")],
             swiftSettings: [.unsafeFlags(["-O"])]),
-        .testTarget(name: "StrandTrainingTests", dependencies: ["StrandTraining"], exclude: ["Personas/golden"]),
+        .testTarget(name: "StrandTrainingTests", dependencies: ["StrandTraining"], exclude: ["Personas/golden", "Personas/old-plans"]),
     ]
 )

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wave 2, "How accurate is Forge?": the rows that open the page. The page's own words come from the shared core
+     (AccuracyText), as on the iPhone. English only; the translations follow in one pass. -->
+<resources>
+    <string name="w2_accuracy_title">Quelle est la précision de Forge ?</string>
+    <string name="w2_accuracy_settings_detail">Ce qui a été vérifié dans un laboratoire du sommeil et ce qui ne l\'a pas été.</string>
+    <string name="w2_accuracy_onboarding_link">Quelle est la précision ? En savoir plus ici</string>
+</resources>

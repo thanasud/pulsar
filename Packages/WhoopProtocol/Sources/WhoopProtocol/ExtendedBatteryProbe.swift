@@ -9,6 +9,17 @@ import Foundation
 /// every CI run; the behaviour — and the output text — is byte-identical to the Kotlin formatter.
 public enum ExtendedBatteryProbe {
 
+    /// GET_EXTENDED_BATTERY_INFO.
+    static let opcode: UInt8 = 98
+
+    /// Whether `frame` answers the probe: a COMMAND_RESPONSE (type 0x24, two bytes before the command) to
+    /// opcode 98. The command byte alone is not enough: on a WHOOP 4.0 the same byte of a REALTIME_DATA frame is
+    /// the low byte of its timestamp, which is 98 once every 256 seconds (issue 165).
+    public static func isReply(_ frame: [UInt8], cmdOff: Int) -> Bool {
+        cmdOff >= 2 && frame.count > cmdOff && frame[cmdOff - 2] == 0x24
+            && frame[cmdOff] == opcode
+    }
+
     /// Returns the display text and the payload hex to persist for the next capture's diff (nil when there
     /// is no decodable payload). `cmdOff` is the response-command byte offset (6 on WHOOP4, 10 on 5/MG);
     /// the 4-byte CRC32 trailer both families carry is excluded from the payload. The voltage line is only

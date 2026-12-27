@@ -139,10 +139,11 @@ makes to it follow as separate commits.
 | [@spidervirus](https://github.com/spidervirus) | Startup zero heart rate dropped from realtime frames and HR buckets | ryanbr/noop#2840 |
 | [@goodgord](https://github.com/goodgord) | Sleep runs are no longer merged across a data gap | ryanbr/noop#2849 |
 | [@msff](https://github.com/msff) | The Mac menu-bar label redraws only when what it shows changes | ryanbr/noop#2889 |
-| [@andynilson](https://github.com/andynilson) | Charge and Effort translations | ryanbr/noop#2878 |
+| [@andynilson](https://github.com/andynilson) | Charge and Effort translations; day labels keep their own day west of UTC; the WHOOP 5.0/MG optical base is read as signed | ryanbr/noop#2878, DX23876/noop_forge#171, #172 |
 | [@matthiasthomas](https://github.com/matthiasthomas) | Explore's two-week range widens instead of jumping to all time; sleep efficiency shown as a percentage everywhere; Rest works as an outcome in What works without an export | ryanbr/noop#2920, #2939, #2940 |
 | [@andremiliano](https://github.com/andremiliano) | The trends report fits the phone's screen | ryanbr/noop#2925 |
 | [@newideas99](https://github.com/newideas99) | The strap clock readout no longer scans the whole log on every redraw | ryanbr/noop#2946 |
+| [@xdozh](https://github.com/xdozh) | The WHOOP 4.0 clock is set one command at a time and read back, and the first sync waits for it (design, rebuilt in the shared core) | ryanbr/noop#2976 |
 
 ### Pull requests to this fork
 
@@ -156,8 +157,13 @@ makes to it follow as separate commits.
 | [@sondrealf](https://github.com/sondrealf) | A Today card with the whole day's heart rate, last night's sleep band and the day's workouts, opening the Deep Timeline | DX23876/noop#58 |
 | [@sondrealf](https://github.com/sondrealf) | A HealthKit query that never answers is stopped after two minutes, so the Apple Health sync finishes instead of reading "Syncing" until the app is killed | DX23876/noop#110 |
 | [@pilleuspulcher-blip](https://github.com/pilleuspulcher-blip) | The home-screen widgets read Rest and Effort from today's row while Charge carries yesterday's score; CameraX on 16 KB-aligned pages | DX23876/noop discussion #57 |
-| [@magnetarQ](https://github.com/magnetarQ) | WHOOP 4.0 protocol work: event 29 (the strap condition report) decoded, R11 read as four slots of two 50-sample lanes, the v24 @35, @36, @19 and @86 fields kept once a second, heart rate without beats kept out of Effort, stress and workouts, v24 table rows documented, the v24 @68 and @70 words shown not to be red and infrared samples, and the analytics and core package tests on Linux | DX23876/noop_forge#102, #103, #104, #105, #106, #107, #112 |
-| [@vkashyap13](https://github.com/vkashyap13) | Workout suggestions refresh after a strap sync | DX23876/noop_forge#95 |
+| [@magnetarQ](https://github.com/magnetarQ) | WHOOP 4.0 protocol work: event 29 (the strap condition report) decoded, R11 read as four slots of two 50-sample lanes, the v24 @35, @36, @19 and @86 fields kept once a second, heart rate without beats kept out of Effort, stress and workouts, v24 table rows documented, the v24 @68 and @70 words shown not to be red and infrared samples, the v24 @79 optical preset and clip flags, the @86 byte told apart as a percentage or a status byte, event 32 read as the wear detector's report, a successive-difference correlation line in the nightly HRV log, and the analytics and core package tests on Linux, the 04:00 day boundary kept across daylight-saving changes, a faster daily analysis that skips reads nothing used, heart-rate and gravity samples read through a cursor, and a diet test that no longer fails after midnight, a day whose sensor read failed kept instead of scored on nothing, a restored backup swapped in with one rename, R-R intervals read through a cursor, step totals that follow a corrected workout file, a Deep Timeline that steps by calendar day and leaves out the @80 control word and legacy temperature counts, workout weeks counted from local midnights, test fixtures for every time zone, per-second samples written 32 rows at a time, rejected history frames parsed once, recalibrated baselines cut by day number, one day of each card kept in the iPhone's tab cache, and a bell that follows the inbox on Android, the v25 record read as an optical window instead of movement, the v24 wear-sensor words no longer shown as blood oxygen, one edited workout scoring only its own days, a workout file's heart rate and steps that follow the file, the body clock's hours placed at their middle, and a weekly goal test that passes on every weekday. Merged with its commits; the fork added the log line for a strap that sends v25 only | DX23876/noop_forge#102, #103, #104, #105, #106, #107, #112, #135, #136, #138, #144, #145, #147, #148, #149, #150, #156, #157, #158, #159, #160, #161, #162, #163, #164, #166, #167, #168, #169, #170, #173, #177, #178, #182, #183, #184 |
+| [@vkashyap13](https://github.com/vkashyap13) | Workout suggestions refresh after a strap sync; one Rest score per night on Today and Sleep, a progress card while scores are worked out again, the sleep need on the Sleep page and clearer answers to a found workout. Merged with its commits; the fork put the score rule into the shared read, tied Android's card to the core's own status and kept the quick choice of sport | DX23876/noop_forge#95, #179, #180 |
+| [@vishk23](https://github.com/vishk23) | The 5.0/MG blood oxygen readings kept in a table of their own, and one vocabulary for sleep stage names. Merged with its commits; the fork leaves the unconfirmed 4.0 byte out of the table | DX23876/noop_forge#174, #175 |
+| [@Partixel](https://github.com/Partixel) | Android notifications on the wrist: other apps' notifications per app and channel with their own buzz pattern (once, until tapped, until dismissed), calls before messages, quiet hours that start before bedtime and end at the smart alarm or the confirmed wake, a Do Not Disturb rule, the WHOOP 4.0 buzz count. Merged with its commits; the fork moved the rules into the shared core afterwards | DX23876/noop_forge#124 |
+| [@cmiami](https://github.com/cmiami) | Coach model lists on Apple and Android from one shared catalogue in the core, with search, daily checks and a notice for new models; OpenAI requests through the Responses API, so reasoning models can use the coach's tools. Merged with its commits; the fork kept older models usable and made "the newest model" follow its own family | DX23876/noop_forge#151, #152 |
+| [@garvit-pandia](https://github.com/garvit-pandia) | "Calm me" on Android ends after three minutes and slows its pace as planned: the session time comes from a clock instead of a sum that stayed at zero above 60 bpm | DX23876/noop_forge#146 |
+| [@jmwhelan](https://github.com/jmwhelan) | A goal to lose or gain weight can start at a typed weight or on an earlier day, whose weigh-in is looked up, and can be changed later on Android too. Merged with its commit; the fork added the check that the start fits the target, pounds in the Android editor and a pace judged from the current weight | DX23876/noop_forge#155 |
 
 ### Testers
 
@@ -182,9 +188,36 @@ makes to it follow as separate commits.
 | [@rntcruz23](https://github.com/rntcruz23) | A clear message when the strap never answers a connect | [rntcruz23/noop](https://github.com/rntcruz23/noop) |
 | [@bartmuskala](https://github.com/bartmuskala) | One resolver for the maximum heart rate (modelled on theirs) | [bartmuskala/noop](https://github.com/bartmuskala/noop) |
 | bogaczcyprien-svg | Respiratory rate off the 0.25 s resample grid | [bogaczcyprien-svg/noop](https://github.com/bogaczcyprien-svg/noop) |
+| [@zacharyedwardbull](https://github.com/zacharyedwardbull) | Smart trainer control over FTMS: op codes, feature bits and field widths checked against pycycling (MIT, Copyright (c) 2020 Zachary Bull); no code copied | [zacharyedwardbull/pycycling](https://github.com/zacharyedwardbull/pycycling) |
 | aansun | Off-wrist stretches cut out of a kept sleep run | [aansun/PHMNoop](https://github.com/aansun/PHMNoop) |
 | denismanulov | An offload data-loss path | [denismanulov/reNOOP](https://github.com/denismanulov/reNOOP) |
+| [@platypus45](https://github.com/platypus45) and the Domestique contributors | 179 indoor rides of the Training Studio's session library: the interval structures only, chosen by the library's limits and rewritten; the 24 workouts Domestique imported from other projects were left out | [platypus45/domestique](https://github.com/platypus45/domestique) at `7c8d54f6e`, Apache-2.0 |
+| [@jandroav](https://github.com/jandroav) | Volume limits per kind of run: threshold running near a tenth of the week, repeats of about five minutes at most (idea, no code) | [jandroav/vtrain](https://github.com/jandroav/vtrain), Apache-2.0 |
 | meta1971, OpenStrap | Real sub-seconds in the WHOOP 5/MG SET_CLOCK; the full MG ECG reading (OpenStrap, MIT) | [meta1971/noop-mg-ecg](https://github.com/meta1971/noop-mg-ecg), OpenStrap |
+
+### Formulas for race planning
+
+The endurance models in `Packages/StrandTraining/Sources/StrandTraining/Endurance/` rewrite parts of three MIT-licensed
+projects in Swift. Their own test values are the expected values of the tests here.
+
+| Project | What NOOP Forge took | Source |
+|---|---|---|
+| virtual-cyclist, Copyright (c) 2025 glandais | The forces on a rider, air density by height, corner speed and the backward braking pass (`RideModel`) | [glandais/virtual-cyclist](https://github.com/glandais/virtual-cyclist) at `de4b126` |
+| ai-running-coach, Copyright (c) 2026 ai-running-coach contributors | The coefficients and continuation of Kay's pace on slopes (`GradientPace`), comparing hills at equal pulse, the size of night and ground surcharges, the time-limit margin | [mmornati/ai-running-coach](https://github.com/mmornati/ai-running-coach) at `ad6eb93` |
+| navigo, Copyright (c) 2026 Thomas | When a rise counts as a climb (`CourseSections.qualifiesForCycling`) | [totorototo/navigo](https://github.com/totorototo/navigo) at `aa2f9d7` |
+
+MIT License, for each of the three: "Permission is hereby granted, free of charge, to any person obtaining a copy of this
+software and associated documentation files (the "Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the
+Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above
+copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE
+SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
+OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+
+Weather for a race day comes from [Open-Meteo](https://open-meteo.com) (data CC BY 4.0). Every screen that shows it says
+"Weather: Open-Meteo".
 
 Bundled third-party content is credited separately: the body geometry (MuscleMap,
 react-native-body-highlighter) and the ExerciseDB exercise data in

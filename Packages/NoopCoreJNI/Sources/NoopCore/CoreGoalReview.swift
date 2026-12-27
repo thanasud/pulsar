@@ -20,6 +20,7 @@ enum CoreGoalReview {
         var replaceCandidate: UUID?
     }
     private static var session: Session?
+    private static var currentWeightKg: Double?
 
     struct Choice: Encodable { var id: String, label: String, on: Bool }
     struct Goal: Encodable {
@@ -50,8 +51,10 @@ enum CoreGoalReview {
         var labels: [String: String]
     }
 
-    static func run(_ op: String, _ args: [String: Any]) -> State {
+    /// `currentWeightKg` is what the wearer weighs now; a weight goal that is changed is judged from it, as in iOS's review.
+    static func run(_ op: String, _ args: [String: Any], currentWeightKg: Double? = nil) -> State {
         let weightKg = (args["weightKg"] as? NSNumber)?.doubleValue ?? 0
+        self.currentWeightKg = currentWeightKg
         var ask: String?, error: String?, applied = false
         func uuid(_ key: String) -> UUID? { (args[key] as? String).flatMap(UUID.init(uuidString:)) }
         switch op {
@@ -91,8 +94,12 @@ enum CoreGoalReview {
             s.goal?.goal.kind = kind; s.goal?.baselineEvidence = nil
         }
         if let title = args["title"] as? String { s.goal?.goal.title = title }
-        if let text = args["baseline"] as? String { s.goal?.goal.baseline = Double(text.replacingOccurrences(of: ",", with: ".")) }
-        if let text = args["target"] as? String { s.goal?.goal.target = Double(text.replacingOccurrences(of: ",", with: ".")) }
+        if let text = args["baseline"] as? String, let g = s.goal?.goal {
+            s.goal?.goal.baseline = CoachGoalRange.stored(text, kind: g.kind, keeping: g.baseline)
+        }
+        if let text = args["target"] as? String, let g = s.goal?.goal {
+            s.goal?.goal.target = CoachGoalRange.stored(text, kind: g.kind, keeping: g.target)
+        }
         if let on = args["hasDate"] as? Bool {
             let current = s.goal?.goal.targetDate
             s.goal?.goal.targetDate = on ? (current ?? Date().addingTimeInterval(60 * 86_400)) : nil
@@ -146,12 +153,17 @@ enum CoreGoalReview {
 
     // MARK: - Applying (`attemptApply`, `proceedPastLimits`, `applySelection`)
 
+    private static func safety(_ d: CoachGoalSetupProposal.GoalDraft, weightKg: Double) -> GoalSafetyGate.Assessment {
+        GoalSafetyGate.assess(goal: d.goal, bodyWeightKg: weightKg,
+                              currentWeightKg: d.editingId == nil ? nil : currentWeightKg)
+    }
+
     private static func apply(stage: String, reason: String, weightKg: Double) -> (String?, String?, Bool) {
         guard var s = session else { return (nil, "This draft is no longer waiting for review.".localizedCatalogValue, false) }
         let goals = CoachGoalStore.shared
         let limitText = String(format: "You already have %lld active goals. Close or set one aside first.".localizedCatalogValue,
                                CoachGoalStore.maxActiveGoals)
-        let safety = s.goal.map { GoalSafetyGate.assess(goal: $0.goal, bodyWeightKg: weightKg) }
+        let safety = s.goal.map { self.safety($0, weightKg: weightKg) }
         func proceed() -> (String?, String?, Bool) {
             let existingAck = s.goal?.editingId.flatMap { goals.goal(id: $0)?.acknowledgedRisk }
             if s.includeGoal, safety?.requiresReason == true, existingAck == nil { return ("reason", nil, false) }
@@ -239,9 +251,11 @@ enum CoreGoalReview {
             let g = d.goal
             let template = GoalCatalog.template(for: g)
             let evidence = d.baselineEvidence.map {
-                String(format: "Local baseline: %@ · %@".localizedCatalogValue, String(format: "%g", $0.value), $0.source)
+                String(format: "Local baseline: %@ · %@".localizedCatalogValue,
+                       CoachGoalRange.shownText($0.value, kind: g.kind), $0.source)
             }
             let quantified = template != nil || g.kind.isQuantified
+            let unit = g.kind == .weight ? " (\(g.kind.shownUnit))" : ""
             goal = Goal(
                 include: s.includeGoal,
                 includeLabel: (d.operation == .update ? "Apply goal changes" : "Create this goal").localizedCatalogValue,
@@ -249,15 +263,15 @@ enum CoreGoalReview {
                 kinds: CoachGoal.Kind.templateFreeCases.map { Choice(id: $0.rawValue, label: $0.label.localizedCatalogValue, on: $0 == g.kind) },
                 title: g.title,
                 showBaseline: template.map { $0.shape == .target } ?? g.kind.isQuantified,
-                baselineLabel: "Starting value".localizedCatalogValue, baseline: g.baseline.map { String(format: "%g", $0) } ?? "",
+                baselineLabel: "Starting value".localizedCatalogValue + unit, baseline: CoachGoalRange.text(g.baseline, kind: g.kind),
                 showTarget: quantified,
-                targetLabel: (template?.shape == .consistency ? "Per week" : "Target").localizedCatalogValue,
-                target: g.target.map { String(format: "%g", $0) } ?? "", evidence: quantified ? evidence : nil,
+                targetLabel: (template?.shape == .consistency ? "Per week" : "Target").localizedCatalogValue + unit,
+                target: CoachGoalRange.text(g.target, kind: g.kind), evidence: quantified ? evidence : nil,
                 dateAllowed: template.map { ![GoalShape.average, .maintain, .consistency].contains($0.shape) } ?? true,
                 hasDate: g.targetDate != nil, date: (g.targetDate ?? Date()).timeIntervalSince1970,
                 tags: CoachGoal.MotivationTag.allCases.map { Choice(id: $0.rawValue, label: $0.label.localizedCatalogValue,
                                                                     on: g.motivationTags.contains($0)) },
-                safetyWarning: GoalSafetyGate.assess(goal: g, bodyWeightKg: weightKg).warning,
+                safetyWarning: safety(d, weightKg: weightKg).warning,
                 volumeWarning: GoalVolumeGate.assess(draft: g, against: store.activeGoals, excludingId: d.editingId).warning)
         }
         let routines = s.routines.map { r -> Routine in

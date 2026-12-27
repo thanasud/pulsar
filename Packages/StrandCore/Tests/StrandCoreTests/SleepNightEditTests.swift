@@ -255,6 +255,54 @@ final class SleepNightEditTests: XCTestCase {
         XCTAssertEqual(done.edited, 1)
     }
 
+    // MARK: - A page drawn from rows that have changed since
+
+    /// An analysis pass re-detected the night with an onset a few seconds off while the editor was open.
+    func testANightDetectedAgainInBetweenIsStillCorrected() async throws {
+        let store = try await WhoopStore.inMemory()
+        _ = try await store.upsertSleepSessions([session(start: bed + 40, end: wake)], deviceId: computed)
+        let nap = wake + 6 * 3_600
+        _ = try await store.upsertSleepSessions([session(start: nap, end: nap + 1_800)], deviceId: computed)
+        let drawn = CachedSleepSession(startTs: bed, endTs: wake, efficiency: nil, restingHr: nil,
+                                       avgHrv: nil, stagesJSON: nil, deviceId: computed)
+
+        let result = await SleepNightEdit.editTimes(store: store, ownerIds: ownerIds, group: [drawn],
+                                                    newStartTs: bed + 600, newEndTs: wake - 600,
+                                                    now: nap + 7_200)
+        guard case .success = result else { return XCTFail("expected a correction, got \(result)") }
+        let row = try await storedRow(store, computed, bed + 40)
+        XCTAssertEqual(row?.effectiveStartTs, bed + 600)
+        XCTAssertEqual(row?.endTs, wake - 600)
+        let untouched = try await storedRow(store, computed, nap)
+        XCTAssertEqual(untouched?.userEdited, false, "a nap beside the night is not the night")
+
+        // The bridge resolves its keys first and must find the same row.
+        let keyed = await SleepNightEdit.rows(store: store, ownerIds: ownerIds,
+                                              keys: [.init(deviceId: computed, startTs: bed, window: bed..<wake)])
+        XCTAssertEqual(keyed.map(\.startTs), [bed + 40])
+        let blind = await SleepNightEdit.rows(store: store, ownerIds: ownerIds,
+                                              keys: [.init(deviceId: computed, startTs: bed)])
+        XCTAssertTrue(blind.isEmpty, "a key without its window stays exact")
+    }
+
+    /// The first correction retired the tail; the page still showed it, and the second one was refused.
+    func testASecondCorrectionFromTheOldPageIsSaved() async throws {
+        let store = try await WhoopStore.inMemory()
+        let tail = wake + 600
+        _ = try await store.upsertSleepSessions([session(start: bed, end: wake),
+                                                 session(start: tail, end: tail + 3_600)], deviceId: computed)
+        let drawn = await SleepNightEdit.rows(store: store, ownerIds: ownerIds,
+                                              keys: [.init(deviceId: computed, startTs: bed),
+                                                     .init(deviceId: computed, startTs: tail)])
+        for end in [wake - 600, wake - 1_200, tail + 1_800] {
+            let result = await SleepNightEdit.editTimes(store: store, ownerIds: ownerIds, group: drawn,
+                                                        newStartTs: bed, newEndTs: end, now: tail + 8 * 3_600)
+            guard case .success = result else { return XCTFail("expected a correction, got \(result)") }
+            let row = try await storedRow(store, computed, bed)
+            XCTAssertEqual(row?.endTs, end)
+        }
+    }
+
     // MARK: - A restore that has not been followed by a relaunch
 
     /// A backup restore deletes the live database file and copies the backup to its path while the store
@@ -306,7 +354,8 @@ final class SleepNightEditTests: XCTestCase {
                                                             newStartTs: bed, newEndTs: wake - 600, now: now)
         XCTAssertNil(saved.detail)
 
-        // A block whose row has gone since the night was drawn.
+        // A block whose row has gone since the night was drawn, with nothing in its place.
+        _ = try await store.deleteSleepSession(deviceId: computed, startTs: bed)
         let gone = CachedSleepSession(startTs: bed + 99, endTs: wake, efficiency: nil, restingHr: nil,
                                       avgHrv: nil, stagesJSON: nil, deviceId: computed)
         let refused = await SleepNightEdit.editTimesExplained(store: store, ownerIds: ownerIds, group: [gone],

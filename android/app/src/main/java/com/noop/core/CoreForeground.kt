@@ -15,6 +15,8 @@ object CoreForeground : Application.ActivityLifecycleCallbacks {
     /** One thread, so the core hears the changes in the order they happened, off the main thread. */
     private val calls = Executors.newSingleThreadExecutor { r -> Thread(r, "core-foreground").apply { isDaemon = true } }
     private var started = 0
+    /** True while a NOOP screen is in front. Written on the main thread. */
+    val inForeground: Boolean get() = started > 0
     /** Called on the main thread when the last NOOP screen leaves the foreground. */
     private val backgroundListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
 

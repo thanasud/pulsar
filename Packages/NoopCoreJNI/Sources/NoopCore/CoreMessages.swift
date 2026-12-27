@@ -79,6 +79,10 @@ enum CoreMessages {
                 /// The evening letter's journal question (`LetterQuestion.asked`), its answer once given, and the
                 /// words of its two buttons.
                 let question: String?, answer: Bool?, yes: String, no: String
+                /// The letter's kind, for "Doesn't fit" (`coach.letter.misfit`).
+                let kind: String
+                /// The year letter's page (`YearLetterPage`), drawn in place of the paragraphs.
+                let year: YearLetterPage?
             }
             return CoreRead.json(Wire(
                 from: String(localized: "From \(name)"), date: date,
@@ -87,7 +91,7 @@ enum CoreMessages {
                 figures: letter.figures.map { Figure(label: $0.label, valueText: $0.valueText, share: $0.share,
                                                      beforeShare: $0.beforeShare, changeText: $0.changeText) },
                 signature: letter.signature, question: letter.question?.asked, answer: letter.question?.answer,
-                yes: String(localized: "Yes"), no: String(localized: "No")))
+                yes: String(localized: "Yes"), no: String(localized: "No"), kind: message.kind.rawValue, year: letter.year))
         case "messages.answerQuestion":
             // Yes or no on an evening letter's question: kept on the letter; Kotlin saves it with `journal.answer`.
             guard let answer = args["answer"] as? Bool, let q = inbox.answerQuestion(id(), answer: answer) else {
@@ -100,6 +104,11 @@ enum CoreMessages {
             let letterId = inbox.popupLetter(mode: mode, now: now)
             struct Wire: Encodable { let inbox: String; let id: String? }
             return CoreRead.json(Wire(inbox: inbox.encoded(), id: letterId))
+        case "messages.morningLetter":
+            // Today's morning letter, which the morning talk carries (plan "lebendig"); id null when none.
+            let today = args["today"] as? String ?? LogicalDay.key(Date())
+            struct Found: Encodable { let id: String? }
+            return CoreRead.json(Found(id: LivelyMomentsText.morningLetterID(in: inbox, today: today)))
         case "messages.setLetter":
             inbox.setLetter(id(), text: args["text"] as? String ?? "")
             return CoreRead.json(["inbox": inbox.encoded()])
@@ -117,6 +126,17 @@ enum CoreMessages {
                 inbox.remove(idPrefix: prefix)
             }
             return CoreRead.json(["inbox": inbox.encoded()])
+        case "messages.route":
+            // Where a tapped notification leads (`NotificationRoute`): `kind` a message of the list, else `voice`, else
+            // the notification's own `identifier`. `helpTarget` is a tip's place, for the page "helpTopic".
+            let page = NotificationRoute.page(identifier: args["kind"] as? String ?? args["identifier"] as? String ?? "",
+                                              voice: args["voice"] as? String,
+                                              lettersOn: args["letters"] as? String != CoachLetterMode.off.rawValue)
+            let message = inbox.messages.first { $0.id == id() }
+            struct Wire: Encodable { let page: String; let helpTarget: String?; let inList: Bool; let coach: Bool }
+            return CoreRead.json(Wire(page: page.rawValue,
+                                      helpTarget: message.flatMap { HelpTips.topic(ofMessage: $0)?.target?.rawValue },
+                                      inList: message != nil, coach: message?.kind.fromCoach ?? false))
         case "messages.remove":
             guard let kind = kind(args) else { return #"{"error":"kind"}"# }
             inbox.remove(kind: kind)

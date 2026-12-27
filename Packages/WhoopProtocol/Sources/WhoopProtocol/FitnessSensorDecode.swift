@@ -75,6 +75,8 @@ public struct FitnessSensorReading: Equatable, Sendable {
     public var isRunning: Bool?
     /// Total distance this session in metres, if the RSC sensor reports it (optional field).
     public var totalDistanceM: Double?
+    /// Instantaneous Stride Length in metres, if the RSC sensor reports it (optional field).
+    public var strideLengthM: Double?
 
     // CPS direct field ----------------------------------------------------------------------------
     /// Instantaneous power in watts (CPS, sint16). nil for RSC/CSC.
@@ -167,7 +169,7 @@ public enum FitnessSensorDecode {
 
         if let raw = r.u16() { out.speedMps = Double(raw) / 256.0 }   // 1/256 m/s
         if let cad = r.u8() { out.runningCadenceSpm = cad }           // steps/min
-        if flags & 0x01 != 0 { _ = r.u16() }                         // Instantaneous Stride Length (skip)
+        if flags & 0x01 != 0, let s = r.u16() { out.strideLengthM = Double(s) / 100.0 } // 1/100 m
         if flags & 0x02 != 0, let d = r.u32() { out.totalDistanceM = Double(d) / 10.0 } // 1/10 m
         out.isRunning = (flags & 0x04 != 0)
         return out

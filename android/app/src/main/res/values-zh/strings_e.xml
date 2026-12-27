@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="e_export_title">导出全部</string>
+    <string name="e_export_subtitle">NOOP 保存的全部内容，导出为可用电子表格或文本编辑器打开的文件。</string>
+    <string name="e_export_row_detail">每种记录都是可打开的文件，打包成一个 ZIP。</string>
+    <string name="e_export_what_title">包含的内容</string>
+    <string name="e_export_what_text">你的每一天和分数、含睡眠阶段的睡眠、训练、每小时心率、体重、饮食、日志、目标、化验数值、来自 Health Connect 的内容以及你与教练的对话。每种一个文件，打包成一个 ZIP。</string>
+    <string name="e_export_what_note">文件中的 README 说明了每张表的内容和单位。</string>
+    <string name="e_export_raw_title">原始手环数据</string>
+    <string name="e_export_raw_toggle">包含原始手环数据</string>
+    <string name="e_export_raw_estimating">手环发送的每一个读数。正在计算大小…</string>
+    <string name="e_export_raw_none">手环发送的每一个读数。这台设备上还没有。</string>
+    <string name="e_export_raw_size">手环发送的每一个读数。会让文件增加约%1$s，写入时间也更长。</string>
+    <string name="e_export_backup_note">此导出用于查阅和留存。要把 NOOP 迁移到另一部手机，请改用备份。</string>
+    <string name="e_export_writing">正在写入文件。包含原始手环数据时可能需要几分钟。</string>
+    <string name="e_export_done_title">已导出</string>
+    <string name="e_export_done_text">已保存。打开其中的 README 即可查看每个文件的内容。</string>
+    <string name="e_export_problem_title">导出出现问题</string>
+    <string name="e_your_data_all_title">一次全部导出</string>
+    <string name="e_export_failed_text">导出未完成（%1$s）。没有改动任何内容。</string>
+    <string name="e_restore_confirm_text">用%1$s替换全部当前数据？NOOP 会先保存你当前数据的副本，所以你可以在这里撤销。</string>
+    <string name="e_safety_failed_title">没有你当前数据的副本</string>
+    <string name="e_safety_failed">NOOP 无法先保存你当前数据的副本，所以没有恢复任何内容。（%1$s）</string>
+    <string name="e_safety_without">不留副本直接恢复</string>
+    <string name="e_safety_without_note">没有副本，恢复就无法撤销。</string>
+    <string name="e_undo_title">撤销恢复</string>
+    <string name="e_undo_note">NOOP 在%1$s恢复之前保存了你的数据副本。它会在这里保留 30 天。</string>
+    <string name="e_undo_keep">保留恢复的数据</string>
+    <string name="e_undo_confirm_title">撤销恢复？</string>
+    <string name="e_undo_confirm_text">这会放回恢复之前 NOOP 保存的内容，并替换恢复带来的内容。之后 NOOP 会重新启动。</string>
+    <string name="e_undo_keep_title">保留恢复的数据？</string>
+    <string name="e_undo_keep_text">恢复之前的副本会被移除，恢复将无法再撤销。</string>
+    <string name="e_undo_remove_copy">移除副本</string>
+    <string name="e_delete_title">删除这部手机上的全部内容</string>
+    <string name="e_delete_goes">会删除的内容：全部手环数据、你记录的所有内容（日志、饮食、体重、化验数值、目标、导入内容）、教练及其对话和密钥，以及所有设置。</string>
+    <string name="e_delete_stays">会保留的内容：你所选文件夹中的备份，以及 NOOP 写入 Health Connect 的内容。如果也想删除它们，请在那里删除。</string>
+    <string name="e_delete_export_first">先导出全部</string>
+    <string name="e_delete_continue">继续</string>
+    <string name="e_delete_confirm_title">删除这部手机上的全部内容？</string>
+    <string name="e_delete_confirm_text">全部手环数据、日志、教练和你的设置都会被删除。此操作无法撤销。NOOP 会关闭，再次打开时将从设置开始。</string>
+    <string name="e_delete_now">全部删除</string>
+    <string name="e_delete_failed">没有删除任何内容。请重试。</string>
+    <string name="e_onboarding_restore">从备份恢复</string>
+    <string name="e_onboarding_restore_note">要换新设备吗？请选择你在旧设备上做的备份文件。</string>
+    <string name="e_onboarding_backup_warning">删除 NOOP 会删除它保存的所有内容。没有备份的话，手机丢失或应用被删除就意味着你的历史记录没了。</string>
+</resources>

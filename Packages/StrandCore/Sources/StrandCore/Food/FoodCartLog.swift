@@ -15,14 +15,19 @@ import WhoopStore
 /// 5. What each product is made of, after the save, so logging never waits for the model.
 public enum FoodCartLog {
     /// One line of a cart: a food, how much of it, the portion's name and the meal photo it was found from.
+    /// `amountEstimated` is set when the coach read the amount off a photo; the entry then keeps
+    /// `FoodEstimate.amountMark`, so its row still says "estimated" after it is saved.
     public struct Line: Equatable, Sendable {
         public var item: FoodItem
         public var grams: Double
         public var portionLabel: String?
         public var photoId: String?
+        public var amountEstimated: Bool
 
-        public init(item: FoodItem, grams: Double, portionLabel: String? = nil, photoId: String? = nil) {
+        public init(item: FoodItem, grams: Double, portionLabel: String? = nil, photoId: String? = nil,
+                    amountEstimated: Bool = false) {
             self.item = item; self.grams = grams; self.portionLabel = portionLabel; self.photoId = photoId
+            self.amountEstimated = amountEstimated
         }
     }
 
@@ -72,8 +77,10 @@ public enum FoodCartLog {
         }
         let origin = origin(of: items)
         let entries = zip(lines, items).map { line, item in
-            FoodLog.entry(for: item, grams: line.grams, at: at, origin: origin, portionLabel: line.portionLabel,
-                          meal: meal, photoId: line.photoId, now: now)
+            var entry = FoodLog.entry(for: item, grams: line.grams, at: at, origin: origin, portionLabel: line.portionLabel,
+                                      meal: meal, photoId: line.photoId, now: now)
+            if line.amountEstimated { entry.estimatedKeys = FoodEstimate.markingAmount(entry.estimatedKeys, estimated: true) }
+            return entry
         }
         guard await FoodLog.save(store: store, entries) else { return nil }
         let kept = items

@@ -1,5 +1,6 @@
 #if os(iOS)
 import Foundation
+import WhoopStore
 @preconcurrency import UserNotifications
 import StrandCore
 import StrandTraining
@@ -43,8 +44,8 @@ enum StudioReminderScheduler {
         let c = Calendar.current.dateComponents([.hour, .minute], from: now)
         let notes = StudioReminders.plan(rows: rows, plan: plan, profile: profile, today: today, days: window,
                                          nowMinute: (c.hour ?? 0) * 60 + (c.minute ?? 0))
-        let center = UNUserNotificationCenter.current()
         for note in notes {
+<<<<<<< HEAD
             guard let day = WeightSeries.date(forDay: note.day) else { continue }
             let content = UNMutableNotificationContent()
             content.title = title(note)
@@ -56,6 +57,19 @@ enum StudioReminderScheduler {
             when.hour = note.minute / 60
             when.minute = note.minute % 60
             try? await center.add(UNNotificationRequest(
+=======
+            let parts = DayKeyNumbers.of(note.day)
+            guard parts.count == 3 else { continue }
+            let when = DateComponents(year: parts[0], month: parts[1], day: parts[2],
+                                      hour: note.minute / 60, minute: note.minute % 60)
+            // The dial, a pause running then and the planned sessions' own switch (decision 3, `VoiceGate`).
+            if let fire = Calendar.current.date(from: when), !VoiceGate.mayPlan(.trainingPlan, at: fire) { continue }
+            let content = UNMutableNotificationContent()
+            content.title = title(note)
+            content.body = body(note)
+            VoiceGate.dress(content, .trainingPlan, id: "plan.\(note.id)", planned: true)
+            await add(UNNotificationRequest(
+>>>>>>> v13.2.0-dx
                 identifier: note.id, content: content,
                 trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
         }
@@ -79,7 +93,12 @@ enum StudioReminderScheduler {
         return date.formatted(date: .omitted, time: .shortened)
     }
 
-    private static func removeAll() async {
+    /// Off the main actor, like `removeAll`: the centre answers from another process and may be slow.
+    private nonisolated static func add(_ request: UNNotificationRequest) async {
+        try? await UNUserNotificationCenter.current().add(request)
+    }
+
+    private nonisolated static func removeAll() async {
         let center = UNUserNotificationCenter.current()
         let ids = await center.pendingNotificationRequests().map(\.identifier)
             .filter { $0.hasPrefix(StudioReminders.idPrefix) }

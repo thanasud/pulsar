@@ -66,13 +66,15 @@ struct PowerSavingView: View {
             .onChangeCompat(of: powerSavingEnabled) { _ in model.applyPowerSaving() }
         if powerSavingEnabled {
             powerSavingThreshold
-            SettingsEffectToggleRow(icon: SettingsIcon("pause.fill"), title: "Pause HRV capture",
+            // The heart's red is Continuous HRV's on the same page; pink is its neighbour.
+            SettingsEffectToggleRow(icon: SettingsIcon("pause.fill", hue: .pink), title: "Pause HRV capture",
                                     info: Text("While your strap's battery is low, stop the always-on background HRV stream — the biggest continuous drain on the strap. A Live screen still shows heart rate, and it re-arms automatically once the strap is charged."),
                                     isOn: Binding(get: { !pauseHrvDisabled }, set: { pauseHrvDisabled = !$0 }),
                                     effectOn: Text("At that level the always-on HRV stream stops, the biggest saving. It starts again once the strap is charged."),
                                     effectOff: Text("The HRV stream keeps running when the battery is low, so the strap runs down sooner."))
                 .onChangeCompat(of: pauseHrvDisabled) { _ in model.applyPowerSaving() }
-            SettingsEffectToggleRow(icon: SettingsIcon("tortoise.fill"), title: "Low refresh",
+            // Power saving is the food topic, which the master switch holds; mint is free on the page.
+            SettingsEffectToggleRow(icon: SettingsIcon("tortoise.fill", hue: .mint), title: "Low refresh",
                                     info: Text("Sync in the background every hour instead of every 15 minutes, whatever the strap's charge — fewer reconnections is the biggest saving on a WHOOP 4.0. Nothing is lost: the strap banks everything and hands it over in larger batches. Pull to sync still runs straight away, and live heart rate is untouched."),
                                     isOn: $lowRefreshEnabled,
                                     effectOn: Text("NOOP syncs once an hour at any charge. Fewer reconnections save battery, and nothing is lost."),
@@ -99,7 +101,7 @@ struct PowerSavingView: View {
                     .font(SettingsRowFont.value)
                     .foregroundStyle(StrandPalette.textPrimary)
                 Spacer()
-                Text(verbatim: "\(powerSavingPct)%")
+                Text(verbatim: UnitFormatter.percentText("\(powerSavingPct)"))
                     .font(StrandFont.subhead)
                     .foregroundStyle(StrandPalette.accent)
             }

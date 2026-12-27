@@ -281,7 +281,8 @@ fun StudioConflictSheet(sentence: String, why: String, onDismiss: () -> Unit) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StudioGoalDetailSheet(builderId: String, goalId: String, onSaved: (JSONObject) -> Unit, onClose: () -> Unit) {
+fun StudioGoalDetailSheet(builderId: String, goalId: String, onSaved: (JSONObject) -> Unit, onRaceSetup: (String) -> Unit = {},
+                          onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var view by remember { mutableStateOf<JSONObject?>(null) }
@@ -303,11 +304,12 @@ fun StudioGoalDetailSheet(builderId: String, goalId: String, onSaved: (JSONObjec
             }?.let { view = it }
         }
     }
-    fun save() {
+    fun save(then: () -> Unit = {}) {
         val sheet = view?.optJSONObject("sheet") ?: return
         scope.launch {
             withContext(Dispatchers.IO) { CoreStudio.call(context, "studio.goals.save", args().put("sheet", sheet)) }
                 ?.let(onSaved)
+            then()
             onClose()
         }
     }
@@ -326,17 +328,29 @@ fun StudioGoalDetailSheet(builderId: String, goalId: String, onSaved: (JSONObjec
         val goal = sheet.optJSONObject("goal") ?: JSONObject()
         when (v.optString("kind")) {
             "race" -> {
+                val multisport = v.optJSONObject("multisport")
+                if (multisport != null) StudioMultisportSection(multisport, ::edit)
                 BuilderFormSection(StudioText.t("Race")) {
-                    BuilderMenuRow(StudioText.t("Distance"), v.optJSONArray("distances").objects().map { it.optDouble("meters") to it.optString("label") },
-                                   goal.optDouble("distanceM", 10_000.0), { edit(JSONObject().put("distance", it)) })
-                    BuilderDivider()
-                    BuilderMenuRow(StudioText.t("Sport"), v.optJSONArray("families").objects().map { it.optString("key") to it.optString("name") },
-                                   goal.str("family") ?: "running", { edit(JSONObject().put("family", it)) })
-                    BuilderDivider()
+                    if (multisport == null) {
+                        BuilderMenuRow(StudioText.t("Distance"), v.optJSONArray("distances").objects().map { it.optDouble("meters") to it.optString("label") },
+                                       goal.optDouble("distanceM", 10_000.0), { edit(JSONObject().put("distance", it)) })
+                        BuilderDivider()
+                        BuilderMenuRow(StudioText.t("Sport"), v.optJSONArray("families").objects().map { it.optString("key") to it.optString("name") },
+                                       goal.str("family") ?: "running", { edit(JSONObject().put("family", it)) })
+                        BuilderDivider()
+                    }
                     DateRow(StudioText.t("Race day"), v.optString("raceDayText")) { pickingDate = "raceDay" }
                     BuilderDivider()
                     BuilderMenuRow(StudioText.t("Importance"), listOf("a" to StudioText.t("Main race"), "b" to StudioText.t("Important"), "c" to StudioText.t("Training race")),
                                    v.optString("tier", "a"), { edit(JSONObject().put("tier", it)) })
+                }
+                BuilderFormSection(null, footer = if (multisport == null) StudioText.t("Add your GPX file and see your finishing time right away. You can also do it later.")
+                                                  else StudioText.t("One value for each sport and you see your finishing time right away. You can also do it later.")) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { save { onRaceSetup(goalId) } },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(studioSymbol("map"), null, tint = builderAccent())
+                        Text(StudioText.t("Course, start and food"), style = Forge.type.body, color = builderAccent())
+                    }
                 }
                 BuilderFormSection(null, footer = StudioText.t("Without a target the plan trains for your best on the day.")) {
                     val hasTime = sheet.optBoolean("hasTime")
@@ -350,20 +364,24 @@ fun StudioGoalDetailSheet(builderId: String, goalId: String, onSaved: (JSONObjec
                         BuilderStepper(StudioText.t("%lld min", minutes), minutes, 0..59, 1) { edit(JSONObject().put("minutes", it)) }
                     }
                 }
+                StudioOpenWaterSection(v.optJSONObject("openWater"), ::edit)
             }
-            "endurance" -> BuilderFormSection(StudioText.t("Sport")) {
-                val chosen = goal.str("family") ?: "running"
-                v.optJSONArray("families").objects().forEachIndexed { i, f ->
-                    if (i > 0) BuilderDivider()
-                    val on = f.optString("key") == chosen
-                    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp)
-                            .clickable(role = Role.RadioButton) { edit(JSONObject().put("family", f.optString("key"))) }
-                            .semantics { selected = on },
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text(f.optString("name"), Modifier.weight(1f), style = Forge.type.body, color = Forge.colors.text)
-                        if (on) Icon(studioSymbol("checkmark"), null, tint = builderAccent())
+            "endurance" -> {
+                BuilderFormSection(StudioText.t("Sport")) {
+                    val chosen = goal.str("family") ?: "running"
+                    v.optJSONArray("families").objects().forEachIndexed { i, f ->
+                        if (i > 0) BuilderDivider()
+                        val on = f.optString("key") == chosen
+                        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                                .clickable(role = Role.RadioButton) { edit(JSONObject().put("family", f.optString("key"))) }
+                                .semantics { selected = on },
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(f.optString("name"), Modifier.weight(1f), style = Forge.type.body, color = Forge.colors.text)
+                            if (on) Icon(studioSymbol("checkmark"), null, tint = builderAccent())
+                        }
                     }
                 }
+                StudioOpenWaterSection(v.optJSONObject("openWater"), ::edit)
             }
             "strength" -> BuilderFormSection(StudioText.t("Lifts to get stronger in"),
                                              footer = StudioText.t("Up to three. Without a choice the plan uses the main lifts of each movement.")) {

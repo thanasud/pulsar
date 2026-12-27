@@ -439,6 +439,13 @@ struct WatchStrengthControlsPage: View {
                         model.togglePause()
                     }
                 }
+                if model.canUndoSet {
+                    button(String(localized: "Undo last set"), symbol: "arrow.uturn.backward",
+                           color: ForgeWatchPalette.caution) {
+                        model.undoLastSet()
+                        onAction()
+                    }
+                }
                 button(String(localized: "Add set"), symbol: "plus", color: ForgeWatchPalette.training) {
                     model.addSet()
                     onAction()
@@ -491,14 +498,20 @@ struct WatchStrengthControlsPage: View {
 struct WatchStrengthExerciseListPage: View {
     let model: WatchStrengthSessionModel
     var onSelect: () -> Void
+    /// A finished exercise that was tapped: it has no set to go to, so the wearer is asked for one more.
+    @State private var finishedIndex: Int?
 
     var body: some View {
         List {
             if let draft = model.draft {
                 ForEach(Array(draft.exercises.enumerated()), id: \.element.id) { index, exercise in
                     Button {
-                        model.select(exercise: index)
-                        onSelect()
+                        if !exercise.sets.isEmpty, exercise.sets.allSatisfy(\.isCompleted) {
+                            finishedIndex = index
+                        } else {
+                            model.select(exercise: index)
+                            onSelect()
+                        }
                     } label: {
                         row(index: index, exercise: exercise, current: model.position?.exercise == index)
                     }
@@ -512,6 +525,16 @@ struct WatchStrengthExerciseListPage: View {
             }
         }
         .watchCanvas()
+        .confirmationDialog("Every set is done",
+                            isPresented: Binding(get: { finishedIndex != nil },
+                                                 set: { if !$0 { finishedIndex = nil } }),
+                            titleVisibility: .visible, presenting: finishedIndex) { index in
+            Button("Add set") {
+                model.addSet(toExercise: index)
+                onSelect()
+            }
+            Button("Cancel", role: .cancel) {}
+        }
     }
 
     private func row(index: Int, exercise: NativeWorkoutExercise, current: Bool) -> some View {
@@ -581,7 +604,7 @@ struct WatchExerciseMediaView: View {
                     .foregroundStyle(ForgeWatchPalette.training)
             }
             .frame(maxHeight: .infinity)
-            if let definition, !definition.instructions.isEmpty {
+            if let definition, !ExerciseInstructions.steps(definition).isEmpty {
                 NavigationLink {
                     WatchExerciseInstructionsView(definition: definition)
                 } label: {
@@ -858,7 +881,7 @@ struct WatchExerciseInstructionsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: ForgeWatchPalette.Metrics.spacing) {
-                ForEach(Array(definition.instructions.enumerated()), id: \.offset) { index, step in
+                ForEach(Array(ExerciseInstructions.steps(definition).enumerated()), id: \.offset) { index, step in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(verbatim: "\(index + 1)")
                             .font(ForgeWatchPalette.Font.label)

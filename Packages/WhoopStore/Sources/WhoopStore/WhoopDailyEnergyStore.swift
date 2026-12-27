@@ -236,6 +236,24 @@ extension WhoopStore {
         }
     }
 
+    /// Removes the model's rows for whole days: the daily total, its buckets and its hourly shape. A day only a
+    /// watch measured takes the watch's own calories from Apple Health (`EnergyModelRefresh.watchOnlyDays`), so
+    /// a model figure stored for it before must not outrank them.
+    @discardableResult
+    public func deleteWhoopEnergyDays(deviceId: String, days: [String]) async throws -> Int {
+        guard !deviceId.isEmpty, !days.isEmpty else { return 0 }
+        return try syncWrite { db in
+            var changed = 0
+            for day in days {
+                for table in ["whoopDailyEnergy", "whoopEnergyBucket", "whoopEnergyHourly"] {
+                    try db.execute(sql: "DELETE FROM \(table) WHERE deviceId = ? AND day = ?", arguments: [deviceId, day])
+                    changed += db.changesCount
+                }
+            }
+            return changed
+        }
+    }
+
     /// Replace one day's hourly ACTIVE-energy profile (`v48`). A whole-day replace rather than a
     /// per-hour upsert: a recomputed day must not leave an old hour behind, which is exactly what a
     /// merge would do when the new pass produces fewer hours than the previous one.

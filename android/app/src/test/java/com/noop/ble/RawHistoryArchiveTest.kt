@@ -37,4 +37,12 @@ class RawHistoryArchiveTest {
         assertNull(RawHistoryArchive.parseArchiveLine("""{"family":"whoop4","frameHex":"abc"}""")) // odd hex
         assertNull(RawHistoryArchive.parseArchiveLine("not json at all"))
     }
+
+    /** Deleting older records takes their copies out of the archive and leaves every other line as it is. */
+    @Test fun deletedFramesLeaveTheArchive() {
+        fun line(hex: String) = """{"capturedAtMs":1,"trim":2,"family":"whoop4","frameHex":"$hex"}"""
+        val lines = listOf(line("aa01"), line("aa02"), "not json at all", line("aa01"), line("aa03"))
+        assertEquals(listOf(line("aa02"), "not json at all", line("aa03")), RawHistoryArchive.withoutFrames(lines, setOf("aa01")))
+        assertEquals(lines, RawHistoryArchive.withoutFrames(lines, emptySet()))
+    }
 }

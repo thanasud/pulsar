@@ -132,12 +132,13 @@ struct WeeklyDigestView: View {
 
 extension WeeklyMetric {
     /// The display name in the current locale. `WeeklyMetric.label` is the English name the
-    /// pure StrandAnalytics narration uses, so the UI resolves its own through the catalogue.
+    /// pure StrandAnalytics narration uses, so the UI resolves its own: the three scores through
+    /// `DomainTheme.productName`, the name Today's rings show, and the rest through the catalogue.
     var localizedName: String {
         switch self {
-        case .charge: return String(localized: "Charge")
-        case .effort: return String(localized: "Effort")
-        case .rest:   return String(localized: "Rest")
+        case .charge: return DomainTheme.charge.productName
+        case .effort: return DomainTheme.effort.productName
+        case .rest:   return DomainTheme.rest.productName
         case .rhr:    return String(localized: "Resting HR")
         case .hrv:    return String(localized: "HRV")
         }
@@ -472,9 +473,9 @@ struct WeeklyDigestContent: View {
         // used to fall back to a bare "0.1" which, once the card prepended "−", looked like a
         // truncated number rather than a change.
         if let pct = s.weekOverWeek.pctChange {
-            return abs(pct) >= 1 ? "\(Int(abs(pct).rounded()))%" : "<1%"
+            return abs(pct) >= 1 ? UnitFormatter.percent(abs(pct)) : UnitFormatter.percentText("<1")
         }
-        return "<1%"
+        return UnitFormatter.percentText("<1")
     }
 
     /// Tone: good moves green, bad moves rose, flat/uncomparable grey — folding in
@@ -749,7 +750,7 @@ private struct DigestOrganicRingRow: View {
         default:      tint = StrandPalette.organicRest
         }
         return VStack(spacing: NoopMetrics.space1) {
-            Text(summary.metric.label)
+            Text(verbatim: summary.metric.localizedName)
                 .font(NoopVisualStyle.skin == .forge ? StrandFont.subhead.weight(.semibold) : StrandFont.overline)
                 .tracking(NoopVisualStyle.skin == .forge ? 0 : StrandFont.overlineTracking)
                 .textCase(NoopVisualStyle.skin == .forge ? nil : .uppercase)

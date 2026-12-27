@@ -468,9 +468,9 @@ private struct LoadBaselineTrend: View {
             .chartLegend(.hidden)
             .frame(height: 56)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Load over the last eight weeks"))
-        .accessibilityValue(Text(verbatim: LoadScale.ratioText(ratios.last ?? 1)))
+        .spokenChart(String(localized: "Load over the last eight weeks"), .placed(ratios.enumerated().map { i, ratio in
+            (at: Double(i), when: "\(i + 1)", value: ratio)
+        }), as: .number(decimals: 2), reference: .usual(1))
     }
 }
 
@@ -641,7 +641,7 @@ struct LoadHistoryChart: View {
                         .font(StrandFont.headline)
                         .foregroundStyle(StrandPalette.textPrimary)
                     Spacer(minLength: NoopMetrics.space2)
-                    SegmentedPillControl(LoadHistorySpan.allCases, selection: $span) { $0.label }
+                    SegmentedPillControl(LoadHistorySpan.allCases, selection: $span) { $0.label }.fixedSize()
                 }
                 chart(bars)
                     .frame(height: 170)
@@ -689,8 +689,11 @@ struct LoadHistoryChart: View {
                 }
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: accessibilitySummary(bars)))
+        // Without a scale on screen the unit is not said here either: it would be the one word the page took care
+        // never to put in front of anybody.
+        .spokenChart(title, .placed(bars.enumerated().compactMap { i, bar in
+            bar.value.map { (at: Double(i), when: axisLabel(bar.start), value: $0) }
+        }), as: .number(unit: showsScale ? unit : ""))
     }
 
     @ViewBuilder private func legend(_ bars: [LoadHistoryBuckets.Bar]) -> some View {
@@ -724,15 +727,6 @@ struct LoadHistoryChart: View {
         guard let date = WeightSeries.date(forDay: start) else { return start }
         if span == .week { return date.formatted(.dateTime.weekday(.abbreviated)) }
         return date.formatted(.dateTime.day().month(.defaultDigits))
-    }
-
-    private func accessibilitySummary(_ bars: [LoadHistoryBuckets.Bar]) -> String {
-        // Without a scale on screen the unit is not said here either: it would be the one word the
-        // page took care never to put in front of anybody.
-        bars.compactMap { bar in
-            bar.value.map { showsScale ? "\(axisLabel(bar.start)): \(Int($0.rounded())) \(unit)"
-                                       : "\(axisLabel(bar.start)): \(Int($0.rounded()))" }
-        }.joined(separator: ", ")
     }
 }
 

@@ -19,6 +19,8 @@ public enum JournalSources {
 
     /// The days each pass rebuilds, back from today.
     public static let passDays = 21
+    /// The days one slice of the analysis rebuild's food step covers.
+    public static let rebuildSliceDays = 90
     /// A nap: a sleep block other than the night's main sleep, at least this long.
     public static let napMinimumMinutes = 10.0
 
@@ -213,10 +215,7 @@ public enum JournalSources {
         let lo = Int((StoreReader.localDay(fromKey: readFrom) ?? now).timeIntervalSince1970)
         let hi = stamp + 86_400
 
-        if let food = try? await reader.store.foodLogEntries(from: readFrom, to: today) {
-            let events = foodEvents(food, onsets: onsets, now: stamp).filter { $0.day >= from && $0.day <= today }
-            try? await reader.store.replaceJournalEvents(events, source: JournalEvent.Source.foodLog, from: from, to: today)
-        }
+        await refreshFood(reader: reader, from: from, to: today, now: now, onsets: onsets)
         let workouts = await reader.rawWorkoutRows(from: lo, to: hi, dismissedDetectedSpans: [])
         try? await reader.store.replaceJournalEvents(
             workoutEvents(workouts, onsets: onsets, now: stamp).filter { $0.day >= from && $0.day <= today },
@@ -227,10 +226,38 @@ public enum JournalSources {
             source: JournalEvent.Source.strap, from: from, to: today)
     }
 
-    /// Night onsets keyed by evening day and wake moments keyed by wake day, from the main sleep of each wake day.
-    static func nights(reader: StoreReader, from: String, now: Date) async -> (onsets: [String: Int], wakes: [String: Int]) {
+    /// Everything the food log tells the journal from `from` to `to`: meals, alcohol and caffeine, and the day
+    /// answers (`JournalFoodDay`), replaced together for that range. The daily pass runs it over its 21 days; the
+    /// analysis rebuild (`AnalysisRecipe.RebuildStep.journalFood`) over the whole history in slices.
+    public static func refreshFood(reader: StoreReader, from: String, to: String, now: Date = Date(),
+                                   onsets known: [String: Int]? = nil) async {
+        let readFrom = WeeklyDigestEngine.addDays(from, -1)
+        let readTo = WeeklyDigestEngine.addDays(to, 1)
+        let stamp = Int(now.timeIntervalSince1970)
+        let onsets: [String: Int]
+        if let known { onsets = known } else { onsets = await nights(reader: reader, from: readFrom, now: now, through: readTo).onsets }
+        guard let food = try? await reader.store.foodLogEntries(from: readFrom, to: readTo) else { return }
+        var facts: [String: FoodScore.FoodFacts] = [:]
+        for id in Set(food.compactMap(\.foodId)) where !id.hasPrefix("bls:") {
+            if let item = await FoodLibrary.item(store: reader.store, id: id) { facts[id] = item.scoreFacts }
+        }
+        let today = StoreReader.localDayKey(now)
+        // Completeness on the journal's own days, so a snack after midnight counts for its evening (finding 7).
+        let complete = await FoodDayComplete.days(store: reader.store, from: readFrom, to: readTo, today: today,
+                                                  day: { day($0.loggedAt, onsets: onsets) })
+        let events = (foodEvents(food, onsets: onsets, now: stamp)
+                      + JournalFoodDay.events(food, facts: facts, completeDays: complete, onsets: onsets, now: stamp))
+            .filter { $0.day >= from && $0.day <= to }
+        try? await reader.store.replaceJournalEvents(events, source: JournalEvent.Source.foodLog, from: from, to: to)
+    }
+
+    /// Night onsets keyed by evening day and wake moments keyed by wake day, from the main sleep of each wake day,
+    /// from `from` up to `through` (now when nil).
+    static func nights(reader: StoreReader, from: String, now: Date,
+                       through: String? = nil) async -> (onsets: [String: Int], wakes: [String: Int]) {
         let start = Int((StoreReader.localDay(fromKey: from) ?? now).timeIntervalSince1970)
-        let sessions = await reader.allSleepSessions(from: start, to: Int(now.timeIntervalSince1970) + 86_400)
+        let end = through.flatMap { StoreReader.localDay(fromKey: $0) }.map { Int($0.timeIntervalSince1970) + 2 * 86_400 }
+        let sessions = await reader.allSleepSessions(from: start, to: min(end ?? Int.max, Int(now.timeIntervalSince1970) + 86_400))
         var longest: [String: CachedSleepSession] = [:]
         for s in sessions {
             let wake = StoreReader.localDayKey(Date(timeIntervalSince1970: TimeInterval(s.endTs)))

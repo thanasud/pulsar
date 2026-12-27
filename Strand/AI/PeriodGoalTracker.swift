@@ -202,7 +202,9 @@ enum PeriodGoalTracker {
             id: goal.id, goal: goal, periodStart: start, periodDays: currentDays, todayIndex: todayIndex,
             result: result, dayValues: values, restDays: rest, history: history,
             currentStreak: streak.current, bestStreak: streak.best,
-            counted: counted, notCounted: notCounted,
+            // In its first period a goal counts from the day it was made, so what came before is in neither list.
+            counted: counted.filter { $0.day >= createdDay },
+            notCounted: notCounted.filter { $0.day >= createdDay },
             suggestedDays: suggestedDays(goal: goal, result: result, days: currentDays, values: values,
                                          todayIndex: paceToday, rest: rest),
             rampSuggestion: rampSuggestion(goal: goal, parent: parent, periodStart: start, now: now),
@@ -543,7 +545,7 @@ enum PeriodGoalTracker {
     }
 
     static func date(_ day: String, calendar: Calendar) -> Date? {
-        let parts = day.split(separator: "-").compactMap { Int($0) }
+        let parts = DayKeyNumbers.of(day)
         guard parts.count == 3 else { return nil }
         return calendar.gregorianForDayKeys.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
     }

@@ -37,8 +37,13 @@ data class ChatMsg(
     val photoPath: String? = null,
     val voicePath: String? = null,
     val voiceOnDevice: Boolean = false,
+    /** What the reply wrote or held back, each with its one control (iOS `writeReceipts`, `CoachWriteReceipt`). */
+    val receipts: List<Receipt> = emptyList(),
 ) {
     data class Saved(val id: String, val line: String, val text: String, val confirmed: Boolean)
+    /** One write receipt: its line, its control's title ("Undo", "Not true"), and once acted on, the line saying so. */
+    data class Receipt(val id: String, val line: String, val action: String, val undone: Boolean, val undoneLine: String,
+                       val held: Boolean = false)
     data class Chart(val title: String, val kind: String, val points: List<Pair<Double, Double>>, val lo: Double, val hi: Double)
     data class Card(val kind: String, val title: String, val value: String, val caption: String?,
                     val rows: List<Pair<String, String>>, val tint: String)

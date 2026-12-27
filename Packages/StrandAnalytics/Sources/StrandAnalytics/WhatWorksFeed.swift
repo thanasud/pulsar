@@ -1,4 +1,5 @@
 import Foundation
+import WhoopStore
 
 // WhatWorksFeed.swift — the pairs of "What works for you" (Training Load plan §9.3 Paket 5, Q50, Q66, Q75), built
 // from the wearer's own data for `WhatWorks.evaluate`. Every outcome is against the wearer's own course, every factor
@@ -88,7 +89,7 @@ public enum WhatWorksFeed {
 
     /// Days since 1970-01-05, a Monday.
     static func daysSinceMonday(_ day: String) -> Int {
-        let parts = day.split(separator: "-").compactMap { Int($0) }
+        let parts = DayKeyNumbers.of(day)
         guard parts.count == 3 else { return 0 }
         // Days since 1970-01-01 from the civil date (Hinnant's days_from_civil), with no calendar object per call.
         let y = parts[1] <= 2 ? parts[0] - 1 : parts[0]

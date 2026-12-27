@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="c_rating_easy">Fácil, %1$d</string>
+    <string name="c_rating_moderate">Moderado, %1$d</string>
+    <string name="c_rating_hard">Duro, %1$d</string>
+    <string name="c_rating_very_hard">Muy duro, %1$d</string>
+    <string name="c_rating_max">Todo lo que tenías, %1$d</string>
+    <string name="c_strain_target_title">Objetivo de Strain alcanzado</string>
+    <string name="c_strain_target_body">Alcanzaste el objetivo de Strain de hoy: %1$d.</string>
+</resources>

@@ -16,6 +16,16 @@ final class ExtendedBatteryProbeTests: XCTestCase {
     // The exact frame captured on a real WHOOP 4.0 (cmd byte 0x62=98 @6; total 40 B, len field 0x24=36).
     private let realFrame = "aa2400fa24c6620d010165006bff820f0c0128000f05e90321120200010100001a0000004675fe58"
 
+    /// A REALTIME_DATA frame with a synthetic timestamp ending in 0x62, the shape reported in issue 165. It is
+    /// not an answer to the probe; the captured reply is.
+    func testALiveFrameWhoseTimestampReads98IsNoReply() {
+        var live = [UInt8](repeating: 0, count: 28)
+        live[0] = 0xAA; live[1] = 0x18; live[4] = 0x28; live[6] = 98
+        XCTAssertFalse(ExtendedBatteryProbe.isReply(live, cmdOff: 6))
+        XCTAssertTrue(ExtendedBatteryProbe.isReply(hexToBytes(realFrame), cmdOff: 6))
+        XCTAssertFalse(ExtendedBatteryProbe.isReply([0xAA, 0x24], cmdOff: 6))
+    }
+
     func testWhoop4RealCapture_acceptedWithVoltageAndGrid() {
         let (text, payHex) = ExtendedBatteryProbe.format(frame: hexToBytes(realFrame), cmdOff: 6, isWhoop5: false, prevPayloadHex: nil)
         XCTAssertTrue(text.contains("WHOOP 4.0"))

@@ -36,10 +36,16 @@ final class CoreDietAdviceTests: XCTestCase {
         let store = try await WhoopStore.inMemory()
         let reader = StoreReader(store: store, activeDeviceId: "my-whoop", registeredWhoopIds: [])
         let plan = DietPlan(goal: .lose, pacePercent: 0.5, form: .balanced, goalWeightKg: 90, startDay: "2026-01-01", startWeightKg: 100)
+        // "Today" is the LOGICAL day the op reads (`LogicalDay.key`, rolling at 04:00, as iOS's
+        // `Repository.logicalDayKey`), not the calendar date: between midnight and 04:00 the two differ. Read it on
+        // both sides of the call, so a rollover during the call cannot fail the test either.
+        let before = LogicalDay.key(Date())
         let taken = await CoreDietPlan.run("food.planApplyAdvice",
                                            args: ["plan": plan.encoded() ?? "", "kind": "lossStalled", "action": "takeBreakWeek"],
                                            store: store, reader: reader)
-        XCTAssertEqual(DietPlan.decode(taken)?.breakFromDay, StoreReader.localDayKey(Date()))
+        let after = LogicalDay.key(Date())
+        let breakFrom = try XCTUnwrap(DietPlan.decode(taken)?.breakFromDay)
+        XCTAssertTrue(breakFrom == before || breakFrom == after, "\(breakFrom) is neither \(before) nor \(after)")
         let page = await CoreDietPlan.run("food.planApplyAdvice",
                                           args: ["plan": plan.encoded() ?? "", "kind": "proteinLow", "action": "showProteinFoods"],
                                           store: store, reader: reader)

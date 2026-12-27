@@ -127,6 +127,57 @@ final class FoodLogStoreTests: XCTestCase {
         XCTAssertTrue(none.isEmpty)
     }
 
+    /// A pot keeps how many of its portions are left (v122, plan "Topf aus Zutaten"). A recipe saved before
+    /// has no count, which reads back as nil; a count is never negative and never more than the pot made.
+    func testARecipeKeepsItsPortionsLeft() async throws {
+        let store = try await WhoopStore.inMemory()
+        var pot = FoodRecipe(id: "pot1", name: "Chili", servings: 4.5, items: [
+            .init(foodId: "bls:U010100", name: "Rind Hackfleisch, roh", grams: 500, per100g: ["energy_kcal": 200]),
+        ], createdAt: 1, updatedAt: 1)
+        let savedOld = try await store.saveFoodRecipe(pot)
+        XCTAssertTrue(savedOld)
+        let old = try await store.foodRecipes()
+        XCTAssertEqual(old.first?.servingsLeft, nil)
+
+        pot.servingsLeft = 3.5
+        let savedPot = try await store.saveFoodRecipe(pot)
+        XCTAssertTrue(savedPot)
+        let read = try await store.foodRecipes()
+        XCTAssertEqual(read, [pot])
+
+        try await store.setFoodRecipeServingsLeft(id: "pot1", 2, at: 9)
+        let afterTwo = try await store.foodRecipes()
+        XCTAssertEqual(afterTwo.first?.servingsLeft, 2)
+        XCTAssertEqual(afterTwo.first?.updatedAt, 9)
+        try await store.setFoodRecipeServingsLeft(id: "pot1", -1, at: 10)
+        let clampedLow = try await store.foodRecipes()
+        XCTAssertEqual(clampedLow.first?.servingsLeft, 0, "a pot cannot hold less than nothing")
+        try await store.setFoodRecipeServingsLeft(id: "pot1", 99, at: 11)
+        let clampedHigh = try await store.foodRecipes()
+        XCTAssertEqual(clampedHigh.first?.servingsLeft, 4.5, "nor more than it made")
+
+        pot.servingsLeft = -2
+        let refused = try await store.saveFoodRecipe(pot)
+        XCTAssertFalse(refused, "a negative rest is not stored")
+    }
+
+    /// Every entry of one logged portion carries the portion's own id (v122, N1), so two portions of one pot on
+    /// one day stay apart and a portion can be found and removed as a whole.
+    func testEntriesKeepTheirPortionId() async throws {
+        let store = try await WhoopStore.inMemory()
+        var first = entry("a"), second = entry("b"), loose = entry("c")
+        first.recipeId = "pot1"; first.portionId = "p1"
+        second.recipeId = "pot1"; second.portionId = "p2"
+        let saved = try await store.saveFoodLogEntries([first, second, loose])
+        XCTAssertTrue(saved)
+        let read = try await store.foodLogEntries(from: "2026-11-08", to: "2026-11-08")
+        XCTAssertEqual(read.map(\.portionId), ["p1", "p2", nil])
+        let portion = try await store.foodLogEntries(portionId: "p2")
+        XCTAssertEqual(portion.map(\.id), ["b"])
+        let ofPot = try await store.foodLogEntries(recipeId: "pot1")
+        XCTAssertEqual(ofPot.map(\.id), ["a", "b"])
+    }
+
     /// What a food is made of travels with it (v92): the store keeps the text without reading it, and an older
     /// food that has none reads back as none rather than as an empty string.
     func testACustomFoodKeepsItsClassification() async throws {
@@ -224,5 +275,18 @@ final class FoodLogStoreTests: XCTestCase {
         try await store.deleteFoodLogEntries(ids: ["b"])
         let gone = try await store.foodPhotoIdsInUse(["p1"])
         XCTAssertEqual(gone, [])
+    }
+
+    func testTheEarliestFoodLogDay() async throws {
+        let store = try await WhoopStore.inMemory()
+        let none = try await store.earliestFoodLogDay()
+        XCTAssertNil(none)
+        let a = FoodLogEntry(id: "a", loggedAt: 1_700_000_000, day: "2024-05-02", meal: nil, foodId: nil, name: "x",
+                             grams: nil, per100g: nil, totals: ["energy_kcal": 100], origin: .quick, createdAt: 0, updatedAt: 0)
+        var b = a
+        b.id = "b"; b.day = "2023-01-09"
+        _ = try await store.saveFoodLogEntries([a, b])
+        let first = try await store.earliestFoodLogDay()
+        XCTAssertEqual(first, "2023-01-09")
     }
 }

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="e_export_title">Exportar todo</string>
+    <string name="e_export_subtitle">Todo lo que guarda NOOP, como archivos que puedes abrir en una hoja de cálculo o un editor de texto.</string>
+    <string name="e_export_row_detail">Cada tipo de registro como un archivo que puedes abrir, en un solo ZIP.</string>
+    <string name="e_export_what_title">Qué incluye</string>
+    <string name="e_export_what_text">Tus días y puntuaciones, el sueño con sus fases, entrenos, frecuencia cardiaca por horas, peso, comidas, diario, objetivos, valores de laboratorio, lo que vino de Health Connect y tus conversaciones con el coach. Un archivo por tipo, en un solo ZIP.</string>
+    <string name="e_export_what_note">Un archivo LÉEME dentro explica qué contiene cada tabla y en qué unidades.</string>
+    <string name="e_export_raw_title">Datos sin procesar de la pulsera</string>
+    <string name="e_export_raw_toggle">Incluir los datos sin procesar de la pulsera</string>
+    <string name="e_export_raw_estimating">Cada lectura que envió la pulsera. Calculando el tamaño…</string>
+    <string name="e_export_raw_none">Cada lectura que envió la pulsera. Todavía no hay ninguna en este dispositivo.</string>
+    <string name="e_export_raw_size">Cada lectura que envió la pulsera. Añade unos %1$s al archivo y tarda más en escribirse.</string>
+    <string name="e_export_backup_note">Esta exportación es para leer y para guardar. Para pasar NOOP a otro teléfono, usa una copia de seguridad.</string>
+    <string name="e_export_writing">Escribiendo los archivos. Con los datos sin procesar de la pulsera puede tardar unos minutos.</string>
+    <string name="e_export_done_title">Exportado</string>
+    <string name="e_export_done_text">Guardado. Abre el LÉEME que contiene para ver qué guarda cada archivo.</string>
+    <string name="e_export_problem_title">Problema al exportar</string>
+    <string name="e_your_data_all_title">Todo de una vez</string>
+    <string name="e_export_failed_text">La exportación no terminó (%1$s). No se cambió nada.</string>
+    <string name="e_restore_confirm_text">¿Reemplazar todos los datos actuales con %1$s? NOOP guarda antes una copia de tus datos actuales, para que puedas deshacerlo aquí.</string>
+    <string name="e_safety_failed_title">Sin copia de tus datos actuales</string>
+    <string name="e_safety_failed">NOOP no pudo guardar antes una copia de tus datos actuales, así que no se restauró nada. (%1$s)</string>
+    <string name="e_safety_without">Restaurar sin copia</string>
+    <string name="e_safety_without_note">Sin una copia, la restauración no se puede deshacer.</string>
+    <string name="e_undo_title">Deshacer restauración</string>
+    <string name="e_undo_note">NOOP guardó una copia de tus datos justo antes de la restauración del %1$s. Se queda aquí durante 30 días.</string>
+    <string name="e_undo_keep">Conservar los datos restaurados</string>
+    <string name="e_undo_confirm_title">¿Deshacer la restauración?</string>
+    <string name="e_undo_confirm_text">Esto devuelve lo que NOOP tenía antes de la restauración y reemplaza lo que trajo la restauración. NOOP se reinicia después.</string>
+    <string name="e_undo_keep_title">¿Conservar los datos restaurados?</string>
+    <string name="e_undo_keep_text">Se elimina la copia anterior a la restauración y ya no se podrá deshacer.</string>
+    <string name="e_undo_remove_copy">Quitar la copia</string>
+    <string name="e_delete_title">Borrar todo en este teléfono</string>
+    <string name="e_delete_goes">Qué se borra: todos los datos de la pulsera, todo lo que registraste (diario, comidas, peso, valores de laboratorio, objetivos, importaciones), el coach con sus conversaciones y claves, y todos los ajustes.</string>
+    <string name="e_delete_stays">Qué se queda: las copias de seguridad de la carpeta que elegiste y lo que NOOP escribió en Health Connect. Bórralas allí si también quieres eliminarlas.</string>
+    <string name="e_delete_export_first">Exportar todo primero</string>
+    <string name="e_delete_continue">Continuar</string>
+    <string name="e_delete_confirm_title">¿Borrar todo en este teléfono?</string>
+    <string name="e_delete_confirm_text">Se borran todos los datos de la pulsera, los registros, el coach y tus ajustes. No se puede deshacer. NOOP se cierra y, cuando lo abras de nuevo, empezará con la configuración inicial.</string>
+    <string name="e_delete_now">Borrar todo</string>
+    <string name="e_delete_failed">No se borró nada. Inténtalo de nuevo.</string>
+    <string name="e_onboarding_restore">Restaurar desde una copia de seguridad</string>
+    <string name="e_onboarding_restore_note">¿Cambias de dispositivo? Elige el archivo de copia de seguridad que hiciste en el anterior.</string>
+    <string name="e_onboarding_backup_warning">Al borrar NOOP se borra todo lo que contiene. Sin una copia de seguridad, perder el teléfono o quitar la app significa perder tu historial.</string>
+</resources>

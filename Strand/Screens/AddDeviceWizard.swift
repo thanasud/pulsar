@@ -1,5 +1,6 @@
 import SwiftUI
 import StrandDesign
+import StrandCore
 import WhoopStore
 import OuraProtocol
 
@@ -86,6 +87,8 @@ struct AddDeviceWizard: View {
     enum OuraStep { case gate, prep, pick, confirm, adopting, failed }
 
     @State private var step: Step = .type
+    /// The experimental brands are offered only with their Lab switch (decision 13).
+    @AppStorage(PuffinExperiment.experimentalDevicesKey) private var experimentalDevicesEnabled = false
     @State private var type: DeviceType?
     /// The Oura sub-flow step (only meaningful while `type == .oura`). Reset to `.gate` on each Oura entry.
     @State private var ouraStep: OuraStep = .gate
@@ -141,10 +144,10 @@ struct AddDeviceWizard: View {
     /// for real on `finishAdd`, where the registered `PairedDevice` carries the ring generation. Built once.
     @StateObject private var ouraScanner: OuraLiveSource
 
-    /// - Parameter startAt: DEBUG-only deep-link into a specific (type, step) so a seeded simulator build
-    ///   can screenshot one wizard step deterministically (e.g. the Oura onboarding gate) without tapping
-    ///   through. nil in production: the wizard starts on the type list. Pre-seeds the `@State` so the first
-    ///   render is already on that step.
+    /// - Parameter startAt: deep-link into a specific (type, step). The setup's Oura step opens the Oura
+    ///   takeover at its consent gate with `(.oura, .type)`; DEBUG demo screens use it to screenshot one
+    ///   wizard step without tapping through. nil otherwise: the wizard starts on the type list. Pre-seeds
+    ///   the `@State` so the first render is already on that step.
     init(live: LiveState, onClose: @escaping () -> Void,
          startAt: (type: DeviceType, step: Step)? = nil) {
         self.onClose = onClose
@@ -394,6 +397,28 @@ struct AddDeviceWizard: View {
                     title: String(localized: "Gym equipment"),
                     subtitle: String(localized: "Treadmill, indoor bike, rower or cross-trainer (Bluetooth FTMS)"))
 
+<<<<<<< HEAD
+=======
+            // EXPERIMENTAL tier — clearly labelled, opt-in, best-effort. Each is honest about what it can
+            // actually read; none fabricates data. Offered only while the Lab switch is on (decision 13).
+            if experimentalDevicesEnabled {
+                Text("Experimental").strandOverline().padding(.top, 8)
+                experimentalTierNote
+                typeRow(.oura, icon: "circle.circle",
+                        title: String(localized: "Oura ring"),
+                        subtitle: String(localized: "Take over your ring locally. Beta. This replaces the Oura app."))
+                typeRow(.amazfit, icon: "waveform.path.ecg.rectangle",
+                        title: "Amazfit / Zepp",
+                        subtitle: String(localized: "Incl. Helio. Live heart rate where the band exposes it. Help us test."))
+                typeRow(.miBand, icon: "waveform.path.ecg",
+                        title: "Xiaomi Mi Band",
+                        subtitle: String(localized: "Live heart rate on bands that don't need pairing. Help us test."))
+                typeRow(.garmin, icon: "applewatch",
+                        title: String(localized: "Garmin watch"),
+                        subtitle: String(localized: "Uses the watch's Broadcast Heart Rate. We'll show you how."))
+            }
+
+>>>>>>> v13.2.0-dx
             whoopFirstNote
         }
     }
@@ -1105,7 +1130,7 @@ struct AddDeviceWizard: View {
             if type.isWhoop {
                 // Observe BLEManager directly so the list updates as `discoveredWhoops` grows. The
                 // subview holds the @ObservedObject; the wizard owns selection + scan lifecycle.
-                WhoopPickList(ble: model.ble) { strap in
+                WhoopPickList(ble: model.ble, radio: live.strapRadio) { strap in
                     pickedWhoop = strap
                     pickedStrap = nil
                     pickedMachine = nil
@@ -1557,14 +1582,17 @@ struct AddDeviceWizard: View {
 /// surfaces straps in `discoveredWhoops`. Pure UI — selection + scan lifecycle live in the wizard.
 private struct WhoopPickList: View {
     @ObservedObject var ble: BLEManager
+    let radio: StrapRadioState
     let onSelect: ((uuid: String, name: String, rssi: Int)) -> Void
     let onRescan: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.gap) {
-            ScanStatusBar(searching: true, onRescan: onRescan)
+            ScanStatusBar(searching: !radio.isProblem, onRescan: onRescan)
             let found = ble.discoveredWhoops.sorted { $0.rssi > $1.rssi }
-            if found.isEmpty {
+            if radio.isProblem {
+                StrapRadioNotice(radio: radio)
+            } else if found.isEmpty {
                 SearchingCard(whoopHint: true)
             } else {
                 ForEach(found, id: \.uuid) { strap in
@@ -1800,6 +1828,7 @@ private struct DiscoveredRow: View {
     let model = AppModel()
     return AddDeviceWizard(live: model.live, onClose: {})
         .environmentObject(model)
+        .environmentObject(model.liveHR)
         .environmentObject(model.live)
         .frame(width: 480, height: 760)
         .background(StrandPalette.surfaceBase)

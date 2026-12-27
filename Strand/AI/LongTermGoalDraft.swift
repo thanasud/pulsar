@@ -14,6 +14,10 @@ struct LongTermGoalDraft {
     var sportIndex = 0
     var target: Double = 0
     var baseline: Double = 0
+    /// The day a goal to lose or gain weight counts from (`yyyy-MM-dd`), instead of a typed start, and the weigh-in
+    /// it supplies (`WeightGoalStart.entry`).
+    var startDay: String?
+    var startEntry: WeightEntry?
     var countFromYearStart = true
     var endDate = Date()
     var hasDate = false
@@ -198,6 +202,8 @@ struct LongTermGoalDraft {
         guard let template else { return }
         title = template.title.localizedCatalogValue
         hasDate = false
+        startDay = nil
+        startEntry = nil
         switch template.shape {
         case .sum:
             let thisYearEnd = Calendar.autoupdatingCurrent.date(byAdding: DateComponents(year: 1, day: -1), to: yearStart) ?? now
@@ -282,11 +288,12 @@ struct LongTermGoalDraft {
         }
     }
 
-    /// The date a weight change reaches at 0.5 kg a week, a pace the safety gate calls conservative.
+    /// The date a weight change reaches at 0.5 kg a week, a pace the safety gate calls conservative, counted from
+    /// today's weight: a start months back has part of the way behind it.
     /// Other metrics get twelve weeks, a span the page can show a trend over.
     func safeDate() -> Date {
         guard metric == .weight else { return now.addingTimeInterval(12 * 7 * 86_400) }
-        let weeks = max(4, abs(baseline - target) / 0.5)
+        let weeks = max(4, abs((currentWeight ?? baseline) - target) / 0.5)
         return now.addingTimeInterval(weeks * 7 * 86_400)
     }
 
@@ -333,6 +340,29 @@ struct LongTermGoalDraft {
         }.reduce(0) { $0 + ($1.distanceM ?? 0) / 1_000 } / 4
     }
 
+    // MARK: - The start of a weight goal
+
+    /// Which way the template moves the weight; nil for every other template.
+    var weightDirection: WeightGoalStart.Direction? {
+        switch template?.id {
+        case .weightLose: return .lose
+        case .weightGain: return .gain
+        default: return nil
+        }
+    }
+
+    /// The start in kilograms: the start day's weigh-in, else the typed weight.
+    var weightStartKg: Double? { startDay == nil ? baseline : startEntry?.value }
+
+    /// Why this start cannot be saved; nil when it can, and for a goal that does not move the weight.
+    var startProblem: WeightGoalStart.Problem? {
+        guard let direction = weightDirection else { return nil }
+        return WeightGoalStart.problem(direction: direction, startDay: startDay, startKg: weightStartKg, targetKg: target)
+    }
+
+    /// `startProblem` in words, for the screens of both platforms.
+    var startProblemText: String? { startProblem?.text(startKg: weightStartKg, targetKg: target) }
+
     // MARK: - The goal it makes
 
     var shape: GoalShape? { template?.shape }
@@ -341,6 +371,11 @@ struct LongTermGoalDraft {
         guard let template else { return nil }
         var spec = GoalMeasureSpec(metric: template.id.metric, sportFilter: sportFilter)
         var goalBaseline: Double? = baseline
+        if weightDirection != nil, let startDay {
+            guard let startEntry else { return nil }
+            spec.startDay = startDay
+            goalBaseline = startEntry.value
+        }
         var date: Date? = hasDate ? targetDate : nil
         switch template.shape {
         case .sum:
@@ -373,7 +408,7 @@ struct LongTermGoalDraft {
     var safety: GoalSafetyGate.Assessment? {
         guard metric == .weight, template?.id != .weightMaintain, hasDate,
               let goal = buildGoal(weeklyGoalId: nil) else { return nil }
-        return GoalSafetyGate.assess(goal: goal, bodyWeightKg: currentWeight ?? profileWeightKg)
+        return GoalSafetyGate.assess(goal: goal, bodyWeightKg: profileWeightKg, currentWeightKg: currentWeight)
     }
 
     func weeklyDraft(parentId: UUID) -> PeriodGoal? {
@@ -467,6 +502,7 @@ struct LongTermGoalDraft {
     @MainActor
     func commit(goals: CoachGoalStore, periods: PeriodGoalStore, replacing: UUID?,
                 acknowledgedRisk: CoachGoal.RiskAcknowledgement?) -> UUID? {
+        guard startProblem == nil else { return nil }
         let parentId = UUID()
         let today = StoreReader.localDayKey(now)
         var weekly = weeklyDraft(parentId: parentId)
@@ -488,6 +524,23 @@ struct LongTermGoalDraft {
                          templateId: goal.templateId, measure: goal.measure)
         goals.commit(goal, replacing: replacing, acknowledgedRisk: acknowledgedRisk)
         return parentId
+    }
+}
+
+extension WeightGoalStart.Problem {
+    /// The problem as both platforms show it, with the two weights in the wearer's unit.
+    func text(startKg: Double?, targetKg: Double?) -> String {
+        func shown(_ kg: Double?) -> String { kg.map { LongTermFormat.value($0, .weight) } ?? "–" }
+        switch self {
+        case .noReading:
+            return String(localized: "No weigh-in on or before this date. Choose a later date or enter a starting weight.")
+        case .implausible:
+            return String(localized: "Check the starting weight: \(shown(startKg)) cannot be right.")
+        case .notAboveTarget:
+            return String(localized: "To lose weight, the start has to be above the target. Here the start is \(shown(startKg)) and the target \(shown(targetKg)).")
+        case .notBelowTarget:
+            return String(localized: "To gain weight, the start has to be below the target. Here the start is \(shown(startKg)) and the target \(shown(targetKg)).")
+        }
     }
 }
 

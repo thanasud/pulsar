@@ -16,6 +16,8 @@ final class SleepNightReadoutsTests: XCTestCase {
         // The band edge already counts as a gap.
         XCTAssertEqual(SleepNeedGap.resolve(asleepMin: 490, needMin: 480), .more(minutes: 10))
         XCTAssertEqual(SleepNeedGap.resolve(asleepMin: 409, needMin: 482)?.signedMinutes, -73)
+        // The gap of the two times on the page: 7:15 and 7:57.
+        XCTAssertEqual(SleepNeedGap.resolve(asleepMin: 435.4, needMin: 476.6), .short(minutes: 42))
     }
 
     func testNeedGapIsNilWithoutUsableFigures() {

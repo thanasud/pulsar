@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Package E (decision 4 of 2026-12-17): your data. English only; translations follow in their own round. -->
+<resources>
+    <!-- Export everything (iOS ExportEverythingView) -->
+    <string name="e_export_title">Alles exportieren</string>
+    <string name="e_export_subtitle">Alles, was NOOP gespeichert hat, als Dateien, die du in einer Tabellenkalkulation oder einem Texteditor öffnen kannst.</string>
+    <string name="e_export_row_detail">Jede Art von Daten als Datei, die du öffnen kannst, in einer ZIP-Datei.</string>
+    <string name="e_export_what_title">Was enthalten ist</string>
+    <string name="e_export_what_text">Deine Tage und Werte, Schlaf mit seinen Phasen, Workouts, Herzfrequenz pro Stunde, Gewicht, Essen, Tagebuch, Ziele, Laborwerte, deine Coach-Unterhaltungen und alles aus Health Connect. Eine Datei pro Art, gepackt in eine ZIP-Datei.</string>
+    <string name="e_export_what_note">Eine README-Datei darin sagt, was jede Tabelle enthält und in welchen Einheiten.</string>
+    <string name="e_export_raw_title">Strap-Rohdaten</string>
+    <string name="e_export_raw_toggle">Strap-Rohdaten einschließen</string>
+    <string name="e_export_raw_estimating">Jeder einzelne Messwert, den der Strap gesendet hat. Die Größe wird berechnet…</string>
+    <string name="e_export_raw_none">Jeder einzelne Messwert, den der Strap gesendet hat. Auf diesem Gerät gibt es noch keine.</string>
+    <string name="e_export_raw_size">Jeder einzelne Messwert, den der Strap gesendet hat. Macht die Datei etwa %1$s größer, das Schreiben dauert länger.</string>
+    <string name="e_export_backup_note">Dieser Export ist zum Lesen und Aufbewahren. Um NOOP auf ein anderes Handy mitzunehmen, nutze stattdessen eine Sicherung.</string>
+    <string name="e_export_writing">Die Dateien werden geschrieben. Mit Strap-Rohdaten kann das ein paar Minuten dauern.</string>
+    <string name="e_export_done_title">Exportiert</string>
+    <string name="e_export_done_text">Gespeichert. Öffne die README darin, um zu sehen, was jede Datei enthält.</string>
+    <string name="e_export_problem_title">Exportproblem</string>
+    <string name="e_your_data_all_title">Alles auf einmal</string>
+    <string name="e_export_failed_text">Der Export wurde nicht abgeschlossen (%1$s). Es wurde nichts geändert.</string>
+
+    <!-- The safety copy before a restore and Undo restore (iOS BackupSyncView) -->
+    <string name="e_restore_confirm_text">Alle aktuellen Daten durch %1$s ersetzen? NOOP speichert vorher eine Kopie deiner aktuellen Daten, damit du das hier rückgängig machen kannst.</string>
+    <string name="e_safety_failed_title">Keine Kopie deiner aktuellen Daten</string>
+    <string name="e_safety_failed">NOOP konnte vorher keine Kopie deiner aktuellen Daten speichern, daher wurde nichts wiederhergestellt. (%1$s)</string>
+    <string name="e_safety_without">Ohne Kopie wiederherstellen</string>
+    <string name="e_safety_without_note">Ohne Kopie lässt sich die Wiederherstellung nicht rückgängig machen.</string>
+    <string name="e_undo_title">Wiederherstellung rückgängig machen</string>
+    <string name="e_undo_note">NOOP hat am %1$s direkt vor der Wiederherstellung eine Kopie deiner Daten gespeichert. Sie bleibt 30 Tage hier.</string>
+    <string name="e_undo_keep">Wiederhergestellte Daten behalten</string>
+    <string name="e_undo_confirm_title">Wiederherstellung rückgängig machen?</string>
+    <string name="e_undo_confirm_text">Damit kommt zurück, was NOOP vor der Wiederherstellung hatte. Was die Wiederherstellung gebracht hat, wird ersetzt. Danach startet NOOP neu.</string>
+    <string name="e_undo_keep_title">Wiederhergestellte Daten behalten?</string>
+    <string name="e_undo_keep_text">Die Kopie von vor der Wiederherstellung wird entfernt. Danach lässt sich die Wiederherstellung nicht mehr rückgängig machen.</string>
+    <string name="e_undo_remove_copy">Kopie entfernen</string>
+
+    <!-- Delete everything (iOS DeleteEverythingView) -->
+    <string name="e_delete_title">Alles auf diesem Handy löschen</string>
+    <string name="e_delete_goes">Was gelöscht wird: alle Strap-Daten, alles, was du eingetragen hast (Tagebuch, Essen, Gewicht, Laborwerte, Ziele, Importe), der Coach mit seinen Unterhaltungen und Schlüsseln und jede Einstellung.</string>
+    <string name="e_delete_stays">Was bleibt: Sicherungen in deinem gewählten Ordner und was NOOP in Health Connect geschrieben hat. Lösch sie dort, wenn sie auch weg sollen.</string>
+    <string name="e_delete_export_first">Erst alles exportieren</string>
+    <string name="e_delete_continue">Weiter</string>
+    <string name="e_delete_confirm_title">Alles auf diesem Handy löschen?</string>
+    <string name="e_delete_confirm_text">Alle Strap-Daten, Einträge, der Coach und deine Einstellungen werden gelöscht. Das lässt sich nicht rückgängig machen. NOOP schließt sich. Wenn du es wieder öffnest, beginnt es mit der Einrichtung.</string>
+    <string name="e_delete_now">Alles löschen</string>
+    <string name="e_delete_failed">Es wurde nichts gelöscht. Versuch es noch einmal.</string>
+
+    <!-- Setup (iOS OnboardingWizard) -->
+    <string name="e_onboarding_restore">Aus einer Sicherung wiederherstellen</string>
+    <string name="e_onboarding_restore_note">Du ziehst auf ein neues Gerät um? Wähl die Sicherungsdatei, die du auf dem alten angelegt hast.</string>
+    <string name="e_onboarding_backup_warning">Wenn du NOOP löschst, ist alles weg, was es gespeichert hat. Ohne Sicherung ist dein Verlauf verloren, wenn du das Handy verlierst oder die App entfernst.</string>
+</resources>

@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import com.noop.core.StudioText
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -58,9 +59,9 @@ object RouteExportShare {
                 putExtra(Intent.EXTRA_SUBJECT, "NOOP workout route")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(send, "Share route"))
+            context.startActivity(Intent.createChooser(send, null))
         }.onFailure {
-            Toast.makeText(context, "Couldn't export the route: ${it.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, StudioText.t("The export file could not be created or shared."), Toast.LENGTH_LONG).show()
         }
     }
 

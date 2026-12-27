@@ -54,7 +54,7 @@ object CoreDietPlan {
                      o.optString("form", "balanced"), o.optString("addon").ifEmpty { null }, o.optBoolean("strength"),
                      num("goalWeightKg"), o.optString("steering", "coached"), num("proteinPerKg"), num("carbShareOfRest"),
                      num("fixedKcal"), if (o.has("dietBreakEveryWeeks")) o.optInt("dietBreakEveryWeeks") else null,
-                     (0 until (keep?.length() ?: 0)).map { keep!!.optString(it) }, o.getString("startDay"),
+                     keep.jsonOptStrings(), o.getString("startDay"),
                      o.getDouble("startWeightKg"), o.optDouble("adjustmentKcal", 0.0), o.optString("lastAdjustedDay").ifEmpty { null },
                      o.optBoolean("hideNumbers"), o.optBoolean("pregnantOrNursing"),
                      if (o.has("activeDays") && !o.isNull("activeDays")) o.optBoolean("activeDays") else null,
@@ -107,7 +107,15 @@ object CoreDietPlan {
         return Plan.parse(linked?.takeIf { it != "null" } ?: raw)
     }
 
-    /** Stores the plan; a goal weight set here moves the weight goal, or creates one (`weight.adoptPlanGoal`). */
+    /** What a save tells the core, one save after another, so an older plan never lands on a newer one. */
+    private val toCore = java.util.concurrent.Executors.newSingleThreadExecutor { work ->
+        Thread(work, "plan-goal-link").apply { isDaemon = true }
+    }
+
+    /**
+     * Stores the plan; a goal weight set here moves the weight goal, or creates one (`weight.adoptPlanGoal`). The plan
+     * is in these preferences when this returns; the core hears of it behind it, so a tap may call this directly.
+     */
     fun save(context: Context, plan: Plan?) {
         // A new way of eating (or addon) is dated, as iOS's `ForgeFoodModel.savePlan` does: water and glycogen shift
         // for a few weeks after it, so the scale's correction holds still (`ScaleCorrectionUpdate.holding`).
@@ -115,11 +123,11 @@ object CoreDietPlan {
         val dated = if (plan != null && previous != null && (previous.form != plan.form || previous.addon != plan.addon))
             plan.copy(formChangedDay = java.time.LocalDate.now().toString()) else plan
         NoopPrefs.of(context).edit().apply { if (dated == null) remove(KEY) else putString(KEY, dated.json()) }.apply()
-        mirror(dated)
-        if (dated != null && SwiftCore.available) {
-            val json = dated.json()
-            kotlin.concurrent.thread(name = "plan-goal-link", isDaemon = true) {
-                runCatching { SwiftCore.call("weight.adoptPlanGoal", JSONObject().put("plan", json).toString()) }
+        if (!SwiftCore.available) return
+        toCore.execute {
+            mirror(dated)
+            if (dated != null) {
+                runCatching { SwiftCore.call("weight.adoptPlanGoal", JSONObject().put("plan", dated.json()).toString()) }
             }
         }
     }
@@ -175,6 +183,23 @@ object CoreDietPlan {
         put("weightKg", person.weightKg); person.heightCm?.let { put("heightCm", it) }; person.age?.let { put("age", it) }
         put("sex", person.sex); burnKcal?.let { put("burnKcal", it) }; kcalPerKg?.let { put("kcalPerKg", it) }
     }
+
+    /** A plan's goal kept as the wearer's own when it ends (`FoodGoalAuthority.takeover` in the core). */
+    data class Takeover(val kcal: Double, val proteinPercent: Double, val carbsPercent: Double, val fatPercent: Double)
+
+    /** The plan's average day as the fixed goal and split to keep; null without one. Blocking: call off the main thread. */
+    fun takeover(resolved: Resolved): Takeover? {
+        val args = JSONObject().put("kcal", resolved.averageKcal).put("proteinG", resolved.proteinG)
+            .put("carbsG", resolved.carbsG).put("fatG", resolved.fatG)
+        val o = call("food.planTakeover", args) ?: return null
+        return Takeover(o.optDouble("kcal"), o.optDouble("proteinPercent"), o.optDouble("carbsPercent"),
+                        o.optDouble("fatPercent"))
+    }
+
+    /** The plan's pace in kilograms a week as the plan resolves it for `person`, negative while losing
+     *  (`FoodGoalAuthority.planKgPerWeek`). Blocking: call off the main thread. */
+    fun paceKgPerWeek(plan: Plan, person: Person): Double? =
+        call("food.planPace", base(person, null, null).put("plan", plan.json()))?.num("kgPerWeek")
 
     private fun call(op: String, args: JSONObject): JSONObject? {
         if (!SwiftCore.available) return null
@@ -238,6 +263,8 @@ object CoreDietPlan {
             .put("burnedByDay", JSONObject(burnedByDay as Map<*, *>))
             .put("dismissedWorkouts", JSONArray(dismissedWorkouts))
         plan?.let { args.put("plan", it.json()) }
+        // `fixedKcal` is only the value these preferences kept before the core held the goal (D2); the core takes it
+        // over once and answers from its own store after that.
         listOf("measuredMeanKcal" to energy?.measuredMeanKcal, "allDaysMeanKcal" to energy?.allDaysMeanKcal,
                "formulaTdeeKcal" to energy?.formulaTdeeKcal, "dailyDeltaKcal" to energy?.dailyDeltaKcal,
                "fixedKcal" to prefs.getFloat("food.goal.kcal", 0f).toDouble().takeIf { it > 0 },

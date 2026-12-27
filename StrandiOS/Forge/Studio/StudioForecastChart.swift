@@ -127,6 +127,8 @@ struct StudioForecastChart: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "Form curve"))
         .accessibilityValue(model.summary)
+        .chartAudio(String(localized: "Form curve"), [.dated((drawn.filter { !$0.planned } + trend).map { (date: $0.date, value: $0.form) })],
+                    as: .number())
     }
 
     static func date(_ day: String) -> Date? {

@@ -14,6 +14,12 @@ struct StudioAthleteProfileView: View {
     let profile: AthleteProfile
     let detailed: Bool
     var exerciseName: (String) -> String = { $0 }
+    /// The plan's setup and what to do after an accepted threshold; nil shows no offers.
+    var setup: StudioSetup? = nil
+    var onThreshold: (() async -> Void)? = nil
+    @EnvironmentObject private var repo: Repository
+    @EnvironmentObject private var wearer: ProfileStore
+    @StateObject private var learned = LearnedThresholds()
     @State private var photoGone = false
 
     var body: some View {
@@ -24,6 +30,14 @@ struct StudioAthleteProfileView: View {
                     .studioPhotoGone($photoGone)
                 VStack(alignment: .leading, spacing: 28) {
                     if !story.isEmpty { storyCard }
+                    LearnedThresholdsView(cards: learned.cards) { card, answer in
+                        Task {
+                            await learned.answer(card, answer, repo: repo)
+                            await loadThresholds()
+                            await onThreshold?()
+                        }
+                    }
+                    if detailed, setup != nil, !learned.missing.isEmpty { missingThresholds }
                     if StudioAthleteProfileLogic.showsStrength(profile, lifts: lifts.count) { strength }
                     if hasEndurance { endurance }
                     if !profile.recoveryHours.isEmpty { recovery }
@@ -43,6 +57,27 @@ struct StudioAthleteProfileView: View {
         .ignoresSafeArea(edges: .top)
         .background(ForgeColor.canvas.ignoresSafeArea())
         .studioPhotoPage(title: String(localized: "What your training shows"), photoGone: photoGone)
+        .task { await loadThresholds() }
+    }
+
+    private func loadThresholds() async {
+        guard setup != nil else { return }
+        await learned.load(setup, repo: repo, maxHeartRate: Double(wearer.hrMax), weightKg: wearer.weightKg)
+    }
+
+    private var missingThresholds: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(learned.missing, id: \.name) { line in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: line.name).font(ForgeFont.rowLabel).foregroundStyle(ForgeColor.text)
+                    Text(verbatim: line.why).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .forgeCard()
     }
 
     private var story: [StudioProfileStory.Sentence] { StudioProfileStory.sentences(profile) }

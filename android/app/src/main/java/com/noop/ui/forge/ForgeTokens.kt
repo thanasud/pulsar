@@ -12,6 +12,9 @@ data class ForgeFont(val size: Float, val weight: Int, val rounded: Boolean)
 @Suppress("unused", "ObjectPropertyName")
 object ForgeTokens {
     object Color {
+        val menuTileCyan = ForgeColor(light = 0xFF1E96D9, dark = 0xFF2EA6E6)
+        val menuTileMint = ForgeColor(light = 0xFF00ADA5, dark = 0xFF1DB8B0)
+        val menuTileTeal = ForgeColor(light = 0xFF0E9AB5, dark = 0xFF1FA6C0)
         val systemBlue = ForgeColor(light = 0xFF007AFF, dark = 0xFF0A84FF)
         val systemBrown = ForgeColor(light = 0xFFA2845E, dark = 0xFFAC8E68)
         val systemCyan = ForgeColor(light = 0xFF32ADE6, dark = 0xFF64D2FF)
@@ -53,6 +56,11 @@ object ForgeTokens {
         const val spacing: Float = 8f
         const val tileCorner: Float = 14f
         const val tilePadding: Float = 10f
+    }
+    object MenuSymbolTile {
+        const val cornerShare: Float = 0.225f
+        const val glyphShare: Float = 0.6f
+        const val rowSize: Float = 29f
     }
     object MuscleLoadMap {
         const val aspect: Float = 0.5f
@@ -102,8 +110,8 @@ object ForgeTokens {
         const val hairlineWidth: Float = 1f
         const val headerControlReserveWidth: Float = 168f
         const val headerTextFadeWidth: Float = 48f
-        const val heroGap: Float = 40f
-        const val heroGapUnderCard: Float = 20f
+        const val heroGap: Float = 52f
+        const val heroGapUnderCard: Float = 32f
         const val heroRadius: Float = 30f
         const val hypnogramBandMinThickness: Float = 14f
         const val indicatorTrackHeight: Float = 8f
@@ -241,6 +249,10 @@ object ForgeTokens {
         val forgeOnEmber = ForgeColor(light = 0xFFFFFFFF, dark = 0xFF16181D)
         val forgeOnTrainingAccent = ForgeColor(light = 0xFFFFFFFF, dark = 0xFF000000)
         val forgeTrainingAccent = ForgeColor(light = 0xFFF05A00, dark = 0xFFFF7A00)
+        val garminAwake = ForgeColor(light = 0xFFEF52E3, dark = 0xFFF26FE8)
+        val garminDeep = ForgeColor(light = 0xFF2168C5, dark = 0xFF2472D8)
+        val garminLight = ForgeColor(light = 0xFF3099F0, dark = 0xFF4AA6F2)
+        val garminREM = ForgeColor(light = 0xFFD91EC7, dark = 0xFFE22DD0)
         val gold = ForgeColor(light = 0xFF3A78C8, dark = 0xFF60A0E0)
         val goldDeep = ForgeColor(light = 0xFF2A5C9E, dark = 0xFF3A78C8)
         val goldDeepText = ForgeColor(light = 0xFFFFFFFF, dark = 0xFFFFFFFF)
@@ -280,6 +292,10 @@ object ForgeTokens {
         val organicHeroChamberLift = ForgeColor(light = 0xFF171B25, dark = 0xFF11141C)
         val organicMissing = ForgeColor(light = 0xFFAAB2C0, dark = 0xFF8A94A4)
         val organicRest = ForgeColor(light = 0xFF7265FF, dark = 0xFF8B80FF)
+        val ouraAwake = ForgeColor(light = 0xFFAD9153, dark = 0xFFEAE3D3)
+        val ouraDeep = ForgeColor(light = 0xFF12374A, dark = 0xFF206080)
+        val ouraLight = ForgeColor(light = 0xFF176B8E, dark = 0xFF40B0E0)
+        val ouraREM = ForgeColor(light = 0xFF1A8AC2, dark = 0xFF90D0F0)
         val pulse0 = ForgeColor(light = 0xFF3F74D8, dark = 0xFF6E9BF5)
         val pulse1 = ForgeColor(light = 0xFF2A9DAA, dark = 0xFF4CC9D6)
         val pulse2 = ForgeColor(light = 0xFF3A9F60, dark = 0xFF5CD48A)

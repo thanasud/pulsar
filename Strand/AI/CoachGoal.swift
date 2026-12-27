@@ -3,6 +3,7 @@ import Foundation
 import Combine
 #endif
 import StrandAnalytics
+import StrandCore
 
 /// The user's training goal, as a REAL goal rather than a sentence.
 ///
@@ -290,6 +291,13 @@ struct CoachGoal: Codable, Identifiable, Equatable {
     var shareMotivation: Bool
     var acknowledgedRisk: RiskAcknowledgement?
     let createdAt: Date
+    /// Where progress, course and pace count from: the start day chosen for a weight goal, else the day the goal was
+    /// set. Every reader of one goal asks this, so its trend and its course cannot start on different days.
+    var measurementStart: Date {
+        guard kind == .weight, let day = measure?.startDay, let date = StoreReader.localDay(fromKey: day)
+        else { return createdAt }
+        return date
+    }
     var history: [Event]
     var pauseIntervals: [PauseInterval]
     var closure: Closure?
@@ -450,12 +458,6 @@ struct CoachGoal: Codable, Identifiable, Equatable {
     func weeksRemaining(from now: Date = Date()) -> Double? {
         guard let targetDate else { return nil }
         return targetDate.timeIntervalSince(now) / (7 * 24 * 3600)
-    }
-
-    /// The signed change still required, in `unit`. nil unless both ends are known.
-    func remainingChange() -> Double? {
-        guard let baseline, let target else { return nil }
-        return target - baseline
     }
 
     /// A COARSE training-phase label from the weeks left. This is a conventional block shape, not a
@@ -738,7 +740,7 @@ final class CoachGoalStore: ObservableObject {
                   let targetDate = goal.targetDate else { continue }
 
             let suggested = GoalMilestones.suggest(baseline: baseline, target: target,
-                                                   createdAt: goal.createdAt, targetDate: targetDate)
+                                                   createdAt: goal.measurementStart, targetDate: targetDate)
             guard !suggested.isEmpty else { continue }
 
             // Match EXISTING waypoints by value and reuse them, identity included.

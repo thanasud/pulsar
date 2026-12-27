@@ -69,42 +69,6 @@ struct PeriodGoalRow: View {
     }
 }
 
-/// The mark in front of a daily goal: a small ring filling up for a measured goal (steps, sleep, kcal),
-/// a check circle for a workout or a box ticked by hand. Done reads as a full ring with a tick.
-struct DailyGoalIndicator: View {
-    let occurrence: GoalActionOccurrence
-
-    @AppStorage(AppleInspiredColorsPrefs.enabledKey)
-    private var appleColors = AppleInspiredColorsPrefs.defaultEnabled
-
-    var body: some View {
-        let tint = occurrence.identityColor(appleColors: appleColors)
-        Group {
-            if let fraction = occurrence.fraction {
-                ZStack {
-                    Circle().stroke(tint.opacity(0.18), lineWidth: 3)
-                    Circle()
-                        .trim(from: 0, to: occurrence.isCompleted ? 1 : min(1, max(0, fraction)))
-                        .stroke(tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    if occurrence.isCompleted {
-                        // A goal met by a number earns the star; the tick is for boxes ticked by hand (Q11).
-                        Image(systemName: "star.fill").font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(StrandPalette.statusWarning)
-                    }
-                }
-                .padding(1.5)
-            } else {
-                Image(systemName: occurrence.isCompleted ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 21))
-                    .foregroundStyle(occurrence.isCompleted ? tint : StrandPalette.textTertiary)
-            }
-        }
-        .frame(width: 24, height: 24)
-        .accessibilityHidden(true)
-    }
-}
-
 extension GoalActionOccurrence {
     /// The colour of what the daily goal is about, from the same table as weekly goals.
     func identityColor(appleColors: Bool) -> Color {
@@ -140,60 +104,6 @@ extension GoalActionOccurrence {
         case .manual, .journal:
             return action.requirement.displayLabel
         }
-    }
-}
-
-/// A long-term goal in the same row shape: the route from start to target is the track, the plan's
-/// position today is the mark.
-struct LongTermGoalRow: View {
-    let snapshot: GoalTrackingSnapshot
-
-    @AppStorage(AppleInspiredColorsPrefs.enabledKey)
-    private var appleColors = AppleInspiredColorsPrefs.defaultEnabled
-
-    var body: some View {
-        let style = GoalStatusStyle.of(snapshot.health)
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Image(systemName: snapshot.goal.kind.icon)
-                    .font(StrandFont.footnote)
-                    .foregroundStyle(identity)
-                    .accessibilityHidden(true)
-                Text(snapshot.displayTitle)
-                    .font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary).lineLimit(1)
-                Spacer(minLength: 6)
-                HStack(spacing: 4) {
-                    Image(systemName: style.symbol).font(.system(size: 10, weight: .semibold))
-                        .accessibilityHidden(true)
-                    Text(style.word)
-                }
-                .font(StrandFont.footnote).foregroundStyle(style.foreground)
-            }
-            if let fraction = snapshot.progressFraction {
-                // The goal's colour, like weekly goals: a full bar is progress made, not an alarm. The
-                // state word above says when something needs a decision.
-                PaceTrack(fraction: fraction, paceFraction: planFraction, tint: identity, height: 6,
-                          animationKey: "long-\(snapshot.id)")
-            }
-            Text(snapshot.routeLine ?? snapshot.measurementLine ?? snapshot.localizedNextAction)
-                .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
-                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(snapshot.displayTitle). \(style.wordText). \(snapshot.routeLine ?? snapshot.localizedNextAction)"))
-        .accessibilityAddTraits(.isButton)
-    }
-
-    private var identity: Color {
-        appleColors ? CoachIconColors.color(for: "coach.goal.\(snapshot.goal.kind.rawValue)") : StrandPalette.accent
-    }
-
-    /// Where the plan says the goal should be today, on the start-to-target scale.
-    private var planFraction: Double? {
-        guard let course = snapshot.course, let baseline = snapshot.goal.baseline,
-              let target = snapshot.goal.target, target != baseline else { return nil }
-        return min(1, max(0, (course.plannedNow - baseline) / (target - baseline)))
     }
 }
 

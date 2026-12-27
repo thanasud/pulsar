@@ -19,6 +19,8 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.action.actionStartActivity
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
@@ -41,6 +43,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.noop.R
 import com.noop.ui.MainActivity
+import com.noop.ui.logicalDayKeyNow
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -71,6 +74,8 @@ object DayWidgets {
     suspend fun refreshEnergy(context: Context) {
         val app = context.applicationContext
         if (!placed(app, EnergyWidgetReceiver::class.java) || !com.noop.core.SwiftCore.available) return
+        // Energy is counted by the calendar day in the core (`energy.today`), unlike food: the strap's daily burn starts
+        // at midnight, and the Energy card on Today reads the same day.
         val today = LocalDate.now().toString()
         val dismissed = runCatching { com.noop.ui.forge.dismissedTrainingWorkouts(app) }.getOrDefault(emptyList())
         // The Today card's own read (`energy.today`), so the widget and the card name one figure.
@@ -85,11 +90,12 @@ object DayWidgets {
         runCatching { EnergyGlanceWidget().updateAll(app) }
     }
 
-    /** Today's eating from the Food page; only today's day is published, as the iPhone does. */
+    /** Today's eating from the Food page; only today's day is published, as the iPhone does. The day is the app's own,
+     *  which rolls at 04:00 ([logicalDayKeyNow]), as the Food page keys it. */
     suspend fun publishFood(context: Context, day: String, totals: Map<String, Double>, goal: Double?, proteinGoal: Double?,
                             carbsGoal: Double?, fatGoal: Double?) {
         val app = context.applicationContext
-        if (day != LocalDate.now().toString() || !placed(app, FoodWidgetReceiver::class.java)) return
+        if (day != logicalDayKeyNow() || !placed(app, FoodWidgetReceiver::class.java)) return
         val json = JSONObject().put("day", day).put("eaten", totals["energy_kcal"] ?: 0.0)
             .put("protein", totals["protein_g"] ?: 0.0).put("carbs", totals["carbs_g"] ?: 0.0).put("fat", totals["fat_g"] ?: 0.0)
             .apply { goal?.let { put("goal", it) }; proteinGoal?.let { put("proteinGoal", it) }
@@ -114,21 +120,20 @@ object DayWidgets {
         }.getOrNull() }
 
     internal fun food(context: Context): Food? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        .getString(KEY_FOOD, null)?.let { raw -> runCatching {
-            val o = JSONObject(raw)
-            fun d(k: String) = if (o.has(k)) o.getDouble(k) else null
-            Food(o.getString("day"), o.getDouble("eaten"), d("goal"), o.getDouble("protein"), o.getDouble("carbs"), o.getDouble("fat"),
-                 d("proteinGoal"), d("carbsGoal"), d("fatGoal")).takeIf { it.day == LocalDate.now().toString() }
-        }.getOrNull() }
+        .getString(KEY_FOOD, null)?.let { parseFood(it) }
 
-    /** The coach brief's first sentence, as the iPhone's Forge Today widget shows it. */
-    internal fun briefLine(context: Context): String? {
-        val text = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("coachBriefText", null)
-            ?.replace("**", "")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val line = text.lineSequence().first()
-        val end = line.indexOfFirst { it == '.' || it == '!' || it == '?' }
-        return if (end >= 0) line.substring(0, end + 1) else line
-    }
+    /** The stored eating when it is [today]'s: food logged at 23:00 is still today's at 01:00, as on the Food page. */
+    internal fun parseFood(raw: String, today: String = logicalDayKeyNow()): Food? = runCatching {
+        val o = JSONObject(raw)
+        fun d(k: String) = if (o.has(k)) o.getDouble(k) else null
+        Food(o.getString("day"), o.getDouble("eaten"), d("goal"), o.getDouble("protein"), o.getDouble("carbs"), o.getDouble("fat"),
+             d("proteinGoal"), d("carbsGoal"), d("fatGoal")).takeIf { it.day == today }
+    }.getOrNull()
+
+    /** The first sentence of today's coach brief, as the iPhone's Forge Today widget shows it. An older brief gives way
+     *  to the scores: this widget is about today. */
+    internal fun briefLine(context: Context): String? =
+        StoredCoachBrief.load(context)?.takeIf { it.isToday() }?.firstSentence
 }
 
 class RingsGlanceWidget : GlanceAppWidget() {
@@ -137,7 +142,8 @@ class RingsGlanceWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         WidgetSnapshotStore.refreshScores(context)
         val dark = WidgetTheme.isDark(context)
-        provideContent { RingsContent(WidgetSnapshotStore.current(), dark, forge = false, brief = null) }
+        val first = WidgetSnapshotStore.first(context)
+        provideContent { RingsContent(WidgetSnapshotStore.current(first), dark, forge = false, brief = null) }
     }
 }
 
@@ -146,7 +152,8 @@ class ForgeTodayGlanceWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         WidgetSnapshotStore.refreshScores(context)
         val dark = WidgetTheme.isDark(context)
-        provideContent { RingsContent(WidgetSnapshotStore.current(), dark, forge = true, brief = DayWidgets.briefLine(context)) }
+        val first = WidgetSnapshotStore.first(context)
+        provideContent { RingsContent(WidgetSnapshotStore.current(first), dark, forge = true, brief = DayWidgets.briefLine(context)) }
     }
 }
 
@@ -195,6 +202,53 @@ private fun Ring(value: Int?, shown: String?, label: String, tint: Color, ink: W
     }
 }
 
+/**
+ * A tap on one ring of a widget opens that score's own page, as iOS's `WidgetScoreLink` (package F, 2026-12-17):
+ * Charge opens Charge, Effort opens Effort, Rest opens Rest, instead of whatever page the app was left on. Today's
+ * hero takes the request once (`ForgeToday`), the way [WeightNavigation] opens the weight page.
+ */
+object ScoreNavigation {
+    const val EXTRA = "noop.openScore"
+    /** `charge`, `effort` or `rest` (`CoreRead.Metric.key`) until Today has opened it. */
+    val open = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    fun accept(intent: android.content.Intent?) {
+        val key = intent?.getStringExtra(EXTRA) ?: return
+        open.value = key
+        intent.removeExtra(EXTRA)
+    }
+}
+
+internal fun openScoreIntent(context: Context, key: String): android.content.Intent =
+    android.content.Intent(context, MainActivity::class.java).putExtra(ScoreNavigation.EXTRA, key)
+        // A distinct data per ring, so the three taps stay three intents and do not collapse into one.
+        .setData(android.net.Uri.parse("noop://metric/$key"))
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+/** "Recovery in 2 nights" while the first Charge is still being learned, as the iPhone's widgets say it. */
+internal fun WidgetSnapshot.chargeWait(context: Context): String? = chargeNightsLeft?.let {
+    context.resources.getQuantityString(R.plurals.fw_score_in_nights, it, context.getString(R.string.fw_charge), it)
+}
+
+/** "in 2 nights", for a widget that already names the score beside it. */
+internal fun WidgetSnapshot.chargeWaitShort(context: Context): String? = chargeNightsLeft?.let {
+    context.resources.getQuantityString(R.plurals.fw_in_nights, it, it)
+}
+
+/** The age of the scores beside them, as iOS's `WidgetScoreAge`: nothing while they are today's, or [wait] in the
+ *  first nights. */
+@Composable
+private fun ScoreAge(age: String?, ink: WidgetInk, sizeSp: Int, wait: String? = null) {
+    if (age == null) {
+        if (wait != null) Text(wait, maxLines = 1, style = TextStyle(color = ColorProvider(ink.secondary), fontSize = sizeSp.sp,
+                                                                     fontWeight = FontWeight.Medium))
+        return
+    }
+    val context = LocalContext.current
+    Text(age, maxLines = 1,
+         modifier = GlanceModifier.semantics { contentDescription = context.getString(R.string.w2_scores_from, age) },
+         style = TextStyle(color = ColorProvider(ink.secondary), fontSize = sizeSp.sp, fontWeight = FontWeight.Medium))
+}
+
 @Composable
 private fun RingsContent(snap: WidgetSnapshot, dark: Boolean, forge: Boolean, brief: String?) {
     val context = LocalContext.current
@@ -203,31 +257,39 @@ private fun RingsContent(snap: WidgetSnapshot, dark: Boolean, forge: Boolean, br
     val wide = size.width >= 200.dp
     // The rings take the room the widget has: its height less the label and the padding (and the coach's line on
     // Forge Today), and in a row of three no more than a third of the width.
-    val byHeight = size.height.value - 12f - 18f - (if (forge && brief != null && wide) 44f else 0f)
+    val byHeight = size.height.value - 12f - 18f - (if (forge && brief != null && wide) 44f else 0f) -
+        (if ((if (wide) snap.scoresAge else snap.chargeAge) != null || snap.chargeNightsLeft != null) 14f else 0f)
     val byWidth = if (wide) size.width.value / 3f - 12f else size.width.value - 12f
     val ringSize = minOf(byHeight, byWidth).toInt().coerceIn(32, 160)
     val charge = snap.recoveryPct
     val chargeTint = charge?.let { ink.charge(it.toDouble()) } ?: ink.green
     val effortShown = effortText(snap.effortScore)
     Column(
+        // The small widget is Charge alone, so all of it opens Charge (iOS `widgetURL(WidgetScoreLink.charge)`).
         modifier = GlanceModifier.fillMaxSize().background(ColorProvider(ink.surface)).cornerRadius(16.dp)
-            .clickable(actionStartActivity<MainActivity>()).padding(6.dp),
+            .clickable(if (wide) actionStartActivity<MainActivity>()
+                       else openScoreAction(context, "charge"))
+            .padding(6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (!wide) {
             Ring(charge, null, context.getString(R.string.fw_charge), chargeTint, ink, ringSize)
+            ScoreAge(snap.chargeAge, ink, 9, wait = snap.chargeWaitShort(context))
         } else {
+            // Each ring opens its own score's page.
+            fun open(key: String) = openScoreAction(context, key)
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
+                Box(GlanceModifier.defaultWeight().clickable(open("charge")), contentAlignment = Alignment.Center) {
                     Ring(charge, null, context.getString(R.string.fw_charge), chargeTint, ink, ringSize)
                 }
-                Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
+                Box(GlanceModifier.defaultWeight().clickable(open("effort")), contentAlignment = Alignment.Center) {
                     Ring(snap.effortPct, effortShown, context.getString(R.string.fw_effort), ink.effort, ink, ringSize)
                 }
-                Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
+                Box(GlanceModifier.defaultWeight().clickable(open("rest")), contentAlignment = Alignment.Center) {
                     Ring(snap.restPct, null, context.getString(R.string.fw_rest), ink.rest, ink, ringSize)
                 }
             }
+            ScoreAge(snap.scoresAge, ink, 10, wait = snap.chargeWait(context))
             if (forge && brief != null) {
                 Spacer(GlanceModifier.height(8.dp))
                 Row(verticalAlignment = Alignment.Top) {
@@ -247,7 +309,7 @@ private fun EnergyContent(energy: DayWidgets.Energy?, dark: Boolean) {
     val wide = LocalSize.current.width >= 250.dp
     Column(
         modifier = GlanceModifier.fillMaxSize().background(ColorProvider(ink.surface)).cornerRadius(16.dp)
-            .clickable(actionStartActivity<MainActivity>()).padding(12.dp),
+            .clickable(openPageAction(context, WidgetPage.Energy)).padding(12.dp),
     ) {
         Text(context.getString(R.string.fw_energy), style = TextStyle(color = ColorProvider(ink.effort), fontSize = 13.sp, fontWeight = FontWeight.Bold))
         val total = energy?.total
@@ -278,7 +340,7 @@ private fun FoodContent(food: DayWidgets.Food?, dark: Boolean) {
     val fat = Color(if (dark) 0xFF4FC3F7 else 0xFF0A84C6)
     Column(
         modifier = GlanceModifier.fillMaxSize().background(ColorProvider(ink.surface)).cornerRadius(16.dp)
-            .clickable(actionStartActivity<MainActivity>()).padding(12.dp),
+            .clickable(openPageAction(context, WidgetPage.Food)).padding(12.dp),
     ) {
         Text(context.getString(R.string.fw_nutrition), style = TextStyle(color = ColorProvider(ink.green), fontSize = 13.sp, fontWeight = FontWeight.Bold))
         Text(food?.let { kcal(it.left ?: it.eaten) } ?: "–", style = TextStyle(color = ColorProvider(ink.text),

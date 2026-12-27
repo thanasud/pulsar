@@ -7,13 +7,12 @@ import androidx.work.CoroutineWorker
 import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import com.noop.R
-import com.noop.data.WhoopDatabase
+import com.noop.core.CoreShadow
+import com.noop.data.SecurePrefs
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 
-internal fun persistedDeviceIndex(startDeviceIndex: Int, nextDeviceIndex: Int, retryableFailure: Boolean): Int =
-    if (retryableFailure) startDeviceIndex else nextDeviceIndex
 internal const val PUSH_MAX_ATTEMPTS = 32
 internal fun shouldRetryPush(runAttemptCount: Int): Boolean = runAttemptCount + 1 < PUSH_MAX_ATTEMPTS
 internal fun resultAfterScheduledContinuation(
@@ -64,7 +63,6 @@ class SelfHostedPushWorker(
         COMPLETE,
         CONTINUE,
         RETRY_FAILURE,
-        CAPABILITY_TERMINAL_FAILURE,
         TERMINAL_FAILURE,
     }
     private enum class Status { NONE, SUCCESS, CONTINUING, RETRYING, FAILED }
@@ -106,10 +104,6 @@ class SelfHostedPushWorker(
                         outcome.retry -> retryOrStop(failureMessage(execution.failure))
                         execution.state == Execution.CONTINUE -> Decision(
                             Result.success(), false, continueNormally = true, status = Status.CONTINUING,
-                        )
-                        execution.state == Execution.CAPABILITY_TERMINAL_FAILURE -> Decision(
-                            Result.failure(), false, status = Status.FAILED,
-                            message = failureMessage(execution.failure),
                         )
                         execution.state == Execution.TERMINAL_FAILURE -> Decision(
                             Result.failure(), false, status = Status.FAILED,
@@ -170,114 +164,127 @@ class SelfHostedPushWorker(
         }
     }
 
+    /**
+     * One run, driven by the shared core (`CorePushBridge`, `docs/AGENT_BRIDGE.md`): the capability GET, then
+     * batches until the core says the run is finished and how the cycle stands. Android sends what the core
+     * built, adds the token and reports what came back; it decides nothing about streams, cursors or retries.
+     */
     private suspend fun executeOnce(
         settings: SelfHostedPushSettings,
         endpoint: PushEndpointPolicy.ValidEndpoint,
         token: String,
     ): ExecutionOutcome {
         val sourceId = settings.sourceId()
-        // Derive progress from the exact endpoint captured by the stale-work gate. Re-reading prefs
-        // here could otherwise pair an E1 HTTP request with E2 cursor state during a concurrent edit.
-        val transport = PushHttpTransport(endpoint, token) { batch ->
-            settings.recordCurrentStream(batch.table.wireName)
+        adoptLegacyProgressOnce(settings)
+        val http = PushHttpTransport(token)
+        val request = CorePushBridge.capabilitiesRequest(endpoint.url)
+            ?: return ExecutionOutcome(Execution.RETRY_FAILURE, PushFailure(PushFailureCode.LOCAL_DATABASE))
+        val capabilities = http.get(request.url, request.headers, PushHttpTransport.MAX_ACK_BYTES)
+        // The store is opened only now, after the stale-work, endpoint, network-policy and token gates; the core
+        // reads it only when the receiver advertised a stream.
+        if (!CoreShadow.openStore(applicationContext)) {
+            return ExecutionOutcome(Execution.RETRY_FAILURE, PushFailure(PushFailureCode.LOCAL_DATABASE))
         }
-        val capabilities = when (val result = transport.capabilities()) {
-            is PushCapabilitiesResult.Available -> result.capabilities
-            is PushCapabilitiesResult.Rejected -> {
-                return if (result.retryable) {
-                    ExecutionOutcome(
-                        Execution.RETRY_FAILURE,
-                        result.failure ?: PushFailure(PushFailureCode.NETWORK_IO),
-                    )
-                } else {
-                    ExecutionOutcome(
-                        Execution.CAPABILITY_TERMINAL_FAILURE,
-                        result.failure ?: PushFailure(PushFailureCode.CAPABILITIES_INVALID),
-                    )
+        val zone = ZoneId.systemDefault()
+        val start = CorePushBridge.start(
+            url = endpoint.url, sourceId = sourceId, answer = capabilities,
+            today = LocalDate.now(zone).toString(), timeZone = zone.id, maxDevices = MAX_DEVICES_PER_RUN,
+            food = foodScoreProfile(),
+        )
+        val outcome = when (start) {
+            is CorePushBridge.Start.Settled -> start.outcome
+            is CorePushBridge.Start.Session -> {
+                runCatching { settings.recordCapabilities(endpoint, start.streams, start.offered) }
+                drive(settings, endpoint, http, start.id)
+            }
+        }
+        if (start is CorePushBridge.Start.Settled && outcome is CorePushBridge.Outcome.Complete) {
+            // A receiver that accepts nothing is caught up; remember what it said for the screen.
+            (CorePushBridge.capabilities(capabilities) as? PushCapabilitiesResult.Available)?.let {
+                runCatching {
+                    settings.recordCapabilities(endpoint, it.capabilities.wireNames, it.capabilities.offeredCount)
                 }
             }
         }
-        runCatching { settings.recordCapabilities(endpoint, capabilities) }
-        val namespace = settings.progressNamespace(
-            sourceId,
-            endpoint,
-            capabilities.protocolVersion,
-            capabilities.receiverStateId,
-        )
-        // Capability discovery deliberately precedes Room: unsupported streams cause no table scan,
-        // snapshot allocation, encoding, or POST. An empty allowlist is a valid caught-up receiver.
-        if (capabilities.isEmpty) {
-            settings.saveNextDeviceIndex(namespace, 0)
-            settings.saveCycleNeedsAnotherPass(namespace, false)
-            settings.saveCycleHadRejection(namespace, false)
-            settings.saveCycleFailure(namespace, null)
-            return ExecutionOutcome(Execution.COMPLETE)
+        // The inbox has its own errors and its own switch, so a push that must retry does not hold it back.
+        runInbox(settings, endpoint, http)
+        FoodBlockPreviewHandOff.drain()
+        return when (outcome) {
+            CorePushBridge.Outcome.Complete -> ExecutionOutcome(Execution.COMPLETE)
+            CorePushBridge.Outcome.Continuing -> ExecutionOutcome(Execution.CONTINUE)
+            is CorePushBridge.Outcome.Retry -> ExecutionOutcome(Execution.RETRY_FAILURE, outcome.failure)
+            is CorePushBridge.Outcome.Terminal -> ExecutionOutcome(Execution.TERMINAL_FAILURE, outcome.failure)
         }
-        // Room is first opened here, after the stale-work, endpoint, network-policy, token and identity gates.
-        val dao = WhoopDatabase.get(applicationContext).pushDao()
-        val progress = EndpointScopedProgressStore(
-            SharedPrefsPushProgressStore.from(applicationContext),
-            namespace,
-        )
-        val startDeviceIndex = settings.nextDeviceIndex(namespace)
-        val run = PushCoordinator(
-            source = dao,
-            transport = transport,
-            progress = progress,
-            sourceId = sourceId,
-            // The real clock and zone live HERE, at the one caller that wants them, rather than as
-            // defaults 35 test constructions could inherit without saying so (#1787).
-            today = { LocalDate.now() },
-            zoneId = ZoneId.systemDefault(),
-            destinationStillCurrent = { settings.enabledEndpoint() == endpoint },
-        ).pushKnownDevices(startDeviceIndex, MAX_DEVICES_PER_RUN, capabilities)
-        settings.recordAcceptedBatches(
-            run.acceptedBatches,
-            records = run.acceptedRecords.toLong(),
-        )
-        if (run.hasRetryableFailure) {
-            // Do not rotate away from a failing device: this WorkRequest retries the exact same
-            // device with its bounded runAttemptCount. Already-acked tables remain idempotent.
-            return ExecutionOutcome(
-                Execution.RETRY_FAILURE,
-                run.failure ?: PushFailure(PushFailureCode.NETWORK_IO),
-            )
-        }
-        settings.saveNextDeviceIndex(
-            namespace,
-            persistedDeviceIndex(startDeviceIndex, run.nextDeviceIndex, retryableFailure = false),
-        )
-        val cycleNeedsAnotherPass = settings.cycleNeedsAnotherPass(namespace) || run.hasMoreAppendRows
-        val runHadTerminalRejection = run.rejectedBatches > 0 && !run.hasRetryableFailure
-        val cycleHadRejection = settings.cycleHadRejection(namespace) || runHadTerminalRejection
-        val cycleFailure = settings.cycleFailure(namespace) ?: run.failure.takeIf { runHadTerminalRejection }
-        val cycleCompleted = run.nextDeviceIndex == 0
-        settings.saveCycleNeedsAnotherPass(namespace, if (cycleCompleted) false else cycleNeedsAnotherPass)
-        // If append pagination starts another cycle, carry any terminal rejection through that cycle;
-        // otherwise a rejected table alongside a full append page could later be reported as success.
-        settings.saveCycleHadRejection(
-            namespace,
-            if (cycleCompleted && !cycleNeedsAnotherPass) false else cycleHadRejection,
-        )
-        settings.saveCycleFailure(
-            namespace,
-            if (cycleCompleted && !cycleNeedsAnotherPass) null else cycleFailure,
-        )
+    }
 
-        return when {
-            !cycleCompleted || cycleNeedsAnotherPass -> {
-                ExecutionOutcome(Execution.CONTINUE)
+    private suspend fun drive(
+        settings: SelfHostedPushSettings,
+        endpoint: PushEndpointPolicy.ValidEndpoint,
+        http: PushHttpTransport,
+        session: String,
+    ): CorePushBridge.Outcome {
+        try {
+            repeat(MAX_STEPS_PER_RUN) {
+                when (val next = CorePushBridge.next(session)) {
+                    is CorePushBridge.Next.Finished -> {
+                        settings.recordAcceptedBatches(next.acceptedBatches, records = next.acceptedRecords)
+                        return next.outcome
+                    }
+                    is CorePushBridge.Next.Batch -> {
+                        // A destination edited mid-run must not receive the rest of a run meant for the old one.
+                        if (settings.enabledEndpoint() != endpoint) throw CancellationException("push destination changed")
+                        runCatching { settings.recordCurrentStream(next.stream) }
+                        CorePushBridge.deliver(session, http.postBatch(endpoint.url, next.headers, next.body))
+                    }
+                }
             }
-            cycleHadRejection -> {
-                ExecutionOutcome(
-                    Execution.TERMINAL_FAILURE,
-                    cycleFailure ?: PushFailure(PushFailureCode.HTTP_PROTOCOL_REJECTED),
-                )
-            }
-            else -> {
-                ExecutionOutcome(Execution.COMPLETE)
-            }
+        } catch (cancelled: CancellationException) {
+            CorePushBridge.cancel(session)
+            throw cancelled
         }
+        // The core bounds a run itself; this only stops a bridge that stopped answering "finished".
+        CorePushBridge.cancel(session)
+        return CorePushBridge.Outcome.Retry(PushFailure(PushFailureCode.LOCAL_DATABASE))
+    }
+
+    /**
+     * The agent inbox (`docs/AGENT_BRIDGE.md`): only with its own switch on, only from this endpoint. The core
+     * checks every item, hands food blocks to the preview queue and discards the rest; nothing reaches the diary
+     * without the wearer confirming it there. A failure here never fails the push.
+     */
+    private suspend fun runInbox(
+        settings: SelfHostedPushSettings,
+        endpoint: PushEndpointPolicy.ValidEndpoint,
+        http: PushHttpTransport,
+    ) {
+        if (!settings.inboxEnabled()) return
+        try {
+            val request = CorePushBridge.inboxRequest(endpoint.url) ?: return
+            val answer = http.get(request.url, request.headers, PushHttpTransport.MAX_INBOX_BYTES)
+            val report = CorePushBridge.inboxProcess(endpoint.url, answer) ?: return
+            report.log.forEach { android.util.Log.i(TAG, it) }
+            report.ack?.let { http.postJson(request.ackUrl, request.ackHeaders, it) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            android.util.Log.i(TAG, "inbox round skipped")
+        }
+    }
+
+    /** The profile the Food page scores a day with, for the `foodScore` stream (D6); the core does the rest. */
+    private fun foodScoreProfile(): org.json.JSONObject? = runCatching {
+        val food = org.json.JSONObject().put("sex", com.noop.ui.ProfileStore.from(applicationContext).sex)
+        com.noop.core.CoreDietPlan.load(applicationContext)?.form?.let { food.put("dietForm", it) }
+        food
+    }.getOrNull()
+
+    /** The progress protocol 1.0 kept in Android's encrypted preferences moves to the core once per install. */
+    private fun adoptLegacyProgressOnce(settings: SelfHostedPushSettings) {
+        if (settings.legacyProgressAdopted()) return
+        val entries = runCatching {
+            SecurePrefs.of(applicationContext, LEGACY_PROGRESS_PREFS).all
+        }.getOrNull() ?: return
+        if (CorePushBridge.adoptLegacy(entries) != null) settings.markLegacyProgressAdopted()
     }
 
     private fun retryOrStop(message: String): Decision =
@@ -314,6 +321,9 @@ class SelfHostedPushWorker(
     }
 
     private companion object {
+        const val TAG = "SelfHostedPush"
         const val MAX_DEVICES_PER_RUN = 1
+        const val MAX_STEPS_PER_RUN = 10_000
+        const val LEGACY_PROGRESS_PREFS = "self_hosted_push_progress"
     }
 }

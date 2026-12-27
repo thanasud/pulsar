@@ -7,7 +7,7 @@ import StrandAnalytics
 struct TodayDailyGoalsBlock: View {
     let occurrences: [GoalActionOccurrence]
     let onToggleManual: (GoalActionOccurrence) -> Void
-    /// The Forge look of the iOS Today board: the count as a glowing bar over the chips.
+    /// The Forge look of the iOS Today board: the count in words over the chips.
     var forge: Bool = false
 
     var body: some View {
@@ -25,7 +25,7 @@ struct TodayDailyGoalsBlock: View {
     private func head(done: Int) -> some View {
         #if os(iOS)
         if forge {
-            ForgeDailyGoalsHead(done: done, total: occurrences.count, tint: ForgeColor.accent)
+            ForgeDailyGoalsHead(done: done, total: occurrences.count)
                 .frame(minHeight: 44)
         } else {
             classicHead(done: done)

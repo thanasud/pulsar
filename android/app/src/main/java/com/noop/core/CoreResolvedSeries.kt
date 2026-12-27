@@ -17,6 +17,23 @@ object CoreResolvedSeries {
         return parse(json)
     }
 
+    /**
+     * The source each day of [points] is shown under in a readings table, keyed by day (`read.readingsSources`,
+     * `ScoreProvenance.readingsSources`): a day NOOP computed from a watch's readings names that watch, every other
+     * day keeps its own source. Null without a core or for an unexpected answer; the caller then keeps the
+     * points' own sources. Blocking; call off the main thread.
+     */
+    fun readingsSources(key: String, points: List<WhoopRepository.ResolvedMetricPoint>): Map<String, String>? {
+        if (!SwiftCore.available) return null
+        val wire = org.json.JSONArray()
+        for (point in points) wire.put(org.json.JSONArray().put(point.day).put(point.source))
+        val json = SwiftCore.call("read.readingsSources", JSONObject().put("key", key).put("points", wire).toString())
+            ?: return null
+        val o = runCatching { JSONObject(json) }.getOrNull() ?: return null
+        if (o.has("error")) return null
+        return o.keys().asSequence().associateWith { o.optString(it) }
+    }
+
     /** Null for anything but the expected shape (a missing field included), so the caller reads Room instead. */
     internal fun parse(json: String): WhoopRepository.MetricSeriesResolution? = runCatching { parseOrThrow(json) }.getOrNull()
 

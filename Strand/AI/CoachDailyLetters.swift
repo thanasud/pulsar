@@ -370,11 +370,13 @@ extension AICoachEngine {
             $0.role == .assistant && $0.origin == .afterWorkout && LogicalDay.key($0.date) == day
         }.map(\.text)
         let questions = kind == .evening ? await letterQuestions(day: day) : []
+        let misfit = await letterFeedbackClause()
         let system = persona.systemPreamble + "\n\n" + ForgeCoachNotes.voiceClause + "\n\n"
             + CoachDailyLetters.rules(kind, hasQuestions: !questions.isEmpty,
                                       length: CoachDailyLetters.length(defaults: defaults),
                                       toolsActive: toolCallingActive,
                                       name: CoachDailyLetters.wearerName(defaults: defaults)) + "\n\n"
+            + (misfit.isEmpty ? "" : misfit + "\n\n")
             + CoachReplyLanguage.current.promptClause
         var user = "Data:\n" + context
         if !tonight.isEmpty { user += "\n\nTonight:\n" + tonight }

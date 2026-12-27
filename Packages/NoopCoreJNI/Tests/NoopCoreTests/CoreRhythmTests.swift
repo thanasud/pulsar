@@ -12,7 +12,7 @@ final class CoreRhythmTests: XCTestCase {
         return try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
     }
 
-    func testTheBudgetIsKeptAcrossCallsThroughTheLedgerString() async throws {
+    func testTheLedgerStringRoundTripsAndNoBudgetDropsHere() async throws {
         let store = try await WhoopStore.inMemory()
         let reader = StoreReader(store: store, activeDeviceId: "my-whoop", registeredWhoopIds: [])
         // Noon today, local time: outside the standard window and its wind-down.
@@ -26,8 +26,8 @@ final class CoreRhythmTests: XCTestCase {
         }
         let fourth = try await run("notify.decide", ["kind": "trainingLoad", "id": "n4", "at": noon + 600,
                                                      "record": true, "ledger": ledger, "urgent": true], reader: reader)
-        XCTAssertEqual(fourth["decision"] as? String, "drop")
-        XCTAssertEqual(fourth["reason"] as? String, "budget")
+        // The day's count is the conversation ledger's since decision 3 (2026-12-17): this op no longer drops for it.
+        XCTAssertEqual(fourth["decision"] as? String, "send")
     }
 
     func testWithoutNightsTheWindowFallsBackToTheAlarm() async throws {

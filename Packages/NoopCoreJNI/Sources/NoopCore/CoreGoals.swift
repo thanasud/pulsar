@@ -77,6 +77,8 @@ public enum CoreGoals {
         public var projected: Double? = nil
         /// The line a days goal's readings are drawn against: its own threshold or the tracker's default.
         public var weekLine: Double? = nil
+        /// How Today's goals card draws and words this goal (`GoalTodayShape`), the same as on the iPhone.
+        var shape: GoalTodayShape? = nil
     }
 
     /// A long-term goal as `GoalTrackingSnapshot` reads it.
@@ -89,12 +91,19 @@ public enum CoreGoals {
         public var statusText: String? = nil, statusTone: String? = nil
         /// The goal's kind (`CoachGoal.Kind`), so a screen can ask for a weight goal as Apple's Today does.
         public var kind: String = ""
+        /// Whether the page offers "Edit goal": a weight goal with a start and a target, not one that keeps a weight.
+        public var canEdit: Bool = false
+        /// The goal's symbol as the iPhone names it, and its picture on Today's goals card (`GoalTodayShape`).
+        public var icon: String = ""
+        var shape: GoalTodayShape? = nil
     }
 
     /// One daily goal on one day (`GoalActionOccurrence`).
     public struct Action: Encodable {
         public var id: String, actionId: String, title: String, kind: String, day: String
         public var isCompleted: Bool, isAutomatic: Bool, measured: Double?, measuredTarget: Double?
+        /// The words of the goal's chip on Today ("7,328 / 10,000", "Creatine"), as the iPhone's chip says them.
+        public var chip: String = ""
     }
 
     /// A metric the setup can offer: available once its source has delivered data, with its own target range.
@@ -131,6 +140,72 @@ public enum CoreGoals {
         public var motivationEnabled = true
         /// Goals that were reached, set aside or archived, newest first, as the iOS journey's "Past goals" lists them.
         public var past: [Past] = []
+        /// Today's one quiet goals line (`GoalTodayLine`, Forge round 2026-12-17 decision 2), nil without a goal.
+        public var todayLine: String? = nil
+        /// "Still open from the last days" (`MissedGoalsBlock`, goals plan §17j): one question per daily goal NOOP could
+        /// not see done, its most recent open day first (`GoalMissedQuestions`), not yet answered.
+        public var missed: [Missed] = []
+    }
+
+    /// One next-day question, worded as the iPhone block words it: "Done yesterday?" or "Done on Monday?", and for
+    /// a journal-linked goal the note that the answer lands in the journal.
+    public struct Missed: Encodable {
+        public var id: String, actionId: String, title: String, kind: String, day: String
+        public var question: String, journalNote: String?
+    }
+
+    @MainActor
+    static func missed(_ recent: [GoalActionOccurrence], now: Date, calendar: Calendar) -> [Missed] {
+        let answered = GoalMissedQuestions.parse(GoalPreferences.standard.string(forKey: GoalMissedQuestions.answeredKey) ?? "")
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: now).map { GoalActionEvaluator.dayKey($0, calendar: calendar) }
+        return GoalMissedQuestions.onePerGoal(recent.filter { !answered.contains($0.id) }).map { o in
+            let question: String
+            if o.day == yesterday {
+                question = String(localized: "Done yesterday?")
+            } else {
+                let weekday = PeriodGoalTracker.date(o.day, calendar: calendar)?.formatted(.dateTime.weekday(.wide)) ?? o.day
+                question = String(localized: "Done on \(weekday)?")
+            }
+            let journal = GoalMissedQuestions.journalAnswer(o.action.requirement, yes: true) != nil
+            let a = action(o)
+            return Missed(id: o.id, actionId: a.actionId, title: o.action.title, kind: a.kind, day: o.day,
+                          question: question,
+                          journalNote: journal ? String(localized: "Your answer is saved in your journal.") : nil)
+        }
+    }
+
+    /// Records a next-day answer as the iPhone does (`GoalMissedQuestions.answer`): the journal entry for a
+    /// journal-linked goal, the late tick for any other goal on Yes, then the question marked answered. The answered
+    /// list lives in the goal preferences, so it travels with the goals as on the iPhone.
+    @MainActor
+    public static func answerMissed(store: WhoopStore, actionId: String, day: String, yes: Bool,
+                                    now: Date = Date()) async -> Change {
+        guard let uuid = UUID(uuidString: actionId) else { return Change(ok: false, error: "invalid") }
+        do {
+            let requirement = try await CoreGoalState.read(store: store) { context in
+                context.actions.actions.first { $0.id == uuid }?.requirement
+            }
+            guard let requirement else { return Change(ok: false, error: "noGoal") }
+            let journal = GoalMissedQuestions.journalAnswer(requirement, yes: yes)
+            if let journal {
+                try await JournalBook.answer(store: store, day: day, named: journal.question,
+                                             answer: journal.answeredYes, note: nil)
+            }
+            let calendar = TrainingPreferences.weekCalendar
+            return try await CoreGoalState.change(store: store) { context in
+                let id = "\(uuid.uuidString):\(day)"
+                if journal == nil, yes, !context.actions.checkoffs.contains(where: { $0.id == id }) {
+                    context.actions.toggleManual(uuid, day: day, now: now)
+                }
+                let key = GoalMissedQuestions.answeredKey
+                context.preferences.set(GoalMissedQuestions.adding(
+                    id, to: context.preferences.string(forKey: key) ?? "",
+                    today: GoalActionEvaluator.dayKey(now, calendar: calendar), calendar: calendar), forKey: key)
+                return Change(ok: true, error: nil)
+            }
+        } catch {
+            return Change(ok: false, error: "conflict")
+        }
     }
 
     public struct Past: Encodable {
@@ -234,7 +309,9 @@ public enum CoreGoals {
                               .sorted { ($0.closure?.date ?? $0.createdAt) > ($1.closure?.date ?? $1.createdAt) }
                               .map { g in Past(id: g.id.uuidString, title: g.title, status: g.status.rawValue,
                                                closedOn: g.closure.map { StoreReader.localDayKey($0.date) },
-                                               reason: g.closure?.reason?.isEmpty == false ? g.closure?.reason : nil) })
+                                               reason: g.closure?.reason?.isEmpty == false ? g.closure?.reason : nil) },
+                          todayLine: GoalTodayLine.text(spot),
+                          missed: missed(model.recentActions, now: now, calendar: source.calendar))
         }
     }
 
@@ -483,7 +560,8 @@ public enum CoreGoals {
             contexts: GoalContext.contexts(of: goal).map(\.rawValue), isProrated: s.result.isProrated,
             dayReadings: s.dayReadings, todayClosed: s.todayClosed, rampSuggestion: s.rampSuggestion,
             projected: s.result.projected,
-            weekLine: goal.metric.aggregation == .hitDays ? goal.threshold ?? goal.metric.defaultThreshold : nil)
+            weekLine: goal.metric.aggregation == .hitDays ? goal.threshold ?? goal.metric.defaultThreshold : nil,
+            shape: GoalTodayShape(s))
     }
 
     @MainActor
@@ -504,7 +582,9 @@ public enum CoreGoals {
                         progress: s.displayProgress, reason: s.reason, nextAction: s.nextAction,
                         currentStreak: s.currentStreak, bestStreak: s.bestStreak,
                         periodGoalIds: children.map(\.id.uuidString),
-                        statusText: word?.text, statusTone: word?.tone.rawValue, kind: s.goal.kind.rawValue)
+                        statusText: word?.text, statusTone: word?.tone.rawValue, kind: s.goal.kind.rawValue,
+                        canEdit: s.goal.kind == .weight && s.goal.measure?.band == nil,
+                        icon: GoalCatalog.template(for: s.goal)?.icon ?? s.goal.kind.icon, shape: GoalTodayShape(s))
     }
 
     @MainActor
@@ -552,7 +632,7 @@ public enum CoreGoals {
         }
         return Action(id: o.id, actionId: o.action.id.uuidString, title: o.action.title, kind: kind, day: o.day,
                       isCompleted: o.isCompleted, isAutomatic: o.isAutomatic, measured: o.measured,
-                      measuredTarget: o.measuredTarget)
+                      measuredTarget: o.measuredTarget, chip: o.chipText)
     }
 
     // MARK: Host

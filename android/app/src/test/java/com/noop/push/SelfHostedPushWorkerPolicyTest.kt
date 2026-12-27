@@ -16,13 +16,7 @@ class SelfHostedPushWorkerPolicyTest {
         assertFalse(isPushNetworkAvailable(wifiOnly = false, isConnected = false, isWifi = false, isUnmetered = false))
     }
 
-    @Test fun retryableFailureKeepsFailingDeviceIndex() {
-        assertEquals(2, persistedDeviceIndex(startDeviceIndex = 2, nextDeviceIndex = 3, retryableFailure = true))
-    }
-
-    @Test fun successfulSliceAdvancesDeviceIndex() {
-        assertEquals(3, persistedDeviceIndex(startDeviceIndex = 2, nextDeviceIndex = 3, retryableFailure = false))
-    }
+    // Device rotation and which failures keep the device moved to the core (`PushRunTests`, StrandPush).
 
     @Test fun genuineFailureRetryIsBoundedOnTheSameWorkRequestAttemptCount() {
         assertTrue(shouldRetryPush(0))

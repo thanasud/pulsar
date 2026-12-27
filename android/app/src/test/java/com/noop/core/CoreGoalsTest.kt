@@ -29,11 +29,25 @@ class CoreGoalsTest {
         assertNotNull(goal.counted.single().startTs)
         assertEquals(goal.periodDays.size, goal.dayReadings.size)
         assertNotNull(goal.paceFraction)
+        // Today's goals card draws the goal from here: a track of pieces with both ends named.
+        val shape = goal.shape!!
+        assertEquals("track", shape.kind)
+        assertEquals("0", shape.start)
+        assertNotNull(shape.end)
+        assertNotNull(shape.figure)
+        assertEquals(goal.fraction, shape.fraction!!, 1e-9)
         assertTrue(output.longTerm.isEmpty())
         assertTrue(output.periodLimit > 0)
         assertEquals(listOf("steps", "activeCalories", "sleep"), output.daily.map { it.slot })
         assertTrue(output.daily.all { it.value == null && it.values.isNotEmpty() })
         assertEquals(1, output.spotlight.weekTotal)
+    }
+
+    @Test fun theTodayLineIsOptionalAndKeepsTheCoreWording() {
+        val sample = org.json.JSONObject(javaClass.getResource("/goals/snapshot.json")!!.readText())
+        assertEquals(sample.getString("todayLine"), CoreGoals.parse(sample.toString())!!.todayLine)
+        sample.remove("todayLine")
+        assertNull(CoreGoals.parse(sample.toString())!!.todayLine)
     }
 
     @Test fun anErrorAnswerReadsAsNoSnapshot() {

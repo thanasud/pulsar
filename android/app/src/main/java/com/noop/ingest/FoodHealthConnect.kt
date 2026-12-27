@@ -20,8 +20,9 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
- * Fork (DX23876), decision 2026-11-08: the food log and Health Connect. Writes one [NutritionRecord] per entry and
- * deletes it with the entry, as `FoodHealthSync` does with Apple Health; reads other apps' nutrition as daily
+ * Fork (DX23876), decision 2026-11-08: the food log and Health Connect. Writes one [NutritionRecord] per entry, and
+ * one per logged pot portion (the sum of its ingredient entries, named after the pot, its id kept on every entry of
+ * the portion), and deletes or rewrites it with them, as `FoodHealthSync` does with Apple Health; reads other apps' nutrition as daily
  * totals, one app per day, into the shared core (`food.importHealth`). Records this app wrote are skipped on
  * read, so a meal logged here is never counted twice.
  */
@@ -50,16 +51,27 @@ object FoodHealthConnect {
         else -> MealType.MEAL_TYPE_UNKNOWN
     }
 
-    internal fun record(entry: CoreFood.Entry, zone: ZoneId = ZoneId.systemDefault()): NutritionRecord {
-        val t = entry.totals
+    internal fun record(entry: CoreFood.Entry, zone: ZoneId = ZoneId.systemDefault()): NutritionRecord =
+        record(entry.totals, entry.loggedAt, entry.name, entry.meal, "noop-food-${entry.id}", zone)
+
+    /** One meal from a pot portion's entries: their totals summed, at the earliest of them, named [name]. */
+    internal fun portionRecord(portionId: String, entries: List<CoreFood.Entry>, name: String,
+                               zone: ZoneId = ZoneId.systemDefault()): NutritionRecord {
+        val totals = HashMap<String, Double>()
+        for (entry in entries) for ((key, value) in entry.totals) totals[key] = (totals[key] ?: 0.0) + value
+        return record(totals, entries.minOf { it.loggedAt }, name, entries.first().meal, "noop-portion-$portionId", zone)
+    }
+
+    private fun record(t: Map<String, Double>, loggedAt: Long, name: String, meal: String?, clientId: String,
+                       zone: ZoneId): NutritionRecord {
         fun g(key: String) = t[key]?.let { Mass.grams(it) }
         fun mg(key: String) = t[key]?.let { Mass.grams(it / 1_000.0) }
         fun ug(key: String) = t[key]?.let { Mass.grams(it / 1_000_000.0) }
-        val start = Instant.ofEpochSecond(entry.loggedAt)
+        val start = Instant.ofEpochSecond(loggedAt)
         val offset = zone.rules.getOffset(start)
         return NutritionRecord(
             startTime = start, startZoneOffset = offset, endTime = start.plusSeconds(60), endZoneOffset = offset,
-            name = entry.name, mealType = mealType(entry.meal),
+            name = name, mealType = mealType(meal),
             energy = t["energy_kcal"]?.let { Energy.kilocalories(it) },
             protein = g("protein_g"), totalCarbohydrate = g("carbs_g"), totalFat = g("fat_g"), dietaryFiber = g("fiber_g"),
             sugar = g("sugar_g"), saturatedFat = g("sat_fat_g"), monounsaturatedFat = g("mono_fat_g"),
@@ -71,30 +83,60 @@ object FoodHealthConnect {
             thiamin = mg("thiamin_mg"), riboflavin = mg("riboflavin_mg"), niacin = mg("niacin_mg"),
             vitaminB6 = mg("vitamin_b6_mg"), folate = ug("folate_ug"), vitaminB12 = ug("vitamin_b12_ug"),
             vitaminC = mg("vitamin_c_mg"), pantothenicAcid = mg("pantothenic_mg"), biotin = ug("biotin_ug"),
-            metadata = Metadata(clientRecordId = "noop-food-${entry.id}"),
+            metadata = Metadata(clientRecordId = clientId),
         )
     }
 
-    /** Writes new entries and stores each record id in the food log. */
+    /** Writes new entries and stores each record id in the food log: a single entry as its own meal, the entries of
+     *  one pot portion together as one meal named after the pot, its id on every entry of the portion. */
     suspend fun wrote(context: Context, entries: List<CoreFood.Entry>) {
         val client = client(context) ?: return
         if (entries.isEmpty() || !writeEnabled(context) || !granted(context).containsAll(WRITE)) return
+        val singles = entries.filter { it.portionId == null }
+        val portions = entries.filter { it.portionId != null }.groupBy { it.portionId!! }
+        val potNames = if (portions.isEmpty()) emptyMap() else com.noop.core.CoreFoodBlock.dishNames()
         runCatching {
-            val ids = client.insertRecords(entries.map { record(it) }).recordIdsList
-            entries.zip(ids).forEach { (entry, id) -> CoreFood.setHealthId(entry.id, id) }
+            if (singles.isNotEmpty()) {
+                val ids = client.insertRecords(singles.map { record(it) }).recordIdsList
+                singles.zip(ids).forEach { (entry, id) -> CoreFood.setHealthId(entry.id, id) }
+            }
+            for ((portion, list) in portions.toSortedMap()) {
+                val name = list.first().recipeId?.let { potNames[it] } ?: list.first().name
+                val id = client.insertRecords(listOf(portionRecord(portion, list, name))).recordIdsList.firstOrNull() ?: continue
+                list.forEach { CoreFood.setHealthId(it.id, id) }
+            }
         }
     }
 
+    /** Deletes the records of removed entries; a portion's one record goes once, whichever of its entries name it. */
     suspend fun removed(context: Context, entries: List<CoreFood.Entry>) {
         val client = client(context) ?: return
-        val ids = entries.mapNotNull { it.healthId }
+        val ids = entries.mapNotNull { it.healthId }.distinct()
         if (ids.isEmpty() || !granted(context).containsAll(WRITE)) return
         runCatching { client.deleteRecords(NutritionRecord::class, recordIdsList = ids, clientRecordIdsList = emptyList()) }
     }
 
+    /** An edited entry: the old record goes, the new one is written. An ingredient of a pot portion rewrites the
+     *  portion's one meal from all its entries as stored now. */
     suspend fun replaced(context: Context, old: CoreFood.Entry, new: CoreFood.Entry) {
+        val portion = new.portionId ?: old.portionId
+        if (portion != null) {
+            removed(context, listOf(old))
+            rewrote(context, setOf(portion))
+            return
+        }
         removed(context, listOf(old))
         wrote(context, listOf(new.copy(healthId = null)))
+    }
+
+    /** The pot portions whose entries changed (a pot edited with its logged portions): each one's meal is removed and
+     *  written again from its entries as stored now; a portion with no entries left is only removed. */
+    suspend fun rewrote(context: Context, portions: Set<String>, removedEntries: List<CoreFood.Entry> = emptyList()) {
+        removed(context, removedEntries)
+        if (portions.isEmpty()) return
+        val current = com.noop.core.CoreFoodBlock.portionEntries(portions)
+        removed(context, current)
+        wrote(context, current.map { it.copy(healthId = null) })
     }
 
     /** Other apps' nutrition for the last 30 days as daily totals per app, into the shared core. */

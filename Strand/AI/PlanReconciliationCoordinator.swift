@@ -10,11 +10,11 @@ enum PlanReconciliationCoordinator {
                           now: Date = Date()) async -> [PlanReconciliationResolution] {
         let store = suppliedStore ?? CoachPlanStore.shared
         PlanGoalAttributionMigration.runIfNeeded(store: store, goals: CoachGoalStore.shared.goals)
-        // `reconcileHrCap: 0` — matching keys on `(startTs, endTs, sport)` and never consults HR. `strain` is
+        // Without the heart-rate reconcile: matching keys on `(startTs, endTs, sport)` and never consults HR. `strain` is
         // carried into `completionEvidence`, which no view reads, and only for automatic matches. The
         // display-only HR reconcile would put one query per candidate workout on the launch path for
         // nothing. See `Repository.workoutRows(days:reconcileHrCap:)`.
-        let workouts = await repo.workoutRows(days: 45, reconcileHrCap: 0)
+        let workouts = await repo.planMatchingWorkouts(days: 45)
         let result = PlanWorkoutMatcher.match(proposals: store.proposals, workouts: workouts, now: now)
         for match in result.automatic {
             let proposal = store.proposals.first { $0.id == match.proposalId }

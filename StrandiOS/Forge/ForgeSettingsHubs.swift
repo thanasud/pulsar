@@ -7,8 +7,9 @@ import StrandCore
 // several. Each row opens the page that already holds those controls, so no setting moves or disappears;
 // only the index gets shorter.
 
-/// Strap: the connection, recording and battery and heart-rate sharing on one page, with what the strap
-/// does on a double-tap one tap further. Before, these were three top-level Settings rows.
+/// Strap: the one entry for the strap (navigation round 2026-12-17): syncing its history, the connection,
+/// recording and battery, what it does on a double-tap, the devices and heart-rate sharing. Before, these were
+/// four rows in Settings, and "Sync now" stood only on the Health Monitor.
 struct ForgeStrapSettingsView<DeviceRow: View>: View {
     @ViewBuilder var deviceRow: () -> DeviceRow
     @EnvironmentObject private var watch: WatchSessionBridge
@@ -16,11 +17,13 @@ struct ForgeStrapSettingsView<DeviceRow: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                SyncStatusSection()
                 SettingsView(embedded: [.strap])
                 PowerSavingView(embedded: true)
                 SettingsList {
-                    link(.settingsPage(.strapActions), SettingsPage.strapActions.icon, "Strap Actions",
+                    link(.settingsPage(.strapActions), SettingsPage.strapActions.menuIcon, "Strap Actions",
                          subtitle: Text(SettingsPage.strapActions.subtitle))
+<<<<<<< HEAD
                     NavigationLink(value: ForgeSettingsRoute.devicesSources) {
                         ForgeHubRowLabel(icon: SettingsIcon("arrow.triangle.branch", tint: .teal),
                                          title: Text("Data sources"),
@@ -35,6 +38,10 @@ struct ForgeStrapSettingsView<DeviceRow: View>: View {
                         }
                         .buttonStyle(.plain)
                     }
+=======
+                    link(.devices, SettingsIcon("sensor.tag.radiowaves.forward", topic: .device), "Devices",
+                         subtitle: Text("Strap, chest strap, ring, Apple Watch"))
+>>>>>>> v13.2.0-dx
                 }
                 SettingsView(embedded: [.heartRateSharing])
             }
@@ -47,24 +54,29 @@ struct ForgeStrapSettingsView<DeviceRow: View>: View {
         .settingsHeader("Strap")
     }
 
-    private func link(_ destination: MoreDestination, _ symbol: String, _ title: LocalizedStringKey,
+    private func link(_ destination: MoreDestination, _ icon: SettingsIcon, _ title: LocalizedStringKey,
                       subtitle: Text) -> some View {
         NavigationLink(value: destination) {
-            ForgeHubRowLabel(icon: SettingsIcon(symbol), title: Text(title), subtitle: subtitle)
+            ForgeHubRowLabel(icon: icon, title: Text(title), subtitle: subtitle)
         }
         .buttonStyle(.plain)
     }
 }
 
-/// Devices and data sources: everything that feeds NOOP and where the steps come from.
+/// Data sources: the imports and readers that feed NOOP and where the steps come from. The devices themselves are
+/// under Strap.
 struct ForgeDevicesSourcesView: View {
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var intelligence: IntelligenceEngine
     @AppStorage(StepsSource.defaultsKey) private var stepsSourceRaw = StepsSource.automatic.rawValue
+    @AppStorage(HealthWearableSourceSettings.preferredKey) private var wearableRaw = HealthWearableSource.automatic
+    @EnvironmentObject private var health: HealthKitBridge
+    @UnobservedAppModel private var model: AppModel
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+<<<<<<< HEAD
                 SettingsList {
                     link(.devices, "sensor.tag.radiowaves.forward.fill", .blue, Text("Devices"))
                 }
@@ -72,7 +84,17 @@ struct ForgeDevicesSourcesView: View {
                     link(.dataSources, "square.and.arrow.down.fill", .indigo, Text("Imports"))
                     link(.appleHealth, "heart.fill", .red, Text(verbatim: "Apple Health"))
                     link(.fusedRecord, "square.stack.3d.up.fill", .purple, Text("Values by source"))
+=======
+                // Devices are one tap from Strap, their one home (navigation round 2026-12-17).
+                SettingsListGroup(title: "Bring in history") {
+                    // Apple Health holds the water topic here, so the imports take indigo.
+                    link(.dataSources, SettingsIcon("square.and.arrow.down.fill", hue: .indigo), Text("Imports"))
+                    link(.appleHealth, SettingsIcon("heart.fill", topic: .water), Text(verbatim: "Apple Health"))
+                    link(.miBand, SettingsIcon("figure.walk.motion", topic: .device), Text(verbatim: "Mi Band"))
+                    link(.fusedRecord, SettingsIcon("square.stack.3d.up.fill", topic: .coach), Text("Values by source"))
+>>>>>>> v13.2.0-dx
                 }
+                wearablePicker
                 stepsSourcePicker
                 SettingsView(embedded: [.steps])
             }
@@ -85,24 +107,57 @@ struct ForgeDevicesSourcesView: View {
         .settingsHeader("Data sources")
     }
 
-    private func link(_ destination: MoreDestination, _ symbol: String, _ tint: Color, _ title: Text,
+    private func link(_ destination: MoreDestination, _ icon: SettingsIcon, _ title: Text,
                       info: Text? = nil) -> some View {
         NavigationLink(value: destination) {
-            SettingsLinkLabel(icon: SettingsIcon(symbol, tint: tint), title: title, info: info)
+            SettingsLinkLabel(icon: icon, title: title, info: info)
         }
         .buttonStyle(.plain)
+    }
+
+    /// Which wearable NOOP reads from Apple Health in place of a strap (`HealthWearableSource`): automatic or one
+    /// the last sync found. Shown only when more than one wrote to Health. A pick reads that wearable's history
+    /// again. The Android twin is `WearableFromCard`.
+    @ViewBuilder private var wearablePicker: some View {
+        let found = HealthWearableSourceSettings.candidates().filter { $0.kind != .phone }
+        if found.count > 1 {
+            SettingsListGroup(title: "Wearable",
+                              info: Text("NOOP reads one wearable from Apple Health so two never mix. Automatic keeps the one that measured the most nights. A change reads that wearable's history again.")) {
+                Picker(selection: $wearableRaw) {
+                    Text("Automatic").tag(HealthWearableSource.automatic)
+                    ForEach(found, id: \.key) { source in Text(verbatim: source.name).tag(source.key) }
+                } label: {
+                    Text("Wearable")
+                }
+                .pickerStyle(.menu)
+                .padding(.vertical, NoopMetrics.space1)
+            }
+            .onChange(of: wearableRaw) { _, _ in
+                Task {
+                    await HealthSyncRefreshCoordinator.run(
+                        sync: { await health.sync() },
+                        refresh: { await model.refreshAfterAppleHealthSync(authorized: health.auth == .authorized) })
+                }
+            }
+        }
+    }
+
+    /// The steps choices on offer. No strap, no strap count: that choice is left out while the Apple Watch is the
+    /// active device.
+    private var stepsSourceOptions: [(value: String, label: Text)] {
+        var options: [(value: String, label: Text)] = [(StepsSource.automatic.rawValue, Text("Automatic"))]
+        if !repo.activeDeviceIsAppleWatch { options.append((StepsSource.strap.rawValue, Text("Strap"))) }
+        options.append((StepsSource.phone.rawValue, Text(verbatim: "Apple Health")))
+        return options
     }
 
     /// Where the daily steps come from (`StepsSource`), read by the one steps resolver. A new choice rebuilds the
     /// AgeLess weeks, the only stored values that read steps, and refreshes the screens.
     private var stepsSourcePicker: some View {
         SettingsListGroup(title: "Steps from",
-                          info: Text("Automatic takes the strap's count first, then the phone's.")) {
-            SettingsSegments(options: [
-                (StepsSource.automatic.rawValue, Text("Automatic")),
-                (StepsSource.strap.rawValue, Text("Strap")),
-                (StepsSource.phone.rawValue, Text(verbatim: "Apple Health")),
-            ], selection: $stepsSourceRaw)
+                          info: repo.activeDeviceIsAppleWatch ? Text("Automatic takes the count Apple Health holds.")
+                                                              : Text("Automatic takes the strap's count first, then the phone's.")) {
+            SettingsSegments(options: stepsSourceOptions, selection: $stepsSourceRaw)
             .padding(.vertical, NoopMetrics.space1)
             .accessibilityLabel(Text("Steps from"))
         }

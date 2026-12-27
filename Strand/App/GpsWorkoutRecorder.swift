@@ -336,6 +336,10 @@ enum RouteStore {
     /// a handful of bytes, but this keeps the map from growing unboundedly across an install's lifetime.
     static let maxRoutes = 400
 
+    /// Every read-modify-write of the map holds this: an Apple Health import stores its routes off the main
+    /// thread, and without it a recorder `store` or a `remove` in between would be overwritten by the import's copy.
+    private static let mutation = NSLock()
+
     /// Natural key for a session's route: "<startTs>|<sport>". Stable across launches; matches the
     /// `WorkoutRow` natural key the detail screen reads. Sport is included so two sessions that share a
     /// start second (different sports) never collide.
@@ -395,6 +399,7 @@ enum RouteStore {
                          pointsIn directory: URL = RoutePointStore.defaultDirectory) {
         let usable = entries.filter { !$0.route.polyline.isEmpty }
         guard !usable.isEmpty else { return }
+        mutation.lock(); defer { mutation.unlock() }
         var map = loadMap(from: defaults)
         for e in usable {
             let k = key(startTs: e.startTs, sport: e.sport)
@@ -424,6 +429,7 @@ enum RouteStore {
     /// Remove a workout's route (used when a session is deleted; keeps the side-store from leaking).
     static func remove(startTs: Int, sport: String, from defaults: UserDefaults = .standard,
                        pointsIn directory: URL = RoutePointStore.defaultDirectory) {
+        mutation.lock(); defer { mutation.unlock() }
         var map = loadMap(from: defaults)
         RoutePointStore.remove(for: key(startTs: startTs, sport: sport), from: defaults, in: directory)
         guard map.removeValue(forKey: key(startTs: startTs, sport: sport)) != nil,

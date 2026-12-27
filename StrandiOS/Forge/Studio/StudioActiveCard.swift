@@ -52,6 +52,12 @@ struct StudioActiveCard: View {
                                 onKeep: { studio.keep(offer) })
                     .transition(.opacity)
             }
+            if let offer = studio.missedOffer(for: plan, advice: advice, illness: TrainingGuidancePrefs.illnessRaised) {
+                StudioOfferCard(offer: offer, before: nil, exerciseName: studio.exerciseName,
+                                onTake: { Task { await studio.take(offer, plan: plan, limits: limits, repo: repo) } },
+                                onKeep: { studio.keep(offer) })
+                    .transition(.opacity)
+            }
             ForEach(studio.answerOffers(for: plan)) { offer in
                 StudioOfferCard(offer: offer, before: offer.changes[offer.day] == nil ? nil
                                     : today.first { offer.changes[offer.day]?.contains($0) != true },
@@ -67,6 +73,7 @@ struct StudioActiveCard: View {
             await studio.loadLighterWeek(plan, repo: repo)
             await studio.loadFeedback(repo: repo)
             await studio.loadAppSignals(repo: repo)
+            await studio.loadMissed(plan, repo: repo)
             // "Your week" opens at 17:00 on the week's last day (`StudioWeekRecap.showing`): a tab already open then
             // reads it again at that moment instead of waiting for the next day.
             guard let opens = Calendar.current.date(bySettingHour: 17, minute: 0, second: 0, of: Date()),
@@ -95,9 +102,14 @@ struct StudioActiveCard: View {
             } label: { header }
             .buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 16) {
+                if plan.firstSteps != nil, let current {
+                    Text(StudioFirstText.week(current + 1)).font(ForgeFont.body).foregroundStyle(ForgeColor.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 StudioSeasonBand(weeks: StudioSeasonWeek.weeks(of: plan), currentWeek: current,
                                  eventWeek: plan.goals.anchorEvent(today: studio.today)?.dueDay.flatMap(plan.weekIndex(of:)),
                                  selected: $selected, compact: true)
+                    .forgeKeepsSideSwipe()
                 if today.isEmpty {
                     Label {
                         Text(nextLine).font(ForgeFont.body).foregroundStyle(ForgeColor.text)
@@ -109,6 +121,8 @@ struct StudioActiveCard: View {
                     ForEach(today) { session in todayRow(session) }
                 }
                 choices
+                TrainingWeatherLine(studio: studio)
+                RaceLineCard(studio: studio, plan: plan, bare: true)
             }
             .padding(16)
         }
@@ -170,7 +184,8 @@ struct StudioActiveCard: View {
     }
 
     private func weekLine(_ index: Int) -> String {
-        let phase = plan.phase(ofWeek: index).map { StudioPhaseText.name($0.phase) }
+        // The first four weeks name no training phase: a newcomer reads the week and what counts in it.
+        let phase = plan.firstSteps != nil ? nil : plan.phase(ofWeek: index).map { StudioPhaseText.name($0.phase) }
         let week = String(localized: "Week \(index + 1) of \(plan.totalWeeks)")
         return phase.map { "\(week) · \($0)" } ?? week
     }

@@ -39,6 +39,10 @@ final class WatchSessionBridge: NSObject, ObservableObject {
     /// Whether an Apple Watch is paired with this iPhone, so Settings shows the Apple Watch page only
     /// to someone who has one.
     @Published private(set) var hasPairedWatch = false
+    /// NOOP's watch app is installed on the paired watch (`WCSession.isWatchAppInstalled`).
+    @Published private(set) var isWatchAppInstalled = false
+    /// The session has activated once, so `hasPairedWatch` and `isWatchAppInstalled` are known facts.
+    @Published private(set) var watchStateKnown = false
 
     /// An unchanged bundle is sent again at most this often (so the watch's "as of" age stays honest);
     /// a bundle whose content changed goes at once. Application context is not budgeted like complication
@@ -54,6 +58,11 @@ final class WatchSessionBridge: NSObject, ObservableObject {
     private let session: WCSession?
     private var strengthWorkoutState: StrengthWorkoutCompanionState?
     private let applier = WatchWriteApplier()
+    /// Which watch workouts are stored already. A file whose ack got lost comes again; storing it again would undo
+    /// what the wearer has corrected here since, or bring back a workout they deleted.
+    private let workoutIntake = WatchSessionBridge.makeWorkoutIntake()
+    /// Whether the Health import runs here, so a workout the watch saved to Health arrives by itself.
+    var importsHealthWorkouts: () -> Bool = { false }
     /// The Sleep tab's own presentation cache, so last night is the night the Sleep tab shows.
     private let sleepPresentation = SleepPresentationStore()
 
@@ -130,7 +139,25 @@ final class WatchSessionBridge: NSObject, ObservableObject {
             .store(in: &cancellables)
     }
 
+    // MARK: - Live heart rate (WatchLiveHeartRateLink)
+
+    /// Repeats the phone's request for the watch's heart rate. Dropped when the watch app is not reachable:
+    /// a request that arrives late asks for nothing, and the watch's own timeout covers a gap.
+    func sendLiveHeartRateKeepAlive(workout: Bool) {
+        guard let session, session.activationState == .activated, session.isPaired, session.isReachable else { return }
+        session.sendMessage([WatchLiveHeartRateLink.keepAliveKey: workout], replyHandler: nil, errorHandler: nil)
+    }
+
+    /// Nothing on the phone wants the heart rate any more. When the watch is out of reach the message is
+    /// lost and the watch ends the session after `WatchLiveHeartRateLink.keepAliveTimeout` on its own.
+    func sendLiveHeartRateStop(save: Bool) {
+        guard let session, session.activationState == .activated, session.isPaired, session.isReachable else { return }
+        session.sendMessage([WatchLiveHeartRateLink.stopKey: save], replyHandler: nil, errorHandler: nil)
+    }
+
     func sendStrengthWorkoutState(_ state: StrengthWorkoutCompanionState?) {
+        // How a session ended stays until the next one runs: a watch out of reach has not read it yet.
+        if state == nil, let last = strengthWorkoutState, !last.isRunning { return }
         strengthWorkoutState = state
         guard let session, session.activationState == .activated else { return }
         var context = session.applicationContext
@@ -182,6 +209,14 @@ final class WatchSessionBridge: NSObject, ObservableObject {
             && snap.rest == nil && snap.sleepSummary.isEmpty
         if contentless && !model.repo.loaded { return }
 
+        // Without NOOP on a paired watch nothing leaves the phone, so the bundle and the training pack are not built
+        // either: they were, on every refresh, because a push that sends nothing never starts its spacing. The scores
+        // still go to the shared group. Installing the watch app pushes with `force` and builds everything.
+        guard let session, session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else {
+            mirror(snap)
+            return
+        }
+
         await checkTrainingPack(model: model, now: now, force: force)
         let bundle = await buildBundle(model: model, scores: scores, now: now)
         let comparable = Self.comparable(bundle)
@@ -194,14 +229,44 @@ final class WatchSessionBridge: NSObject, ObservableObject {
 
     /// Hands the bundle (and the legacy snapshot) to WatchConnectivity. False when nothing was sent, so
     /// the gate state is not advanced by a push that never left the phone.
+    /// The key the watch reads its wake window under (`WatchSmartAlarm.messageKey` on the watch).
+    static let watchAlarmKey = "smartAlarmWindow"
+
+    /// The next alarm as a window for the watch, only while the Apple Watch is the active device: a strap
+    /// wearer's alarm buzzes on the strap, and one alarm must not ring twice. Resolved through the same
+    /// `NextStrapAlarm.date` the Alarms screen and Today read, "Use the phone's alarm" included.
+    private func watchWakeWindow(now: Date = Date()) -> [Double]? {
+        guard let model = AppModel.shared,
+              model.deviceRegistry?.activeDeviceId == HealthPlatformDevice.appleWatch else { return nil }
+        return NextStrapAlarm.watchWindow(fire: NextStrapAlarm.date(
+            enabled: model.behavior.smartAlarmEnabled, willArm: true,
+            minutes: model.behavior.smartAlarmMinutes, weekdays: model.behavior.smartAlarmWeekdays,
+            overrides: WindDownNudge.perDayWakeOverrides,
+            followsPhone: followsPhoneAlarm(model), phoneAlarmEpoch: model.behavior.phoneAlarmEpoch, from: now))
+    }
+
+    /// "Use the phone's alarm", as the Alarms screen reads it, so the watch rings when the screen says it will.
+    private func followsPhoneAlarm(_ model: AppModel) -> Bool {
+        #if os(iOS)
+        model.behavior.smartAlarmFollowsPhone
+        #else
+        false
+        #endif
+    }
+
+    /// The scores in the shared group, which the phone's own widgets and a cold start read, watch or not.
+    private func mirror(_ snap: WatchScoreSnapshot) {
+        lastSent = snap
+        snap.save()
+        UserDefaults(suiteName: WatchScoreSnapshot.appGroupId)?
+            .set(ForgeDesignPrefs.isEnabled(), forKey: WatchScoreSnapshot.forgeDesignKey)
+    }
+
     @discardableResult
     private func send(_ bundle: WatchStateBundle, snapshot snap: WatchScoreSnapshot,
                       comparable: WatchStateBundle) -> Bool {
-        lastSent = snap
-        // Always mirror into the shared group: the phone's own widgets and a cold start read it.
-        snap.save()
+        mirror(snap)
         let forgeDesign = ForgeDesignPrefs.isEnabled()
-        UserDefaults(suiteName: WatchScoreSnapshot.appGroupId)?.set(forgeDesign, forKey: WatchScoreSnapshot.forgeDesignKey)
 
         guard let session, session.activationState == .activated else { return false }
         isWatchReachable = session.isReachable
@@ -212,6 +277,16 @@ final class WatchSessionBridge: NSObject, ObservableObject {
             context[WatchLinkKey.bundle] = bundleData
             context[WatchScoreSnapshot.contextKey] = try JSONEncoder().encode(snap)
             context[WatchScoreSnapshot.forgeDesignKey] = forgeDesign
+            // Said before the session was activated, it never reached the context (`sendStrengthWorkoutState`).
+            if let state = strengthWorkoutState, let data = try? JSONEncoder().encode(state) {
+                context[StrengthWorkoutCompanionState.contextKey] = data
+            }
+            // The watch alarm (`WatchSmartAlarm` on the watch) for a wearer whose active device is the watch.
+            if let window = watchWakeWindow() {
+                context[Self.watchAlarmKey] = window
+            } else {
+                context.removeValue(forKey: Self.watchAlarmKey)
+            }
             try session.updateApplicationContext(context)
             // The complication budget (~50 a day) is spent only when something a complication draws moved.
             if session.isComplicationEnabled,
@@ -256,9 +331,9 @@ final class WatchSessionBridge: NSObject, ObservableObject {
 
     struct Scores {
         let snapshot: WatchScoreSnapshot
-        /// The day the scores describe (`Repository.widgetAnchor`).
+        /// The night Charge describes: the carried one, else today's own row (Today's "What shaped it" row).
         let anchor: DailyMetric?
-        /// Rest for the anchor day, as the snapshot carries it.
+        /// Today's Rest, as the snapshot carries it.
         let restScore: Double?
         /// Rest by day, for the trend strip.
         let restByDay: [String: Double]
@@ -271,57 +346,43 @@ final class WatchSessionBridge: NSObject, ObservableObject {
 
     /// Build the scores off the app state. Pure read; no side effects.
     static func buildScores(from model: AppModel, now: Date) async -> Scores {
-        // #911: anchor the way Today does, through the SHARED `Repository.widgetAnchor` the Home/Lock
-        // widget and the iOS Live Activity also use, so the wrist, the widget, the Live Activity and
-        // Today always describe the same day. The helper folds in the #304 pre-04:00 carve-out and the
-        // #547 future-day guard. When today isn't scored yet it carries over the last STRICTLY-PRIOR
-        // scored day for the recovery side.
+        // The three rings are Today's own (`TodaySnapshot`), the block the Today page and the home screen widget
+        // read, so the wrist cannot show another Charge, Rest or Effort than the phone: a carried Charge only by
+        // Today's rule (never from before a recalibration), the calibrating state where Today says Calibrating,
+        // Today's Rest and Today's Effort with its live figure. `anchor` is the night Charge describes, the row
+        // Today's own "What shaped it" rows read (the carried night, else today's), for the drivers and resting HR.
         let days = model.repo.days
-        let day = Repository.widgetAnchor(days: days, now: now)
-
-        // Rest (sleep_performance) for that same anchor day, merged imported + on-device exactly like
-        // the Today Rest tile and the widget. The tail fallback is ONLY valid when the anchor day IS the
-        // local today and fresh (#977); otherwise nil and restCalibrating flags it honestly. Mirrors
-        // TodayView.freshRestScore.
-        var restScore: Double?
+        let rings = await TodaySnapshot.read(repo: model.repo, now: now)
+        let day = rings.carriedRow(in: days) ?? rings.todayRow
+        let restScore = rings.rest
+        // Rest by day for the trend strip, merged imported and on-device as Today's series.
         var restByDay: [String: Double] = [:]
-        if let day {
-            let restSeries = await model.repo.exploreSeries(key: "sleep_performance", source: model.deviceId)
+        if !days.isEmpty {
+            let restSeries = await model.repo.exploreSeries(key: "sleep_performance", source: Repository.whoopSource)
             restByDay = Dictionary(restSeries.map { ($0.day, $0.value) }, uniquingKeysWith: { _, last in last })
-            // Today's own figure comes from Today's resolver, so wrist and ring agree; a carried day keeps its own.
-            if day.day == Repository.logicalDayKey(now) || day.day == Repository.localDayKey(now) {
-                restScore = await DashboardRestScore.today(repo: model.repo, now: now)
-            } else {
-                restScore = restByDay[day.day]
-            }
         }
 
-        // The honesty rule: "no number for the anchor day" is calibrating only when there is some day
-        // data to calibrate FROM. With no day at all the flags stay false and the watch shows its neutral
-        // "open NOOP on your iPhone" state instead.
-        let hasAnyDay = day != nil
-        let charge = day?.recovery
-        // Live only for today's own row: a carried day keeps that day's figure, because `scoreDay` names it.
-        let effort: Double?
-        if let day, day.day == Repository.logicalDayKey(now) {
-            effort = await LiveEffort.shown(repo: model.repo, profile: model.profile, row: day, now: now)
-        } else {
-            effort = day?.strain
-        }
+        // The honesty rule: "no number" is calibrating only when there is some day data to calibrate FROM. With no
+        // day at all the flags stay false and the watch shows its neutral "open NOOP on your iPhone" state instead.
+        let hasAnyDay = rings.metricRow != nil
+        let charge = rings.charge.pct
+        let chargeCalibrating: Bool = { if case .calibrating = rings.charge { return true } else { return false } }()
+        let effort = rings.effort(live: await LiveEffort.today(repo: model.repo, profile: model.profile, now: now))
         let rest = restScore
 
         let snap = WatchScoreSnapshot(
             charge: charge,
-            chargeCalibrating: hasAnyDay && charge == nil,
+            chargeCalibrating: chargeCalibrating,
             effort: effort,
             effortCalibrating: hasAnyDay && effort == nil,
             rest: rest,
             restCalibrating: hasAnyDay && rest == nil,
-            hr: model.bpm ?? model.live.heartRate,
-            sleepSummary: sleepSummary(for: day),
+            // The one live resolver (`LiveHeartRateHub`): a strap or a streaming watch, never an old Health figure.
+            hr: model.liveHeartRate.live?.bpm,
+            sleepSummary: sleepSummary(for: rings.metricRow),
             asOf: now,
-            // The day the scores are ABOUT, so the watch can label recency honestly ("Yesterday").
-            scoreDay: day?.day,
+            // The day the rings are ABOUT, the day Today shows them for, so the watch labels recency by it.
+            scoreDay: hasAnyDay ? (rings.todayRow?.day ?? rings.logicalKey) : nil,
             goals: Self.watchGoals(),
             effortShown: effort.flatMap { stored in
                 UnitPrefs.currentEffortScale() == .whoop
@@ -411,7 +472,7 @@ final class WatchSessionBridge: NSObject, ObservableObject {
         bundle.trend = Self.trend(days: repo.days, scores: scores, now: now)
         bundle.chargeDrivers = Self.chargeDrivers(repo: repo, scores: scores)
         bundle.sleepNight = await sleepNight(repo: repo, now: now)
-        bundle.hydration = await Self.hydration(model: model, day: today)
+        bundle.hydration = await Self.hydration(model: model, day: today, now: now)
         bundle.caffeine = Self.caffeine(day: today, now: now)
         bundle.mood = await repo.mood(day: today)
         bundle.activityStatusId = ActivityStatusStore.load(now: now).state.rawValue
@@ -522,12 +583,15 @@ final class WatchSessionBridge: NSObject, ObservableObject {
         return WatchStateBundle.SleepNight(bedtime: bedtime, wake: wake, segments: segments, debtMin: debt)
     }
 
-    static func hydration(model: AppModel, day: String) async -> WatchStateBundle.Hydration {
+    /// `day` is the watch's own calendar day, which the watch matches the block against; the total is the water of
+    /// the phone's 04:00 day (`HydrationRead.day`), the figure Today and the hydration page show, so between 00:00 and
+    /// 04:00 the wrist keeps the evening's water as the phone does instead of an empty new day.
+    static func hydration(model: AppModel, day: String, now: Date) async -> WatchStateBundle.Hydration {
         let repo = model.repo
-        let custom = UserDefaults.standard.object(forKey: HydrationStore.customSizeKey) as? Int ?? HydrationGoal.cupML
-        let presets = Array(Set([HydrationGoal.sipML, HydrationGoal.cupML, HydrationGoal.bottleML, custom]))
+        let custom = UserDefaults.standard.object(forKey: HydrationStore.customSizeKey) as? Int ?? HydrationStore.localCupML
+        let presets = Array(Set([HydrationGoal.sipML, HydrationStore.localCupML, HydrationGoal.bottleML, custom]))
             .filter { $0 > 0 }.sorted().map(Double.init)
-        let total = await repo.hydrationTotal(day: day)
+        let total = await repo.hydrationTotal(day: HydrationRead.day(of: now))
         return WatchStateBundle.Hydration(day: day, totalMl: total,
                                           goalMl: Double(repo.hydrationGoalML(profileSex: model.profile.sex)),
                                           presetsMl: presets)
@@ -589,7 +653,10 @@ final class WatchSessionBridge: NSObject, ObservableObject {
         let system = UnitSystem(rawValue: UserDefaults.standard.string(forKey: UnitPrefs.systemKey) ?? "") ?? .metric
         return WatchStateBundle.Profile(hrMax: profile.hrMax > 0 ? profile.hrMax : nil, restingHr: anchor?.restingHr, zones: zones,
                      weightUnit: system == .imperial ? "lb" : "kg",
-                     latestWeightKg: profile.weightKg > 0 ? profile.weightKg : nil)
+                     latestWeightKg: profile.weightKg > 0 ? profile.weightKg : nil,
+                     distanceUnit: UnitPrefs.resolveDistance(
+                        system: system, override: UserDefaults.standard.string(forKey: UnitPrefs.distanceSystemKey) ?? "")
+                        == .imperial ? "mi" : "km")
     }
 
     // MARK: - Training pack
@@ -792,39 +859,92 @@ final class WatchSessionBridge: NSObject, ObservableObject {
 
     /// A workout finished on the watch. Strength goes through the same idempotent completion the phone's
     /// own logger uses (`finishNativeWorkout`, keyed by the workout id), then its physiology is linked;
-    /// cardio was saved to Health by the watch and arrives through the Health import, so it is only
-    /// acknowledged. A store that is not open yet is not acked, so the watch sends the file again.
+    /// cardio the watch saved to Health arrives through the Health import, and is stored from the file only
+    /// where that import cannot bring it. Each id is stored once (`workoutIntake`). A store that is not open yet
+    /// is not acked, so the watch sends the file again.
     private func handle(completed workout: WatchCompletedWorkout) async {
         guard let model = AppModel.shared else { return }
-        var ack = WatchAck()
-        if let strength = workout.strength {
-            var saved = strength
-            do {
-                try await model.repo.finishNativeWorkout(saved)
-            } catch Repository.RepositoryTrainingError.storeUnavailable {
-                return
-            } catch {
-                // The one other refusal is the session rating (out of range, or a different rating
-                // already stored for that start). The sets matter more than the rating: store without it.
-                saved.sessionRPE = nil
-                saved.sessionRPEOrigin = nil
-                do {
-                    try await model.repo.finishNativeWorkout(saved)
-                } catch {
-                    ack.rejected.append(WatchAck.Rejection(id: workout.id, reason: "invalid"))
-                    sendAck(ack)
-                    return
-                }
+        var refused = false
+        let outcome = await workoutIntake.apply(workout.id, now: Date()) {
+            switch await self.store(workout, model: model) {
+            case .stored: return true
+            case .unavailable: return false
+            case .refused:
+                refused = true
+                return false
             }
-            let linked = saved
-            Task { await model.repo.linkNativeWorkoutPhysiology(linked) }
-            ack.applied.append(workout.id)
-        } else {
-            ack.applied.append(workout.id)
+        }
+        var ack = WatchAck()
+        switch outcome {
+        case .applied, .duplicate: ack.applied.append(workout.id)
+        case .rejected, .notStored, .inProgress:
+            guard refused else { return }
+            ack.rejected.append(WatchAck.Rejection(id: workout.id, reason: "invalid"))
         }
         sendAck(ack)
         // The "last time" values changed: rebuild the pack now.
-        await pushLatest(from: model, force: true)
+        if outcome == .applied { await pushLatest(from: model, force: true) }
+    }
+
+    private enum WorkoutStoreResult { case stored, unavailable, refused }
+
+    private func store(_ workout: WatchCompletedWorkout, model: AppModel) async -> WorkoutStoreResult {
+        guard let strength = workout.strength else { return await storeCardio(workout, model: model) }
+        var saved = strength
+        do {
+            try await model.repo.finishNativeWorkout(saved)
+        } catch Repository.RepositoryTrainingError.storeUnavailable {
+            return .unavailable
+        } catch {
+            // The one other refusal is the session rating (out of range, or a different rating
+            // already stored for that start). The sets matter more than the rating: store without it.
+            saved.sessionRPE = nil
+            saved.sessionRPEOrigin = nil
+            do {
+                try await model.repo.finishNativeWorkout(saved)
+            } catch {
+                // Without its rating nothing in a workout is refused, so this is the store (a full disk): the watch
+                // keeps the workout and sends it again.
+                return .unavailable
+            }
+        }
+        let linked = saved
+        Task { await model.repo.linkNativeWorkoutPhysiology(linked) }
+        return .stored
+    }
+
+    /// A cardio workout the Health import will not bring (no Health access here, or the watch could not save it
+    /// to Health) is stored from what the watch measured. It takes the import's own key and names, so the import
+    /// updates this row instead of adding a second one if access is given later.
+    private func storeCardio(_ workout: WatchCompletedWorkout, model: AppModel) async -> WorkoutStoreResult {
+        if workout.healthKitWorkoutId != nil, importsHealthWorkouts() { return .stored }
+        guard let cardio = workout.cardio else { return .refused }
+        guard let store = await model.repo.storeHandle() else { return .unavailable }
+        let start = Int(workout.start.timeIntervalSince1970)
+        let end = max(Int(workout.end.timeIntervalSince1970), start)
+        let type = HealthKitBridge.activityType(forSport: cardio.sportId)
+        let row = WorkoutRow(startTs: start, endTs: end,
+                             sport: HealthWorkoutActivityCatalog.descriptor(for: type).storedName,
+                             source: HealthKitBridge.appleWorkoutSource,
+                             durationS: cardio.durationS ?? Double(end - start), energyKcal: cardio.activeKcal,
+                             avgHr: cardio.avgHr.map { Int($0.rounded()) }, maxHr: cardio.maxHr.map { Int($0.rounded()) },
+                             strain: nil, distanceM: cardio.distanceMeters, zonesJSON: nil, notes: nil, steps: nil)
+        do {
+            _ = try await store.upsertWorkouts([row], deviceId: model.appleDeviceId)
+        } catch {
+            return .unavailable
+        }
+        await model.repo.refresh()
+        return .stored
+    }
+
+    private static func makeWorkoutIntake(defaults: UserDefaults = .standard) -> WatchWriteIntake {
+        let key = "noop.watch.storedWorkoutRegistry"
+        let registry = defaults.data(forKey: key)
+            .flatMap { try? WatchLinkCoder.decoder().decode(WatchAppliedWriteRegistry.self, from: $0) }
+        return WatchWriteIntake(registry: registry ?? WatchAppliedWriteRegistry()) { registry in
+            if let data = try? WatchLinkCoder.encoder().encode(registry) { defaults.set(data, forKey: key) }
+        }
     }
 }
 
@@ -839,6 +959,8 @@ extension WatchSessionBridge: WCSessionDelegate {
         Task { @MainActor in
             self.isWatchReachable = session.isReachable
             self.hasPairedWatch = paired
+            self.isWatchAppInstalled = installed
+            self.watchStateKnown = true
             if !installed { self.forgetSentFiles() }
             self.observeIfNeeded()
             if let model = AppModel.shared { await self.pushLatest(from: model, force: true) }
@@ -857,6 +979,8 @@ extension WatchSessionBridge: WCSessionDelegate {
         let paired = session.isPaired
         Task { @MainActor in
             self.hasPairedWatch = paired
+            self.isWatchAppInstalled = installed
+            self.watchStateKnown = true
             if !installed {
                 self.forgetSentFiles()
             } else if let model = AppModel.shared {
@@ -903,8 +1027,9 @@ extension WatchSessionBridge: WCSessionDelegate {
         if let data = message[StrengthWorkoutCompanionState.commandKey] as? Data,
            let command = try? JSONDecoder().decode(StrengthWorkoutCompanionCommand.self, from: data) {
             Task { @MainActor in
-                AppModel.shared?.strengthWorkoutWatchCommandHandler?(command)
-                replyHandler(["accepted": true])
+                let answer = await AppModel.shared?.strengthWorkoutWatchCommandHandler?(command)
+                    ?? StrengthWorkoutCompanionCommand.Answer.unknownSession
+                replyHandler(["accepted": true, StrengthWorkoutCompanionCommand.answerKey: answer.rawValue])
             }
             return
         }
@@ -912,7 +1037,16 @@ extension WatchSessionBridge: WCSessionDelegate {
            let telemetry = try? JSONDecoder().decode(StrengthWorkoutCompanionTelemetry.self, from: data) {
             Task { @MainActor in
                 AppModel.shared?.strengthWorkoutWatchTelemetryHandler?(telemetry)
+                AppModel.shared?.liveHeartRate.receiveWatchSample(bpm: telemetry.bpm)
                 replyHandler(["accepted": true])
+            }
+            return
+        }
+        if let data = message[WatchLiveHeartRateLink.sampleKey] as? Data,
+           let sample = try? JSONDecoder().decode(WatchLiveHeartRateSample.self, from: data) {
+            Task { @MainActor in
+                AppModel.shared?.liveHeartRate.receiveWatchSample(bpm: sample.bpm)
+                replyHandler([:])
             }
             return
         }
@@ -943,12 +1077,22 @@ extension WatchSessionBridge: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
         if let data = message[StrengthWorkoutCompanionState.commandKey] as? Data,
            let command = try? JSONDecoder().decode(StrengthWorkoutCompanionCommand.self, from: data) {
-            Task { @MainActor in AppModel.shared?.strengthWorkoutWatchCommandHandler?(command) }
+            Task { @MainActor in _ = await AppModel.shared?.strengthWorkoutWatchCommandHandler?(command) }
             return
         }
         if let data = message[StrengthWorkoutCompanionTelemetry.messageKey] as? Data,
            let telemetry = try? JSONDecoder().decode(StrengthWorkoutCompanionTelemetry.self, from: data) {
-            Task { @MainActor in AppModel.shared?.strengthWorkoutWatchTelemetryHandler?(telemetry) }
+            Task { @MainActor in
+                AppModel.shared?.strengthWorkoutWatchTelemetryHandler?(telemetry)
+                // The companion's heart rate is the wrist's too: the same figure on every live surface.
+                AppModel.shared?.liveHeartRate.receiveWatchSample(bpm: telemetry.bpm)
+            }
+            return
+        }
+        // A live sample from any session running on the watch, while the phone asks for it.
+        if let data = message[WatchLiveHeartRateLink.sampleKey] as? Data,
+           let sample = try? JSONDecoder().decode(WatchLiveHeartRateSample.self, from: data) {
+            Task { @MainActor in AppModel.shared?.liveHeartRate.receiveWatchSample(bpm: sample.bpm) }
             return
         }
         if message[WatchLinkKey.requestLatest] != nil || message[WatchScoreSnapshot.requestLatestKey] != nil {
@@ -963,8 +1107,13 @@ extension WatchSessionBridge: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, didReceive file: WCSessionFile) {
         guard file.metadata?[WatchLinkKey.fileKind] as? String == WatchFileKind.completedWorkout.rawValue,
               let data = try? Data(contentsOf: file.fileURL) else { return }
-        guard let envelope = try? WatchLinkCoder.decode(WatchCompletedWorkout.self, kind: WatchCompletedWorkout.kind,
-                                                        from: data) else {
+        let envelope: WatchEnvelope<WatchCompletedWorkout>
+        do {
+            envelope = try WatchLinkCoder.decode(WatchCompletedWorkout.self, kind: WatchCompletedWorkout.kind, from: data)
+        } catch WatchLinkDecodeError.newerSchema {
+            // From a newer watch app: not refused, so the watch keeps the workout until this app is updated.
+            return
+        } catch {
             if let raw = file.metadata?[WatchLinkKey.fileRevision] as? String, let id = UUID(uuidString: raw) {
                 let ack = WatchAck(rejected: [WatchAck.Rejection(id: id, reason: "unreadable")])
                 Task { @MainActor in self.sendAck(ack) }

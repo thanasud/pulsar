@@ -29,6 +29,17 @@ public enum AppleInspiredColorRole: String, Equatable, Sendable {
         case .gray: return .systemGray
         }
     }
+
+    /// The colour of a menu symbol and its tile: Apple's hue, with teal, mint and cyan one step deeper so a menu's
+    /// light hues stand as strong as its blue and orange (owner, 2026-12-18).
+    public var menuColor: Color {
+        switch self {
+        case .teal: return .menuTileTeal
+        case .mint: return .menuTileMint
+        case .cyan: return .menuTileCyan
+        default: return color
+        }
+    }
 }
 
 /// Central semantic palette for leading identity icons and their primary controls. IDs describe a
@@ -191,15 +202,6 @@ public extension EnvironmentValues {
     }
 }
 
-private struct AppleInspiredForegroundModifier: ViewModifier {
-    let id: String
-    @AppStorage(AppleInspiredColorsPrefs.enabledKey) private var enabled = AppleInspiredColorsPrefs.defaultEnabled
-
-    func body(content: Content) -> some View {
-        content.foregroundStyle(AppleInspiredColors.color(for: id, enabled: enabled))
-    }
-}
-
 /// Apple Health / iOS Settings-style leading icon treatment for navigation and menu rows: a compact
 /// semantic-colour tile with a white monochrome SF Symbol. The user's existing colour preference still
 /// controls the treatment; with colours disabled, the symbol falls back to NOOP's accent without a tile.
@@ -239,12 +241,6 @@ public extension View {
     /// Applies a preference-reactive tint to a primary control. Disabled states remain native.
     func appleInspiredTint(_ id: String) -> some View {
         modifier(AppleInspiredTintModifier(id: id))
-    }
-
-    /// Applies the same preference-reactive colour to one identity symbol or already-coloured action.
-    /// Do not attach this to a composite `Label`: ordinary menu text intentionally remains neutral.
-    func appleInspiredForeground(_ id: String) -> some View {
-        modifier(AppleInspiredForegroundModifier(id: id))
     }
 
     /// Styles a leading navigation/menu symbol as a compact Apple Health-inspired colour tile.

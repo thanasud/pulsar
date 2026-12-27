@@ -1,5 +1,6 @@
 package com.noop.notif
 
+import com.noop.notif.NotificationOpen.opensVoice
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -10,7 +11,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.noop.R
 import com.noop.core.SwiftCore
-import com.noop.ui.NotifPrefs
 import com.noop.ui.appLaunchIntent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,9 +30,9 @@ import org.json.JSONObject
  * forward, at most every six hours, and a device that has reported nothing never calls at all.
  */
 object ReportAnswerNotifier {
-    private const val CHANNEL_ID = "noop_report_answer"
+    internal const val CHANNEL_ID = "noop_report_answer"
     private const val NOTIF_BASE = 4210
-    private const val PREF_ENABLED = "noop.projectReportNotices"
+    internal const val PREF_ENABLED = "noop.projectReportNotices"
     private const val PREF_LAST = "noop.projectReportLastCheck"
     private const val INTERVAL_MS = 6L * 60 * 60 * 1000
 
@@ -90,7 +90,7 @@ object ReportAnswerNotifier {
             if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
             ensureChannel(context)
             val open = PendingIntent.getActivity(
-                context, 11, appLaunchIntent(context),
+                context, 11, appLaunchIntent(context).opensVoice("report-answers"),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             changes.forEachIndexed { index, change ->
@@ -99,15 +99,19 @@ object ReportAnswerNotifier {
                 } else {
                     context.getString(statusRes(change.status))
                 }
+                // One voice among the others (decision 3): the dial, a pause and its own switch decide.
+                val answer = ConversationGate.voice("report-answers",
+                    "report.${change.code}.${if (change.answered) "answer" else change.status}")
+                if (!answer.speak) return@forEachIndexed
                 val n = NotificationCompat.Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_stat_heart)
                     .setContentTitle(context.getString(R.string.report_notice_title))
                     .setContentText(body)
                     .setContentIntent(open)
                     .setAutoCancel(true)
-                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .stage(answer)
                     .build()
-                NotificationManagerCompat.from(context).notify(NOTIF_BASE + index, n)
+                WristNotifications.post(context, CHANNEL_ID, NOTIF_BASE + index, n)
             }
         }
     }

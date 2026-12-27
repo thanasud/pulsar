@@ -59,9 +59,11 @@ public enum RoutineFromWorkout {
                 note: logged.note)
         }
         guard !entries.isEmpty else { return nil }
+        let circuits = workout.circuits?.compactMap { run in groups[run.plan.groupId].map { run.plan.moved(to: $0) } }
         return TrainingRoutine(title: title, exercises: entries,
                                excludeFromProgression: workout.exercises.allSatisfy(\.excludeFromProgression),
-                               programId: programId, createdAt: now, updatedAt: now)
+                               programId: programId, circuits: circuits?.isEmpty == false ? circuits : nil,
+                               createdAt: now, updatedAt: now)
     }
 
     /// What a logged intensifier amounts to as a prescription, read from the segments it left in the
@@ -117,7 +119,7 @@ public enum RoutineFromWorkout {
                                   repsMin: repsMin, repsMax: repsMax,
                                   targetDurationS: set.durationS ?? set.targetDurationS,
                                   targetDistanceM: set.distanceM,
-                                  intensifierConfiguration: technique.1)
+                                  intensifierConfiguration: technique.1, holdPerRepS: set.holdPerRepS)
         }
     }
 }

@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -42,6 +44,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -53,6 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -61,6 +65,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noop.R
@@ -94,13 +99,40 @@ internal object ForgeNightChart {
     const val KEY = "forge.sleep.nightChart"
     const val LANES = "lanes"
     const val GRAPH = "graph"
+    /** The Mac's stepped stage chart in the shape [ForgeSteppedStyle] picks (iOS `ForgeNightChart.hypnogram`). */
+    const val HYPNOGRAM = "hypnogram"
 
-    fun read(prefs: SharedPreferences): String =
-        if (prefs.getString(KEY, LANES) == GRAPH) GRAPH else LANES
+    fun read(prefs: SharedPreferences): String = when (prefs.getString(KEY, LANES)) {
+        GRAPH -> GRAPH
+        HYPNOGRAM -> HYPNOGRAM
+        else -> LANES
+    }
 
     fun write(prefs: SharedPreferences, value: String) {
         prefs.edit().putString(KEY, value).apply()
     }
+}
+
+/**
+ * The stepped chart's shape and colour ramp, the Mac's Sleep chart setting (StrandDesign `SleepChartStyle`): stored
+ * under its key and values, so iOS and Android read one choice. Classic there means the rows the graph choice draws,
+ * so Classic or nothing stored reads as Fill here, as on iOS (`ForgeStageLanes.macStyle`).
+ */
+internal object ForgeSteppedStyle {
+    const val KEY = "sleep.chart.style"
+    const val FILLED = "filled"
+    const val GARMIN_FILLED = "garminFilled"
+    const val RIBBON = "ribbon"
+    val all = listOf(FILLED, GARMIN_FILLED, RIBBON)
+
+    fun read(prefs: SharedPreferences): String = prefs.getString(KEY, null)?.takeIf { it in all } ?: FILLED
+
+    fun write(prefs: SharedPreferences, value: String) {
+        prefs.edit().putString(KEY, value).apply()
+    }
+
+    /** Fill and Garmin Fill draw each stage down to the baseline; Ribbon a slim band at its level. */
+    fun isFilled(style: String): Boolean = style != RIBBON
 }
 
 /** The chart choice kept on this device: the lanes until the wearer picks the graph. */
@@ -112,24 +144,38 @@ internal fun rememberNightChartPrefs(): SharedPreferences {
 
 /**
  * The section title with the chart choice beside it (iOS `ForgeStageLanes.header`): a quiet symbol that opens the
- * two charts, the one on screen ticked. The title names the chart that is showing.
+ * three charts, the one on screen ticked. The title names the chart that is showing. While the stepped chart shows,
+ * the menu also offers its shapes (Fill, Garmin Fill, Ribbon), the one in use ticked.
  */
 @Composable
-internal fun StageChartHeader(chart: String, onChoose: (String) -> Unit) {
+internal fun StageChartHeader(chart: String, onChoose: (String) -> Unit, style: String, onStyle: (String) -> Unit) {
     val colors = Forge.colors
     var open by remember { mutableStateOf(false) }
     val lanes = stringResource(R.string.forge_sl_lanes_title)
     val graph = stringResource(R.string.forge_sl_graph_title)
+    val breakdown = stringResource(R.string.forge_sl_hyp_title)
     val choose = stringResource(R.string.forge_sl_chart_choice)
+    val title = when (chart) {
+        ForgeNightChart.GRAPH -> graph
+        ForgeNightChart.HYPNOGRAM -> stringResource(R.string.forge_sl_stages)
+        else -> lanes
+    }
+    val styles = listOf(
+        ForgeSteppedStyle.FILLED to stringResource(R.string.forge_sl_hyp_fill),
+        ForgeSteppedStyle.GARMIN_FILLED to stringResource(R.string.forge_sl_hyp_garmin_fill),
+        ForgeSteppedStyle.RIBBON to stringResource(R.string.forge_sl_hyp_ribbon),
+    )
+    val styleTitle = stringResource(R.string.forge_sl_hyp_style)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { SleepSectionTitle(if (chart == ForgeNightChart.GRAPH) graph else lanes) }
+        Box(Modifier.weight(1f)) { SleepSectionTitle(title) }
         Box {
             IconButton(onClick = { open = true }) {
                 Icon(Icons.Filled.ShowChart, contentDescription = choose, tint = colors.textSecondary,
                      modifier = Modifier.size(20.dp))
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                listOf(ForgeNightChart.LANES to lanes, ForgeNightChart.GRAPH to graph).forEach { (value, label) ->
+                listOf(ForgeNightChart.LANES to lanes, ForgeNightChart.GRAPH to graph,
+                       ForgeNightChart.HYPNOGRAM to breakdown).forEach { (value, label) ->
                     DropdownMenuItem(
                         text = { Text(label) },
                         onClick = { open = false; onChoose(value) },
@@ -137,6 +183,21 @@ internal fun StageChartHeader(chart: String, onChoose: (String) -> Unit) {
                             { Icon(Icons.Rounded.Check, contentDescription = null) }
                         } else null,
                     )
+                }
+                if (chart == ForgeNightChart.HYPNOGRAM) {
+                    // The Mac's stepped shapes and colour ramps, the choice its Appearance settings offer.
+                    HorizontalDivider()
+                    Text(styleTitle, style = Forge.type.footnote, color = colors.textSecondary,
+                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).semantics { heading() })
+                    styles.forEach { (value, label) ->
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            onClick = { open = false; onStyle(value) },
+                            trailingIcon = if (style == value) {
+                                { Icon(Icons.Rounded.Check, contentDescription = null) }
+                            } else null,
+                        )
+                    }
                 }
             }
         }
@@ -434,13 +495,13 @@ private fun GraphRow(stage: String, minutes: Int, percent: Int, stretches: List<
     }
 }
 
-/** Onset, midpoint and wake under the rows, aligned with their tracks. */
+/** Onset, midpoint and wake under the rows, aligned with their tracks ([inset] is the tracks' own side padding). */
 @Composable
-private fun ClockAxis(origin: Long, span: Long, zone: ZoneId, clock: DateTimeFormatter) {
+private fun ClockAxis(origin: Long, span: Long, zone: ZoneId, clock: DateTimeFormatter, inset: Dp = 10.dp) {
     val colors = Forge.colors
     val style = Forge.type.caption.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
     fun at(ts: Long) = Instant.ofEpochSecond(ts).atZone(zone).format(clock)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp).clearAndSetSemantics { }) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = inset).clearAndSetSemantics { }) {
         Text(at(origin), style = style, color = colors.textSecondary, maxLines = 1)
         Spacer(Modifier.weight(1f))
         Text(at(origin + span / 2), style = style, color = colors.textSecondary, maxLines = 1)
@@ -487,4 +548,126 @@ private fun Insight(selected: String?, summary: SleepSummary, typical: Map<Strin
         },
         style = Forge.type.footnote, color = colors.textSecondary, modifier = modifier,
     )
+}
+
+/**
+ * A stage's colour in the stepped chart's ramp, as StrandDesign `StrandPalette.sleepStageColor(_:palette:)`: Fill
+ * keeps the app's own sleep colours, Garmin Fill takes Garmin's ramp and Ribbon Oura's (`BrandSleepRamp`, read into
+ * [ForgeTokens] by `Tools/design_tokens.py`).
+ */
+private fun steppedStageColor(stage: String, style: String, colors: ForgeColors): Color {
+    fun ForgeColor.pick() = Color(if (colors.dark) dark else light)
+    val ramp = ForgeTokens.StrandPalette
+    return when (style) {
+        ForgeSteppedStyle.GARMIN_FILLED -> when (stage) {
+            "wake" -> ramp.garminAwake.pick()
+            "light" -> ramp.garminLight.pick()
+            "deep" -> ramp.garminDeep.pick()
+            else -> ramp.garminREM.pick()
+        }
+        ForgeSteppedStyle.RIBBON -> when (stage) {
+            "wake" -> ramp.ouraAwake.pick()
+            "light" -> ramp.ouraLight.pick()
+            "deep" -> ramp.ouraDeep.pick()
+            else -> ramp.ouraREM.pick()
+        }
+        else -> when (stage) {
+            "wake" -> colors.sleepAwake
+            "light" -> colors.sleepLight
+            "deep" -> colors.sleepDeep
+            else -> colors.sleepRem
+        }
+    }
+}
+
+/**
+ * The Mac's stepped stage chart (iOS `StageDetailView.steppedHypnogramCard` through `Hypnogram`): the night as one
+ * staircase over four faint stage lanes, awake on top, then REM, light and deep, each stretch filled down to the
+ * baseline (Fill, Garmin Fill) or drawn as a slim band at its level (Ribbon), the clock at onset, midpoint and wake
+ * under it, then one row per stage with its share and length in the same ramp. [stretches] are the runs the lanes
+ * already smoothed in the core; [shares] the night's whole percentages in [SleepSummary.stages] order.
+ */
+@Composable
+internal fun ForgeStageHypnogram(summary: SleepSummary, shares: List<Int>?, stretches: List<CoreRead.Night.Stage>,
+                                 origin: Long, span: Long, zone: ZoneId, style: String) {
+    val colors = Forge.colors
+    val clock = rememberClockFormatter()
+    val filled = ForgeSteppedStyle.isFilled(style)
+    val rows = SleepSummary.laneOrder.map { stage ->
+        Triple(stage, summary.minutesByStage[stage] ?: 0, shares?.getOrNull(SleepSummary.stages.indexOf(stage)) ?: 0)
+    }
+    val total = rows.sumOf { it.second }
+    // One spoken summary for the card, every stage with its length and share, as the graph's rows say them.
+    val title = stringResource(R.string.forge_sl_hyp_title)
+    val spoken = (listOf(title) + rows.map { (stage, minutes, pct) ->
+        stringResource(R.string.l10n_sleep_screen_label_durationtext_minutes_percent_percent_of_6ab7ae87,
+                       stageLabel(stage), durationWords(minutes), pct.toString())
+    }).joinToString(", ")
+    val asleep = durationWords(summary.asleepMin)
+    val riser = colors.textTertiary.copy(alpha = 0.35f)
+    val laneColors = SleepSummary.laneOrder.map { steppedStageColor(it, style, colors) }
+    ForgeCard(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
+              contentPadding = 16.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(title.uppercase(), style = Forge.type.overline, color = colors.textSecondary, maxLines = 1)
+                Spacer(Modifier.weight(1f))
+                Text(asleep, style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold), color = colors.text,
+                     maxLines = 1)
+            }
+            Canvas(Modifier.fillMaxWidth().height(ForgeMetrics.chartHeight)) {
+                val w = size.width
+                val h = size.height
+                val step = h / 4f
+                // Awake is the top row, deep the bottom one (StrandDesign `SleepStage.bandRank`).
+                fun rowY(stage: String) = step * (SleepSummary.laneOrder.indexOf(stage).coerceAtLeast(0) + 0.5f)
+                fun xOf(ts: Long) = ((ts - origin).toDouble() / span * w).toFloat()
+                // The faint lane of each stage, so height reads as a stage even across gaps.
+                SleepSummary.laneOrder.forEachIndexed { i, stage ->
+                    val y = rowY(stage)
+                    drawRoundRect(laneColors[i].copy(alpha = 0.07f), Offset(0f, y - step * 0.37f), Size(w, step * 0.74f),
+                                  CornerRadius(7.dp.toPx(), 7.dp.toPx()))
+                }
+                // Quiet risers between consecutive stretches, tracing the staircase.
+                for (i in 0 until stretches.size - 1) {
+                    val x = xOf(stretches[i + 1].start)
+                    drawLine(riser, Offset(x, rowY(stretches[i].stage)), Offset(x, rowY(stretches[i + 1].stage)),
+                             strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                }
+                // The stretches: their true length, floored at a hairline so a brief stage stays a tick.
+                val thickness = 12.dp.toPx()
+                stretches.forEach { s ->
+                    val x0 = xOf(s.start)
+                    val x1 = xOf(s.end)
+                    val width = max(2.dp.toPx(), x1 - x0)
+                    val left = (x0 + x1) / 2 - width / 2
+                    val y = rowY(s.stage)
+                    val color = laneColors[SleepSummary.laneOrder.indexOf(s.stage).coerceAtLeast(0)]
+                    if (filled) {
+                        drawRect(color, Offset(left, y), Size(width, max(0f, h - y)))
+                    } else {
+                        drawRoundRect(color, Offset(left, y - thickness / 2), Size(width, thickness),
+                                      CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()))
+                    }
+                }
+            }
+            ClockAxis(origin, span, zone, clock, inset = 0.dp)
+            rows.forEachIndexed { i, (stage, minutes, pct) ->
+                val color = laneColors[i]
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(color))
+                    Text(stageLabel(stage), style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold),
+                         color = colors.text, maxLines = 1, modifier = Modifier.width(64.dp))
+                    Text(stringResource(R.string.forge_percent, pct),
+                         style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                         color = color, maxLines = 1, modifier = Modifier.width(44.dp))
+                    com.noop.ui.PipBar(value = if (total > 0) minutes * 100f / total else 0f, segments = 20, tint = color,
+                                       height = 8.dp, modifier = Modifier.weight(1f))
+                    Text(durationWords(minutes), style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold),
+                         color = colors.text, maxLines = 1)
+                }
+            }
+        }
+    }
 }

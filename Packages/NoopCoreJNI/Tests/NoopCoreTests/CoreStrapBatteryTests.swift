@@ -4,7 +4,9 @@ import XCTest
 /// Android's strap battery status (`battery.status`): a level from an earlier link carries its time, never a live look.
 final class CoreStrapBatteryTests: XCTestCase {
     func testDisconnectedKeepsTheStoredLevelWithItsStampAndOffersTheSearch() {
-        let now = Int(Date().timeIntervalSince1970)
+        // Today at noon, so the stored level ten minutes earlier is still today's even just after midnight.
+        let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())!
+        let now = Int(noon.timeIntervalSince1970)
         let out = CoreStrapBattery.run(["active": true, "connected": false, "livePercent": 70,
                                         "stored": ["percent": 68, "readAt": now - 600], "now": now])
         XCTAssertEqual(out.percent, 68, "a live level without a time does not beat a timed stored one while disconnected")

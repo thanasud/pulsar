@@ -1,4 +1,5 @@
 import Foundation
+import StrandTraining
 
 // MARK: - FIT parser (Garmin/ANT FIT binary)
 //
@@ -25,7 +26,9 @@ import Foundation
 //
 // We decode the messages that matter for a workout summary + HR/route:
 //   • record (20)   — the per-sample stream: timestamp(253), position_lat(0)/long(1) in semicircles,
-//                     heart_rate(3), altitude(2), distance(5).
+//                     heart_rate(3), altitude(2), distance(5), and the measured series (`FitSeries`).
+//   • length (101)  — one length of a pool swim: start_time(2), total_elapsed_time(3), total_strokes(5),
+//                     swim_stroke(7), length_type(12). The pool itself is session pool_length(44).
 //   • lap (19)      — per-lap summary: total_distance(9), total_calories(11), total_ascent(21),
 //                     avg/max_heart_rate(15/16).
 //   • session (18)  — whole-activity summary: sport(5), start_time(2), total_distance(9),
@@ -55,6 +58,7 @@ enum FitParser {
     // Caps (DoS): a long activity is tens of thousands of records; these are generous ceilings that
     // still bound work against a crafted file claiming millions of records or absurd field counts.
     static let maxRecords = 2_000_000
+    static let maxLengths = 20_000      // 500 km in a 25 m pool
     static let maxFieldsPerDef = 255    // a u8 count can't exceed this anyway; keep explicit.
 
     static func parse(data: Data) -> ActivityFileImportResult {
@@ -88,6 +92,19 @@ enum FitParser {
         return decoder.buildResult()
     }
 
+    /// The messages of the kinds in `globals` as their raw field bytes, in file order; nil for a file that is not FIT.
+    /// The same walk as `parse`, for files that hold no activity (`FitWorkoutReader`).
+    static func rawMessages(data: Data, globals: Set<Int>) -> [FitRawMessage]? {
+        let bytes = [UInt8](data)
+        guard bytes.count >= 12, bytes[0] >= 12, Int(bytes[0]) <= bytes.count,
+              Array(bytes[8..<12]) == Array(".FIT".utf8) else { return nil }
+        let start = Int(bytes[0])
+        var decoder = FitDecoder(bytes: bytes, end: min(start + Int(readU32LE(bytes, 4)), bytes.count))
+        decoder.rawGlobals = globals
+        decoder.run(from: start)
+        return decoder.rawMessages
+    }
+
     // MARK: - Little-endian readers (bounds are the caller's responsibility; these assume validity)
 
     static func readU16LE(_ b: [UInt8], _ i: Int) -> UInt16 {
@@ -99,14 +116,33 @@ enum FitParser {
     static func readU16BE(_ b: [UInt8], _ i: Int) -> UInt16 {
         (UInt16(b[i]) << 8) | UInt16(b[i + 1])
     }
-    static func readU32BE(_ b: [UInt8], _ i: Int) -> UInt32 {
-        (UInt32(b[i]) << 24) | (UInt32(b[i + 1]) << 16) | (UInt32(b[i + 2]) << 8) | UInt32(b[i + 3])
+}
+
+/// One message as it stands in the file: field number to little-endian bytes.
+struct FitRawMessage {
+    let global: Int
+    let fields: [Int: [UInt8]]
+
+    /// An unsigned number of up to four bytes; nil when absent or the FIT "invalid" value of its size.
+    func number(_ field: Int) -> Int? {
+        guard let b = fields[field], (1...4).contains(b.count), b.contains(where: { $0 != 0xFF }) else { return nil }
+        return b.enumerated().reduce(0) { $0 | Int($1.element) << (8 * $1.offset) }
+    }
+
+    func text(_ field: Int) -> String? {
+        guard let b = fields[field] else { return nil }
+        let s = String(decoding: b.prefix { $0 != 0 }, as: UTF8.self)
+        return s.isEmpty ? nil : s
     }
 }
 
 // MARK: - Decoder
 
 private struct FitDecoder {
+    /// Kinds of message kept raw (`FitParser.rawMessages`); empty while an activity is read.
+    var rawGlobals: Set<Int> = []
+    private(set) var rawMessages: [FitRawMessage] = []
+
     let bytes: [UInt8]
     let end: Int
 
@@ -139,6 +175,11 @@ private struct FitDecoder {
     private var lapStepSum = 0
     private var lapAscentSum = 0.0
     private var lapMaxHr: Int?
+
+    // What the records measured besides heart rate and position (stage 3 of the training overhaul).
+    private var measured = FitSeries()
+    private var lengths: [(start: Date, seconds: Double, strokes: Int?, style: SwimStyle?)] = []
+    private var sessionPoolLength: Double?
 
     private var skipped = 0
     private var recordCount = 0
@@ -236,12 +277,25 @@ private struct FitDecoder {
     // MARK: - Data parsing
 
     private mutating func consumeData(_ def: Definition, at start: Int) {
+        if !rawGlobals.isEmpty {
+            guard rawGlobals.contains(def.globalNum) else { return }
+            var fields: [Int: [UInt8]] = [:]
+            var offset = start
+            for f in def.fields {
+                let raw = Array(bytes[offset..<offset + f.size])
+                fields[f.num] = def.bigEndian && f.baseType & 0x80 != 0 ? raw.reversed() : raw
+                offset += f.size
+            }
+            rawMessages.append(FitRawMessage(global: def.globalNum, fields: fields))
+            return
+        }
         switch def.globalNum {
         // file_id (0) is read by some parsers to gate on activity-vs-course; we don't gate (a course /
         // workout file can still carry a useful track), matching the Kotlin decoder — so it's skipped.
         case 20: consumeRecord(def, at: start)
         case 19: consumeLap(def, at: start)
         case 18: consumeSession(def, at: start)
+        case 101: consumeLength(def, at: start)
         default: break   // file_id, device_info, event, hrv, etc. — skipped gracefully (deferred)
         }
     }
@@ -253,8 +307,12 @@ private struct FitDecoder {
         var ele: Double?
         var hr: Int?
         var time: Date?
+        var values = FitSeries.Values()
 
         for f in def.fields {
+            if let v = uintField(at: offset, size: f.size, bigEndian: def.bigEndian) {
+                values.read(field: f.num, size: f.size, raw: v)
+            }
             switch f.num {
             case 253: // timestamp (u32 seconds since FIT epoch)
                 if let v = uintField(at: offset, size: f.size, bigEndian: def.bigEndian) {
@@ -281,6 +339,7 @@ private struct FitDecoder {
             }
             offset += f.size
         }
+        if let time { measured.add(values, at: time.timeIntervalSince1970) }
 
         let point = ActivityFileImporter.validCoordinate(lat: lat, lon: lon)
         if point == nil && time == nil && hr == nil {
@@ -327,6 +386,32 @@ private struct FitDecoder {
         }
     }
 
+    /// length (101): one length of the pool. Idle lengths are the rests at the wall and carry no swimming.
+    private mutating func consumeLength(_ def: Definition, at start: Int) {
+        guard lengths.count < FitParser.maxLengths else { return }
+        var offset = start
+        var began: Date?
+        var seconds: Double?
+        var strokes: Int?
+        var style: SwimStyle?
+        var active = true
+        for f in def.fields {
+            if let v = uintField(at: offset, size: f.size, bigEndian: def.bigEndian) {
+                switch f.num {
+                case 2: began = fitDate(v)
+                case 3: if v != 0xFFFF_FFFF { seconds = Double(v) / 1_000 }     // total_elapsed_time
+                case 5: if v != 0xFFFF { strokes = Int(v) }                      // total_strokes
+                case 7: if v != 0xFF { style = SwimStyle(fit: Int(v)) }          // swim_stroke
+                case 12: active = v != 0                                         // length_type: 0 idle, 1 active
+                default: break
+                }
+            }
+            offset += f.size
+        }
+        guard active, let began, let seconds, seconds > 0 else { return }
+        lengths.append((began, seconds, strokes, style))
+    }
+
     /// session (18): the authoritative whole-activity summary; takes precedence over lap sums.
     private mutating func consumeSession(_ def: Definition, at start: Int) {
         var offset = start
@@ -365,6 +450,10 @@ private struct FitDecoder {
             case 17: // max_heart_rate (u8 bpm)
                 if let v = uintField(at: offset, size: f.size, bigEndian: def.bigEndian) {
                     sessionMaxHr = ActivityFileImporter.validHr(Double(v))
+                }
+            case 44: // pool_length (u16, scale 100 → metres, whatever unit the watch shows)
+                if let v = uintField(at: offset, size: f.size, bigEndian: def.bigEndian), v != 0xFFFF, v > 0 {
+                    sessionPoolLength = Double(v) / 100
                 }
             default:
                 break
@@ -519,7 +608,13 @@ private struct FitDecoder {
             route: ActivityFileImporter.cappedRoute(route),
             // #137: the real per-record HR series, via the SHARED extractor so FIT persists a
             // byte-identical HR stream to the GPX/TCX paths (and the Kotlin twin).
-            hrSamples: ActivityFileImporter.hrSamples(from: samples)
+            hrSamples: ActivityFileImporter.hrSamples(from: samples),
+            series: measured.series(sport: sessionSport),
+            poolLengths: sessionPoolLength.map { pool in
+                lengths.map { PoolLength(startTs: $0.start.timeIntervalSince1970, seconds: $0.seconds, meters: pool,
+                                         strokes: $0.strokes, style: $0.style) }
+                    .filter(\.isValid).sorted { $0.startTs < $1.startTs }
+            } ?? []
         )
         return ActivityFileImportResult(activity: activity, kind: .fit, skipped: skipped)
     }

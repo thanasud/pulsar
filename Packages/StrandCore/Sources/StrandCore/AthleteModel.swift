@@ -303,7 +303,8 @@ public enum AthleteModel {
             adherenceByWeekday: adherenceByWeekday(inputs.plannedDays, today: today),
             usualStartByWeekday: usualStartByWeekday(inputs.workouts, today: today),
             durationKept: durationKept(planned: inputs.plannedDays, workouts: inputs.workouts, today: today),
-            computedFor: today, sex: inputs.sex)
+            computedFor: today, sex: inputs.sex,
+            recentMinutesPerWeek: recentMinutesPerWeek(inputs.workouts, today: today))
         return Evaluation(profile: profile, criticalSpeed: cs, personalStrengthGain: gain.personal)
     }
 
@@ -728,6 +729,17 @@ public enum AthleteModel {
         guard !recent.isEmpty else { return nil }
         let minutes = recent.reduce(0.0) { $0 + $1.durationS / 60 }
         return Int((minutes / (Double(recentRunDays) / 7)).rounded())
+    }
+
+    /// Minutes a week per endurance sport over the last `recentRunDays`, the window running always had; nil without a
+    /// session. The planner starts a ride, a swim or a row from it as it starts a run from the running minutes.
+    static func recentMinutesPerWeek(_ workouts: [AthleteModelInputs.Workout], today: String)
+        -> [PlannedDay.Family: Int]? {
+        let from = PlannedWeek.addDays(today, -(recentRunDays - 1))
+        let sports: Set<PlannedDay.Family> = [.running, .cycling, .walking, .hiking, .swimming, .rowing]
+        let seconds = workouts.filter { $0.day >= from && $0.day <= today && sports.contains($0.family) }
+            .reduce(into: [PlannedDay.Family: Double]()) { $0[$1.family, default: 0] += $1.durationS }
+        return seconds.isEmpty ? nil : seconds.mapValues { Int(($0 / 60 / (Double(recentRunDays) / 7)).rounded()) }
     }
 
     /// The longest session per family over the last `longestDays`, minutes.

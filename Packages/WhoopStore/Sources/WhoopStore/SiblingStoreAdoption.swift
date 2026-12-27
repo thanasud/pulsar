@@ -155,7 +155,7 @@ public enum SiblingStoreAdoption {
 
     /// Noon of a `yyyy-MM-dd` day in the current time zone, for a log row kept without a time.
     static func noon(of day: String) -> Int? {
-        let parts = day.split(separator: "-").compactMap { Int($0) }
+        let parts = DayKeyNumbers.of(day)
         guard parts.count == 3 else { return nil }
         var components = DateComponents()
         components.year = parts[0]; components.month = parts[1]; components.day = parts[2]; components.hour = 12

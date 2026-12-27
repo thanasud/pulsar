@@ -44,7 +44,7 @@ struct LiquidTrainingLoadSection: View {
                 VStack(alignment: .leading, spacing: 12) {
                     ForgeTileHeader(symbol: "chart.bar.fill", title: String(localized: "Training load"),
                                     tint: ForgeColor.trainingAccent)
-                    cardContent
+                    ForgeTrainingLoadLanes(payload: payload)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .forgeCard(radius: ForgeRadius.card, padding: 16)
@@ -154,21 +154,9 @@ struct LiquidTrainingLoadSection: View {
         }
     }
 
-    /// Where the dot sits on the four-segment scale (0…1). Each segment spans its own band, so the dot
-    /// always lands inside the segment the band names, using the lane's personal edges when it has them.
+    /// Where the dot sits on the four-segment scale (0…1), from the core (`LaneScale`).
     static func position(_ lane: Payload.LaneRow) -> Double? {
-        guard let ratio = lane.ratio, ratio.isFinite else { return nil }
-        let below = lane.thresholds?.below ?? LaneEngine.provisionalBelow
-        let above = lane.thresholds?.above ?? LaneEngine.provisionalAbove
-        let wellAbove = lane.thresholds?.wellAbove ?? LaneEngine.wellAboveCeiling
-        let widths = LoadBandScale.segmentWidths
-        func span(_ value: Double, _ low: Double, _ high: Double) -> Double {
-            high > low ? min(max((value - low) / (high - low), 0), 1) : 0
-        }
-        if ratio < below { return widths[0] * span(ratio, 0, below) }
-        if ratio < above { return widths[0] + widths[1] * span(ratio, below, above) }
-        if ratio < wellAbove { return widths[0] + widths[1] + widths[2] * span(ratio, above, wellAbove) }
-        return widths[0] + widths[1] + widths[2] + widths[3] * span(ratio, wellAbove, wellAbove * 1.3)
+        LaneScale.position(ratio: lane.ratio, thresholds: lane.thresholds, band: lane.band)
     }
 
     private func load() async {
@@ -207,8 +195,8 @@ struct LoadBandScale: View {
     let band: RelativeLoadBand?
     let position: Double?
 
-    static let segmentWidths: [Double] = [0.24, 0.36, 0.22, 0.18]
-    private static let bands: [RelativeLoadBand] = [.below, .usual, .higher, .muchHigher]
+    static let segmentWidths = LaneScale.segmentWidths
+    private static let bands = LaneScale.bands
 
     var body: some View {
         GeometryReader { proxy in

@@ -1,5 +1,6 @@
 import XCTest
 @testable import Strand
+import WhoopProtocol
 
 /// The #1659 automatic update check.
 ///
@@ -102,6 +103,38 @@ final class UpdateAvailabilityTests: XCTestCase {
     /// the very next launch and the feature would do nothing at all.
     func testAnAnnouncementStillAheadSurvives() {
         XCTAssertFalse(UpdateAvailability.shouldPruneAnnouncement(lastPostedVersion: "10.7.0", current: "10.6.0"))
+    }
+
+    /// A later testing build of the same version, made on a later day than the announced release, has caught up with
+    /// it; one of the same day may predate it, and a row posted before the day was stored is kept (review 2026-12-20).
+    func testALaterTestingBuildOfTheSameVersionDropsTheAnnouncement() {
+        let published = "2026-12-14T00:24:05Z"
+        func prune(_ stamp: String, _ publishedAt: String?) -> Bool {
+            UpdateAvailability.shouldPruneAnnouncement(
+                lastPostedVersion: "13.1.0", current: "13.1.0", testingBuild: true,
+                builtAfterRelease: BuildFreshness.builtAfterRelease(publishedAt: publishedAt,
+                                                                    stamp: BuildFreshness.parse(stamp)))
+        }
+        XCTAssertFalse(prune("testing abc1234 2026-12-12", published))
+        XCTAssertFalse(prune("testing abc1234 2026-12-14", published))
+        XCTAssertTrue(prune("testing def5678 2026-12-16", published))
+        XCTAssertFalse(prune("testing def5678 2026-12-16", nil))
+    }
+
+    /// A testing build of 13.1.0 told about the release 13.1.0 has not caught up with it (2026-12-19).
+    func testATestingBuildKeepsTheAnnouncementOfItsOwnVersion() {
+        XCTAssertFalse(UpdateAvailability.shouldPruneAnnouncement(lastPostedVersion: "13.1.0", current: "13.1.0",
+                                                                   testingBuild: true))
+        XCTAssertTrue(UpdateAvailability.shouldPruneAnnouncement(lastPostedVersion: "13.1.0", current: "13.1.1",
+                                                                  testingBuild: true))
+        XCTAssertTrue(UpdateAvailability.shouldPost(latest: "13.1.0", current: "13.1.0", lastPostedVersion: nil,
+                                                    newer: true))
+        XCTAssertFalse(UpdateAvailability.shouldPost(latest: "13.1.0", current: "13.1.0", lastPostedVersion: "13.1.0",
+                                                     newer: true))
+        let release = UpdateChecker.Release(version: "13.1.0", url: URL(string: "https://example.org")!, notes: "",
+                                            publishedAt: "2026-12-14T00:24:05Z")
+        XCTAssertTrue(UpdateChecker.isNewer(release, than: "13.1.0", stamp: "testing da48b60 2026-12-12"))
+        XCTAssertFalse(UpdateChecker.isNewer(release, than: "13.1.0", stamp: "release 99244c5 2026-12-14"))
     }
 
     func testNothingAnnouncedIsNothingToPrune() {

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forge_b_undo">Anular</string>
+    <string name="forge_b_deleted">Apagado: %1$s</string>
+    <string name="forge_b_removed">Removido: %1$s</string>
+    <string name="forge_b_not_deleted_entry">Não foi apagado. O teu registo continua lá.</string>
+    <string name="forge_b_not_deleted_meal">Não foi apagado. A tua refeição continua lá.</string>
+    <string name="forge_b_not_deleted_weigh_in">Não foi apagado. A tua pesagem continua lá.</string>
+    <string name="forge_b_not_deleted_workout">Não foi apagado. O teu treino continua lá.</string>
+    <string name="forge_b_not_deleted_workouts">Não foram apagados. Os teus treinos continuam lá.</string>
+    <string name="forge_b_not_removed_intake">Não foi removido. O teu registo continua lá.</string>
+    <string name="forge_b_delete_meal_title">Apagar %1$s?</string>
+    <plurals name="forge_b_delete_meal_body">
+        <item quantity="one">O %d alimento desta refeição desaparece. Podes anular logo a seguir.</item>
+        <item quantity="many">Todos os %d alimentos desta refeição desaparecem. Podes anular logo a seguir.</item>
+        <item quantity="other">Todos os %d alimentos desta refeição desaparecem. Podes anular logo a seguir.</item>
+    </plurals>
+    <string name="forge_b_amount_estimated">%1$s, estimado</string>
+    <string name="forge_b_quick_not_saved">Não guardado. O teu registo continua aqui, tenta de novo.</string>
+    <plurals name="forge_b_discard_items">
+        <item quantity="one">Descartar %d item?</item>
+        <item quantity="many">Descartar %d itens?</item>
+        <item quantity="other">Descartar %d itens?</item>
+    </plurals>
+    <string name="forge_b_discard_body">Nada do carrinho foi registado ainda.</string>
+    <string name="forge_b_discard">Descartar</string>
+    <string name="forge_b_keep_adding">Continuar a adicionar</string>
+    <plurals name="forge_b_delete_workouts_title">
+        <item quantity="one">Apagar %d treino?</item>
+        <item quantity="many">Apagar %d treinos?</item>
+        <item quantity="other">Apagar %d treinos?</item>
+    </plurals>
+    <string name="forge_b_delete_workouts_body">Podes anular logo a seguir.</string>
+    <plurals name="forge_b_workouts_count">
+        <item quantity="one">%d treino</item>
+        <item quantity="many">%d treinos</item>
+        <item quantity="other">%d treinos</item>
+    </plurals>
+    <string name="forge_b_rating_not_saved">Não guardado. A tua resposta ficou como estava, toca de novo para tentar outra vez.</string>
+</resources>

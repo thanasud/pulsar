@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import com.noop.core.StudioText
 import com.noop.R
 import androidx.compose.ui.res.stringResource
 import android.app.DatePickerDialog
@@ -164,10 +165,10 @@ fun MarkerEditorScreen(
                             EditorField("Name") {
                                 EditorTextField(customName, { customName = it }, "e.g. Magnesium")
                             }
-                            EditorField("Unit") {
+                            EditorField(StudioText.t("Unit")) {
                                 EditorTextField(customUnit, { customUnit = it }, "e.g. mmol/L")
                             }
-                            LinkText("Back to the marker list") { addingCustom = false }
+                            LinkText(uiString(R.string.l10n_marker_editor_screen_back_to_the_marker_list)) { addingCustom = false }
                         }
                         selection != null -> {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -175,7 +176,7 @@ fun MarkerEditorScreen(
                                     Text(selection!!.displayName, style = NoopType.headline, color = Palette.textPrimary)
                                     Text(selection!!.category.displayName, style = NoopType.footnote, color = Palette.textTertiary)
                                 }
-                                LinkText("Change") {
+                                LinkText(uiString(R.string.l10n_insights_screen_change_64fbd995)) {
                                     selection = null; valueText = ""; diastolicText = ""; unitChoice = 0; search = ""
                                 }
                             }
@@ -193,7 +194,7 @@ fun MarkerEditorScreen(
                             CatalogList(search) { def ->
                                 selection = def; unitChoice = 0
                             }
-                            LinkText("+ Add a custom marker") { addingCustom = true }
+                            LinkText("+ " + StudioText.t("Add a custom marker")) { addingCustom = true }
                         }
                     }
                 }
@@ -206,10 +207,10 @@ fun MarkerEditorScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         if (isBloodPressure) {
                             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                EditorField("Systolic", modifier = Modifier.weight(1f)) {
+                                EditorField(StudioText.t("Systolic"), modifier = Modifier.weight(1f)) {
                                     NumberBox(valueText, { valueText = it }, "e.g. 120", "mmHg")
                                 }
-                                EditorField("Diastolic", modifier = Modifier.weight(1f)) {
+                                EditorField(StudioText.t("Diastolic"), modifier = Modifier.weight(1f)) {
                                     NumberBox(diastolicText, { diastolicText = it }, "e.g. 80", "mmHg")
                                 }
                             }
@@ -219,7 +220,7 @@ fun MarkerEditorScreen(
                                 color = Palette.textTertiary,
                             )
                         } else {
-                            EditorField("Value") {
+                            EditorField(StudioText.t("Value")) {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     if (unitOptions.size > 1) {
                                         SegmentedPillControl(
@@ -240,14 +241,14 @@ fun MarkerEditorScreen(
                                 }
                             }
                         }
-                        EditorField("Date taken") {
+                        EditorField(StudioText.t("Date taken")) {
                             DateRow(takenAtMillis) { picked -> takenAtMillis = picked }
                         }
                         EditorField("Note (optional)") {
-                            EditorTextField(note, { note = it }, "e.g. fasting, morning draw")
+                            EditorTextField(note, { note = it }, StudioText.t("e.g. fasting, morning draw"))
                         }
-                        EditorField("Reference range from my report (optional)") {
-                            EditorTextField(referenceText, { referenceText = it }, "e.g. 2.0-5.0 (your report's own range)")
+                        EditorField(StudioText.t("Reference range from my report (optional)")) {
+                            EditorTextField(referenceText, { referenceText = it }, StudioText.t("e.g. 2.0-5.0 (your report's own range)"))
                         }
                         Text(
                             uiString(R.string.l10n_marker_editor_screen_noop_never_fills_this_in_it_7be9653b),
@@ -265,10 +266,10 @@ fun MarkerEditorScreen(
             )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LinkText("Cancel", color = Palette.textSecondary) { onDismiss() }
+                LinkText(uiString(R.string.l10n_backup_sync_screen_cancel_77dfd213), color = Palette.textSecondary) { onDismiss() }
                 Spacer(Modifier.weight(1f))
                 Box(modifier = Modifier.width(160.dp)) {
-                    PrimaryActionButton("Save", Icons.Filled.Add, enabled = drafts.isNotEmpty()) {
+                    PrimaryActionButton(StudioText.t("Save"), Icons.Filled.Add, enabled = drafts.isNotEmpty()) {
                         if (drafts.isNotEmpty()) onSave(drafts)
                     }
                 }
@@ -320,7 +321,7 @@ private fun CatalogList(search: String, onPick: (MarkerDefinition) -> Unit) {
 private fun DateRow(millis: Long, onPick: (Long) -> Unit) {
     val context = LocalContext.current
     val cal = remember(millis) { Calendar.getInstance().apply { timeInMillis = millis } }
-    val label = remember(millis) { SimpleDateFormat("d MMM yyyy", Locale.US).format(java.util.Date(millis)) }
+    val label = remember(millis) { SimpleDateFormat(displayDatePattern("dMMMyyyy"), Locale.getDefault()).format(java.util.Date(millis)) }
     Row(
         modifier = Modifier
             .fillMaxWidth()

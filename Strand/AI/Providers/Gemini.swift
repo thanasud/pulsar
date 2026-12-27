@@ -15,7 +15,7 @@ struct GeminiClient: AIProviderClient {
         let body: [String: Any] = [
             "system_instruction": ["parts": [["text": systemPrompt]]],
             "contents": contents,
-            "generationConfig": ["temperature": 0.2, "maxOutputTokens": 4096],
+            "generationConfig": CoachOutputBudget.geminiGenerationConfig(model: model, temperature: 0.2),
         ]
         guard let url = URL(string: "\(AIProvider.gemini.endpoint.absoluteString)/\(model):generateContent") else {
             throw AICoachError.network("invalid model id")
@@ -29,7 +29,7 @@ struct GeminiClient: AIProviderClient {
         let parts = ((json["candidates"] as? [[String: Any]])?.first?["content"] as? [String: Any])?["parts"] as? [[String: Any]] ?? []
         let reply = parts.compactMap { $0["text"] as? String }.joined().trimmingCharacters(in: .whitespacesAndNewlines)
         guard !reply.isEmpty else { throw emptyReplyError(json) }
-        return reply
+        return CoachOutputBudget.marked(reply, stoppedAtLimit: SseDeltas.geminiStoppedAtLimit(json))
     }
 
     func send(
@@ -43,11 +43,9 @@ struct GeminiClient: AIProviderClient {
         let body: [String: Any] = [
             "system_instruction": ["parts": [["text": systemPrompt]]],
             "contents": contents,
-            // Gemini 2.5 counts THINKING tokens against maxOutputTokens; the other providers'
-            // visible-reply cap (900) starves thinking models into empty replies (finishReason
-            // MAX_TOKENS, no text parts). 4096 leaves room for both — the system prompt keeps the
-            // visible reply short.
-            "generationConfig": ["temperature": 0.6, "maxOutputTokens": 4096]
+            // Gemini 2.5 counts THINKING tokens against maxOutputTokens, so the ceiling and the thinking
+            // budget come from `CoachOutputBudget` (see there for the history of both).
+            "generationConfig": CoachOutputBudget.geminiGenerationConfig(model: model, temperature: 0.6)
         ]
 
         // Built via URL(string:): appendingPathComponent percent-encodes the ":" in
@@ -72,7 +70,7 @@ struct GeminiClient: AIProviderClient {
         let text = parts.compactMap { $0["text"] as? String }.joined()
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw emptyReplyError(json) }   // #1074: friendlier empty-reply hint
-        return text
+        return CoachOutputBudget.marked(text, stoppedAtLimit: SseDeltas.geminiStoppedAtLimit(json))
     }
 
     /// K11: Build Gemini "contents" array from wire messages. Extracted so the multimodal path
@@ -113,7 +111,7 @@ struct GeminiClient: AIProviderClient {
         let body: [String: Any] = [
             "system_instruction": ["parts": [["text": systemPrompt]]],
             "contents": contents,
-            "generationConfig": ["temperature": 0.6, "maxOutputTokens": 4096]
+            "generationConfig": CoachOutputBudget.geminiGenerationConfig(model: model, temperature: 0.6)
         ]
 
         // :streamGenerateContent?alt=sse — SSE line-per-chunk. Built via URL(string:) to avoid
@@ -127,11 +125,15 @@ struct GeminiClient: AIProviderClient {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
 
+        var stoppedAtLimit = false
         try await performStreamingRequest(req, session: session) { payload in
             if let delta = SseDeltas.geminiDelta(payload) {
                 onDelta(delta)
             }
+            if SseDeltas.geminiStoppedAtLimit(payload: payload) { stoppedAtLimit = true }
         }
+        // A reply cut at the output limit must not pass as a finished one.
+        if stoppedAtLimit { onDelta(CoachOutputBudget.cutoffNote) }
     }
 
     /// K11: Stream with an optional inline image (base64 PNG). Appends the image as
@@ -153,7 +155,7 @@ struct GeminiClient: AIProviderClient {
         let body: [String: Any] = [
             "system_instruction": ["parts": [["text": systemPrompt]]],
             "contents": contents,
-            "generationConfig": ["temperature": 0.6, "maxOutputTokens": 4096]
+            "generationConfig": CoachOutputBudget.geminiGenerationConfig(model: model, temperature: 0.6)
         ]
 
         guard let url = URL(string: "\(AIProvider.gemini.endpoint.absoluteString)/\(model):streamGenerateContent?alt=sse") else {
@@ -165,29 +167,37 @@ struct GeminiClient: AIProviderClient {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
 
+        var stoppedAtLimit = false
         try await performStreamingRequest(req, session: session) { payload in
             if let delta = SseDeltas.geminiDelta(payload) {
                 onDelta(delta)
             }
+            if SseDeltas.geminiStoppedAtLimit(payload: payload) { stoppedAtLimit = true }
         }
+        // A reply cut at the output limit must not pass as a finished one.
+        if stoppedAtLimit { onDelta(CoachOutputBudget.cutoffNote) }
     }
 
-    func fetchModels(key: String, session: URLSession) async throws -> [String] {        var req = URLRequest(url: AIProvider.gemini.modelsEndpoint)
+    func fetchModels(key: String, session: URLSession) async throws -> ModelListing {
+        var req = URLRequest(url: AIProvider.gemini.modelsEndpoint)
         req.httpMethod = "GET"
         req.setValue(key, forHTTPHeaderField: "x-goog-api-key")
 
-        return parseModels(try await performRequest(req, session: session))
+        let rows = try await ModelPages.gemini.fetch(req, session: session)
+        let ids = parseModels(rows)
+        guard !ids.isEmpty else { return ModelListing(ids: []) }
+        let aliases = AIProvider.gemini.modelOptions
+        return ModelListing(ids: aliases + ids.filter { !aliases.contains($0) }, recommended: AIProvider.gemini.defaultModel)
     }
 
-    /// Pure: unwrap Gemini's `{"models":[{"name":"models/…"}]}` — strip the prefix, keep chat-capable
-    /// gemini-* only (drop embeddings/AQA). No network — unit-tested.
-    func parseModels(_ json: [String: Any]) -> [String] {
-        guard let list = json["models"] as? [[String: Any]] else { return [] }
+    func parseModels(_ list: [[String: Any]]) -> [String] {
         return list.compactMap { row in
             guard let name = row["name"] as? String, !name.isEmpty else { return nil }
+            if let methods = row["supportedGenerationMethods"] as? [String],
+               !methods.contains("generateContent") { return nil }
             let id = name.hasPrefix("models/") ? String(name.dropFirst("models/".count)) : name
             guard id.hasPrefix("gemini"),
-                  !id.contains("embedding"), !id.contains("aqa") else { return nil }
+                  !["embedding", "aqa", "tts", "image", "live", "robotics"].contains(where: id.contains) else { return nil }
             return id
         }
     }

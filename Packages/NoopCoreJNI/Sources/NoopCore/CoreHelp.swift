@@ -55,16 +55,26 @@ enum CoreHelp {
     }
 
     /// The first-week line for Today (`today.firstWeek`): the same days the Momentum feed reads, through
-    /// `FirstWeekLine`.
-    static func firstWeek(reader: StoreReader, now: Date = Date()) async -> [String: String] {
+    /// `FirstWeekLine`. `loading` is "1" when the line is the strap's history download (`FirstWeekLine.State
+    /// .loadingHistory`), so Android shows it as its own first-sync line, as iOS's `ForgeFirstSyncLine` does, and
+    /// never mistakes the look back for it.
+    static func firstWeek(reader: StoreReader, now: Date = Date(), loading: Int?? = nil,
+                          defaults: UserDefaults = .standard) async -> [String: String] {
         let todayKey = LogicalDay.key(now)
         let from = StoreReader.localDayKey(now.addingTimeInterval(-30 * 86_400))
         let to = StoreReader.localDayKey(now.addingTimeInterval(86_400))
         let imported = await reader.unionDailyMetrics(from: from, to: to)
         let computed = await reader.unionComputedDailyMetrics(from: from, to: to)
         let days = StoreReader.mergeDaily(imported: imported, computed: computed)
-        let line = FirstWeekLine.line(days: days, todayKey: todayKey)
-        return ["line": line?.text ?? "", "dismissible": line?.dismissible == true ? "1" : ""]
+        let line = FirstWeekLine.line(days: days, todayKey: todayKey, loading: loading, defaults: defaults)
+        var isLoading = false
+        if loading != nil, case .loadingHistory? = FirstWeekLine.state(
+            days: days, todayKey: todayKey, recapSeen: defaults.bool(forKey: FirstWeekLine.recapSeenKey),
+            startDay: defaults.string(forKey: FirstWeekLine.startDayKey), loading: loading) {
+            isLoading = true
+        }
+        return ["line": line?.text ?? "", "dismissible": line?.dismissible == true ? "1" : "",
+                "loading": isLoading ? "1" : ""]
     }
 
     // MARK: - The tour and the tips (Android)

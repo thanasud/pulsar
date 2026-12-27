@@ -61,7 +61,7 @@ enum PlanBoardText {
     /// The place as a tile or chip label: the sentence words ("im Studio") with a capital first letter.
     static func placeTitle(_ place: PlanIntent.Place) -> String {
         let words = PlanIntentText.place(place)
-        return words.prefix(1).uppercased(with: .current) + words.dropFirst()
+        return words.prefix(1).uppercased(with: AppLanguage.activeLocale) + words.dropFirst()
     }
 
     static func placeCaption(_ place: PlanIntent.Place) -> String {
@@ -122,9 +122,6 @@ enum PlanBoardText {
     static var notNow: String { String(localized: "Not now") }
     static var eatingNote: String {
         String(localized: "Your calories and protein are set on the food page from this. Nothing changes until you save.")
-    }
-    static var eatingNeedsWeight: String {
-        String(localized: "Add your weight first, then the eating goal can be set.")
     }
 
     /// A session's name as the plan builder writes it ("Full body A", "Upper B", "Push"), in the wearer's language.

@@ -39,7 +39,8 @@ enum CoreStudioStart {
         case "studio.entry.draft":
             guard let plan = CoreStudio.plan(args) else { return CoreStudio.error("plan") }
             let week = (args["week"] as? NSNumber)?.intValue ?? 0
-            return CoreStudio.object(draft(plan, week: week, studio: studio, host: host))
+            return CoreStudio.object(draft(plan, week: week, begins: StudioBegin(rawValue: args["begins"] as? String ?? "") ?? .week,
+                                           studio: studio, host: host))
         case "studio.entry.draftCritique":
             // The review's "Take the coach's suggestion" switch: only the draft on the page changes, nothing is saved.
             guard var plan = CoreStudio.plan(args), let index = (args["index"] as? NSNumber)?.intValue,
@@ -48,6 +49,8 @@ enum CoreStudioStart {
             return CoreStudio.object(["plan": CoreStudio.encode(plan) as Any])
         case "studio.entry.demoPage":
             // `StudioDemoPageView` (DEBUG screenshots): the followed plan and what its pages need.
+            if args["page"] as? String == "triathlon" { await studio.seedDemoTriathlon(repo: host) }
+            if args["page"] as? String == "triathlonRace" { await studio.seedDemoTriathlonRace(repo: host) }
             return CoreStudio.object(demoPage(studio: studio, host: host))
         default: return nil
         }
@@ -98,13 +101,15 @@ enum CoreStudioStart {
 
     /// `StudioDraftReview`: the origin, the coach's notes and critiques, the season band and the chosen week's board,
     /// what the engine adjusted, and the checked plan with its audit for "Start plan" and "Check the whole plan".
-    static func draft(_ plan: StudioPlan, week: Int, studio: StudioController, host: CoreStudio.Host) -> [String: Any] {
+    static func draft(_ draft: StudioPlan, week: Int, begins: StudioBegin = .week, studio: StudioController, host: CoreStudio.Host) -> [String: Any] {
         let limits = host.limits
-        let checked = studio.validated(plan, limits: limits)
+        let begun = StudioBeginLogic.today(draft, today: studio.today, catalogue: studio.exercises) { studio.validated($0, limits: limits) }
+        let plan = begins == .today ? begun?.plan ?? draft : draft
+        let checked = begins == .today && begun != nil ? (plan: begun!.plan, findings: begun!.findings) : studio.validated(draft, limits: limits)
         let seasonWeeks = StudioSeasonWeek.weeks(of: plan)
         let selected = min(max(week, 0), max(plan.totalWeeks - 1, 0))
         var out: [String: Any] = [
-            "plan": CoreStudio.encode(plan) as Any, "title": StudioPlanText.title(plan),
+            "plan": CoreStudio.encode(draft) as Any, "title": StudioPlanText.title(plan),
             "originLine": StudioOriginText.line(plan.origin),
             "originSymbol": plan.origin == .coach || plan.origin == .imported ? "sparkles" : "square.and.pencil",
             "critiques": plan.critiques.map { ["wish": $0.wish, "recommendation": $0.recommendation, "why": $0.why,
@@ -116,6 +121,7 @@ enum CoreStudioStart {
             "audit": CoreStudio.encode(studio.audit(checked.plan, limits: limits)) as Any,
             "experience": studio.profile.experience.rawValue, "today": studio.today,
         ]
+        if begun != nil { out["begin"] = CoreStudioBuilder.begin(begins, later: draft, plan: plan) }
         if let notes = plan.coachNotes, !notes.isEmpty { out["notes"] = notes }
         if let event = StudioPlanLogic.eventWeek(plan, today: studio.today) { out["eventWeek"] = event }
         if let message = StudioDraftLogic.askMessage(plan) { out["askMessage"] = message }

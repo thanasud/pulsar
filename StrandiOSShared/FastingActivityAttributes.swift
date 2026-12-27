@@ -1,0 +1,37 @@
+#if os(iOS)
+import Foundation
+import ActivityKit
+
+/// Live Activity attributes for a running fast (Forge wave 2): the Lock Screen banner and the Dynamic Island while
+/// the fasting timer the wearer started counts.
+///
+/// Its own activity type, like the strap sync's: a different question with a different lifetime (from the start of
+/// the fast to its end, hours long). Times are carried as dates and drawn with `Text(timerInterval:)`, which ticks on
+/// its own, so a fast needs no pushes while it runs. Every word is localized APP-SIDE, as the sync activity's.
+public struct FastingActivityAttributes: ActivityAttributes {
+    public struct ContentState: Codable, Hashable {
+        /// When the fast started; the elapsed time counts up from here.
+        public var startedAt: Date
+        /// When the chosen length is reached; nil for a fast without one.
+        public var targetEnd: Date?
+        /// "Left", localized app-side; shown before the countdown to `targetEnd`.
+        public var leftLabel: String
+        /// "Length reached", localized app-side; shown once `targetEnd` has passed when the app pushed it.
+        public var reachedLabel: String?
+
+        public init(startedAt: Date, targetEnd: Date?, leftLabel: String, reachedLabel: String?) {
+            self.startedAt = startedAt
+            self.targetEnd = targetEnd
+            self.leftLabel = leftLabel
+            self.reachedLabel = reachedLabel
+        }
+    }
+
+    /// "Fasting", localized app-side.
+    public var title: String
+
+    public init(title: String) {
+        self.title = title
+    }
+}
+#endif

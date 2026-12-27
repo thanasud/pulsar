@@ -22,13 +22,29 @@ enum SolverRules {
         keys.contains { forward(day, $0) * 24 <= StudioConstants.heavyLegsBeforeKeyRunHours }
     }
 
+    /// Whether `day` comes within `hoursAfterThreshold` after a hard endurance session the plan placed: only easy work
+    /// then, no heavy legs (a second hard session or a long one is already held 48 hours away).
+    static func dayAfterHard(_ day: TrainingWeekday, hard: [TrainingWeekday]) -> Bool {
+        hard.contains { (1...StudioConstants.hoursAfterThreshold).contains(forward($0, day) * 24) }
+    }
+
+    /// The most heavy leg days a week may hold beside its hard endurance: what `maxHardSessions` leaves. The wearer's
+    /// own hard sessions count too, but never take the last leg day away.
+    static func legDaysAllowed(_ placed: [SolverPlaced], ctx: SolverContext) -> Int {
+        let days = Set(placed.filter(\.item.countsTowardDayLimit).map(\.weekday)
+            + ctx.fixed.filter(\.countsTowardDayLimit).map(\.weekday)).count
+        let hard = placed.filter(\.item.isHard).count + ctx.fixedKeyDays.count
+        return max(1, StudioConstants.maxHardSessions(trainingDays: days) - hard)
+    }
+
     static func keyDays(_ placed: [SolverPlaced], ctx: SolverContext) -> [TrainingWeekday] {
         placed.filter(\.item.isKey).map(\.weekday) + ctx.fixedKeyDays
     }
 
-    /// Which split template each strength day gets, so no heavy-legs template sits too close before a key session.
+    /// Which split template each strength day gets, so no heavy-legs template sits too close before a key session, on
+    /// the day after a hard one or next to another leg day, and no more of them than `legDaysAllowed`.
     /// Templates keep their order where they can (the first valid permutation in lexicographic order). When no order
-    /// works, a heavy-legs template on a day too close to a key session is kept without its leg lifts
+    /// works, a heavy-legs template on such a day is kept without its leg lifts
     /// (`upperOnly`, an upper-body and trunk session), so a week whose every free day comes before a match still
     /// gets its strength (S28); the search prefers weeks that need none of that (`SolverWeights.legsDropped`).
     static func strengthAssignment(_ placed: [SolverPlaced], ctx: SolverContext)
@@ -37,23 +53,33 @@ enum SolverRules {
         guard !days.isEmpty else { return [] }
         let legs = ctx.legsTemplates(days.count)
         let keys = keyDays(placed, ctx: ctx)
-        let safe = days.map { !legsTooClose($0, keys: keys) }
-        if legs.filter({ $0 }).count <= safe.filter({ $0 }).count {
+        let hard = placed.filter(\.item.isHard).map(\.weekday)
+        let safe = days.map { !legsTooClose($0, keys: keys) && !dayAfterHard($0, hard: hard) }
+        let allowed = legDaysAllowed(placed, ctx: ctx)
+        let legDays = legs.filter { $0 }.count
+        if legDays <= min(allowed, safe.filter { $0 }.count) {
             var order = Array(0..<days.count)
             repeat {
-                if zip(order, safe).allSatisfy({ !legs[$0.0] || $0.1 }) {
+                if zip(order, safe).allSatisfy({ !legs[$0.0] || $0.1 }),
+                   !zip(days, order).contains(where: { day, t in
+                       legs[t] && zip(days, order).contains { legs[$0.1] && $0.0 == next(day) }
+                   }) {
                     return zip(days, order).map { ($0.0, $0.1, legs[$0.1], false) }
                 }
             } while nextPermutation(&order)
         }
-        // Legs where they are safe, in template order; the other leg templates lose their leg lifts.
+        // Legs where they are safe, in day order; the other leg templates lose their leg lifts.
+        var chosen: Set<TrainingWeekday> = []
+        for (i, day) in days.enumerated() where safe[i] && chosen.count < min(allowed, legDays) {
+            if !chosen.contains(where: { distance($0, day) == 1 }) { chosen.insert(day) }
+        }
         var legsLeft = legs.indices.filter { legs[$0] }
         var plain = legs.indices.filter { !legs[$0] }
-        return days.indices.map { i -> (weekday: TrainingWeekday, template: Int, legs: Bool, upperOnly: Bool) in
-            if safe[i], !legsLeft.isEmpty { return (days[i], legsLeft.removeFirst(), true, false) }
-            if !plain.isEmpty { return (days[i], plain.removeFirst(), false, false) }
-            let t = legsLeft.removeFirst()
-            return (days[i], t, false, safe[i] ? false : true)
+        return days.map { day -> (weekday: TrainingWeekday, template: Int, legs: Bool, upperOnly: Bool) in
+            if chosen.contains(day) { return (day, legsLeft.removeFirst(), true, false) }
+            // A leg template is kept back for every leg day still to come.
+            if !plain.isEmpty { return (day, plain.removeFirst(), false, false) }
+            return (day, legsLeft.removeFirst(), false, true)
         }
     }
 
@@ -95,10 +121,75 @@ enum SolverContent {
         (primaryId.map { serves.contains($0) } ?? false ? [.servesPrimaryGoal] : []) + base
     }
 
+    /// What a quality session needs to know about its week and season besides its own day.
+    struct Setting {
+        /// Phases of the same kind before this one: the next one brings another kind of session.
+        var turn = 0
+        /// The week's running minutes, which the volume limits of a run read.
+        var weekMinutes = 0.0
+        /// How long the goal's race takes, nil without one.
+        var goalMinutes: Int?
+        /// Legs the wearer asked to spare: no hills.
+        var flat = false
+        /// The long swim goes to open water while the plan builds.
+        var openWater = false
+    }
+
+    /// A session of the ride or run library, nil when the day is too short for one or the phase asks for the plain
+    /// ladder session.
+    static func fromLibrary(id: String, kind: SolverItem.Kind, family: PlannedDay.Family, minutes m: Int,
+                            weekday: TrainingWeekday, phase: StudioPhase.Kind, nth: Int, model: StudioPeriodization,
+                            profile: AthleteProfile, serves: [String], primaryId: String?,
+                            setting: Setting) -> StudioSession? {
+        let taper: [StudioReason] = phase == .taper ? [.taper] : []
+        if family == .cycling {
+            var kinds: [StudioRideKind] = []
+            if kind == .quality {
+                kinds = StudioRides.kinds(phase: phase, nth: nth, turn: setting.turn, model: model,
+                                          goalMinutes: setting.goalMinutes)
+            } else if kind == .long, phase == .peak, (setting.goalMinutes ?? 0) > StudioRides.longGoalMinutes {
+                kinds = [.lateEfforts]
+            }
+            for k in kinds {
+                guard let ride = StudioRides.ride(k, minutes: m, turn: setting.turn) else { continue }
+                let base: [StudioReason] = kind == .long ? [.keyLongSession]
+                    : (k == .fastLegs ? [.easyVolume] : [.keyIntervals]) + taper
+                return StudioRides.session(ride, id: id, minutes: m, weekday: weekday, profile: profile, serves: serves,
+                                           reasons: reasons(base, serves: serves, primaryId: primaryId))
+            }
+            return nil
+        }
+        guard family == .running, kind == .quality else { return nil }
+        let base = phase == .base || phase == .recovery
+        // The first quality run of a base phase stays easy with strides.
+        if base && nth == 0 { return nil }
+        let kinds = base ? [StudioRunKind.progression]
+            : StudioRuns.kinds(phase: phase, nth: nth, turn: setting.turn, model: model, flat: setting.flat)
+        for k in kinds {
+            guard let steps = StudioRuns.steps(k, id: id, minutes: m, weekMinutes: setting.weekMinutes,
+                                               profile: profile) else { continue }
+            return StudioSession(id: id, family: .running, effort: k.effort, title: k.title.english(.running),
+                                 weekday: weekday, minutes: m, isKey: true, serves: serves,
+                                 content: .endurance(StudioEndurance(steps: steps)),
+                                 reasons: reasons([.keyIntervals] + taper, serves: serves, primaryId: primaryId))
+        }
+        return nil
+    }
+
     static func endurance(id: String, kind: SolverItem.Kind, family: PlannedDay.Family, minutes m: Int,
                           weekday: TrainingWeekday, phase: StudioPhase.Kind, nth: Int, model: StudioPeriodization,
                           profile: AthleteProfile, serves: [String], primaryId: String?,
-                          pool: Int = 25) -> StudioSession {
+                          pool: Int = 25, setting: Setting = Setting()) -> StudioSession {
+        if let made = fromLibrary(id: id, kind: kind, family: family, minutes: m, weekday: weekday, phase: phase,
+                                  nth: nth, model: model, profile: profile, serves: serves, primaryId: primaryId,
+                                  setting: setting) {
+            return made
+        }
+        if family == .swimming, setting.openWater, kind == .long, [.build, .peak].contains(phase),
+           let open = StudioSwim.openWater(id: id, minutes: m, weekday: weekday, isKey: true, serves: serves,
+                                           primaryId: primaryId) {
+            return open
+        }
         if family == .swimming {
             return StudioSwim.session(id: id, kind: kind, minutes: m, weekday: weekday, phase: phase,
                                       profile: profile, pool: pool, serves: serves, primaryId: primaryId)
@@ -120,7 +211,7 @@ enum SolverContent {
         case .easy:
             step = LadderStep(id: "easy", intent: .easy, blocks: [LadderBlock(walking ? .walk : .easyRun, Double(m))])
             title = StudioSessionTitle.easy.english(family); base = [.easyVolume]
-            withStrides = !walking && nth == 0 && [.build, .peak, .race].contains(phase) && m >= 25
+            withStrides = !walking && family != .cycling && nth == 0 && [.build, .peak, .race].contains(phase) && m >= 25
             if phase == .taper || phase == .race { base.append(.taper) }
         case .quality, .strength, .mobility:
             if walking {
@@ -132,8 +223,9 @@ enum SolverContent {
                 effort = .steady; isKey = true; title = StudioSessionTitle.brisk.english(family); base = [.keyIntervals]
             } else if phase == .base || phase == .recovery {
                 step = LadderStep(id: "easy", intent: .easy, blocks: [LadderBlock(.easyRun, Double(m))])
-                withStrides = m >= 25
-                title = StudioSessionTitle.easyWithStrides.english(family); base = [.easyVolume]
+                withStrides = m >= 25 && family != .cycling
+                title = (family == .cycling ? StudioSessionTitle.easy : .easyWithStrides).english(family)
+                base = [.easyVolume]
             } else {
                 let threshold = model == .pyramidal && nth == 0 && (phase == .build || phase == .intensification)
                 step = LadderProgress.step(threshold ? .threshold : .intervals, minutes: m)
@@ -385,8 +477,9 @@ enum SolverContent {
         return out
     }
 
-    /// The race itself. Its effort word follows the distance (NOOP: up to 10 km hard, up to the half marathon at
-    /// threshold, longer races tempo); minutes from the target time when there is one.
+    /// The race itself. Its effort word follows the distance for runs (NOOP: up to 10 km hard, up to the half marathon
+    /// at threshold, longer races tempo) and the same split in minutes for other sports (up to 70 minutes hard, up to
+    /// 150 threshold); minutes from the target time when there is one.
     /// NOOP: the pace used only to block calendar time for a race with neither a target time nor a critical speed,
     /// a conservative 7 minutes per kilometre. It is never shown as a prediction.
     static let calendarMinutesPerKm = 7.0
@@ -395,26 +488,67 @@ enum SolverContent {
     /// critical speed (Smyth 2020, the slowest sustained share, so the block is long enough), else the NOOP pace.
     static func raceMinutes(goal: StudioGoal, profile: AthleteProfile) -> Int {
         if let t = goal.targetTimeS { return t / 60 }
+        if let several = goal.multisport {
+            return MultisportContent.legMinutes(several.format, profile: profile).reduce(0, +)
+                + several.format.transitionMinutes
+        }
         guard let d = goal.distanceM, d > 0 else { return 0 }
-        if goal.family ?? .running == .running, let cs = profile.criticalSpeed?.value, cs > 0 {
+        let family = goal.family ?? .running
+        if family != .running {
+            // The Studio's round planning pace of the sport: a ride is not timed at a runner's pace.
+            return Int((d / 1000 * (StudioDuration.defaultPaceSPerKm[family] ?? calendarMinutesPerKm * 60) / 60)
+                .rounded(.up))
+        }
+        if let cs = profile.criticalSpeed?.value, cs > 0 {
             return Int((d / (cs * PlanSolver.marathonShareOfCS.mean) / 60).rounded(.up))
         }
         return Int((d / 1000 * calendarMinutesPerKm).rounded(.up))
     }
 
+    /// The race as the plan holds it: one session, or one for each leg of a race of several sports.
+    static func raceDay(id: String, goal: StudioGoal, weekday: TrainingWeekday, profile: AthleteProfile,
+                        isPrimary: Bool) -> [StudioSession] {
+        if let several = goal.multisport {
+            return MultisportContent.race(several.format, id: id, goal: goal, weekday: weekday, profile: profile,
+                                          isPrimary: isPrimary)
+        }
+        return [race(id: id, goal: goal, weekday: weekday, profile: profile, isPrimary: isPrimary)]
+    }
+
     static func race(id: String, goal: StudioGoal, weekday: TrainingWeekday, profile: AthleteProfile,
                      isPrimary: Bool) -> StudioSession {
         let d = goal.distanceM ?? 0
-        let effort: StudioEffort = d <= 10_000 ? .hard : (d <= 21_100 ? .threshold : .tempo)
+        let time = raceMinutes(goal: goal, profile: profile)
+        let effort: StudioEffort = goal.family ?? .running == .running
+            ? (d <= 10_000 ? .hard : (d <= 21_100 ? .threshold : .tempo))
+            : (time <= 70 ? .hard : (time <= 150 ? .threshold : .tempo))
         let work = StudioStep(id: "\(id)-race", role: .work, length: d > 0 ? .meters(d) : .open,
                               target: .effort(effort), cue: "race")
         let steps = [StudioStep(id: "\(id)-warm", role: .warmup, length: .seconds(600), target: .effort(.easy)), work,
                      StudioStep(id: "\(id)-cool", role: .cooldown, length: .open, target: .effort(.recovery))]
-        let minutes = 10 + raceMinutes(goal: goal, profile: profile)
+        let minutes = 10 + time
         return StudioSession(id: id, family: goal.family ?? .running, effort: effort, title: StudioSessionTitle.race.english(goal.family ?? .running), weekday: weekday,
                              minutes: minutes, isKey: true, serves: [goal.id],
                              content: .endurance(StudioEndurance(steps: steps)),
                              reasons: [.raceDay] + (isPrimary ? [.servesPrimaryGoal] : []))
+    }
+
+    /// A session turned into an easy one of `minutes`, for the days around a race on the way.
+    static func easier(_ s: StudioSession, minutes: Int, profile: AthleteProfile) -> StudioSession {
+        guard case .endurance = s.content else { return s }
+        var out = s
+        out.effort = .easy
+        out.isKey = false
+        out.title = StudioSessionTitle.easy.english(s.family)
+        out.minutes = max(10, minutes)
+        out.content = .endurance(StudioEndurance(steps: [
+            StudioStep(id: "\(s.id)-steady", role: .steady, length: .seconds(max(10, minutes) * 60),
+                       target: target(.easy, cs: s.family == .running ? profile.criticalSpeed : nil,
+                                      cp: s.family == .cycling ? profile.criticalPower : nil)),
+        ]))
+        out.reasons = s.reasons.filter { ![.keyLongSession, .keyIntervals, .easyVolume, .fieldTest].contains($0) }
+            + [.easyVolume]
+        return out
     }
 
     /// A field test in place of a quality session: twelve minutes hard for runners (Cooper), a brisk mile for walkers
@@ -462,7 +596,7 @@ enum SolverContent {
         return (total > 0 ? Double(easy) / Double(total) : 1, total / 60)
     }
 
-    /// Shortens the hard work of quality sessions (one repeat or block at a time, never below three repeats) while
+    /// Shortens the work of quality sessions (one repeat or block at a time, never below three repeats) while
     /// the week's easy share sits under `easyShareFloor(weeklyEnduranceMinutes:)`.
     static func keepEasyShare(_ week: [StudioSession]) -> [StudioSession] {
         var out = week
@@ -470,7 +604,8 @@ enum SolverContent {
             let (share, minutes) = easyShare(out)
             guard share < StudioConstants.easyShareFloor(weeklyEnduranceMinutes: minutes) else { break }
             var changed = false
-            for i in out.indices where out[i].isKey && out[i].effort.isHard {
+            for i in out.indices where out[i].isKey && out[i].effort > .easy
+                && (out[i].effort.isHard || [.running, .cycling].contains(out[i].family)) {
                 guard case .endurance(var e) = out[i].content else { continue }
                 if let g = e.steps.firstIndex(where: { $0.isGroup && $0.repeats > 3 }) {
                     e.steps[g].repeats -= 1

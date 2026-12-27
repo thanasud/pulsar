@@ -284,4 +284,41 @@ final class CircadianEngineTests: XCTestCase {
         XCTAssertEqual(scheduleAligned.offsetVsScheduleMinutes, 0)
         XCTAssertGreaterThan(abs(windowOffset), 1.0)
     }
+
+    // MARK: - Hourly profile
+
+    /// Heart rate peaking at a known clock time, averaged by the hour as the store does it.
+    private func hourMeans(peak: Double, days: Int, tz: Int = 0) -> [(ts: Int, bpm: Double)] {
+        (0 ..< days * 24).map { h in
+            let bpm = (0 ..< 60).map { m -> Double in
+                let clock = Double(h) + (Double(m) + 0.5) / 60 + Double(tz) / 3_600
+                return 65 + 10 * cos(2 * Double.pi * (clock - peak) / 24)
+            }.reduce(0, +) / 60
+            return (ts: h * 3_600, bpm: bpm)
+        }
+    }
+
+    func testHourMeansRecoverTheTimeOfThePeak() throws {
+        for tz in [0, 7_200, 19_800, 20_700, 45_900, -12_600] {   // UTC, +02:00, +05:30, +05:45, +12:45, -03:30
+            for peak in stride(from: 0.4, to: 24, by: 1.7) {
+                let (bins, _) = CircadianEngine.hourlyProfile(hourMeans(peak: peak, days: 14, tz: tz), tzOffsetSeconds: tz)
+                let fit = try XCTUnwrap(CircadianEngine.cosinor(bins))
+                XCTAssertEqual(CircadianEngine.signedHourDelta(from: peak, to: fit.acrophaseHours), 0, accuracy: 1.0 / 60)
+            }
+        }
+    }
+
+    func testAClockOnScheduleReadsNoOffset() throws {
+        // The low 2.5 h before a 07:00 wake is 04:30, so the peak is at 16:30.
+        let (bins, days) = CircadianEngine.hourlyProfile(hourMeans(peak: 16.5, days: 14), tzOffsetSeconds: 0)
+        let estimate = try XCTUnwrap(CircadianEngine.estimatePhase(bins: bins, daysObserved: days, habitualWakeHour: 7))
+        XCTAssertEqual(estimate.offsetVsScheduleMinutes, 0, accuracy: 1)
+    }
+
+    func testHourlyProfileUsesLocalHoursAndOnlyFilledOnes() {
+        let (bins, days) = CircadianEngine.hourlyProfile([(ts: 864_000, bpm: 50), (ts: 950_400, bpm: 70)],
+                                                         tzOffsetSeconds: -5 * 3_600)
+        XCTAssertEqual(bins, [.init(hour: 19.5, activity: 60)])
+        XCTAssertEqual(days, 2)
+    }
 }

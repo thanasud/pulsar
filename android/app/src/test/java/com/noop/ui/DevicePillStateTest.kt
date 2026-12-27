@@ -47,6 +47,17 @@ class DevicePillStateTest {
         )
     }
 
+    /** The strap in use without a link is not "Active": that green word read as connected. */
+    @Test
+    fun strapWithoutALink_saysSo() {
+        assertEquals("Not connected", devicePillState(
+            isArchived = false, isActive = true, isReconnecting = false,
+            bondRefused = false, isLiveConnected = false, expectsLink = true).label)
+        assertEquals("Active · Live", devicePillState(
+            isArchived = false, isActive = true, isReconnecting = false,
+            bondRefused = false, isLiveConnected = true, expectsLink = true).label)
+    }
+
     @Test
     fun nonActiveAndArchived() {
         assertEquals(

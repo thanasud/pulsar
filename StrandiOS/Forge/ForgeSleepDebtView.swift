@@ -24,6 +24,14 @@ struct ForgeSleepDebtView: View {
     @State private var span: Span = .fortnight
     @State private var napMinByDay: [String: Double]?
 
+    /// `napMinByDay` is the nap credit the Sleep page's model already holds (`SleepModel.napSleepMinByDay`), so the
+    /// page draws on its first frame; without it the page works the credit out from `groups` itself.
+    init(groups: [[CachedSleepSession]], habitualMidsleepSec: Int?, napMinByDay: [String: Double]? = nil) {
+        self.groups = groups
+        self.habitualMidsleepSec = habitualMidsleepSec
+        _napMinByDay = State(initialValue: napMinByDay)
+    }
+
     enum Span: Int, CaseIterable, Identifiable {
         case fortnight = 14, month = 30, quarter = 90
         var id: Int { rawValue }
@@ -38,6 +46,7 @@ struct ForgeSleepDebtView: View {
 
     var body: some View {
         ScrollView {
+<<<<<<< HEAD
             LoadingFade(loaded: napMinByDay != nil) {
                 PageLoading(what: "Loading your sleep history…", title: "Reading your sleep history", symbol: "moon.fill")
             } content: {
@@ -56,6 +65,24 @@ struct ForgeSleepDebtView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 4)
                     }
+=======
+            VStack(alignment: .leading, spacing: 14) {
+                if let napMinByDay, repo.loaded {
+                    let summary = summary(napMinByDay: napMinByDay, today: Repository.localDayKey(Date()))
+                    headline(summary)
+                    Picker("Span", selection: $span) {
+                        ForEach(Span.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    chartCard(summary)
+                    figures(summary)
+                    Text("A short night adds to the debt and a longer one pays it back. Only your last 14 nights with sleep count, the recent ones most.")
+                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 4)
+                } else {
+                    ForgePageLoading(cards: 2)
+>>>>>>> v13.2.0-dx
                 }
             }
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 32)
@@ -63,6 +90,9 @@ struct ForgeSleepDebtView: View {
         .background(ForgeBackground(tab: .sleep))
         .forgeDetailBar(title: String(localized: "Sleep debt"), showsTitle: true)
         .task(id: repo.refreshSeq) {
+            // The credit comes from `groups`, which a refresh does not change here, so a map handed over by the
+            // Sleep page (or read once) is already the answer.
+            guard napMinByDay == nil else { return }
             let groups = groups, habitual = habitualMidsleepSec
             // The same nap credit the card's ledger counts; decoding every day's blocks stays off the main thread.
             napMinByDay = await Task.detached(priority: .userInitiated) {
@@ -180,9 +210,8 @@ struct ForgeSleepDebtView: View {
                     }
                 }
                 .frame(height: 180)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("Sleep debt night by night"))
-                .accessibilityValue(Text(spokenSummary(s)))
+                .spokenChart(String(localized: "Sleep debt night by night"),
+                             .dated(plotted.map { (date: $0.date, value: $0.hours * 60) }), as: .duration)
                 if s.points.last.map({ $0.segment > 0 }) ?? false {
                     Text("Gaps are nights without a record.")
                         .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
@@ -191,11 +220,6 @@ struct ForgeSleepDebtView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .forgeCard(radius: ForgeRadius.card, padding: 16)
-    }
-
-    private func spokenSummary(_ s: SleepDebtHistory.Summary) -> String {
-        let highest = s.points.map(\.debtMin).max() ?? 0
-        return String(localized: "Highest \(ForgeSleepView.durationText(highest)), now \(ForgeSleepView.durationText(s.currentDebtMin ?? 0))")
     }
 
     // MARK: Figures

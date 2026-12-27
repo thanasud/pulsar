@@ -10,6 +10,17 @@ import StrandAnalytics
 /// alarm in two formats.
 enum NextStrapAlarm {
 
+    /// The wake window handed to the Apple Watch when it is the active device (NOOP without a strap, 2026-12-09):
+    /// the watch rings at the set time and keeps ringing until it is stopped, at most ten minutes. A plain alarm,
+    /// not a smart one: the watch app cannot read sleep stages while the night is running.
+    static let watchRingMinutes = 10
+    static func watchWindow(fire: Date?) -> [Double]? {
+        guard let fire else { return nil }
+        let t = fire.timeIntervalSince1970
+        return [t, t + Double(watchRingMinutes * 60)]
+    }
+
+
     /// Whether an alarm set in NOOP reaches the strap at all. A WHOOP 5/MG only takes one with the Puffin
     /// experiments on; without them nothing buzzes, so nothing may promise that it will.
     static func willArm(whoop5Detected: Bool) -> Bool {
@@ -45,6 +56,24 @@ enum NextStrapAlarm {
                      followsPhone: Bool = false, phoneAlarmEpoch: Int? = nil, from now: Date) -> Date? {
         resolve(enabled: enabled, willArm: willArm, minutes: minutes, weekdays: weekdays, overrides: overrides,
                 followsPhone: followsPhone, phoneAlarmEpoch: phoneAlarmEpoch, from: now).fire
+    }
+
+    /// The next fire from the stored settings, for the screens that only state it (Today's header and Tonight card, the
+    /// Sleep page). The caller's clock goes in, so lines drawn from one tick name one moment.
+    @MainActor static func next(_ behavior: BehaviorStore, whoop5Detected: Bool, from now: Date) -> Date? {
+        date(enabled: behavior.smartAlarmEnabled, willArm: willArm(whoop5Detected: whoop5Detected),
+             minutes: behavior.smartAlarmMinutes, weekdays: behavior.smartAlarmWeekdays,
+             overrides: WindDownNudge.perDayWakeOverrides, followsPhone: behavior.smartAlarmFollowsPhone,
+             phoneAlarmEpoch: behavior.phoneAlarmEpoch, from: now)
+    }
+
+    /// What a bedtime card says about the alarm: "Alarm 7:00", with the weekday when it rings more than a day from now,
+    /// or that none is set. The planned wake time the bedtime counts back from is not an alarm and is never named here.
+    static func statement(for fire: Date?, now: Date, calendar: Calendar = .current, style: Style = .app) -> String {
+        guard let fire else { return String(localized: "No alarm set") }
+        let soon = fire.timeIntervalSince(now) <= 24 * 3600
+        let time = style.format(fire, skeleton: soon ? "" : "EEE", calendar: calendar)
+        return String(localized: "Alarm \(time)")
     }
 
     /// How a time of day reads under the Clock setting.

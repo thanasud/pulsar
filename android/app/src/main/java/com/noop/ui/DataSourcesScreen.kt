@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.SettingsInputAntenna
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material.icons.filled.LinkOff
@@ -114,7 +115,7 @@ import kotlinx.coroutines.withContext
  *                     wired to ActivityResult document launchers.
  */
 @Composable
-fun DataSourcesScreen(vm: AppViewModel) {
+fun DataSourcesScreen(vm: AppViewModel, onOpenIntervalsICU: (() -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val live by vm.live.collectAsStateWithLifecycle()
@@ -222,6 +223,11 @@ fun DataSourcesScreen(vm: AppViewModel) {
     // Why the last Health Connect attempt went nowhere, on the card rather than in a toast that is gone
     // before the wearer has read it. Null while nothing has gone wrong.
     var hcNote by remember { mutableStateOf<String?>(null) }
+    // How the last Health Connect import ended, under its button, as iOS says how the Apple Health history import
+    // ended (package E, 2026-12-17): the days in the chosen time that now hold Health Connect data. Null until an
+    // import started here has finished; `hcDoneDays` null when the count could not be read.
+    var hcDone by remember { mutableStateOf(false) }
+    var hcDoneDays by remember { mutableStateOf<Int?>(null) }
     // ah-delete (#616): drives the "Remove Apple Health imported data" confirm dialog.
     var confirmDeleteApple by remember { mutableStateOf(false) }
     var confirmDisconnectHc by remember { mutableStateOf(false) }
@@ -234,11 +240,12 @@ fun DataSourcesScreen(vm: AppViewModel) {
      * screen's own scope and died with the composition. What stays here is what is this screen's:
      * the busy flag and the counts.
      */
-    fun runImport(block: suspend () -> ImportSummary) {
+    fun runImport(onFinished: (suspend (ImportSummary) -> Unit)? = null, block: suspend () -> ImportSummary) {
         val started = ImportRunner.run(context, vm, onDone = { summary ->
             refreshCounts()
             startedHere = false
             Toast.makeText(context, summary.message, Toast.LENGTH_LONG).show()
+            onFinished?.invoke(summary)
         }, block = block)
         if (started) {
             startedHere = true
@@ -337,7 +344,16 @@ fun DataSourcesScreen(vm: AppViewModel) {
                 // An earlier refusal's note must not stay under a card whose import is now running: that is
                 // one card stating two different things about the same grant.
                 hcNote = null
-                runImport { HealthConnectImporter.importAll(context, vm.repo, ProfileStore.from(context).heightCm) }
+                hcDone = false
+                runImport(onFinished = { summary ->
+                    // A failed import keeps its own note and problems below; the end line says only what was kept.
+                    if (!summary.failed) {
+                        val today = java.time.LocalDate.now()
+                        val from = today.minusMonths(NoopPrefs.importMonths(context)).toString()
+                        hcDoneDays = runCatching { vm.repo.appleDailyCount("health-connect", from, today.toString()) }.getOrNull()
+                        hcDone = true
+                    }
+                }) { HealthConnectImporter.importAll(context, vm.repo, ProfileStore.from(context).heightCm) }
             } else {
                 hcNote = context.getString(R.string.cx_hc_not_granted)
                 Toast.makeText(context, context.getString(R.string.cx_hc_not_granted), Toast.LENGTH_LONG).show()
@@ -592,7 +608,7 @@ fun DataSourcesScreen(vm: AppViewModel) {
                     null -> uiString(R.string.strap_sharing_status_unknown)
                 },
                 style = NoopType.footnote,
-                color = if (strapSharing == true) Palette.statusWarning else Palette.textTertiary,
+                color = if (strapSharing == true) Palette.statusWarningForeground else Palette.textTertiary,
             )
             // Hidden only once the strap itself has said it is not sharing. While that is unknown the
             // button stays, because "we have not asked" is the state a stranded strap sits in and the one
@@ -729,7 +745,13 @@ fun DataSourcesScreen(vm: AppViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                 ) { startHealthConnect() }
                 hcNote?.let {
-                    Text(it, style = NoopType.footnote, color = Palette.statusWarning,
+                    Text(it, style = NoopType.footnote, color = Palette.statusWarningForeground,
+                         modifier = Modifier.fillMaxWidth())
+                }
+                if (hcDone && importProgress == null) {
+                    Text(hcDoneDays?.let { uiPlural(R.plurals.w2_hc_import_done_days, it, it) }
+                             ?: uiString(R.string.w2_hc_import_done),
+                         style = NoopType.footnote, color = Palette.textSecondary,
                          modifier = Modifier.fillMaxWidth())
                 }
                 // Where the import has got to, on the page it was started from. The same sentence the
@@ -750,7 +772,7 @@ fun DataSourcesScreen(vm: AppViewModel) {
                         Text(
                             uiString(R.string.forge_import_problems_title),
                             style = NoopType.subhead,
-                            color = Palette.statusWarning,
+                            color = Palette.statusWarningForeground,
                         )
                         importProblems.forEach { problem ->
                             val type = problem.kindKey?.let { key ->
@@ -957,6 +979,40 @@ fun DataSourcesScreen(vm: AppViewModel) {
         }
         }
 
+        // --- intervals.icu (the wearer's own account; the page under Settings opens from here) ---
+        if (onOpenIntervalsICU != null) item {
+        SourceCard(
+            title = uiString(R.string.icu_title),
+            icon = Icons.Filled.Sync,
+            tint = Palette.accent,
+            subtitle = uiString(R.string.icu_ds_subtitle),
+        ) {
+            var icuConnected by remember { mutableStateOf(false) }
+            var icuName by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(Unit) {
+                withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    icuConnected = com.noop.core.CoreIntervalsICU.connected(context)
+                    icuName = com.noop.core.CoreIntervalsICU.athleteName(context)
+                }
+            }
+            StatePill(
+                title = when {
+                    !icuConnected -> uiString(R.string.icu_not_connected)
+                    icuName != null -> uiString(R.string.icu_connected_as, icuName ?: "")
+                    else -> uiString(R.string.icu_connected)
+                },
+                tone = if (icuConnected) StrandTone.Accent else StrandTone.Neutral,
+                showsDot = true,
+            )
+            BackupButton(
+                label = uiString(R.string.icu_open),
+                icon = Icons.Filled.Sync,
+                enabled = true,
+                modifier = Modifier.fillMaxWidth(),
+            ) { onOpenIntervalsICU() }
+        }
+        }
+
         // --- Lifting log (Hevy CSV / Liftosaur JSON) ---
         item {
         SourceCard(
@@ -1066,7 +1122,7 @@ fun DataSourcesScreen(vm: AppViewModel) {
                 StatePill(title = uiString(R.string.l10n_data_sources_screen_off_e3de5ab0), tone = StrandTone.Neutral, showsDot = false)
             }
             hrBroadcastStatus?.let { note ->
-                Text(note, style = NoopType.footnote, color = Palette.statusWarning)
+                Text(note, style = NoopType.footnote, color = Palette.statusWarningForeground)
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1120,7 +1176,7 @@ fun DataSourcesScreen(vm: AppViewModel) {
                     Text(
                         uiString(R.string.l10n_data_sources_screen_broadcast_hr_is_on_your_strap_0ad5368a),
                         style = NoopType.caption,
-                        color = Palette.statusWarning,
+                        color = Palette.statusWarningForeground,
                     )
                 }
             }

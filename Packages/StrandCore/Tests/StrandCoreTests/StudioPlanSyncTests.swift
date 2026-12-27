@@ -28,23 +28,21 @@ final class StudioPlanSyncTests: XCTestCase {
                    createdAt: 1)
     }
 
-    func testActivatingTakesThePlanUpAndStandsTheOthersDown() async throws {
+    func testActivatingTakesThePlanUpAndLeavesTheOtherPlansRunning() async throws {
         let store = try await WhoopStore.inMemory()
         // A strength program being followed, a walking plan with its coming days, and another Studio plan.
+        // Only the other Studio plan rests: the programme and the walking plan carry on (owner 2026-12-21).
         let strength = TrainingProgram(title: "Push pull legs", isActive: true)
         try await store.upsertTrainingPlan(strength, routines: [TrainingRoutine(title: "Push", programId: strength.id)])
         let walk = LadderPlan(kind: .walk, weekdays: [.monday, .thursday], startedOn: "2026-12-01")
-        let settings = [walk.kind.settingsKey: walk.encoded()]
         _ = await LadderPlanSync.sync(store: store, plan: walk, today: today, holdProgression: false, lightWeek: false)
         try await store.saveStudioPlan(plan("Q"), status: .active)
         _ = try await StudioPlanSync.refresh(store: store, today: today, now: 5)
         try await store.saveStudioPlan(plan())
 
-        let result = try await StudioPlanSync.activate(store: store, planId: "P", today: today, now: 10) { settings[$0] }
+        let result = try await StudioPlanSync.activate(store: store, planId: "P", today: today, now: 10)
         let activation = try XCTUnwrap(result)
         XCTAssertEqual(activation.rested, ["Q"])
-        XCTAssertEqual(activation.stoodDownPrograms, [strength.id.uuidString])
-        XCTAssertEqual(activation.ladderSettingKeysToClear, ["training.walkPlan"])
         XCTAssertEqual(activation.refresh?.written, 8, "two sessions a week, four weeks")
         XCTAssertEqual(activation.refresh?.routinesWritten, 4)
 
@@ -53,14 +51,14 @@ final class StudioPlanSyncTests: XCTestCase {
         let rested = try await store.studioPlan(id: "Q")
         XCTAssertEqual(rested?.status, .resting)
         let programs = try await store.trainingPrograms()
-        XCTAssertFalse(try XCTUnwrap(programs.first { $0.id == strength.id }).isActive)
+        XCTAssertTrue(try XCTUnwrap(programs.first { $0.id == strength.id }).isActive, "the followed programme carries on")
         let carrier = try XCTUnwrap(programs.first { $0.id == StudioMaterialize.programId(planId: "P") })
         XCTAssertFalse(carrier.isActive, "the routines' holder never places them by weekday")
         XCTAssertTrue(StudioPlanSync.isCarrier(carrier))
         XCTAssertFalse(StudioPlanSync.isCarrier(strength))
 
         let walks = try await store.plannedDays(from: today, to: "2026-12-31", source: .walkPlan)
-        XCTAssertTrue(walks.isEmpty, "the walking plan's open days are gone")
+        XCTAssertFalse(walks.isEmpty, "the walking plan keeps its coming days")
         let studio = try await store.plannedDays(from: "2026-12-01", to: "2026-12-31", source: .studio)
         XCTAssertEqual(studio.map(\.id), ["studio:P:0:r1", "studio:P:0:s1", "studio:P:1:r1", "studio:P:1:s1",
                                           "studio:P:2:r1", "studio:P:2:s1", "studio:P:3:r1"],
@@ -71,7 +69,8 @@ final class StudioPlanSyncTests: XCTestCase {
         XCTAssertEqual(routines.first?.exercises.first?.sets.first?.targetWeightKg, 100)
 
         let week = try await store.trainingPlan(today: today)
-        XCTAssertTrue(week.routines.isEmpty, "no active program places the Studio routines")
+        XCTAssertTrue(week.routines.allSatisfy { $0.programId == strength.id },
+                      "the followed programme still places its own routines, never the Studio's")
     }
 
     func testARefreshWithNothingNewWritesNothing() async throws {
@@ -138,5 +137,30 @@ final class StudioPlanSyncTests: XCTestCase {
         XCTAssertEqual(status, .resting)
         let none = try await StudioPlanSync.refresh(store: store, today: today, now: 31)
         XCTAssertNil(none, "no plan is active")
+    }
+
+    /// The plans card's start for a strength session: the carrier rests, so the followed programme's routines never
+    /// held the Studio's, and no Start showed (owner 2026-12-21).
+    func testTodaysStrengthRoutineIsThereToStartUntilItIsAnswered() async throws {
+        let store = try await WhoopStore.inMemory()
+        let friday = "2026-12-11"
+        try await store.saveStudioPlan(plan(), status: .active)
+        _ = try await StudioPlanSync.refresh(store: store, today: friday, now: 10)
+        let week = try await store.trainingPlan(today: friday)
+        XCTAssertTrue(week.routines.isEmpty, "the one plan still never places them by weekday")
+
+        let open = await StudioPlanSync.todayRoutines(store: store, today: friday, now: 10)
+        XCTAssertEqual(open.map(\.id), [StudioMaterialize.routineId(planId: "P", week: 0, sessionId: "s1")])
+        let found = StudioMaterialize.routine(of: lift(), planId: "P", week: 0, among: open)
+        XCTAssertEqual(found?.title, "Lower body")
+        let wednesday = await StudioPlanSync.todayRoutines(store: store, today: today, now: 10)
+        XCTAssertTrue(wednesday.isEmpty, "the run day has no routine")
+
+        let fetched = try await store.plannedDay(id: "studio:P:0:s1")
+        var done = try XCTUnwrap(fetched)
+        done.status = .done
+        try await store.upsertPlannedDays([done])
+        let after = await StudioPlanSync.todayRoutines(store: store, today: friday, now: 10)
+        XCTAssertTrue(after.isEmpty, "an answered session starts no more")
     }
 }

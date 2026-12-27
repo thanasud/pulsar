@@ -143,6 +143,13 @@ enum StrengthHistoryReader {
     /// duplicating the set list. `fusion` reads the fused training sessions of the same window.
     static func read(store: WhoopStore, days: Int, now: Int = Int(Date().timeIntervalSince1970),
                      fusion: @escaping @Sendable () async -> TrainingSessionFusionResult) async -> ResolvedStrengthHistory {
+        // The fusion lists the native sessions of the same window; read together they are decoded once.
+        await WhoopStore.sharingReads { await sharedRead(store: store, days: days, now: now, fusion: fusion) }
+    }
+
+    private static func sharedRead(store: WhoopStore, days: Int, now: Int,
+                                   fusion: @escaping @Sendable () async -> TrainingSessionFusionResult) async
+        -> ResolvedStrengthHistory {
         let from = now - days * 86_400
         async let importedRead = Self.pagedStrengthWorkouts(store: store, from: from, to: now + 86_400)
         async let templateRead = store.strengthExerciseTemplates()

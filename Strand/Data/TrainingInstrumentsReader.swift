@@ -1,6 +1,7 @@
 import Foundation
 import StrandAnalytics
 import StrandCore
+import WhoopProtocol
 import WhoopStore
 
 /// The Lab instruments of Training Load phase 2 (Q19, Q35), read from the store for the Lab card: the pulse at
@@ -33,6 +34,20 @@ enum TrainingInstrumentsReader {
         let timeline: Timeline
     }
 
+    /// The samples in [from, to] of a trace sorted by time: what the store answers for that range.
+    static func cut(_ samples: [HRSample], from: Int, to: Int) -> [HRSample] {
+        func firstIndex(_ isPast: (Int) -> Bool) -> Int {
+            var low = 0, high = samples.count
+            while low < high {
+                let middle = (low + high) / 2
+                if isPast(samples[middle].ts) { high = middle } else { low = middle + 1 }
+            }
+            return low
+        }
+        let first = firstIndex { $0 >= from }
+        return Array(samples[first..<max(first, firstIndex { $0 > to })])
+    }
+
     static func read(reader: StoreReader, maxHR: Double, dismissedWorkoutSpans: [String], firstWeekday: Int,
                      appleVO2Weekly: [(start: String, value: Double)], days: [DailyMetric],
                      now: Int = Int(Date().timeIntervalSince1970)) async -> Snapshot {
@@ -43,11 +58,14 @@ enum TrainingInstrumentsReader {
         let weekOf: (String) -> String = { TrainingGuidanceReader.weekStart($0, firstWeekday: firstWeekday) }
         var cadenceSessions: [(day: String, minutes: [FitnessInstruments.WalkMinute])] = []
         var recoverySessions: [(day: String, dropAfterOneMinute: Double)] = []
+        // The traces read for the sessions; a recording's kilometres lie inside its own session's trace.
+        var traces: [(from: Int, to: Int, samples: [HRSample])] = []
         for session in fusion.sessions where session.kind != .strength {
             let row = session.row
             guard row.endTs - row.startTs >= 600 else { continue }
             let day = AnalyticsEngine.dayString(row.startTs, offsetSec: offset)
             let hr = await reader.hrSamples(from: row.startTs, to: row.endTs + 6 * 60, limit: Int.max)
+            traces.append((row.startTs, row.endTs + 6 * 60, hr))
             if let r = HeartRateRecovery.calculate(samples: hr, workoutStart: row.startTs, workoutEnd: row.endTs,
                                                    maxHR: maxHR), let one = r.after1Minute {
                 recoverySessions.append((day, Double(r.endHR - one)))
@@ -80,7 +98,13 @@ enum TrainingInstrumentsReader {
                     for split in rec.timeline.splits ?? [] {
                         guard let dist = split.distanceM, dist >= 900, split.endSeconds > split.startSeconds else { continue }
                         let start = rec.row.startTs + Int(split.startSeconds), end = rec.row.startTs + Int(split.endSeconds)
-                        let hr = await reader.hrSamples(from: start, to: end, limit: Int.max).map(\.bpm).filter { $0 > 0 }
+                        let samples: [HRSample]
+                        if let trace = traces.first(where: { $0.from <= start && $0.to >= end }) {
+                            samples = cut(trace.samples, from: start, to: end)
+                        } else {
+                            samples = await reader.hrSamples(from: start, to: end, limit: Int.max)
+                        }
+                        let hr = samples.map(\.bpm).filter { $0 > 0 }
                         guard hr.count >= 60 else { continue }
                         splits.append(FitnessInstruments.Split(
                             secondsPerKm: (split.endSeconds - split.startSeconds) / (dist / 1000),

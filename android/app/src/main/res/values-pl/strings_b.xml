@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forge_b_undo">Cofnij</string>
+    <string name="forge_b_deleted">Usunięto: %1$s</string>
+    <string name="forge_b_removed">Usunięto: %1$s</string>
+    <string name="forge_b_not_deleted_entry">Nie usunięto. Twój wpis nadal tam jest.</string>
+    <string name="forge_b_not_deleted_meal">Nie usunięto. Twój posiłek nadal tam jest.</string>
+    <string name="forge_b_not_deleted_weigh_in">Nie usunięto. Twój pomiar wagi nadal tam jest.</string>
+    <string name="forge_b_not_deleted_workout">Nie usunięto. Twój trening nadal tam jest.</string>
+    <string name="forge_b_not_deleted_workouts">Nie usunięto. Twoje treningi nadal tam są.</string>
+    <string name="forge_b_not_removed_intake">Nie usunięto. Twój wpis nadal tam jest.</string>
+    <string name="forge_b_delete_meal_title">Usunąć %1$s?</string>
+    <plurals name="forge_b_delete_meal_body">
+        <item quantity="one">Znika %d produkt tego posiłku. Zaraz po tym możesz to cofnąć.</item>
+        <item quantity="few">Znikają %d produkty tego posiłku. Zaraz po tym możesz to cofnąć.</item>
+        <item quantity="many">Znika %d produktów tego posiłku. Zaraz po tym możesz to cofnąć.</item>
+        <item quantity="other">Znika %d produktu tego posiłku. Zaraz po tym możesz to cofnąć.</item>
+    </plurals>
+    <string name="forge_b_amount_estimated">%1$s, szacunkowo</string>
+    <string name="forge_b_quick_not_saved">Nie zapisano. Twój wpis nadal tu jest, spróbuj ponownie.</string>
+    <plurals name="forge_b_discard_items">
+        <item quantity="one">Odrzucić %d pozycję?</item>
+        <item quantity="few">Odrzucić %d pozycje?</item>
+        <item quantity="many">Odrzucić %d pozycji?</item>
+        <item quantity="other">Odrzucić %d pozycji?</item>
+    </plurals>
+    <string name="forge_b_discard_body">W koszyku nic jeszcze nie zapisano.</string>
+    <string name="forge_b_discard">Odrzuć</string>
+    <string name="forge_b_keep_adding">Dodawaj dalej</string>
+    <plurals name="forge_b_delete_workouts_title">
+        <item quantity="one">Usunąć %d trening?</item>
+        <item quantity="few">Usunąć %d treningi?</item>
+        <item quantity="many">Usunąć %d treningów?</item>
+        <item quantity="other">Usunąć %d treningu?</item>
+    </plurals>
+    <string name="forge_b_delete_workouts_body">Zaraz po tym możesz to cofnąć.</string>
+    <plurals name="forge_b_workouts_count">
+        <item quantity="one">%d trening</item>
+        <item quantity="few">%d treningi</item>
+        <item quantity="many">%d treningów</item>
+        <item quantity="other">%d treningu</item>
+    </plurals>
+    <string name="forge_b_rating_not_saved">Nie zapisano. Twoja odpowiedź została bez zmian, dotknij ponownie, by spróbować jeszcze raz.</string>
+</resources>

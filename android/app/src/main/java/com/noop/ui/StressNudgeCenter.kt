@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * central hook (Wave 3, in WhoopBleClient's offload/evaluateStress path) calls [present]; the Compose
  * StressCheckInCard observes [pending] and surfaces a dismissible card.
  *
- * NEVER an alarm, NEVER a push (unless the user separately opted into notifications), NEVER a diagnosis.
+ * Automatic check-ins also have a local notification that opens Breathe.
  *
  * A process-wide singleton (a plain object holding a StateFlow) so the BLE-layer hook and the Compose UI
  * share one instance without editing AppViewModel (Wave 3 only needs to call [present]).

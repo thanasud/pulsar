@@ -53,7 +53,7 @@ struct ForgeHelpView: View {
                                 .accessibilityAddTraits(.isHeader)
                             ForgeGroup {
                                 ForEach(Array(rows.enumerated()), id: \.element) { index, topic in
-                                    if index > 0 { ForgeRowDivider() }
+                                    if index > 0 { ForgeRowDivider(inset: ForgeRowDivider.menuInset) }
                                     ForgeHelpRow(topic: topic, tint: Self.tint(section)) {
                                         if let target = topic.target { router.open(help: target) }
                                     }
@@ -80,7 +80,7 @@ struct ForgeHelpView: View {
                 .autocorrectionDisabled()
                 .foregroundStyle(ForgeColor.text)
             if !query.isEmpty {
-                Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").tapArea(12) }
                     .accessibilityLabel(Text("Clear"))
             }
         }
@@ -112,12 +112,7 @@ struct ForgeHelpRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: topic.symbol)
-                .font(.system(.footnote, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint))
-                .accessibilityHidden(true)
+            MenuSymbolTile(symbol: topic.symbol, tint: tint)
             VStack(alignment: .leading, spacing: 4) {
                 Text(topic.title)
                     .font(.system(.callout, weight: .semibold))

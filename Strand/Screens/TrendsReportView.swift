@@ -1,6 +1,7 @@
 import SwiftUI
 import StrandDesign
 import StrandAnalytics
+import StrandCore
 import WhoopStore
 import Foundation
 
@@ -69,6 +70,8 @@ struct TrendsReportPage: View {
     /// SwiftUI environment lookup is not guaranteed to carry the live value. Defaults to `.stored`
     /// so a preview or a caller that has not resolved them still renders.
     var units: ReportDisplayUnits = .stored
+    /// The wearer's own records, when they added some (`AppointmentReportSections`).
+    var records: AppointmentReport.Content? = nil
 
     /// The fixed page width used for the PDF render. ~ A4 portrait at 72dpi-ish density.
     static let pageWidth: CGFloat = 612
@@ -82,6 +85,7 @@ struct TrendsReportPage: View {
                 headlines
                 metricCards
             }
+            if let records, !records.sections.isEmpty { AppointmentReportSections(content: records) }
             footer
         }
         .padding(NoopMetrics.space8)
@@ -291,7 +295,7 @@ struct TrendsReportPage: View {
     }
 
     func round1Text(_ x: Double) -> String {
-        String(format: "%.1f", (x * 10).rounded() / 10)
+        UnitFormatter.localizedMark(String(format: "%.1f", (x * 10).rounded() / 10))
     }
 
     /// "Jun 15" from "2026-06-15", via a pure ISO parse (no Calendar/locale). Reuses the
@@ -320,6 +324,9 @@ struct TrendsReportSheet: View {
     /// Stored daily stress series ("yyyy-MM-dd" → 0–3), for the Stress row (#457). Loaded
     /// once from the same "my-whoop" series the Stress screen reads; empty until it arrives.
     @State private var stressByDay: [String: Double] = [:]
+    /// The own records the wearer added to the report, remembered; none until they choose.
+    @AppStorage(AppointmentReportChoices.key) private var recordParts = ""
+    @State private var records: AppointmentReport.Content?
     // The same three keys every other screen reads, so the exported page agrees with what the user
     // has been looking at all month (#1637). Temperature has its own override on top of the
     // length/mass system, which is why both are needed to resolve it.
@@ -364,10 +371,15 @@ struct TrendsReportSheet: View {
         return f.string(from: Date())
     }
 
-    private func page(for report: RangeReport) -> TrendsReportPage {
+    private func readRecords() async -> AppointmentReport.Content? {
+        await repo.appointmentReport(parts: AppointmentReport.Part.chosen(recordParts),
+                                     from: range == .all ? "0000-01-01" : report.start, to: report.end)
+    }
+
+    private func page(for report: RangeReport, records: AppointmentReport.Content?) -> TrendsReportPage {
         TrendsReportPage(report: report, range: range,
                          series: seriesMap(start: report.start, end: report.end),
-                         generatedOn: generatedOn, units: units)
+                         generatedOn: generatedOn, units: units, records: records)
     }
 
     var body: some View {
@@ -392,11 +404,13 @@ struct TrendsReportSheet: View {
                         .foregroundStyle(StrandPalette.textTertiary)
                 }
 
+                AppointmentReportChoices(stored: $recordParts, content: records)
+
                 // A scaled-down live preview of the page so the user sees exactly what
                 // they'll get before exporting.
                 VStack(alignment: .leading, spacing: NoopMetrics.space2) {
                     Text("Preview").strandOverline()
-                    page(for: rpt)
+                    page(for: rpt, records: records)
                         .scaleEffect(0.46, anchor: .topLeading)
                         .frame(width: TrendsReportPage.pageWidth * 0.46,
                                height: 760 * 0.46, alignment: .topLeading)
@@ -439,14 +453,32 @@ struct TrendsReportSheet: View {
             let pts = await repo.series(key: "stress", source: "my-whoop")
             stressByDay = Dictionary(pts.map { ($0.day, $0.value) }, uniquingKeysWith: { _, b in b })
         }
+        .task(id: [recordParts, "\(range.rawValue)"]) {
+            let next = await readRecords()
+            if !Task.isCancelled { records = next }
+        }
     }
 
     @MainActor
     private func export(_ report: RangeReport) {
         guard !exporting else { return }
         exporting = true
+<<<<<<< HEAD
         let name = "Pulsar-trends-\(report.start)_to_\(report.end).pdf"
         TrendsReportRenderer.exportPDF(page: page(for: report), suggestedName: name)
+=======
+        let name = "NOOP-trends-\(report.start)_to_\(report.end).pdf"
+        Task { @MainActor in
+            // Read again for the file: the choice may have changed a moment ago, and what is shared is what is chosen.
+            let records = await readRecords()
+            write(report, records: records, name: name)
+        }
+    }
+
+    @MainActor
+    private func write(_ report: RangeReport, records: AppointmentReport.Content?, name: String) {
+        TrendsReportRenderer.exportPDF(page: page(for: report, records: records), suggestedName: name)
+>>>>>>> v13.2.0-dx
         exporting = false
         #if os(macOS)
         // macOS NSSavePanel is modal and has already returned by now, so closing the report sheet is fine.

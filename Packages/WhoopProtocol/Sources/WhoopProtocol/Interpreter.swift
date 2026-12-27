@@ -84,6 +84,9 @@ public struct ParsedFrame: Codable, Equatable {
     let raw = UInt16(f[off]) | (UInt16(f[off + 1]) << 8)
     return Int(Int16(bitPattern: raw))
 }
+@inline(__always) private func readI32(_ f: [UInt8], _ off: Int, _ limit: Int) -> Int? {
+    readU32(f, off, limit).map { Int(Int32(truncatingIfNeeded: $0)) }
+}
 
 @inline(__always) private func readF32(_ f: [UInt8], _ off: Int, _ limit: Int) -> Double? {
     guard off >= 0, off + 4 <= limit else { return nil }
@@ -113,6 +116,7 @@ private func readDType(_ f: [UInt8], _ off: Int, _ dtype: String, _ limit: Int) 
     case "u16": return readU16(f, off, limit)
     case "u32": return readU32(f, off, limit)
     case "i16": return readI16(f, off, limit)
+    case "i32": return readI32(f, off, limit)
     default: return nil
     }
 }
@@ -837,12 +841,15 @@ private func decodeWhoop5HistoricalV26(_ frame: [UInt8], fb: FieldBuilder, limit
     // #2019: the ABSOLUTE optical code the 24 values below are deltas FROM. The window is 25 samples,
     // not 24: sample 0 is this code and delta i produces sample i+1. Reading only the deltas and calling
     // them the waveform stored a derivative as if it were a signal, and discarded the DC level, which is
-    // the half an SpO2 ratio-of-ratios needs. Verified on the captured frame in the waveform tests:
-    // 378,307 here, a valid 20-bit code, against 24 deltas that are every one NEGATIVE, which no
-    // absolute optical reading can be.
-    if let base = readDType(frame, 23, "u32", limit) {
+    // the half an SpO2 ratio-of-ratios needs. The captured frame in the waveform tests reads 378,307.
+    //
+    // SIGNED. Read unsigned, a code just below zero comes out near 4.29 billion. On #2019 three straps
+    // carry negative bases in 1.2% to 12.9% of records, and on the one checked for it, base plus running
+    // sum lands nearest the next base across zero only when both are read signed (279 of 279 pairs). Its
+    // values also fit the signed 20-bit range `Whoop5RawOptical` documents for the v20 samples.
+    if let base = readDType(frame, 23, "i32", limit) {
         fb.add(23, 4, "ppg_base_code", "ppg", value: .int(base),
-               note: "absolute optical ADC code; ppg_waveform holds the deltas from it")
+               note: "absolute optical ADC code (signed); ppg_waveform holds the deltas from it")
     }
     var samples: [Int] = []
     for off in stride(from: 27, to: 75, by: 2) {
@@ -860,7 +867,7 @@ private func decodeWhoop5HistoricalV26(_ frame: [UInt8], fb: FieldBuilder, limit
     // block and @75/@79/@81/@82 trail it. (`@27…@75` is the proven waveform handled above.)
     //
     // @23 and @25 USED to be here, described as framing the block. They are not: #2019 identified
-    // @23…@27 as the window's absolute optical base, which `ppg_base_code` above now carries as one u32.
+    // @23…@27 as the window's absolute optical base, which `ppg_base_code` above now carries as one i32.
     // Leaving them would describe the same two bytes twice, once as an identified field and once as a
     // byte whose "meaning is not pinned", and the second reading is simply no longer true. A field
     // viewer showing both would invite someone to re-derive what has already been worked out.
@@ -1074,6 +1081,10 @@ private func decodeWhoop5CommandResponse(_ frame: [UInt8], fb: FieldBuilder, sch
             // say WHY - a different generation byte and a MOVED offset look identical from a log. Carry
             // the evidence instead; see `firmwareGateDiagnostic`.
             fb.parsed["fw_gate"] = .string(firmwareGateDiagnostic(payload: pay, nameEndIndex: i))
+        }
+        if let lock = HelloLockState.decode(payload: pay) {
+            fb.parsed["lock_state"] = .string(lock.state.rawValue)
+            if let counter = lock.counterSeconds { fb.parsed["lock_counter_s"] = .int(Int(counter)) }
         }
     }
 }

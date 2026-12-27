@@ -1,6 +1,8 @@
 package com.noop.data
 
+import com.noop.core.CoreThreads
 import com.noop.data.withTransaction
+import kotlinx.coroutines.withContext
 
 /**
  * Device-registry façade over [WhoopDao] + [WhoopDatabase] — the Android port of the Swift
@@ -91,7 +93,8 @@ class DeviceRegistry(
     suspend fun adoptSerialIdentity(activeId: String, serialId: String): Boolean {
         if (activeId == serialId) return false
         // The shared core holds the same recordings; they move first, so a failure leaves both stores as they were.
-        if (core != null && dao.pairedDevice(activeId) != null && !core.reKey(activeId, serialId)) return false
+        if (core != null && dao.pairedDevice(activeId) != null &&
+            !withContext(CoreThreads.store) { core.reKey(activeId, serialId) }) return false
         return transactor.run {
             val active = dao.pairedDevice(activeId) ?: return@run false
             val serial = dao.pairedDevice(serialId)
@@ -217,7 +220,7 @@ class DeviceRegistry(
     suspend fun deleteDeviceData(id: String) {
         // The shared core holds the same recordings (and the journal and water it owns); it is cleared first,
         // as Apple's `DeviceRegistry.forget` does, so a failure there leaves Room untouched too.
-        if (core != null) check(core.deleteData(id)) { "core delete failed for $id" }
+        if (core != null) check(withContext(CoreThreads.store) { core.deleteData(id) }) { "core delete failed for $id" }
         transactor.run {
             dao.deleteHrFor(id)
             dao.deleteRrFor(id)

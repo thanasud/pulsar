@@ -50,18 +50,25 @@ object OuraRespScale {
     fun breathsPerMin(raw: Int): Double = raw / MILLI_BPM_PER_BPM
 
     /**
-     * True when this device's `respSample` rows are the ring's per-window RATE (milli-bpm) rather than
-     * a WHOOP raw ADC waveform.
+     * True when this device's `respSample` rows are a per-window RATE (milli-bpm) rather than a WHOOP raw
+     * word. A watch read through a health platform stores its respiratory rate the same way (the core's
+     * `HealthStreamMapping`), so it counts too. Mirrors Swift `OuraRespScale.isRingRateStream`.
      */
-    fun isRingRateStream(deviceId: String): Boolean = DeviceBrandCatalog.isOura(deviceId)
+    fun isRingRateStream(deviceId: String): Boolean =
+        DeviceBrandCatalog.isOura(deviceId) || deviceId in HEALTH_PLATFORM_DEVICE_IDS
+
+    /** Swift `HealthPlatformDevice.appleWatch` / `.healthConnectWatch`: the one spelling of those ids. */
+    private val HEALTH_PLATFORM_DEVICE_IDS = setOf("apple-watch", com.noop.core.CoreHealthPlatform.DEVICE_ID)
 
     /**
-     * The number to PLOT for one stored row: breaths/min for a ring, the raw ADC count verbatim for a
-     * WHOOP. Without this the day chart's respiration track would plot a ring's 14.375 bpm as "14375"
-     * beside a WHOOP's ADC counts and call both "Respiration".
+     * The breathing rate to PLOT for one stored row, in breaths/min, or null when the row is not a
+     * breathing rate at all. A ring's or a watch's row is its own per-window rate. A WHOOP row is not: the
+     * only WHOOP rows ever banked are the 4.0 v24 `@80`, an optical slot-control word (#2945) that takes a
+     * handful of fixed values, so the day chart must not draw it on a track called "Respiration". The rows
+     * stay stored for research. Mirrors Swift `OuraRespScale.timelineRate`.
      */
-    fun displayValue(raw: Int, deviceId: String): Double =
-        if (isRingRateStream(deviceId)) breathsPerMin(raw) else raw.toDouble()
+    fun timelineRate(raw: Int, deviceId: String): Double? =
+        if (isRingRateStream(deviceId)) breathsPerMin(raw) else null
 
     /**
      * The complement of [forScoring]: the rows a device measured ITSELF as a respiratory RATE, which is

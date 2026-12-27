@@ -89,7 +89,7 @@ struct InsightsHubView: View {
         let verdict = good == nil ? StrandPalette.textSecondary
             : good == true ? StrandPalette.chargeColor : StrandPalette.effortColor
         let look = r.look
-        let amount = e.pctChange.map { "\(Int(abs($0).rounded())) %" }
+        let amount = e.pctChange.map { UnitFormatter.percent(abs($0)) }
             ?? UnitFormatter.localizedMark(String(format: "%.1f", abs(e.delta)))
         let advice: String? = good == nil ? nil
             : good == true ? String(localized: "Something worth keeping.")
@@ -156,7 +156,7 @@ struct InsightsHubView: View {
         let tintColor = toneColor(tint)
         let deltaText: String = {
             let arrow = e.delta > 0 ? "↑" : (e.delta < 0 ? "↓" : "→")
-            if let pct = e.pctChange { return "\(arrow) \(Int(abs(pct).rounded()))%" }
+            if let pct = e.pctChange { return "\(arrow) \(UnitFormatter.percent(abs(pct)))" }
             return "\(arrow) \(String(format: "%.1f", abs(e.delta)))"
         }()
 
@@ -391,18 +391,29 @@ private struct DoseResponseCardView: View {
                 .foregroundStyle(StrandPalette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: NoopMetrics.gap)],
-                      alignment: .leading, spacing: NoopMetrics.gap) {
-                StatTile(label: "Per extra \(card.unitNoun)",
-                         value: signed(r.perUnit, suffix: card.outcomeSuffix),
-                         caption: r.priorDominated ? String(localized: "typical") : String(localized: "your data"),
-                         accent: r.perUnit < 0 ? StrandPalette.statusCritical : StrandPalette.statusPositive)
-                StatTile(label: "Tomorrow\u{2019}s \(card.outcomeName)",
-                         value: projected.map { "\(Int($0.rounded()))\(card.outcomeSuffix)" } ?? "—",
-                         caption: projected != nil ? String(localized: "projected · \(stepLabel)") : String(localized: "needs a recent day"),
-                         accent: domain.color)
+            // Side by side only where both captions fit on their one line; else each tile takes the full width.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: NoopMetrics.gap) { doseTiles(r, projected: projected, stepLabel: stepLabel) }
+                    .fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: NoopMetrics.gap) { doseTiles(r, projected: projected, stepLabel: stepLabel) }
             }
         }
+    }
+
+    @ViewBuilder private func doseTiles(_ r: DoseResponse, projected: Double?, stepLabel: String) -> some View {
+        StatTile(label: "Per extra \(card.unitNoun)",
+                 value: signed(r.perUnit, suffix: card.outcomeSuffix),
+                 caption: r.priorDominated ? String(localized: "typical") : String(localized: "your data"),
+                 accent: r.perUnit < 0 ? StrandPalette.statusCritical : StrandPalette.statusPositive)
+        StatTile(label: "Tomorrow\u{2019}s \(card.outcomeName)",
+                 value: projected.map { "\(Int($0.rounded()))\(card.outcomeSuffix)" } ?? "—",
+                 caption: projected != nil ? String(localized: "projected · \(stepLabel)") : String(localized: "needs a recent day"),
+                 accent: domain.color)
+    }
+
+    /// The substance inside a sentence: lower case, except in German, where a noun keeps its capital.
+    private var substanceInSentence: String {
+        AppLanguage.activeLocale.language.languageCode?.identifier == "de" ? card.unitLabel : card.unitLabel.lowercased()
     }
 
     /// Whole-phrase variants per direction and basis, so translators never see stitched
@@ -419,8 +430,8 @@ private struct DoseResponseCardView: View {
                 : String(localized: "A \(stepLabel) tonight tends to line up with about \(magText) higher on tomorrow\u{2019}s \(card.outcomeName) for you, based on typical patterns.")
         }
         return lower
-            ? String(localized: "A \(stepLabel) tonight tends to line up with about \(magText) lower on tomorrow\u{2019}s \(card.outcomeName) for you, based on \(card.response.nUser) of your \(card.unitLabel.lowercased()) days.")
-            : String(localized: "A \(stepLabel) tonight tends to line up with about \(magText) higher on tomorrow\u{2019}s \(card.outcomeName) for you, based on \(card.response.nUser) of your \(card.unitLabel.lowercased()) days.")
+            ? String(localized: "A \(stepLabel) tonight tends to line up with about \(magText) lower on tomorrow\u{2019}s \(card.outcomeName) for you, based on \(card.response.nUser) of your \(substanceInSentence) days.")
+            : String(localized: "A \(stepLabel) tonight tends to line up with about \(magText) higher on tomorrow\u{2019}s \(card.outcomeName) for you, based on \(card.response.nUser) of your \(substanceInSentence) days.")
     }
 
     // MARK: Bits
@@ -445,7 +456,7 @@ private struct DoseResponseCardView: View {
         let rounded = (mag * 10).rounded() / 10
         let sign = v < 0 ? "−" : (v > 0 ? "+" : "")
         // Show whole numbers without a trailing .0 for the small Charge magnitudes.
-        let body = rounded == rounded.rounded() ? "\(Int(rounded))" : String(format: "%.1f", rounded)
+        let body = rounded == rounded.rounded() ? "\(Int(rounded))" : UnitFormatter.localizedMark(String(format: "%.1f", rounded))
         return "\(sign)\(body)\(suffix)"
     }
 
@@ -575,7 +586,7 @@ final class InsightsHubViewModel: ObservableObject {
         }
         func format(_ v: Double) -> String {
             switch self {
-            case .recovery, .sleep: return "\(Int(v.rounded()))%"
+            case .recovery, .sleep: return UnitFormatter.percent(v)
             case .hrv:              return "\(Int(v.rounded())) ms"
             case .rhr:              return "\(Int(v.rounded())) bpm"
             }
@@ -710,7 +721,7 @@ final class InsightsHubViewModel: ObservableObject {
         }
 
         /// Outcome units suffix for the forecast tiles.
-        var outcomeSuffix: String { outcomeName == "HRV" ? " ms" : "%" }
+        var outcomeSuffix: String { outcomeName == "HRV" ? " ms" : UnitFormatter.percentSuffix }
         /// Clamp ceiling for the projected outcome (Charge/Rest are 0 to 100; HRV is open).
         var outcomeCeiling: Double { outcomeName == "HRV" ? 400 : 100 }
 

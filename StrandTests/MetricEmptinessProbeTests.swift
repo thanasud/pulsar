@@ -40,6 +40,13 @@ final class MetricEmptinessProbeTests: XCTestCase {
         XCTAssertTrue(ids.isEmpty)
     }
 
+    /// Zone minutes NOOP counted itself stand under their own keys; the series reads them, so the list must too.
+    func testZoneMinutesNoopCountedCount() {
+        let zones = metric("hr_zones13_min", source: whoop)
+        let held = Repository.nonEmptyMetricIDs([zones], keysBySource: [whoop: ["hs_zone13_min"]], days: [], whoopSource: whoop)
+        XCTAssertEqual(held, [zones.id])
+    }
+
     // MARK: Source isolation
 
     func testAKeyIsOnlyFoundUnderItsOwnSource() {

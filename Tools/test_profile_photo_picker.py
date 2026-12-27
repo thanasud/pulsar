@@ -17,6 +17,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PAGE = REPO_ROOT / "Strand/Screens/SettingsView.swift"
+# The Profile card and its photo rows live in their own file since the 2026-12-17 split.
+PAGE_PARTS = [PAGE, REPO_ROOT / "Strand/Screens/SettingsView+Profile.swift"]
 CATALOG = REPO_ROOT / "Strand/Screens/SettingsSearchCatalog.swift"
 
 LOADER = re.compile(r"\.onChangeCompat\(of:\s*avatarPickerItem\b")
@@ -27,8 +29,8 @@ def strip_comments(source: str) -> str:
 
 
 def property_body(source: str, name: str) -> str:
-    """The text between the braces of `private var <name>: some View { ... }`."""
-    match = re.search(r"private var " + re.escape(name) + r": some View \{", source)
+    """The text between the braces of `var <name>: some View { ... }` (private or internal)."""
+    match = re.search(r"(?:private )?var " + re.escape(name) + r": some View \{", source)
     if match is None:
         raise AssertionError(f"`{name}` is gone from SettingsView.swift; the test must follow it")
     start = match.end()
@@ -51,7 +53,7 @@ def depth_at(body: str, position: int) -> int:
 
 class ProfilePhotoPickerTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.page = strip_comments(PAGE.read_text(encoding="utf-8"))
+        self.page = strip_comments("\n".join(part.read_text(encoding="utf-8") for part in PAGE_PARTS))
 
     def test_one_loader_for_the_selection(self) -> None:
         self.assertEqual(
@@ -79,7 +81,7 @@ class ProfilePhotoPickerTest(unittest.TestCase):
         )
 
     def test_every_picker_is_drawn_beside_the_profile_card(self) -> None:
-        pickers = re.findall(r"private var (\w+): some View \{", self.page)
+        pickers = re.findall(r"(?:private )?var (\w+): some View \{", self.page)
         bound = [name for name in pickers
                  if "PhotosPicker(selection: $avatarPickerItem" in property_body(self.page, name)]
         self.assertEqual(sorted(bound), ["forgeProfileHead", "profilePhotoRow"],

@@ -16,7 +16,7 @@ import Foundation
 //      - health, maintain, weight loss, mobility, sport: linear with fixed lighter weeks.
 //
 // 2. How the season runs (`season`): from the anchor event (`StudioGoalStack.anchorEvent`) backwards. A race gets its
-//    race week, a taper whose length follows the distance (`StudioConstants.taperDays`, owner 2026-12-10), then peak,
+//    race week, a taper whose length follows how long the race takes (`StudioConstants.taperDays`), then peak,
 //    build and base, mapped by the same weeks-to-race rule the running plan uses (`RunWeekPlanner.phase`). A dated
 //    strength goal gets accumulation, intensification and realisation blocks ending on its day. Without a date the
 //    plan runs `openEndedWeeks` of base then build blocks, or strength blocks when a strength goal is primary.
@@ -84,6 +84,26 @@ public enum Periodization {
         }
     }
 
+    /// The long session a race build aims to reach in the goal's own sport. Runs read the distance table; another
+    /// sport's follows how long the race takes: four fifths of it, between one and five hours. NOOP planning target.
+    static func longSessionGoalMinutes(_ goal: StudioGoal, profile: AthleteProfile) -> Int? {
+        if let several = goal.multisport { return several.format.longestMinutes(.cycling) }
+        guard goal.family ?? .running != .running else { return longSessionGoalMinutes(distanceM: goal.distanceM) }
+        let race = SolverContent.raceMinutes(goal: goal, profile: profile)
+        return race > 0 ? min(300, max(60, race * 4 / 5)) : nil
+    }
+
+    /// The weekly minutes a race build aims for at its peak in the goal's own sport: the distance table for runs, two
+    /// and a half long sessions for another sport and never under the WHO floor. NOOP planning target.
+    static func peakWeekGoalMinutes(_ goal: StudioGoal, profile: AthleteProfile) -> Int {
+        if let several = goal.multisport { return several.format.peakWeekMinutes }
+        guard goal.family ?? .running != .running else { return peakWeekGoalMinutes(distanceM: goal.distanceM) }
+        guard let long = longSessionGoalMinutes(goal, profile: profile) else {
+            return StudioConstants.whoModerateMinutes.upperBound
+        }
+        return max(StudioConstants.whoModerateMinutes.lowerBound, long * 5 / 2)
+    }
+
     // MARK: The model
 
     /// The model for `.automatic`, from the primary goal and experience. `weeklyEnduranceMinutes` is what the wearer
@@ -112,7 +132,7 @@ public enum Periodization {
     public static func resolved(_ request: StudioRequest) -> StudioPeriodization {
         guard request.periodization == .automatic else { return request.periodization }
         return choose(goals: request.goals, experience: request.setup.experience,
-                      weeklyEnduranceMinutes: request.profile.recentRunMinutesPerWeek)
+                      weeklyEnduranceMinutes: request.profile.weeklyEnduranceMinutes)
     }
 
     /// The model the strength sessions follow: the plan's own when it is a strength model, else the strength choice
@@ -134,7 +154,7 @@ public enum Periodization {
     static func enduranceModel(_ request: StudioRequest) -> StudioPeriodization {
         let model = resolved(request)
         if model == .polarized || model == .pyramidal { return model }
-        let high = (request.profile.recentRunMinutesPerWeek ?? 0) >= polarizedFromWeeklyMinutes
+        let high = (request.profile.weeklyEnduranceMinutes ?? 0) >= polarizedFromWeeklyMinutes
         return high && request.setup.experience != .beginner ? .polarized : .pyramidal
     }
 
@@ -151,15 +171,15 @@ public enum Periodization {
 
     // MARK: The season
 
-    /// Taper weeks before the race week: the longest taper the distance allows, in whole weeks, less the race week.
-    public static func taperWeeks(distanceM: Double?) -> Int {
-        let days = StudioConstants.taperDays(distanceM: distanceM).upperBound
+    /// Taper weeks before the race week: the longest taper the race's length allows, in whole weeks, less the race week.
+    static func taperWeeks(_ goal: StudioGoal, profile: AthleteProfile) -> Int {
+        let days = goal.taperDays(profile: profile).upperBound
         return max(0, Int((Double(days) / 7).rounded(.up)) - 1)
     }
 
     /// The anchor event's week index (0-based) from the plan's start, nil without a dated anchor in reach.
     static func anchorWeek(_ request: StudioRequest) -> (goal: StudioGoal, week: Int)? {
-        guard let anchor = request.goals.anchorEvent(today: request.today), let due = anchor.dueDay,
+        guard let anchor = request.goals.anchorEvent(today: request.anchorDay), let due = anchor.dueDay,
               let days = StudioDay.days(from: request.startDay, to: due), days >= 0 else { return nil }
         return (anchor, days / 7)
     }
@@ -173,7 +193,8 @@ public enum Periodization {
             if anchor.isStrength {
                 shapes = strengthBlocks(total: total, every: every, cycle: false)
             } else if anchor.isEndurance {
-                shapes = enduranceSeason(total: total, distanceM: anchor.distanceM, every: every)
+                shapes = enduranceSeason(total: total, taperWeeks: taperWeeks(anchor, profile: request.profile),
+                                         every: every)
             } else {
                 shapes = baseBuild(total: total, every: every)
             }
@@ -198,8 +219,8 @@ public enum Periodization {
     }
 
     /// Race week, taper, then peak, build and base by the running plan's weeks-to-race rule.
-    static func enduranceSeason(total: Int, distanceM: Double?, every: Int) -> [PhaseShape] {
-        let taper = min(total - 1, taperWeeks(distanceM: distanceM))
+    static func enduranceSeason(total: Int, taperWeeks: Int, every: Int) -> [PhaseShape] {
+        let taper = min(total - 1, taperWeeks)
         let pre = total - 1 - taper
         // Distance d from the taper's first week (d = 1 is the week before it) reads as d + 1 weeks to the race in
         // `RunWeekPlanner.phase`, whose taper is one week: its peak and build windows carry over unchanged.
@@ -321,8 +342,18 @@ public enum Periodization {
     /// Weeks a build needs before the taper so the long session can grow from what the wearer has done to what the
     /// distance asks, one single-session step (`singleSessionCap`) a week, with the fixed lighter weeks in between.
     static func minimalBuildWeeks(goal: StudioGoal, profile: AthleteProfile, experience: TrainingExperience) -> Int {
-        guard let target = longSessionGoalMinutes(distanceM: goal.distanceM) else { return 0 }
-        let family = goal.family ?? .running
+        if let several = goal.multisport {
+            // The sport that needs the longest build decides.
+            return several.format.families.map {
+                buildWeeks(to: several.format.longestMinutes($0), family: $0, profile: profile, experience: experience)
+            }.max() ?? 0
+        }
+        guard let target = longSessionGoalMinutes(goal, profile: profile) else { return 0 }
+        return buildWeeks(to: target, family: goal.family ?? .running, profile: profile, experience: experience)
+    }
+
+    private static func buildWeeks(to target: Int, family: PlannedDay.Family, profile: AthleteProfile,
+                                   experience: TrainingExperience) -> Int {
         let start = Double(max(LadderProgress.capFloorMinutes, profile.longestRecentMinutes[family] ?? 0))
         guard Double(target) > start else { return 0 }
         let steps = Int((log(Double(target) / start) / log(StudioConstants.singleSessionCap)).rounded(.up))
@@ -330,14 +361,19 @@ public enum Periodization {
         return steps + steps / max(1, every - 1)
     }
 
-    /// `dateTooClose` when the anchor event is nearer than a minimal build from the current fitness.
+    /// `dateTooClose` when the anchor event is nearer than a minimal build from the current fitness, and for every
+    /// event before the plan's first day, which no plan can prepare for.
     public static func dateConflicts(request: StudioRequest) -> [StudioGoalConflict] {
-        guard let (anchor, week) = anchorWeek(request) else { return [] }
+        let before = request.goals.goals.filter {
+            guard $0.kind == .race || $0.isStrength, let due = $0.dueDay else { return false }
+            return due >= request.today && due < request.startDay
+        }.map { StudioGoalConflict(code: .dateTooClose, goalIds: [$0.id]) }
+        guard let (anchor, week) = anchorWeek(request) else { return before }
         let total = week + 1
         let available: Int
         let needed: Int
         if anchor.isEndurance {
-            available = total - 1 - min(total - 1, taperWeeks(distanceM: anchor.distanceM))
+            available = total - 1 - min(total - 1, taperWeeks(anchor, profile: request.profile))
             needed = minimalBuildWeeks(goal: anchor, profile: request.profile, experience: request.setup.experience)
         } else if anchor.isStrength {
             // One full block before the day (NOOP: the smallest block that has a lighter week in it).
@@ -346,6 +382,6 @@ public enum Periodization {
         } else {
             return []
         }
-        return available < needed ? [StudioGoalConflict(code: .dateTooClose, goalIds: [anchor.id])] : []
+        return before + (available < needed ? [StudioGoalConflict(code: .dateTooClose, goalIds: [anchor.id])] : [])
     }
 }

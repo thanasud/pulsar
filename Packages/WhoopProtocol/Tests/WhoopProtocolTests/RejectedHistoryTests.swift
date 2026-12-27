@@ -192,6 +192,30 @@ final class RejectedHistoryTests: XCTestCase {
         XCTAssertGreaterThan(clean.count, 0, "precondition: the corpus holds intact type-47 records")
     }
 
+    /// The backfill hands over the verdicts it already has. The archived frames must be the ones the filter finds
+    /// when it parses them itself, in the same order: this is the last look at a frame before the strap frees it.
+    func testParsedFramesGiveTheSameArchiveAsParsingAgain() throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "frames", withExtension: "json"))
+        struct HexOnly: Decodable { let hex: String }
+        let corpus = try JSONDecoder().decode([HexOnly].self, from: Data(contentsOf: url)).map { bytes($0.hex) }
+        let v24 = bytes(v24Hex), v18 = bytes(whoop5V18Hex), v26 = bytes(whoop5V26Hex)
+        func damaged(_ f: [UInt8]) -> [UInt8] { var g = f; g[g.count / 2] ^= 1; return g }
+        func version(_ v: UInt8, _ f: [UInt8]) -> [UInt8] { var g = f; g[9] = v; return g }
+        let chunks: [(DeviceFamily, [[UInt8]])] = [
+            (.whoop4, corpus + [v24, damaged(v24), Array(v24.dropLast()), [], [0xAA, 0x01], v24]),
+            (.whoop5, [v18, damaged(v18), v26, damaged(v26), version(99, v18), version(16, v18), [], v18]),
+        ]
+        for (family, frames) in chunks {
+            let parsed = frames.map { parseFrame($0, family: family) }
+            let again = rejectedHistoricalRecords(frames, family: family)
+            XCTAssertEqual(rejectedHistoricalRecords(frames, parsed: parsed, family: family), again)
+            XCTAssertGreaterThan(again.count, 1, "precondition: the chunk holds frames to archive")
+            XCTAssertLessThan(again.count, frames.count, "precondition: and frames that are not archived")
+            // Verdicts that cannot belong to these frames are not used.
+            XCTAssertEqual(rejectedHistoricalRecords(frames, parsed: Array(parsed.dropFirst()), family: family), again)
+        }
+    }
+
     func testIsEmptyRecordFrameFlagsAllZeroPayloadOnly() {
         // A 104 B frame with header + CRC bytes set but the record payload (21..<count-4) all zero -> empty.
         var empty = [UInt8](repeating: 0, count: 104)

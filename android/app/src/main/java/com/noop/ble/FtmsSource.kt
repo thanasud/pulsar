@@ -134,6 +134,8 @@ class FtmsSource(
 
     private fun connectToDevice(device: BluetoothDevice) {
         lastDevice = device
+        TrainingSensorHub.alsoHolding.clear()
+        TrainingSensorHub.alsoHolding[device.address] = { handler.post { log("FTMS: letting go of the trainer"); stop() } }
         log("FTMS: connecting to ${device.address}")
         gatt?.let { runCatching { it.disconnect(); it.close() } }
         gatt = runCatching {
@@ -153,6 +155,7 @@ class FtmsSource(
     override fun stop() {
         stopScan()
         pendingConnectAddress = null
+        lastDevice?.let { TrainingSensorHub.alsoHolding.remove(it.address) }
         gatt?.let { runCatching { it.disconnect(); it.close() } }
         gatt = null
         loggedFirstReading = false
@@ -194,6 +197,7 @@ class FtmsSource(
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     log("FTMS: disconnected (status=$status)")
+                    TrainingSensorHub.sourceLost(g.device.address)
                     loggedFirstReading = false
                     _latest.value = null
                     _batteryPct.value = null
@@ -302,6 +306,9 @@ class FtmsSource(
 
     private fun handleMachine(uuid: UUID, data: ByteArray) = guarded("machine-parse") {
         val kind = MACHINE_CHARS.firstOrNull { it.first == uuid }?.second ?: return@guarded
+        // Fork: a workout keeps what the machine says (TrainingSensorHub), unless the hub hears it itself.
+        lastDevice?.address?.takeUnless(TrainingSensorHub::listensTo)
+            ?.let { TrainingSensorHub.received(TrainingSensorHub.short(uuid), data.copyOf(), it) }
         val reading = FitnessMachine.decode(kind.uuid16, data) ?: return@guarded
         if (!loggedFirstReading) {
             loggedFirstReading = true

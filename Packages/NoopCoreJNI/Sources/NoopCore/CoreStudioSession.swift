@@ -24,7 +24,9 @@ enum CoreStudioSession {
             }
             let profile = CoreStudio.decode(AthleteProfile.self, script["profile"])
             let token = UUID().uuidString
-            guided[token] = Guided(run: StudioGuidedRun(session: session, profile: profile),
+            var run = StudioGuidedRun(session: session, profile: profile)
+            run.recordSensors()
+            guided[token] = Guided(run: run,
                                    planId: script["planId"] as? String,
                                    week: (script["week"] as? NSNumber)?.intValue,
                                    records: script["records"] as? Bool ?? true)
@@ -36,7 +38,8 @@ enum CoreStudioSession {
             guard var g = guided[key] else { return CoreStudio.error("token") }
             let bpm = heartRate(args)
             let seconds = min(max((args["seconds"] as? NSNumber)?.intValue ?? 1, 1), 60)
-            let events = op == "studio.session.guidedTick" ? g.run.tick(heartRate: bpm, seconds: seconds) : g.run.next()
+            let events = op == "studio.session.guidedTick" ? g.run.tick(
+                heartRate: bpm, sensors: SensorRecording.shared.live(at: Date().timeIntervalSince1970), seconds: seconds) : g.run.next()
             guided[key] = g
             return guidedPage(key, heartRate: bpm, spoken: g.run.spoken(events))
         case "studio.session.guidedPause":
@@ -63,9 +66,10 @@ enum CoreStudioSession {
             if g.records {
                 let plan = await g.planId.asyncMap { await self.plan(id: $0, studio: studio, host: host) } ?? nil
                 await studio.recordGuided(g.run.session, plan: plan, week: g.week, finish: finish, repo: host)
-            }
+            } else { g.run.dropSensors() }
             return CoreStudio.object(["finish": finishJSON(finish), "recorded": g.records])
         case "studio.session.guidedEnd":
+            guided[token(args)]?.run.dropSensors()
             guided[token(args)] = nil
             return CoreStudio.object(["ended": true])
 
@@ -254,9 +258,11 @@ enum CoreStudioSession {
         out["currentBar"] = run.currentBar
         out["progress"] = StudioGuidedRun.progress(player)
         out["spoken"] = spoken
+        out["pacing"] = StudioPacingLine.make(run.pacing).flatMap { CoreStudio.encode($0) }
         if let step = player.step {
             out["stepTitle"] = StudioGuidedText.title(step)
             out["aim"] = StudioGuidedText.aim(step)
+            out["tip"] = StudioStepText.tip(step.cueKey)
             out["haptic"] = step.haptic.rawValue
             if let band = StudioGuidedRun.band(step) {
                 out["band"] = [band.lowerBound, band.upperBound]

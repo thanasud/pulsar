@@ -53,6 +53,39 @@ final class SleepNightEditor: ObservableObject {
     @Published var jumpToSleepStart: Int?
     @Published var napPendingDelete: CachedSleepSession?
     @Published var undo: SleepUndoBanner?
+    /// The window just saved, until the page is drawn with it. Reading the nights again and scoring the day take
+    /// a moment, and a page still showing the old times read as "nothing happened" (tester report 2026-12-24).
+    @Published private(set) var saved: SavedTimes?
+    private var savedTask: Task<Void, Never>?
+
+    struct SavedTimes: Equatable {
+        let bedTs: Int
+        let wakeTs: Int
+
+        /// Whether `night` is the corrected one and still shows its old times.
+        func isMissing(from night: Night) -> Bool {
+            guard let shown = SleepGroupEdit.groupWindow(night.editGroup) else { return false }
+            return abs(shown.end - wakeTs) < 12 * 3_600 && (shown.start != bedTs || shown.end != wakeTs)
+        }
+
+        var line: String {
+            func clock(_ ts: Int) -> String {
+                Date(timeIntervalSince1970: TimeInterval(ts))
+                    .formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(AppClock.formattingLocale))
+            }
+            return String(localized: "New times saved: \(clock(bedTs)) to \(clock(wakeTs)). The page updates in a moment.")
+        }
+    }
+
+    func noteSaved(bedTs: Int, wakeTs: Int) {
+        savedTask?.cancel()
+        saved = SavedTimes(bedTs: bedTs, wakeTs: wakeTs)
+        savedTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 90_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.saved = nil
+        }
+    }
     private var undoTask: Task<Void, Never>?
 
     /// Open the editor on `night`'s whole bridged group.
@@ -138,7 +171,7 @@ final class SleepNightEditor: ObservableObject {
     }
 
     private static func dateFromDayKey(_ day: String) -> Date? {
-        let parts = day.split(separator: "-").compactMap { Int($0) }
+        let parts = DayKeyNumbers.of(day)
         guard parts.count == 3 else { return nil }
         return Calendar.current.gregorianForDayKeys.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
@@ -270,6 +303,7 @@ struct SleepNightEditing: ViewModifier {
                     case .failure(let failure):
                         return .failure(SleepNightEditor.failureMessage(failure))
                     case .success(let result):
+                        editor.noteSaved(bedTs: newBedTs, wakeTs: newWakeTs)
                         CoachBriefStamp.invalidateAfterSleepCorrection(wakeTs: newWakeTs)
                         if !result.retired.isEmpty {
                             editor.presentUndo(result.retired, displayStart: newBedTs,

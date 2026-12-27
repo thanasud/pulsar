@@ -2,7 +2,6 @@ package com.noop.push
 
 import android.content.SharedPreferences
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -38,31 +37,6 @@ class SelfHostedPushSettingsTest {
 
         assertNull(settings.token())
         assertFalse(settings.snapshot().ready)
-    }
-
-    @Test fun capturedEndpointKeepsItsOwnProgressNamespaceAcrossConcurrentEdit() {
-        val settings = SelfHostedPushSettings.forTest(FakePushPrefs(), FakePushPrefs())
-        val first = (PushEndpointPolicy.validate("https://one.example/push") as PushEndpointPolicy.Result.Valid).endpoint
-        val second = (PushEndpointPolicy.validate("https://two.example/push") as PushEndpointPolicy.Result.Valid).endpoint
-
-        settings.saveEndpoint(first.url)
-        val firstNamespace = settings.progressNamespace(SOURCE_A, first)
-        settings.saveEndpoint(second.url)
-
-        assertNotEquals(firstNamespace, settings.progressNamespace(SOURCE_A, second))
-        assertTrue(firstNamespace == settings.progressNamespace(SOURCE_A, first))
-    }
-
-    @Test fun receiverStateAndNegotiatedVersionFenceProgressAtTheSameEndpoint() {
-        val settings = SelfHostedPushSettings.forTest(FakePushPrefs(), FakePushPrefs())
-        val endpoint = (PushEndpointPolicy.validate("https://one.example/push") as PushEndpointPolicy.Result.Valid).endpoint
-
-        val first = settings.progressNamespace(SOURCE_A, endpoint, "1.0", "00000000-0000-4000-8000-000000000001")
-        val resetReceiver = settings.progressNamespace(SOURCE_A, endpoint, "1.0", "00000000-0000-4000-8000-000000000002")
-        val upgradedProtocol = settings.progressNamespace(SOURCE_A, endpoint, "1.1", "00000000-0000-4000-8000-000000000001")
-
-        assertNotEquals(first, resetReceiver)
-        assertNotEquals(first, upgradedProtocol)
     }
 
     @Test fun progressIsPersistedAndSuccessOnlyAppearsAfterCatchUpCompletes() {
@@ -113,24 +87,17 @@ class SelfHostedPushSettingsTest {
 
     @Test fun capabilitiesArePersistedOnlyForTheirNormalizedEndpoint() {
         val settings = SelfHostedPushSettings.forTest(FakePushPrefs(), FakePushPrefs())
-        val first = (PushEndpointPolicy.validate("https://one.example/push") as PushEndpointPolicy.Result.Valid).endpoint
-        val second = (PushEndpointPolicy.validate("https://two.example/push") as PushEndpointPolicy.Result.Valid).endpoint
+        val first = PushEndpointPolicy.ValidEndpoint("https://one.example/push", "one.example")
+        val second = PushEndpointPolicy.ValidEndpoint("https://two.example/push", "two.example")
         settings.saveEndpoint(first.url)
 
-        settings.recordCapabilities(
-            first,
-            PushCapabilities(
-                appendTables = setOf(PushAppendTable.HR_SAMPLE),
-                mutableTables = setOf(PushMutableTable.JOURNAL),
-            ),
-            atMillis = 1234L,
-        )
+        settings.recordCapabilities(first, listOf("hrSample", "journal"), atMillis = 1234L)
 
         assertEquals(listOf("hrSample", "journal"), settings.snapshot().supportedStreams)
         assertEquals(1234L, settings.snapshot().capabilitiesCheckedAt)
         settings.saveToken("rotated-token")
         assertNull(settings.snapshot().supportedStreams)
-        settings.recordCapabilities(first, PushCapabilities.ALL, atMillis = 2345L)
+        settings.recordCapabilities(first, listOf("hrSample", "food"), atMillis = 2345L)
         settings.saveEndpoint(second.url)
         assertNull(settings.snapshot().supportedStreams)
         assertNull(settings.snapshot().capabilitiesCheckedAt)
@@ -150,28 +117,20 @@ class SelfHostedPushSettingsTest {
         assertNull(settings.snapshot().currentStream)
     }
 
-    @Test fun cycleFailurePersistsOnlyStructuredCategoryAndStatus() {
-        val plain = FakePushPrefs()
-        val settings = SelfHostedPushSettings.forTest(plain, FakePushPrefs())
-        val failure = PushFailure(PushFailureCode.HTTP_AUTH, 401)
+    @Test fun inboxIsOffByDefaultAndNeedsAConfiguredPush() {
+        val settings = SelfHostedPushSettings.forTest(FakePushPrefs(), FakePushPrefs())
+        assertFalse(settings.snapshot().inboxEnabled)
+        assertFalse(settings.setInboxEnabled(true))
+        settings.saveEndpoint("https://example.com/push")
+        settings.saveToken("secret")
+        assertTrue(settings.setEnabled(true))
+        assertTrue(settings.setInboxEnabled(true))
+        assertTrue(settings.inboxEnabled())
 
-        settings.saveCycleFailure("receiver-a", failure)
+        settings.setEnabled(false)
 
-        assertEquals(failure, settings.cycleFailure("receiver-a"))
-        assertFalse(plain.all.values.any { it.toString().contains("secret.example") })
-        settings.saveCycleFailure("receiver-a", null)
-        assertNull(settings.cycleFailure("receiver-a"))
-    }
-
-    @Test fun boundedReceiverErrorCodeSurvivesContinuationWithoutArbitraryText() {
-        val plain = FakePushPrefs()
-        val settings = SelfHostedPushSettings.forTest(plain, FakePushPrefs())
-        val failure = PushFailure(PushFailureCode.HTTP_PROTOCOL_REJECTED, 422, "registry_mismatch")
-
-        settings.saveCycleFailure("receiver-a", failure)
-
-        assertEquals(failure, settings.cycleFailure("receiver-a"))
-        assertFalse(plain.all.values.any { it.toString().contains("response body") })
+        assertFalse(settings.inboxEnabled())
+        assertFalse(settings.snapshot().inboxEnabled)
     }
 
     internal class FakePushPrefs : SharedPreferences {

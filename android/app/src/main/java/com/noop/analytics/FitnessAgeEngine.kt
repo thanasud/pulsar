@@ -15,49 +15,15 @@ package com.noop.analytics
 //     reference RHR and PA-index. The waist term cancels, so the headline number needs only
 //     age/sex/RHR/PA, and an average-fitness person maps to their own age by construction.
 object FitnessAgeEngine {
-
-    // Nes 2011 waist-circumference coefficients (VO₂ = intercept − ageC·age + paiC·PA − wcC·waist − rhrC·RHR)
-    private const val menIntercept = 100.27; private const val menAge = 0.296
-    private const val menWC = 0.369; private const val menRHR = 0.155; private const val menPAI = 0.226
-    private const val womenIntercept = 74.74; private const val womenAge = 0.247
-    private const val womenWC = 0.259; private const val womenRHR = 0.114; private const val womenPAI = 0.198
     const val seeMen = 5.70; const val seeWomen = 5.14
 
-    // Normative reference point — the "average peer" the Fitness Age compares against.
-    const val restingHRReference = 65.0
-    const val paiReference = 5.0
-
-    /** Displayed uncertainty band (years) — a presentation constant; see the Swift file rationale. */
-    const val displayBandYears = 5.0
     const val minAge = 20.0; const val maxAge = 80.0
-
-    private fun isFemale(sex: String): Boolean = sex.lowercase() == "female"
-
-    // (intercept, ageC, wcC, rhrC, paiC) for the user's sex.
-    private fun coeffs(sex: String): DoubleArray =
-        if (isFemale(sex)) doubleArrayOf(womenIntercept, womenAge, womenWC, womenRHR, womenPAI)
-        else doubleArrayOf(menIntercept, menAge, menWC, menRHR, menPAI)
 
     /** Body-mass index from metric height/weight (used by callers; not required for Fitness Age). */
     fun bmi(weightKg: Double, heightCm: Double): Double {
         val m = heightCm / 100.0
         if (m <= 0) return 0.0
         return weightKg / (m * m)
-    }
-
-    /** Nes 2011 waist-variant VO₂max (ml/kg/min). Optional display metric — needs a waist measurement. */
-    fun estimateVO2max(age: Double, sex: String, waistCm: Double, restingHR: Double, paIndex: Double): Double {
-        val c = coeffs(sex)
-        return c[0] - c[1] * age + c[4] * paIndex - c[2] * waistCm - c[3] * restingHR
-    }
-
-    /** Self-consistent Fitness Age (years, clamped [20,80]). The waist term cancels:
-     *  FA = age + (rhrC·(RHR−RHRref) − paiC·(PAI−PAIref)) / ageC. */
-    fun fitnessAge(age: Double, sex: String, restingHR: Double, paIndex: Double): Double {
-        val c = coeffs(sex)
-        val ageC = c[1]; val rhrC = c[3]; val paiC = c[4]
-        val fa = age + (rhrC * (restingHR - restingHRReference) - paiC * (paIndex - paiReference)) / ageC
-        return fa.coerceIn(minAge, maxAge)
     }
 
     /** Reconstruct the HUNT PA-index (0–15 = frequency×intensity×duration) from measured weekly
@@ -84,38 +50,6 @@ object FitnessAgeEngine {
         }
         if (frequency == 0.0) return 0.0
         return frequency * intensity * duration
-    }
-
-    /** PA-index (0–15) from NOOP's measured weekly load — the UNIVERSAL path the orchestrator uses
-     *  (strain is computed from HR on any device; zone minutes only exist for CSV-importers). `strain`
-     *  already integrates intensity × duration, so map mean active-day strain to the HUNT
-     *  intensity×duration product (0–3) and multiply by the frequency factor (no double-counting).
-     *  Reference peer (≈4 active days, mean strain ≈60) → PA-index ≈ 5. */
-    fun physicalActivityIndexFromStrain(activeDaysPerWeek: Int, meanActiveStrain: Double): Double {
-        val frequency = when {
-            activeDaysPerWeek < 1 -> 0.0
-            activeDaysPerWeek == 1 -> 0.5
-            activeDaysPerWeek == 2 -> 1.0
-            activeDaysPerWeek <= 4 -> 2.5
-            else -> 5.0
-        }
-        if (frequency == 0.0) return 0.0
-        val intensityDuration = (meanActiveStrain / 30.0).coerceIn(0.0, 3.0)
-        return frequency * intensityDuration
-    }
-
-    /** Full Fitness Age. Returns null only if RHR or age is missing. [vo2max] is filled only when a
-     *  waist measurement is supplied; callers gate data-coverage separately. */
-    fun compute(age: Double, sex: String, restingHR: Double, paIndex: Double,
-                waistCm: Double? = null, lowerConfidence: Boolean = false): FitnessAgeResult? {
-        if (age <= 0 || restingHR <= 0) return null
-        val fa = fitnessAge(age, sex, restingHR, paIndex)
-        val vo2 = if (waistCm != null && waistCm > 0)
-            estimateVO2max(age, sex, waistCm, restingHR, paIndex) else null
-        val nb = sex.lowercase() != "male" && sex.lowercase() != "female"
-        return FitnessAgeResult(
-            vo2max = vo2, fitnessAge = fa, chronoAge = age, deltaYears = age - fa,
-            bandYears = displayBandYears, lowerConfidence = lowerConfidence || nb)
     }
 
     // ── Readiness checklist (transparency: which inputs we have, grouped by what each unlocks) ──
@@ -192,12 +126,3 @@ data class FitnessAgeReadiness(
     val canCompute: Boolean get() = confidence != FitnessAgeConfidence.NOT_READY
 }
 
-/** A computed Fitness Age plus the inputs needed to present it honestly. [vo2max] is optional. */
-data class FitnessAgeResult(
-    val vo2max: Double?,
-    val fitnessAge: Double,
-    val chronoAge: Double,
-    val deltaYears: Double,
-    val bandYears: Double,
-    val lowerConfidence: Boolean,
-)

@@ -42,9 +42,12 @@ public struct StudioGoal: Codable, Equatable, Hashable, Sendable, Identifiable {
         public let kind: Kind
         public let family: PlannedDay.Family?
 
+        /// A race of several sports (triathlon, duathlon).
+        public var isMultisport = false
+
         /// Whether a goal is the one this tile stands for (an endurance tile matches its sport only).
         public func matches(_ goal: StudioGoal) -> Bool {
-            guard goal.kind == kind else { return false }
+            guard goal.kind == kind, (goal.multisport != nil) == isMultisport else { return false }
             guard let family else { return true }
             return (goal.family ?? .running) == family
         }
@@ -56,7 +59,9 @@ public struct StudioGoal: Codable, Equatable, Hashable, Sendable, Identifiable {
     /// The picker's tiles in order (S23): running and cycling up front as equal tiles, then the rest by kind. Other
     /// endurance sports are chosen in a goal's details.
     public static let tiles: [Tile] = [
-        Tile(kind: .race, family: nil), Tile(kind: .endurance, family: .running), Tile(kind: .endurance, family: .cycling),
+        Tile(kind: .race, family: nil), Tile(kind: .endurance, family: .running),
+        Tile(kind: .endurance, family: .cycling), Tile(kind: .race, family: nil, isMultisport: true),
+        Tile(kind: .endurance, family: .swimming),
         Tile(kind: .strength, family: nil), Tile(kind: .muscle, family: nil), Tile(kind: .health, family: nil),
         Tile(kind: .weightLoss, family: nil), Tile(kind: .mobility, family: nil), Tile(kind: .sport, family: nil),
         Tile(kind: .maintain, family: nil),
@@ -102,6 +107,12 @@ public struct StudioGoal: Codable, Equatable, Hashable, Sendable, Identifiable {
     /// parts around it. Optional, so older goals decode and plan as before.
     public var seasonStart: String?
     public var seasonEnd: String?
+    /// A race of several sports. `family` and `distanceM` are nil then, so nobody reads it as one long run.
+    public var multisport: StudioMultisport?
+    /// Whether some swims of a race or swim goal are planned for open water.
+    public var openWater: Bool?
+    /// What the wearer said about a race: course, start, eating, equipment. nil until the race setup was opened.
+    public var race: RaceSetup?
 
     public struct Lift: Codable, Equatable, Hashable, Sendable {
         public var exerciseId: String
@@ -112,13 +123,17 @@ public struct StudioGoal: Codable, Equatable, Hashable, Sendable, Identifiable {
     public init(id: String = UUID().uuidString, kind: Kind, dueDay: String? = nil, tier: EventTier? = nil,
                 family: PlannedDay.Family? = nil, distanceM: Double? = nil, targetTimeS: Int? = nil,
                 targetWeightKg: Double? = nil, lifts: [Lift] = [], regions: [TrainingBodyRegion] = [],
-                sport: Sport? = nil, seasonStart: String? = nil, seasonEnd: String? = nil) {
+                sport: Sport? = nil, seasonStart: String? = nil, seasonEnd: String? = nil,
+                multisport: StudioMultisport? = nil, openWater: Bool? = nil, race: RaceSetup? = nil) {
+        let multisport = kind == .race ? multisport : nil
+        self.multisport = multisport
+        self.openWater = openWater
         self.id = id
         self.kind = kind
         self.dueDay = dueDay.flatMap { $0.count == 10 ? $0 : nil }
         self.tier = self.dueDay == nil ? nil : tier
-        self.family = family
-        self.distanceM = distanceM.flatMap { $0 > 0 ? $0 : nil }
+        self.family = multisport == nil ? family : nil
+        self.distanceM = multisport == nil ? distanceM.flatMap { $0 > 0 ? $0 : nil } : nil
         self.targetTimeS = targetTimeS.flatMap { $0 > 0 ? $0 : nil }
         self.targetWeightKg = targetWeightKg.flatMap { $0 > 0 ? $0 : nil }
         self.lifts = lifts
@@ -126,6 +141,7 @@ public struct StudioGoal: Codable, Equatable, Hashable, Sendable, Identifiable {
         self.sport = sport
         self.seasonStart = seasonStart.flatMap { $0.count == 10 ? $0 : nil }
         self.seasonEnd = seasonEnd.flatMap { $0.count == 10 ? $0 : nil }
+        self.race = race
     }
 
     /// The tier a dated goal is planned with: a race without one is an A race, anything else a B event.
@@ -234,7 +250,8 @@ extension StudioGoalStack {
         let races = goals.filter { $0.kind == .race && $0.dueDay != nil }
         for s in goals where s.kind == .strength {
             // A strength goal ranked above or next to a race of at least a half marathon.
-            if let r = races.first(where: { ($0.distanceM ?? 0) >= 21_000 }) {
+            if let r = races.first(where: { ($0.distanceM ?? 0) >= 21_000
+                || [.triHalf, .triFull].contains($0.multisport?.format) }) {
                 out.append(.init(code: .strengthPeakNearRace, goalIds: [s.id, r.id]))
             }
         }
@@ -246,7 +263,13 @@ extension StudioGoalStack {
         }
         // Running and riding without a race mix freely (S23); with a race in one sport, the other takes from it.
         let families = Set(goals.filter(\.isEndurance).compactMap(\.family))
-        if families.count > 1, goals.contains(where: { $0.kind == .race }) {
+        // The sports of a triathlon belong together; a race in one sport beside it, or a goal in a fourth, does not.
+        let several = goals.first { $0.multisport != nil }
+        let beside = several.map { t in
+            goals.contains { $0.isEndurance && $0.multisport == nil
+                && ($0.kind == .race || !t.families.contains($0.family ?? .running)) }
+        } ?? (families.count > 1 && goals.contains { $0.kind == .race })
+        if beside {
             out.append(.init(code: .twoEnduranceSports, goalIds: goals.filter(\.isEndurance).map(\.id)))
         }
         return out
@@ -261,10 +284,15 @@ public enum StudioDay {
         return c
     }()
 
+    /// The day's date, or nil unless it names a real calendar day: the calendar would otherwise roll
+    /// "2026-13-01" into January 2027 or "2026-02-30" into March.
     private static func date(_ day: String) -> Date? {
         let parts = day.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return nil }
-        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+        guard parts.count == 3,
+              let d = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+        else { return nil }
+        let c = calendar.dateComponents([.year, .month, .day], from: d)
+        return c.year == parts[0] && c.month == parts[1] && c.day == parts[2] ? d : nil
     }
 
     /// Whole days from `a` to `b` (negative when `b` is earlier).

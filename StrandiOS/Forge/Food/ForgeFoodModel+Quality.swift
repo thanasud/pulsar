@@ -32,7 +32,7 @@ extension ForgeFoodModel {
     }
 
     func loadQuality(store: WhoopStore) async {
-        let today = Repository.localDayKey(.now)
+        let today = Repository.logicalDayKey(.now)
         let all = (try? await store.foodLogEntries(from: "2000-01-01", to: today)) ?? []
         allEntries = all
         for id in Set(all.compactMap(\.foodId)) where !id.hasPrefix("bls:") && factsById[id] == nil {

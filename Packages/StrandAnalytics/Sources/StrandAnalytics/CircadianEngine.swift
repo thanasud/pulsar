@@ -100,6 +100,31 @@ public enum CircadianEngine {
         }
     }
 
+    /// Pools hourly heart-rate means by local clock hour, the profile the body clock is fitted to.
+    ///
+    /// Each bin sits at the MIDDLE of its hour: the mean of 14:00 to 15:00 describes 14:30. Placed at the start
+    /// of the hour, every fitted phase read 30 minutes early, more than the 20 minutes from which the card calls
+    /// a clock early or late. The store's hours are UTC hours, so in a zone such as +05:30 they start at half past
+    /// and their middle is the full hour.
+    ///
+    /// - Parameter buckets: one mean per hour, `ts` the UTC hour's start in Unix seconds.
+    public static func hourlyProfile(_ buckets: [(ts: Int, bpm: Double)],
+                                     tzOffsetSeconds: Int) -> (bins: [ActivityBin], daysObserved: Int) {
+        var sums = [Double](repeating: 0, count: 24), counts = [Int](repeating: 0, count: 24)
+        var days = Set<Int>()
+        for b in buckets {
+            let local = b.ts + tzOffsetSeconds
+            let hour = (local % 86_400 + 86_400) % 86_400 / 3_600
+            sums[hour] += b.bpm; counts[hour] += 1
+            days.insert(local / 86_400)
+        }
+        let middle = 0.5 + Double((tzOffsetSeconds % 3_600 + 3_600) % 3_600) / 3_600
+        let bins = (0 ..< 24).compactMap { h in
+            counts[h] > 0 ? ActivityBin(hour: wrap24(Double(h) + middle), activity: sums[h] / Double(counts[h])) : nil
+        }
+        return (bins, days.count)
+    }
+
     // MARK: - Cosinor
 
     /// A single-component cosinor fit: y ≈ mesor + amplitude·cos(2π(hour − acrophaseHours)/24).

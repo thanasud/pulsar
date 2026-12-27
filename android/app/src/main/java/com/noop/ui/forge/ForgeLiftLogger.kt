@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,6 +53,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -65,10 +67,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noop.R
 import com.noop.core.CoreTraining
+import com.noop.core.StudioText
 import com.noop.ui.UnitFormatter
 import com.noop.ui.UnitSystem
 import kotlinx.coroutines.delay
@@ -247,8 +251,11 @@ internal fun LoggerExerciseHeader(title: String, muscle: String?, trailing: @Com
 }
 
 @Composable
-internal fun LoggerChips(restLabel: String, onRest: () -> Unit, onNote: () -> Unit) {
+internal fun LoggerChips(restLabel: String, onRest: () -> Unit, onNote: () -> Unit,
+                         /** The seconds held at each repetition of the next set and what starts it; null without a hold. */
+                         hold: Pair<Int, () -> Unit>? = null) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.space2)) {
+        hold?.let { (seconds, start) -> LoggerChip(StudioText.t("Hold %lld s", seconds), Icons.Rounded.PlayArrow, start) }
         LoggerChip(restLabel, Icons.Rounded.Timer, onRest)
         LoggerChip(stringResource(R.string.forge_lg_note), Icons.Rounded.EditNote, onNote)
     }
@@ -305,25 +312,20 @@ internal fun LoggerSetRow(number: Int?, set: CoreTraining.DraftSet, columns: Lis
                           massUnits: UnitSystem, distanceUnits: UnitSystem, effortScale: String,
                           onEffort: () -> Unit, onRemove: (() -> Unit)? = null,
                           onCopyDown: (() -> Unit)? = null,
+                          /** Phase and intensifier for the set (`TrainingSetPhase`, `TrainingSetIntensifier`). */
+                          onKind: ((phase: String, intensifier: String) -> Unit)? = null,
+                          /** A drop-set (`drop_set`) or rest-pause (`rest_pause`) segment after this set. */
+                          onTechnique: ((intensifier: String) -> Unit)? = null,
+                          onDuplicate: (() -> Unit)? = null,
+                          /** Runs a set held for time on the clock (iOS "Start timed set"); null where there is none to run. */
+                          onStartTimed: (() -> Unit)? = null,
+                          /** Whether the set's menu offers the kinds only the full logger shows (`WorkoutDetail`). */
+                          allKinds: Boolean = true,
                           onChange: (CoreTraining.DraftSet) -> Unit) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
-    val initialWeight = remember(set.id, set.weightKg, massUnits) { set.weightKg?.let { decimal(TrainingSetInput.massForInput(it, massUnits)) } ?: "" }
-    val initialDistance = remember(set.id, set.distanceM, distanceUnits) { set.distanceM?.let { decimal(TrainingSetInput.distanceForInput(it, distanceUnits)) } ?: "" }
-    var weight by remember(set.id, set.weightKg, massUnits) { mutableStateOf(initialWeight) }
-    var reps by remember(set.id, set.reps) { mutableStateOf(set.reps?.toString() ?: "") }
-    var left by remember(set.id, set.leftReps, set.reps) { mutableStateOf((set.leftReps ?: set.reps)?.toString() ?: "") }
-    var right by remember(set.id, set.rightReps, set.reps) { mutableStateOf((set.rightReps ?: set.reps)?.toString() ?: "") }
-    var duration by remember(set.id, set.durationS) { mutableStateOf(set.durationS?.toString() ?: "") }
-    var distance by remember(set.id, set.distanceM, distanceUnits) { mutableStateOf(initialDistance) }
-    fun commit(done: Boolean = set.done) = onChange(set.copy(
-        weightKg = if (TrainingSetInput.Weight in columns) TrainingSetInput.editedMeasurement(set.weightKg, initialWeight, weight) { TrainingSetInput.massForStore(it, massUnits) } else set.weightKg,
-        reps = if (TrainingSetInput.Reps in columns) reps.toIntOrNull() else if (TrainingSetInput.Left in columns) null else set.reps,
-        leftReps = if (TrainingSetInput.Left in columns) left.toIntOrNull() else set.leftReps,
-        rightReps = if (TrainingSetInput.Right in columns) right.toIntOrNull() else set.rightReps,
-        durationS = if (TrainingSetInput.Seconds in columns) duration.toIntOrNull() else set.durationS,
-        distanceM = if (TrainingSetInput.Distance in columns) TrainingSetInput.editedMeasurement(set.distanceM, initialDistance, distance) { TrainingSetInput.distanceForStore(it, distanceUnits) } else set.distanceM,
-        done = done))
+    val entry = rememberSetEntry(set, columns, massUnits, distanceUnits)
+    fun commit(done: Boolean = set.done) = onChange(entry.values(done))
     val charge = Forge.colors.charge
     val shape = RoundedCornerShape(ForgeMetrics.groupedRadius)
     Row(Modifier.fillMaxWidth()
@@ -335,17 +337,45 @@ internal fun LoggerSetRow(number: Int?, set: CoreTraining.DraftSet, columns: Lis
         // because every other part of the row is a field someone is typing in.
         var menu by remember(set.id) { mutableStateOf(false) }
         var removing by remember(set.id) { mutableStateOf(false) }
-        val holdable = onRemove != null || onCopyDown != null
+        val holdable = onRemove != null || onCopyDown != null || onKind != null || onTechnique != null
+            || onDuplicate != null
         Box(Modifier.size(LoggerColumns.set).background(Forge.colors.inset, RoundedCornerShape(8.dp))
                 .then(if (!holdable) Modifier else Modifier.combinedClickable(
                     onClick = {}, onLongClick = { menu = true })),
             contentAlignment = Alignment.Center) {
-            Text(if (set.warmup) stringResource(R.string.forge_lg_warmup_badge) else number?.toString() ?: "—", style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold),
-                 color = if (set.warmup) ForgeTokens.StrandPalette.metricAmber.resolve() else Forge.colors.text)
+            Text(setBadge(set, number), style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold),
+                 color = when {
+                     set.warmup -> ForgeTokens.StrandPalette.metricAmber.resolve()
+                     set.intensifier != "none" -> Forge.colors.accent
+                     else -> Forge.colors.text
+                 }, maxLines = 1)
             DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                // The iPhone's set menu (`setKindMenu`), its words from the shared catalogue.
+                onKind?.let { kind ->
+                    DropdownMenuItem(text = { Text(StudioText.t("Working set")) },
+                                     onClick = { menu = false; kind("work", "none") })
+                    DropdownMenuItem(text = { Text(StudioText.t("Warm-up")) },
+                                     onClick = { menu = false; kind("warmup", "none") })
+                    if (!set.warmup && !set.segment) onTechnique?.let { technique ->
+                        DropdownMenuItem(text = { Text(StudioText.t("Drop set")) },
+                                         onClick = { menu = false; technique("drop_set") })
+                        DropdownMenuItem(text = { Text(StudioText.t("Rest-pause")) },
+                                         onClick = { menu = false; technique("rest_pause") })
+                    }
+                    if (allKinds) {
+                        DropdownMenuItem(text = { Text(StudioText.t("AMRAP")) },
+                                         onClick = { menu = false; kind("work", "amrap") })
+                        DropdownMenuItem(text = { Text(StudioText.t("To failure")) },
+                                         onClick = { menu = false; kind("work", "failure") })
+                    }
+                }
                 onCopyDown?.let { copy ->
                     DropdownMenuItem(text = { Text(stringResource(R.string.forge_lg_copy_down)) },
                                      onClick = { menu = false; copy() })
+                }
+                onDuplicate?.let { duplicate ->
+                    DropdownMenuItem(text = { Text(StudioText.t("Duplicate set")) },
+                                     onClick = { menu = false; duplicate() })
                 }
                 onRemove?.let {
                     DropdownMenuItem(text = { Text(stringResource(R.string.forge_lg_remove),
@@ -368,9 +398,11 @@ internal fun LoggerSetRow(number: Int?, set: CoreTraining.DraftSet, columns: Lis
                      .clickable(enabled = previous != null && !set.done) {
                          // Tapping the last session's set copies its numbers into this one, as iOS `previousCell`.
                          val p = previous ?: return@clickable
-                         if (TrainingSetInput.Weight in columns) p.weightKg?.let { weight = decimal(TrainingSetInput.massForInput(it, massUnits)) }
-                         if (TrainingSetInput.Left in columns) { (p.leftReps ?: p.reps)?.let { left = it.toString() }; (p.rightReps ?: p.reps)?.let { right = it.toString() } }
-                         else p.reps?.let { reps = it.toString() }
+                         if (TrainingSetInput.Weight in columns) p.weightKg?.let { entry[TrainingSetInput.Weight] = decimal(TrainingSetInput.massForInput(it, massUnits)) }
+                         if (TrainingSetInput.Left in columns) {
+                             (p.leftReps ?: p.reps)?.let { entry[TrainingSetInput.Left] = it.toString() }
+                             (p.rightReps ?: p.reps)?.let { entry[TrainingSetInput.Right] = it.toString() }
+                         } else p.reps?.let { entry[TrainingSetInput.Reps] = it.toString() }
                          commit()
                      }, contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -385,18 +417,15 @@ internal fun LoggerSetRow(number: Int?, set: CoreTraining.DraftSet, columns: Lis
             }
         }
         columns.forEach { field ->
-            val value = when (field) {
-                TrainingSetInput.Weight -> weight; TrainingSetInput.Reps -> reps; TrainingSetInput.Left -> left
-                TrainingSetInput.Right -> right; TrainingSetInput.Seconds -> duration; TrainingSetInput.Distance -> distance
+            ValuePill(entry[field], field.decimal, fieldWidth(field, showsPrevious), onChange = { entry.type(field, it) },
+                      onDone = { commit() })
+        }
+        onStartTimed?.let { start ->
+            val label = StudioText.t("Start timed set")
+            Box(Modifier.size(40.dp).clickable { focusManager.clearFocus(); start() }.semantics { contentDescription = label },
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Timer, contentDescription = null, tint = Forge.colors.accent, modifier = Modifier.size(22.dp))
             }
-            val decimalField = field == TrainingSetInput.Weight || field == TrainingSetInput.Distance
-            ValuePill(value, decimalField, fieldWidth(field, showsPrevious), onChange = { input ->
-                val n = input.filter { it.isDigit() || (decimalField && (it == '.' || it == ',')) }
-                when (field) {
-                    TrainingSetInput.Weight -> weight = n; TrainingSetInput.Reps -> reps = n; TrainingSetInput.Left -> left = n
-                    TrainingSetInput.Right -> right = n; TrainingSetInput.Seconds -> duration = n; TrainingSetInput.Distance -> distance = n
-                }
-            }, onDone = { commit() })
         }
         if (effortScale != "off") {
             val rated = set.effortValue?.takeIf { set.effortScale != null }
@@ -425,9 +454,51 @@ internal fun LoggerSetRow(number: Int?, set: CoreTraining.DraftSet, columns: Lis
     }
 }
 
+/**
+ * What is typed into a set's fields until it is stored, and the set those texts make. A stored value that did not change
+ * on screen keeps its exact number, so reading "142,5" back never rounds what is in the database.
+ */
+internal class SetEntry(private val set: CoreTraining.DraftSet, private val columns: List<TrainingSetInput>,
+                        private val mass: UnitSystem, private val distance: UnitSystem) {
+    private val initial = mapOf(
+        TrainingSetInput.Weight to (set.weightKg?.let { decimal(TrainingSetInput.massForInput(it, mass)) } ?: ""),
+        TrainingSetInput.Reps to (set.reps?.toString() ?: ""),
+        TrainingSetInput.Left to ((set.leftReps ?: set.reps)?.toString() ?: ""),
+        TrainingSetInput.Right to ((set.rightReps ?: set.reps)?.toString() ?: ""),
+        TrainingSetInput.Seconds to (set.durationS?.toString() ?: ""),
+        TrainingSetInput.Distance to (set.distanceM?.let { decimal(TrainingSetInput.distanceForInput(it, distance)) } ?: ""))
+    private val typed = mutableStateMapOf<TrainingSetInput, String>()
+
+    operator fun get(field: TrainingSetInput): String = typed[field] ?: initial.getValue(field)
+    operator fun set(field: TrainingSetInput, text: String) { typed[field] = text }
+    fun type(field: TrainingSetInput, input: String) {
+        typed[field] = input.filter { it.isDigit() || (field.decimal && (it == '.' || it == ',')) }
+    }
+
+    fun values(done: Boolean = set.done): CoreTraining.DraftSet {
+        fun whole(field: TrainingSetInput, kept: Int?) = if (field in columns) this[field].toIntOrNull() else kept
+        fun measured(field: TrainingSetInput, kept: Double?, store: (Double) -> Double) =
+            if (field in columns) TrainingSetInput.editedMeasurement(kept, initial.getValue(field), this[field], store) else kept
+        return set.copy(
+            weightKg = measured(TrainingSetInput.Weight, set.weightKg) { TrainingSetInput.massForStore(it, mass) },
+            reps = if (TrainingSetInput.Left in columns) null else whole(TrainingSetInput.Reps, set.reps),
+            leftReps = whole(TrainingSetInput.Left, set.leftReps),
+            rightReps = whole(TrainingSetInput.Right, set.rightReps),
+            durationS = whole(TrainingSetInput.Seconds, set.durationS),
+            distanceM = measured(TrainingSetInput.Distance, set.distanceM) { TrainingSetInput.distanceForStore(it, distance) },
+            done = done)
+    }
+}
+
+/** The fields start again from the stored set whenever one of its numbers changed; ticking it off changes none. */
+@Composable
+internal fun rememberSetEntry(set: CoreTraining.DraftSet, columns: List<TrainingSetInput>, mass: UnitSystem, distance: UnitSystem): SetEntry =
+    remember(set, columns, mass, distance) { SetEntry(set, columns, mass, distance) }
+
 /** A value in its inset pill, centred, committed on Done or when the field loses focus. */
 @Composable
-private fun ValuePill(value: String, decimal: Boolean, modifier: Modifier, onChange: (String) -> Unit, onDone: () -> Unit) {
+internal fun ValuePill(value: String, decimal: Boolean, modifier: Modifier, onChange: (String) -> Unit, onDone: () -> Unit,
+                       style: TextStyle = Forge.type.subhead, height: Dp = 40.dp) {
     var focused by remember { mutableStateOf(false) }
     // The text and its selection, so a tap on a set's number selects it and the next digits replace it. With a
     // plain String the cursor landed where the finger did: "5" then "4" gave 45 repetitions (emulator 2026-11-27).
@@ -447,12 +518,12 @@ private fun ValuePill(value: String, decimal: Boolean, modifier: Modifier, onCha
             field = next
             if (next.text != value) onChange(next.text)
         }, singleLine = true,
-        textStyle = Forge.type.subhead.copy(color = Forge.colors.text, textAlign = TextAlign.Center, fontFeatureSettings = "tnum"),
+        textStyle = style.copy(color = Forge.colors.text, textAlign = TextAlign.Center, fontFeatureSettings = "tnum"),
         cursorBrush = SolidColor(Forge.colors.accent),
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number, imeAction = ImeAction.Done),
         // Done closes the pad; losing focus commits the value below.
         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-        modifier = modifier.height(40.dp).background(Forge.colors.inset, shape)
+        modifier = modifier.height(height).background(Forge.colors.inset, shape)
             .border(1.5.dp, if (focused) Forge.colors.accent else Color.Transparent, shape)
             .onFocusEdge { now ->
                 if (now && !focused) {
@@ -464,7 +535,7 @@ private fun ValuePill(value: String, decimal: Boolean, modifier: Modifier, onCha
             },
         decorationBox = { inner ->
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (field.text.isEmpty()) Text("—", style = Forge.type.subhead, color = Forge.colors.textTertiary)
+                if (field.text.isEmpty()) Text("—", style = style, color = Forge.colors.textTertiary)
                 inner()
             }
         })
@@ -520,4 +591,38 @@ internal fun LoggerNotesCard(note: String?, onSave: (String) -> Unit) {
                 }
             })
     }
+}
+
+/** The set's badge as the iPhone writes it (`setLabel`): W for a warm-up, D or RP for a segment, A or F for an
+ *  AMRAP or a set to failure, else the working-set number. */
+internal fun setBadge(set: CoreTraining.DraftSet, number: Int?): String = when {
+    set.warmup -> "W"
+    set.segment -> if (set.intensifier == "rest_pause") "RP" else "D"
+    else -> when (set.intensifier) {
+        "drop_set" -> "D"; "rest_pause" -> "RP"; "amrap" -> "A"; "failure" -> "F"
+        else -> number?.toString() ?: "—"
+    }
+}
+
+/** The sentence for a progression reason (`ProgressionReasonText.text`), nil where there is nothing worth saying. */
+internal fun progressionLine(reason: String?): String? = when (reason) {
+    "repeat_target" -> StudioText.t("Same target as last time")
+    "successful_session" -> StudioText.t("Every rep last time, load goes up")
+    "top_of_rep_range" -> StudioText.t("Top of the rep range, load goes up")
+    "exceptional_amrap" -> StudioText.t("Strong last set, bigger step up")
+    "stalled_deload" -> StudioText.t("Stalled, load goes down to rebuild")
+    "add_repetition" -> StudioText.t("One more rep than last time")
+    "add_set" -> StudioText.t("One more set than last time")
+    "add_load_or_variation" -> StudioText.t("Ready for more load or a harder variation")
+    "add_time" -> StudioText.t("A little longer than last time")
+    "held_by_safety" -> StudioText.t("Same as last time while your health comes first")
+    "light_week" -> StudioText.t("Welcome back: fewer sets this week, same weight")
+    "important_date" -> StudioText.t("Easy last time and your date matters, so two steps up")
+    "training_max_week" -> StudioText.t("This week’s weights come from your training max")
+    "training_max_raised" -> StudioText.t("Strong round, so your training max went up")
+    "training_max_lowered" -> StudioText.t("Two rounds fell short, so your training max went down to rebuild")
+    "exercise_eased" -> StudioText.t("Lighter for a while, as you chose")
+    "easier_day" -> StudioText.t("An easier day, as you chose")
+    "lighter_week" -> StudioText.t("A lighter week for this muscle: fewer sets, same weight")
+    else -> null
 }

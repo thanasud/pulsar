@@ -225,7 +225,7 @@ struct HealthspanSection: View {
         let one = v.formatted(.number.precision(.fractionLength(1)))
         switch c {
         case .sleepDuration: return String(localized: "\(one) h")
-        case .sleepConsistency, .leanMass: return (v / 100).formatted(.percent.precision(.fractionLength(0)))
+        case .sleepConsistency, .leanMass: return UnitFormatter.percent(v)
         case .dailySteps: return whole
         case .zone13, .zone45, .strength: return String(localized: "\(whole) min/wk")
         case .vo2max: return one

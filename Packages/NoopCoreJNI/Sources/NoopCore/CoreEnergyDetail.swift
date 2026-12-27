@@ -32,6 +32,8 @@ enum CoreEnergyDetail {
     struct Summary: Encodable {
         var day: String
         var total: Double?, active: Double?, basal: Double?, bmr24h: Double?
+        /// A usual day's burn for the Today card's bar; set by `today` alone, the page carries its own.
+        var usualTotal: Double?
         /// Everyday burn (awake still time above lying basal), a strap day only; inside `total`, not `active`.
         var everyday: Double?
         var projectedLow: Double?, projectedHigh: Double?, projected: Double?
@@ -51,7 +53,9 @@ enum CoreEnergyDetail {
     @MainActor
     static func read(reader: StoreReader, settings: CoreGoals.Settings, day requested: String?, comparison: String,
                      now: Date = Date()) async -> Output {
-        let today = StoreReader.localDayKey(now)
+        // The LOGICAL day (04:00 roll), as Today and iOS's Energy page: at 01:00 the page opens on the evening before,
+        // not on an hour-old calendar day (review 2026-12-17).
+        let today = LogicalDay.key(now)
         let day = requested.flatMap { $0.isEmpty ? nil : $0 } ?? today
         let mode = ["previousDay", "sevenDay", "thirtyDay"].contains(comparison) ? comparison : "sevenDay"
         guard let profile = settings.energyProfile else {
@@ -101,8 +105,11 @@ enum CoreEnergyDetail {
         guard let profile = settings.energyProfile else { return nil }
         let prior = await NutritionReads.adaptiveEstimate(reader: reader, asOf: now)?.estimatedDailyKcal
         let today = StoreReader.localDayKey(now)
-        return await CoreEnergyPlan.summaries(reader: reader, settings: settings, profile: profile, days: historyDays,
-                                              now: now, adaptivePrior: prior).last { $0.day == today }.map(summary)
+        let all = await CoreEnergyPlan.summaries(reader: reader, settings: settings, profile: profile, days: historyDays,
+                                                 now: now, adaptivePrior: prior).map(summary)
+        var out = all.last { $0.day == today }
+        out?.usualTotal = EnergyUsualDay.total(all.map { (day: $0.day, total: $0.total) }, today: today)
+        return out
     }
 
     static func summary(_ s: DailyEnergySummary) -> Summary {

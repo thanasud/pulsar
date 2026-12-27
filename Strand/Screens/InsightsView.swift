@@ -144,6 +144,7 @@ struct InsightsView: View {
 
     /// The journal page's state (journal plan 2026-12-07): the day it shows, the entries and the stored
     /// effects. Every rule behind it lives in the core.
+<<<<<<< HEAD
     @StateObject private var journal: JournalBookModel
     /// Opened from the journal, which already shows the day: the page starts with what went together.
     private let fromJournal: Bool
@@ -153,6 +154,17 @@ struct InsightsView: View {
         _journal = StateObject(wrappedValue: journal ?? JournalBookModel())
         fromJournal = journal != nil
     }
+=======
+    @StateObject private var ownJournal = JournalBookModel()
+    /// Set when the page is part of the journal page (`ForgeJournalView`, navigation round 2026-12-17): the day card
+    /// and the reminder are the host's, and this view adds the experiments, the effects, the activity costs, the
+    /// relationships and the caffeine card under them, reading the host's journal.
+    var hostJournal: JournalBookModel? = nil
+    /// The host journal's revision, so a write on the host's day card reloads the sections here.
+    var hostRevision: Int = 0
+    private var journal: JournalBookModel { hostJournal ?? ownJournal }
+    private var embedded: Bool { hostJournal != nil }
+>>>>>>> v13.2.0-dx
 
     // MARK: Loaded state
 
@@ -229,6 +241,18 @@ struct InsightsView: View {
     }
 
     var body: some View {
+        withLoadHooks(Group {
+            if embedded {
+                LazyVStack(alignment: .leading, spacing: 20) { sections }
+            } else {
+                // The journal's undo bar (decision 7, 2026-12-17): a removed intake waits on it here. Embedded,
+                // the host journal page carries the bar instead.
+                scaffold.forgeUndoBar(journal.undo)
+            }
+        })
+    }
+
+    private var scaffold: some View {
         ScreenScaffold(title: NoopVisualStyle.skin == .forge ? "What works" : "Insights",
                        subtitle: NoopVisualStyle.skin == .forge ? "Patterns in your own data: association, not cause." : "Interrogate what affects what.",
                        // PERF (scroll): the sections below are DIRECT children of the scaffold's
@@ -241,6 +265,12 @@ struct InsightsView: View {
                        // tabs carry, so Insights sits in one atmosphere ("the options change, not the page").
                        // Static + non-interactive; the cards below sit on the opaque canvas and stay legible.
                        topBackground: liquidScaffoldSky()) {
+            sections
+        }
+    }
+
+    /// The page's sections; the journal day card and its reminder only when the page stands alone.
+    @ViewBuilder private var sections: some View {
             // v5: a single row into the "What moves you" hub, the lag-aware ranked-effect feed
             // + alcohol/caffeine dose-response. Reachable as its own destination too; this is the
             // honest in-Insights entry point.
@@ -248,6 +278,7 @@ struct InsightsView: View {
                 whatMovesYouLink
                     .padding(.bottom, sectionGap)
             }
+<<<<<<< HEAD
             if fromJournal {
                 if !loaded || !behaviours.isEmpty { effectsSection }
             } else {
@@ -268,6 +299,26 @@ struct InsightsView: View {
                 CaffeineLogCard(journalRevision: journal.revision)
                     .padding(.bottom, sectionGap)
             }
+=======
+            if NoopVisualStyle.skin == .forge && !embedded {
+                ForgeSectionHeading("Journal")
+                    .padding(.bottom, NoopMetrics.space2)
+            }
+            // Native logging, always reachable and deliberately OUTSIDE the `loaded` gate: the day card reads
+            // the one day it shows by itself (with the day check that used to be the separate mood card), so it
+            // is usable while the history read behind the sections below is still running.
+            if !embedded {
+                JournalDayCard(model: journal, dayOffset: $journalDayOffset, dayAnchor: currentDayKey)
+                    .padding(.bottom, NoopMetrics.gap)
+                NoopCard { JournalReminderRow() }
+                    .padding(.bottom, sectionGap)
+            }
+            // Caffeine window (#526), log an intake + a rough on-device "still active" hint.
+            // Self-contained (owns its own UserDefaults-backed store); sits in the same
+            // "log today" block. Opt-in: shows nothing until the user logs an intake.
+            CaffeineLogCard(journalRevision: journal.revision)
+                .padding(.bottom, sectionGap)
+>>>>>>> v13.2.0-dx
             if !loaded {
                 ComingSoon.loading("Reading your journal and outcomes…", title: "Reading your journal")
             } else {
@@ -293,13 +344,18 @@ struct InsightsView: View {
                         .padding(.top, sectionGap)
                 }
             }
-        }
+    }
+
+    /// The loading and refresh hooks, the same for the page alone and inside the journal page.
+    private func withLoadHooks<V: View>(_ content: V) -> some View {
+        content
         // #860 item 4: key on the data-refresh seq AND today's day-key, so the journal re-loads both on a
         // data change and the moment the calendar day rolls over (driven by the foreground/appear refresh
         // of `currentDayKey` below), so yesterday's answers leave "Today" and the new day starts fresh.
         .task(id: InsightsLoadKey(seq: repo.refreshSeq, dayKey: currentDayKey)) { await load(allowCache: true) }
         // The journal page wrote something: the derived half below catches up (debounced).
         .onChangeCompat(of: journal.revision) { _ in journalChanged() }
+        .onChangeCompat(of: hostRevision) { _ in journalChanged() }
         // The experiment memo's other inputs are its own controls: the picked behaviour and outcome, the
         // start day, and the two window lengths. (behaviours / outcomeByKey change only at load, which
         // recomputes it directly.)
@@ -318,7 +374,7 @@ struct InsightsView: View {
             // #656: honour a day the Today journal widget deep-linked to (tapping a bar opens the journal
             // at THAT day). Consumed once on arrival, then cleared. The offset change is what reloads that
             // day's answers (the `.onChangeCompat` above); the `.task` keys on the day-key, not the offset.
-            if let day = router.pendingJournalDayOffset {
+            if !embedded, let day = router.pendingJournalDayOffset {
                 journalDayOffset = day
                 router.pendingJournalDayOffset = nil
             }
@@ -592,32 +648,13 @@ struct InsightsView: View {
 
     // MARK: - Activity Cost input shaping (#439)
     //
-    // The engine is pure + unit-tested; ALL the DB→input shaping lives here in the view. Sessions
-    // become [sport: Set<localDayKey>] and the merged daily metrics become [localDayKey: Charge], then
-    // ActivityCostEngine.evaluate ranks the per-sport recovery cost. Keying both sides on the LOCAL
-    // calendar day (DailyMetric.day's calendar) keeps the engine's D+1 next-morning lookups aligned.
+    // The engine and its input shaping (`ActivityCostRead`) live in the core, so the workout page and
+    // Android read the same figures.
 
     // `internal` (not private) so the Workouts post-log note (#439) reuses the exact same input
     // shaping rather than duplicating it, one source of truth for [sport: days] / [day: Charge].
     nonisolated static func computeActivityCosts(workouts: [WorkoutRow], days: [DailyMetric]) -> [ActivityCost] {
-        // Local-day offset so the activity day key lands on the SAME calendar as DailyMetric.day
-        // (which IntelligenceEngine/WhoopImporter both bucket by local midnight, #277).
-        let tzOffset = TimeZone.current.secondsFromGMT()
-        var activityDaysBySport: [String: Set<String>] = [:]
-        for w in workouts {
-            // displaySport collapses the detector's "detected" token into one "Activity" bucket and
-            // de-camelCases WHOOP sport names; manual/imported labels pass through unchanged.
-            let sport = WorkoutSource.displaySport(w.sport)
-            guard !sport.isEmpty else { continue }
-            let day = AnalyticsEngine.dayString(w.startTs, offsetSec: tzOffset)
-            activityDaysBySport[sport, default: []].insert(day)
-        }
-        var recoveryByDay: [String: Double] = [:]
-        for d in days {
-            if let r = d.recovery { recoveryByDay[d.day] = r }
-        }
-        return ActivityCostEngine.evaluate(activityDaysBySport: activityDaysBySport,
-                                           recoveryByDay: recoveryByDay)
+        ActivityCostRead.costs(workouts: workouts, days: days)
     }
 
     // MARK: - Memoized recomputation
@@ -750,7 +787,7 @@ struct InsightsView: View {
                                   caption: snapshot.deltaCaption,
                                   tint: experimentDeltaColor(snapshot))
                 experimentMeasure("Compliance",
-                                  value: "\(Int(snapshot.compliance.rounded()))%",
+                                  value: UnitFormatter.percent(snapshot.compliance),
                                   caption: snapshot.loggedToday ? String(localized: "logged today") : String(localized: "not logged today"),
                                   tint: snapshot.loggedToday ? StrandPalette.statusPositive : StrandPalette.statusWarning)
             }
@@ -1009,7 +1046,7 @@ struct InsightsView: View {
         let absDelta = abs(delta)
         switch outcome {
         case .recovery, .sleep:
-            return "\(prefix)\(Int(absDelta.rounded()))%"
+            return prefix + UnitFormatter.percent(absDelta)
         case .hrv:
             return "\(prefix)\(Int(absDelta.rounded())) ms"
         case .rhr:
@@ -1096,7 +1133,7 @@ struct InsightsView: View {
         let costing = cost.delta >= ActivityCostEngine.barelyMovesPoints
         let lifting = cost.delta <= -ActivityCostEngine.barelyMovesPoints
         let tint = costing ? StrandPalette.statusCritical : lifting ? StrandPalette.statusPositive : StrandPalette.textSecondary
-        return ForgeEffectRow(title: cost.sport,
+        return ForgeEffectRow(title: ActivityCostText.name(cost),
                               note: String(localized: "\(cost.n) sessions · next-morning Charge"),
                               value: String(format: "%@%.0f", cost.delta >= 0 ? "−" : "+", abs(cost.delta)),
                               fraction: max(-1, min(1, -cost.delta / 20)), tint: tint) {
@@ -1130,14 +1167,14 @@ struct InsightsView: View {
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(accent)
                         .frame(width: 20)
-                    Text(cost.sport)
+                    Text(ActivityCostText.name(cost))
                         .font(StrandFont.headline)
                         .foregroundStyle(StrandPalette.textPrimary)
                         .lineLimit(1)
                     Spacer(minLength: 8)
                     ScoreStatePill(scoreState)
                 }
-                Text(cost.sentence())
+                Text(ActivityCostText.card(cost))
                     .font(StrandFont.subhead)
                     .foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1312,23 +1349,12 @@ struct InsightsView: View {
 
     // MARK: - Formatting / interpretation helpers
 
-    /// Map a tone to its public palette color (StrandTone.color is module-internal).
-    private func toneColor(_ tone: StrandTone) -> Color {
-        switch tone {
-        case .neutral:  return StrandPalette.textSecondary
-        case .accent:   return StrandPalette.accent
-        case .positive: return StrandPalette.statusPositive
-        case .warning:  return StrandPalette.statusWarning
-        case .critical: return StrandPalette.statusCritical
-        }
-    }
-
     /// Format an outcome value with sensible units for a specific metric (used by the
     /// experiment card, which formats against its own stored outcome rather than the
     /// segmented selection).
     private func formatOutcome(_ v: Double, as outcome: Outcome) -> String {
         switch outcome {
-        case .recovery, .sleep: return "\(Int(v.rounded()))%"
+        case .recovery, .sleep: return UnitFormatter.percent(v)
         case .hrv:              return "\(Int(v.rounded())) ms"
         case .rhr:              return "\(Int(v.rounded())) bpm"
         }
@@ -1357,7 +1383,7 @@ struct InsightsView: View {
         let r = rel.corr.r
         let dir = r > 0 ? String(localized: "positive") : (r < 0 ? String(localized: "negative") : String(localized: "flat"))
         let strength = strengthWord(r)
-        return String(localized: "\(strength.capitalizedFirst) \(dir) relationship (r = \(String(format: "%.2f", r)), n = \(rel.corr.n)).")
+        return String(localized: "\(strength.capitalizedFirst) \(dir) relationship (r = \(UnitFormatter.localizedMark(String(format: "%.2f", r))), n = \(rel.corr.n)).")
     }
 }
 
@@ -1398,7 +1424,7 @@ private struct RBar: View {
         .overlay(alignment: .center) {
             if hovering {
                 ChartTooltip(
-                    value: String(format: "r = %+.2f", r),
+                    value: UnitFormatter.localizedMark(String(format: "r = %+.2f", r)),
                     label: label,
                     accent: color
                 )

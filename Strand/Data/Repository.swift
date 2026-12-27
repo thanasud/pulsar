@@ -188,7 +188,73 @@ final class Repository: ObservableObject {
     /// hypnogram) instead of the generic "On-device", and flag the split as the ring's RAW on-device stages.
     /// Not a stored value and never crosses `.noopbak`, so no Android twin is required.
     var activeDeviceIsOura: Bool { DeviceBrandCatalog.isOura(deviceId) }
+    /// True when the Apple Watch is the active device (NOOP without a strap): its nights are Apple's own,
+    /// so the sleep surfaces name it as their source instead of "On-device".
+    var activeDeviceIsAppleWatch: Bool { deviceId == HealthPlatformDevice.appleWatch }
     private var store: WhoopStore?
+
+    /// The store's change counters per kind of data (`DataRevisions`), published at most every 300 ms. A view
+    /// or a cached derivation keys on the kinds it reads (`dataRevisions.key(.strength, .soreness)`), so a
+    /// strap sync that wrote no workout leaves a muscle page alone. Replaces `refreshSeq` step by step.
+    @Published private(set) var dataRevisions = DataRevisions()
+    private let revisionPublishGate = RevisionPublishGate()
+
+    /// Coalesces the writer's per-commit callbacks into one main-actor publish per window.
+    private final class RevisionPublishGate: @unchecked Sendable {
+        private let lock = NSLock()
+        private var scheduled = false
+        /// True for the first call of a window; the caller then schedules the publish.
+        func claim() -> Bool { lock.lock(); defer { lock.unlock() }; if scheduled { return false }; scheduled = true; return true }
+        func release() { lock.lock(); scheduled = false; lock.unlock() }
+    }
+
+    /// What a view over stored data reloads on: the counters of the kinds it reads, and the calendar day, so a
+    /// view of "today" moves on at midnight. A strap sync that wrote none of those kinds leaves the key equal.
+    /// A view over raw streams (live heart rate, stress, steps so far) keeps `derivedReload` instead.
+    /// The strap is part of the key: re-pointing it writes no counted table, yet the reads follow the active id.
+    struct DataReloadKey: Hashable { let counters: [Int]; let day: String; let device: String; let caches: Int }
+    /// The day part of every reload key: the calendar day and the logical day (which rolls at 04:00), so a view
+    /// reading either reloads when its own day turns over.
+    private static func reloadDay(_ now: Date = Date()) -> String {
+        localDayKey(now) + "|" + logicalDayKey(now)
+    }
+    func reloadKey(_ kinds: DataRevisions.Kind...) -> DataReloadKey {
+        DataReloadKey(counters: kinds.map { dataRevisions[$0] }, day: Repository.reloadDay(),
+                      device: deviceId, caches: 0)
+    }
+    /// For a view that also reads this repository's in-memory caches (`days`, `sleeps`, `importedSleep`,
+    /// `restTraits`): those are filled by `refresh()` after the store commit, so the key moves with `refreshSeq` too.
+    /// Keyed on the counters alone it would rebuild from the old caches and keep that result after the refresh.
+    func reloadKeyWithCaches(_ kinds: DataRevisions.Kind...) -> DataReloadKey {
+        DataReloadKey(counters: kinds.map { dataRevisions[$0] }, day: Repository.reloadDay(),
+                      device: deviceId, caches: refreshSeq)
+    }
+
+    private func watchRevisions(of store: WhoopStore) {
+        dataRevisions = store.dataRevisions
+        let gate = revisionPublishGate
+        store.onDataRevisionsChange { [weak self] _ in
+            guard gate.claim() else { return }
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                gate.release()
+                self?.publishRevisions()
+            }
+        }
+    }
+
+    /// While an analysis pass runs, the counters are not published: a rebuild writes day after day for minutes, and
+    /// every page keyed on `.daily` would reload three times a second. The pass's end publishes them once. A pass
+    /// that never reports its end is waited for ten minutes at most.
+    private var passStartedAt: Date?
+    func noteAnalysisPassStarted() { passStartedAt = Date() }
+
+    private func publishRevisions() {
+        if let started = passStartedAt, Date().timeIntervalSince(started) < 600 { return }
+        guard let store else { return }
+        let now = store.dataRevisions
+        if now != dataRevisions { dataRevisions = now }
+    }
 
     /// Daily metrics (recovery/strain/sleep/HRV/RHR…) over the recent window, oldest→newest.
     @Published var days: [DailyMetric] = [] {
@@ -279,7 +345,11 @@ final class Repository: ObservableObject {
     /// `refresh()` finds nothing changed and `refreshSeq` stays put: the Today widgets that read those series
     /// sat empty until the next launch. Widgets over derived data reload on `derivedReload` instead.
     @Published private(set) var analysisRevision = 0
-    func noteAnalysisPassFinished() { analysisRevision &+= 1 }
+    func noteAnalysisPassFinished() {
+        analysisRevision &+= 1
+        passStartedAt = nil
+        publishRevisions()
+    }
 
     /// What a view over derived series reloads on: a data refresh, a finished analysis pass or a committed
     /// energy-model window (the food targets and the energy card are priced from it).
@@ -342,10 +412,13 @@ final class Repository: ObservableObject {
         // and a body-data or basal-formula change is exactly what schedules this pass. Pricing it with
         // the profile from before the change would store the old basal under a new revision.
         let profile = ProfileStore.persistedAnalyticsProfile
+        let revisionBefore = energyPresentationRevision
         await refreshWhoopEnergyModel(coveringStart: from, profile: profile)
         // `refreshWhoopEnergyModel` publishes when it wrote; a window with no heart rate returns
-        // early, and the bands still moved.
-        noteEnergyPresentationChanged()
+        // early, and the bands still moved. One bump per pass: when a bump already went out after this pass
+        // began, every reader re-reads after the change that scheduled it, so a second one only restarted the
+        // energy readers again (code-health 2026-12-17, item 6).
+        if energyPresentationRevision == revisionBefore { noteEnergyPresentationChanged() }
     }
 
     /// Bumped whenever a period-start row is logged or removed. Cycle surfaces use this lightweight
@@ -521,7 +594,7 @@ final class Repository: ObservableObject {
     #if DEBUG
     /// Inject a pre-opened store so unit tests can exercise the read facades (e.g. `timelineSeries`)
     /// against an in-memory `WhoopStore` without touching the on-disk path. DEBUG-only test seam.
-    func setStoreForTesting(_ s: WhoopStore) { self.store = s }
+    func setStoreForTesting(_ s: WhoopStore) { self.store = s; watchRevisions(of: s) }
     #endif
 
     // MARK: - Union reads (active strap + canonical)
@@ -542,6 +615,13 @@ final class Repository: ObservableObject {
     private func reader(_ store: WhoopStore) -> StoreReader {
         ensureRegisteredWhoopIds(store: store)
         return StoreReader(store: store, activeDeviceId: deviceId, registeredWhoopIds: registeredWhoopIds)
+    }
+
+    /// The wearer's own records for the shareable report; nil without a store or a choice.
+    func appointmentReport(parts: Set<AppointmentReport.Part>, from: String, to: String) async -> AppointmentReport.Content? {
+        guard !parts.isEmpty, let store = await storeHandle() else { return nil }
+        return await AppointmentReport.read(reader: reader(store), parts: parts, from: from, to: to,
+                                            languageTag: Self.journalLanguageTag)
     }
 
     /// Every namespace the Workouts list reads a row out of, in read order (`StoreReader`).
@@ -587,31 +667,6 @@ final class Repository: ObservableObject {
     func gravitySamplesUnion(from: Int, to: Int, limit: Int = 200_000) async -> [GravitySample] {
         guard let store = await storeHandle() else { return [] }
         return await storeReader(store).gravitySamplesUnion(from: from, to: to, limit: limit)
-    }
-
-    /// Step-counter samples for `[from, to]` from the one raw WHOOP namespace that holds the most of them,
-    /// active strap first on a tie.
-    ///
-    /// Unlike gravity, two straps' counters can never be merged by timestamp: each is its own running
-    /// total, so interleaving them turns every switch into a large false increment. The experimental step
-    /// filter comparison therefore reads a single namespace per window.
-    func stepSamplesFromBusiestSource(from: Int, to: Int) async -> [StepSample] {
-        guard let store = await storeHandle() else { return [] }
-        var best: [StepSample] = []
-        for id in rawPhysiologyReadIds(store: store) {
-            let rows = (try? await store.stepSamples(deviceId: id, from: from, to: to, limit: Int.max)) ?? []
-            if rows.count > best.count { best = rows }
-        }
-        return best
-    }
-
-    /// Phone step total for `[from, to)` from the hourly Apple Health buckets, nil when none exist.
-    func appleStepTotal(from: Int, toExclusive: Int) async -> Int? {
-        guard let store = await storeHandle(),
-              let rows = try? await store.appleStepHours(
-                  deviceId: Self.appleHealthSource, fromTs: from, toTs: toExclusive - 1),
-              !rows.isEmpty else { return nil }
-        return rows.reduce(0) { $0 + $1.steps }
     }
 
     /// Gravity lists merged by timestamp, active strap first (`StoreReader`).
@@ -688,11 +743,7 @@ final class Repository: ObservableObject {
     /// (`totalSleepMin != nil`); otherwise the logical-day row (preserving the #144 anti-blank guard).
     /// `localKey == logicalKey` (the common daytime case) collapses to the plain logical-day lookup.
     nonisolated static func resolveToday(days: [DailyMetric], logicalKey: String, localKey: String) -> DailyMetric? {
-        if localKey != logicalKey,
-           let localRow = days.last(where: { $0.day == localKey && $0.totalSleepMin != nil }) {
-            return localRow
-        }
-        return days.last(where: { $0.day == logicalKey })
+        TodaySnapshot.resolveTodayRow(days: days, logicalKey: logicalKey, localKey: localKey)
     }
 
     /// #911: the SINGLE anchor every off-dashboard surface (Home/Lock widget, the watch snapshot AND the
@@ -719,15 +770,8 @@ final class Repository: ObservableObject {
     nonisolated static func widgetRows(
         days: [DailyMetric], logicalKey: String, localKey: String
     ) -> (recoveryRow: DailyMetric?, metricRow: DailyMetric?) {
-        let todayRow = resolveToday(days: days, logicalKey: logicalKey, localKey: localKey)
-        let recoveryRow: DailyMetric?
-        if todayRow?.recovery != nil {
-            recoveryRow = todayRow
-        } else {
-            let carriedKey = todayRow?.day ?? logicalKey
-            recoveryRow = days.last(where: { $0.recovery != nil && $0.day < carriedKey })
-        }
-        return (recoveryRow, todayRow ?? recoveryRow)
+        let rows = TodaySnapshot.resolveRows(days: days, logicalKey: logicalKey, localKey: localKey)
+        return (rows.recoveryRow, rows.metricRow)
     }
 
     /// Live-clock convenience over the pure `widgetAnchor`: resolves the anchor for `now` (defaults to the
@@ -751,6 +795,27 @@ final class Repository: ObservableObject {
     /// #1051-shaped memo for the anchor resolve on the high-frequency live surfaces. Not @Published — pure
     /// bookkeeping, never drives the UI (like `todayHistoryWideLoadedSeq`).
     private var widgetAnchorMemo = WidgetAnchorMemo()
+
+    /// `cachedTodayRings`'s memo: the rings it last resolved and what they were resolved from.
+    private var todayRingsMemo: (seq: Int, logicalKey: String, localKey: String, floor: String?,
+                                 rings: (charge: Double?, effort: Double?))?
+
+    /// Charge and the stored Effort as Today's rings resolve them (`TodaySnapshot`): the calibrating state and the
+    /// recalibration floor included, Effort from today's own row, never from a carried night. For the live surfaces
+    /// that redraw on every heart-rate tick (the Live Activity), so it resolves again only when the days, the day or
+    /// a recalibration move.
+    func cachedTodayRings(now: Date = Date()) -> (charge: Double?, effort: Double?) {
+        let logicalKey = Self.logicalDayKey(now), localKey = Self.localDayKey(now)
+        let floor = TodaySnapshot.storedRecalibrationFloor()
+        if let memo = todayRingsMemo, memo.seq == refreshSeq, memo.logicalKey == logicalKey,
+           memo.localKey == localKey, memo.floor == floor {
+            return memo.rings
+        }
+        let snapshot = TodaySnapshot.make(repo: self, now: now, restSeries: [])
+        let rings = (charge: snapshot.charge.pct, effort: snapshot.storedEffort)
+        todayRingsMemo = (refreshSeq, logicalKey, localKey, floor, rings)
+        return rings
+    }
 
     /// Memoized `widgetAnchor(days: self.days)` for the Live Activity's ~1-3 Hz `onReceive` closures, which
     /// otherwise re-derive the anchor (two `DateFormatter` formats + up to two full-history scans) on every
@@ -877,19 +942,20 @@ final class Repository: ObservableObject {
     /// The hour the LOGICAL day rolls (04:00 local). Between midnight and this hour, "Today" stays put.
     nonisolated static let logicalDayRolloverHour = LogicalDay.rolloverHour
 
-    /// The LOGICAL local day for `now` , the calendar date of `now - rolloverHour hours`. Rolls at
-    /// 04:00 local rather than midnight, so the small hours after midnight still resolve to the prior
-    /// calendar date's row instead of an empty new-calendar-day row (#144). Pure + injectable so the
+    /// The LOGICAL local day for `now` (the core's `LogicalDay.date`: noon of that day; read only its date). Rolls
+    /// at 04:00 local wall-clock time rather than midnight, so the small hours after midnight still resolve to the
+    /// prior calendar date's row instead of an empty new-calendar-day row (#144). Pure + injectable so the
     /// boundary is testable (23:59 → same day, 01:00 → previous day, 04:01 → new day). Presentation-only:
     /// used solely to pick which stored row is Today and to anchor the Today HR-trend window start; stored
     /// row keys are never rewritten.
     nonisolated static func logicalDay(_ now: Date, rolloverHour: Int = logicalDayRolloverHour) -> Date {
-        now.addingTimeInterval(-Double(rolloverHour) * 3_600)
+        LogicalDay.date(now, rolloverHour: rolloverHour)
     }
 
-    /// `yyyy-MM-dd` key for the logical day of `now` (see `logicalDay`).
+    /// `yyyy-MM-dd` key for the logical day of `now` (see `logicalDay`), and the day a logged moment (a drink,
+    /// a meal, a cycle entry) belongs to. The core's `LogicalDay.key`, the one definition of the boundary.
     nonisolated static func logicalDayKey(_ now: Date, rolloverHour: Int = logicalDayRolloverHour) -> String {
-        localDayKey(logicalDay(now, rolloverHour: rolloverHour))
+        LogicalDay.key(now, rolloverHour: rolloverHour)
     }
 
     /// Whether a running day total last stored for `day` is today's. A total still being counted has no older
@@ -951,7 +1017,7 @@ final class Repository: ObservableObject {
         }
         storeOpenTask = task
         let opened = await task.value
-        if let opened { store = opened }
+        if let opened { store = opened; watchRevisions(of: opened) }
         storeOpenTask = nil
         // The coach's plan book lives in the store's plannedDay table (the one plan, Q76): attaching imports
         // `coach-plans.json` by proposal id, once, and reads the rows back.
@@ -967,6 +1033,11 @@ final class Repository: ObservableObject {
             _ = await FoodDemoSeed.seedIfEmpty(store: opened, days: 28)
             // And the same four months of journal answers, leaning on the mornings just written.
             _ = await JournalDemoSeed.seedIfEmpty(store: opened)
+            // The pages the account alone leaves empty (a planned trip, ended fasts, the pulse after runs, felt
+            // sessions), the same rows the Android demo writes.
+            _ = await DemoExtrasSeed.seedIfNeeded(store: opened)
+            // And the year so far as a letter in the inbox, which is this app's own store.
+            await YearLetterDelivery.seedDemoInbox(repo: self)
         }
         #endif
         return opened
@@ -982,7 +1053,7 @@ final class Repository: ObservableObject {
     /// The Today warning when the strap's history stops arriving (`StrapSyncHealth`, shared with Android).
     func strapSyncWarning(facts: StrapLinkFacts, now: Date = Date()) async -> StrapSyncWarning? {
         guard facts.hasStrap, let store = await storeHandle() else { return nil }
-        return await StrapSyncHealth.read(store: store, deviceId: deviceId, facts: facts, now: now)
+        return await TodayStateLine.strapReading(store: store, deviceId: deviceId, facts: facts, now: now).warning
     }
 
     // MARK: - Native training
@@ -1081,6 +1152,12 @@ final class Repository: ObservableObject {
         try await store.upsertTrainingRoutine(routine)
     }
 
+    /// What the wearer said about their muscles after past sessions.
+    func muscleFeedback() async -> [MuscleSessionFeedback] {
+        guard let store = await ensureStore() else { return [] }
+        return (try? await store.muscleFeedback()) ?? []
+    }
+
     /// Every plan the wearer holds, the resting ones included. What they TRAIN is `nativeTrainingPlan`,
     /// which resolves the active plans alone.
     func nativeTrainingPrograms() async -> [TrainingProgram] {
@@ -1098,16 +1175,6 @@ final class Repository: ObservableObject {
     func saveNativeTrainingProgram(_ program: TrainingProgram) async throws {
         guard let store = await ensureStore() else { throw RepositoryTrainingError.storeUnavailable }
         try await store.upsertTrainingProgram(program)
-    }
-
-    /// A whole plan at once: the plan, its routines, then its week, in one transaction.
-    ///
-    /// The order matters and the store owns it: a scheduled day points at a routine, so writing the
-    /// week before the routines exist loses the plan.
-    func saveNativeTrainingPlan(_ program: TrainingProgram,
-                                routines: [TrainingRoutine]) async throws {
-        guard let store = await ensureStore() else { throw RepositoryTrainingError.storeUnavailable }
-        try await store.upsertTrainingPlan(program, routines: routines)
     }
 
     func deleteNativeTrainingProgram(_ id: UUID) async throws {
@@ -1415,6 +1482,10 @@ final class Repository: ObservableObject {
         }
     }
 
+    /// Called after every refresh, also one that found the days unchanged: a workout can be new while they are not. The
+    /// app looks then whether the morning or the workout summary is due (`ReportSummaryNotifier`).
+    var onRefreshed: (() -> Void)?
+
     private func runRefreshQueue() async {
         while pendingRefreshDays > 0 {
             activeRefreshDays = pendingRefreshDays
@@ -1422,6 +1493,7 @@ final class Repository: ObservableObject {
             pendingRefreshDays = 0
             pendingRefreshWaiters = []
             await performRefresh(days: activeRefreshDays)
+            onRefreshed?()
             let completed = activeRefreshWaiters
             activeRefreshWaiters = []
             activeRefreshDays = 0
@@ -1431,6 +1503,8 @@ final class Repository: ObservableObject {
     }
 
     private func performRefresh(days nDays: Int) async {
+        // The first refresh, store open included, is the core's first snapshot (`NoopSignposts`, W2-7).
+        if !loaded { NoopSignposts.firstSnapshotBegan() }
         guard let store = await ensureStore() else { return }
         refreshGen &+= 1
         let myGen = refreshGen
@@ -1443,8 +1517,14 @@ final class Repository: ObservableObject {
         // UNION the active strap (live raw, #814) with the canonical "my-whoop" import so a re-added strap's
         // live data AND the canonical history both surface, deduped per day (active strap wins). Collapses to
         // a single id on a single-device install (byte-identical to before).
-        let imported = await unionDailyMetrics(store: store, from: fromDay, to: toDay)
-        let computed = await unionComputedDailyMetrics(store: store, from: fromDay, to: toDay)
+        //
+        // Read once, back to the start of the Charge baselines' window (AI-34: each day's baseline reads the
+        // `ChargeBaselines.windowDays` before it); the display window is the later part of the same rows.
+        let chargeFromDay = HealthspanWindow.dayKey(fromDay, plus: -ChargeBaselines.windowDays)
+        let chargeImported = await unionDailyMetrics(store: store, from: chargeFromDay, to: toDay)
+        let chargeComputed = await unionComputedDailyMetrics(store: store, from: chargeFromDay, to: toDay)
+        let imported = chargeImported.filter { $0.day >= fromDay }
+        let computed = chargeComputed.filter { $0.day >= fromDay }
         let apple = (try? await store.dailyMetrics(deviceId: Self.appleHealthSource, from: fromDay, to: toDay)) ?? []
         let activityFile = (try? await store.dailyMetrics(deviceId: Self.activityFileSource, from: fromDay, to: toDay)) ?? []
         let impSleep = await unionSleepSessions(store: store, from: lo, to: hi)
@@ -1452,18 +1532,15 @@ final class Repository: ObservableObject {
 
         // #2525: the Charge baselines' inputs, read on the main actor before detaching: today's local day
         // (the same local-calendar key the engine scores today's Charge under) and the two recalibration
-        // epochs the engine reads from the same UserDefaults keys. AI-34: each day's baseline reads the
-        // `ChargeBaselines.windowDays` before it, so the rows reach back that far before the window.
+        // epochs the engine reads from the same UserDefaults keys.
         let chargeTodayKey = AnalyticsEngine.dayString(nowTs, offsetSec: TimeZone.current.secondsFromGMT(for: now))
         let hrvEpoch = Baselines.hrvBaselineEpoch()
         let recoveryEpoch = Baselines.recoveryBaselineEpoch()
-        let chargeFromDay = HealthspanWindow.dayKey(fromDay, plus: -ChargeBaselines.windowDays)
         let restTraits = await reader(store).restTraits(from: fromDay, to: toDay)
         // The resting heart rate today's Effort is scored against, for a workout saved today (`EffortRestingHR`).
         effortRestingHRToday = await reader(store).effortRestingHR(day: Self.logicalDayKey(now))
         let chargeInputs = ChargeBaselineInputs(
-            imported: await unionDailyMetrics(store: store, from: chargeFromDay, to: toDay),
-            computed: await unionComputedDailyMetrics(store: store, from: chargeFromDay, to: toDay),
+            imported: chargeImported, computed: chargeComputed,
             todayKey: chargeTodayKey, hrvEpoch: hrvEpoch, recoveryEpoch: recoveryEpoch)
 
         // Export-verbatim sleep figures (long-format metricSeries rows from WhoopImporter).
@@ -1528,29 +1605,39 @@ final class Repository: ObservableObject {
         // loaded once, skip the re-publish and the `refreshSeq` bump entirely , assigning an equal value to
         // an @Published prop still fires objectWillChange, so the skip must cover the assignments too. This
         // is what stops the analyze-tail's burst of refresh() calls each re-firing TodayView.loadAll().
+        // Each cache is compared once, here, and the flags reused below.
+        let importedSleepChanged = merged.importedSleep != importedSleep
+        let chargeBaselinesChanged = merged.chargeBaselines != chargeBaselines
+        let chargeInputsChanged = merged.chargeBaselineInputs != chargeBaselineInputs
+        let restTraitsChanged = merged.restTraits != restTraits
+        let sleepsChanged = merged.sleeps != sleeps
+        let vitalRowsChanged = merged.vitalRows != vitalRows
+        let freshnessChanged = merged.freshness != freshness
         let unchanged = loaded
             && merged.days == days
-            && merged.chargeBaselines == chargeBaselines
-            && merged.chargeBaselineInputs == chargeBaselineInputs
-            && merged.restTraits == restTraits
-            && merged.sleeps == sleeps
-            && merged.importedSleep == importedSleep
-            && merged.vitalRows == vitalRows
-            && merged.freshness == freshness
+            && !chargeBaselinesChanged && !chargeInputsChanged && !restTraitsChanged && !sleepsChanged
+            && !importedSleepChanged && !vitalRowsChanged && !freshnessChanged
         guard !unchanged else { return }
 
-        // One consistent publish per refresh: assign every cache, flip `loaded`, then bump `refreshSeq` so
-        // the intraday-updating views reload exactly once for this real change.
-        self.importedSleep = merged.importedSleep
+        // One consistent publish per refresh: assign every cache that moved, flip `loaded`, then bump
+        // `refreshSeq` so the intraday-updating views reload exactly once for this real change. An equal
+        // `@Published` assignment still sends `objectWillChange` to every observer of the repository, so the
+        // caches that did not move are left alone (code-health 2026-12-17, item 6). `days` is the exception: it
+        // is assigned on every publish, as before, because `AppModel`'s `repo.$days` sink re-runs the illness,
+        // Effort-target and bedtime checks on each publish, and those read the clock, not only the rows.
+        if importedSleepChanged { self.importedSleep = merged.importedSleep }
         self.days = merged.days
-        self.chargeBaselines = merged.chargeBaselines
-        if merged.chargeBaselineInputs != chargeBaselineInputs { chargeBaselinesByDay = [:] }
+        if chargeBaselinesChanged { self.chargeBaselines = merged.chargeBaselines }
+        if chargeInputsChanged { chargeBaselinesByDay = [:] }
         self.chargeBaselineInputs = merged.chargeBaselineInputs
-        self.restTraits = merged.restTraits
-        self.sleeps = merged.sleeps
-        self.vitalRows = merged.vitalRows
-        self.freshness = merged.freshness
-        self.loaded = true
+        if restTraitsChanged { self.restTraits = merged.restTraits }
+        if sleepsChanged { self.sleeps = merged.sleeps }
+        if vitalRowsChanged { self.vitalRows = merged.vitalRows }
+        if freshnessChanged { self.freshness = merged.freshness }
+        if !loaded {
+            self.loaded = true
+            NoopSignposts.firstSnapshotLoaded()
+        }
         // Drop the Explorer's cross-catalog memo rather than leaving it to be evicted lazily by a key
         // mismatch: its key is about to go stale, and lazy eviction only frees the memory when the NEXT
         // scan replaces it — so a user who opens Explore once and never returns keeps a whole catalog of
@@ -2000,6 +2087,11 @@ final class Repository: ObservableObject {
         // does. What stays here is the one thing that is this platform's own: WHERE the "the wearer
         // deleted this" markers live, which on Apple is UserDefaults and on Android the store's own table.
         let priorTombstones = dismissedSleepSpans
+        // The night's scores before the write, for the line its page says once it is scored again (wave 3,
+        // `SleepCorrectionEcho`; Android captures them in `CoreSleepEdit` the same way).
+        let scoresBefore = await SleepCorrectionEcho.capture(
+            reader: storeReader(store),
+            days: SleepCorrectionEcho.days(blockEnds: group.map(\.endTs), newEndTs: newEndTs))
         // `editTimesExplained` also says what the store observed when it refused, for the log line below.
         // Without it every refusal after planning read "refused: writeFailed", and a swapped database file,
         // a row a concurrent pass had just replaced and an SQLite error were one and the same line (tester
@@ -2040,6 +2132,7 @@ final class Repository: ObservableObject {
             logSleepChange("Sleep edit", blocks: group.count,
                            window: (start: newStartTs, end: newEndTs),
                            outcome: "saved", retired: done.retired.count)
+            await SleepCorrectionEcho.hold(scoresBefore, store: store, now: Int(Date().timeIntervalSince1970))
             sleepPresentationRevision &+= 1
             await refresh()
             return .success(SleepGroupEditResult(
@@ -2163,18 +2256,6 @@ final class Repository: ObservableObject {
         logSleepChange("Sleep undo", blocks: snapshots.count, window: nil, outcome: "saved")
         sleepPresentationRevision &+= 1
         await refresh()
-    }
-
-    /// Read the single owned sleep row for `detectedStartTs`, resolving the namespace exactly as
-    /// `deleteSleepSession` does (computed first, imported fallback). Returns the row plus the owning
-    /// deviceId so undo can restore it into that same namespace.
-    private func ownedSleepRowSnapshot(store: WhoopStore, detectedStartTs: Int) async -> SleepDeletionSnapshot? {
-        // The resolution itself is shared (`SleepNightEdit.snapshot`): the same owner order the reads use,
-        // plus the per-epoch motion and band-state series, which the session type does not carry and a
-        // delete would otherwise drop for good.
-        await SleepNightEdit.snapshot(store: store, ownerIds: sleepOwnerIds,
-                                      detectedStartTs: detectedStartTs)
-            .map(SleepDeletionSnapshot.init(retired:))
     }
 
     /// Durable "user deleted this night" tombstones as "startTs:endTs" strings, persisted in UserDefaults
@@ -2505,8 +2586,9 @@ final class Repository: ObservableObject {
     /// One SpO2 sample → the value the Deep Timeline plots, or nil to skip the sample.
     ///
     /// TWO SOURCE SHAPES share this one table and metric:
-    /// - **Two-channel (WHOOP 4.0 v24)**: red AND IR optical ADCs. There is no calibrated % (#166), so the
-    ///   honest proxy is the unitless `red / ir` ratio — unchanged behaviour.
+    /// - **Two-word (WHOOP 4.0 v24)**: not plotted. The two words are the long-term averages of the strap's
+    ///   capacitive wear sensor (@68 / @70, see docs/BLE_REVERSE_ENGINEERING.md), so their ratio says nothing
+    ///   about blood oxygen. The rows stay stored.
     /// - **Single-channel (Oura ring)**: the ring reports ONE SpO2 channel, so `OuraStreamMapping` stores it
     ///   in `red` and leaves `ir = 0` — an unread channel, never a fabricated second reading. The old code
     ///   computed the ratio and dropped every `ir <= 0` row, which silently discarded **100 %** of an Oura
@@ -2522,10 +2604,9 @@ final class Repository: ObservableObject {
     /// to `spo2SingleChannelPlausible` keeps every genuine reading and drops the mis-scaled ones, so one
     /// legacy outlier cannot flatten the whole chart's y-axis. This is a DISPLAY gate on a metric that is
     /// never scored; it changes no stored row, and the same idiom already guards temp (20–45 °C) and HR
-    /// (0–300 bpm) at their decoders. The two-channel ratio path is deliberately NOT gated (a ratio has no
-    /// comparable physiological range), so WHOOP output is byte-identical.
+    /// (0–300 bpm) at their decoders.
     nonisolated static func spo2TimelineValue(red: Int, ir: Int) -> Double? {
-        guard ir <= 0 else { return Double(red) / Double(ir) }   // two-channel: unchanged ratio proxy
+        guard ir <= 0 else { return nil }   // a WHOOP 4.0's wear-sensor words, not oxygen
         let v = Double(red)
         return spo2SingleChannelPlausible.contains(v) ? v : nil
     }
@@ -2624,6 +2705,18 @@ final class Repository: ObservableObject {
         return DeviceFamily.isWhoop5Registry(model: d?.model, brand: d?.brand)
     }
 
+    /// Is the ACTIVE device a WHOOP of any family (4.0, 5.0/MG, or the legacy "WHOOP" label)? Gates the
+    /// deep timeline's respiration empty-state copy: no WHOOP sends a breathing stream, and every WHOOP's
+    /// estimated rate (R-R) is on the Health screen. A ring or a watch whose rows ARE a rate is never one;
+    /// a positively non-WHOOP brand is not one (#1086). No store → `false`, the generic copy.
+    /// Twin of Android's `FullDayChartScreen`.
+    func activeStrapIsWhoop() -> Bool {
+        guard let store, !OuraRespScale.isRingRateStream(deviceId: deviceId) else { return false }
+        let devices = (try? DeviceRegistryStore(dbQueue: store.registryWriter).all()) ?? []
+        let d = devices.first(where: { $0.id == deviceId })
+        return DeviceFamily.forRegistryDevice(model: d?.model, brand: d?.brand) != nil
+    }
+
     /// The active device's registry display name (nickname, else "Brand Model") for a screen that names
     /// the source of what it plots — the Deep Timeline's source row. `nil` when the active id has no
     /// registry row (the pre-registry seeded strap), so the caller keeps its legacy "My WHOOP" copy.
@@ -2646,6 +2739,8 @@ final class Repository: ObservableObject {
         case .spo2:
             return !(((try? await store.spo2Samples(deviceId: deviceId, from: 0, to: now, limit: 1)) ?? []).isEmpty)
         case .respiration:
+            // Only breathing-rate rows count (`OuraRespScale`): a WHOOP's stored `@80` words are not respiration.
+            guard OuraRespScale.isRingRateStream(deviceId: deviceId) else { return false }
             return !(((try? await store.respSamples(deviceId: deviceId, from: 0, to: now, limit: 1)) ?? []).isEmpty)
         default:
             return true
@@ -2654,8 +2749,9 @@ final class Repository: ObservableObject {
 
     /// Raw points for a non-HR timeline metric, mapped to display units (skin temp → °C DEVICE-FAMILY-AWARE
     /// via `skinTempCelsius`: 5/MG centidegrees (#156), WHOOP 4.0 v24 raw ADC (#938); HRV → per-RR
-    /// instantaneous from RR ms; respiration/SpO₂/motion as the stored signal). Empty when the strap
-    /// offloaded nothing for the window. `family` is the strap that wrote `source`'s rows.
+    /// instantaneous from RR ms; respiration as breaths/min from rate-measuring devices only; SpO₂/motion as
+    /// the stored signal). Empty when the strap offloaded nothing for the window. `family` is the strap that
+    /// wrote `source`'s rows.
     private func timelineRawMetric(metric: TimelineMetric, store: WhoopStore, source: String,
                                    family: DeviceFamily, from: Int, to: Int) async -> [TrendPoint] {
         switch metric {
@@ -2680,8 +2776,8 @@ final class Repository: ObservableObject {
                     .map { Self.timelinePoint($0.ts, $0.rmssd) }
             }.value
         case .spo2:
-            // Two-channel (WHOOP) → the honest raw red/IR ratio proxy; single-channel (Oura) → the reading
-            // itself. See `spo2TimelineValue(red:ir:)` for why, and for the range gate.
+            // Single-channel (Oura) → the reading itself; a WHOOP 4.0's rows are left out. See
+            // `spo2TimelineValue(red:ir:)` for why, and for the range gate.
             let s = (try? await store.spo2Samples(deviceId: source, from: from, to: to, limit: Int.max)) ?? []
             // The up-to-200k-row conversion runs OFF the main actor; only the Sendable `s` rows cross in.
             return await Task.detached(priority: .utility) {
@@ -2701,13 +2797,16 @@ final class Repository: ObservableObject {
                     .map { Self.timelinePoint($0.ts, skinTempCelsius(raw: $0.raw, family: family)) }
             }.value
         case .respiration:
-            // Two quantities share this table: a WHOOP's raw respiration ADC waveform (plotted verbatim,
-            // as before) and an Oura ring's own per-window RATE in milli-bpm (0x6A instrumentation), which
-            // is scaled back to breaths/min so the track reads as ~14–16 instead of ~14,375.
-            // `OuraRespScale` is the single place that mapping lives.
+            // Only a device that measures a breathing RATE has rows to show: an Oura ring (0x6A) or a watch
+            // read through a health platform, stored in milli-bpm and plotted as breaths/min. A WHOOP's rows
+            // are the 4.0 `@80` optical slot-control word (#2945), not breathing, so its ids are not read at
+            // all; the rows stay stored. `OuraRespScale` is the single place that rule lives.
+            guard OuraRespScale.isRingRateStream(deviceId: source) else { return [] }
             let s = (try? await store.respSamples(deviceId: source, from: from, to: to, limit: Int.max)) ?? []
             return await Task.detached(priority: .utility) {
-                s.map { Self.timelinePoint($0.ts, OuraRespScale.displayValue(raw: $0.raw, deviceId: source)) }
+                s.compactMap { row in
+                    OuraRespScale.timelineRate(raw: row.raw, deviceId: source).map { Self.timelinePoint(row.ts, $0) }
+                }
             }.value
         case .motion:
             // Gravity vector magnitude as a coarse movement signal (1 g at rest).
@@ -2874,6 +2973,12 @@ final class Repository: ObservableObject {
     func scoreProvenanceTag(resolvedSource: String, day: String, metricKey: String) async -> String? {
         guard resolvedSource.hasSuffix("-noop"), let store = await ensureStore() else { return nil }
         return try? await store.scoreInputSource(deviceId: resolvedSource, day: day, key: metricKey)
+    }
+
+    /// `scoreProvenanceTag` for every day of one computed series at once, keyed by day.
+    func scoreProvenanceTags(resolvedSource: String, metricKey: String) async -> [String: String] {
+        guard resolvedSource.hasSuffix("-noop"), let store = await ensureStore() else { return [:] }
+        return (try? await store.scoreInputSources(deviceId: resolvedSource, key: metricKey)) ?? [:]
     }
 
 
@@ -3056,6 +3161,9 @@ final class Repository: ObservableObject {
                                               whoopSource: String = Repository.whoopSource) -> Set<String> {
         Set(catalog.lazy.filter { metric in
             if keysBySource[metric.source]?.contains(metric.key) == true { return true }
+            // Zone minutes NOOP counted itself (`HeartZoneMinutes`), under the strap's source like the series.
+            if metric.source == whoopSource, let held = keysBySource[whoopSource],
+               HeartZoneMinutes.countedKeys(for: metric.key).contains(where: held.contains) { return true }
             // The daily-column fallback is WHOOP-only, exactly as `exploreSeries` gates it.
             guard metric.source == whoopSource else { return false }
             return days.contains { dailyColumn(key: metric.key, day: $0) != nil }
@@ -3096,8 +3204,8 @@ final class Repository: ObservableObject {
     static let journalDeviceId = "noop-journal"
 
     /// The questions the user has merged, as `norm(folded) → target` plus the merge order, refreshed
-    /// from the persisted catalog. Cached because every journal read consults it; the catalog is
-    /// edited from the UI, which calls `journalAliasesChanged()` below.
+    /// from the persisted catalog. Cached because every journal read consults it; merging now goes
+    /// through `JournalBook` in the core, so this catalog no longer changes while the app runs.
     private var journalAliasCache: (map: [String: String], order: [String: Int])?
 
     private func journalAliases() -> (map: [String: String], order: [String: Int]) {
@@ -3106,12 +3214,6 @@ final class Repository: ObservableObject {
         let fresh = (JournalCatalogStore.aliasMap(items), JournalCatalogStore.aliasOrder(items))
         journalAliasCache = fresh
         return fresh
-    }
-
-    /// Called by the catalog UI after a merge / un-merge so the next read folds by the new rule.
-    func journalAliasesChanged() {
-        journalAliasCache = nil
-        journalItemsCache = nil
     }
 
     private var journalItemsCache: [JournalCatalogItem]?
@@ -3169,8 +3271,9 @@ final class Repository: ObservableObject {
     /// The lively moments for now (`LivelyMomentsText`): the morning talk and an honoured workout, as Momentum rows.
     func livelyMoments(now: Date = Date()) async -> [MomentumMessage] {
         guard let store = await ensureStore() else { return [] }
+        let inbox = await MainActor.run { UpdateStore.shared.messageInbox }
         return await LivelyMomentsText.messages(reader: storeReader(store), now: now,
-                                                dismissedDetectedSpans: dismissedDetectedSpans)
+                                                dismissedDetectedSpans: dismissedDetectedSpans, inbox: inbox)
     }
 
     /// Stores a tapped answer of a lively moment.
@@ -3182,11 +3285,15 @@ final class Repository: ObservableObject {
 
     func hiddenPatternWords() async -> HiddenPatternsText.Words? {
         guard let store = await ensureStore() else { return nil }
-        let rows = (try? await store.hiddenPatterns()) ?? []
+        let rows = (try? await HiddenPatternsPass.trusted(store: store)) ?? []
         let reactions = await HiddenPatternsPass.reactions(store: store, ids: rows.map(\.id))
         let settings = Dictionary(((try? await store.journalBehaviourSettings()) ?? []).map { ($0.id, $0) },
                                   uniquingKeysWith: { _, b in b })
-        return HiddenPatternsText.words(rows, reactions: reactions) {
+        // While nothing is found, how long until the first search can run (the search's own rule).
+        let waiting = rows.isEmpty
+            ? HiddenPatterns.daysUntilFirstSearch(historyDays: await HiddenPatternsPass.historyDays(reader: storeReader(store)))
+            : nil
+        return HiddenPatternsText.words(rows, reactions: reactions, daysUntilSearch: waiting) {
             JournalAnswers.displayName($0, languageTag: Self.journalLanguageTag, settings: settings)
         }
     }
@@ -3280,18 +3387,6 @@ final class Repository: ObservableObject {
                                          languageTag: Self.journalLanguageTag)
     }
 
-    /// One day's native answers (question → answeredYes) for the 13.1 morning sheet. A
-    /// targeted read: the merged list carries no deviceId, so it can't distinguish native rows.
-    func nativeJournalAnswers(day: String) async -> [String: Bool] {
-        guard let store = await ensureStore() else { return [:] }
-        let rows = (try? await store.journalEntries(deviceId: Self.journalDeviceId,
-                                                    from: day, to: day)) ?? []
-        let answers = Dictionary(rows.map { ($0.question, $0.answeredYes) },
-                                 uniquingKeysWith: { _, last in last })
-        let aliases = journalAliases()
-        return JournalMerge.foldDay(answers, aliases: aliases.map, aliasOrder: aliases.order)
-    }
-
     /// One day's native numeric values (question → value) for the 13.1 morning sheet's rating.
     /// Only rows that carry a numericValue appear; a plain yes/no answer is absent.
     func nativeJournalNumeric(day: String) async -> [String: Double] {
@@ -3317,20 +3412,6 @@ final class Repository: ObservableObject {
         return Set(rows.map { $0.day }).union(events.filter { $0.source == JournalEvent.Source.manual }.map(\.day))
     }
 
-    /// The questions answered natively on each day of [from, to], merged wordings folded the same way
-    /// the logging card folds one day. Backs the journal's week strip. Read-only.
-    func nativeJournalAnsweredByDay(from: String, to: String) async -> [String: Set<String>] {
-        guard let store = await ensureStore() else { return [:] }
-        let rows = (try? await store.journalEntries(deviceId: Self.journalDeviceId,
-                                                    from: from, to: to)) ?? []
-        let aliases = journalAliases()
-        var byDay: [String: [String: Bool]] = [:]
-        for r in rows { byDay[r.day, default: [:]][r.question] = r.answeredYes }
-        return byDay.mapValues {
-            Set(JournalMerge.foldDay($0, aliases: aliases.map, aliasOrder: aliases.order).keys)
-        }
-    }
-
     /// Union; the NATIVE row wins per (day, question) , the in-app answer is the user's most recent
     /// explicit action and stays editable, unlike the immutable imported history.
     nonisolated static func mergeJournal(imported: [JournalEntry], native: [JournalEntry]) -> [JournalEntry] {
@@ -3342,8 +3423,11 @@ final class Repository: ObservableObject {
     private var journalIndexTask: Task<Void, Never>?
 
     /// A journal page wrote something: tonight's reminder and the coach's journal index catch up.
-    func journalWritten(day: String) {
-        JournalReminder.noteLogged(day: day)
+    ///
+    /// `answersDay` is false for a single thing logged in passing (a medication on the widget): that is no filled-in
+    /// journal, so the evening reminder still comes.
+    func journalWritten(day: String, answersDay: Bool = true) {
+        if answersDay { JournalReminder.noteLogged(day: day) }
         scheduleJournalIndexRefresh()
     }
 
@@ -3376,37 +3460,62 @@ final class Repository: ObservableObject {
     }
 
     /// Write one native answer (day per the importer's wake-day convention).
-    func saveJournalAnswer(day: String, question: String, answeredYes: Bool, notes: String? = nil) async {
-        guard let store = await ensureStore() else { return }
+    /// Answers whether the answer was stored (wave 3: the missed-goal question comes back when it was not).
+    @discardableResult
+    func saveJournalAnswer(day: String, question: String, answeredYes: Bool, notes: String? = nil) async -> Bool {
+        guard let store = await ensureStore() else { return false }
         // A journal event under the behaviour the name stands for (journal plan 2026-12-07); the old rows stay.
-        try? await JournalBook.answer(store: store, day: day, named: question, answer: answeredYes, note: notes)
+        do {
+            try await JournalBook.answer(store: store, day: day, named: question, answer: answeredYes, note: notes)
+        } catch {
+            return false
+        }
         JournalReminder.noteLogged(day: day)
         scheduleJournalIndexRefresh()
+        return true
     }
 
     /// Write one native NUMERIC answer (#322): stores the value AND answeredYes=true, so the existing
     /// BehaviorInsights with/without split treats a numeric log as "behaviour occurred" unchanged,
     /// while the value is carried for dose-response. Day per the importer's wake-day convention.
-    func saveJournalNumeric(day: String, question: String, value: Double, notes: String? = nil) async {
-        guard let store = await ensureStore() else { return }
-        try? await JournalBook.answer(store: store, day: day, named: question, answer: true, amount: value, note: notes)
+    /// Answers whether the answer was stored, so a screen that showed the choice first can say when it was not.
+    @discardableResult
+    func saveJournalNumeric(day: String, question: String, value: Double, notes: String? = nil) async -> Bool {
+        guard let store = await ensureStore() else { return false }
+        do {
+            try await JournalBook.answer(store: store, day: day, named: question, answer: true, amount: value, note: notes)
+        } catch {
+            return false
+        }
         JournalReminder.noteLogged(day: day)
         scheduleJournalIndexRefresh()
+        return true
     }
 
     /// Clear one native answer (never touches imported rows , scoped to the dedicated source id).
-    func clearJournalAnswer(day: String, question: String) async {
-        guard let store = await ensureStore() else { return }
+    /// Answers whether every clear was stored (see `saveJournalNumeric`).
+    @discardableResult
+    func clearJournalAnswer(day: String, question: String) async -> Bool {
+        guard let store = await ensureStore() else { return false }
+        var stored = true
         // Clearing a merged question clears the native row under EVERY wording it reads as — otherwise
         // a folded-away row would surface again the moment the target's row was gone, and the chip
         // would refuse to empty. Verbatim wordings, because that is what the primary key stores.
         // Imported rows are never touched: this is scoped to "noop-journal" as it always was.
         for wording in journalWordings(of: question) {
-            _ = try? await store.deleteJournal(deviceId: Self.journalDeviceId, day: day,
-                                               question: wording)
+            do {
+                _ = try await store.deleteJournal(deviceId: Self.journalDeviceId, day: day, question: wording)
+            } catch {
+                stored = false
+            }
         }
-        try? await JournalBook.clear(store: store, day: day, named: question)
+        do {
+            try await JournalBook.clear(store: store, day: day, named: question)
+        } catch {
+            stored = false
+        }
         scheduleJournalIndexRefresh()
+        return stored
     }
 
     /// All workouts (WHOOP + Apple Health + manual + grandfathered detected bouts), newest first.
@@ -3431,6 +3540,7 @@ final class Repository: ObservableObject {
     /// values in memory), so skipping it costs only the displayed-vs-stored HR distinction it exists for.
     func workoutRows(days: Int = 4000, reconcileHrCap: Int? = nil) async -> [WorkoutRow] {
         guard let store = await ensureStore() else { return [] }
+<<<<<<< HEAD
         let now = Int(Date().timeIntervalSince1970)
         let lo = now - days * 86_400
         let hi = now + 86_400
@@ -3455,6 +3565,9 @@ final class Repository: ObservableObject {
         let visible = await overlayWorkoutFills((deduped + parts.map(\.row)).sorted { $0.startTs > $1.startTs }, store: store)
         let partLinks = Dictionary(parts.map { (WorkoutKey(deviceId: deviceId, startTs: $0.row.startTs, sport: $0.row.sport), $0.groupId) },
                                    uniquingKeysWith: { first, _ in first })
+=======
+        let visible = await visibleWorkoutRows(days: days, store: store)
+>>>>>>> v13.2.0-dx
         let out: [WorkoutRow]
         if let reconcileHrCap {
             out = await reconcileWorkoutHrWithTrace(visible, store: store, cap: reconcileHrCap, partLinks: partLinks)
@@ -3668,6 +3781,39 @@ final class Repository: ObservableObject {
         return true
     }
 
+    /// The suggestions the wearer confirmed, with the heart rate `workoutRows(days:)` gives them. The activity
+    /// hints learn from these alone (`ActivityLikeBefore.examples`) and re-read them on every data refresh, so
+    /// the other workouts are not reconciled for them, which costs one heart-rate query each.
+    func confirmedSuggestionRows(days: Int) async -> [WorkoutRow] {
+        guard let store = await ensureStore() else { return [] }
+        let visible = await visibleWorkoutRows(days: days, store: store)
+        return await reconcileWorkoutHrWithTrace(visible, store: store, only: .confirmed)
+            .filter { WorkoutSource.classify($0.source) == .confirmed }
+    }
+
+    /// The list `workoutRows` shows, newest first, before its display-only heart-rate reconcile.
+    private func visibleWorkoutRows(days: Int, store: WhoopStore) async -> [WorkoutRow] {
+        let filtered = await rawWorkoutRows(days: days)
+        // #687: collapse the SAME activity tracked live under the strap AND imported from Health Connect /
+        // Apple Health into one richer entry , they sit under different sources so without this they show
+        // as two sessions. Dedup runs on the dismissed-filtered set, before the final newest-first sort.
+        // Off the main actor: several readers ask for this list on every data refresh.
+        let ordered: [WorkoutRow]
+        if TestCentre.active(.workouts), workoutsLog != nil {
+            let (kept, trace) = WorkoutSource.dedupCrossSourceTrace(filtered)
+            for line in trace { emitWorkouts(line) }
+            ordered = kept.sorted { $0.startTs > $1.startTs }
+        } else {
+            ordered = await Task.detached(priority: .utility) {
+                WorkoutSource.dedupCrossSource(filtered).sorted { $0.startTs > $1.startTs }
+            }.value
+        }
+        // The heart rate NOOP filled into Apple Health rows goes on AFTER the twins are resolved (a filled
+        // value must not make an imported row the richer twin) and BEFORE the display reconcile, which then
+        // only reaches rows neither source nor fill could describe.
+        return await overlayWorkoutFills(ordered, store: store)
+    }
+
     /// Source-preserving workout rows for the training-session fusion layer. Natural-key duplicates and
     /// dismissed detector rows are removed, but cross-source twins deliberately remain as components.
     /// Complete, throwing source union for Health reconciliation. A failed or truncated read must
@@ -3789,7 +3935,11 @@ final class Repository: ObservableObject {
     /// == zones == effort by construction. Kotlin twin: `WhoopRepository.fillWorkoutHrFromStrap`.
     private func reconcileWorkoutHrWithTrace(_ rows: [WorkoutRow], store: WhoopStore,
                                              minSamples: Int = 60, cap: Int = 300,
+<<<<<<< HEAD
                                              partLinks: [WorkoutKey: String] = [:]) async -> [WorkoutRow] {
+=======
+                                             only wanted: WorkoutSource? = nil) async -> [WorkoutRow] {
+>>>>>>> v13.2.0-dx
         // `cap == 0` means "this caller never displays Avg/Max HR" — return the stored rows untouched and
         // issue no queries at all. Used by the launch-path callers that only need duration / sport / keys
         // (see `workoutRows(days:reconcileHrCap:)`); it is the difference between 578 HR-window queries at
@@ -3824,6 +3974,7 @@ final class Repository: ObservableObject {
             let needsStrainFill = strapNative && row.strain == nil && strainProfile != nil
             guard row.endTs > row.startTs,
                   strapNative || row.avgHr == nil || needsStrainFill else { continue }
+<<<<<<< HEAD
             // R10: `reconcileHrCap` counts a linked group as one and always finishes all of its parts.
             if !partLinks.isEmpty, let groupId = WorkoutParts.groupId(for: row, in: partLinks) {
                 if chargedGroups.contains(groupId) {
@@ -3839,6 +3990,12 @@ final class Repository: ObservableObject {
                 budget -= 1
                 eligibleIndices.append(i)
             }
+=======
+            budget -= 1
+            // A row the caller will not read still spends the budget, so the ones it reads are exactly those
+            // the full pass would have reconciled.
+            if wanted == nil || cls == wanted { eligibleIndices.append(i) }
+>>>>>>> v13.2.0-dx
         }
         // Phase 2 , read each eligible window with BOUNDED concurrency (chunks of `readChunk`) and reduce it
         // OFF the main actor, then return only PLAIN Ints (index, avg, peak) from the child tasks. Keeping the
@@ -4048,6 +4205,10 @@ final class Repository: ObservableObject {
                     try await store.replaceWorkoutLaps(laps, key: WorkoutKey(deviceId: deviceId, startTs: row.startTs,
                                                                              sport: row.sport))
                 }
+                // So does what sensors measured (v130).
+                try await store.carrySessionMeasures(
+                    from: [WorkoutKey(deviceId: deviceId, startTs: old.startTs, sport: old.sport)],
+                    to: WorkoutKey(deviceId: deviceId, startTs: row.startTs, sport: row.sport))
                 _ = try await store.deleteWorkouts(deviceId: deviceId, sport: old.sport,
                                                    from: old.startTs, to: old.startTs)
                 if oldRoute != nil {
@@ -4128,22 +4289,27 @@ final class Repository: ObservableObject {
     /// Dismiss a grandfathered DETECTED bout the user says isn't a workout. Records its span for legacy
     /// compatibility and suggestion suppression, then deletes the current row so it disappears immediately.
     /// Idempotent: a span already present isn't duplicated. (#107/#2187)
-    func dismissDetected(_ row: WorkoutRow) async {
-        guard WorkoutSource.classify(row.source) == .detected else { return }
+    /// Answers whether the bout is gone from the list: true once its dismissal is kept, which `workoutRows`
+    /// filters on whether or not the row delete below went through.
+    @discardableResult
+    func dismissDetected(_ row: WorkoutRow) async -> Bool {
+        guard WorkoutSource.classify(row.source) == .detected else { return false }
         defer { scheduleEnergyRefresh(coveringStart: row.startTs) }
         let token = WorkoutSource.dismissedToken(for: row)
         var spans = dismissedDetectedSpans
         if !spans.contains(token) { spans.append(token); dismissedDetectedSpans = spans }
-        guard let store = await ensureStore() else { return }
+        guard let store = await ensureStore() else { return true }
         // The displayed history is a union across current and archived computed ids; `source` is the
         // detected row's owning id and is therefore the only safe deletion target.
         _ = try? await store.deleteWorkouts(deviceId: row.source, sport: row.sport,
                                             from: row.startTs, to: row.startTs)
+        return true
     }
 
     /// Delete ONE workout by natural key. A detected row carries its computed owner in `source` and also
     /// gets a durable dismissal marker; everything else the screen can delete (manual) lives under the
     /// active strap id.
+<<<<<<< HEAD
     func deleteWorkout(_ row: WorkoutRow) async {
         let parts = await workoutParts(of: row)
         if parts.count > 1 {
@@ -4180,9 +4346,18 @@ final class Repository: ObservableObject {
             Task { await GoalTrackingStore.shared.refresh(repo: self) }
         }
         guard let store = await ensureStore() else { return }
+=======
+    ///
+    /// Answers whether the row was deleted, so a caller removes what hangs on it (its GPS route) only after it is
+    /// gone, and an undo bar can say when it was not.
+    @discardableResult
+    func deleteWorkout(_ row: WorkoutRow) async -> Bool {
+        if WorkoutSource.classify(row.source) == .detected { return await dismissDetected(row) }
+        defer { scheduleEnergyRefresh(coveringStart: row.startTs) }
+        guard let store = await ensureStore() else { return false }
+>>>>>>> v13.2.0-dx
         if row.source.hasPrefix("native-training") {
-            await deleteNativeWorkoutRow(row, store: store)
-            return
+            return await deleteNativeWorkoutRow(row, store: store)
         }
         // Sweep every STRAP namespace, not just the active one. A manual row banked under a retained
         // strap or a computed sibling is shown by `workoutRows` and was previously undeletable: the
@@ -4190,21 +4365,22 @@ final class Repository: ObservableObject {
         // (#2278).
         //
         // Import namespaces are deliberately excluded, see `deletableWorkoutNamespaces`: imported
-        // history is read-only here; an Apple Health or Health Connect session goes through
-        // `removeImportedWorkout`.
+        // history is read-only here; an imported session goes through `removeImportedWorkout`.
         //
         // Narrow by construction. The natural key is exact (`sport` plus a single `startTs`), so this
         // removes the row the wearer tapped and its copies in the strap namespaces, nothing else. An
         // overlapping-but-differently-keyed session is NOT touched; collapsing those is the dedup's job
         // at display time, not a delete's.
+        var deleted = 0
         for id in Self.deletableWorkoutNamespaces(rawIds: rawPhysiologyReadIds(store: store)) {
-            _ = try? await store.deleteWorkouts(deviceId: id, sport: row.sport,
-                                                from: row.startTs, to: row.startTs)
+            deleted += (try? await store.deleteWorkouts(deviceId: id, sport: row.sport,
+                                                        from: row.startTs, to: row.startTs)) ?? 0
         }
+        return deleted > 0
     }
 
-    /// Remove an imported Apple Health or Health Connect session from NOOP only (DX23876/noop#73): it stays in the
-    /// health store and no later import brings it back. False when the source cannot be removed from.
+    /// Remove an imported session from NOOP only (DX23876/noop#73): it stays in the health store, the Hevy account or
+    /// the file it came from, and no later import brings it back. False when the source cannot be removed from.
     @discardableResult
     func removeImportedWorkout(_ row: WorkoutRow) async -> Bool {
         guard let source = WorkoutSource.removableImport(row.source), let store = await ensureStore() else { return false }
@@ -4227,17 +4403,19 @@ final class Repository: ObservableObject {
     /// pointed at it, and the legacy manual "Strength Training" recording the list was hiding as its twin.
     /// The last one matters: `hidingLegacyStrengthRecordings` only hides a twin while its native row exists,
     /// so deleting the native alone would uncover the recording and the delete would again look ignored.
-    private func deleteNativeWorkoutRow(_ row: WorkoutRow, store: WhoopStore) async {
+    @discardableResult
+    private func deleteNativeWorkoutRow(_ row: WorkoutRow, store: WhoopStore) async -> Bool {
         let natives = ((try? await store.nativeWorkouts(from: row.startTs, to: row.startTs)) ?? [])
             .filter { NativeTrainingProjection.workoutRow($0).source == row.source }
-        guard !natives.isEmpty else { return }
+        guard !natives.isEmpty else { return false }
+        var removed = 0
         let strength = WorkoutSource.sportKey("Strength Training")
         let namespaces = Self.deletableWorkoutNamespaces(rawIds: rawPhysiologyReadIds(store: store))
         var linkKeys: [String] = []
         for native in natives {
             let projected = NativeTrainingProjection.workoutRow(native)
             linkKeys.append("\(projected.source)|\(projected.startTs)|\(WorkoutSource.sportKey(projected.sport))")
-            do { try await store.deleteNativeWorkout(id: native.id) } catch { continue }
+            do { try await store.deleteNativeWorkout(id: native.id); removed += 1 } catch { continue }
             for id in namespaces {
                 let candidates = (try? await store.workouts(deviceId: id, from: projected.startTs - 86_400,
                                                             to: projected.endTs, limit: 500)) ?? []
@@ -4251,6 +4429,7 @@ final class Repository: ObservableObject {
             }
         }
         _ = try? await store.deleteTrainingSessionLinks(componentKeys: linkKeys)
+        return removed > 0
     }
 
     /// #64: merge two-or-more overlapping / adjacent MANUAL or DETECTED sessions into ONE manual session
@@ -4340,10 +4519,18 @@ final class Repository: ObservableObject {
                     try await store.upsertWorkoutElevations([elevation])
                 }
             }
+<<<<<<< HEAD
             try await store.replaceWorkoutParts(
                 upserts: [WorkoutPartWrite(deviceId: deviceId, row: merged, clearHeartRateFill: true)],
                 groupId: links.values.first ?? "", groupKeys: [], removeLinkKeys: rowKeys.flatMap { $0 }, deleteWorkouts: [])
             await moveRating(of: rows, keys: rowKeys, links: links, toSessionId: nil, toStartTs: merged.startTs, store: store)
+=======
+            // What sensors measured in the parts becomes the merged session's (v130), before the parts go.
+            let namespaces = Self.deletableWorkoutNamespaces(rawIds: rawPhysiologyReadIds(store: store))
+            try await store.carrySessionMeasures(
+                from: rows.flatMap { r in namespaces.map { WorkoutKey(deviceId: $0, startTs: r.startTs, sport: r.sport) } },
+                to: WorkoutKey(deviceId: deviceId, startTs: merged.startTs, sport: merged.sport))
+>>>>>>> v13.2.0-dx
         }
         catch { return }
         scheduleEnergyRefresh(coveringStart: min(merged.startTs, rows.map(\.startTs).min() ?? merged.startTs))
@@ -4374,18 +4561,31 @@ final class Repository: ObservableObject {
     /// #64: bulk-delete the selected sessions, routing per class exactly like the single-row path
     /// (detected → durable dismiss, manual → delete). Imported rows are never selectable, so never reach
     /// here. The caller reloads afterwards.
+<<<<<<< HEAD
     func bulkDeleteWorkouts(_ rows: [WorkoutRow]) async {
         var expanded: [WorkoutRow] = []
         for row in rows {
             expanded += await workoutParts(of: row)
         }
         for r in expanded {
+=======
+    ///
+    /// A deleted session's GPS route goes only after its row is gone, so a row that failed keeps its route.
+    /// Answers the rows that were not deleted, empty when all went.
+    @discardableResult
+    func bulkDeleteWorkouts(_ rows: [WorkoutRow]) async -> [WorkoutRow] {
+        var kept: [WorkoutRow] = []
+        for r in rows {
+>>>>>>> v13.2.0-dx
             switch WorkoutSource.classify(r.source) {
-            case .detected: await dismissDetected(r)
-            case .manual, .confirmed: await deleteWorkout(r)
+            case .detected:
+                if !(await dismissDetected(r)) { kept.append(r) }
+            case .manual, .confirmed:
+                if await deleteWorkout(r) { RouteStore.remove(startTs: r.startTs, sport: r.sport) } else { kept.append(r) }
             case .whoop, .apple, .lifting, .activityFile, .hevy, .oura: continue
             }
         }
+        return kept
     }
 
     // MARK: - Activity detection , dismissals carried over from the old Today card

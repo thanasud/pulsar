@@ -43,6 +43,8 @@ enum SolverStrength {
         var rirAccessory: Double
         /// Working sets added per exercise (realisation drops one).
         var setsDelta: Int
+        /// Repetitions added to a main lift's range: the "More reps" weeks of a model that keeps its lifts and rests.
+        var repsDelta = 0
     }
 
     static func dose(goals: StudioGoalStack, model: StudioPeriodization, phase: StudioPhase.Kind,
@@ -57,8 +59,13 @@ enum SolverStrength {
         case .strength?:
             switch model {
             case .undulating:
-                // Heavy, volume and light days in turn (daily undulating).
+                // Heavy, volume and light days in turn (daily undulating). The heavy day follows the block, so a week
+                // called "More reps" and one called "Heaviest" are not the same week.
                 switch dayIndex % 3 {
+                case 0 where phase == .accumulation:
+                    return Dose(emphasis: .strength, rirMain: mid, rirAccessory: mid, setsDelta: 0, repsDelta: 2)
+                case 0 where phase == .realization:
+                    return Dose(emphasis: .strength, rirMain: rs.lowerBound, rirAccessory: mid, setsDelta: 0)
                 case 0: return Dose(emphasis: .strength, rirMain: mid, rirAccessory: mid, setsDelta: 0)
                 case 1: return Dose(emphasis: .hypertrophy, rirMain: mid, rirAccessory: mid, setsDelta: 0)
                 default: return Dose(emphasis: .balanced, rirMain: rs.upperBound, rirAccessory: rs.upperBound,
@@ -75,6 +82,12 @@ enum SolverStrength {
                                 setsDelta: 0)
                 }
             default:
+                // Linear, a beginner's model: the groundwork and the "More reps" weeks learn the same lifts with more
+                // repetitions and more in reserve; the blocks after them are the heavier strength dose.
+                if phase == .accumulation || phase == .base {
+                    return Dose(emphasis: .strength, rirMain: rs.upperBound, rirAccessory: rs.upperBound,
+                                setsDelta: 0, repsDelta: 2)
+                }
                 return Dose(emphasis: .strength, rirMain: mid, rirAccessory: mid, setsDelta: 0)
             }
         default:
@@ -99,6 +112,9 @@ struct SolverSeason {
         var strength: [String: StudioSession?] = [:]
         /// `PlanBuilder` drafts by the request fields that differ inside one solve.
         var drafts: [String: PlanDraft] = [:]
+        /// The catalogue read once, and the leg load of every strength session already counted.
+        var catalogue: StudioCatalogue?
+        var legs: [StudioSession: Double] = [:]
     }
 
     private var request: StudioRequest { ctx.request }
@@ -112,6 +128,7 @@ struct SolverSeason {
 
     /// The most minutes each placed session may grow to on its day.
     private func dayCaps() -> [Int: Int] {
+        if multisport != nil { return MultisportWeek.caps(layout.placed, ctx: ctx) }
         var caps: [Int: Int] = [:]
         for day in ctx.days {
             let here = layout.placed.enumerated().filter { $0.element.weekday == day.weekday }
@@ -131,7 +148,7 @@ struct SolverSeason {
             let n = d.need(strategy)
             switch item.kind {
             case .long, .quality, .easy:
-                let endurance = d.family == item.family
+                let endurance = (d.family == item.family || d.legs.contains(item.family))
                     && (n.enduranceMinutes > 0 || n.enduranceSessions > 0 || n.long || n.quality > 0)
                 return endurance || n.activeMinutes > 0 ? id : nil
             case .strength: return n.strengthSessions > 0 ? id : nil
@@ -153,7 +170,9 @@ struct SolverSeason {
         let primaryStrength = goals.primary?.isStrength ?? false
         let strengthGoal = goals.goals.contains(where: \.isStrength)
         switch strategy {
-        case .minimal: return goals.primary?.kind == .muscle ? 2 : maintenance
+        case .minimal:
+            if SolverDemands.promisesStrength(request) { return max(maintenance, 2) }
+            return goals.primary?.kind == .muscle ? 2 : maintenance
         case .primaryFirst: return primaryStrength ? nil : (strengthGoal ? maintenance : max(maintenance, 2))
         case .balanced: return nil
         }
@@ -185,6 +204,7 @@ struct SolverSeason {
         var weekStart = 0
         let lighterShare = goals.primary?.isStrength == true ? StudioConstants.deloadSetShare
                                                              : RunWeekPlanner.lighterShare
+        let races = racesOnTheWay
         let familyHolds = placed.contains { [.running, .walking, .hiking].contains($0.item.family) } && stepsHeld
 
         for (pi, shape) in shapes.enumerated() {
@@ -199,6 +219,7 @@ struct SolverSeason {
                     share *= 0.9
                     template = raceWeek(race: race, phaseIndex: pi, levels: preTaper, share: share)
                 }
+                template = withRaces(template, week: weekStart, races: races) ?? template
                 phases.append(StudioPhase(id: phaseId(pi), kind: .race, weeks: 1, template: template))
                 history.append(template)
                 weekStart += 1
@@ -218,16 +239,27 @@ struct SolverSeason {
             }
             // A session that already fills its day holds its length through the phase; the others grow. Shrinking it
             // so the phase's last week fits would make the phase start shorter than the one before ended.
-            let held = shape.kind == .taper ? Set<Int>()
+            var held = shape.kind == .taper ? Set<Int>()
                 : Set(minutes.keys.filter { k in minutes[k]! >= (caps[k] ?? 0) && (levels[k] ?? 0) >= (caps[k] ?? 0) })
             for k in held { minutes[k] = caps[k] ?? minutes[k]! }
+            // Sessions a limit has stopped, beside those that fill their day already.
+            var stopped = held
+            var most = step
+            func spread() {
+                held = stopped
+                step = MultisportWeek.growth(minutes, caps: caps, placed: placed, weak: multisport?.multisport?.weakLeg,
+                                             held: &held, weeks: grown, most: most)
+            }
+            if multisport != nil, shape.kind != .taper { spread() }
             let growing = minutes.keys.filter { !held.contains($0) }
-            if grown > 0, step > 0, !growing.isEmpty {
+            if grown > 0, step > 0, !growing.isEmpty, multisport == nil {
                 let start = Double(growing.reduce(0) { $0 + minutes[$1]! })
                 let room = Double(growing.reduce(0) { $0 + (caps[$1] ?? 0) })
                 var limit = pow(max(1, room / max(1, start)), 1 / Double(grown)) - 1
                 if let race = raceGoal {
-                    let peak = Double(Periodization.peakWeekGoalMinutes(distanceM: race.distanceM))
+                    let family = SolverDemands.family(of: race, stack: goals)
+                    let peak = Double(max(Periodization.peakWeekGoalMinutes(race, profile: request.profile),
+                                          request.profile.weeklyMinutes(family) ?? 0))
                     let heldMinutes = Double(held.reduce(0) { $0 + minutes[$1]! })
                     limit = min(limit, pow(max(1, (peak - heldMinutes) / max(1, start)), 1 / Double(grown)) - 1)
                 }
@@ -243,34 +275,70 @@ struct SolverSeason {
             var growth = StudioGrowth()
             var weeks: [[StudioSession]] = []
             var tested: [Int: [StudioSession]] = [:]
-            for _ in 0..<60 {
+            for _ in 0..<(multisport == nil ? 60 : 120) {
                 template = phaseTemplate(shape: shape, phaseIndex: pi, minutes: minutes, caps: caps)
                 // No region above its weekly hard-set ceiling, by the validator's own limit and trimming (S27).
                 let experience = request.profile.experience
-                template = StudioCatalogue(catalog).cappingRegionSets(template) {
+                template = catalogue.cappingRegionSets(template) {
                     StudioCatalogue.regionLimit($0, profile: request.profile, experience: experience)
                 }
                 growth = StudioGrowth(enduranceStep: step, lighterEvery: shape.lighterEvery, lighterShare: lighterShare,
-                                      holding: held.map { sessionId(pi, $0) },
-                                      alternates: programme != nil)
+                                      holding: held.map { sessionId(pi, $0) } + heldQuality(template),
+                                      alternates: programme != nil, repeatsGrow: multisport != nil)
                 weeks = (0..<shape.weeks).map { StudioGrowthRule.apply(growth, to: template, weekInPhase: $0) }
                 tested = [:]
-                for n in shape.testWeeks where n < shape.weeks {
+                for n in weeks.indices {
+                    let raced = withRaces(weeks[n], week: weekStart + n, races: races)
+                    if let raced = clearedBeforeRace(raced ?? weeks[n], week: weekStart + n) ?? raced { tested[n] = raced }
+                }
+                let raced = tested
+                for n in shape.testWeeks where n < shape.weeks && raced[n] == nil {
                     if let t = fieldTest(weeks[n], caps: caps) { tested[n] = t }
                 }
                 let read = weeks.indices.map { tested[$0] ?? weeks[$0] }
-                if passes(read, from: weekStart, history: history, caps: caps) { break }
+                let over = blocker(read, from: weekStart, history: history, caps: caps)
+                if over == nil { break }
                 // A field test that alone breaks a limit is left out rather than shrinking the phase for it.
-                if !tested.isEmpty, passes(weeks, from: weekStart, history: history, caps: caps) { tested = [:]; break }
-                if step > 0 { step = max(0, step - 0.02); continue }
+                if tested.count > raced.count,
+                   passes(weeks.indices.map { raced[$0] ?? weeks[$0] }, from: weekStart, history: history, caps: caps) {
+                    tested = raced; break
+                }
+                // A race of several sports names what is over its limit: that session, or the sessions of that sport,
+                // wait at their length or get shorter, and the other sports go on.
+                if multisport != nil, let over, let these = concerned(over, minutes: minutes) {
+                    // Too much in the phase's first week is no matter of growth: only a shorter start helps.
+                    let growing = over.week > 0 && step > 0 ? these.filter { !held.contains($0) } : []
+                    if growing.isEmpty {
+                        for k in these { minutes[k] = max(10, Int(Double(minutes[k]!) * 0.95)) }
+                        if over.week == 0, step > 0 { spread() }
+                    } else {
+                        stopped.formUnion(growing); held.formUnion(growing)
+                    }
+                    continue
+                }
+                if step > 0 { step = max(0, step - 0.02); most = step; continue }
                 guard minutes.values.contains(where: { $0 > 10 }) else { break }
-                for k in minutes.keys { minutes[k] = max(10, Int(Double(minutes[k]!) * 0.9)) }
+                // A race of several sports gives up its shorter sessions first: the long ride, the long run and the
+                // long swim are what the race asks for.
+                let shorter = multisport == nil ? [] : minutes.keys.filter { k in
+                    let item = placed[k].item
+                    return [.easy, .quality, .swim].contains(item.part) && minutes[k]! > max(item.minimum, item.size * 2 / 3)
+                }
+                for k in shorter.isEmpty ? Array(minutes.keys) : shorter {
+                    minutes[k] = max(10, Int(Double(minutes[k]!) * 0.9))
+                }
             }
             for (n, w) in weeks.enumerated() { history.append(tested[n] ?? w) }
             for k in levels.keys {
                 let id = sessionId(pi, k)
                 let lastGrown = (0..<shape.weeks).last { !shape.isLighter($0) } ?? 0
                 if let s = weeks[lastGrown].first(where: { $0.id == id }) { levels[k] = s.minutes }
+                // Swims are whole lengths and whole repeats, so they often end a little under their minutes. The next
+                // phase goes on from the minutes, or the swimming would shrink with every phase.
+                if multisport != nil, shape.kind != .taper, placed[k].item.family == .swimming, let planned = minutes[k] {
+                    let grew = held.contains(k) ? 1 : pow(1 + step, Double(grown))
+                    levels[k] = max(levels[k] ?? 0, Int(Double(planned) * grew))
+                }
             }
             phases.append(StudioPhase(id: phaseId(pi), kind: shape.kind, weeks: shape.weeks, template: template,
                                       growth: growth, season: shape.season))
@@ -281,9 +349,12 @@ struct SolverSeason {
     }
 
     private var raceGoal: StudioGoal? {
-        guard let anchor = goals.anchorEvent(today: request.today), anchor.isEndurance else { return nil }
+        guard let anchor = goals.anchorEvent(today: request.anchorDay), anchor.isEndurance else { return nil }
         return anchor
     }
+
+    /// The race of several sports the week is built for, nil in every other plan.
+    private var multisport: StudioGoal? { MultisportWeek.leading(request) }
 
     private func phaseId(_ pi: Int) -> String { "\(strategy.rawValue)-p\(pi)" }
     private func sessionId(_ pi: Int, _ k: Int) -> String { "\(strategy.rawValue)-p\(pi)-s\(k)" }
@@ -302,6 +373,38 @@ struct SolverSeason {
     /// family and session inside `StudioGrowthCaps`, the limits `PlanValidator` repairs to.
     private func passes(_ weeks: [[StudioSession]], from start: Int, history: [[StudioSession]],
                         caps: [Int: Int]) -> Bool {
+        blocker(weeks, from: start, history: history, caps: caps) == nil
+    }
+
+    /// The first limit a run of weeks breaks.
+    private struct Blocker {
+        enum Limit {
+            /// One session is longer than its day or its own growth limit allows.
+            case session(Int)
+            /// The week of one sport grows too fast.
+            case family(PlannedDay.Family)
+            /// The whole week asks too much.
+            case total
+        }
+        var limit: Limit
+        /// Which of the weeks, from 0.
+        var week: Int
+    }
+
+    /// The placed sessions a limit is about; nil for the whole week and when none of them has minutes left to give.
+    private func concerned(_ over: Blocker, minutes: [Int: Int]) -> [Int]? {
+        let all: [Int]
+        switch over.limit {
+        case .session(let k): all = [k]
+        case .family(let f): all = minutes.keys.filter { layout.placed[$0].item.family == f }.sorted()
+        case .total: return nil
+        }
+        let able = all.filter { (minutes[$0] ?? 0) > 10 }
+        return able.isEmpty ? nil : able
+    }
+
+    private func blocker(_ weeks: [[StudioSession]], from start: Int, history: [[StudioSession]],
+                         caps: [Int: Int]) -> Blocker? {
         SolverMeter.count { $0.seasonPasses += 1 }
         var h = history
         for (n, week) in weeks.enumerated() {
@@ -310,27 +413,132 @@ struct SolverSeason {
             var families: [PlannedDay.Family: Double] = [:]
             for s in week where PlanRepair.grows(s) {
                 let m = measured(s)
-                if let k = index(of: s.id), k < layout.placed.count, m > Double(caps[k] ?? layout.placed[k].minutes) { return false }
+                let k = index(of: s.id).flatMap { $0 < layout.placed.count ? $0 : nil }
+                if let k, m > Double(caps[k] ?? layout.placed[k].minutes) { return Blocker(limit: .session(k), week: n) }
                 if let cap = StudioGrowthCaps.limits(family: s.family, previous: previous, daysAhead: ahead,
-                                                     profile: request.profile).session, m > cap { return false }
+                                                     profile: request.profile).session, m > cap {
+                    return Blocker(limit: k.map(Blocker.Limit.session) ?? .total, week: n)
+                }
                 families[s.family, default: 0] += m
             }
-            for (f, total) in families {
+            for (f, total) in families.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
                 if let cap = StudioGrowthCaps.limits(family: f, previous: previous, daysAhead: ahead,
-                                                     profile: request.profile).week, total > cap { return false }
+                                                     profile: request.profile).week, total > cap { return Blocker(limit: .family(f), week: n) }
             }
             // The planned load (minutes times effort) climbs no faster than the audit allows: a phase that turns easy
             // minutes hard raises the load even when no session grows.
+            // What the week asks of the legs, every sport and the leg lifts together. Cutting minutes cannot help a
+            // week whose leg lifts alone are over it, so only then it is let through.
+            let legs = week.filter { !$0.isRace }.map { (grows: PlanRepair.grows($0), points: legPoints($0)) }
+            let budget = StudioLegLoad.budget(previous: previous.map { $0.filter { !$0.isRace }.map(legPoints).reduce(0, +) },
+                                              daysAhead: ahead, profile: request.profile)
+            if legs.reduce(0, { $0 + $1.points }) > budget + 1e-9,
+               legs.filter({ !$0.grows }).reduce(0, { $0 + $1.points }) < budget { return Blocker(limit: .total, week: n) }
             let reference = previous.map(weekLoad).max() ?? 0
-            if reference > 0, weekLoad(week) > reference * StudioConstants.weeklyCeiling + 1e-9 { return false }
+            if reference > 0, weekLoad(week) > reference * StudioConstants.weeklyCeiling + 1e-9 { return Blocker(limit: .total, week: n) }
             h.append(week)
         }
-        return true
+        return nil
     }
 
     /// The audit's weekly load (`PlanAudit.sessionLoad`), the race itself left out as the audit leaves it out.
     private func weekLoad(_ week: [StudioSession]) -> Double {
         week.filter { !$0.isRace }.map { PlanAudit.sessionLoad($0, profile: request.profile) }.reduce(0, +)
+    }
+
+    /// The catalogue, indexed once for the solve.
+    private var catalogue: StudioCatalogue {
+        if let made = cache.catalogue { return made }
+        let made = StudioCatalogue(catalog)
+        cache.catalogue = made
+        return made
+    }
+
+    private func legPoints(_ s: StudioSession) -> Double {
+        guard case .strength = s.content else {
+            return StudioLegLoad.points(s, catalogue: catalogue, profile: request.profile)
+        }
+        if let known = cache.legs[s] { return known }
+        let made = StudioLegLoad.points(s, catalogue: catalogue, profile: request.profile)
+        cache.legs[s] = made
+        return made
+    }
+
+    // MARK: Races on the way
+
+    /// Dated races inside the plan that are not its anchor: tier B gets a small taper, tier C is trained through.
+    private var racesOnTheWay: [StudioGoal] {
+        let anchor = goals.anchorEvent(today: request.anchorDay)
+        return goals.goals.filter { g in
+            guard g.kind == .race, g.id != anchor?.id, let due = g.dueDay, due >= request.startDay else { return false }
+            return anchor?.isEndurance != true || due < anchor!.dueDay!
+        }.sorted { ($0.dueDay!, $0.id) < ($1.dueDay!, $1.id) }
+    }
+
+    /// Week `i` with the races on the way in it: the race takes its day, the days before it hold no hard session and
+    /// no heavy legs (`hoursBetweenHardEndurance`, `heavyLegsBeforeKeyRunHours`), a tier B race shortens the endurance
+    /// of its small taper, and the days after stay easy. Everything is decided by date, so a race on a Sunday also
+    /// eases the Monday of the next week. Nil when no race touches the week.
+    private func withRaces(_ week: [StudioSession], week i: Int, races: [StudioGoal]) -> [StudioSession]? {
+        let start = StudioDay.add(request.startDay, i * 7)
+        guard let first = StudioDay.weekday(start), !races.isEmpty else { return nil }
+        func day(_ s: StudioSession) -> Int { SolverRules.forward(first, s.weekday) }
+        var out = week
+        var touched = false
+        for race in races {
+            guard let due = race.dueDay, let raceDay = StudioDay.weekday(due),
+                  let raceOffset = StudioDay.days(from: start, to: due) else { continue }
+            let minutes = SolverContent.raceMinutes(goal: race, profile: request.profile)
+            let tier = race.effectiveTier ?? .b
+            let taper = race.multisport == nil
+                ? StudioConstants.smallTaperDays(raceMinutes: minutes, family: race.family ?? .running, tier: tier)
+                : (tier == .c ? 0 : (race.taperDays(profile: request.profile).lowerBound + 1) / 2)
+            let after = StudioConstants.easyDaysAfterRace(raceMinutes: minutes, tier: tier)
+            let clear = StudioConstants.heavyLegsBeforeKeyRunHours / 24
+            guard raceOffset + after >= 0, raceOffset - max(taper, clear) <= 6 else { continue }
+            out = out.compactMap { s -> StudioSession? in
+                if case .fixed = s.content { return s }
+                if s.isRace { return s }
+                let to = raceOffset - day(s)   // days from the session to the race
+                if to == 0 { touched = true; return nil }
+                let eased = (to > 0 && to <= clear) || (to < 0 && -to <= after)
+                let tapered = to > 0 && to <= taper
+                guard eased || tapered else { return s }
+                var s = s
+                switch s.content {
+                case .endurance:
+                    let short = tapered || (to < 0 && SolverRules.isLong(s))
+                    let m = short ? Int(Double(s.minutes) * (1 - StudioConstants.taperVolumeCut.lowerBound)) : s.minutes
+                    if eased && (s.isKey || s.effort > .easy) {
+                        s = SolverContent.easier(s, minutes: m, profile: request.profile)
+                    } else if short {
+                        s = SolverContent.fitted(s, to: max(10, m), profile: request.profile)
+                    }
+                case .strength:
+                    guard eased else { return s }
+                    guard let light = StudioLegLoad.withoutHeavyLegs(s, catalogue: catalogue) else {
+                        touched = true
+                        return nil
+                    }
+                    s = light
+                default: return s
+                }
+                if to > 0, !s.reasons.contains(.taper) { s.reasons.append(.taper) }
+                touched = true
+                return s
+            }
+            guard (0...6).contains(raceOffset) else { continue }
+            out += SolverContent.raceDay(id: "\(strategy.rawValue)-w\(i)-race-\(race.id)", goal: race, weekday: raceDay,
+                                         profile: request.profile, isPrimary: race.id == goals.primary?.id)
+            // The race may have taken the week's rest day: the day before it is free then, or the day after.
+            for d in [raceOffset - 1, raceOffset + 1] where Set(out.map(\.weekday)).count == 7 && (0...6).contains(d) {
+                out.removeAll { s in
+                    if case .fixed = s.content { return false }
+                    return !s.isRace && day(s) == d
+                }
+            }
+        }
+        return touched ? out : nil
     }
 
     private func index(of id: String) -> Int? {
@@ -346,6 +554,9 @@ struct SolverSeason {
         var qualityIndex: [PlannedDay.Family: Int] = [:]
         var easyIndex: [PlannedDay.Family: Int] = [:]
         let strengthDays = assignment
+        var setting = SolverContent.Setting(turn: shapes[..<pi].filter { $0.kind == shape.kind }.count, flat: stepsHeld)
+        setting.weekMinutes = layout.placed.enumerated().filter { $0.element.item.family == .running }
+            .reduce(0) { $0 + Double(minutes[$1.offset] ?? $1.element.minutes) }
         for (k, p) in layout.placed.enumerated() {
             let id = sessionId(pi, k)
             let serving = serves(p.item)
@@ -356,12 +567,24 @@ struct SolverSeason {
                 var nth = 0
                 if p.item.kind == .quality { nth = qualityIndex[p.item.family, default: 0]; qualityIndex[p.item.family] = nth + 1 }
                 if p.item.kind == .easy { nth = easyIndex[p.item.family, default: 0]; easyIndex[p.item.family] = nth + 1 }
+                if let part = p.item.part, let race = multisport?.multisport {
+                    let after = part == .brickRun ? out.last { $0.weekday == p.weekday && $0.family == .cycling }?.id : nil
+                    if let own = MultisportContent.session(part, family: p.item.family, id: id, minutes: m, weekday: p.weekday, phase: shape.kind,
+                                                           format: race.format, openWater: multisport?.openWater == true,
+                                                           after: after, profile: request.profile,
+                                                           pool: request.setup.poolLengthM ?? 25, serves: serving,
+                                                           primaryId: goals.primary?.id) {
+                        out.append(SolverContent.fitted(own, to: m, profile: request.profile))
+                        continue
+                    }
+                }
                 let session = SolverContent.endurance(id: id, kind: p.item.kind, family: p.item.family, minutes: m,
                                                       weekday: p.weekday, phase: shape.kind, nth: nth,
                                                       model: Periodization.enduranceModel(request),
                                                       profile: request.profile, serves: serving,
                                                       primaryId: goals.primary?.id,
-                                                      pool: request.setup.poolLengthM ?? 25)
+                                                      pool: request.setup.poolLengthM ?? 25,
+                                                      setting: with(setting, family: p.item.family))
                 out.append(SolverContent.fitted(session, to: m, profile: request.profile))
             case .strength:
                 guard let slot = strengthDays.first(where: { $0.weekday == p.weekday }),
@@ -388,6 +611,27 @@ struct SolverSeason {
         return SolverContent.keepEasyShare(out).map { SolverContent.declaredAsMeasured($0, profile: request.profile) }
     }
 
+    /// The setting with the length of the race the sport's highest goal names.
+    private func with(_ setting: SolverContent.Setting, family: PlannedDay.Family) -> SolverContent.Setting {
+        var out = setting
+        if multisport == nil, goals.goals.contains(where: { $0.openWater == true && $0.families == [family] }) {
+            out.openWater = true
+        }
+        out.goalMinutes = goals.goals.first { $0.isEndurance && $0.family ?? .running == family && $0.distanceM != nil }
+            .map { SolverContent.raceMinutes(goal: $0, profile: request.profile) }
+        return out
+    }
+
+    /// Quality rides and runs hold their length through a phase: their blocks are written to fit together and stay
+    /// inside the limits of their kind, so the easy riding and running grows around them and the next phase brings a
+    /// longer one.
+    private func heldQuality(_ template: [StudioSession]) -> [String] {
+        template.filter { s in
+            guard case .endurance = s.content, s.isKey, [.running, .cycling].contains(s.family) else { return false }
+            return s.effort > .easy
+        }.map(\.id)
+    }
+
     private func fixedCopies(_ pi: Int) -> [StudioSession] {
         ctx.fixed.map { f in
             StudioSession(id: f.id, family: f.family, effort: f.effort, title: f.title, weekday: f.weekday,
@@ -398,6 +642,34 @@ struct SolverSeason {
 
     // MARK: Race week
 
+    /// The last two days before the main race, as the race page words them: the day before at most one short easy
+    /// session to loosen up, two days before no endurance at all unless the race takes less than an hour. The day
+    /// before a race on a week's first day lies in the week before. Nil when nothing changes.
+    private func clearedBeforeRace(_ week: [StudioSession], week i: Int) -> [StudioSession]? {
+        guard let race = raceGoal, let due = race.dueDay, let first = StudioDay.weekday(request.startDay),
+              let raceOffset = StudioDay.days(from: StudioDay.add(request.startDay, i * 7), to: due) else { return nil }
+        let rests = SolverContent.raceMinutes(goal: race, profile: request.profile) >= 60
+        var loosened = false, touched = false
+        let out = week.compactMap { s -> StudioSession? in
+            guard case .endurance = s.content, !s.isRace else { return s }
+            switch raceOffset - SolverRules.forward(first, s.weekday) {
+            case 1:
+                if loosened { touched = true; return nil }
+                loosened = true
+                let minutes = min(s.minutes, StudioConstants.looseningUpMinutes)
+                guard minutes < s.minutes || s.effort > .easy else { return s }
+                touched = true
+                var short = s.effort > .easy || s.isKey ? SolverContent.easier(s, minutes: minutes, profile: request.profile)
+                    : SolverContent.fitted(s, to: minutes, profile: request.profile)
+                if !short.reasons.contains(.taper) { short.reasons.append(.taper) }
+                return short
+            case 2 where rests: touched = true; return nil
+            default: return s
+            }
+        }
+        return touched ? out : nil
+    }
+
     private func raceWeek(race: StudioGoal, phaseIndex pi: Int, levels: [Int: Int],
                           share: Double) -> [StudioSession] {
         guard let due = race.dueDay, let raceDay = StudioDay.weekday(due),
@@ -407,6 +679,7 @@ struct SolverSeason {
         var strides = false
         for (k, p) in layout.placed.enumerated() {
             let offset = SolverRules.forward(startDay, p.weekday)
+            guard p.item.part != .brickRun else { continue }   // the last days bring nothing new for the legs
             guard offset < raceOffset else { continue }   // easy days after the race (`easyDaysAfterRace`)
             let id = sessionId(pi, k)
             switch p.item.kind {
@@ -441,8 +714,9 @@ struct SolverSeason {
                                                 to: p.minutes, profile: request.profile))
             }
         }
-        out.append(SolverContent.race(id: "\(strategy.rawValue)-p\(pi)-race", goal: race, weekday: raceDay,
-                                      profile: request.profile, isPrimary: race.id == goals.primary?.id))
+        out = clearedBeforeRace(out, week: shapes[..<pi].reduce(0) { $0 + $1.weeks }) ?? out
+        out += SolverContent.raceDay(id: "\(strategy.rawValue)-p\(pi)-race", goal: race, weekday: raceDay,
+                                     profile: request.profile, isPrimary: race.id == goals.primary?.id)
         return out + fixedCopies(pi)
     }
 
@@ -525,7 +799,8 @@ struct SolverSeason {
             let rir = gentle ? StudioConstants.targetRIRStrength.upperBound : (main ? dose.rirMain : dose.rirAccessory)
             let sets = warmups.map { StudioSet(kind: .warmup, repsMin: $0.repsMin, repsMax: $0.repsMax) }
                 + working.prefix(keep).map { set -> StudioSet in
-                    var low = set.repsMin, high = set.repsMax
+                    let more = main ? dose.repsDelta : 0
+                    var low = set.repsMin.map { $0 + more }, high = set.repsMax.map { $0 + more }
                     if gentle, let l = low {
                         low = max(l, StudioConstants.hypertrophyReps.lowerBound)
                         high = max(high ?? low!, low! + 2)

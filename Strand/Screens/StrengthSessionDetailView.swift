@@ -57,6 +57,10 @@ struct StrengthSessionDetailView: View {
     /// True when pushed onto an existing stack (the new design's Workouts page): no stack of its own and
     /// no Done button, since there is no sheet to close.
     var embedded = false
+    @AppStorage(WorkoutDetail.key) private var detailRaw = ""
+    @State private var showsEverything = false
+    /// The night after this workout (`SessionEchoCardView`).
+    @State private var echo: SessionEchoCard?
 
     var body: some View {
         if embedded {
@@ -65,6 +69,9 @@ struct StrengthSessionDetailView: View {
             NavigationStack { content }
         }
     }
+
+    /// The guided level shows the figures and what was lifted, and the rest on a tap (`WorkoutDetail`).
+    private var brief: Bool { WorkoutDetail.resolve(detailRaw) == .guided && !showsEverything }
 
     private var content: some View {
             ScrollViewReader { proxy in
@@ -79,16 +86,23 @@ struct StrengthSessionDetailView: View {
                         header
                         statStrip
                     }
-                    heartRateCard
-                    zonesCard
+                    if !brief {
+                        heartRateCard
+                        zonesCard
+                    }
                     SessionRPECard(startTs: breakdown.startTs, sport: title,
                                    durationS: breakdown.durationS)
-                    exercisesSection
+                    // The muscles' questions can still be answered later, and what the routine could keep.
                     if let nativeWorkout {
+                        StrengthAfterSessionCards(workoutId: nativeWorkout.id).environmentObject(repo)
+                    }
+                    SessionEchoCardView(card: echo)
+                    exercisesSection
+                    if !brief, let nativeWorkout {
                         KeepSessionAsRoutineCard(workout: nativeWorkout).environmentObject(repo)
                     }
                     if let notes = breakdown.notes, !notes.isEmpty { notesCard(notes) }
-                    provenance
+                    if brief { WorkoutShowEverythingButton { showsEverything = true } } else { provenance }
                 }
                 .padding(NoopMetrics.screenPadding)
                 DemoScrollBottomAnchor()
@@ -109,6 +123,7 @@ struct StrengthSessionDetailView: View {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
             }
+            .task { echo = await SessionEchoCardView.read(startTs: breakdown.startTs, repo: repo) }
             .task {
                 await loadHeartRate()
                 await loadEnergy()
@@ -264,7 +279,7 @@ struct StrengthSessionDetailView: View {
                      accent: StrandPalette.accent)
             if let rpe = breakdown.summary.meanRpe {
                 StatTile(label: "Mean RPE",
-                         value: String(format: "%.1f", rpe),
+                         value: UnitFormatter.localizedMark(String(format: "%.1f", rpe)),
                          caption: String(localized: "\(breakdown.summary.rpeSetCount)/\(breakdown.summary.workingSetCount) rated"),
                          accent: StrandPalette.metricRose)
             }
@@ -600,7 +615,7 @@ struct StrengthSessionDetailView: View {
 
             if let rpe = line.rpe {
                 // RPE is a rating, not a warning: the effort colour, not alarm red, in the new design.
-                Text(String(localized: "RPE \(String(format: "%.1f", rpe))"))
+                Text(String(localized: "RPE \(UnitFormatter.localizedMark(String(format: "%.1f", rpe)))"))
                     .font(StrandFont.caption.weight(.semibold))
                     .foregroundStyle(NoopVisualStyle.skin == .forge ? StrandPalette.effortColor : StrandPalette.metricRose)
             }
@@ -632,11 +647,6 @@ struct StrengthSessionDetailView: View {
         case .weightedBodyweight, .bodyweightReps: return "+\(weight)"
         default: return weight
         }
-    }
-
-    /// Locale-aware, so the decimal separator matches the reader's region.
-    private static func oneDecimal(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(1)))
     }
 
     /// The set's number among the WORKING sets — what a lifter counts. Warmups carry a "W" instead.

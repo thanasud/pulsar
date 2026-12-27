@@ -32,7 +32,10 @@ import CoreMotion
 
 /// What a recording is for. Persisted for crash recovery.
 struct WatchSessionDescriptor: Codable, Equatable {
-    enum Purpose: String, Codable { case companion, cardio, strength }
+    /// `phoneRequested`: the phone started the session (`HKHealthStore.startWatchApp`) because a phone screen or
+    /// a phone workout wants the wrist's heart rate. It streams to the phone and is never handed to the phone as
+    /// a workout of its own; when it ends it is discarded (the phone keeps its own record).
+    enum Purpose: String, Codable { case companion, cardio, strength, phoneRequested }
 
     /// The session id: HKMetadataKeyExternalUUID on the saved workout and the id the phone stores it by.
     var id: UUID
@@ -46,6 +49,9 @@ struct WatchSessionDescriptor: Codable, Equatable {
     var tracksDistance: Bool
     var isWaterSport: Bool
     var startedAt: Date
+    /// The phone's canonical session this recording belongs to, stamped on the saved workout so the phone pairs it
+    /// with the sets even when the two did not start together.
+    var trainingSessionId: UUID?
 }
 
 /// One lap the wearer marked.
@@ -54,12 +60,14 @@ struct WatchLap: Codable, Equatable, Identifiable {
     var start: Date
     var end: Date
     var distanceMeters: Double?
+    /// Time on the workout's clock, pauses left out.
+    var activeS: TimeInterval?
     var id: Int { index }
-    var duration: TimeInterval { end.timeIntervalSince(start) }
+    var duration: TimeInterval { activeS ?? end.timeIntervalSince(start) }
 }
 
 /// One automatic split: a whole kilometre (or mile) and the time it took, pauses left out.
-struct WatchSplit: Equatable, Identifiable {
+struct WatchSplit: Codable, Equatable, Identifiable {
     var index: Int
     var duration: TimeInterval
     var id: Int { index }
@@ -81,6 +89,22 @@ struct WatchSessionResult: Equatable {
     /// Seconds spent in each heart-rate zone (index 1...5), pauses left out; empty without zones.
     var zoneSeconds: [Int: TimeInterval] = [:]
     var splits: [WatchSplit] = []
+    /// The system ended the recording before the wearer did.
+    var endedEarly = false
+}
+
+/// What HealthKit does not keep of a running session, so a relaunch in the middle of it loses none of it.
+private struct WatchSessionProgress: Codable {
+    var id: UUID
+    var laps: [WatchLap]
+    var splits: [WatchSplit]
+    var zoneSeconds: [Int: TimeInterval]
+    var elevationGainMeters: Double?
+    var goalReached: Bool
+    var lapStart: Date?
+    var lapStartElapsed: TimeInterval
+    var lapStartDistance: Double
+    var lastSplitElapsed: TimeInterval
 }
 
 @Observable
@@ -143,6 +167,23 @@ final class WatchWorkoutSession: NSObject {
     @ObservationIgnored private var companionSessionId: UUID?
     @ObservationIgnored private var lapStart: Date?
     @ObservationIgnored private var lapStartDistance: Double = 0
+    @ObservationIgnored private var lapStartElapsed: TimeInterval = 0
+    @ObservationIgnored private var progressSavedAt: Date?
+    /// The phone session the wearer ended here by hand while the phone was out of reach: its next change must not
+    /// start a second recording.
+    @ObservationIgnored private var endedByWearer: UUID? {
+        get { UserDefaults.standard.string(forKey: Self.endedByWearerKey).flatMap(UUID.init) }
+        set { UserDefaults.standard.set(newValue?.uuidString, forKey: Self.endedByWearerKey) }
+    }
+    private static let endedByWearerKey = "noop.watch.endedCompanionSession"
+    /// The last thing the phone's session did that this recording followed. Only a change is followed, so a pause
+    /// on the wrist that has not reached the phone yet is not undone by the phone's next message.
+    @ObservationIgnored private var followedPhase: StrengthWorkoutCompanionState.Phase?
+    /// The pause came from the phone. It went on again before HealthKit had paused: the recording then still has to
+    /// be resumed, although the phone says nothing new.
+    @ObservationIgnored private var pausedByPhone = false
+    /// A recording thrown away while HealthKit was still saving it.
+    @ObservationIgnored private var discardedId: UUID?
     /// Workout-clock time of the last heart-rate sample, so zone time grows by the stretch it covered.
     @ObservationIgnored private var lastZoneElapsed: TimeInterval?
     @ObservationIgnored private var lastSplitElapsed: TimeInterval = 0
@@ -153,6 +194,11 @@ final class WatchWorkoutSession: NSObject {
     private static var descriptorURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("active-watch-session.json")
+    }
+
+    private static var progressURL: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("active-watch-session-progress.json")
     }
 
     #if canImport(HealthKit)
@@ -294,7 +340,7 @@ final class WatchWorkoutSession: NSObject {
                 HKMetadataKeyIndoorWorkout: !descriptor.isOutdoor,
                 Self.sportMetadataKey: descriptor.sportId ?? descriptor.purpose.rawValue,
             ]
-            if descriptor.purpose == .companion, let id = companionSessionId {
+            if let id = descriptor.purpose == .companion ? companionSessionId : descriptor.trainingSessionId {
                 metadata[StrengthWorkoutCompanionState.healthKitSessionMetadataKey] = id.uuidString
             }
             builder.addMetadata(metadata) { _, _ in
@@ -302,10 +348,17 @@ final class WatchWorkoutSession: NSObject {
                 session.startActivity(with: begin)
                 builder.beginCollection(withStart: begin) { [weak self] _, _ in
                     DispatchQueue.main.async {
-                        guard let self else { return }
-                        self.phase = .active
+                        // Discarded, or failed, while it was starting.
+                        // The session may report "running" before this, so the phase says nothing here.
+                        guard let self, self.session === session, self.lapStart == nil,
+                              self.phase != .ending, self.phase != .saved else { return }
+                        if self.phase != .paused { self.phase = .active }
                         self.lapStart = begin
                         self.startSensors(for: descriptor)
+                        // The phone's session may have ended or paused in the meantime.
+                        if descriptor.purpose == .companion {
+                            self.follow(WatchLink.shared.strengthWorkout, mayStart: false)
+                        }
                     }
                 }
             }
@@ -327,6 +380,7 @@ final class WatchWorkoutSession: NSObject {
     }
 
     func resume() {
+        pausedByPhone = false
         #if canImport(HealthKit)
         session?.resume()
         #endif
@@ -340,12 +394,16 @@ final class WatchWorkoutSession: NSObject {
     func markLap() {
         guard phase == .active, let start = lapStart else { return }
         let now = Date()
+        let clock = liveElapsed()
         let total = distanceMeters ?? 0
         let lap = WatchLap(index: laps.count + 1, start: start, end: now,
-                           distanceMeters: distanceMeters == nil ? nil : max(0, total - lapStartDistance))
+                           distanceMeters: distanceMeters == nil ? nil : max(0, total - lapStartDistance),
+                           activeS: max(0, clock - lapStartElapsed))
         laps.append(lap)
         lapStart = now
+        lapStartElapsed = clock
         lapStartDistance = total
+        saveProgress()
         #if canImport(HealthKit)
         let event = HKWorkoutEvent(type: .lap, dateInterval: DateInterval(start: start, end: now), metadata: nil)
         builder?.addWorkoutEvents([event]) { _, _ in }
@@ -373,12 +431,22 @@ final class WatchWorkoutSession: NSObject {
             if let descriptor { completion?(emptyResult(for: descriptor)) }
             return
         }
-        phase = .ending
         pendingEnd = completion
+        close(session, builder, descriptor, early: false)
+        #else
+        if let descriptor { completion?(emptyResult(for: descriptor)) }
+        #endif
+    }
+
+    #if canImport(HealthKit)
+    /// Saves what the builder holds. `early`: the system ended the session, not the wearer.
+    private func close(_ session: HKWorkoutSession, _ builder: HKLiveWorkoutBuilder,
+                       _ descriptor: WatchSessionDescriptor, early: Bool) {
+        phase = .ending
         let stop = Date()
         if let start = lapStart, stop.timeIntervalSince(start) > 1, !laps.isEmpty { markFinalLap(until: stop) }
         stopSensors()
-        session.stopActivity(with: stop)
+        if !early { session.stopActivity(with: stop) }
         elapsed = builder.elapsedTime
         var closing: [String: Any] = [:]
         if let gain = elevationGainMeters {
@@ -389,19 +457,36 @@ final class WatchWorkoutSession: NSObject {
                 builder.finishWorkout { [weak self] workout, _ in
                     session.end()
                     if let workout { self?.route?.finish(with: workout) }
-                    DispatchQueue.main.async { self?.finished(workout: workout, descriptor: descriptor, end: stop) }
+                    DispatchQueue.main.async {
+                        self?.finished(workout: workout, descriptor: descriptor, end: stop, early: early)
+                    }
                 }
             }
         }
         if closing.isEmpty { finish() } else { builder.addMetadata(closing) { _, _ in finish() } }
-        #else
-        if let descriptor { completion?(emptyResult(for: descriptor)) }
-        #endif
     }
 
+    /// The system ended or failed the session on its own. What was recorded until then is saved like any other
+    /// workout; it used to be dropped without a word.
+    private func endedBySystem(_ session: HKWorkoutSession) {
+        guard session === self.session, phase != .ending, phase != .saved else { return }
+        guard let builder, let descriptor, descriptor.purpose != .phoneRequested,
+              phase == .active || phase == .paused else {
+            // It never got going, or only streamed to the phone: nothing to keep.
+            discard()
+            return
+        }
+        close(session, builder, descriptor, early: true)
+    }
+    #endif
+
     /// Throws the recording away: nothing is saved to HealthKit and nothing goes to the phone.
+    /// One HealthKit has already, or is just saving, is taken out again.
     func discard() {
         #if canImport(HealthKit)
+        if phase == .ending { discardedId = descriptor?.id }
+        if let id = result?.healthKitWorkoutId, result?.descriptor.id == descriptor?.id { deleteWorkout(id) }
+        pendingEnd = nil
         stopSensors()
         route?.discard()
         builder?.discardWorkout()
@@ -413,10 +498,74 @@ final class WatchWorkoutSession: NSObject {
         reset()
     }
 
-    /// Ends only the companion-owned recording.
-    func endStrengthSession(_ sessionId: UUID) {
-        guard strengthSessionId == sessionId else { return }
+    /// Follows the phone's strength session: pause and resume with it, end with it, go with it when it is thrown
+    /// away. Called for every state the phone sends, whichever page is on screen; only the companion page may start
+    /// a recording (`mayStart`). A recording that is not the companion's (a watch-only workout) is never adopted
+    /// or ended here. Main queue.
+    func follow(_ state: StrengthWorkoutCompanionState?, mayStart: Bool) {
+        guard let state else { return }
+        let isMine = strengthSessionId == state.sessionId
+        if state.isRunning, descriptor?.purpose == .companion, !isMine {
+            // The phone runs another session: this one is over, its recap is in the way.
+            if phase == .saved { reset() } else { end() }
+        }
+        let mayRecord = endedByWearer != state.sessionId
+        let changed = followedPhase != state.phase
+        if isMine, phase == .active || phase == .paused { followedPhase = state.phase }
+        switch state.phase {
+        case .active:
+            if phase == .paused, isMine {
+                if changed || pausedByPhone { resume() }
+            } else if descriptor?.purpose == .phoneRequested, isBusy, mayRecord {
+                // The phone woke the watch before it said what for.
+                endPhoneRequested()
+                start(strengthSessionId: state.sessionId)
+            } else if mayStart, phase == .idle, mayRecord {
+                start(strengthSessionId: state.sessionId)
+            }
+        case .paused:
+            if phase == .active, isMine, changed {
+                pause()
+                pausedByPhone = true
+            }
+        case .finishing, .completed:
+            guard isMine else { break }
+            switch phase {
+            case .active, .paused: end()
+            // Never recorded (no Health access): nothing to show, and the page belongs to the workout list again.
+            case .denied, .unavailable, .idle: reset()
+            case .requesting, .ending, .saved: break
+            }
+        case .discarded:
+            if isMine { discard() }
+        }
+    }
+
+    /// `completion` runs once a recording that is just being saved is saved. False when none is.
+    func whenSaved(_ completion: @escaping (WatchSessionResult) -> Void) -> Bool {
+        guard phase == .ending else { return false }
+        pendingEnd = completion
+        return true
+    }
+
+    /// "End" while the phone is out of reach: the recording ends here and stays ended.
+    func endByWearer() {
+        endedByWearer = strengthSessionId
         end()
+    }
+
+    /// Ends the session the phone asked for, and only that one, without saving it to Health. The phone keeps its
+    /// own record of anything it measured (a cardio workout stores the heart rate the watch streamed), so a saved
+    /// copy here would come back through the Health import as a second workout over the same minutes. No recap
+    /// stays on the wrist, and nothing is handed to the phone.
+    func endPhoneRequested() {
+        guard descriptor?.purpose == .phoneRequested else { return }
+        switch phase {
+        case .ending:
+            break
+        case .active, .paused, .requesting, .saved, .idle, .denied, .unavailable:
+            discard()
+        }
     }
 
     /// Clears the recap; another recording can start.
@@ -450,6 +599,10 @@ final class WatchWorkoutSession: NSObject {
         paceWindow = []
         lapStart = nil
         lapStartDistance = 0
+        lapStartElapsed = 0
+        progressSavedAt = nil
+        followedPhase = nil
+        pausedByPhone = false
         result = nil
     }
 
@@ -457,7 +610,8 @@ final class WatchWorkoutSession: NSObject {
         guard let start = lapStart else { return }
         let total = distanceMeters ?? 0
         laps.append(WatchLap(index: laps.count + 1, start: start, end: end,
-                             distanceMeters: distanceMeters == nil ? nil : max(0, total - lapStartDistance)))
+                             distanceMeters: distanceMeters == nil ? nil : max(0, total - lapStartDistance),
+                             activeS: max(0, liveElapsed() - lapStartElapsed)))
     }
 
     private func emptyResult(for descriptor: WatchSessionDescriptor) -> WatchSessionResult {
@@ -468,8 +622,17 @@ final class WatchWorkoutSession: NSObject {
     }
 
     #if canImport(HealthKit)
+    private func deleteWorkout(_ id: UUID) {
+        store.deleteObjects(of: HKObjectType.workoutType(), predicate: HKQuery.predicateForObject(with: id)) { _, _, _ in }
+    }
+
     /// Main queue. The saved workout's own numbers win over the live ones where HealthKit has them.
-    private func finished(workout: HKWorkout?, descriptor: WatchSessionDescriptor, end: Date) {
+    private func finished(workout: HKWorkout?, descriptor: WatchSessionDescriptor, end: Date, early: Bool) {
+        if discardedId == descriptor.id {
+            discardedId = nil
+            if let workout { deleteWorkout(workout.uuid) }
+            return
+        }
         if let duration = workout?.duration { elapsed = duration }
         let start = workout?.startDate ?? descriptor.startedAt
         let result = WatchSessionResult(
@@ -477,14 +640,14 @@ final class WatchWorkoutSession: NSObject {
             healthKitWorkoutId: workout?.uuid, distanceMeters: distanceMeters,
             activeKcal: activeKcal.map(Double.init), avgBpm: avgBpm.map(Double.init),
             maxBpm: maxBpm.map(Double.init), elevationGainMeters: elevationGainMeters, laps: laps,
-            zoneSeconds: zoneSeconds, splits: splits)
+            zoneSeconds: zoneSeconds, splits: splits, endedEarly: early)
         self.result = result
         session = nil
         builder = nil
         route = nil
         phase = .saved
         clearPersistedDescriptor()
-        WKInterfaceDevice.current().play(.success)
+        WKInterfaceDevice.current().play(early ? .failure : .success)
         if descriptor.purpose == .cardio { Self.sendCardio(result) }
         let completion = pendingEnd
         pendingEnd = nil
@@ -497,7 +660,7 @@ final class WatchWorkoutSession: NSObject {
         let cardio = WatchCompletedWorkout.Cardio(
             sportId: result.descriptor.sportId ?? "other", distanceMeters: result.distanceMeters,
             activeKcal: result.activeKcal, avgHr: result.avgBpm, maxHr: result.maxBpm,
-            elevationGainMeters: result.elevationGainMeters)
+            elevationGainMeters: result.elevationGainMeters, durationS: result.duration)
         WatchLink.shared.sendCompletedWorkout(WatchCompletedWorkout(
             id: result.descriptor.id, start: result.start, end: result.end,
             healthKitWorkoutId: result.healthKitWorkoutId, strength: nil, cardio: cardio))
@@ -559,15 +722,19 @@ final class WatchWorkoutSession: NSObject {
 
     #if canImport(HealthKit)
     /// Asks HealthKit for the session that was running when the app went away.
-    func recoverActiveWorkout() {
+    /// `done` runs on the main queue once a session, if there was one, is back.
+    func recoverActiveWorkout(done: (() -> Void)? = nil) {
         store.recoverActiveWorkoutSession { [weak self] session, _ in
-            guard let session else { return }
-            DispatchQueue.main.async { self?.recover(session) }
+            DispatchQueue.main.async {
+                if let session { self?.recover(session) }
+                done?()
+            }
         }
     }
 
     /// The app was relaunched while a workout ran: take the recovered session back.
     func recover(_ session: HKWorkoutSession) {
+        guard self.session == nil else { return }
         let builder = session.associatedWorkoutBuilder()
         builder.dataSource = HKLiveWorkoutDataSource(healthStore: store,
                                                      workoutConfiguration: session.workoutConfiguration)
@@ -579,21 +746,73 @@ final class WatchWorkoutSession: NSObject {
                                                                                  start: builder.startDate ?? Date())
         descriptor = restored
         if restored.purpose == .companion { companionSessionId = restored.id }
-        lapStart = Date()
         phase = session.state == .paused ? .paused : .active
         elapsed = builder.elapsedTime
+        restoreProgress(id: restored.id, builder: builder)
         startSensors(for: restored)
+        // A session the phone asked for keeps running only while the phone keeps asking: one more timeout from
+        // now, after which it ends on its own (`WatchLink.checkPhoneHeartRateRequest`).
+        if restored.purpose == .phoneRequested { WatchLink.shared.phoneAskedForHeartRate(workout: false) }
+        switch restored.purpose {
+        case .companion:
+            follow(WatchLink.shared.strengthWorkout, mayStart: false)
+        case .strength where WatchStrengthSessionModel.shared.draft?.id != restored.id:
+            // The sets were saved or thrown away without it: nobody is left to end it.
+            end { [weak self] _ in self?.reset() }
+        default:
+            break
+        }
     }
 
-    /// The phone asked the watch to start a workout (HKHealthStore.startWatchApp).
+    /// Laps, splits, zone times and climb from before the relaunch; HealthKit keeps none of them.
+    private func restoreProgress(id: UUID, builder: HKLiveWorkoutBuilder) {
+        lapStart = Date()
+        lapStartElapsed = elapsed
+        for identifier in Self.distanceIdentifiers {
+            guard let type = HKQuantityType.quantityType(forIdentifier: identifier),
+                  let meters = builder.statistics(for: type)?.sumQuantity()?.doubleValue(for: .meter()) else { continue }
+            distanceMeters = max(distanceMeters ?? 0, meters)
+        }
+        lapStartDistance = distanceMeters ?? 0
+        guard let data = try? Data(contentsOf: Self.progressURL),
+              let saved = try? JSONDecoder().decode(WatchSessionProgress.self, from: data), saved.id == id else { return }
+        laps = saved.laps
+        splits = saved.splits
+        zoneSeconds = saved.zoneSeconds
+        elevationGainMeters = saved.elevationGainMeters
+        goalReached = saved.goalReached
+        lapStart = saved.lapStart ?? lapStart
+        lapStartElapsed = saved.lapStartElapsed
+        lapStartDistance = saved.lapStartDistance
+        lastSplitElapsed = saved.lastSplitElapsed
+    }
+
+    /// The phone asked the watch to start a workout (HKHealthStore.startWatchApp). A strength configuration
+    /// while the phone's strength logger runs is the companion; anything else is the phone asking for the wrist's
+    /// heart rate (its Live page or a cardio workout recorded on the phone), a `phoneRequested` session. A session
+    /// already running here is left alone: it streams to the phone while the phone keeps asking.
     func startFromPhone(_ configuration: HKWorkoutConfiguration) {
-        guard !isBusy || phase == .saved else { return }
+        WatchLink.shared.phoneAskedForHeartRate(workout: false)
+        // A recap of the wearer's own workout stays on the wrist until they close it; the phone keeps asking
+        // (`LiveHeartRateWatchStatus.shouldAskAgain`) and gets its session once the recap is gone.
+        guard !isBusy else { return }
         let strength: Set<HKWorkoutActivityType> = [.traditionalStrengthTraining, .functionalStrengthTraining]
-        if strength.contains(configuration.activityType), let state = WatchLink.shared.strengthWorkout {
+        if strength.contains(configuration.activityType), let state = WatchLink.shared.strengthWorkout,
+           state.isRunning {
             start(strengthSessionId: state.sessionId)
             return
         }
-        start(Self.inferredDescriptor(for: configuration, start: Date()))
+        start(Self.phoneRequestedDescriptor(for: configuration, start: Date()))
+    }
+
+    /// The descriptor of a session the phone asked for: the phone's activity type (so the watch measures heart
+    /// rate as it does for that sport), no route, no distance, no NOOP sport of its own.
+    static func phoneRequestedDescriptor(for configuration: HKWorkoutConfiguration, start: Date) -> WatchSessionDescriptor {
+        WatchSessionDescriptor(
+            id: UUID(), purpose: .phoneRequested, activityTypeRaw: configuration.activityType.rawValue,
+            isOutdoor: configuration.locationType == .outdoor, sportId: nil,
+            title: String(localized: "Heart rate for iPhone"), symbol: "heart.fill",
+            tracksDistance: false, isWaterSport: false, startedAt: start)
     }
 
     /// A descriptor for a workout this app did not describe itself (recovered without a file, or started
@@ -620,6 +839,20 @@ final class WatchWorkoutSession: NSObject {
 
     private func clearPersistedDescriptor() {
         try? FileManager.default.removeItem(at: Self.descriptorURL)
+        try? FileManager.default.removeItem(at: Self.progressURL)
+    }
+
+    /// At every lap and split, and otherwise every half minute.
+    private func saveProgress(every interval: TimeInterval = 0) {
+        guard let descriptor, descriptor.purpose == .cardio, phase == .active || phase == .paused else { return }
+        if interval > 0, let at = progressSavedAt, Date().timeIntervalSince(at) < interval { return }
+        progressSavedAt = Date()
+        let progress = WatchSessionProgress(
+            id: descriptor.id, laps: laps, splits: splits, zoneSeconds: zoneSeconds,
+            elevationGainMeters: elevationGainMeters, goalReached: goalReached, lapStart: lapStart,
+            lapStartElapsed: lapStartElapsed, lapStartDistance: lapStartDistance, lastSplitElapsed: lastSplitElapsed)
+        guard let data = try? JSONEncoder().encode(progress) else { return }
+        try? data.write(to: Self.progressURL, options: .atomic)
     }
 
     static func loadPersistedDescriptor() -> WatchSessionDescriptor? {
@@ -714,6 +947,7 @@ final class WatchWorkoutSession: NSObject {
         let each = max(0, now - lastSplitElapsed) / Double(count)
         for _ in 0..<count { splits.append(WatchSplit(index: splits.count + 1, duration: each)) }
         lastSplitElapsed = now
+        saveProgress()
         if options.splitAlerts, let last = splits.last {
             announcedSplit = last
             WKInterfaceDevice.current().play(.notification)
@@ -730,14 +964,19 @@ extension WatchWorkoutSession: HKWorkoutSessionDelegate {
     func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
                         from fromState: HKWorkoutSessionState, date: Date) {
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.phase != .ending, self.phase != .saved else { return }
+            guard let self, workoutSession === self.session, self.phase != .ending, self.phase != .saved else { return }
             switch toState {
             case .running:
                 if self.phase == .paused { WKInterfaceDevice.current().play(.start) }
                 self.phase = .active
             case .paused:
                 self.phase = .paused
+                // Height changed during the pause (a lift, a car) is no climb.
+                self.climbBase = nil
                 WKInterfaceDevice.current().play(.stop)
+                if self.pausedByPhone { self.follow(WatchLink.shared.strengthWorkout, mayStart: false) }
+            case .stopped, .ended:
+                self.endedBySystem(workoutSession)
             default:
                 break
             }
@@ -746,15 +985,7 @@ extension WatchWorkoutSession: HKWorkoutSessionDelegate {
 
     func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.stopSensors()
-            self.session = nil
-            self.builder = nil
-            self.route = nil
-            self.descriptor = nil
-            self.companionSessionId = nil
-            self.clearPersistedDescriptor()
-            self.phase = .idle
+            self?.endedBySystem(workoutSession)
         }
     }
 }
@@ -762,7 +993,10 @@ extension WatchWorkoutSession: HKWorkoutSessionDelegate {
 extension WatchWorkoutSession: HKLiveWorkoutBuilderDelegate {
     func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {
         let elapsedNow = workoutBuilder.elapsedTime
-        DispatchQueue.main.async { [weak self] in self?.elapsed = elapsedNow }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, workoutBuilder === self.builder else { return }
+            self.elapsed = elapsedNow
+        }
     }
 
     func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
@@ -791,11 +1025,16 @@ extension WatchWorkoutSession: HKLiveWorkoutBuilderDelegate {
         }
         let elapsedNow = workoutBuilder.elapsedTime
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
+            guard let self, workoutBuilder === self.builder else { return }
             if let newBpm {
                 self.bpm = newBpm
                 self.sampleCount += 1
                 self.updateZone(for: newBpm, elapsed: elapsedNow)
+                // Every running session reaches the phone: the companion's telemetry, or the live heart-rate
+                // sample while the phone asks for it (`WatchLink.streamHeartRate`).
+                if let purpose = self.descriptor?.purpose {
+                    WatchLink.shared.streamHeartRate(bpm: newBpm, sampleCount: self.sampleCount, purpose: purpose)
+                }
             }
             if let newAvg { self.avgBpm = newAvg }
             if let newMax { self.maxBpm = newMax }
@@ -803,6 +1042,7 @@ extension WatchWorkoutSession: HKLiveWorkoutBuilderDelegate {
             if let newDistance { self.updateDistance(newDistance, elapsed: elapsedNow) }
             self.elapsed = elapsedNow
             self.checkGoal()
+            self.saveProgress(every: 30)
         }
     }
 }

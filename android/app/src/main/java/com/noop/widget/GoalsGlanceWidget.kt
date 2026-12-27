@@ -10,7 +10,6 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
-import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -32,7 +31,6 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.noop.R
-import com.noop.ui.MainActivity
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -104,7 +102,7 @@ private fun GoalsWidgetContent(goals: List<GoalsGlanceWidget.Goal>, summary: Str
     val track = if (dark) Color(0xFF243044) else Color(0xFFE2E6EC)
     Column(
         modifier = GlanceModifier.fillMaxSize().background(surface).cornerRadius(16.dp)
-            .clickable(actionStartActivity<MainActivity>()).padding(horizontal = 14.dp, vertical = 12.dp),
+            .clickable(openPageAction(context, WidgetPage.Goals)).padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.Start, verticalAlignment = Alignment.Top,
     ) {
         Text(context.getString(R.string.forge_goals_more_title),

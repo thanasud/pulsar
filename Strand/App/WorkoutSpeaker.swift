@@ -9,15 +9,24 @@ import AVFoundation
 @MainActor
 final class WorkoutSpeaker: NSObject {
     #if os(iOS)
-    private let synthesizer = AVSpeechSynthesizer()
+    /// Built by the first announcement: creating it cost a good part of the app model's share of every launch, for a
+    /// voice most launches never use (sampled 2026-12-22).
+    private var synthesizer: AVSpeechSynthesizer?
     private var routeObserver: Task<Void, Never>?
     private var interruptionObserver: Task<Void, Never>?
     private var currentUtterance: AVSpeechUtterance?
 
-    override init() {
-        super.init()
-        synthesizer.delegate = self
-        synthesizer.usesApplicationAudioSession = true
+    private func preparedSynthesizer() -> AVSpeechSynthesizer {
+        if let synthesizer { return synthesizer }
+        let made = AVSpeechSynthesizer()
+        made.delegate = self
+        made.usesApplicationAudioSession = true
+        synthesizer = made
+        observeAudioSession()
+        return made
+    }
+
+    private func observeAudioSession() {
         routeObserver = Task { @MainActor [weak self] in
             for await notification in NotificationCenter.default.notifications(named: AVAudioSession.routeChangeNotification) {
                 guard let self else { return }
@@ -60,10 +69,12 @@ final class WorkoutSpeaker: NSObject {
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = Self.voice(for: locale)
         currentUtterance = utterance
-        synthesizer.speak(utterance)
+        preparedSynthesizer().speak(utterance)
     }
 
     func stop() {
+        // Nothing was ever said, so there is nothing to stop and no audio session of ours to give back.
+        guard let synthesizer else { return }
         synthesizer.stopSpeaking(at: .immediate)
         currentUtterance = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])

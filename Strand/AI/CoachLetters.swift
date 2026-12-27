@@ -62,8 +62,10 @@ extension AICoachEngine {
             let weekStart = id.split(separator: ":").last.map(String.init) ?? ""
             memoryText = await semanticRecall(CoachLetterWriting.recallQuestion(weekStart: weekStart))
         }
+        let misfit = await letterFeedbackClause()
         let system = persona.systemPreamble + "\n\n" + ForgeCoachNotes.voiceClause + "\n\n"
-            + CoachLetterWriting.rules + "\n\n" + CoachReplyLanguage.current.promptClause
+            + CoachLetterWriting.rules + "\n\n" + (misfit.isEmpty ? "" : misfit + "\n\n")
+            + CoachReplyLanguage.current.promptClause
         var user = "Evidence:\n" + evidence.map { "- " + $0 }.joined(separator: "\n")
         if !memoryText.isEmpty { user += "\n\nMemory:\n" + memoryText }
         guard let reply = await cheapComplete(system: system, user: user, role: .cardAnalysis) else { return nil }

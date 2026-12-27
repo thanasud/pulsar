@@ -183,7 +183,12 @@ struct RhythmDayCard: View {
                 }
             }
         }
+        // The axis carries no numbers because movement has no everyday unit, so the ear gets the shape, not a range.
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Movement per hour, average of the week"))
+        .chartAudio(String(localized: "Movement per hour, average of the week"), [.placed((0..<24).compactMap { h in
+            hourly[h].map { (at: Double(h), when: RhythmAgeText.hour(h), value: $0) }
+        })], as: .number())
     }
 }
 

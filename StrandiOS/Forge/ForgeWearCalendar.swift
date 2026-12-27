@@ -141,13 +141,21 @@ struct ForgeWearStrip: View {
 /// The three states named under the wear calendar, in the cells' own fills.
 struct ForgeWearLegend: View {
     var body: some View {
-        HStack(spacing: 14) {
-            item(ForgeColor.fill, Text("Not worn"))
-            item(ForgeColor.accent.opacity(ForgeWearStrip.wornOpacity), Text("Worn"))
-            item(ForgeColor.accent, Text("Worn and active"))
-            Spacer(minLength: 0)
+        // One line where the three fit, else under each other: no label is cut off.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) {
+                items
+                Spacer(minLength: 0)
+            }
+            VStack(alignment: .leading, spacing: 4) { items }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var items: some View {
+        item(ForgeColor.fill, Text("Not worn"))
+        item(ForgeColor.accent.opacity(ForgeWearStrip.wornOpacity), Text("Worn"))
+        item(ForgeColor.accent, Text("Worn and active"))
     }
 
     private func item(_ fill: Color, _ label: Text) -> some View {

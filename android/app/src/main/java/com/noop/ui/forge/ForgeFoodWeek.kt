@@ -177,29 +177,6 @@ private fun FoodMiniPlate(kcal: Double, macros: List<Double>, modifier: Modifier
     }
 }
 
-/** The week's score in a number and a word, or how far the week is before five logged days. */
-@Composable
-internal fun FoodScoreRow(score: CoreFood.Score?, loggedDays: Int, onOpen: () -> Unit) {
-    val colors = Forge.colors
-    val leaf = nutrientTint("fiber_g", colors.dark)
-    ForgeCard(Modifier.fillMaxWidth().clickable(enabled = score != null, role = Role.Button, onClick = onOpen)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(34.dp).background(leaf.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Eco, null, tint = leaf, modifier = Modifier.size(18.dp))
-            }
-            Spacer(Modifier.width(ForgeMetrics.space3))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.food_score_title), style = Forge.type.headline, color = colors.text)
-                Text(if (score != null) stringResource(R.string.food_score_week, scoreWord(score.score))
-                     else stringResource(R.string.food_score_after, loggedDays),
-                     style = Forge.type.footnote, color = colors.textSecondary)
-            }
-            if (score != null) Text(score.score.roundToInt().toString(), style = Forge.type.title1, color = colors.text)
-            Icon(Icons.Rounded.ChevronRight, null, tint = colors.textSecondary)
-        }
-    }
-}
-
 @Composable
 private fun scoreWord(score: Double): String = stringResource(when {
     score < 40 -> R.string.food_score_word_grow

@@ -71,12 +71,6 @@ object CoreRoomAdoption {
 
     internal fun shouldDeleteLegacy(adoptedAtMs: Long, nowMs: Long): Boolean = nowMs - adoptedAtMs >= KEEP_MS
 
-    /** The kept Room file's size, 0 when there is none. */
-    fun legacyBytes(context: Context): Long {
-        val dir = context.getDatabasePath(LEGACY_DB_NAME).parentFile ?: return 0
-        return SIDECARS.sumOf { File(dir, LEGACY_DB_NAME + it).takeIf(File::isFile)?.length() ?: 0L }
-    }
-
     /** Deletes the kept Room file and its sidecars. */
     fun deleteLegacy(context: Context): Boolean {
         val dir = context.getDatabasePath(LEGACY_DB_NAME).parentFile ?: return false

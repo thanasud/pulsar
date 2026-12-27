@@ -337,7 +337,7 @@ object WhoopCsvExporter {
         uri: Uri,
         repo: WhoopRepository,
         deviceId: String,
-    ): String {
+    ) {
         val hi = System.currentTimeMillis() / 1000 + 86_400
         // physiological_cycles keys each row by the LOCAL calendar day (analyze, #277); the sleeps
         // "Cycle start time" must use the SAME local end-day so the two CSVs reconcile by cycle — else a
@@ -423,7 +423,5 @@ object WhoopCsvExporter {
         )
         context.contentResolver.openOutputStream(uri)?.use { it.write(zip); it.flush() }
             ?: throw IOException("Could not open the chosen file for writing.")
-        return "Exported ${daily.size} days, ${sleeps.size} sleeps, ${workouts.size} workouts, " +
-            "${journal.size} journal entries."
     }
 }

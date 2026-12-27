@@ -96,11 +96,14 @@ if [ "$ANDROID" = 1 ]; then
   echo "local-tests: Android full and demo debug builds + unit tests"
   export JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home -v 17)}"
   export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
-  # Two invocations, as in android.yml: in one, the unit-test task can be configured before the Room schema
-  # snapshot it reads exists on a fresh build directory. `--stop` afterwards, whatever the outcome: the
+  # One flavour per invocation, as in android.yml: both compiling beside each other filled the Kotlin daemon's 6 GB
+  # on 2026-12-23, and it then collected garbage for 46 minutes instead of failing. The unit tests are their own
+  # invocation too: in one, their task can be configured before the Room schema snapshot it reads exists on a fresh
+  # build directory. `--stop` afterwards, whatever the outcome: the
   # Kotlin daemon alone holds up to 6 GB (AGENT_RULES, resources).
   status=0
-  (cd android && ./gradlew --quiet assembleFullDebug assembleDemoDebug assembleFullDebugAndroidTest &&
+  (cd android && ./gradlew --quiet assembleFullDebug assembleFullDebugAndroidTest &&
+    ./gradlew --quiet assembleDemoDebug &&
     python3 swift-core/check-apk-resources.py app/build/outputs/apk/full/debug/*.apk app/build/outputs/apk/demo/debug/*.apk &&
     ./gradlew --quiet testFullDebugUnitTest) || status=$?
   (cd android && ./gradlew --quiet --stop) || true

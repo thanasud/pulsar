@@ -1,0 +1,38 @@
+Ich: Ich will Meal Prep für die Woche, so 5500 kcal gesamt, viel Eiweiß. Hähnchen, Pilze, Reis.
+
+KI: Vorschlag:
+- 1,2 kg Hähnchenbrust
+- 500 g Champignons
+- 400 g Basmatireis (trocken)
+- 200 ml Kochsahne
+- 2 Zwiebeln
+- 30 ml Olivenöl
+
+Ich: Statt Sahne lieber was Leichteres. Und mehr Gemüse.
+
+KI: Dann 250 g Skyr statt Sahne (erst am Ende unterrühren), dazu 300 g Paprika und 200 g Zucchini.
+
+Ich: Reis lieber Naturreis. Und wie viele Portionen?
+
+KI: Mit Naturreis kommst du auf etwa 5400 kcal, gut für 5 Portionen.
+
+Ich: Für NOOP bitte.
+
+KI: Hier ist dein Topf für NOOP:
+
+```
+NOOP-ESSEN v1
+Name: Hähnchen-Pilz-Topf
+Portionen: 5
+- Hähnchenbrust | Suche: Hähnchenbrust roh | 1200 g | roh | pro 100 g: 110 kcal
+- Champignons | Suche: Champignons roh | 500 g | roh | pro 100 g: 22 kcal
+- Naturreis | Suche: Reis unpoliert trocken | 400 g | trocken | pro 100 g: 350 kcal
+- Skyr | Suche: Skyr natur | 250 g | pro 100 g: 63 kcal
+- Zwiebeln | Suche: Zwiebel roh | 160 g | roh | pro 100 g: 28 kcal
+- Paprika | Suche: Paprikaschote rot roh | 300 g | roh | pro 100 g: 30 kcal
+- Zucchini | Suche: Zucchini roh | 200 g | roh | pro 100 g: 19 kcal
+- Olivenöl | Suche: Olivenöl | 30 g | pro 100 g: 900 kcal
+ENDE
+```
+
+Guten Appetit und viel Erfolg beim Meal Prep!

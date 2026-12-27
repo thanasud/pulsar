@@ -1,5 +1,6 @@
 import Foundation
 @preconcurrency import UserNotifications
+import StrandCore
 
 /// A heads-up before and on the first likely fertile day of the cycle (tester request, 2026-11).
 ///
@@ -51,7 +52,7 @@ enum FertileReminder {
     static func setEnabled(_ on: Bool, windowStart: Date? = storedWindowStart, completion: (@MainActor (Outcome) -> Void)? = nil) {
         guard on else {
             UserDefaults.standard.set(false, forKey: K.enabled)
-            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [eveId, startId])
+            NotificationQueue.removePending([eveId, startId])
             completion?(.off)
             return
         }
@@ -83,14 +84,19 @@ enum FertileReminder {
 
     /// Arms the two notifications for a window starting on `windowStart` (a local day), or clears them when
     /// there is no window ahead. Only times still in the future are armed.
+    /// Plans the two notes again for the window last planned, under the wearer's current choices (`VoiceGate`).
+    static func replan() {
+        let stored = UserDefaults.standard.object(forKey: K.windowStart) as? Double
+        reschedule(windowStart: stored.map { Date(timeIntervalSince1970: $0) })
+    }
+
     static func reschedule(windowStart: Date?, now: Date = Date()) {
         if let windowStart {
             UserDefaults.standard.set(windowStart.timeIntervalSince1970, forKey: K.windowStart)
         } else {
             UserDefaults.standard.removeObject(forKey: K.windowStart)
         }
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [eveId, startId])
+        NotificationQueue.removePending([eveId, startId])
         guard enabled, let windowStart else { return }
         let cal = Calendar.current
         let day = cal.startOfDay(for: windowStart)
@@ -109,14 +115,16 @@ enum FertileReminder {
              quiet ? String(localized: "Open NOOP to see your cycle.") : String(localized: "A rough estimate from your past cycles. Not birth control.")),
         ]
         for (id, date, title, body) in items {
-            guard let date, date > now else { continue }
+            // The dial, a pause running at that time and the voice's own switch (decision 3).
+            guard let date, date > now, VoiceGate.mayPlan(.cycle, at: date) else { continue }
             let content = UNMutableNotificationContent()
             content.title = title
             content.body = body
-            content.sound = .default
+            VoiceGate.dress(content, .cycle, id: "\(NotificationVoice.cycle.rawValue).\(id).\(Repository.localDayKey(date))",
+                            planned: true)
             let components = cal.dateComponents([.year, .month, .day, .hour, .minute], from: date)
-            center.add(UNNotificationRequest(identifier: id, content: content,
-                                             trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)))
+            NotificationQueue.add(UNNotificationRequest(identifier: id, content: content,
+                                                        trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)))
         }
     }
 }

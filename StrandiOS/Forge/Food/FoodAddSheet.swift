@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import UIKit
 import StrandCore
 import WhoopStore
 
@@ -35,6 +36,12 @@ struct FoodAddSheet: View {
     @State private var namingCart = false
     @State private var cartName = ""
     @State private var keptCart = 0
+    /// Text pasted from a chat app, shown in the food block preview.
+    @State private var pastedBlock: PastedText?
+    @State private var copiedTemplate = 0
+    @State private var editingPot: FoodRecipe?
+    /// Asked when the sheet is closed with foods still in the cart, so a filled cart is never lost by one tap.
+    @State private var confirmingDiscard = false
 
     private var mode: FoodProductDataMode { FoodProductDataMode(rawValue: modeRaw) ?? .none }
 
@@ -47,9 +54,11 @@ struct FoodAddSheet: View {
                         .listRowInsets(EdgeInsets())
                 }
                 if search.query.isEmpty {
+                    chatSection
+                    if !model.pots.isEmpty { potsSection }
                     favouritesSection
                     FoodListSection(title: String(localized: "Recent"), items: search.recents.filter { !model.favouriteIds.contains($0.id) },
-                                    empty: String(localized: "What you log shows up here."), lastGrams: search.lastGrams,
+                                    empty: String(localized: "What you log shows up here."), loading: !search.listsLoaded, lastGrams: search.lastGrams,
                                     favouriteIds: model.favouriteIds, onPick: pick, onFavourite: favourite, onQuickAdd: quickAdd)
                     if !search.mine.isEmpty {
                         Section {
@@ -154,10 +163,69 @@ struct FoodAddSheet: View {
             .sheet(isPresented: $showDescribe) {
                 FoodDescribeSheet(add: addLines).environmentObject(repo).environmentObject(coach)
             }
-            .sheet(isPresented: $showProductData) { FoodDataSettingsView() }
+            .sheet(isPresented: $showProductData) { FoodDataSettingsView().environmentObject(repo) }
+            .sheet(item: $pastedBlock) { pasted in
+                FoodBlockPreviewSheet(model: model, text: pasted.text).environmentObject(repo)
+            }
+            .sensoryFeedback(.success, trigger: copiedTemplate)
+            .sheet(item: $editingPot) { FoodPotEditSheet(pot: $0, model: model).environmentObject(repo) }
+            .confirmationDialog(Text(discardTitle), isPresented: $confirmingDiscard, titleVisibility: .visible) {
+                Button("Discard", role: .destructive, action: discard)
+                Button("Keep adding", role: .cancel) {}
+            } message: {
+                Text("Nothing in the cart is logged yet.")
+            }
         }
+        // A filled cart is not swiped away: Close asks first instead (decision 7, 2026-12-17).
+        .interactiveDismissDisabled(!cart.isEmpty)
         // One tint wherever the sheet is opened from: Today's stack and Health's tint their bars differently.
         .tint(ForgeColor.accent)
+    }
+
+    /// Food from a cooking chat (plan "Topf aus Zutaten", Q1 and Q2): the template to give the AI app, and the paste
+    /// of the block it writes back, which opens the preview.
+    @ViewBuilder private var chatSection: some View {
+        Section {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Copied block").font(ForgeFont.rowLabel).foregroundStyle(ForgeColor.text)
+                    Text("Copied in ChatGPT, Claude or Gemini").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                }
+                Spacer(minLength: 8)
+                // The system's paste control: it reads the clipboard without asking "Allow Paste?" each time. iOS
+                // draws it and ignores a smaller control size, so it stays the one filled button of the section.
+                PasteButton(payloadType: String.self) { strings in
+                    guard let text = strings.first, !text.isEmpty else { return }
+                    Task { @MainActor in pastedBlock = PastedText(text: text) }
+                }
+                .labelStyle(.titleOnly)
+                .buttonBorderShape(.capsule)
+                .tint(ForgeColor.food)
+            }
+            // A text action without an icon, so both rows of the card start on the same line.
+            Button("Copy the template for your AI app", action: copyTemplate)
+                .font(ForgeFont.body)
+                .foregroundStyle(ForgeColor.food)
+        } header: {
+            Text("From an AI chat")
+        } footer: {
+            Text("Give the template to your AI app while you plan a meal. It writes a block back with every ingredient, you check it here, and each ingredient is logged on its own")
+        }
+    }
+
+    /// Pots of meal prep: one tap logs a portion (or half of one) as its share of every ingredient.
+    @ViewBuilder private var potsSection: some View {
+        Section {
+            ForEach(model.pots, id: \.id) { pot in
+                FoodPotRow(pot: pot,
+                           log: { servings in logPortion(pot, servings) },
+                           refill: { Task { await model.refill(pot, repo: repo) } },
+                           edit: { editingPot = pot },
+                           remove: { Task { await model.deletePot(pot, repo: repo) } })
+            }
+        } header: {
+            Text("Pots")
+        }
     }
 
     /// Kept meals and starred foods together, above everything else: what is eaten again and again sits first.
@@ -194,7 +262,31 @@ struct FoodAddSheet: View {
     // MARK: Actions
 
     private var startTime: Date { slot?.at ?? model.defaultTime() }
-    private func close() { dismiss() }
+    /// The cart's clock time on the shown day. The picker sets hours and minutes only, so at 01:00 on today (the
+    /// evening before, by the 04:00 day) a picked 22:00 would land on the calendar date's evening, a day ahead;
+    /// placed on the shown logical day it stays on the page it was added from.
+    private var loggedAt: Date { LogicalDay.moment(onDay: model.day, timeOf: time) ?? time }
+    private func copyTemplate() {
+        UIPasteboard.general.string = FoodBlockFormat.template(language: Locale.current.language.languageCode?.identifier ?? "en")
+        copiedTemplate += 1
+    }
+    /// A portion of a pot is logged at once, at the sheet's time and meal; the sheet closes unless the cart holds more.
+    private func logPortion(_ pot: FoodRecipe, _ servings: Double) {
+        Task {
+            guard await model.logPortion(of: pot, servings: servings, at: loggedAt, meal: meal ?? slot?.mark, repo: repo) else { return }
+            if cart.isEmpty { dismiss() }
+        }
+    }
+    private func close() {
+        if cart.isEmpty { dismiss() } else { confirmingDiscard = true }
+    }
+    private func discard() {
+        cart.removeAll()
+        dismiss()
+    }
+    private var discardTitle: String {
+        cart.count == 1 ? String(localized: "Discard 1 item?") : String(localized: "Discard \(cart.count) items?")
+    }
     private func openProductData() { showProductData = true }
     private func openScan() { showScan = true }
     private func openQuick() { showQuick = true }
@@ -219,7 +311,7 @@ struct FoodAddSheet: View {
     /// The warning while logging: only while losing weight, with the switch on, when the cart takes the day more than
     /// 20 % over its goal.
     private var overGoal: (dayKcal: Double, goalKcal: Double)? {
-        let cartDay = Repository.localDayKey(time)
+        let cartDay = FoodLog.day(of: loggedAt)
         guard FoodReminders.warnOn, let goal = model.calories(for: cartDay)?.kcal else { return nil }
         let adding = NutrientAmounts.sum(cart.map(\.totals))[.energyKcal] ?? 0
         let before = cartDay == model.day ? model.eatenKcal : 0
@@ -251,20 +343,84 @@ struct FoodAddSheet: View {
         Task { await model.setFavourite(item, on: on, repo: repo); await search.loadLists(repo: repo) }
     }
 
+<<<<<<< HEAD
     private func saveQuick(_ quick: FoodQuickEntry) async -> Bool {
         var entry = quick
         entry.meal = slot?.mark
         quickStored = await model.quick(entry, repo: repo)
         return quickStored
+=======
+    /// The quick sheet stays open until the entry is stored; a failed save keeps its input there (decision 7).
+    private func saveQuick(_ quick: FoodQuickEntry) async -> Bool {
+        var entry = quick
+        entry.meal = slot?.mark
+        guard await model.quick(entry, repo: repo) else { return false }
+        showQuick = false
+        if cart.isEmpty { dismiss() }
+        return true
+>>>>>>> v13.2.0-dx
     }
 
     private func addCart() {
         saving = true
         saveFailed = false
         Task {
-            let done = await model.log(cart, at: time, meal: meal, repo: repo, coach: coach)
+            let done = await model.log(cart, at: loggedAt, meal: meal, repo: repo, coach: coach)
             saving = false
             if done { dismiss() } else { saveFailed = true }
+        }
+    }
+}
+/// Pasted text, so the preview sheet can be presented as an item.
+struct PastedText: Identifiable {
+    let id = UUID()
+    let text: String
+}
+
+/// One pot in the add sheet: its name, the portions left of all, and logging one or half a portion.
+struct FoodPotRow: View {
+    let pot: FoodRecipe
+    let log: (Double) -> Void
+    let refill: () -> Void
+    let edit: () -> Void
+    let remove: () -> Void
+
+    private var left: Double { FoodPot.left(in: pot) }
+
+    /// The row opens the pot's menu; the capsule logs one portion in one tap, like a favourite's quick add.
+    var body: some View {
+        HStack(spacing: 12) {
+            Menu {
+                Button("Log one portion", systemImage: "plus") { log(1) }
+                Button("Log half a portion", systemImage: "circle.lefthalf.filled") { log(0.5) }
+                Button("Cooked again", systemImage: "arrow.counterclockwise", action: refill)
+                Button("Change pot", systemImage: "pencil", action: edit)
+                Button("Delete pot", systemImage: "trash", role: .destructive, action: remove)
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(pot.name).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text).lineLimit(2)
+                    Text("\(FoodPortionText.servings(left)) of \(FoodPortionText.servings(pot.servings)) portions left")
+                        .font(ForgeFont.caption).monospacedDigit().foregroundStyle(ForgeColor.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            Button { log(1) } label: {
+                HStack(spacing: 4) {
+                    Text("1 portion")
+                    Image(systemName: "plus").fontWeight(.bold)
+                }
+                .font(ForgeFont.caption.weight(.semibold))
+                .foregroundStyle(ForgeColor.food)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 32)
+                .background(ForgeColor.fill, in: .capsule)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Log a portion of \(pot.name)"))
         }
     }
 }

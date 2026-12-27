@@ -29,7 +29,9 @@ struct StepsWidgetView: View {
             if let latest = FitnessFormat.latest(series) {
                 let today = latest.value
                 switch family {
-                case .accessoryInline: Text(String(localized: "\(FitnessFormat.whole(today)) steps"))
+                case .accessoryInline:
+                    Text([String(localized: "\(FitnessFormat.whole(today)) steps"), dayLine].compactMap { $0 }
+                        .joined(separator: " · "))
                 case .accessoryCircular: circular(today)
                 case .accessoryRectangular: rectangular(today)
                 case .systemMedium: medium(today)
@@ -47,9 +49,10 @@ struct StepsWidgetView: View {
         goal.map { String(localized: "of \(FitnessFormat.whole($0)) goal") }
     }
 
-    /// The day of the figure when it is not today's: no count for today yet is not zero steps.
+    /// The day of the figure when it is not today's: no count for today yet is not zero steps, and a payload the app
+    /// wrote yesterday ends on yesterday.
     private var dayLine: String? {
-        guard let index = series.lastIndex(where: { $0 != nil }), index < series.count - 1,
+        guard let index = series.lastIndex(where: { $0 != nil }), index < series.count - 1 || entry.isStale,
               let key = entry.snapshot?.days[safe: index] else { return nil }
         return FitnessFormat.day(key)
     }
@@ -95,7 +98,13 @@ struct StepsWidgetView: View {
 
     @ViewBuilder
     private func circular(_ today: Double) -> some View {
-        if let goal {
+        if dayLine != nil {
+            // Too small for a day's name, and an older count here would read as today's.
+            VStack(spacing: 0) {
+                Image(systemName: "figure.walk")
+                Text(verbatim: "–").font(.caption.weight(.semibold))
+            }
+        } else if let goal {
             Gauge(value: min(1, today / goal)) {
                 Image(systemName: "figure.walk")
             } currentValueLabel: {
@@ -115,7 +124,9 @@ struct StepsWidgetView: View {
         VStack(alignment: .leading, spacing: 4) {
             Label(String(localized: "\(FitnessFormat.whole(today)) steps"), systemImage: "figure.walk")
                 .font(.caption.weight(.semibold)).lineLimit(1)
-            if let goal {
+            if let dayLine {
+                Text(dayLine).font(.caption2).lineLimit(1)
+            } else if let goal {
                 Gauge(value: min(1, today / goal)) { EmptyView() }
                     .gaugeStyle(.linearCapacity).tint(.primary)
                 if let goalLine { Text(goalLine).font(.caption2).lineLimit(1) }

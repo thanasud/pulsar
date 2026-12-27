@@ -79,7 +79,17 @@ struct BodyVitalReading: Identifiable {
     /// Which yardstick judged the value: your own baseline vs the typical adult range. String(localized:)
     /// — StatTile's caption is a plain String rendered via Text(String), which never consults the catalog.
     var stateText: String {
+<<<<<<< HEAD
         BodyVitalSigns.stateText(for: key, banding: banding)
+=======
+        switch (banding.band, banding.basis) {
+        case (.noData, _):               return String(localized: "No data")
+        case (.inRange, .personal):      return String(localized: "In your range")
+        case (.outOfRange, .personal):   return String(localized: "Off baseline")
+        case (.inRange, .population):    return String(localized: "Typical range")
+        case (.outOfRange, .population): return String(localized: "Outside range")
+        }
+>>>>>>> v13.2.0-dx
     }
 
     /// Short provenance word for the caption. The local-cache fallback stays unnamed (previews/tests),
@@ -242,6 +252,38 @@ enum BodyVitalSigns {
         return readings(sourceRows: sourceRows, temperatureUnit: temperatureUnit)
     }
 
+    /// Resolve one metric to a per-day series, taking the FIRST source (by precedence) that carries a value
+    /// for each day: imported wins over computed wins over Apple, per `vitalPrecedence`. The tiles and the page
+    /// a vital's tile opens both read this, so the two cannot name different figures for one day.
+    fileprivate static func precedencePoints(key: String, sourceRows: [SourcedDailyMetric],
+                                             _ value: (DailyMetric) -> Double?) -> [VitalPoint] {
+        let allowedSources = DailyMetricSource.vitalPrecedence(for: key)
+        var byDay: [String: VitalPoint] = [:]
+        for source in allowedSources {
+            for row in sourceRows where row.source == source {
+                guard let v = value(row.metric), byDay[row.metric.day] == nil else { continue }
+                byDay[row.metric.day] = VitalPoint(day: row.metric.day, value: v, source: row.source)
+            }
+        }
+        return byDay.values.sorted { $0.day < $1.day }
+    }
+
+    /// The daily series a vital's tile resolves, for the page the tile opens, keyed by the catalogue's metric key
+    /// (`hrv`, `rhr`, `resp_rate`, `spo2`). `fromAppleHealth` marks a day the strap had no value for. Nil for any
+    /// other key.
+    static func tileSeries(metricKey: String, sourceRows: [SourcedDailyMetric])
+        -> [(day: String, value: Double, fromAppleHealth: Bool)]? {
+        let pts: [VitalPoint]
+        switch metricKey {
+        case "hrv": pts = precedencePoints(key: "hrv", sourceRows: sourceRows, \.avgHrv)
+        case "rhr": pts = precedencePoints(key: "rhr", sourceRows: sourceRows) { $0.restingHr.map(Double.init) }
+        case "resp_rate": pts = precedencePoints(key: "resp", sourceRows: sourceRows, \.respRateBpm)
+        case "spo2": pts = precedencePoints(key: "spo2", sourceRows: sourceRows, \.spo2Pct)
+        default: return nil
+        }
+        return pts.map { (day: $0.day, value: $0.value, fromAppleHealth: $0.source == .appleHealth) }
+    }
+
     static func readings(sourceRows: [SourcedDailyMetric],
                          temperatureUnit: TemperatureUnit,
                          now: Date = Date(),
@@ -252,18 +294,8 @@ enum BodyVitalSigns {
                          skinTempPreferred: SkinTempDisplay.Kind = .absolute) -> [BodyVitalReading] {
         let logicalDay = logicalDayKey(now)
 
-        // Resolve one metric to a per-day series, taking the FIRST source (by precedence) that carries
-        // a value for each day — imported wins over computed wins over Apple, per `vitalPrecedence`.
         func points(key: String, _ value: (DailyMetric) -> Double?) -> [VitalPoint] {
-            let allowedSources = DailyMetricSource.vitalPrecedence(for: key)
-            var byDay: [String: VitalPoint] = [:]
-            for source in allowedSources {
-                for row in sourceRows where row.source == source {
-                    guard let v = value(row.metric), byDay[row.metric.day] == nil else { continue }
-                    byDay[row.metric.day] = VitalPoint(day: row.metric.day, value: v, source: row.source)
-                }
-            }
-            return byDay.values.sorted { $0.day < $1.day }
+            precedencePoints(key: key, sourceRows: sourceRows, value)
         }
 
         // Prefer the logical day's value; otherwise the most recent day that has one — so a vital still
@@ -300,12 +332,8 @@ enum BodyVitalSigns {
                 VitalPoint(day: day, value: value, source: .noopComputed)
             }.sorted { $0.day < $1.day }
             : []
-        // WHOOP 4.0 raw SpO₂: the (red + IR) / 2 ADC mean per night, present only when both channels
-        // decoded for the day. On-device only, so this resolves to the NOOP-computed row. (#93)
-        let spo2rawPoints = points(key: "spo2raw") { m in
-            guard let r = m.spo2Red, let i = m.spo2Ir else { return nil }
-            return (Double(r) + Double(i)) / 2.0
-        }
+        // No raw SpO₂ reading: `spo2Red` / `spo2Ir` are the v24 words @68 / @70, the long-term averages of the
+        // strap's capacitive wear sensor (docs/BLE_REVERSE_ENGINEERING.md), not red and infrared light.
         let rhrPoints = points(key: "rhr") { $0.restingHr.map(Double.init) }
         let hrvPoints = points(key: "hrv", \.avgHrv)
         let skinPoints = points(key: "skin", \.skinTempDevC)
@@ -320,7 +348,6 @@ enum BodyVitalSigns {
         // a calibrated blood-oxygen percentage.
         let spo2Row = latest(spo2Points) ?? latest(spo2CandidatePoints)
         let spo2IsCandidate = spo2Row != nil && latest(spo2Points) == nil
-        let spo2rawRow = latest(spo2rawPoints)
         let rhrRow = latest(rhrPoints)
         let hrvRow = latest(hrvPoints)
         let skinRowDeviation = latest(skinPoints)
@@ -440,28 +467,15 @@ enum BodyVitalSigns {
                 metricColor: StrandPalette.metricCyan,
                 day: spo2Row?.day,
                 source: spo2Row?.source,
-                // Two different empty states, and conflating them is what sends people to the forums. When
-                // the night HAS raw red/IR counts, the strap's Blood-O₂ sensor plainly worked — only the
-                // calibrated % is missing, because WHOOP derives it in their cloud and NOOP will not
-                // fabricate one (spo2Pct is import-only; see Spo2ReTrace). Saying "No SpO₂ import or Health
-                // value" there reads as "your sensor recorded nothing", next to a Raw SpO₂ tile showing a
-                // live number.
-                // The condition is EXACTLY the Raw SpO₂ tile's own value expression (`spo2rawRow`, below)
-                // and must stay that way: the caption's claim is "the tile beside this one is showing a
-                // number", so if the two drift, this says the sensor recorded on a night where the
-                // neighbouring tile is blank. Note `latest()` here resolves `logicalDay ?? most recent`,
-                // where Android resolves the selected day — so the ROW differs across platforms by design
-                // and the parity contract is the relationship between the two tiles, not the row.
                 missingCaption: spo2IsCandidate
                     ? PuffinExperiment.spo2CandidateCaption
                     : (PuffinExperiment.spo2CandidateDisplayEnabled && spo2Row == nil
                        ? String(localized: "toggle ON · no estimate yet")
-                       : (spo2rawRow != nil
-                          ? String(localized: "Raw counts only — needs an import")
-                          : String(localized: "No SpO₂ import or Health value"))),
+                       : String(localized: "No SpO₂ import or Health value")),
                 sparkline: spo2IsCandidate ? trail(spo2CandidatePoints) : trail(spo2Points)
             ),
             BodyVitalReading(
+<<<<<<< HEAD
                 key: "spo2raw",
                 label: String(localized: "Raw SpO₂"),
                 unit: "ADC",
@@ -484,6 +498,8 @@ enum BodyVitalSigns {
                 sparkline: trail(spo2rawPoints)
             ),
             BodyVitalReading(
+=======
+>>>>>>> v13.2.0-dx
                 key: "rhr",
                 label: String(localized: "Resting HR"),
                 unit: "bpm",
@@ -610,10 +626,11 @@ enum BodyVitalSigns {
         return f
     }()
 
+    /// UTC, the zone `dayParser` reads the key in: midnight UTC is still the day before in every zone west of it.
     static let dayFormatter: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "d MMM"
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.setLocalizedDateFormatFromTemplate("dMMM")
         return f
     }()
 }

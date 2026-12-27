@@ -70,8 +70,11 @@ final class WatchWriteApplier {
     private static func persist(_ write: WatchWrite, repo: Repository) async -> Bool {
         switch write.kind {
         case .hydration(let ml):
-            return await repo.storeHydration(amountMl: Int(ml.rounded()), day: write.day, at: write.loggedAt,
-                                             entryId: write.id)
+            // The day a drink counts to is the phone's 04:00 day of the moment it was logged (`HydrationRead.day`),
+            // as for a drink logged on the phone: the watch's calendar day would put a sip at 01:00 on a day the
+            // phone does not show yet.
+            return await repo.storeHydration(amountMl: Int(ml.rounded()), day: HydrationRead.day(of: write.loggedAt),
+                                             at: write.loggedAt, entryId: write.id)
         case .caffeine(_, let mg):
             CaffeineLogStore.shared.log(at: write.loggedAt, mg: mg, id: write.id)
             return true

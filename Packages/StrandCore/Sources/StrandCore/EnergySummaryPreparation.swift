@@ -5,7 +5,7 @@ import WhoopStore
 /// The common daily-energy read model. Inputs retain their recording sources; source selection,
 /// historical body mass, coverage and logged-workout pricing follow one path on every platform.
 public enum EnergySummaryPreparation {
-    public struct Inputs {
+    public struct Inputs: Sendable {
         public var appleByDay: [String: AppleDaily]
         public var strapByDay: [String: DailyMetric]
         public var derivedByDay: [String: WhoopDailyEnergyRow]
@@ -24,6 +24,9 @@ public enum EnergySummaryPreparation {
         /// What digesting each completely logged day cost (`NutritionReads.digestionByDay`); every other day
         /// takes the standard tenth.
         public var digestionByDay: [String: Double] = [:]
+        /// Days only the wearer's watch measured (`EnergyModelRefresh.watchOnlyDays`): their energy is the
+        /// health platform's own day, never the retired whole-day estimate the analysis stored beside it.
+        public var watchOnlyDays: Set<String> = []
 
         public init(appleByDay: [String: AppleDaily], strapByDay: [String: DailyMetric],
                     derivedByDay: [String: WhoopDailyEnergyRow], strapActiveByDay: [String: Double],
@@ -45,7 +48,8 @@ public enum EnergySummaryPreparation {
         let todayKey = StoreReader.localDayKey(now)
         let appleByDay = source.appleByDay, strapByDay = source.strapByDay, derivedByDay = source.derivedByDay
         let strapActiveByDay = source.strapActiveByDay, stepHoursByDay = source.stepHoursByDay
-        let sessionsByDay = source.sessionsByDay, weightObservations = source.weightObservations
+        let sessionsByDay = source.sessionsByDay
+        let weighIns = CausalWeightHistory(source.weightObservations, calendar: calendar)
         let calibrationFactor = source.calibrationFactor, shape = source.shape, adaptivePrior = source.adaptivePrior
         let appleCoverageByDay = source.appleCoverageByDay
         let appleReference = (stride: source.stride, coverage: source.appleCoverageByDay)
@@ -66,7 +70,7 @@ public enum EnergySummaryPreparation {
             // the legacy denominator is the larger (low-confidence PPG stretches are dropped from the
             // bucket model but counted by `energyCoverageSeconds`), the basal top-up it implies is too
             // big and `max(0, total - basal)` silently eats the day's active energy.
-            let legacyEnergy = day == todayKey
+            let legacyEnergy = day == todayKey || source.watchOnlyDays.contains(day)
                 ? nil
                 : strap?.activeKcalEst.map { ($0, strap?.energyCoverageSeconds) }
             let strapEnergy: (kcal: Double, seconds: Int?)? = derived.map {
@@ -74,9 +78,7 @@ public enum EnergySummaryPreparation {
             } ?? legacyEnergy
             var dayProfile = profile
             if let date = WeightSeries.date(forDay: day),
-               let historicalWeight = CausalWeightResolver.weight(
-                   at: Int(date.timeIntervalSince1970 + 43_200), observations: weightObservations,
-                   calendar: calendar) {
+               let historicalWeight = weighIns.weight(at: Int(date.timeIntervalSince1970 + 43_200)) {
                 dayProfile.weightKg = historicalWeight
             }
             dayProfile.bodyFatPercent = bodyFatOn(day)
@@ -188,8 +190,14 @@ public enum EnergySummaryPreparation {
 
     public static func dayContext(day: String, now: Date = Date(),
                                              calendar: Calendar = .current) -> EnergyEngine.DayContext {
+<<<<<<< HEAD
         let parseCalendar = calendar.gregorianForDayKeys
         let parts = day.split(separator: "-").compactMap { Int($0) }
+=======
+        var parseCalendar = calendar
+        parseCalendar.locale = Locale(identifier: "en_US_POSIX")
+        let parts = DayKeyNumbers.of(day)
+>>>>>>> v13.2.0-dx
         guard parts.count == 3,
               let start = parseCalendar.date(from: DateComponents(
                 calendar: parseCalendar, timeZone: parseCalendar.timeZone,

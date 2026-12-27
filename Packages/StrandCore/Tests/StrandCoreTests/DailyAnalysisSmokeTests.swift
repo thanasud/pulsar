@@ -430,23 +430,506 @@ final class DailyAnalysisSmokeTests: XCTestCase {
         await engine.analyzeRecent(maxDays: 3, force: true, allowDayReuse: false)
         let day = StoreReader.localDayKey(yesterday)
         let todayKey = StoreReader.localDayKey(today)
+        let scored = try await store.dailyMetrics(deviceId: "my-whoop-noop", from: todayKey, to: todayKey).first
+        // A watch's import has a figure for every one of these days, enough of them for a score of its own.
+        try await store.upsertDailyMetrics((0..<14).map { back in
+            DailyMetric(day: StoreReader.localDayKey(Calendar.current.date(byAdding: .day, value: -back, to: today)!),
+                        totalSleepMin: 111, efficiency: nil, deepMin: nil, remMin: nil, lightMin: nil, disturbances: nil,
+                        restingHr: 60 + back % 3, avgHrv: 40 + Double(back % 5), recovery: nil, strain: nil, exerciseCount: nil)
+        }, deviceId: MetricResolver.healthConnectSource)
         let before = try await store.dailyMetrics(deviceId: "my-whoop-noop", from: day, to: todayKey).map(\.day)
         XCTAssertTrue(before.contains(day) && before.contains(todayKey), "both days scored first: \(before)")
 
         // New data for today only, then the raw read breaks.
-        try await store.insert(Streams(hr: [HRSample(ts: Int(Date().timeIntervalSince1970) - 60, bpm: 72)]),
+        // Between two stored minutes and never in the future, so it is new data at any time of day: one after the last
+        // stored reading (08:00 today) lies outside the window while local midnight is past and UTC midnight is not.
+        let now = Int(Date().timeIntervalSince1970)
+        try await store.insert(Streams(hr: [HRSample(ts: min(start + 32 * 3_600, now - now % 60) - 30, bpm: 72)]),
                                deviceId: "my-whoop")
         let raw = try DatabaseQueue(path: path)
         try await raw.write { try $0.execute(sql: "ALTER TABLE ppgHrSample RENAME TO ppgHrSampleBroken") }
         let host = Host()
         let second = DailyAnalysis(services: services, profile: Profile(), deviceId: "my-whoop", host: host,
                                    messages: { "\($0)" })
-        await second.analyzeRecent(maxDays: 3, force: true, allowDayReuse: true)
+        await second.analyzeRecent(maxDays: 14, force: true, allowDayReuse: true)
 
+        let kept = try await store.dailyMetrics(deviceId: "my-whoop-noop", from: todayKey, to: todayKey).first
+        XCTAssertEqual(kept, scored, "the import's figures do not take the strap's place on a day that could not be read")
         XCTAssertTrue(host.lines.contains { $0.contains("reused 1 ") || $0.contains("reused 2 ") }, "\(host.lines)")
         let after = try await store.dailyMetrics(deviceId: "my-whoop-noop", from: day, to: todayKey).map(\.day)
         XCTAssertTrue(after.contains(todayKey), "a day whose raw could not be read keeps its stored row: \(host.lines)")
         XCTAssertNil(host.strings[DailyAnalysis.analyzeWatermarkKey], "the unread day stays owed")
+    }
+
+    /// A failed read of a scored input other than heart rate is not an empty stream either. Scoring the day on it
+    /// stored a night without its motion or beats, recorded the day as scanned and moved the watermark, so no later
+    /// pass scored it again. The day must keep its stored row and stay owed, and the next pass must score it.
+    private func assertAFailedReadKeepsTheDay(_ table: String, file: StaticString = #filePath,
+                                              line: UInt = #line) async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("unread-\(table)-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        let path = dir.appendingPathComponent("s.sqlite").path
+        let store = try await WhoopStore(path: path)
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Calendar.current.startOfDay(for: Date()))!
+        let start = Int(yesterday.timeIntervalSince1970)
+        // Two nights with motion and beats, ending at 20:00 yesterday, so they lie in the past at any time of day.
+        let hr = stride(from: start - 34 * 3_600, to: start + 20 * 3_600, by: 60).map { ts -> HRSample in
+            let local = (ts - start + 48 * 3_600) % 86_400
+            return HRSample(ts: ts, bpm: local >= 23 * 3_600 || local < 7 * 3_600 ? 50 : 70)
+        }
+        let rr = hr.map { RRInterval(ts: $0.ts, rrMs: 60_000 / $0.bpm + ($0.ts / 60 % 5) * 8) }
+        try await store.insert(Streams(hr: hr, rr: rr, gravity: hr.map { GravitySample(ts: $0.ts, x: 0, y: 0, z: 1) }),
+                               deviceId: "my-whoop")
+        let services = StoreServices(reader: StoreReader(store: store, activeDeviceId: "my-whoop",
+                                                         registeredWhoopIds: []))
+        await DailyAnalysis(services: services, profile: Profile(), deviceId: "my-whoop", host: Host(),
+                            messages: { "\($0)" }).analyzeRecent(maxDays: 3, force: true, allowDayReuse: false)
+        let day = StoreReader.localDayKey(yesterday)
+        let before = try await store.dailyMetrics(deviceId: "my-whoop-noop", from: day, to: day)
+        XCTAssertFalse(before.isEmpty, "the day scored first", file: file, line: line)
+
+        // New data for that night, then the table cannot be read for one pass.
+        try await store.insert(Streams(hr: [HRSample(ts: start + 30, bpm: 50)]), deviceId: "my-whoop")
+        let raw = try DatabaseQueue(path: path)
+        try await raw.write { try $0.execute(sql: "ALTER TABLE \(table) RENAME TO \(table)Broken") }
+        let host = Host()
+        await DailyAnalysis(services: services, profile: Profile(), deviceId: "my-whoop", host: host,
+                            messages: { "\($0)" }).analyzeRecent(maxDays: 3, force: false, allowDayReuse: true)
+        let kept = try await store.dailyMetrics(deviceId: "my-whoop-noop", from: day, to: day)
+        XCTAssertEqual(kept, before, "the day keeps its stored row: \(host.lines)", file: file, line: line)
+        XCTAssertTrue(host.lines.contains { $0.contains("day=\(day) SKIPPED") && $0.contains("read failed") },
+                      "\(host.lines)", file: file, line: line)
+        XCTAssertNil(host.strings[DailyAnalysis.analyzeWatermarkKey], "the unread day stays owed", file: file, line: line)
+
+        // The table is back: the next ordinary pass scores the day and settles.
+        try await raw.write { try $0.execute(sql: "ALTER TABLE \(table)Broken RENAME TO \(table)") }
+        let linesBefore = host.lines.count
+        await DailyAnalysis(services: services, profile: Profile(), deviceId: "my-whoop", host: host,
+                            messages: { "\($0)" }).analyzeRecent(maxDays: 3, force: false, allowDayReuse: true)
+        XCTAssertFalse(host.lines[linesBefore...].contains { $0.contains("day=\(day) SKIPPED") },
+                       "scored again once readable: \(host.lines[linesBefore...])", file: file, line: line)
+        XCTAssertNotNil(host.strings[DailyAnalysis.analyzeWatermarkKey], "and no longer owed", file: file, line: line)
+    }
+
+    /// A store with two nights of motion and beats (ending 20:00 yesterday, so in the past at any time of day), one
+    /// host kept across passes, and the levers the retry tests pull.
+    @MainActor
+    private final class RetryRig {
+        let store: WhoopStore
+        let raw: DatabaseQueue
+        let host = Host()
+        let services: StoreServices
+        let start: Int
+
+        init(dir: URL) async throws {
+            let path = dir.appendingPathComponent("s.sqlite").path
+            store = try await WhoopStore(path: path)
+            let yesterday = Calendar.current.date(byAdding: .day, value: -1,
+                                                  to: Calendar.current.startOfDay(for: Date()))!
+            let midnight = Int(yesterday.timeIntervalSince1970)
+            start = midnight
+            let hr = stride(from: midnight - 34 * 3_600, to: midnight + 20 * 3_600, by: 60).map { ts -> HRSample in
+                let local = (ts - midnight + 48 * 3_600) % 86_400
+                return HRSample(ts: ts, bpm: local >= 23 * 3_600 || local < 7 * 3_600 ? 50 : 70)
+            }
+            try await store.insert(Streams(hr: hr, gravity: hr.map { GravitySample(ts: $0.ts, x: 0, y: 0, z: 1) }),
+                                   deviceId: "my-whoop")
+            services = StoreServices(reader: StoreReader(store: store, activeDeviceId: "my-whoop",
+                                                         registeredWhoopIds: []))
+            raw = try DatabaseQueue(path: path)
+        }
+
+        /// One pass; answers the pass's own lines, its "scanned N, reused M" counts and the days it skipped.
+        func pass(force: Bool, reuse: Bool = true, days: Int = 3) async -> (lines: [String], scanned: Int, reused: Int,
+                                                              skipped: Set<String>) {
+            let before = host.lines.count
+            await DailyAnalysis(services: services, profile: Profile(), deviceId: "my-whoop", host: host,
+                                messages: { "\($0)" }).analyzeRecent(maxDays: days, force: force, allowDayReuse: reuse)
+            let lines = Array(host.lines[before...])
+            var scanned = 0, reused = 0
+            if let line = lines.first(where: { $0.hasPrefix("re-score: scanned ") }) {
+                let numbers = line.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+                if numbers.count >= 2 { scanned = numbers[0]; reused = numbers[1] }
+            }
+            let skipped = Set(lines.filter { $0.contains("SKIPPED") && $0.contains("read failed") }
+                .compactMap { line -> String? in
+                    guard let r = line.range(of: "day=") else { return nil }
+                    return String(line[r.upperBound...].prefix(10))
+                })
+            return (lines, scanned, reused, skipped)
+        }
+
+        var watermark: String? { host.strings[DailyAnalysis.analyzeWatermarkKey] }
+        var owed: Set<String> { DailyAnalysis.owedDays(host.strings[DailyAnalysis.owedDaysKey]) }
+
+        func rows() async throws -> [DailyMetric] {
+            try await store.dailyMetrics(deviceId: "my-whoop-noop", from: "2000-01-01", to: "2100-01-01")
+        }
+
+        func breakGravity() async throws {
+            try await raw.write { try $0.execute(sql: "ALTER TABLE gravitySample RENAME TO gravitySampleBroken") }
+        }
+
+        func mendGravity() async throws {
+            try await raw.write { try $0.execute(sql: "ALTER TABLE gravitySampleBroken RENAME TO gravitySample") }
+        }
+
+        /// The store takes no score, as with a full disk or a busy timeout.
+        func refuseScores() async throws {
+            try await raw.write {
+                for event in ["INSERT", "UPDATE"] {
+                    try $0.execute(sql: """
+                        CREATE TRIGGER refuse\(event) BEFORE \(event) ON dailyMetric
+                        BEGIN SELECT RAISE(ABORT, 'refused'); END
+                        """)
+                }
+            }
+        }
+
+        func acceptScores() async throws {
+            try await raw.write { try $0.execute(sql: "DROP TRIGGER refuseINSERT; DROP TRIGGER refuseUPDATE") }
+        }
+    }
+
+    @MainActor
+    private func retryRig() async throws -> RetryRig {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("unread-retry-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        return try await RetryRig(dir: dir)
+    }
+
+    /// A FORCED pass that rescores over inputs the watermark already covers (a recalibration or rebuild, nothing new
+    /// from the strap) and cannot read gravity. The skipped days' old fingerprints still match their unchanged
+    /// inputs, so an ordinary pass could reuse them without reading anything and settle while gravity is still
+    /// gone. Each later pass must rescan exactly those days until it can read them, keep their stored rows
+    /// meanwhile, and settle once gravity is back.
+    @MainActor
+    func testAFailedReadInAForcedPassIsRescannedUntilItCanBeRead() async throws {
+        let rig = try await retryRig()
+        let first = await rig.pass(force: true, reuse: false)
+        let settled = rig.watermark
+        XCTAssertNotNil(settled, "the first pass settles the window: \(first.lines)")
+        let good = try await rig.rows()
+        XCTAssertFalse(good.isEmpty)
+
+        try await rig.breakGravity()
+        let forced = await rig.pass(force: true, reuse: false)
+        XCTAssertFalse(forced.skipped.isEmpty, "\(forced.lines)")
+        XCTAssertNil(rig.watermark, "the skipped days are owed")
+        var rows = try await rig.rows()
+        XCTAssertEqual(rows, good, "the stored results are kept")
+
+        // Gravity is still gone: the ordinary pass rescans the owed days, skips them again, and stays owed.
+        let stillBroken = await rig.pass(force: false)
+        // A skipped day is not counted as scanned; its skip line is the proof that it was read again (a reused
+        // day prints none).
+        XCTAssertEqual(stillBroken.skipped, forced.skipped, "the owed days are read again: \(stillBroken.lines)")
+        XCTAssertNil(rig.watermark, "still owed while the read fails")
+        rows = try await rig.rows()
+        XCTAssertEqual(rows, good, "and the stored results are still kept")
+
+        try await rig.mendGravity()
+        let mended = await rig.pass(force: false)
+        XCTAssertTrue(mended.skipped.isEmpty, "\(mended.lines)")
+        XCTAssertGreaterThanOrEqual(mended.scanned, forced.skipped.count, "the owed days are scored")
+        XCTAssertEqual(rig.watermark, settled, "and the pass settles")
+        let calm = await rig.pass(force: false)
+        XCTAssertFalse(calm.lines.contains { $0.hasPrefix("re-score: trigger") },
+                       "nothing is owed any more, so the next ordinary pass stops at the gate: \(calm.lines)")
+    }
+
+    /// Days a Keep filled in stay on the list until a pass has stored their scores: not after a pass whose scores the
+    /// store refused, not after one that could not read them, and not before a pass dropped for a data delete ran again.
+    @MainActor
+    func testKeptOlderDaysAreNotedOnlyWhenAPassStoredThem() async throws {
+        let rig = try await retryRig()
+        defer { OlderStrapRecords.scoreFailedAt.at = nil }
+        try await rig.raw.write {
+            try $0.execute(sql: "INSERT INTO strapPairing (strapId, peripheralId, pairedAt, scoreFrom) VALUES ('my-whoop', 'AA:01', ?, ?)",
+                           arguments: [rig.start + 86_400, rig.start])
+        }
+        let engine = DailyAnalysis(services: rig.services, profile: Profile(), deviceId: "my-whoop", host: rig.host,
+                                   messages: { "\($0)" })
+        func score() async -> Bool {
+            await engine.scoringKeptOlderDays(store: rig.store) {
+                await engine.analyzeRecent(maxDays: 3, force: true, allowDayReuse: true)
+            }
+        }
+        func waits() async throws -> Bool { try await OlderStrapRecords.toScore(store: rig.store) != nil }
+
+        try await rig.refuseScores()
+        var noted = await score()
+        XCTAssertFalse(noted)
+        var waiting = try await waits()
+        XCTAssertTrue(waiting, "the store took no score")
+        let paused = try await OlderStrapRecords.scoreDue(store: rig.store)
+        XCTAssertNil(paused, "and the next minute does not run the pass again")
+        let later = try await OlderStrapRecords.scoreDue(store: rig.store, now: Date().addingTimeInterval(3_601))
+        XCTAssertNotNil(later)
+        try await rig.acceptScores()
+
+        try await rig.breakGravity()
+        noted = await score()
+        XCTAssertFalse(noted, "the days could not be read")
+        try await rig.mendGravity()
+
+        // A data delete drops the running pass; it runs again before the caller goes on.
+        engine.launchRescoreAfterDataDelete = { [weak engine] days in
+            Task { await engine?.analyzeRecent(maxDays: days, force: true, allowDayReuse: true) }
+        }
+        var waitingAtDelete: Bool?
+        rig.services.onStoreHandle = { [weak engine] in
+            Task { await engine?.withScoringHeld { waitingAtDelete = try? await waits() } }
+        }
+        noted = await score()
+        XCTAssertEqual(waitingAtDelete, true, "the dropped pass noted nothing")
+        XCTAssertTrue(noted)
+        waiting = try await waits()
+        XCTAssertFalse(waiting)
+        let rows = try await rig.rows()
+        XCTAssertTrue(rows.contains { $0.day == StoreReader.localDayKey(Date(timeIntervalSince1970: TimeInterval(rig.start))) })
+    }
+
+    /// A table that stays unreadable must not run a pass on every tick for ever. After three failed passes the days
+    /// stop holding the watermark back; stored rows of earlier days stay, and once the table reads again the next
+    /// pass scores them.
+    @MainActor
+    func testAReadThatKeepsFailingStopsHoldingPassesBack() async throws {
+        let rig = try await retryRig()
+        _ = await rig.pass(force: true, reuse: false)
+        let settled = rig.watermark
+        let good = try await rig.rows()
+        let todayKey = StoreReader.localDayKey(Date())
+        try await rig.breakGravity()
+        _ = await rig.pass(force: true, reuse: false)
+        XCTAssertNil(rig.watermark)
+        _ = await rig.pass(force: false)
+        XCTAssertNil(rig.watermark, "two failures still hold")
+        _ = await rig.pass(force: false)
+        XCTAssertEqual(rig.watermark, settled, "the third lets go")
+        let calm = await rig.pass(force: false)
+        XCTAssertFalse(calm.lines.contains { $0.hasPrefix("re-score: trigger") }, "\(calm.lines)")
+        XCTAssertFalse(rig.owed.isEmpty, "the days are still written down")
+
+        _ = await rig.pass(force: true)
+        let kept = try await rig.rows().filter { $0.day != todayKey }
+        XCTAssertEqual(kept, good.filter { $0.day != todayKey }, "earlier days keep their stored rows")
+
+        try await rig.mendGravity()
+        let mended = await rig.pass(force: true)
+        XCTAssertTrue(mended.skipped.isEmpty, "\(mended.lines)")
+        XCTAssertTrue(rig.owed.isEmpty)
+        XCTAssertNil(rig.host.strings[DailyAnalysis.failedReadsKey])
+        let rows = try await rig.rows()
+        XCTAssertEqual(rows, good)
+    }
+
+    /// A day with no stored row at all is scored from what can be read once the read has failed three times.
+    @MainActor
+    func testADayWithoutARowIsScoredWithoutTheStreamThatKeepsFailing() async throws {
+        let rig = try await retryRig()
+        try await rig.breakGravity()
+        for _ in 0..<3 { _ = await rig.pass(force: true, reuse: false) }
+        var rows = try await rig.rows()
+        XCTAssertTrue(rows.isEmpty, "not before the third failure")
+        let fourth = await rig.pass(force: true, reuse: false)
+        rows = try await rig.rows()
+        XCTAssertFalse(rows.isEmpty, "\(fourth.lines)")
+        XCTAssertTrue(fourth.lines.contains { $0.contains("scored WITHOUT gravity") }, "\(fourth.lines)")
+    }
+
+    /// A shorter pass between the failed read and the retry, as every sleep edit starts one. It reads its own days
+    /// and says nothing about the older one, which must stay owed and hold the watermark back until the ordinary
+    /// pass has read it.
+    @MainActor
+    func testAShorterPassDoesNotForgetAnOlderUnreadDay() async throws {
+        let rig = try await retryRig()
+        _ = await rig.pass(force: true, reuse: false)
+        let settled = rig.watermark
+        try await rig.breakGravity()
+        let forced = await rig.pass(force: true, reuse: false)
+        XCTAssertGreaterThan(forced.skipped.count, 1, "\(forced.lines)")
+        try await rig.mendGravity()
+
+        let short = await rig.pass(force: true, days: 1)
+        XCTAssertTrue(short.skipped.isEmpty, "\(short.lines)")
+        XCTAssertFalse(rig.owed.isEmpty, "the older days were not read")
+        XCTAssertTrue(rig.owed.isStrictSubset(of: forced.skipped), "today was: \(rig.owed)")
+        XCTAssertNil(rig.watermark, "so the pass is not settled")
+
+        let older = rig.owed.count
+        let ordinary = await rig.pass(force: false)
+        XCTAssertEqual(ordinary.scanned, older, "exactly the older days are read: \(ordinary.lines)")
+        XCTAssertTrue(rig.owed.isEmpty)
+        XCTAssertEqual(rig.watermark, settled)
+        let calm = await rig.pass(force: false)
+        XCTAssertFalse(calm.lines.contains { $0.hasPrefix("re-score: trigger") }, "nothing owed: \(calm.lines)")
+    }
+
+    /// A day only a history pass reaches (more than 21 days back) stays owed, but must not hold the watermark back:
+    /// no ordinary tick would read it, so every tick would run for nothing.
+    @MainActor
+    func testAnOwedDayBeforeTheRoutineWindowDoesNotRerunTheOrdinaryPass() async throws {
+        let rig = try await retryRig()
+        let old = StoreReader.localDayKey(Calendar.current.date(byAdding: .day, value: -30, to: Date())!)
+        rig.host.strings[DailyAnalysis.owedDaysKey] = old
+        _ = await rig.pass(force: false)
+        XCTAssertNotNil(rig.watermark)
+        XCTAssertEqual(rig.owed, [old])
+        let calm = await rig.pass(force: false)
+        XCTAssertTrue(calm.lines.isEmpty, "\(calm.lines)")
+        _ = await rig.pass(force: true, days: 32)
+        XCTAssertTrue(rig.owed.isEmpty, "a pass wide enough reads it")
+    }
+
+    /// A forced pass over unchanged inputs whose scores the store refuses: the watermark already matched and every
+    /// old fingerprint too, so the new scores were never tried again. The next ordinary pass must score the days.
+    @MainActor
+    func testRefusedScoresAreScoredAgainByTheNextOrdinaryPass() async throws {
+        let rig = try await retryRig()
+        let first = await rig.pass(force: true, reuse: false)
+        let settled = rig.watermark
+        try await rig.refuseScores()
+        let refused = await rig.pass(force: true, reuse: false)
+        XCTAssertTrue(refused.lines.contains { $0.contains("scores not stored") }, "\(refused.lines)")
+        XCTAssertNil(rig.watermark)
+
+        try await rig.acceptScores()
+        let retried = await rig.pass(force: false)
+        XCTAssertEqual(retried.scanned, first.scanned, "\(retried.lines)")
+        XCTAssertTrue(rig.owed.isEmpty)
+        XCTAssertEqual(rig.watermark, settled)
+    }
+
+    /// An ordinary pass after new data for one day, with gravity unreadable: only the moved day is scanned and
+    /// skipped; the others stay reusable on every later pass, the moved day is read again on each, and the pass
+    /// converges once gravity is back.
+    @MainActor
+    func testOnlyTheUnreadDayIsRetriedAndTheOthersStayReusable() async throws {
+        let rig = try await retryRig()
+        _ = await rig.pass(force: true, reuse: false)
+        let good = try await rig.rows()
+        let settled = rig.watermark
+
+        // A reading a minute ago moves today's inputs (and at most yesterday's); the oldest day stays unmoved.
+        try await rig.store.insert(Streams(hr: [HRSample(ts: Int(Date().timeIntervalSince1970) - 60, bpm: 50)]),
+                                   deviceId: "my-whoop")
+        try await rig.breakGravity()
+        let broken = await rig.pass(force: false)
+        XCTAssertFalse(broken.skipped.isEmpty, "\(broken.lines)")
+        XCTAssertGreaterThan(broken.reused, 0, "the unmoved days are reused: \(broken.lines)")
+        // New data moved the sensor revision, so the watermark held at its old value already keeps the pass owed.
+        XCTAssertEqual(rig.watermark, settled, "not advanced past the unread day")
+
+        let again = await rig.pass(force: false)
+        XCTAssertEqual(again.skipped, broken.skipped, "the unread day is read again: \(again.lines)")
+        XCTAssertEqual(again.reused, broken.reused, "and the others are still reused")
+        XCTAssertEqual(rig.watermark, settled)
+        let kept = try await rig.rows()
+        XCTAssertEqual(kept, good, "every stored result is kept while the read fails")
+
+        try await rig.mendGravity()
+        let mended = await rig.pass(force: false)
+        XCTAssertTrue(mended.skipped.isEmpty, "\(mended.lines)")
+        XCTAssertEqual(mended.reused, broken.reused, "the others are still reused: \(mended.lines)")
+        XCTAssertGreaterThanOrEqual(mended.scanned, broken.skipped.count)
+        XCTAssertNotNil(rig.watermark)
+        XCTAssertNotEqual(rig.watermark, settled, "and the pass settles on the new data")
+    }
+
+    func testAFailedGravityReadLeavesTheStoredDayAlone() async throws {
+        try await assertAFailedReadKeepsTheDay("gravitySample")
+    }
+
+    /// A repeat sync should leave the same source for every retained series point as a full scan.
+    @MainActor
+    func testDayReuseKeepsMetricSources() async throws {
+        let rig = try await retryRig()
+        func sources() async throws -> [String] {
+            try await rig.raw.read { db in
+                try String.fetchAll(db, sql: """
+                    SELECT p.day || '/' || p.key || '/' || p.sourceId
+                    FROM scoreInputProvenance p JOIN metricSeries m USING (deviceId, day, key)
+                    WHERE p.deviceId = 'my-whoop-noop' ORDER BY p.day, p.key
+                    """)
+            }
+        }
+        _ = await rig.pass(force: true, reuse: false)
+        let original = try await sources()
+        XCTAssertFalse(original.isEmpty)
+        let repeatPass = await rig.pass(force: true)
+        XCTAssertGreaterThan(repeatPass.reused, 0)
+        let repeated = try await sources()
+        XCTAssertEqual(repeated, original)
+    }
+
+    @MainActor
+    func testUnreadDayKeepsProvenanceDuringPartialPass() async throws {
+        let rig = try await retryRig()
+        _ = await rig.pass(force: true, reuse: false)
+        let day = StoreReader.localDayKey(Date())
+        try await rig.raw.write { db in
+            try db.execute(sql: "INSERT OR REPLACE INTO scoreInputProvenance(deviceId,day,key,sourceId) VALUES (?,?,?,?)",
+                           arguments: ["my-whoop-noop", day, "recovery", "original"])
+        }
+        rig.host.strings[DailyAnalysis.owedDaysKey] = day
+        try await rig.breakGravity()
+        let partial = await rig.pass(force: true)
+        XCTAssertTrue(partial.skipped.contains(day))
+        XCTAssertGreaterThan(partial.reused, 0)
+        let source = try await rig.store.scoreInputSource(deviceId: "my-whoop-noop", day: day, key: "recovery")
+        XCTAssertEqual(source, "original")
+    }
+
+    func testFailedEventReadKeepsScores() async throws {
+        try await assertAFailedReadKeepsTheDay("event")
+    }
+
+    func testFailedSpo2ReadKeepsScores() async throws {
+        try await assertAFailedReadKeepsTheDay("spo2Sample")
+    }
+
+    func testFailedPhoneUseReadKeepsScores() async throws {
+        try await assertAFailedReadKeepsTheDay("phoneUseEvent")
+    }
+
+    func testFailedBandStateReadKeepsScores() async throws {
+        try await assertAFailedReadKeepsTheDay("sleepStateSample")
+    }
+
+    @MainActor
+    func testMatchingWatermarkCannotHideReachableDebt() async throws {
+        let rig = try await retryRig()
+        _ = await rig.pass(force: true, reuse: false)
+        let day = StoreReader.localDayKey(Calendar.current.date(byAdding: .day, value: -1, to: Date())!)
+        rig.host.strings[DailyAnalysis.owedDaysKey] = day
+        let retry = await rig.pass(force: false)
+        XCTAssertEqual(retry.scanned, 1)
+        XCTAssertTrue(rig.owed.isEmpty)
+    }
+
+    @MainActor
+    func testFutureDebtDoesNotBlockToday() async throws {
+        let rig = try await retryRig()
+        let tomorrow = StoreReader.localDayKey(Calendar.current.date(byAdding: .day, value: 1, to: Date())!)
+        rig.host.strings[DailyAnalysis.owedDaysKey] = tomorrow
+        _ = await rig.pass(force: false)
+        XCTAssertEqual(rig.owed, [tomorrow])
+        XCTAssertNotNil(rig.watermark)
+    }
+
+    func testAFailedBeatReadLeavesTheStoredDayAlone() async throws {
+        try await assertAFailedReadKeepsTheDay("rrInterval")
+    }
+
+    func testAFailedSkinTemperatureReadLeavesTheStoredDayAlone() async throws {
+        try await assertAFailedReadKeepsTheDay("skinTempSample")
+    }
+
+    func testAFailedStepReadLeavesTheStoredDayAlone() async throws {
+        try await assertAFailedReadKeepsTheDay("stepSample")
     }
 
     /// The gate still holds where it should: an ordinary night WITH motion goes the motion way, and the
@@ -596,6 +1079,104 @@ final class DailyAnalysisSmokeTests: XCTestCase {
         XCTAssertTrue(host.lines.contains {
             $0.hasPrefix("reuse day=\(day) reuse=false miss=") && $0.contains("semanticSignature")
         }, "the import must re-derive the day, not reuse it: \(host.lines)")
+    }
+
+    /// A changed workout derives the days it touches again and keeps the others, and the stored days are the ones
+    /// a pass over every day stores. New data on a day it does not touch is scored by the same pass.
+    func testAnEditedWorkoutDerivesOnlyItsDaysAgain() async throws {
+        let store = try await WhoopStore.inMemory()
+        // Eight nights and days, ending yesterday at 20:00, so no time of day changes the fixture.
+        let first = Int(dayStart(8).timeIntervalSince1970), end = Int(dayStart(1).timeIntervalSince1970) + 20 * 3_600
+        let hr = stride(from: first, to: end, by: 60).map { ts -> HRSample in
+            let hour = (ts - first) / 3_600 % 24
+            return HRSample(ts: ts, bpm: hour >= 23 || hour < 7 ? 50 : hour == 17 ? 140 : 70)
+        }
+        try await store.insert(Streams(hr: hr, gravity: hr.map { GravitySample(ts: $0.ts, x: 0, y: 0, z: 1) }),
+                               deviceId: "my-whoop")
+        let services = StoreServices(reader: StoreReader(store: store, activeDeviceId: "my-whoop",
+                                                         registeredWhoopIds: []))
+        let host = Host()
+        host.dayCycleMode = .midnight
+        let engine = DailyAnalysis(services: services, profile: Profile(), deviceId: "my-whoop", host: host,
+                                   messages: { "\($0)" })
+        func scanned(_ pass: () async -> Void) async throws -> Int {
+            host.lines.removeAll()
+            await pass()
+            let line = try XCTUnwrap(host.lines.first { $0.contains("re-score: scanned ") }, "\(host.lines)")
+            return try XCTUnwrap(line.split(separator: " ").compactMap { Int($0) }.first)
+        }
+        func stored() async throws -> [DailyMetric] {
+            try await store.dailyMetrics(deviceId: "my-whoop-noop", from: dayKey(9), to: dayKey(0))
+        }
+        /// Every source label in the window (which device a day's scores and series points came from) and every point.
+        func labels() async throws -> [String] {
+            try await store.registryWriter.read { db in
+                try String.fetchAll(db, sql: """
+                    SELECT day || ' ' || key || '=' || sourceId FROM scoreInputProvenance
+                    WHERE deviceId = 'my-whoop-noop' ORDER BY day, key
+                    """) + String.fetchAll(db, sql: """
+                    SELECT 'point ' || deviceId || ' ' || day || ' ' || key || '=' || value FROM metricSeries
+                    ORDER BY deviceId, day, key
+                    """)
+            }
+        }
+        // Twice: the traits the first pass learns are scored with from the second on.
+        for _ in 0..<2 { await engine.analyzeRecent(maxDays: 7, allowDayReuse: false) }
+
+        let start = Int(dayStart(4).timeIntervalSince1970) + 17 * 3_600
+        let added = workout(start, start + 3_600, sport: "Running", source: "manual")
+        _ = try await store.upsertWorkouts([added], deviceId: "my-whoop")
+        let afterAdd = try await scanned { await engine.analyzeRecent(maxDays: 7, editedWorkouts: [added]) }
+        XCTAssertTrue((1...3).contains(afterAdd), "scanned \(afterAdd)")
+        XCTAssertTrue(host.lines.contains { $0.hasPrefix("reuse day=\(dayKey(4)) reuse=false") }, "\(host.lines)")
+        let scoped = try await stored()
+        let scopedLabels = try await labels()
+        await engine.analyzeRecent(maxDays: 7, allowDayReuse: false)
+        let full = try await stored()
+        XCTAssertEqual(scoped, full)
+        let fullLabels = try await labels()
+        XCTAssertTrue(fullLabels.contains { $0.hasPrefix("\(dayKey(6)) active_min") }, "\(fullLabels)")
+        XCTAssertEqual(scopedLabels, fullLabels, "a reused day keeps the labels of the points it keeps")
+
+        // The same workout with other calories: the day's signature does not see it, and the day is still derived again.
+        let corrected = WorkoutRow(startTs: added.startTs, endTs: added.endTs, sport: added.sport, source: added.source,
+                                   durationS: added.durationS, energyKcal: 480, avgHr: added.avgHr, maxHr: added.maxHr,
+                                   strain: added.strain, distanceM: added.distanceM, zonesJSON: added.zonesJSON,
+                                   notes: added.notes, steps: added.steps)
+        _ = try await store.upsertWorkouts([corrected], deviceId: "my-whoop")
+        // Meanwhile a late reading reached another day.
+        let late = Int(dayStart(2).timeIntervalSince1970) + 12 * 3_600 + 30
+        try await store.insert(Streams(hr: [HRSample(ts: late, bpm: 71)]), deviceId: "my-whoop")
+        _ = try await scanned { await engine.analyzeRecent(maxDays: 7, editedWorkouts: [added, corrected]) }
+        XCTAssertTrue(host.lines.contains { $0 == "reuse day=\(dayKey(4)) reuse=false miss=workoutEdited" }, "\(host.lines)")
+        XCTAssertTrue(host.lines.contains { $0.hasPrefix("reuse day=\(dayKey(2)) reuse=false miss=inputRevision") },
+                      "the late reading is scored, not passed over: \(host.lines)")
+        XCTAssertFalse(host.lines.contains { $0.hasPrefix("reuse day=\(dayKey(6)) reuse=false") }, "\(host.lines)")
+
+        // A workout changes, a reading arrives on another day, and motion cannot be read: the days that had to be
+        // derived keep everything they had, as the reused ones do.
+        let rowsBefore = try await stored(), labelsBefore = try await labels()
+        let again = workout(start, start + 5_400, sport: "Running", source: "manual")
+        _ = try await store.upsertWorkouts([again], deviceId: "my-whoop")
+        try await store.insert(Streams(hr: [HRSample(ts: late + 60, bpm: 72)]), deviceId: "my-whoop")
+        try await store.registryWriter.write { try $0.execute(sql: "ALTER TABLE gravitySample RENAME TO gravityGone") }
+        await engine.analyzeRecent(maxDays: 7, editedWorkouts: [corrected, again])
+        let owed = DailyAnalysis.owedDays(host.strings[DailyAnalysis.owedDaysKey])
+        XCTAssertTrue(owed.isSuperset(of: [dayKey(4), dayKey(2)]), "\(owed)")
+        XCTAssertFalse(owed.contains(dayKey(6)), "\(owed)")
+        let unreadRows = try await stored(), unreadLabels = try await labels()
+        XCTAssertEqual(unreadRows, rowsBefore)
+        XCTAssertEqual(unreadLabels, labelsBefore)
+
+        // Once motion is back, the next pass scores both days without being told of the workout again.
+        try await store.registryWriter.write { try $0.execute(sql: "ALTER TABLE gravityGone RENAME TO gravitySample") }
+        await engine.analyzeRecent(maxDays: 7)
+        XCTAssertEqual(DailyAnalysis.owedDays(host.strings[DailyAnalysis.owedDaysKey]), [])
+        let mendedRows = try await stored(), mendedLabels = try await labels()
+        await engine.analyzeRecent(maxDays: 7, allowDayReuse: false)
+        let finalRows = try await stored(), finalLabels = try await labels()
+        XCTAssertEqual(mendedRows, finalRows)
+        XCTAssertEqual(mendedLabels, finalLabels)
     }
 
     /// Training Load plan, phase 2, Q20 and AI-39: the pass stores each day's active minutes. The walk's twenty

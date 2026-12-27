@@ -15,7 +15,6 @@ import org.junit.Test
  * Byte-identical twin of the Swift `ChargeBaselinesTests` (same cases, same oracle literal).
  */
 class ChargeBaselinesTest {
-
     private val hrvCfg = Baselines.hrvCfg
     private val rhrCfg = Baselines.restingHRCfg
 
@@ -247,15 +246,6 @@ class ChargeBaselinesTest {
     }
 
     // ---- diagnostic line ----------------------------------------------------------------------------
-
-    @Test fun logLineNamesEachMetricsComposition() {
-        val seeded = ChargeBaselines.History(emptyList(), emptyList(), true, 9, 40)
-        val own = ChargeBaselines.History(emptyList(), emptyList(), false, 45, 0)
-        assertEquals(
-            "charge baseline anchor=2026-09-30 window=90d hrv=own/45 rhr=seed/9+40 resp=own/45 skin=own/45",
-            ChargeBaselines.logLine("2026-09-30", own, seeded, own, own),
-        )
-    }
 
     // ---- oracle (shared with Swift) -----------------------------------------------------------------
 

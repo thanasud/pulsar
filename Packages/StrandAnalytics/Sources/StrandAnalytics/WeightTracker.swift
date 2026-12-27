@@ -487,7 +487,7 @@ public enum WeightTracker {
     }
 
     static func date(forDay day: String, _ cal: Calendar) -> Date? {
-        let parts = day.split(separator: "-").compactMap { Int($0) }
+        let parts = DayKeyNumbers.of(day)
         guard parts.count == 3 else { return nil }
         return cal.gregorianForDayKeys.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }

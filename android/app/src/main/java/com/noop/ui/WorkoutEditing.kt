@@ -38,6 +38,7 @@ object WorkoutEditing {
             s == CONFIRMED_SUGGESTION_SOURCE -> WorkoutSource.MANUAL // the wearer's own, like iOS `.confirmed`
             s == "lifting" -> WorkoutSource.LIFTING       // imported Hevy / Liftosaur strength session
             s == "activity-file" -> WorkoutSource.ACTIVITY_FILE // imported GPX / TCX / FIT activity file
+            s == "intervals" -> WorkoutSource.ACTIVITY_FILE     // an activity file fetched from intervals.icu
             s.contains("whoop") -> WorkoutSource.WHOOP
             else -> WorkoutSource.APPLE
         }
@@ -67,8 +68,12 @@ object WorkoutEditing {
     /** The source of a confirmed activity suggestion (Swift `WorkoutSource.confirmedSuggestionSource`). */
     const val CONFIRMED_SUGGESTION_SOURCE = "detected-confirmed"
 
-    /** [displaySport] in the wearer's language, for display only ([com.noop.core.CoreSportName]). */
+    /** [displaySport] in the wearer's language, for display only ([com.noop.core.CoreSportName]); it may wait for the
+     *  core, so a screen uses [shownSport]. */
     fun localizedSport(sport: String): String = com.noop.core.CoreSportName.name(sport)
+
+    /** [localizedSport] for a screen: never waits, empty until the name is there, then the screen draws again. */
+    fun shownSport(sport: String): String = com.noop.core.CoreSportName.shown(sport)
 
     /**
      * Sport-cell text. "detected" reads as a neutral "Activity". WHOOP sport names arrive as
@@ -95,10 +100,10 @@ object WorkoutEditing {
 
     /** The picker's search: the stored English name and the name the wearer reads, as on the iPhone. */
     fun sportMatches(name: String, query: String): Boolean =
-        name.contains(query, ignoreCase = true) || localizedSport(name).contains(query, ignoreCase = true)
+        name.contains(query, ignoreCase = true) || shownSport(name).contains(query, ignoreCase = true)
 
     /** The catalogue name behind what the wearer typed, in English or in their own language; any other text stays. */
-    fun storedSport(typed: String, localized: (String) -> String = ::localizedSport): String {
+    fun storedSport(typed: String, localized: (String) -> String = com.noop.core.CoreSportName::known): String {
         val t = typed.trim()
         return com.noop.analytics.WorkoutSport.all
             .firstOrNull { it.name.equals(t, ignoreCase = true) || localized(it.name).equals(t, ignoreCase = true) }
@@ -340,7 +345,7 @@ object WorkoutEditing {
     fun crossSportSide(source: String): CrossSportSide {
         val s = source.lowercase()
         return when {
-            s == "lifting" || s == "activity-file" || s == "hevy" || s == "oura-api" ->
+            s == "lifting" || s == "activity-file" || s == "intervals" || s == "hevy" || s == "oura-api" ->
                 CrossSportSide.OTHER_IMPORT
             s.endsWith("-noop") || s == "manual" || s == "detected-confirmed" ||
                 s.startsWith("native-training") || s.contains("whoop") -> CrossSportSide.NOOP_OWN

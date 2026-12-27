@@ -36,15 +36,31 @@ extension AICoachEngine {
             when = Self.parseProposalDate(dayKey: dayKey, time: time)
         }
 
+        // The wearer's "Not true" on a rule (What Forge learned) discards that rule's evidence before it.
+        var prefs: [String: String] = [:]
+        if let store = await repo.storeHandle() { prefs = (try? await store.conversationPreferences()) ?? [:] }
+        let cuts = CoachRecommendationAdaptation.cuts(sport: trimmedSport,
+                                                      marks: LearnedAboutYou.marks(prefs),
+                                                      times: LearnedAboutYou.markTimes(prefs))
         let adaptation = CoachRecommendationAdaptation.advice(
             sport: trimmedSport,
             intent: parsedIntent,
             day: dayKey,
             proposedTime: when,
-            history: CoachPlanStore.shared.proposals
+            history: CoachPlanStore.shared.proposals,
+            cuts: cuts
         )
         if let reason = adaptation.blockReason {
-            return "Not proposed because of the user's local feedback: \(reason)"
+            // Said in the moment (item 4): the chat shows what was held back and why, with "Not true" on it.
+            // Only the cool-down stops a sport outright; the other rules ask first and the model says so itself.
+            if adaptation.rule == CoachRecommendationAdaptation.Rule.coolDown.rawValue, let until = adaptation.until {
+                pendingReceipts.append(CoachWriteReceipt(
+                    kind: .heldBack, at: until, name: trimmedSport,
+                    ref: CoachRecommendationAdaptation.lineId(.coolDown, sport: trimmedSport),
+                    count: adaptation.evidenceCount))
+            }
+            return "Not proposed because of the user's local feedback: \(reason) The app shows the user a line under "
+                + "your reply saying this suggestion was held back, so say it in one short sentence at most."
         }
         if when == nil { when = adaptation.preferredTime }
 

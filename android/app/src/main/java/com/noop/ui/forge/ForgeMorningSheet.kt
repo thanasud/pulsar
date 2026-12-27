@@ -62,10 +62,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.noop.R
 import com.noop.core.CoreRead
-import com.noop.data.JournalEntry
 import com.noop.notif.JournalReminder
 import com.noop.ui.AppViewModel
-import com.noop.ui.JOURNAL_DEVICE_ID
 import com.noop.ui.NoopPrefs
 import com.noop.ui.loadJournalCatalogItems
 import com.noop.ui.resolveJournalItems
@@ -82,21 +80,17 @@ import kotlinx.coroutines.withContext
 // "Last night" as a sheet on the first open after waking, once per night (iOS `ForgeMorningSheet`): the night's span,
 // how the wearer slept in three steps, and the journal questions they chose for the morning, answered in place.
 //
-// Everything it stores is journal data under the wake day, the day the journal page itself writes for today: each
-// answer a native journal row (`JOURNAL_DEVICE_ID`), the sleep rating the numeric entry [ForgeMorningSheet.RATING_QUESTION]
-// (1 poorly, 2 okay, 3 rested). No new table. The sheet does not open when the night is missing, older than
-// [ForgeMorningSheet.FRESH_HOURS], already shown, or when the wearer turned it off (Settings, next to the journal
-// reminder). Analysis migration required: no.
+// Everything it stores is journal data on the evening the night began, through the core. No new table. The sheet does not
+// open when the night is missing, older than [ForgeMorningSheet.FRESH_HOURS], already shown, or when the wearer turned it
+// off (Settings, next to the journal reminder). Analysis migration required: no.
 
 /**
  * "Last night" over the journal's morning sheet (`JournalMorningSheet`), as iOS's `ForgeLastNightHeader`: the night's
  * span and how the wearer slept in three steps. The morning has one sheet (merge of main into 13.1, 2026-12-07); the
- * questions the 13.1 sheet asked are the journal page's own. The rating is stored as before, the numeric journal entry
- * `RATING_QUESTION` under the wake day, written on the tap.
+ * questions the 13.1 sheet asked are the journal page's own. The rating is the one Today's morning card and the journal
+ * page ask for as well (`SleepRating` in the core), written on the tap, so an answer given in one place stands in all.
  */
 object ForgeMorningSheet {
-    /** The journal question the sleep rating is stored under. */
-    const val RATING_QUESTION = "How did you sleep?"
     /** A night that ended longer ago than this is no longer "last night". */
     const val FRESH_HOURS = 14.0
 
@@ -115,7 +109,7 @@ object ForgeMorningSheet {
         return latest
     }
 
-    /** The local day a night ended on (`yyyy-MM-dd`), the day the rating is stored under. */
+    /** The local day a night ended on (`yyyy-MM-dd`), the day the rating is asked for. */
     fun dayOf(night: Night, zone: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochSecond(night.end).atZone(zone).toLocalDate().toString()
 
@@ -132,12 +126,13 @@ object ForgeMorningSheet {
 
 /** The night's span and the sleep rating, at the top of the journal's morning sheet. Nothing when no fresh night. */
 @Composable
-fun ForgeLastNightHeader() {
+fun ForgeLastNightHeader(onShown: () -> Unit = {}, onSaved: suspend () -> Unit = {}) {
     val context = LocalContext.current
-    val repo = remember { (context.applicationContext as com.noop.NoopApplication).repository }
     val scope = rememberCoroutineScope()
     var night by remember { mutableStateOf<ForgeMorningSheet.Night?>(null) }
     var rating by remember { mutableStateOf<Int?>(null) }
+    // The last tap was not stored: the choice went back to what is stored, and the card says so (iOS, decision 7).
+    var saveFailed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val now = System.currentTimeMillis() / 1000L
         val found = withContext(Dispatchers.IO) {
@@ -145,10 +140,8 @@ fun ForgeLastNightHeader() {
         }
         if (found != null) {
             val day = ForgeMorningSheet.dayOf(found)
-            rating = withContext(Dispatchers.IO) {
-                runCatching { repo.journal(JOURNAL_DEVICE_ID, day, day) }.getOrDefault(emptyList())
-                    .firstOrNull { it.question == ForgeMorningSheet.RATING_QUESTION }?.numericValue?.roundToInt()
-            }
+            rating = withContext(Dispatchers.IO) { com.noop.core.CoreJournal.sleepRating(context, day) }
+            onShown()
         }
         night = found
     }
@@ -156,16 +149,21 @@ fun ForgeLastNightHeader() {
     val day = ForgeMorningSheet.dayOf(shown)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space3)) {
         MorningSpan(shown)
-        MorningRatingCard(rating) { picked ->
+        MorningRatingCard(rating, saveFailed) { picked ->
+            val previous = rating
             val value = if (rating == picked) null else picked
             rating = value
-            scope.launch(Dispatchers.IO) {
-                if (value != null) {
-                    repo.upsertJournal(listOf(JournalEntry(JOURNAL_DEVICE_ID, day, ForgeMorningSheet.RATING_QUESTION,
-                                                           answeredYes = true, numericValue = value.toDouble())))
-                    JournalReminder.noteLogged(context, day)
-                } else {
-                    repo.deleteJournalEntry(JOURNAL_DEVICE_ID, day, ForgeMorningSheet.RATING_QUESTION)
+            saveFailed = false
+            scope.launch {
+                val stored = withContext(Dispatchers.IO) { com.noop.core.CoreJournal.saveSleepRating(context, day, value) }
+                if (stored) {
+                    // The answer is kept on the evening the night began.
+                    if (value != null) JournalReminder.noteLogged(context, LocalDate.parse(day).minusDays(1).toString())
+                    com.noop.core.CoreShadow.noteDataChanged()
+                    onSaved()
+                } else if (rating == value) {
+                    rating = previous
+                    saveFailed = true
                 }
             }
         }
@@ -200,7 +198,7 @@ private fun MorningSpan(night: ForgeMorningSheet.Night) {
 }
 
 @Composable
-private fun MorningRatingCard(rating: Int?, onPick: (Int) -> Unit) {
+private fun MorningRatingCard(rating: Int?, saveFailed: Boolean, onPick: (Int) -> Unit) {
     val colors = Forge.colors
     ForgeCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space3)) {
@@ -212,6 +210,10 @@ private fun MorningRatingCard(rating: Int?, onPick: (Int) -> Unit) {
                                     colors.sleepLight, rating == 2, onPick, Modifier.weight(1f))
                 MorningRatingButton(3, stringResource(R.string.forge_morning_rested), Icons.Rounded.SentimentSatisfied,
                                     ForgeTokens.StrandPalette.statusPositive.resolve(), rating == 3, onPick, Modifier.weight(1f))
+            }
+            if (saveFailed) {
+                Text(stringResource(R.string.forge_b_rating_not_saved), style = Forge.type.footnote,
+                     color = ForgeTokens.Color.systemRed.resolve())
             }
         }
     }

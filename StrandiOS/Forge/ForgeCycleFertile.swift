@@ -99,10 +99,13 @@ struct ForgeCycleFertileInfo: View {
 }
 
 /// The cycle at a glance for the Health and Today tabs (prototype boards "CycleHealthTab" and
-/// "CycleTodayCard"): the cycle day, a row of days around today, one line on the fertile days or the phase,
-/// and the three ways to log. Shown only while cycle tracking is on; a tap opens the cycle page.
+/// "CycleTodayCard"): the cycle day with its phase, nine days around today with the first and last one dated, a line on
+/// the fertile days and the next period, and the three ways to log. Shown only while cycle tracking is on; a tap opens
+/// the cycle page.
 struct ForgeCycleSummaryCard: View {
     var showsLogButtons = true
+    /// Today keeps the card's place while it reads and before a period is logged; the Health tab leaves it out.
+    var keepsPlace = false
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var appModel: AppModel
     @AppStorage(AppModel.cycleAwarenessKey) private var cycleEnabled = false
@@ -118,10 +121,21 @@ struct ForgeCycleSummaryCard: View {
         Group {
             if cycleEnabled, !loader.starts.isEmpty, let snap = loader.snapshot {
                 card(snap)
+            } else if cycleEnabled, keepsPlace {
+                ForgeWidgetCard(title: String(localized: "Cycle"), symbol: "drop.fill", tint: ForgeColor.cyclePeriod,
+                                route: ForgeRoute.cycle) {
+                    if loader.snapshot == nil {
+                        ForgeLinesLoading(lines: 3)
+                    } else {
+                        ForgeTileEmpty(symbol: nil, text: String(localized: "Log your first period and your cycle appears here."),
+                                       tint: ForgeColor.cyclePeriod)
+                    }
+                }
             }
         }
+        // empty-card: opened from the card itself
         .sheet(isPresented: $logging) {
-            ForgeCycleLogSheet(day: Repository.localDayKey(Date()), existing: loader.log[Repository.localDayKey(Date())] ?? CycleLog.Day(),
+            ForgeCycleLogSheet(day: Repository.logicalDayKey(Date()), existing: loader.log[Repository.logicalDayKey(Date())] ?? CycleLog.Day(),
                                starts: loader.starts) { await appModel.refreshV5Signals() }
         }
     }
@@ -130,22 +144,25 @@ struct ForgeCycleSummaryCard: View {
         VStack(alignment: .leading, spacing: 12) {
             NavigationLink(value: ForgeRoute.cycle) {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Cycle · \(snap.cycleDayText)").font(.system(.headline)).foregroundStyle(ForgeColor.text)
-                        Spacer(minLength: 8)
-                        if let phase = snap.phase {
-                            Text(phase.title).font(.system(.footnote, weight: .semibold)).foregroundStyle(phase.color)
-                        }
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(ForgeColor.tertiary)
+                    ForgeTileHeader(symbol: "drop.fill", title: String(localized: "Cycle"), tint: ForgeColor.cyclePeriod)
+                    // The phase stands here and nowhere else on the card.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: snap.cycleDayText).font(ForgeFont.figure(28)).foregroundStyle(ForgeColor.text)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        Text(snap.phase?.title ?? String(localized: "No clear pattern yet"))
+                            .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                     }
                     strip(snap)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(snap.fertileLine?.title ?? snap.phase?.title ?? String(localized: "No clear pattern yet"))
-                            .font(.system(.callout, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                        if let sub = subline(snap) {
-                            Text(sub).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
+                    if snap.fertileLine != nil || subline(snap) != nil {
+                        VStack(alignment: .leading, spacing: 2) {
+                            if let fertile = snap.fertileLine {
+                                Text(fertile.title).font(ForgeFont.rowLabel).foregroundStyle(ForgeColor.text)
+                            }
+                            if let sub = subline(snap) {
+                                Text(sub).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                            }
                         }
+                        .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .contentShape(Rectangle())
@@ -170,25 +187,45 @@ struct ForgeCycleSummaryCard: View {
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
-    /// Nine days around today, today large and ringed, the likely fertile days green.
+    /// Nine days around today, today large and ringed, the likely fertile days green, with the first and the last day
+    /// dated under the row.
     private func strip(_ snap: ForgeCycleSnapshot) -> some View {
-        HStack {
-            ForEach(-4...4, id: \.self) { offset in
-                let d = (snap.todayOnWheel ?? 1) + offset
-                let fertile = snap.isFertile(day: d)
-                let colour = fertile ? ForgeColor.cycleFertile : (d >= 1 ? (snap.phase(onDay: d)?.color ?? ForgeColor.tertiary) : ForgeColor.tertiary)
-                Circle()
-                    .fill(colour.opacity(offset <= 0 || fertile ? 1 : 0.35))
-                    .frame(width: offset == 0 ? 18 : 12, height: offset == 0 ? 18 : 12)
-                    .overlay {
-                        if offset == 0 { Circle().strokeBorder(ForgeColor.text, lineWidth: 2).padding(-5) }
-                    }
-                    .frame(maxWidth: .infinity)
+        VStack(spacing: 4) {
+            HStack(spacing: 0) {
+                ForEach(-Self.reach...Self.reach, id: \.self) { offset in
+                    let d = (snap.todayOnWheel ?? 1) + offset
+                    let fertile = snap.isFertile(day: d)
+                    let colour = fertile ? ForgeColor.cycleFertile : (d >= 1 ? (snap.phase(onDay: d)?.color ?? ForgeColor.tertiary) : ForgeColor.tertiary)
+                    Circle()
+                        .fill(colour.opacity(offset <= 0 || fertile ? 1 : 0.35))
+                        .frame(width: offset == 0 ? 18 : 12, height: offset == 0 ? 18 : 12)
+                        .overlay {
+                            if offset == 0 { Circle().strokeBorder(ForgeColor.text, lineWidth: 2).padding(-5) }
+                        }
+                        .frame(maxWidth: .infinity)
+                }
             }
+            .frame(height: 30)
+            HStack(spacing: 8) {
+                Text(verbatim: Self.date(-Self.reach)).frame(maxWidth: .infinity, alignment: .leading)
+                Text("Today")
+                Text(verbatim: Self.date(Self.reach)).frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .font(ForgeFont.axis).foregroundStyle(ForgeColor.secondary).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .frame(height: 30)
         .accessibilityHidden(true)
     }
+
+    /// Days shown on each side of today.
+    private static let reach = 4
+
+    private static func date(_ offset: Int) -> String {
+        let today = dayStart(Repository.logicalDayKey(Date())) ?? Date()
+        let day = Calendar.current.date(byAdding: .day, value: offset, to: today) ?? today
+        return day.formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.activeLocale))
+    }
+
+    private static func dayStart(_ key: String) -> Date? { ForgeCycleSnapshot.dayFormatter.date(from: key) }
 
     private func logChip(_ title: String, _ symbol: String, _ tint: Color) -> some View {
         Button { logging = true } label: {
@@ -225,7 +262,7 @@ final class ForgeCycleLoader: ObservableObject {
             let today = Date()
             let starts = await repo.periodStarts()
             let log = await repo.cycleLog(from: Repository.localDayKey(today.addingTimeInterval(-180 * 86_400)),
-                                          to: Repository.localDayKey(today))
+                                          to: Repository.logicalDayKey(today))
             if model.cyclePhase == nil { await model.refreshV5Signals() }
             guard !Task.isCancelled, let self else { return }
             self.starts = starts

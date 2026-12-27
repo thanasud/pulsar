@@ -29,7 +29,6 @@ import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Sync
 import android.widget.Toast
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -93,6 +92,7 @@ import com.noop.analytics.VitalBands
 import com.noop.ble.LiveState
 import com.noop.data.DailyMetric
 import com.noop.data.Vo2MaxEstimator
+import com.noop.data.WhoopRepository
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -172,7 +172,7 @@ fun HealthScreen(
 
     LazyScreenScaffold(
         title = uiString(R.string.l10n_health_screen_health_monitor_c4abc3fc),
-        subtitle = "Live vitals, streamed from the strap.",
+        subtitle = uiString(R.string.l10n_health_screen_live_vitals_streamed_from_the_strap),
         topBackground = screenBackdropSlot(showDayCycleBackground, skyBehindCards),
         // Sky-behind-cards fills the viewport so the transparent cards reveal the sky the whole way
         // down (Today / Trends / Sleep / metric-detail parity - same two prefs, same two behaviours).
@@ -181,13 +181,13 @@ fun HealthScreen(
         if (today == null && !hasLiveHr) {
             // Even with no history yet, a freshly-connected strap can be told to sync now (#364) — the
             // manual "Sync now" + honest status sits above the empty state so it's always reachable.
-            item { SyncStatusSection(vm = vm, onSyncNow = { vm.syncNow() }) }
+            item { SyncStatusSection(vm) }
             item { Spacer(Modifier.height(Metrics.selectorTopUp)) }
             item { HealthEmptyState() }
         } else {
             // Manual "Sync now" + honest sync status (#364) — the first section so the strap-history
             // control is reachable above the live hero. Mirrors HealthView.swift's top Sync section.
-            item { SyncStatusSection(vm = vm, onSyncNow = { vm.syncNow() }) }
+            item { SyncStatusSection(vm) }
             item { Spacer(Modifier.height(Metrics.selectorTopUp)) }
             // ScreenScaffold applies a 20dp arrangement gap between its direct children;
             // a small top-up reaches the section gap (28dp) used between macOS sections.
@@ -263,123 +263,6 @@ fun HealthScreen(
             )
         }
     }
-}
-
-// MARK: - Sync status + "Sync now" (#364)
-//
-// Manual "Sync now" control + honest sync status, mirroring HealthView.swift's SyncStatusSection (which
-// itself mirrors this screen's Android Sync-now button). Reads only LiveState (connection + backfill +
-// last-sync), so the ~1Hz HR hero doesn't drag it through re-renders. The button reaches the BLE engine's
-// gated entry point (vm.syncNow → WhoopBleClient.syncNow) — a no-op when no strap is connected or a sync
-// is already running, so it's safe regardless of state. The status line explains itself when no strap is
-// connected; while a sync runs it shows the shared in-progress note + live chunk count; otherwise it
-// shows when history last synced.
-
-@Composable
-private fun SyncStatusSection(vm: AppViewModel, onSyncNow: () -> Unit) {
-    // PERF (#scroll-jank): collect the BLE live state HERE, inside the leaf, instead of receiving it
-    // from the screen body. The live object identity changes ~1Hz with each HR tick; reading it at body
-    // scope recomposed the whole Health screen. Scoping the collection to this section confines that
-    // ~1Hz churn to the (cheap) sync card alone. The fields read below are slow-changing; only this
-    // leaf re-runs per tick. Appearance + behaviour identical.
-    val live by vm.live.collectAsStateWithLifecycle()
-    // The strap link is usable for a manual offload kick (matches WhoopBleClient.syncNow's own gate).
-    // historyReady, not `bonded`: on a 5/MG the live-HR path sets `bonded` for a strap that has never
-    // completed a handshake, so this button enabled itself and beginBackfill then declined it silently.
-    val canSync = live.connected && live.bonded && live.historyReady && !live.backfilling
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader(
-            stringResource(R.string.forge_hl_sync),
-            overline = stringResource(R.string.forge_hl_strap_history),
-            trailing = stringResource(
-                if (live.connected) {
-                    if (live.bonded) R.string.forge_strap_connected else R.string.cx_pairing
-                } else {
-                    R.string.forge_first_offline
-                },
-            ),
-        )
-
-        NoopCard(tint = Palette.chargeColor) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                // Status line: an in-progress note while syncing (with the live chunk count), an honest
-                // "not connected" pill, a last-synced read-out, else a "ready to sync"/"pairing" pill.
-                when {
-                    live.backfilling -> SyncingHistoryNote(chunks = live.syncChunksThisSession)
-                    !live.connected -> StatePill(
-                        title = uiString(R.string.l10n_health_screen_no_strap_connected_fb37b99e),
-                        tone = StrandTone.Neutral,
-                        showsDot = false,
-                    )
-                    live.lastSyncAt != null -> Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Metrics.space8),
-                    ) {
-                        StatePill(title = uiString(R.string.l10n_health_screen_history_synced_8339779d), tone = StrandTone.Positive)
-                        Text(
-                            relativeAgoShown(live.lastSyncAt!!),
-                            style = NoopType.footnote,
-                            color = Palette.textSecondary,
-                        )
-                    }
-                    else -> StatePill(
-                        // Same condition as the button below it. Keyed on `bonded` this said "Ready to
-                        // sync", not pulsing, directly above a DISABLED Sync now — on exactly the strap
-                        // that cannot sync. Before the button was gated the two agreed (both wrong);
-                        // gating one without the other is what made them contradict.
-                        title = if (live.historyReady) uiString(R.string.cx_ready_to_sync) else uiString(R.string.cx_pairing),
-                        tone = StrandTone.Accent,
-                        showsDot = true,
-                        pulsing = !live.historyReady,
-                    )
-                }
-
-                // "Sync now" — routed through the unified NoopButton (Secondary, full-width) so the label
-                // sits centred at the standard control height like every other primary control, matching
-                // HealthView.swift's `NoopButton(..., kind: .secondary, fullWidth: true)`. Disabled unless
-                // connected+bonded and not already syncing; the gated BLE entry point is a safe no-op
-                // otherwise. (Total pending records are unknowable from the protocol, so no progress %.)
-                // Read out here, not inside the semantics lambda: that lambda is not a composable and
-                // cannot reach the resources.
-                val syncDescription = stringResource(when {
-                    canSync -> R.string.health_sync_now_a11y
-                    live.backfilling -> R.string.health_sync_now_busy_a11y
-                    else -> R.string.health_sync_now_nostrap_a11y
-                })
-                NoopButton(
-                    text = if (live.backfilling) uiString(R.string.cx_syncing) else uiString(R.string.cx_sync_now),
-                    leadingIcon = Icons.Filled.Sync,
-                    kind = NoopButtonKind.Secondary,
-                    fullWidth = true,
-                    enabled = canSync,
-                    modifier = Modifier.semantics { contentDescription = syncDescription },
-                    onClick = onSyncNow,
-                )
-
-                Text(
-                    syncHelperText(live),
-                    style = NoopType.footnote,
-                    color = Palette.textTertiary,
-                )
-            }
-        }
-    }
-}
-
-/** The helper line below the Sync-now button: explains the current state (syncing / offline / pairing /
- *  ready), copy-matched to HealthView.swift's SyncStatusSection.helperText. */
-private fun syncHelperText(live: LiveState): String = when {
-    live.backfilling -> "Pulling your strap's stored history. This drains oldest-first; a deep backlog " +
-        "now continues automatically across passes instead of waiting between syncs."
-    !live.connected -> "Connect your strap to sync its stored history. Until then, only imported data " +
-        "shows here."
-    // historyReady, not `bonded`. This branch already said the right thing and simply never fired on the
-    // strap that needed it: `bonded` is set by the live-HR path, so a 5/MG that never completed a
-    // handshake fell through to the "syncs right away" line, directly under a Sync-now button that had
-    // just been disabled. Same condition as the button and the card title, so all three agree.
-    !live.historyReady ->
-        "Finishing the pairing handshake. Sync now becomes available once the strap is paired."
-    else -> "Syncs your strap's stored history right away, instead of waiting for the next automatic sync."
 }
 
 // MARK: - Records & sources (Swift parity) — discoverable deep-links into the on-device records
@@ -842,7 +725,7 @@ private fun VitalityHero(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Overline("Vitality")
+                    Overline(uiString(R.string.l10n_health_screen_vitality_be320b06))
                     // The Vitality 0–100 rides a filling LiquidVessel on the charge world, the count-up
                     // number rolled up over it (white, tabular) — the Today HeroScoreVessel idiom. Same
                     // value + fraction (vitality / 100) as the bare headline this replaced.
@@ -855,7 +738,7 @@ private fun VitalityHero(
                     Text(uiString(R.string.l10n_health_screen_out_of_100_da0953a8), style = NoopType.footnote, color = Palette.textTertiary)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Overline("Body Age")
+                    Overline(uiString(R.string.forge_mc_body_age))
                     CountUpText(
                         value = bodyAge,
                         format = { it.roundToInt().toString() },
@@ -880,7 +763,7 @@ private fun VitalityHero(
                 Text(uiString(R.string.l10n_health_screen_helping_most_best_label_edee8773, best.label), style = NoopType.footnote, color = Palette.statusPositive)
             }
             if (worst != null && worst.lnHazard > 0) {
-                Text(uiString(R.string.l10n_health_screen_holding_you_back_worst_label_863a1809, worst.label), style = NoopType.footnote, color = Palette.statusWarning)
+                Text(uiString(R.string.l10n_health_screen_holding_you_back_worst_label_863a1809, worst.label), style = NoopType.footnote, color = Palette.statusWarningForeground)
             }
             Text(
                 uiString(R.string.l10n_health_screen_a_wellness_estimate_from_your_habits_d00f36de),
@@ -1019,7 +902,7 @@ private fun FitnessAgeHero(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Overline("Fitness Age")
+                    Overline(uiString(R.string.l10n_health_screen_fitness_age_12383b4a))
                     // The hero age rides a filling LiquidVessel on the gold Charge world, the age number
                     // rolled up over it (white, tabular) — the Today HeroScoreVessel idiom. The shown NUMBER
                     // is the same value (fitnessAge, rounded) as the bare headline this replaced.
@@ -1918,16 +1801,29 @@ fun VitalDetailScreen(vm: AppViewModel, key: String, onAskCoach: ((title: String
     var refreshing by remember { mutableStateOf(false) }
     if (isSeriesBacked) {
         LaunchedEffect(key, refreshTick) {
-            seriesDetail = buildSeriesVitalDetail(vm, key)
+            // Several of these series are the core's own tile reads, which wait for it.
+            seriesDetail = withContext(Dispatchers.IO) { buildSeriesVitalDetail(vm, key) }
             seriesLoaded = true
         }
     }
     // #1846: read the preference OUTSIDE remember (a Composable call is not allowed in its calculation)
     // and make it a KEY, so flipping the setting rebuilds the model instead of serving a cached one.
     val skinTempPreferred = UnitPrefs.skinTempPreferred(LocalContext.current)
-    val detail = if (isSeriesBacked) seriesDetail
+    val roomDetail = if (isSeriesBacked) seriesDetail
     else remember(days, key, tempUnit, effortScale, spo2CandidateByDay, skinTempPreferred) {
         buildVitalDetail(days, key, tempUnit, effortScale, spo2CandidateByDay, skinTempPreferred)
+    }
+    // The Today tile that opens this page reads the shared core (`CoreRead.day`, `CoreRead.series`,
+    // `CoreTile.history`), and the page reads the same rather than `recentDays`, which falls back to the app's own
+    // merge of the daily rows until the core's input lanes are ready. A tester saw blood oxygen at 93 % on the tile
+    // and 95 % on the page it opened (2026-12-16).
+    val coreRevision by com.noop.core.CoreShadow.dataRevision.collectAsState()
+    val coreReadings by produceState<CoreVitalReadings?>(null, key, coreRevision, skinTempPreferred) {
+        value = withContext(Dispatchers.IO) { coreVitalReadings(key, skinTempPreferred) }
+    }
+    val coreLoaded = key !in CORE_READ_VITAL_KEYS || !com.noop.core.SwiftCore.available || coreReadings != null
+    val detail = remember(roomDetail, coreReadings, days, spo2CandidateByDay, tempUnit) {
+        roomDetail?.let { withCoreReadings(it, coreReadings, days, activeStrapId, spo2CandidateByDay, tempUnit) }
     }
     var range by remember { mutableStateOf(VitalDetailRange.MONTH) }
 
@@ -1962,7 +1858,7 @@ fun VitalDetailScreen(vm: AppViewModel, key: String, onAskCoach: ((title: String
         // offset left the lower cards on plain canvas (tester report).
         fullBleedBackground = screenBackdropFullBleed(showDayCycleBackground, skyBehindCards),
     ) {
-        if (isSeriesBacked && !seriesLoaded) {
+        if ((isSeriesBacked && !seriesLoaded) || !coreLoaded) {
             DataPendingNote(
                 title = uiString(if (isStepsDetail) R.string.steps_loading_title else R.string.l10n_health_screen_loading_33ce4174),
                 body = if (isStepsDetail) uiString(R.string.steps_loading) else "Fetching this metric's history.",
@@ -2009,7 +1905,7 @@ fun VitalDetailScreen(vm: AppViewModel, key: String, onAskCoach: ((title: String
                 val one = detail.points.last()   // size 1: the single reading (last == the latest)
                 NoopCard {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Overline("Latest")
+                        Overline(uiString(R.string.explore_latest))
                         Text(
                             text = metricDurationSpelling(detail.unit, one.second)
                                 ?: uiString(R.string.l10n_health_screen_detail_format_one_second_detail_unit_6fde90d3, detail.format(one.second), detail.unit).trim(),
@@ -2381,6 +2277,9 @@ fun VitalDetailScreen(vm: AppViewModel, key: String, onAskCoach: ((title: String
             }
         }
 
+        // Where the week's average sits against the wearer's usual, as iOS's HRV page says it under its chart.
+        if (key == "hrv") com.noop.ui.forge.ForgeHrvWeekCard(remember(detail.readings) { detail.readings.map { it.day to it.value } }, detail.color)
+
         // Per-reading breakdown so the provenance behind the trend is visible — whether each reading came
         // from the WHOOP strap, a Health Connect / Apple Health import, or the on-device pipeline — not
         // just the "N readings" count. Rows derive from the SAME [filteredReadings] the header counts,
@@ -2555,11 +2454,6 @@ private fun VitalReadingsTable(rows: List<VitalReadingRow>, tint: androidx.compo
     }
 }
 
-@Composable
-private fun RecentDaySelectorBar(selectedOffset: Int, onSelect: (Int) -> Unit) {
-    ThreeDaySelectorBar(selectedOffset = selectedOffset, onSelect = onSelect)
-}
-
 private fun buildVitalDetail(
     days: List<DailyMetric>,
     key: String,
@@ -2720,6 +2614,15 @@ private fun buildVitalDetail(
     }
 }
 
+/**
+ * The source each day of a resolved series is shown under in a readings table (core `read.readingsSources`): a day NOOP
+ * computed from a watch's readings names that watch, every other day keeps its own source, which the caller falls back
+ * to for a day missing here (and for the whole map when there is no core). Runs off the main thread. `vo2max_est` does
+ * not come this way: it keeps its estimator path.
+ */
+private suspend fun daySources(key: String, points: List<WhoopRepository.ResolvedMetricPoint>): Map<String, String> =
+    withContext(Dispatchers.IO) { com.noop.core.CoreResolvedSeries.readingsSources(key, points) }.orEmpty()
+
 /** Build a metric-detail trend for a [SERIES_BACKED_VITAL_KEYS] key by reading its persisted series from
  *  the repo (async): Fitness Age + Vitality off the computed strap the IntelligenceEngine writes, Steps
  *  off the resolved step series (imported ∪ estimated), Active Energy off the Apple-Health import. Colours
@@ -2735,7 +2638,8 @@ internal suspend fun buildSeriesVitalDetail(vm: AppViewModel, key: String): Vita
         color = Palette.restColor,
         readings = vm.repo.resolvedSeries("sleep_performance", "my-whoop", "0000-00-00", "9999-99-99",
             strapDeviceId = vm.activeStrapId)
-            .points.map { VitalReading(it.day, it.value, it.source) },
+            .let { r -> val named = daySources("sleep_performance", r.points)
+                r.points.map { VitalReading(it.day, it.value, named[it.day] ?: it.source) } },
         format = { it.roundToInt().toString() },
     )
     "fitness_age" -> VitalDetailModel(
@@ -2743,8 +2647,9 @@ internal suspend fun buildSeriesVitalDetail(vm: AppViewModel, key: String): Vita
         title = uiString(R.string.l10n_health_screen_fitness_age_12383b4a),
         unit = "yrs",
         color = Palette.chargeColor,
-        readings = vm.repo.metricSeriesComputedUnion(vm.activeStrapId, "fitness_age", "0000-01-01", "9999-12-31")
-            .map { VitalReading(it.day, it.value, it.deviceId) },
+        // The Today tile's own read (`CoreTile.history`), so the page states the tile's figure.
+        readings = com.noop.core.CoreTile.history("fitness_age", from = "0000-01-01")
+            .let { h -> h.days.zip(h.values) { day, value -> VitalReading(day, value, vm.activeStrapId) } },
         format = { it.roundToInt().toString() },
     )
     "vitality" -> VitalDetailModel(
@@ -2752,8 +2657,9 @@ internal suspend fun buildSeriesVitalDetail(vm: AppViewModel, key: String): Vita
         title = uiString(R.string.l10n_health_screen_vitality_be320b06),
         unit = "",
         color = Palette.metricPurple,
-        readings = vm.repo.metricSeriesComputedUnion(vm.activeStrapId, "vitality", "0000-01-01", "9999-12-31")
-            .map { VitalReading(it.day, it.value, it.deviceId) },
+        // The Today tile's own read (`CoreTile.history`), so the page states the tile's figure.
+        readings = com.noop.core.CoreTile.history("vitality", from = "0000-01-01")
+            .let { h -> h.days.zip(h.values) { day, value -> VitalReading(day, value, vm.activeStrapId) } },
         format = { it.roundToInt().toString() },
     )
     // #1391: the VO₂max card (opt-in, #1393) taps through here. Like its sibling computed metrics
@@ -2763,20 +2669,19 @@ internal suspend fun buildSeriesVitalDetail(vm: AppViewModel, key: String): Vita
     // fell to the default and the trend chart was empty (the reported bug). Parity with iOS, which handles
     // `.vo2max` alongside `.fitnessAge` / `.vitality` and reads `exploreSeries("vo2max_est")`.
     "vo2max_est" -> {
-        val points = vm.repo.metricSeriesComputedUnion(
-            vm.activeStrapId, "vo2max_est", "0000-01-01", "9999-12-31",
-        )
+        // The VO₂max every tile and card shows (`CoreTile.history("vo2max")`, the core's `MeasuredVO2`): an entered
+        // test leads, then Health Connect and the strap's field tests. Until 2026-12-17 this page read the older
+        // weekly estimate instead, so Today's tile said 46.0 and the page it opened 52.8 (tester report). The
+        // estimate's own provenance does not apply to these readings, so they carry no estimator label.
+        val context = vm.getApplication<android.app.Application>()
+        val history = com.noop.core.CoreTile.history("vo2max", manualVO2 = com.noop.core.CoreTile.manualVO2(context),
+                                                     from = "0000-01-01")
         VitalDetailModel(
             key = key,
             title = uiString(R.string.l10n_health_screen_vo2max_21214fb6),
             unit = "ml/kg",
             color = Palette.chargeColor,
-            readings = points.map { point ->
-                val estimator = Vo2MaxEstimator.fromProvenanceId(
-                    vm.repo.scoreInputSource(point.deviceId, point.day, point.key),
-                )
-                VitalReading(point.day, point.value, vo2MaxAttributionSource(estimator))
-            },
+            readings = history.days.zip(history.values) { day, value -> VitalReading(day, value, "") },
             // #1662: ONE decimal, matching the iOS catalog's `decimals: 1` for this key. Android rounded
             // to an integer, so a chart plotted at full precision sat under labels that could not move
             // with it: VO2max shifts well under 1 ml/kg between weekly points, so the line visibly sloped
@@ -2797,22 +2702,24 @@ internal suspend fun buildSeriesVitalDetail(vm: AppViewModel, key: String): Vita
         // estimate); this brings Android to parity. Real strap steps live in DailyMetric.steps; imported
         // steps in AppleDaily; the estimate in the "steps_est" series — three disjoint stores, so the
         // per-day `?:` chain never double-counts.
-        val real = vm.repo.resolvedSeries("steps", "my-whoop", "0000-00-00", "9999-99-99",
+        val realResolved = vm.repo.resolvedSeries("steps", "my-whoop", "0000-00-00", "9999-99-99",
             strapDeviceId = vm.activeStrapId)
-            .points.asSequence()
+        val realNamed = daySources("steps", realResolved.points)
+        val real = realResolved.points.asSequence()
             .filter { it.value.isFinite() && it.value >= 0.0 }
-            .associateBy({ it.day }, { VitalReading(it.day, it.value, it.source) })
+            .associateBy({ it.day }, { VitalReading(it.day, it.value, realNamed[it.day] ?: it.source) })
         val imported = LinkedHashMap<String, VitalReading>()
         for (r in vm.repo.appleDaily("apple-health", "0000-01-01", "9999-12-31") +
             vm.repo.appleDaily("health-connect", "0000-01-01", "9999-12-31")) {
             val s = r.steps
             if (s != null && s >= 0) imported.putIfAbsent(r.day, VitalReading(r.day, s.toDouble(), r.deviceId))
         }
-        val est = vm.repo.resolvedSeries("steps_est", "my-whoop", "0000-00-00", "9999-99-99",
+        val estResolved = vm.repo.resolvedSeries("steps_est", "my-whoop", "0000-00-00", "9999-99-99",
             strapDeviceId = vm.activeStrapId)
-            .points.asSequence()
+        val estNamed = daySources("steps_est", estResolved.points)
+        val est = estResolved.points.asSequence()
             .filter { it.value.isFinite() && it.value >= 0.0 }
-            .associateBy({ it.day }, { VitalReading(it.day, it.value, it.source) })
+            .associateBy({ it.day }, { VitalReading(it.day, it.value, estNamed[it.day] ?: it.source) })
         VitalDetailModel(
             key = key,
             title = uiString(R.string.l10n_health_screen_steps_cdde4f20),
@@ -2836,9 +2743,10 @@ internal suspend fun buildSeriesVitalDetail(vm: AppViewModel, key: String): Vita
         // 5.0 user whose calories are on-device, and disagreed with the Key-Metrics tile. Resolve per day
         // IMPORTED-FIRST (the phone's activeKcal, else NOOP's on-device estimate) — matching the tile + card
         // so the chart + Readings agree, while keeping every imported day in the union.
-        val real = vm.repo.resolvedSeries("active_kcal", "my-whoop", "0000-00-00", "9999-99-99",
+        val realResolved = vm.repo.resolvedSeries("active_kcal", "my-whoop", "0000-00-00", "9999-99-99",
             strapDeviceId = vm.activeStrapId)
-            .points.associateBy({ it.day }, { VitalReading(it.day, it.value, it.source) })
+        val realNamed = daySources("active_kcal", realResolved.points)
+        val real = realResolved.points.associateBy({ it.day }, { VitalReading(it.day, it.value, realNamed[it.day] ?: it.source) })
         val imported = LinkedHashMap<String, VitalReading>()
         for (r in vm.repo.appleDaily("apple-health", "0000-01-01", "9999-12-31") +
             vm.repo.appleDaily("health-connect", "0000-01-01", "9999-12-31")) {

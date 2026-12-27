@@ -59,6 +59,12 @@ struct WorkoutDetailView: View {
     /// True when the zones bar came from imported WHOOP percentages (vs derived from raw strap HR).
     @State private var zonesFromImport = false
     @State private var loaded = false
+    /// What this sport usually does to the next morning (`ActivityUsualLine`), nil without a reliable figure.
+    @State private var usualLine: String?
+    /// The night after this workout (`SessionEchoCardView`).
+    @State private var echo: SessionEchoCard?
+    /// What sensors measured, the same route before and the lengths of a swim (`WorkoutMeasuresView`).
+    @State private var measures: WorkoutMeasuresCard?
     /// #516: computed from the recorded workout-end + post-workout HR window. nil when the workout was
     /// not intense enough or the strap did not record enough post-workout coverage.
     @State private var heartRateRecovery: HeartRateRecovery.Result?
@@ -132,13 +138,19 @@ struct WorkoutDetailView: View {
                                              elevation: elevationSeries)
             }
             hrCurveCard
+<<<<<<< HEAD
             partsCard
+=======
+            WorkoutMeasuresView(card: measures)
+>>>>>>> v13.2.0-dx
             workoutExportCard
             zonesCard
             heartRateRecoveryCard
             if let strain = row.strain {
                 effortCard(strain: strain)
             }
+            SessionEchoCardView(card: echo)
+            ActivityUsualLine(line: usualLine)
             SessionRPECard(startTs: row.startTs, sport: row.sport,
                            durationS: row.durationS ?? Double(row.endTs - row.startTs))
         }
@@ -150,7 +162,17 @@ struct WorkoutDetailView: View {
                 }
             }
         }
+<<<<<<< HEAD
         .task(id: row) { await load() }
+=======
+        .task { await load() }
+        .task { usualLine = await ActivityUsualLine.read(row: row, repo: repo) }
+        .task { echo = await SessionEchoCardView.read(startTs: row.startTs, repo: repo) }
+        .task {
+            measures = await WorkoutMeasuresView.read(row: row, repo: repo, maxHeartRate: Double(profile.hrMax),
+                                                      units: distanceUnitSystem)
+        }
+>>>>>>> v13.2.0-dx
     }
 
     // MARK: - Load
@@ -702,7 +724,7 @@ struct WorkoutDetailView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-        } else if loaded {
+        } else if loaded, row.avgHr == nil {
             NoopCard {
                 emptyNote("No heart-rate samples were recorded over this session's window.")
             }
@@ -840,7 +862,7 @@ struct WorkoutDetailView: View {
                         VStack(spacing: 0) {
                             // The session's Effort contribution ticks up to its value — the NOOP signature.
                             CountUpText(value: displayValue,
-                                        format: { String(format: "%.1f", $0) },
+                                        format: { UnitFormatter.localizedMark(String(format: "%.1f", $0)) },
                                         font: StrandFont.rounded(28),
                                         color: StrandPalette.textPrimary)
                                 .shadow(color: .black.opacity(0.5), radius: 5, y: 1)
@@ -892,8 +914,7 @@ struct WorkoutDetailView: View {
 
     private static let dateFmt: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "EEEE d MMM yyyy"
+        f.setLocalizedDateFormatFromTemplate("EEEEdMMMyyyy")
         return f
     }()
     /// #1821: routed through AppClock so the Clock format setting reaches this label. Was a `static
@@ -957,12 +978,19 @@ extension WorkoutDetailView {
                                              sport: recording.row.sport,
                                              elevation: elevationSeries)
             }
+            WorkoutMeasuresView(card: measures)
             forgeHeart
             partsCard
             forgeRecovery
+            SessionEchoCardView(card: echo)
+            ActivityUsualLine(line: usualLine)
             SessionRPECard(startTs: row.startTs, sport: row.sport,
                            durationS: row.durationS ?? Double(row.endTs - row.startTs))
             forgeExport
+            #if os(iOS)
+            // The wearer's own intervals.icu account, while one is connected and workout upload is on.
+            IntervalsICUWorkoutSendRow(row: row)
+            #endif
         }
         .toolbar {
             if showsDone {
@@ -971,7 +999,17 @@ extension WorkoutDetailView {
                 }
             }
         }
+<<<<<<< HEAD
         .task(id: row) { await load() }
+=======
+        .task { await load() }
+        .task { usualLine = await ActivityUsualLine.read(row: row, repo: repo) }
+        .task { echo = await SessionEchoCardView.read(startTs: row.startTs, repo: repo) }
+        .task {
+            measures = await WorkoutMeasuresView.read(row: row, repo: repo, maxHeartRate: Double(profile.hrMax),
+                                                      units: distanceUnitSystem)
+        }
+>>>>>>> v13.2.0-dx
     }
 
     /// "Sunday, 1 November · 18:36 to 20:03" in the reader's language.
@@ -1034,7 +1072,7 @@ extension WorkoutDetailView {
         }
         out.append(ForgeStat(label: String(localized: "kcal"), value: WorkoutEnergyDisplay.text(energy, marksEstimate: NoopVisualStyle.skin != .forge) ?? (energyPending ? "…" : "–"),
                              pending: energyPending && energy == nil))
-        if WorkoutCatalog.isOnFoot(row.sport) {
+        if WorkoutCatalog.isOnFoot(row.sport), stepsPending || steps != nil {
             out.append(ForgeStat(label: String(localized: "steps"), value: steps.map { grouped(Double($0.count)) } ?? "–",
                                  pending: stepsPending))
         }
@@ -1126,7 +1164,8 @@ extension WorkoutDetailView {
                     forgeZoneBand(z)
                 }
             }
-        } else if loaded {
+        } else if loaded, row.avgHr == nil {
+            // With an average from its source, "nothing was recorded" would contradict the figure above.
             NoopCard { emptyNote("No heart-rate samples were recorded over this session's window.") }
         }
     }

@@ -31,7 +31,7 @@ struct HoursVsNeededCard: View {
                 label: "Hours vs Needed",
                 value: pctValue(need.latest),
                 caption: tileCaption(latestDay: need.latestDay, latest: need.latest,
-                                     typical: need.typical, suffix: "%"),
+                                     typical: need.typical, suffix: UnitFormatter.percentSuffix),
                 accent: need.latest.map { StrandPalette.recoveryColor(min(100, $0)) } ?? StrandPalette.textPrimary,
                 sparkline: spark(need.series),
                 sparkColor: StrandPalette.restColor)
@@ -42,7 +42,7 @@ struct HoursVsNeededCard: View {
     // MARK: - Tile formatting (verbatim lift of the NightDetailCard "Hours vs Needed" tile helpers)
 
     private func pctValue(_ v: Double?) -> String {
-        v.map { "\(Int($0.rounded()))%" } ?? "—"
+        v.map { UnitFormatter.percent($0) } ?? "—"
     }
 
     /// #1946: a carried prior-day value is stamped "Carried · <date>" instead of "vs typical".
@@ -60,7 +60,7 @@ struct HoursVsNeededCard: View {
         let diff = latest - typical
         let sign = diff >= 0 ? "+" : "−"
         let mag = abs(diff)
-        let num = decimals == 0 ? "\(Int(mag.rounded()))" : String(format: "%.\(decimals)f", mag)
+        let num = decimals == 0 ? "\(Int(mag.rounded()))" : UnitFormatter.localizedMark(String(format: "%.\(decimals)f", mag))
         return String(localized: "\(sign)\(num)\(suffix) vs typical")
     }
 

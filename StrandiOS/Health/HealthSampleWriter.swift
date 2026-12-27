@@ -7,7 +7,7 @@ import WhoopStore
 /// process death between the Health transaction and local acknowledgement.
 @MainActor
 enum HealthSampleWriter {
-    static func query(type: HKSampleType, predicate: NSPredicate, store: HKHealthStore) async throws -> [HKSample] {
+    nonisolated static func query(type: HKSampleType, predicate: NSPredicate, store: HKHealthStore) async throws -> [HKSample] {
         try await HealthQueryWait.run(store) { continuation in
             let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit,
                                       sortDescriptors: nil) { _, samples, error in
@@ -19,7 +19,7 @@ enum HealthSampleWriter {
         }
     }
 
-    static func fingerprint(_ sample: HKSample) throws -> String {
+    nonisolated static func fingerprint(_ sample: HKSample) throws -> String {
         let value: String
         if let quantity = sample as? HKQuantitySample { value = quantity.quantity.description }
         else if let category = sample as? HKCategorySample { value = String(category.value) }
@@ -32,7 +32,9 @@ enum HealthSampleWriter {
                 String(sample.endDate.timeIntervalSince1970), value, String(decoding: encoded, as: UTF8.self)].joined(separator: "|")
     }
 
-    static func save(_ samples: [HKSample], store: HKHealthStore, db: WhoopStore) async throws -> Int {
+    /// `nonisolated`: the fingerprints, the versioned copies and the legacy sweep walk thousands of samples, and on
+    /// the main actor they were two of the remaining hangs in the iPhone trace of 2026-12-19.
+    nonisolated static func save(_ samples: [HKSample], store: HKHealthStore, db: WhoopStore) async throws -> Int {
         guard !samples.isEmpty else { return 0 }
         let ids = try samples.map { sample -> String in
             guard let id = (sample.metadata?[HKMetadataKeySyncIdentifier] as? String)
@@ -59,7 +61,8 @@ enum HealthSampleWriter {
             try Task.checkCancellation()
             let chunk = Array(pending[offset..<min(pending.count, offset + 5_000)])
             try await store.save(chunk.map { $0.0 })
-            HealthSyncStats.recordSaved(chunk.count)
+            let saved = chunk.count
+            await MainActor.run { HealthSyncStats.recordSaved(saved) }
             try await db.commitHealthExports(chunk.map { $0.1 })
         }
         // Metadata UUIDs do not enforce uniqueness. Retire only observed legacy objects AFTER the
@@ -87,7 +90,8 @@ enum HealthSampleWriter {
                 UserDefaults.standard.set(cleanRecord(previous: clean, windowStart: windowStart, now: now), forKey: cleanKey)
             } else {
                 try await store.delete(legacy)
-                HealthSyncStats.recordDeleted(legacy.count)
+                let deleted = legacy.count
+                await MainActor.run { HealthSyncStats.recordDeleted(deleted) }
                 UserDefaults.standard.removeObject(forKey: cleanKey)
             }
         }
@@ -98,7 +102,7 @@ enum HealthSampleWriter {
     /// rate samples, and runs on every save. Once a window has come back clean, the same span is skipped
     /// for a day. A save reaching further back than the clean span (a history repair) still sweeps, and
     /// the daily recheck covers legacy objects that come back, for example from a restored backup.
-    static let legacyCleanKeyPrefix = "health.legacyClean.v1."
+    nonisolated static let legacyCleanKeyPrefix = "health.legacyClean.v1."
     nonisolated static let legacyRecheckSeconds: Double = 86_400
 
     /// `clean` is `[earliest clean window start, time of that check]`, both Unix seconds.
@@ -117,7 +121,13 @@ enum HealthSampleWriter {
         return [windowStart, now]
     }
 
-    static func canonicalExternalKey(_ key: String) -> String {
+    nonisolated static func canonicalExternalKey(_ key: String) -> String {
+        // Only a four-part "noop:…" key can change; every other key is returned as it is without splitting it,
+        // since this runs over every sample NOOP ever wrote of a type.
+        // (A key with an empty segment still takes the long way: splitting drops it.)
+        let hasEmptySegment = key.hasPrefix(":") || key.hasSuffix(":") || key.contains("::")
+        if !hasEmptySegment,
+           !(key.hasPrefix("noop:") && key.utf8.lazy.filter({ $0 == UInt8(ascii: ":") }).count == 3) { return key }
         var parts = key.split(separator: ":").map(String.init)
         if parts.count == 4, parts.first == "noop", !["workout", "sleep", "hr", "diag"].contains(parts[1]) { parts.remove(at: 1) }
         return parts.joined(separator: ":")

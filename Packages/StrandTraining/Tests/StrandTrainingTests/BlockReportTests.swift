@@ -47,6 +47,19 @@ final class BlockReportTests: XCTestCase {
         XCTAssertEqual(report.setsByRegion[.arms], 1)
     }
 
+    /// Counted as the plan board counts: a squat set is one set for the legs, not one per leg muscle.
+    func testASquatSetIsOneSetForTheLegs() {
+        let squat = TrainingExercise(id: "squat", title: "Back Squat", mode: .weightReps,
+                                     primaryMuscleId: "quadriceps", secondaryMuscleIds: ["glutes", "hamstrings"],
+                                     equipmentIds: ["barbell"], source: .noop)
+        var workout = session("2026-11-10", sets: [(100, 5), (100, 5)])
+        workout.exercises[0].exerciseId = squat.id
+        let report = BlockReport.make(run: run(from: "2026-11-09", to: "2026-12-06"), workouts: [workout],
+                                      exercises: [squat.id: squat], sessionsPerWeek: nil, today: "2026-12-10")
+        XCTAssertEqual(report.workSets, 2)
+        XCTAssertEqual(report.setsByRegion[.legs], 2)
+    }
+
     func testWhatThePlanAskedForComesFromThePlanAndNotFromTheLog() {
         let report = BlockReport.make(run: run(from: "2026-11-09", to: "2026-12-06"),
                                       workouts: [], exercises: exercises, sessionsPerWeek: 3,

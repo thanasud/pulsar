@@ -82,7 +82,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.noop.R
 import com.noop.core.CoreJournal
-import com.noop.ui.forge.TimeChip
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -181,13 +180,13 @@ private fun JournalHairline(start: androidx.compose.ui.unit.Dp = 0.dp) =
 private fun amountText(value: Double?): String = value?.let(JournalFormat::number) ?: ""
 private fun parseAmount(text: String): Double? = text.replace(',', '.').trim().toDoubleOrNull()
 
-/** The symbol of an entry in a soft square of its category's colour. */
+/**
+ * The symbol of an entry on its section's menu-hue tile, as on the day page (the menu-colour rule of 2026-12-18,
+ * [com.noop.ui.forge.ForgeMenuIcon]).
+ */
 @Composable
-private fun EntryBadge(entry: CoreJournal.Entry?, size: androidx.compose.ui.unit.Dp = 36.dp) {
-    val tint = JournalTint.category(entry?.category ?: "")
-    Box(Modifier.size(size).clip(RoundedCornerShape(10.dp)).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-        Icon(journalSymbol(entry?.symbol), contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.5f))
-    }
+private fun EntryBadge(entry: CoreJournal.Entry?) {
+    com.noop.ui.forge.ForgeMenuIcon(journalSymbol(entry?.symbol), JournalTint.menuSymbol(entry?.category))
 }
 
 // MARK: - Entry editor
@@ -335,10 +334,13 @@ internal fun JournalEntryEditor(state: JournalBookState, row: CoreJournal.Row, f
                         JournalPrimaryButton(stringResource(R.string.jb_save)) { scope.launch { saveIntake(target); onDismiss() } }
                         if (target is JournalFocus.Intake) {
                             Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable {
-                                    scope.launch {
-                                        state.removeIntakeNow(target.id)
-                                        if ((state.intakes[row.id] ?: emptyList()).isEmpty()) onDismiss() else selected = null
-                                    }
+                                    // Through the shared undo bar (decision 7, 2026-12-17): the intake leaves at once.
+                                    val label = listOfNotNull(entry?.name ?: row.id,
+                                        intakes.firstOrNull { it.id == target.id }?.let { i ->
+                                            i.amount?.let { JournalFormat.amount(it, entry?.unitName(it) ?: i.unit) } })
+                                        .joinToString(", ")
+                                    state.removeIntakeWithUndo(target.id, label)
+                                    if ((state.intakes[row.id] ?: emptyList()).isEmpty()) onDismiss() else selected = null
                                 }, contentAlignment = Alignment.Center) {
                                 Text(stringResource(if (intakes.size > 1) R.string.jb_remove_this_one else R.string.jb_remove),
                                     style = NoopType.subhead, fontWeight = FontWeight.Medium, color = Palette.metricRose)
@@ -346,6 +348,8 @@ internal fun JournalEntryEditor(state: JournalBookState, row: CoreJournal.Row, f
                         }
                     }
                 }
+                // The bar shows in the sheet while it stays open; closing it leaves the bar to the journal page below.
+                com.noop.ui.forge.ForgeUndoBarHost(state.undo, commitsOnLeave = false)
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(true, false).forEach { value ->
@@ -577,7 +581,7 @@ private fun TimeBlock(tint: Color, hasTime: Boolean, minute: Int, onHasTime: (Bo
     val label = stringResource(R.string.jb_time)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         JournalOverline(label, modifier = Modifier.weight(1f))
-        if (hasTime) TimeChip(minute, label, onMinute)
+        if (hasTime) TimeChip(minute, label, onPicked = onMinute)
         Switch(checked = hasTime, onCheckedChange = onHasTime,
             colors = SwitchDefaults.colors(checkedTrackColor = tint, checkedThumbColor = Palette.surfaceBase))
     }
@@ -643,7 +647,7 @@ internal fun JournalWordingsSheet(state: JournalBookState, onDismiss: () -> Unit
         state.askedAs.keys.sortedBy { journalName(state, it).lowercase() }.forEach { id ->
             val entry = state.entries[id]
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                JournalOverline(entry?.name ?: id, entry?.symbol?.let(::journalSymbol), JournalTint.category(entry?.category ?: ""))
+                JournalOverline(entry?.name ?: id, entry?.symbol?.let(::journalSymbol))
                 JournalList {
                     (state.askedAs[id] ?: emptyList()).forEachIndexed { index, item ->
                         if (index > 0) JournalHairline()
@@ -706,7 +710,8 @@ internal fun JournalCatalogSheet(state: JournalBookState, mode: JournalCatalogMo
                 val rows = entries.filter { it.category == category }.sortedBy { it.sortIndex }
                 if (rows.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        JournalOverline(rows[0].categoryName, JournalTint.symbol(category), JournalTint.category(category))
+                        JournalOverline(rows[0].categoryName, JournalTint.symbol(category),
+                                        symbolTint = JournalTint.menuSymbol(category))
                         JournalList {
                             rows.forEachIndexed { index, entry ->
                                 if (index > 0) JournalHairline()
@@ -760,7 +765,7 @@ internal fun JournalCatalogSheet(state: JournalBookState, mode: JournalCatalogMo
 @Composable
 private fun SuggestionCard(state: JournalBookState) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        JournalOverline(stringResource(R.string.jb_worth_adding), Icons.Rounded.AutoAwesome, Palette.accent)
+        JournalOverline(stringResource(R.string.jb_worth_adding), Icons.Rounded.AutoAwesome)
         JournalPanel(padding = 16.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 state.suggestions.forEach { s ->
@@ -1111,7 +1116,7 @@ internal fun JournalEntryPicker(entries: List<CoreJournal.Entry>, onPick: (Strin
             } else {
                 Row(Modifier.fillMaxWidth().clickable { onPick(entry.id, null); onDismiss() }.padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    EntryBadge(entry, 32.dp)
+                    EntryBadge(entry)
                     Text(entry.name, style = NoopType.subhead, color = Palette.textPrimary, modifier = Modifier.weight(1f))
                     Text(entry.categoryName, style = NoopType.footnote, color = Palette.textTertiary)
                 }

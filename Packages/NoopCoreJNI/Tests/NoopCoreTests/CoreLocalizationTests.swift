@@ -8,7 +8,36 @@ import XCTest
 final class CoreLocalizationTests: XCTestCase {
     override func tearDown() {
         CoreLocalization.load(nil, language: nil)
+        CoreLocalization.setConventions(region: nil, uses24Hour: nil)
         super.tearDown()
+    }
+
+    /// Foundation on Android answers `en_001` whatever the phone says, so the host's tag and region decide.
+    func testTheLocaleOfCoreTextComesFromTheHost() {
+        func locale(_ tag: String?, _ region: String?) -> Locale {
+            CoreLocalization.load(nil, language: tag)
+            CoreLocalization.setConventions(region: region, uses24Hour: nil)
+            return CoreLocalization.locale
+        }
+        XCTAssertEqual(locale("de-DE", "DE").identifier, "de_DE")
+        XCTAssertEqual(locale("de", "").decimalSeparator, ",", "no region is the language alone, not 001")
+        XCTAssertEqual(locale("en-US", "US").decimalSeparator, ".")
+        XCTAssertEqual(locale("zh-Hant-TW", "TW").language.maximalIdentifier, "zh-Hant-TW", "Foundation may shorten it to zh_TW")
+        XCTAssertEqual(locale(nil, nil).identifier, "en")
+        CoreLocalization.setConventions(region: "DE", uses24Hour: true)
+        XCTAssertEqual(CoreLocalization.uses24Hour, true)
+    }
+
+    /// A format that names no locale takes the app's; one that names its own keeps it.
+    func testUnnamedFormatsFollowTheAppAndNamedOnesStay() {
+        XCTAssertEqual(CoreFormatLocale.resolved(.autoupdatingCurrent), AppLanguage.activeLocale)
+        XCTAssertEqual(CoreFormatLocale.resolved(.autoupdatingCurrent, clock: true), AppClock.formattingLocale)
+        XCTAssertEqual(CoreFormatLocale.resolved(Locale(identifier: "ja_JP")).identifier, "ja_JP")
+        // Through shared code, where this module's overloads stand in front of Foundation's.
+        let day = Date(timeIntervalSince1970: 1_798_000_000)
+        let style = Date.FormatStyle.dateTime.day().month(.abbreviated).locale(AppClock.formattingLocale)
+        XCTAssertEqual(LongTermFormat.shortDate(day), style.format(day))
+        XCTAssertEqual(HevyFormat.groupedKg(1_234), IntegerFormatStyle<Int>(locale: AppLanguage.activeLocale).format(1_234))
     }
 
     /// Foods are named in the host's language; German only where the host says so (discussion 70).

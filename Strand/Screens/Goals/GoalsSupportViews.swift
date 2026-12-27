@@ -4,8 +4,7 @@ import StrandAnalytics
 
 // MARK: - Explainer (design §8.1)
 
-/// Four pages on how goals work, each led by the real building blocks rather than pictures, so what is
-/// learned here is exactly what Today shows. Opens once on the first visit of the overview, then from
+/// Five pages on how goals work, using the same building blocks as Today. Opens once on the first visit of the overview, then from
 /// its "?" button.
 struct GoalsIntroSheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -20,7 +19,12 @@ struct GoalsIntroSheet: View {
                 TabView(selection: $page) {
                     introPage(title: "Your goals belong together",
                               text: "A long-term goal, the month that serves it and the week you can change today.") {
-                        chainDemo
+                        VStack(alignment: .leading, spacing: NoopMetrics.gap) {
+                            GoalHeroImage(name: "goalJourneyPhoto")
+                                .frame(height: NoopMetrics.tileHeight)
+                                .clipShape(RoundedRectangle(cornerRadius: NoopMetrics.groupedRadius))
+                            chainDemo
+                        }
                     }.tag(0)
                     introPage(title: "How to read the bar",
                               text: "The mark moves through the week and shows where your plan stands today. If the bar is longer, you are ahead.") {

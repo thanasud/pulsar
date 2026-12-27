@@ -132,6 +132,7 @@ internal fun ForgeHevyCard(onRoutines: () -> Unit) {
 @Composable
 private fun HevyAutoImportChoice() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var interval by remember { mutableStateOf(CoreHevyImport.autoInterval(context)) }
     val blocked = remember(interval) { CoreHevyImport.autoBlocked(context) }
     Spacer(Modifier.height(ForgeMetrics.space2))
@@ -142,7 +143,7 @@ private fun HevyAutoImportChoice() {
             FilterChip(selected = interval == value, label = { Text(stringResource(label)) }, onClick = {
                 interval = value
                 CoreHevyImport.setAutoInterval(context, value)
-                runCatching { com.noop.ui.HevyAutoImportScheduler.reschedule(context) }
+                scope.launch(Dispatchers.IO) { runCatching { com.noop.ui.HevyAutoImportScheduler.reschedule(context) } }
             })
         }
     }

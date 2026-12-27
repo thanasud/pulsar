@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w2_accuracy_title">Quão preciso é o Forge?</string>
+    <string name="w2_accuracy_settings_detail">O que foi verificado num laboratório do sono e o que não foi.</string>
+    <string name="w2_accuracy_onboarding_link">Quão preciso é isto? Lê mais aqui</string>
+</resources>

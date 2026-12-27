@@ -174,6 +174,9 @@ public struct TrendChart: View {
     /// curve and the top axis label clear of the plot clip (see #974); done purely in data space
     /// so it needs no macOS14/iOS17 plot-dimension padding API — works on our macOS13/iOS16 floor.
     public var yDomain: ClosedRange<Double>?
+    /// A day the series changes its origin at, drawn as a thin dashed vertical rule. The caller labels it beside the
+    /// chart; nil (the default) draws nothing.
+    public var boundaryDate: Date?
     /// Optional elapsed time window for a workout trace, with workout-relative tick labels.
     public var workoutTimeAxis: ClosedRange<Date>?
 
@@ -234,7 +237,8 @@ public struct TrendChart: View {
         workoutTimeAxis: ClosedRange<Date>? = nil,
         yAxisStep: Double? = nil,
         showsBarValues: Bool = false,
-        largeSelection: Bool = false
+        largeSelection: Bool = false,
+        boundaryDate: Date? = nil
     ) {
         self.yAxisLabel = yAxisLabel
         self.segmentColors = segmentColors
@@ -259,6 +263,7 @@ public struct TrendChart: View {
         self.yAxisStep = yAxisStep
         self.showsBarValues = showsBarValues
         self.largeSelection = largeSelection
+        self.boundaryDate = boundaryDate
         let avg = sorted.isEmpty
             ? valueRange.lowerBound
             : sorted.map(\.value).reduce(0, +) / Double(sorted.count)
@@ -402,6 +407,11 @@ public struct TrendChart: View {
                 RuleMark(y: .value("Baseline", baselineValue))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                     .foregroundStyle(.secondary.opacity(0.45))
+            }
+            if let boundaryDate {
+                RuleMark(x: .value("Date", boundaryDate))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                    .foregroundStyle(StrandPalette.textSecondary)
             }
             if showsBars {
                 // Bar mode: one BarMark per (down-sampled) sample, from the baseline, coloured by SAMPLING

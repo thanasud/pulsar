@@ -263,11 +263,17 @@ internal fun WeightSettingsPage(settings: CoreWeight.Settings, rates: CoreWeight
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onBack) { Text(stringResource(R.string.forge_lay_cancel)) }
             TextButton(onClick = {
-                BodyMeasurementReminder.setDaily(context, minutes, reminderDays)
-                if (reminderOn != BodyMeasurementReminder.dailyEnabled(context)) {
-                    denied = !BodyMeasurementReminder.setEnabled(context, reminderOn, daily = true)
+                val app = context.applicationContext
+                val on = reminderOn
+                val kept = s.copy(manualWishKgPerWeek = if (manualOn) Math.round(manualKg * 10) / 10.0 else null)
+                var refused = false
+                // Arming the reminder asks the core for the next day, so it runs behind the tap.
+                ForgeWrites.run(after = { denied = refused; if (!refused) onSave(kept) }) {
+                    BodyMeasurementReminder.setDaily(app, minutes, reminderDays)
+                    if (on != BodyMeasurementReminder.dailyEnabled(app)) {
+                        refused = !BodyMeasurementReminder.setEnabled(app, on, daily = true)
+                    }
                 }
-                if (!denied) onSave(s.copy(manualWishKgPerWeek = if (manualOn) Math.round(manualKg * 10) / 10.0 else null))
             }) { Text(stringResource(R.string.wt_done), fontWeight = FontWeight.SemiBold) }
         }
     }

@@ -3,6 +3,7 @@ import StrandDesign
 
 struct LiveWorkoutMetricsPage: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var liveHR: LiveHeartRate
 
     var body: some View {
         ScrollView {
@@ -17,7 +18,7 @@ struct LiveWorkoutMetricsPage: View {
                             zone: bpm.map { model.workoutZoneSet.zoneNumber(forBPM: Double($0)) } ?? 0,
                             avgHr: model.activeWorkout?.avgHr ?? 0, peakHr: model.activeWorkout?.peakHr ?? 0)
                     }
-                    LiveWorkoutEffortRow(strain: model.activeWorkout?.liveStrain ?? 0, hasHeartRate: model.bpm != nil)
+                    LiveWorkoutEffortRow(strain: model.activeWorkout?.liveStrain ?? 0, hasHeartRate: model.workoutLiveBpm != nil)
                     LiveWorkoutRouteCard(recorder: model.gpsRecorder, isEnabled: model.activeWorkoutUsesGPS)
                     LiveWorkoutSensorCard()
                 }

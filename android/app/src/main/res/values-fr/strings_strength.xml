@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings pages of the strength logger. -->
+<resources>
+    <string name="strength_warmup_steps">Étapes d’échauffement</string>
+    <string name="strength_rest_timer">Minuteur de repos</string>
+    <string name="strength_owned_weights">Mes charges</string>
+    <string name="strength_timed_done_title">Série terminée</string>
+    <string name="strength_timed_done_body">Ta série chronométrée est prête à être terminée.</string>
+</resources>

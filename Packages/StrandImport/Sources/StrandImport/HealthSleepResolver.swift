@@ -20,6 +20,24 @@ public enum HealthSleepResolver {
         public let deep: Double
         public let rem: Double
         public let core: Double
+        /// First and last moment of the chosen writer's night (asleep or awake), so a caller can store the
+        /// night as a session instead of only as minutes per day.
+        public let start: Date
+        public let end: Date
+        /// The night as non-overlapping stage spans in time order, resolved with the same rule as the
+        /// minute totals (awake wins a conflict, a specific stage beats an unspecified block). Gaps between
+        /// the writer's samples inside the night are reported as awake.
+        public let spans: [Span]
+    }
+
+    /// One resolved stretch of a night.
+    public struct Span: Equatable, Sendable {
+        public let start: Date
+        public let end: Date
+        public let stage: Stage
+        public init(start: Date, end: Date, stage: Stage) {
+            self.start = start; self.end = end; self.stage = stage
+        }
     }
 
     private struct Candidate {
@@ -77,10 +95,22 @@ public enum HealthSleepResolver {
             }).sorted()
             var deep = 0.0, rem = 0.0, core = 0.0
             var wake: Date?
+            var spans: [Span] = []
+            func appendSpan(_ start: Date, _ end: Date, _ stage: Stage) {
+                if let last = spans.last, last.stage == stage, last.end == start {
+                    spans[spans.count - 1] = Span(start: last.start, end: end, stage: stage)
+                } else {
+                    spans.append(Span(start: start, end: end, stage: stage))
+                }
+            }
             for (start, end) in zip(boundaries, boundaries.dropFirst()) {
                 let covering = selected.filter { $0.start < end && $0.end > start }
                 // Awake wins a conflict; specific stages supersede an encompassing unspecified block.
-                guard let stage = covering.map(\.stage).max(by: { $0.rawValue < $1.rawValue }) else { continue }
+                guard let stage = covering.map(\.stage).max(by: { $0.rawValue < $1.rawValue }) else {
+                    appendSpan(start, end, .awake)
+                    continue
+                }
+                appendSpan(start, end, stage)
                 let minutes = end.timeIntervalSince(start) / 60
                 switch stage {
                 case .deep: deep += minutes; wake = end
@@ -90,7 +120,11 @@ public enum HealthSleepResolver {
                 }
             }
             guard let wake else { return nil }
-            return Night(wake: wake, asleep: deep + rem + core, deep: deep, rem: rem, core: core)
+            // Trailing awake after the last sleep is not part of the night the totals describe.
+            while let last = spans.last, last.stage == .awake { spans.removeLast() }
+            while let first = spans.first, first.stage == .awake { spans.removeFirst() }
+            return Night(wake: wake, asleep: deep + rem + core, deep: deep, rem: rem, core: core,
+                         start: spans.first?.start ?? candidate.start, end: wake, spans: spans)
         }
     }
 }

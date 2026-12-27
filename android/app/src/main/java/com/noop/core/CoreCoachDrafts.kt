@@ -39,10 +39,10 @@ object CoreCoachDrafts {
     }
 
     private fun JSONObject.str(k: String) = if (!has(k) || isNull(k)) null else optString(k).takeIf { it.isNotEmpty() }
-    private fun JSONArray?.strings() = (0 until (this?.length() ?: 0)).map { this!!.getString(it) }
+    private fun JSONArray?.strings() = this.jsonStrings()
     private fun labels(o: JSONObject?) = o?.keys()?.asSequence()?.associateWith { o.getString(it) } ?: emptyMap()
-    private fun exercises(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it).let { e ->
-        Exercise(e.getString("title"), e.str("superset"), e.optJSONArray("sets").strings(), e.str("rest"), e.str("notes")) } }
+    private fun exercises(a: JSONArray?) = a.jsonObjects().map { e ->
+        Exercise(e.getString("title"), e.str("superset"), e.optJSONArray("sets").strings(), e.str("rest"), e.str("notes")) }
 
     internal fun parse(o: JSONObject): Drafts {
         val routine = o.optJSONObject("routine")?.let { r ->
@@ -53,9 +53,9 @@ object CoreCoachDrafts {
         val workout = o.optJSONObject("workout")?.let { w ->
             val cards = w.optJSONArray("cards")
             Workout(w.getString("id"), w.getString("header"),
-                    (0 until (cards?.length() ?: 0)).map { cards!!.getJSONObject(it).let { c ->
+                    cards.jsonObjects().map { c ->
                         WorkoutCard(c.getString("label"), c.getString("title"), c.getString("date"),
-                                    exercises(c.optJSONArray("exercises")), c.getString("volume")) } },
+                                    exercises(c.optJSONArray("exercises")), c.getString("volume")) },
                     w.str("createNote"), w.str("error"))
         }
         return Drafts(routine, workout, o.str("goalId"), o.str("sent"), o.str("error"), labels(o.optJSONObject("labels")))
@@ -90,8 +90,8 @@ object CoreCoachDrafts {
         return runCatching { parseReview(JSONObject(raw)) }.getOrNull()
     }
 
-    private fun choices(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it).let { c ->
-        Choice(c.getString("id"), c.getString("label"), c.optBoolean("on")) } }
+    private fun choices(a: JSONArray?) = a.jsonObjects().map { c ->
+        Choice(c.getString("id"), c.getString("label"), c.optBoolean("on")) }
 
     internal fun parseReview(o: JSONObject): Review {
         val goal = o.optJSONObject("goal")?.let { g ->
@@ -102,19 +102,19 @@ object CoreCoachDrafts {
                  choices(g.optJSONArray("tags")), g.str("safetyWarning"), g.str("volumeWarning"))
         }
         val r = o.optJSONArray("routines")
-        val routines = (0 until (r?.length() ?: 0)).map { r!!.getJSONObject(it).let { x ->
+        val routines = r.jsonObjects().map { x ->
             val e = x.getJSONObject("edit")
             val days = e.optJSONArray("weekdays")
             ReviewRoutine(x.getString("id"), x.getString("title"), x.optString("detail"), x.optString("linked"),
                           x.optBoolean("selected"), x.optBoolean("unavailable"),
                           RoutineEdit(e.optString("title"), e.optString("kind"), e.optInt("steps"), e.optString("sports"),
                                       e.optInt("minutes"), e.optBoolean("hasMinimum"), e.optBoolean("daily"),
-                                      (0 until (days?.length() ?: 0)).map { days!!.getInt(it) }, e.optJSONArray("goalIds").strings()))
-        } }
+                                      days.jsonInts(), e.optJSONArray("goalIds").strings()))
+        }
         val p = o.optJSONArray("periods")
-        val periods = (0 until (p?.length() ?: 0)).map { p!!.getJSONObject(it).let { x ->
+        val periods = p.jsonObjects().map { x ->
             Period(x.getString("id"), x.getString("title"), x.str("sports"), x.str("serves"), x.getString("amount"),
-                   x.str("note"), x.optBoolean("selected")) } }
+                   x.str("note"), x.optBoolean("selected")) }
         return Review(o.optBoolean("open"), o.optString("title"), o.optString("rationale"), goal, routines, periods,
                       choices(o.optJSONArray("goals")), o.optBoolean("canApply"), o.str("ask"), o.optBoolean("keepBoth"),
                       o.str("error"), o.optBoolean("applied"), labels(o.optJSONObject("labels")))

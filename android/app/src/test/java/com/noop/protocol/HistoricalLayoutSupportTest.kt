@@ -117,8 +117,17 @@ class HistoricalLayoutSupportTest {
         )) {
             assertEquals(
                 HistoricalLayoutSupport.SUPPORTED,
-                historicalLayoutSupport(25, DeviceFamily.WHOOP4, hr, grav, ppg),
+                historicalLayoutSupport(24, DeviceFamily.WHOOP4, hr, grav, ppg),
             )
         }
+    }
+
+    /** A v25 record holds optical windows only, so a strap that writes nothing else hears why no night was staged. */
+    @Test
+    fun whoop4V25SaysThatItCarriesNothingToStageFrom() {
+        assertEquals(
+            HistoricalLayoutSupport.DECODES_WITHOUT_NAMED_SIGNAL,
+            historicalLayoutSupport(25, DeviceFamily.WHOOP4, false, false, true),
+        )
     }
 }

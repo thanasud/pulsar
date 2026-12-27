@@ -1,33 +1,14 @@
 import XCTest
+#if NOOP_CORE_TESTS
+@testable import NoopCore
+#else
 @testable import Strand
+#endif
 
-/// Guards the merge in `refreshModels()` against turning "no model chosen yet" into a selectable
-/// entry.
-///
-/// The Custom provider is the only one whose `defaultModel` is empty — the user is meant to pick from
-/// the server's own list. That makes `model == ""` a completely normal state, and exactly the state a
-/// user is in the moment they point Custom at a hosted gateway (OpenRouter) and tap Connect. The merge
-/// keeps the current model in the list so a hand-typed id isn't lost, but an empty id must not qualify:
-/// `connectCustom()` then defaults to `availableModels.first`, would select the empty string, and the
-/// request goes out with `"model": ""` — which servers reject with a 400 that reads like a user error
-/// but isn't.
+/// A blank custom model must never become a selectable row. Connect adopts the first real ID,
+/// while a manually entered model survives a server that does not list it.
 @MainActor
-final class AICoachEmptyModelMergeTests: XCTestCase {
-
-    /// Custom resolves to an empty (but non-nil) key, so `refreshModels()` gets past its key gate and
-    /// reaches the injected fetch without touching the Keychain or the network.
-    ///
-    /// State is forced rather than assumed: the engine restores provider and model from UserDefaults,
-    /// which is process-wide and therefore shared with every other test in the run. Assigning `provider`
-    /// alone is not enough — its didSet (which resets the model) only fires when the value actually
-    /// changes, so an earlier test that already stored `.custom` would leave its model in place.
-    private func makeCustomEngine(deviceId: String) -> AICoachEngine {
-        let engine = AICoachEngine(repo: Repository(deviceId: deviceId))
-        engine.provider = .custom
-        engine.model = ""
-        engine.availableModels = []
-        return engine
-    }
+final class AICoachEmptyModelMergeTests: CoachModelTestCase {
 
     /// The premise, checked against the provider itself rather than a mutated engine: Custom really does
     /// ship with no model and no options, so `model == ""` is a legitimate state and not a bug upstream.
@@ -38,10 +19,10 @@ final class AICoachEmptyModelMergeTests: XCTestCase {
     }
 
     /// The regression: refreshing while nothing is selected must not seed the list with "".
-    func testRefreshWithNoModelSelectedDoesNotInsertAnEmptyEntry() async {
-        let engine = makeCustomEngine(deviceId: "test-empty-merge")
+    func testRefreshWithNoModelSelectedDoesNotInsertAnEmptyEntry() async throws {
+        let engine = try await makeEngine()
         engine.fetchModelsOverride = { _, _ in
-            ["openai/gpt-4o", "anthropic/claude-opus-4.1"]
+            ModelListing(ids: ["openai/gpt-4o", "anthropic/claude-opus-4.1"])
         }
 
         await engine.refreshModels()
@@ -51,27 +32,22 @@ final class AICoachEmptyModelMergeTests: XCTestCase {
         XCTAssertEqual(engine.availableModels.count, 2)
     }
 
-    /// The consequence that actually bit: `connectCustom()` defaults to `availableModels.first`, so a
-    /// leading "" would leave the model empty and the request would 400. The first entry must be real.
-    func testFirstEntryIsARealModelSoTheConnectDefaultPicksOne() async {
-        let engine = makeCustomEngine(deviceId: "test-empty-first")
+    func testFirstCustomModelIsSelectedWhenThereIsNoChoiceYet() async throws {
+        let engine = try await makeEngine()
         engine.fetchModelsOverride = { _, _ in
-            ["openai/gpt-4o", "anthropic/claude-opus-4.1"]
+            ModelListing(ids: ["openai/gpt-4o", "anthropic/claude-opus-4.1"])
         }
 
         await engine.refreshModels()
 
-        let first = try? XCTUnwrap(engine.availableModels.first)
-        XCTAssertNotNil(first)
-        XCTAssertFalse((first ?? "").isEmpty,
-                       "connectCustom() takes availableModels.first as its default — it must be usable")
+        XCTAssertEqual(engine.model, "openai/gpt-4o")
     }
 
     /// Whitespace is empty too: a model of " " is no more sendable than "".
-    func testWhitespaceOnlyModelIsNotPreservedEither() async {
-        let engine = makeCustomEngine(deviceId: "test-whitespace-merge")
+    func testWhitespaceOnlyModelIsNotPreservedEither() async throws {
+        let engine = try await makeEngine()
         engine.model = "   "
-        engine.fetchModelsOverride = { _, _ in ["openai/gpt-4o"] }
+        engine.fetchModelsOverride = { _, _ in ModelListing(ids: ["openai/gpt-4o"]) }
 
         await engine.refreshModels()
 
@@ -81,8 +57,8 @@ final class AICoachEmptyModelMergeTests: XCTestCase {
 
     /// Second line of defence: a model can still end up unset (a failed fetch, a server with an empty
     /// catalogue). Sending then must name the cause instead of forwarding the provider's opaque 400.
-    func testSendingWithNoModelAsksTheUserToPickOneInsteadOfCallingTheProvider() async {
-        let engine = makeCustomEngine(deviceId: "test-send-no-model")
+    func testSendingWithNoModelAsksTheUserToPickOneInsteadOfCallingTheProvider() async throws {
+        let engine = try await makeEngine()
         XCTAssertEqual(engine.model, "", "precondition: no model selected")
         // `send` refuses at egress while the Coach master switch is off (#2269), so turn it on here.
         let defaults = UserDefaults.standard
@@ -105,10 +81,10 @@ final class AICoachEmptyModelMergeTests: XCTestCase {
 
     /// The merge's real purpose, which must survive the fix: an id the user typed by hand stays in the
     /// list even when the server's own catalogue doesn't mention it.
-    func testHandTypedModelIsStillPreservedWhenTheServerDoesNotListIt() async {
-        let engine = makeCustomEngine(deviceId: "test-keep-typed")
+    func testHandTypedModelIsStillPreservedWhenTheServerDoesNotListIt() async throws {
+        let engine = try await makeEngine()
         engine.setCustomModel("my-local-llama")
-        engine.fetchModelsOverride = { _, _ in ["openai/gpt-4o"] }
+        engine.fetchModelsOverride = { _, _ in ModelListing(ids: ["openai/gpt-4o"]) }
 
         await engine.refreshModels()
 

@@ -242,12 +242,16 @@ public struct WatchStateBundle: Codable, Equatable, Sendable {
         /// "kg" or "lb".
         public var weightUnit: String
         public var latestWeightKg: Double?
-        public init(hrMax: Int?, restingHr: Int?, zones: [Zone], weightUnit: String, latestWeightKg: Double?) {
+        /// "km" or "mi", as the phone shows distances. Nil from an older phone (the watch's region then decides).
+        public var distanceUnit: String?
+        public init(hrMax: Int?, restingHr: Int?, zones: [Zone], weightUnit: String, latestWeightKg: Double?,
+                    distanceUnit: String? = nil) {
             self.hrMax = hrMax
             self.restingHr = restingHr
             self.zones = zones
             self.weightUnit = weightUnit
             self.latestWeightKg = latestWeightKg
+            self.distanceUnit = distanceUnit
         }
 
         /// The zone a heart rate falls in, nil outside every zone or without zones.

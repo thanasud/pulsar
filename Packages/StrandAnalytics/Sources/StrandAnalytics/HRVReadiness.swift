@@ -2,12 +2,12 @@ import Foundation
 
 // HRVReadiness.swift — OPT-IN experimental "HRV readiness (Plews/Altini)" tier readout.
 //
-// The Kotlin twin is android/.../analytics/HRVReadiness.kt. Cross-platform parity is the contract: every
-// constant, gate, and formula here must stay byte-identical to that source.
+// Android reads it through the core (`hrv.week`); there is no Kotlin copy.
 //
-// This is a PURE, deterministic, DB-free engine and it does NOT change the default Charge/ring in any way
-// — it is only surfaced (read-only) behind the PuffinExperiment `noopHrvReadiness` flag (off by default)
-// and feeds NO downstream gate. It reimplements the endurance-science "smallest worthwhile change" (SWC)
+// This is a PURE, deterministic, DB-free engine and it does NOT change the default Charge/ring in any way. The
+// HRV page's weekly line reads its band through `HRVWeek`, which places the nights on the calendar; the Test
+// Centre readout behind the PuffinExperiment `noopHrvReadiness` flag shows the same reading. It feeds NO
+// downstream gate. It reimplements the endurance-science "smallest worthwhile change" (SWC)
 // reading of nightly HRV popularised by Plews et al. and Marco Altini: work in the LOG domain (ln RMSSD is
 // closer to normal and stabilises variance), compare a short 7-night rolling baseline against a longer
 // personal normal band (±0.5 SD), and read the tier off where the short baseline sits relative to that
@@ -26,7 +26,7 @@ import Foundation
 // This is a rough / early experiment: it is NOT yet validated against varying real data (n=1). Outputs are
 // APPROXIMATE wellness estimates, not medical advice.
 
-/// Where tonight's 7-night HRV baseline sits vs the personal normal band. Mirrors Kotlin `ReadinessTier`.
+/// Where tonight's 7-night HRV baseline sits vs the personal normal band.
 public enum ReadinessTier: String, Equatable, Sendable {
     case primed
     case normal
@@ -34,7 +34,7 @@ public enum ReadinessTier: String, Equatable, Sendable {
 }
 
 /// Result of an `HRVReadiness.evaluate` pass. All `*Ms` fields are back in milliseconds (exp of the log
-/// domain the engine works in). Mirrors Kotlin `HRVReadinessResult`.
+/// domain the engine works in).
 public struct HRVReadinessResult: Equatable, Sendable {
     /// Tier from the SWC comparison of the 7-night baseline against the personal normal band.
     public let tier: ReadinessTier
@@ -58,10 +58,10 @@ public struct HRVReadinessResult: Equatable, Sendable {
     }
 }
 
-/// OPT-IN experimental HRV-readiness (Plews/Altini SWC) engine. Mirrors Kotlin `HRVReadiness`.
+/// OPT-IN experimental HRV-readiness (Plews/Altini SWC) engine.
 public enum HRVReadiness {
 
-    // MARK: - Constants (name them; mirror Kotlin exactly)
+    // MARK: - Constants
 
     /// Short rolling baseline window (nights) — the Plews/Altini 7-night HRV baseline.
     public static let rollWindow: Int = 7
@@ -82,6 +82,21 @@ public enum HRVReadiness {
     /// instead of an ULP-fragile zero-width one (baseline7 and longMean are both the mean of the same
     /// constant here, but can differ by a float ULP, which a zero-width band would flip to primed/suppressed).
     public static let longSDFloor: Double = 1e-9
+
+    // MARK: - The personal normal band
+
+    /// The usual range of an average week, in the log domain: the mean of the long window ± `swcK` of its SD.
+    /// `logNights` are the ln RMSSD of the valid nights, oldest first; nil below `minNights` of them.
+    static func usualBand(logNights ell: [Double]) -> (mean: Double, sd: Double, low: Double, high: Double)? {
+        guard ell.count >= minNights else { return nil }
+        // Long personal-normal window: longWindow if we have that many valid nights, else the 30-night fallback.
+        let longEll = Array(ell.suffix(ell.count >= longWindow ? longWindow : longWindowFallback))
+        let mean = RecoveryForecaster.mean(longEll)
+        // Floored so a flat history gives a deterministic tiny band rather than an ULP-fragile zero-width one.
+        let sd = max(RecoveryForecaster.sampleSD(longEll), longSDFloor)
+        // Smallest-worthwhile-change band (±0.5 SD in the log domain).
+        return (mean, sd, mean - swcK * sd, mean + swcK * sd)
+    }
 
     // MARK: - Evaluate
 
@@ -106,20 +121,10 @@ public enum HRVReadiness {
         // 7-night rolling baseline (the short, robust HRV baseline).
         let baseline7 = RecoveryForecaster.mean(Array(ell.suffix(rollWindow)))
 
-        // Long personal-normal window: longWindow if we have that many valid nights, else the 30-night fallback.
-        let longWin = valid.count >= longWindow ? longWindow : longWindowFallback
-        let longEll = Array(ell.suffix(longWin))
-        let longMean = RecoveryForecaster.mean(longEll)
-        // SD over the long window; if fewer than 2 long nights, fall back to the 7-night SD; floored so a
-        // flat history gives a deterministic tiny band rather than an ULP-fragile zero-width one.
-        let longSDraw = longEll.count >= 2 ? RecoveryForecaster.sampleSD(longEll)
-                                           : RecoveryForecaster.sampleSD(Array(ell.suffix(rollWindow)))
-        let longSD = max(longSDraw, longSDFloor)
-
-        // Smallest-worthwhile-change band (±0.5 SD in the log domain).
-        let swcHalf = swcK * longSD
-        let normalLow = longMean - swcHalf
-        let normalHigh = longMean + swcHalf
+        guard let band = usualBand(logNights: ell) else { return nil }
+        let longMean = band.mean
+        let normalLow = band.low
+        let normalHigh = band.high
 
         // Tier: above the band -> primed; inside (inclusive of the low edge) -> normal; below -> suppressed.
         let tier: ReadinessTier

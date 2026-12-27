@@ -54,7 +54,7 @@ struct CustomClient: AIProviderClient {
             "model": model,
             "messages": wire,
             "temperature": 0.6,
-            "max_tokens": 4096,
+            "max_tokens": CoachOutputBudget.maxTokens,
             "stream": true
         ]
 
@@ -64,11 +64,14 @@ struct CustomClient: AIProviderClient {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
 
+        var stoppedAtLimit = false
         try await performStreamingRequest(req, session: session) { payload in
             if let delta = SseDeltas.openAiDelta(payload) {
                 onDelta(delta)
             }
+            if SseDeltas.openAiStoppedAtLimit(payload: payload) { stoppedAtLimit = true }
         }
+        if stoppedAtLimit { onDelta(CoachOutputBudget.cutoffNote) }
     }
 
     /// Appended to a reply the server stopped early, so a cutoff is never silent.
@@ -124,13 +127,13 @@ struct CustomClient: AIProviderClient {
         return content
     }
 
-    func fetchModels(key: String, session: URLSession) async throws -> [String] {
+    func fetchModels(key: String, session: URLSession) async throws -> ModelListing {
         try AIProvider.guardCustomBaseURL()   // #321: reject a public cleartext Custom URL before egress
         var req = URLRequest(url: AIProvider.custom.modelsEndpoint)
         req.httpMethod = "GET"
         AIProvider.applyCustomAuthHeader(key, to: &req)
 
-        return parseModels(try await performRequest(req, session: session))
+        return ModelListing(ids: parseModels(try await performRequest(req, session: session)))
     }
 
     /// Pure: unwrap an OpenAI-compatible `/models` body into ids. Unlike OpenAI we keep *all* ids.
@@ -167,7 +170,7 @@ struct CustomClient: AIProviderClient {
         session: URLSession
     ) async throws -> String {
         var body: [String: Any] = ["model": model, "messages": wire]
-        // #1074: 900 truncated detailed coaching replies mid-sentence on cloud providers; 4096 lets a
+        // #1074: 900 truncated detailed coaching replies mid-sentence on cloud providers; a larger cap lets a
         // full multi-section reply complete (a cap, not a target). Matches the Gemini leg + Android.
         if modernParams {
             body["max_completion_tokens"] = CoachOutputBudget.maxTokens

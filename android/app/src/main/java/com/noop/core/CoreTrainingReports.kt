@@ -84,11 +84,12 @@ object CoreTrainingReports {
                       /** The fitness test row: the last valid test, or the offer. */
                       val fitnessTest: TestRow? = null)
 
-    /** Blocking JNI call; callers open the core store and run this on Dispatchers.IO. */
-    fun strength(days: Int = 120, weekOffset: Int = 0, exerciseId: String? = null,
+    /** Blocking JNI call; callers open the core store and run this on Dispatchers.IO. [weekOffset] null: the wearer
+     *  chose no week, the core picks the one to open on (`WeeklyDigestEngine.openingWeekOffset`). */
+    fun strength(days: Int = 120, weekOffset: Int? = null, exerciseId: String? = null,
                  firstWeekday: Int = 2, dismissedWorkouts: List<String> = emptyList()): Strength? {
         if (!SwiftCore.available) return null
-        val args = JSONObject().put("days", days).put("weekOffset", weekOffset)
+        val args = JSONObject().put("days", days).putOpt("weekOffset", weekOffset)
             .put("firstWeekday", firstWeekday).put("dismissedWorkouts", JSONArray(dismissedWorkouts))
         exerciseId?.let { args.put("exerciseId", it) }
         return SwiftCore.call("training.strength", args.toString())?.let(::parseStrength)
@@ -96,12 +97,12 @@ object CoreTrainingReports {
 
     /** Pass the profile's five zone starts plus HRmax as six edges, matching HRZoneSet on iOS. */
     fun cardio(maxHR: Double, sex: String, zoneBpmEdges: List<Double>?, days: Int = 120,
-               weekOffset: Int = 0, sport: String? = null,
+               weekOffset: Int? = null, sport: String? = null,
                dismissedWorkouts: List<String> = emptyList(), manualVO2: Double? = null, manualVO2Day: String? = null,
                fitnessTests: String? = null): Cardio? {
         if (!SwiftCore.available) return null
         val args = JSONObject().put("maxHR", maxHR).put("sex", sex).put("days", days)
-            .put("weekOffset", weekOffset).put("dismissedWorkouts", JSONArray(dismissedWorkouts))
+            .putOpt("weekOffset", weekOffset).put("dismissedWorkouts", JSONArray(dismissedWorkouts))
         // The measured VO2max's sources the core cannot read itself: an entered value and the fitness tests.
         if (manualVO2 != null && manualVO2 > 0 && manualVO2Day != null) args.put("manualVO2max", manualVO2).put("manualVO2maxDay", manualVO2Day)
         fitnessTests?.let { args.put(CoreFitness.KEY, it) }

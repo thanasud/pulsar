@@ -381,6 +381,8 @@ public enum LaneEngine {
         /// (`LaneActivity.firstHistoryDay`), or the series' first load or unknown training day when that is earlier
         /// or unknown, the day `TrainingLoad.relativeLoad` starts counting from too.
         let firstDay: String?
+        /// `TrainingLoad.firstLoadDay` of this series, found once: every day's comparison starts counting there.
+        private let firstLoadDay: String?
 
         init(dailyByDay: [String: Double], unknownDays: Set<String>, activity: LaneActivity,
              lane: TrainingLaneKind) {
@@ -391,6 +393,7 @@ public enum LaneEngine {
             self.lane = lane
             self.firstDay = (Array(dailyByDay.keys) + Array(unknownDays) + [activity.firstHistoryDay].compactMap { $0 })
                 .min()
+            self.firstLoadDay = TrainingLoad.firstLoadDay(dailyByDay: dailyByDay, unknownDays: self.unknownDays)
         }
 
         /// Which learning day `day` is, or nil once the usual is established (or before any history).
@@ -455,7 +458,8 @@ public enum LaneEngine {
         private mutating func raw(_ day: String) -> Raw {
             if let cached = raws[day] { return cached }
             let relative = TrainingLoad.relativeLoad(dailyByDay: dailyByDay, through: day,
-                                                     unknownDays: unknownDays, coverage: .lane)
+                                                     unknownDays: unknownDays, firstDay: firstLoadDay,
+                                                     coverage: .lane)
             if learningDay(day) != nil {
                 // No band, no edges and no guard verdict while the usual is still being learned (Q10).
                 let entry = Raw(relative: relative, thresholds: nil, band: nil, guardState: .learning)

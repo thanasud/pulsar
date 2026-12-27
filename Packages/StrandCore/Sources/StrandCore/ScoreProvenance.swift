@@ -43,6 +43,39 @@ public enum ScoreProvenance {
         return Provider(sourceId: sourceId, brand: brand)
     }
 
+    /// The name of a watch read through a health platform, for its own streams and for the scores NOOP
+    /// computed from them (`apple-watch`, `apple-watch-noop`, and the Health Connect pair); nil for any
+    /// other source. A row list names these by the watch instead of a generic "On-device".
+    public static func healthPlatformName(sourceId: String) -> String? {
+        switch sourceId {
+        case HealthPlatformDevice.appleWatch, WatchParallelScoring.computedId: return "Apple Watch"
+        case HealthPlatformDevice.healthConnectWatch, HealthPlatformDevice.healthConnectWatch + "-noop":
+            return "Health Connect"
+        default: return nil
+        }
+    }
+
+    /// The source each day of one resolved series is shown under in a readings table, keyed by day.
+    ///
+    /// A day keeps the source that supplied it (the first point per day), except a day NOOP computed (`-noop`)
+    /// whose stored input provenance names a watch read through a health platform: that day names the watch.
+    /// The analysis pass writes a watch's scores under the strap's computed id too, so the id alone cannot tell
+    /// a watch day from a strap day; the active device cannot either, since it would relabel old strap days after
+    /// a switch. A day without stored provenance keeps its own source ("On-device"), never a guess. One read per
+    /// computed series (`WhoopStore.scoreInputSources`), not one per day.
+    public static func readingsSources(points: [(day: String, source: String)], metricKey: String,
+                                       store: WhoopStore) async -> [String: String] {
+        var bySource: [String: String] = [:]
+        for point in points where bySource[point.day] == nil { bySource[point.day] = point.source }
+        for computed in Set(bySource.values).sorted() where computed.hasSuffix("-noop") {
+            let tags = (try? await store.scoreInputSources(deviceId: computed, key: metricKey)) ?? [:]
+            for (day, source) in bySource where source == computed {
+                if let tag = tags[day], healthPlatformName(sourceId: tag) != nil { bySource[day] = tag }
+            }
+        }
+        return bySource
+    }
+
     /// The hero names the provider that supplied the score inputs, not where NOOP ran the math. Registered
     /// device brands cover every live source; stable import ids cover providers without a paired registry row.
     /// Unknown ids remain visible rather than being falsely labelled as WHOOP.
@@ -50,6 +83,10 @@ public enum ScoreProvenance {
         let source = sourceId.lowercased()
         switch source {
         case MetricResolver.appleHealthSource: return .name("Apple Watch")
+        // The watch as a device (NOOP without a strap): its own streams and its parallel scores.
+        case HealthPlatformDevice.appleWatch, WatchParallelScoring.computedId,
+             HealthPlatformDevice.healthConnectWatch, HealthPlatformDevice.healthConnectWatch + "-noop":
+            return .name(healthPlatformName(sourceId: source) ?? sourceId)
         case MetricResolver.healthConnectSource: return .name("Health Connect")
         case "oura-import", "oura-api": return .name("Oura")
         case "fitbit-import": return .name("Fitbit")

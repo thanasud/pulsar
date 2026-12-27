@@ -1,5 +1,6 @@
 #if os(iOS)
 import Foundation
+import StrandCore
 import WidgetKit
 
 extension WidgetSnapshot {
@@ -28,9 +29,8 @@ extension WidgetSnapshot {
     ///
     /// `async` because the Rest score (#446) may come from a computed metric series, not a `DailyMetric`
     /// column, so it needs an `exploreSeries` read. The sole caller already runs inside a `Task`, so it
-    /// just gains an `await`. Charge / HRV / Resting HR read off the recovery row; Rest / Effort read off
-    /// TODAY's row. They can legitimately describe different nights while today is still unscored — that
-    /// is the honest split Today itself makes, not two readouts of one fact.
+    /// just gains an `await`. Charge, Rest and Effort are Today's rings (`TodaySnapshot`); HRV and resting HR
+    /// read off the recovery row, the night Charge describes.
     ///
     /// #911: rows are resolved the way Today resolves them (current LOGICAL local day, `Date()` read here
     /// so the day rolls live as the extension republishes), NOT "the most recent day with any recovery
@@ -40,18 +40,15 @@ extension WidgetSnapshot {
     @MainActor
     static func publish(from model: AppModel) async {
         await refreshWidgetPresence()
-        let days = model.repo.days
         let now = Date()
-        // Charge alone may carry the freshest STRICTLY-PRIOR scored day while today is unscored; Rest
-        // (Schlaf) and Effort (Belastung) are TODAY's accumulation and must come from today's own row.
-        // Both are resolved together by the shared `Repository.widgetRows`, the twin of Android's
-        // `widgetRows` used by both its widget producers, so the two platforms cannot disagree. (#911)
-        let rows = Repository.widgetRows(days: days, now: now)
-        let recoveryRow = rows.recoveryRow
-        let metricRow = rows.metricRow
-        // Today's own resolver, so the widget's ring says what Today's says: a corrected or imported night
+        // The rings from the block Today builds them from (`TodaySnapshot`), one clock and one read of the days:
+        // Charge, Rest and Effort are Today's three rings, so the widget cannot show other figures than the app.
+        // HRV and resting heart rate describe the snapshot's recovery row, the night Charge is about (#911).
+        let rings = await TodaySnapshot.read(repo: model.repo, now: now)
+        let recoveryRow = rings.recoveryRow
+        // Today's own Rest, so the widget's ring says what Today's says: a corrected or imported night
         // wins over the stored series, which only moves with the daily pass.
-        let restScore = await DashboardRestScore.today(repo: model.repo, now: now)
+        let restScore = rings.rest
         // #313: honour the user's Effort scale at publish time. The widget extension cannot read the
         // app's plain `@AppStorage(UnitPrefs.effortScaleKey)` (it is not in the App Group), so we
         // pre-format the display string here and keep the 0–100 int for the ring fill (the fill
@@ -59,8 +56,10 @@ extension WidgetSnapshot {
         let effortScale = UnitPrefs.resolveEffortScale(
             UserDefaults.standard.string(forKey: UnitPrefs.effortScaleKey) ?? ""
         )
-        // The ring's own figure: the stored row only moves with the daily pass, so it lagged Today by hours.
-        let strain = await LiveEffort.shown(repo: model.repo, profile: model.profile, row: metricRow, now: now)
+        // Today's Effort ring itself: the live score floored at today's stored row, through the snapshot's one rule.
+        // The publish runs in the app's process, so the live figure is at hand here as it is on Today. Reading it
+        // over `metricRow` instead gave no live figure before 04:00 once the calendar day had a banked night.
+        let strain = rings.effort(live: await LiveEffort.today(repo: model.repo, profile: model.profile, now: now))
         let effortDisplay: String? = strain.map { stored in
             if effortScale == .whoop {
                 return String(format: "%.1f", UnitFormatter.effortValue(stored, scale: .whoop))
@@ -105,8 +104,11 @@ extension WidgetSnapshot {
         // already went to the trouble of removing one such decode from the live path.
         let storedStress: WidgetSnapshot? = stress == nil ? load() : nil
         let snap = WidgetSnapshot(
-            recovery: recoveryRow?.recovery.map { Int($0.rounded()) },
-            bpm: model.bpm ?? model.live.heartRate,
+            // Today's Charge ring: a carried night only by Today's own rule, never one from before a
+            // recalibration, and an empty ring while the baseline is calibrating, as the widget shows no data.
+            recovery: rings.charge.pct.map { Int($0.rounded()) },
+            // The one live resolver (`LiveHeartRateHub`): a strap or a streaming watch, never an old Health figure.
+            bpm: model.liveHeartRate.live?.bpm,
             batteryPct: activeBatteryPct(from: model),
             bonded: model.live.bonded,
             updated: Date(),
@@ -121,9 +123,16 @@ extension WidgetSnapshot {
             // nil when the curve could not be scored at all, which must not blank a widget that already
             // has one: carry the stored values forward instead of publishing an absence.
             stressSeries: stressPoints ?? storedStress?.stressSeries,
-            stressDay: stress?.day ?? storedStress?.stressDay
+            stressDay: stress?.day ?? storedStress?.stressDay,
+            // The days the rings describe, so a widget names a score's age the way the watch does (`ScoreFreshness`):
+            // the day of the rings as the watch's `scoreDay`, a carried night's, and Rest's when today has no row.
+            scoreDay: rings.metricRow != nil ? (rings.todayRow?.day ?? rings.logicalKey) : nil,
+            chargeDay: { if case .carried(_, let day, _) = rings.charge { return day } else { return nil } }(),
+            restDay: rings.todayRow == nil ? rings.recoveryRow?.day : nil,
+            chargeNightsLeft: rings.charge.nightsLeft
         )
         saveAndReloadIfChanged(snap)
+        TonightWidgetPublisher.publish(from: model, now: now)
         // The ten fitness widgets read their own payload, built from the same moment's data.
         await FitnessWidgetPublisher.publish(from: model, now: now)
     }
@@ -146,7 +155,7 @@ extension WidgetSnapshot {
         // rewrote it between here and the save); hand it to the dedup so the live path reads the App Group
         // ONCE per tick instead of loading it again inside saveAndReloadIfChanged.
         let previous = snap
-        snap.bpm = model.bpm ?? model.live.heartRate
+        snap.bpm = model.liveHeartRate.live?.bpm
         snap.batteryPct = Self.activeBatteryPct(from: model)
         snap.bonded = model.live.bonded
         snap.updated = now
@@ -175,7 +184,11 @@ extension WidgetSnapshot {
         if glanceChanged || ringsChanged || energyChanged || heartRateChanged {
             snap.save(previousSeries: previous?.hrSeries ?? [])
             if glanceChanged { WidgetCenter.shared.reloadTimelines(ofKind: "NOOPWidget") }
-            if ringsChanged { WidgetCenter.shared.reloadTimelines(ofKind: "NOOPRingsWidget") }
+            if ringsChanged {
+                WidgetCenter.shared.reloadTimelines(ofKind: "NOOPRingsWidget")
+                // Forge Today draws the same three rings; it was left to WidgetKit's own schedule.
+                WidgetCenter.shared.reloadTimelines(ofKind: "ForgeTodayWidget")
+            }
             if energyChanged { WidgetCenter.shared.reloadTimelines(ofKind: "NOOPEnergyWidget") }
             // A trace point alone is deliberately NOT a reload: it is for the next timeline WidgetKit
             // builds anyway, and spending one a minute at rest is what the dedup is here to prevent.

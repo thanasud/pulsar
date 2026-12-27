@@ -620,9 +620,12 @@ enum AppleDemoSeeder {
         }
 
         series += IntelligenceEngine.healthspanDemoRows(saturdays: demoSaturdays)
-        _ = try await store.upsertDailyMetrics(daily, deviceId: whoop)
-        _ = try await store.upsertSleepSessions(sleeps, deviceId: whoop)
-        _ = try await store.upsertMetricSeries(series, deviceId: whoop)
+        // Five days without the strap, four ill, and a strap changed on the way, as the shared demo account has them.
+        let lastDay = isoFmt.string(from: Date())
+        _ = try await store.upsertDailyMetrics(DemoTrendsSeed.lived(daily, today: lastDay), deviceId: whoop)
+        _ = try await store.upsertSleepSessions(DemoTrendsSeed.lived(sleeps, today: lastDay), deviceId: whoop)
+        _ = try await store.upsertMetricSeries(DemoTrendsSeed.lived(series, today: lastDay), deviceId: whoop)
+        await DemoTrendsSeed.seed(store: store)
         // The daily rhythm's readout, the same rows the shared demo account carries (`DemoDataset.rhythmRows`).
         _ = try await store.upsertMetricSeries(DemoDataset.rhythmRows(today: Date(), calendar: cal), deviceId: whoop)
         _ = try await store.upsertMetricSeries(appleSeries, deviceId: apple)
@@ -760,6 +763,7 @@ enum AppleDemoSeeder {
 
         let routines = [push, pull, legs]
         for routine in routines { try await store.upsertTrainingRoutine(routine) }
+        try await DemoDataset.seedTrainingChanges(store: store, today: Date())
         // A plain three-day week, plus the rest days that make a plan readable.
         try await store.replaceTrainingSchedule([
             .tuesday: [push.id], .thursday: [pull.id], .saturday: [legs.id],

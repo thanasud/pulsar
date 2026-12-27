@@ -39,6 +39,9 @@ public struct AnalysisSettings: Equatable, Sendable {
     /// Lab: a WHOOP 4.0's unconfirmed SpO2 candidate (`spo2_candidate_86`, #2945) reaches the Blood Oxygen
     /// tile. Off by default; the 5/MG candidate does not depend on it.
     public var whoop4Spo2Candidate: Bool
+    /// Lab: after each pass, the Apple Watch's own days are scored into its own rows
+    /// (`WatchParallelScoring`), so a wearer of both devices can compare them. Off by default.
+    public var watchParallel: Bool
 
     public init(spo2CandidateDisplay: Bool, sleepStagerV2: Bool,
                 motionAwareWake: Bool, deepHrvWindow: Bool, dayCycleMode: DayCycleMode, rhythmAge: Bool,
@@ -46,8 +49,10 @@ public struct AnalysisSettings: Equatable, Sendable {
                 traces: Set<TestDomain>, effortStrengthBonus: Bool = false,
                 sleepStagerMethod: SleepStager.Method? = nil,
                 sleepStagingRecipe: SleepStager.StagingRecipe = .standard,
-                whoop4Spo2Candidate: Bool = false) {
+                whoop4Spo2Candidate: Bool = false,
+                watchParallel: Bool = false) {
         self.spo2CandidateDisplay = spo2CandidateDisplay
+        self.watchParallel = watchParallel
         self.whoop4Spo2Candidate = whoop4Spo2Candidate
         self.sleepStagerMethod = sleepStagerMethod ?? (sleepStagerV2 ? .v2 : .v1)
         self.sleepStagingRecipe = sleepStagingRecipe

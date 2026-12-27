@@ -43,6 +43,10 @@ public enum HiddenPatterns {
     public static let firstCutoffDays = 120
     public static let cutoffStep = 28
 
+    /// The days of history still missing before the first search can run, 0 once it can: the rule `findings` applies,
+    /// so a "not yet" line and the search itself never disagree.
+    public static func daysUntilFirstSearch(historyDays: Int) -> Int { max(0, firstCutoffDays + 1 - historyDays) }
+
     public struct Input: Sendable {
         /// Every calendar day of the range, ascending and without gaps.
         public var days: [String] = []
@@ -171,7 +175,7 @@ public enum HiddenPatterns {
     /// The hypotheses with their date and their forward record: the search at every cutoff, each find dated by the
     /// first cutoff that made it, then judged by the factor days after that date.
     public static func findings(_ input: Input) -> [Finding] {
-        guard input.days.count > firstCutoffDays else { return [] }
+        guard daysUntilFirstSearch(historyDays: input.days.count) == 0 else { return [] }
         let index = Indexed(input)
         // Keyed by factor, outcome and condition, not by the test id that carries the lag: a later cutoff preferring
         // another lag of the same relation must not make it a second hypothesis with a second chance (review B3).

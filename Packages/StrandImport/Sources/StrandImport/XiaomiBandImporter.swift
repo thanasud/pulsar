@@ -41,7 +41,7 @@ public struct XiaomiBandImporter {
         }
 
         if days.isEmpty && sleeps.isEmpty {
-            throw ImportError.emptyExport("No Mi Fitness health rows found in \(dbURL.lastPathComponent)")
+            throw ImportError.emptyExport("No Mi Fitness health rows found") // i18n: ignore log text
         }
         return XiaomiImportResult(days: days, sleeps: sleeps, summary: Self.summarize(days: days, sleeps: sleeps))
     }
@@ -80,6 +80,7 @@ public struct XiaomiBandImporter {
             try fm.unzipItem(at: url, to: tempDir)
         } catch {
             try? fm.removeItem(at: tempDir)
+            if ImportProblem.isOutOfSpace(error) { throw error }
             throw ImportError.notAZipOrFolder(url.path)
         }
         guard let db = bestHealthDB(under: tempDir) else {

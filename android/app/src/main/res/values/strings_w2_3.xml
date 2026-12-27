@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Forge wave 2, package 3: Quick Settings tiles and the fasting timer. English only; translations follow. -->
+<resources>
+    <!-- Fasting timer on the Nutrition page -->
+    <string name="w23_fasting">Fasting</string>
+    <string name="w23_fasting_timer">Fasting timer</string>
+    <string name="w23_start">Start</string>
+    <string name="w23_end_fast">End fast</string>
+    <string name="w23_start_fast">Start fast</string>
+    <string name="w23_keep_fasting">Keep fasting</string>
+    <string name="w23_fasting_since">Fasting since %1$s</string>
+    <string name="w23_left">Left</string>
+    <string name="w23_length_reached">Length reached</string>
+    <string name="w23_length">Length: %1$s</string>
+    <string name="w23_no_length">No set length</string>
+    <string name="w23_hours">%1$d h</string>
+    <string name="w23_fasted">Fasted %1$s</string>
+    <string name="w23_time_range">%1$s – %2$s</string>
+    <string name="w23_delete">Delete</string>
+    <string name="w23_deleted_fast">Deleted: fast of %1$s</string>
+    <string name="w23_not_deleted_fast">Not deleted. Your fast is still there.</string>
+    <string name="w23_meal_question">Did this meal end your fast?</string>
+    <string name="w23_meal_question_body">A meal was logged while your fast runs. Ending it counts the fast up to the meal.</string>
+    <!-- The ongoing notification while a fast runs -->
+    <string name="w23_channel">Fasting timer</string>
+    <string name="w23_notif_until">Chosen length until %1$s</string>
+    <!-- Quick Settings tiles -->
+    <string name="w23_tile_sync">Sync strap</string>
+    <string name="w23_tile_live_hr">Live heart rate</string>
+    <string name="w23_tile_syncing">Syncing</string>
+    <string name="w23_tile_not_connected">Strap not connected</string>
+</resources>

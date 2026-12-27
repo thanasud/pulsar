@@ -192,6 +192,16 @@ class Backfiller(
     var sessionRowsPersisted = 0
         private set
 
+    /**
+     * The newest heart-rate record a history chunk has banked, across sessions: how far the oldest-first drain has
+     * come, for the first-sync line on Today (`FirstWeekLine.historyPercent` in the core). Only history counts; live
+     * readings are stored elsewhere in time and would read as done. Display only, never a sync decision. Twin of the
+     * Swift `Backfiller.historyFrontierUnix`.
+     */
+    @Volatile
+    var historyFrontierUnix: Long? = null
+        private set
+
     /** #1008/#1118 PRE-STORAGE R-R census, accumulated across the session. Twin of the Swift fields.
      *  `offered` is what the decoder handed over; `inserted` is what survived the store's conflict key.
      *  The per-second histogram sums per chunk (a second split across chunks counts in both — an edge
@@ -541,8 +551,9 @@ class Backfiller(
                             "Historical records use firmware layout v$v. NOOP decodes it, but these records " +
                                 "carry no per-second heart rate and no motion (they hold raw sensor channels " +
                                 "nothing scores yet), so any night made only of them can't be staged from the " +
-                                "strap. A strap emitting a mix of layouts still stages the nights it can. " +
-                                "Please report this (issue #1992).",
+                                "strap. A strap emitting a mix of layouts still stages the nights it can." +
+                                // On a 4.0 this is v25, known to hold optical windows only: nothing to report.
+                                (if (family == com.noop.protocol.DeviceFamily.WHOOP4) "" else " Please report this (issue #1992)."),
                         )
                     com.noop.protocol.HistoricalLayoutSupport.DECODES_INTO_ITS_OWN_STREAM ->
                         // No "please report this". The layout decodes, its payload is stored whole, and
@@ -744,10 +755,11 @@ class Backfiller(
                 // "persisted N rows (M with motion) across K night(s)" — the win-rate signal we never logged.
                 val (rows, motion, nights) = chunkTally(counts, decoded.gravity.map { it.ts } + decoded.hr.map { it.ts })
                 sessionRowsPersisted += rows
+                decoded.hr.maxOfOrNull { it.ts }?.let { newest -> historyFrontierUnix = maxOf(historyFrontierUnix ?: newest, newest) }
                 // #2019: the v26 optical census, folded per chunk. Counted on what the DECODER produced
                 // rather than on what the store kept, because an un-reconstructable window is a decode
-                // fact: the base is either on the wire or it is not.
-                for (w in decoded.ppgWaveform) {
+                // fact: the base is either on the wire or it is not. 5/MG only: a 4.0's windows are v25.
+                if (family == DeviceFamily.WHOOP5) for (w in decoded.ppgWaveform) {
                     sessionPpgWindows += 1
                     w.baseCode?.let { b ->
                         sessionPpgWithBase += 1
@@ -1116,50 +1128,6 @@ class Backfiller(
                 "does not help forget and re-pair. If the official WHOOP app is also missing these days, " +
                 "the strap is the cause and not NOOP."
         }
-
-        /**
-         * #1683: the same honesty as [staleRecordLine], for the message the user actually READS.
-         *
-         * The standing banner says "fully charge it to 100%, then reconnect, and it should start banking
-         * again". It omits the one fact that makes the situation legible - how long the strap has been
-         * silent - and it PROMISES a recovery that has already failed every session for weeks, because
-         * NOOP re-sends SET_CLOCK on every connect and the charge advice has therefore been retried all
-         * along. A banner that keeps promising something that keeps not happening teaches people to
-         * distrust the app rather than their strap.
-         *
-         * Shorter than the log line: a banner is glanced at, not read. Same discipline though - state the
-         * age, condition the diagnosis on having worn it, and name the check that says whether NOOP is
-         * even involved.
-         *
-         * Byte-identical to the Swift twin. Not localized, matching the sibling `lastSyncError` copy on
-         * both platforms; localizing that surface is its own change. No em-dash (project rule).
-         */
-        fun staleRecordBanner(newestUnix: Long, wallNowUnix: Long): String {
-            val ageDays = maxOf(0L, wallNowUnix - newestUnix) / 86_400L
-            return "Synced, but your strap handed over no stored history, and its newest saved record is " +
-                "about $ageDays day(s) old. If you have been wearing it since then, it has stopped saving " +
-                "to flash. Charge it to 100% and reconnect; NOOP already re-sets its clock every connect, " +
-                "so if that does not help, try Restart strap in Devices, then forget and re-pair. If the " +
-                "official WHOOP app is missing these days too, the strap is the cause and not NOOP."
-        }
-
-        /** #1754: the banner for an empty offload whose flash cursor is VALID and ADVANCING — the strap
-         *  is writing pages but banking no sensor records, so the clock/charge advice does not apply. The
-         *  cause points at the sensor front-end or power state, not the RTC. Byte-identical to the Swift
-         *  twin (`Backfiller.noSensorRecordsBanner`). No em-dash (project rule). */
-        val noSensorRecordsBanner =
-            "Synced, but your strap handed over no sensor records - only its diagnostic output. The " +
-                "strap's flash cursor is valid and advancing, so this is not a clock problem; it points " +
-                "at the sensor front-end or power state. If this persists across reconnects, please " +
-                "share a strap log so the cause can be identified."
-
-        /** #1754: the banner for an empty offload whose flash cursor is the 0xFFFFFFFF sentinel — the
-         *  strap has no banked history at all, the clock/charge advice IS correct. Byte-identical to the
-         *  Swift twin (`Backfiller.noFlashCursorBanner`). */
-        val noFlashCursorBanner =
-            "Synced, but your strap had no stored history to hand over - only its diagnostic output. " +
-                "This usually means its clock has lost sync, so it isn't saving data to flash. Fully " +
-                "charge it to 100%, then reconnect, and it should start banking again."
     }
 }
 

@@ -45,6 +45,12 @@ object CoreRead {
         val startTs: Long, val endTs: Long, val efficiency: Double?, val restingHr: Int?, val hrv: Double?,
         val edited: Boolean, val stages: List<Stage>, val minutes: Map<String, Double>? = null,
         val blocks: List<Block> = emptyList(),
+        /** Where the night came from (core `NightRecord.Source`: "whoopImport", "deviceStages", "onDevice"), or null. */
+        val source: String? = null,
+        /** The floored share of the night's window with stage data, only when the night is partial. */
+        val partialPercent: Int? = null,
+        /** Whether the night was staged on patchy movement (how loudly is `sleep.nightFacts`' `sparseNote`). */
+        val stagingSparse: Boolean = false,
     ) {
         data class Stage(val stage: String, val start: Long, val end: Long)
 
@@ -98,7 +104,14 @@ object CoreRead {
         val app = context.applicationContext as NoopApplication
         // The session's strap is the Bluetooth client's to move (it follows a switch); this only starts it.
         CoreShadow.ensureStarted(app, app.activeDeviceId, followActive = false)
-        if (BuildConfig.ENABLE_DEMO) Log.i("CoreRead", "demo days written=${SwiftCore.seedDemo()}")
+        // A capture start with `demo_fresh` (debug only, `ForgeDemoStart.fresh`) keeps the store empty, so every page
+        // shows its empty state.
+        if (BuildConfig.ENABLE_DEMO && !com.noop.ui.forge.ForgeDemoStart.fresh) {
+            val written = SwiftCore.seedDemo()
+            Log.i("CoreRead", "demo days written=$written")
+            // The year so far as a letter in the inbox, which is Kotlin's own store, once with the account.
+            if (written > 0) runCatching { com.noop.ui.forge.seedDemoYearLetter(context.applicationContext) }
+        }
         opened = true
     }
 
@@ -162,7 +175,10 @@ object CoreRead {
                 }
             }.orEmpty()
             Night(o.getLong("startTs"), o.getLong("endTs"), o.double("efficiency"), o.int("restingHr"),
-                  o.double("hrv"), o.getBoolean("edited"), stages, minutes, blocks)
+                  o.double("hrv"), o.getBoolean("edited"), stages, minutes, blocks,
+                  source = if (o.has("source") && !o.isNull("source")) o.getString("source") else null,
+                  partialPercent = o.int("partialPercent"),
+                  stagingSparse = o.optBoolean("stagingSparse", false))
         }
     }
 

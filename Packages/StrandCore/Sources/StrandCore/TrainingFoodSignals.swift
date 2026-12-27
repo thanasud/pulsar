@@ -66,7 +66,7 @@ public enum TrainingFoodSignals {
                             heavyWeek: Bool, losing: Bool, trendKgPerWeek: Double?) async -> Signals {
         guard goalKcal != nil else { return .none }
         let from = dayKey(today, minus: windowDays - 1)
-        let complete = (try? await store.foodCompleteDays(from: from, to: today)) ?? []
+        let complete = await FoodDayComplete.days(store: store, from: from, to: today, today: today)
         guard !complete.isEmpty else { return .none }
         let days = await NutritionReads.nutritionByDay(store: store, from: from, to: today)
         let rows = complete.sorted().compactMap { days[$0] }

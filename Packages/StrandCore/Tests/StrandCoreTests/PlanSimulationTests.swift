@@ -122,6 +122,30 @@ final class PlanSimulationTests: XCTestCase {
         XCTAssertGreaterThan(form[raceDay]!, 0)
     }
 
+    /// The race page's sentence about race day, over the same record: three runs a week for twelve weeks, the race on
+    /// the tenth day. A 36-minute taper starts fresh, a hard week starts tired, and a record without training says nothing.
+    func testRaceDayFormReadsATaperAsFreshAndAHardWeekAsTired() {
+        let raceDay = StudioDay.add(start, 9)
+        let steady = (1...84).map { back -> PlanSimulation.DailyLoad in
+            let load: Double
+            switch (84 - back) % 7 { case 1: load = 90; case 3: load = 55; case 6: load = 95; default: load = 0 }
+            return PlanSimulation.DailyLoad(day: StudioDay.add(start, -back), load: load)
+        }
+        func read(_ sessions: [StudioSession], _ history: [PlanSimulation.DailyLoad]) -> RaceDayForm? {
+            let p = plan([StudioPhase(kind: .taper, weeks: 2, template: sessions)])
+            return RaceDayForm.read(PlanSimulation.run(plan: p, profile: profile(), history: history, from: start),
+                                    raceDay: raceDay, today: start)
+        }
+        let taper = [run(.tuesday, 20, .easy), run(.saturday, 16, .easy)]
+        let hard = everyDay.map { run($0, 90, .tempo) }
+        XCTAssertTrue([.fresh, .veryFresh].contains(read(taper, steady)?.freshness))
+        XCTAssertEqual(read(hard, steady)?.freshness, .tired)
+        // The same taper after five weeks of recorded rest is no tired start, and without any training no statement.
+        let rested = steady.map { d in d.day < StudioDay.add(start, -35) ? d : PlanSimulation.DailyLoad(day: d.day, load: 0) }
+        XCTAssertNotEqual(read(taper, rested)?.freshness, .tired)
+        XCTAssertNil(read(taper, steady.map { PlanSimulation.DailyLoad(day: $0.day, load: 0) }))
+    }
+
     func testValleysAreLocalLowsBelowTheUsualRange() {
         let history = (1...60).map { PlanSimulation.DailyLoad(day: StudioDay.add(start, -$0), load: $0 % 2 == 0 ? 40 : 70) }
         let hard = StudioPhase(kind: .build, weeks: 1, template: everyDay.map { run($0, 90, .threshold) })
@@ -192,19 +216,33 @@ final class PlanSimulationTests: XCTestCase {
         let many = PlanSimulation.outlooks(plan: p, profile: profile(cs: StudioEstimate(value: 4, basis: .personal,
                                                                                           observations: 12)), from: start)
         let a = few.first!.expected!, b = many.first!.expected!
-        // Central value: CS held 30 minutes (7200 m), carried to 10 km by Riegel.
-        XCTAssertEqual(a.value, 1800 * pow(10_000 / 7200, 1.06), accuracy: 1e-6)
+        // The course model on a level course: CS held 30 minutes (7200 m), carried to 10 km by Riegel, run a little
+        // inside the limit (steady, 98 percent of the speed).
+        XCTAssertEqual(a.value, 1800 * pow(10_000 / 7200, 1.06) / 0.98, accuracy: 2)
         XCTAssertEqual(a.basis, .personal)
         XCTAssertLessThan(a.low, a.value)
         XCTAssertGreaterThan(a.high, a.value)
         XCTAssertGreaterThan(a.high - a.low, b.high - b.low)
     }
 
-    func testMarathonModelHoldsAShareOfCriticalSpeedInsideSmyth2020() {
-        let seconds = PlanSimulation.raceSeconds(meters: 42_195, cs: 4, holdMinutes: PlanSimulation.csHoldCentralMinutes)
-        let share = 42_195 / seconds / 4
-        XCTAssertGreaterThan(share, 0.848 - 0.136)
-        XCTAssertLessThan(share, 0.848 + 0.136)
+    /// The forecast, the solver and the race page answer "how long will I take" with one number.
+    func testForecastShowsTheCourseModelsTime() throws {
+        let cs = StudioEstimate(value: 4, basis: .personal, observations: 6)
+        var race = StudioGoal(id: "r", kind: .race, dueDay: StudioDay.add(start, 27), family: .running, distanceM: 42_195)
+        let p = plan([StudioPhase(kind: .build, weeks: 4, template: [run(.tuesday, 45, .easy)])], goals: [race])
+        let level = try XCTUnwrap(EnduranceRace.levelTime(race, profile: profile(cs: cs)))
+        let shown = PlanSimulation.outlooks(plan: p, profile: profile(cs: cs), from: start).first?.expected
+        XCTAssertEqual(shown?.value ?? 0, level.valueS, accuracy: 1e-9)
+        // Inside the 84.8 +/- 13.6 percent of critical speed Smyth & Muniz-Pumares (2020) saw in 25,000 marathoners.
+        XCTAssertEqual(42_195 / level.valueS / 4, 0.848, accuracy: 0.136)
+        // With the race page's own time (hills, weather) the forecast shows that one.
+        let page = TimeRange(lowS: 13_000, valueS: 14_000, highS: 15_000)
+        XCTAssertEqual(PlanSimulation.outlooks(plan: p, profile: profile(cs: cs), from: start, raceTimes: ["r": page])
+            .first?.expected?.value, 14_000)
+        // A result the wearer named goes before the speed read from training.
+        race.race = RaceSetup(known: RunReference(distanceM: 21_097.5, seconds: 6_000))
+        let known = try XCTUnwrap(EnduranceRace.levelTime(race, profile: profile()))
+        XCTAssertEqual(known.valueS, 6_000 * pow(2, 1.10) / 0.98, accuracy: 5)
     }
 
     func testStrengthBandOnlyWithAPersonalGainRate() {

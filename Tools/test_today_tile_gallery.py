@@ -233,7 +233,7 @@ class TodayTileGalleryTests(unittest.TestCase):
         apple = (ROOT / "StrandiOS/Forge/ForgeTodayWidgets.swift").read_text(encoding="utf-8")
         caption = apple[apple.index("static func wideCaption("):]
         caption = caption[:caption.index("\n    }")]
-        self.assertIn("guard isDayTotal(key) else { return summaryLine(", caption)
+        self.assertRegex(caption, r"guard isDayTotal\(key\) else \{\s*return summaryLine\(")
         self.assertIn("facts.weekAverage", caption)
         kotlin = (ROOT / "android/app/src/main/java/com/noop/ui/forge/ForgeTodayWidgets.kt").read_text(encoding="utf-8")
         card = kotlin[kotlin.index("private fun WideMeasureCard"):]
@@ -248,7 +248,7 @@ class TodayTileGalleryTests(unittest.TestCase):
         """Android asks the core by key (`CoreTile.history`). The moment it passes a source of its own, the
         table above stops being the one answer to "where is this tile's history read from"."""
         text = KOTLIN.read_text(encoding="utf-8")
-        start = text.index("val factSeries by produceState")
+        start = text.index("val factSeries by produceCachedState")
         body = text[start:text.index("\n    val sleepMinutes", start)]
         self.assertIn("CoreTile.history(", body)
         self.assertNotIn("resolvedSeries(", body,

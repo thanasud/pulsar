@@ -1,5 +1,7 @@
 package com.noop.ui.forge
 
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -67,14 +69,15 @@ private const val FIGURE_KEY = "training.bodyFigure"
 @Composable
 fun ForgeSegmented(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val colors = Forge.colors
-    Row(modifier.height(32.dp).background(colors.inset, RoundedCornerShape(9.dp)).padding(2.dp)) {
+    Row(modifier.selectableGroup().height(32.dp).background(colors.inset, RoundedCornerShape(9.dp)).padding(2.dp)) {
         options.forEachIndexed { i, label ->
             val chosen = i == selected
             Box(Modifier.weight(1f).fillMaxWidthHeight()
                     .then(if (chosen) Modifier.shadow(2.dp, RoundedCornerShape(7.dp))
                               .background(if (colors.dark) colors.surfaceTop else Color.White, RoundedCornerShape(7.dp))
                           else Modifier)
-                    .clickable { onSelect(i) },
+                    // Which one is chosen is said, not only shown.
+                    .selectable(chosen, role = Role.Tab) { onSelect(i) },
                 contentAlignment = Alignment.Center) {
                 Text(label, style = Forge.type.subhead.copy(fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal),
                      color = colors.text, maxLines = 1)

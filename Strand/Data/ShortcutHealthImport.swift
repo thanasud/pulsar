@@ -1,6 +1,7 @@
 import Foundation
 import WhoopStore
 import StrandCore
+import StrandImport
 
 /// PR #581 — HealthKit-free Apple Health **import** for sideloaded iOS installs. The mirror of the
 /// #155 export (`ShortcutHealthExport`): a free (7-day) signing identity can't carry the HealthKit
@@ -201,14 +202,11 @@ enum ShortcutHealthImport {
         return w
     }
 
-    /// A strict `yyyy-MM-dd` shape check (the store keys on the day string; a garbage key would
-    /// scatter rows). Calendar-validity is not enforced — the importer never date-maths the key.
+    /// A strict `yyyy-MM-dd` check (the store keys on the day string; a garbage key would scatter rows):
+    /// zero-padded, and a real calendar day, so "2026-02-30" is refused rather than stored under a day
+    /// no other reader can place.
     static func isValidDay(_ s: String) -> Bool {
-        let parts = s.split(separator: "-")
-        guard parts.count == 3,
-              parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
-              parts.allSatisfy({ $0.allSatisfy(\.isNumber) }) else { return false }
-        return true
+        s.count == 10 && DayKeyNumbers.of(s).count == 3
     }
 
     // MARK: - Parsed → store rows
@@ -312,7 +310,7 @@ enum ShortcutHealthImport {
             try? await store.checkpointWAL()   // a Shortcut import can still be sizeable (#590)
             return .imported(days: parsed.days.count, workouts: parsed.workouts.count)
         } catch {
-            return .rejected("Import failed: \(error.localizedDescription)")
+            return .rejected("Import failed: \(ImportFailure(error).technical)")
         }
     }
 }

@@ -82,20 +82,31 @@ public enum MomentumKind: String, CaseIterable, Equatable, Sendable {
     case workoutMoment
     /// A running experiment (memory coach plan, package 8): which day of the two weeks it is and what to keep to.
     case experimentReminder
+    /// "Back on your feet?" each morning while the wearer's sick status holds (plan "lebendig", step 4). Yes ends the
+    /// status; it belongs with the status itself.
+    case backOnFeet
+    /// The strap handed over several missed nights at once: "Caught up: N nights saved." News about the strap, said
+    /// once per catch-up on the timeline.
+    case caughtUp
+    /// The first Charge after the baseline formed, once, with what it was measured against.
+    case firstCharge
+    /// Something Forge newly learned about the wearer ("From today Forge knows ..."), once, with what it rests on
+    /// (`ForgeUnlocks`, Forge rounds wave 2). News, not a task: it sits with the goal news.
+    case learnedNew
 
     /// Ordering tier, lower is more important. The comment above is the contract; this is it in code.
     public var tier: Int {
         switch self {
-        case .statusOverride, .calibrating:        return 0
+        case .statusOverride, .calibrating, .backOnFeet: return 0
         // Time-critical: something is wrong now, or a window is closing tonight. Both new members earn
         // the tier the same way the existing ones do — the BUILDER only emits them when that is true.
         case .planDeviation, .weeklyTrainingGoal, .healthAlert, .strapBattery: return 1
         // The app speaking first: a question waiting for an answer, a session just finished. Both are about now
         // and gone by the evening, so they sit with the other time-critical rows.
-        case .morningTalk, .workoutMoment: return 1
-        case .milestone, .weightMilestone, .goalCheckIn, .experimentReminder: return 2
+        case .morningTalk, .workoutMoment, .firstCharge: return 1
+        case .milestone, .weightMilestone, .goalCheckIn, .experimentReminder, .learnedNew: return 2
         case .restDayNeeded, .recoveryRead, .trainingSuggestion, .trainingAdvice, .trainingNote: return 3
-        case .stepGoal, .stepsBelowUsual, .sleepCatchUp, .bedtimeTarget:      return 4
+        case .stepGoal, .stepsBelowUsual, .sleepCatchUp, .bedtimeTarget, .caughtUp: return 4
         case .streak, .hrvTrend, .cyclePhase:      return 5
         }
     }
@@ -113,7 +124,7 @@ public enum MomentumKind: String, CaseIterable, Equatable, Sendable {
         case .statusOverride, .planDeviation, .weeklyTrainingGoal, .restDayNeeded,
              .trainingSuggestion, .stepGoal, .stepsBelowUsual, .sleepCatchUp,
              .healthAlert, .bedtimeTarget, .strapBattery, .goalCheckIn, .trainingAdvice, .trainingNote,
-             .morningTalk, .workoutMoment, .experimentReminder:
+             .morningTalk, .workoutMoment, .experimentReminder, .backOnFeet, .caughtUp, .firstCharge, .learnedNew:
             return false
         }
     }
@@ -134,6 +145,10 @@ public enum MomentumDestination: String, Equatable, Sendable {
     case goalJourney
     case plan
     case liveSession
+    /// Today's morning letter (plan "lebendig": the morning talk carries it instead of a cover).
+    case morningLetter
+    /// Yesterday's journal page.
+    case journalYesterday
 }
 
 /// A tappable action under a message. `title` arrives already localized.

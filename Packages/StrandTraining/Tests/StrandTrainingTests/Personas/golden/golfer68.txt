@@ -1,5 +1,5 @@
 # Persona golfer68
-engine 2
+engine 5
 Plays golf Wednesday and Saturday, health too, said yes to balance.
 
 ## primaryFirst: 87 min a week, 12 weeks
@@ -102,7 +102,7 @@ week 12: 85 min
   3 other steady 240' Golf
   4 mobility recovery 15' Balance | 12 drills
   6 other steady 240' Golf
-content 726341e6d256dca9
+content 7847fbe4a894e251
 
 ## balanced: 100 min a week, 12 weeks
 phases base×6 build×6
@@ -216,7 +216,7 @@ week 12: 95 min
   4 strength hard 8' Upper | noop:plank 2×45s@3, exdb:0276 2×8-12@3
   4 mobility recovery 15' Balance | 12 drills
   6 other steady 240' Golf
-content e5c7f1df554c6f71
+content f1951a968571c869
 
 ## minimal: 67 min a week, 12 weeks
 phases base×6 build×6
@@ -318,4 +318,4 @@ week 12: 63 min
   3 other steady 240' Golf
   4 mobility recovery 15' Balance | 12 drills
   6 other steady 240' Golf
-content c9b9f427c362d3c5
+content 6cf9397b92785bad

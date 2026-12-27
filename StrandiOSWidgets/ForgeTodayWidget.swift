@@ -19,23 +19,27 @@ struct ForgeTodayProvider: TimelineProvider {
 
     func getSnapshot(in context: Context, completion: @escaping (ForgeTodayEntry) -> Void) {
         let fallback: WidgetSnapshot = context.isPreview ? .placeholder : .unavailable
-        completion(ForgeTodayEntry(date: Date(), snapshot: WidgetSnapshot.load()?.forDisplay() ?? fallback, brief: Self.brief()))
+        let now = Date()
+        completion(ForgeTodayEntry(date: now, snapshot: WidgetSnapshot.load()?.forDisplay(now: now) ?? fallback, brief: Self.brief(at: now)))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<ForgeTodayEntry>) -> Void) {
-        let entry = ForgeTodayEntry(date: Date(), snapshot: WidgetSnapshot.load()?.forDisplay() ?? .unavailable, brief: Self.brief())
-        let next = Calendar.current.date(byAdding: .minute, value: 15, to: Date()) ?? Date().addingTimeInterval(900)
-        completion(Timeline(entries: [entry], policy: .after(next)))
+        let stored = WidgetSnapshot.load()
+        let now = Date()
+        // Now, and at 04:00 when the app's day rolls: yesterday's Effort and the brief leave then, even if WidgetKit
+        // does not ask again in time.
+        let entries = [now, WidgetDay.nextTurn(after: now)].map {
+            ForgeTodayEntry(date: $0, snapshot: stored?.forDisplay(now: $0) ?? .unavailable, brief: Self.brief(at: $0))
+        }
+        let next = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
+        completion(Timeline(entries: entries, policy: .after(next)))
     }
 
-    /// The first sentence of the stored brief (the same App Group key the Coach brief widget reads).
-    private static func brief() -> String? {
-        guard let text = UserDefaults(suiteName: WidgetSnapshot.suiteName)?.string(forKey: "coachBrief.widgetText")?
-            .replacingOccurrences(of: "**", with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
-        let line = text.split(separator: "\n").first.map(String.init) ?? text
-        if let end = line.firstIndex(where: { ".!?".contains($0) }) { return String(line[...end]) }
-        return line
+    /// The first sentence of today's brief (`WidgetCoachBrief`, which the Coach Brief widget reads too). An older one
+    /// gives way to the scores: this widget is about today.
+    private static func brief(at now: Date) -> String? {
+        guard let brief = WidgetCoachBrief.load(), brief.isToday(at: now) else { return nil }
+        return brief.firstSentence
     }
 }
 
@@ -98,19 +102,32 @@ struct ForgeTodayWidgetView: View {
         switch family {
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {
-                Text("Today").font(.system(size: 12, weight: .semibold)).widgetAccentable()
+                // The day the scores are about: "Today", or their age by the watch's rule (`ScoreFreshness`). In the first
+                // nights, how many are left until Charge.
+                Text(snap.scoresAge(now: entry.date) ?? snap.chargeWait ?? String(localized: "Today"))
+                    .font(.system(size: 12, weight: .semibold)).widgetAccentable()
                 Text("\(snap.recovery.map(String.init) ?? "–") · \(snap.effortDisplay ?? snap.effort.map(String.init) ?? "–") · \(snap.rest.map(String.init) ?? "–")")
                     .font(.system(size: 20, weight: .bold, design: .rounded))
-                Text("Charge · Effort · Rest").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(verbatim: [DomainTheme.charge.productName, DomainTheme.effort.productName,
+                                DomainTheme.rest.productName].joined(separator: " · "))
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
             }
         case .systemLarge, .systemMedium:
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 0) {
-                    ForgeWidgetRing(value: snap.recovery, tint: chargeTint, label: DomainTheme.charge.productName).frame(maxWidth: .infinity)
-                    ForgeWidgetRing(value: snap.effort, tint: ForgeWidgetColor.effort, label: DomainTheme.effort.productName,
-                                    shown: snap.effort == nil ? nil : snap.effortDisplay).frame(maxWidth: .infinity)
-                    ForgeWidgetRing(value: snap.rest, tint: ForgeWidgetColor.rest, label: DomainTheme.rest.productName).frame(maxWidth: .infinity)
+                    // Each ring opens its own score's page.
+                    Link(destination: WidgetScoreLink.charge) {
+                        ForgeWidgetRing(value: snap.recovery, tint: chargeTint, label: DomainTheme.charge.productName)
+                    }.frame(maxWidth: .infinity)
+                    Link(destination: WidgetScoreLink.effort) {
+                        ForgeWidgetRing(value: snap.effort, tint: ForgeWidgetColor.effort, label: DomainTheme.effort.productName,
+                                        shown: snap.effort == nil ? nil : snap.effortDisplay)
+                    }.frame(maxWidth: .infinity)
+                    Link(destination: WidgetScoreLink.rest) {
+                        ForgeWidgetRing(value: snap.rest, tint: ForgeWidgetColor.rest, label: DomainTheme.rest.productName)
+                    }.frame(maxWidth: .infinity)
                 }
+                WidgetScoreAge(snapshot: snap, now: entry.date)
                 if let brief = entry.brief {
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: "sparkles").font(.system(size: 12, weight: .semibold))
@@ -122,7 +139,13 @@ struct ForgeTodayWidgetView: View {
             }
             .padding(4)
         default:
-            ForgeWidgetRing(value: snap.recovery, tint: chargeTint, label: DomainTheme.charge.productName, size: 86)
+            VStack(spacing: 2) {
+                ForgeWidgetRing(value: snap.recovery, tint: chargeTint, label: DomainTheme.charge.productName, size: 86)
+                if let age = snap.chargeAge(now: entry.date) ?? snap.chargeWaitShort {
+                    Text(age).font(.system(size: 10, weight: .semibold)).foregroundStyle(ForgeWidgetColor.secondary)
+                }
+            }
+            .widgetURL(WidgetScoreLink.charge)
         }
     }
 }

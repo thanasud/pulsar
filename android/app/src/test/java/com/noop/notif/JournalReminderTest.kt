@@ -15,5 +15,12 @@ class JournalReminderTest {
 
     @Test fun rowsTheCoachWroteCount() = assertTrue(quiet(null, null, true))
 
+    /** As iOS `JournalReminder.day(askedAt:)`: before noon it is yesterday's evening that is asked about. */
+    @Test fun aReminderBeforeNoonAsksAboutYesterday() {
+        org.junit.Assert.assertEquals("2026-12-02", JournalReminder.dayAskedAt(java.time.LocalDateTime.of(2026, 12, 3, 8, 0)))
+        org.junit.Assert.assertEquals("2026-12-02", JournalReminder.dayAskedAt(java.time.LocalDateTime.of(2026, 12, 3, 0, 10)))
+        org.junit.Assert.assertEquals("2026-12-03", JournalReminder.dayAskedAt(java.time.LocalDateTime.of(2026, 12, 3, 21, 0)))
+    }
+
     @Test fun anEmptyDayIsReminded() = assertFalse(quiet(null, null, false))
 }

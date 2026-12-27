@@ -265,10 +265,15 @@ public struct StudioSession: Codable, Equatable, Hashable, Sendable, Identifiabl
     public var content: StudioContent
     /// Why the session is there, as reason codes the screens word (`StudioReason`).
     public var reasons: [StudioReason]
+    /// The id of the session of the same day this one follows without a break: the ride before a run off the bike, the
+    /// leg before a leg of a race of several sports (`StudioChain`).
+    public var brickAfter: String?
 
     public init(id: String = UUID().uuidString, family: PlannedDay.Family, effort: StudioEffort, title: String,
                 weekday: TrainingWeekday, startMinute: Int? = nil, minutes: Int, isKey: Bool = false,
-                serves: [String] = [], content: StudioContent, reasons: [StudioReason] = []) {
+                serves: [String] = [], content: StudioContent, reasons: [StudioReason] = [],
+                brickAfter: String? = nil) {
+        self.brickAfter = brickAfter
         self.id = id; self.family = family; self.effort = effort; self.title = title; self.weekday = weekday
         self.startMinute = startMinute.map { min(max(0, $0), 24 * 60 - 1) }
         self.minutes = max(0, minutes); self.isKey = isKey; self.serves = serves; self.content = content
@@ -279,8 +284,9 @@ public struct StudioSession: Codable, Equatable, Hashable, Sendable, Identifiabl
     public var isRace: Bool { reasons.contains(.raceDay) }
 
     /// Whether the session counts toward a day's one session (two with `allowsDouble`). A short mobility block
-    /// beside a run or a lift does not: the solver, the validator and the board read this one rule.
-    public var countsTowardDayLimit: Bool { family != .mobility }
+    /// beside a run or a lift does not, nor does a run that belongs to the ride before it: the solver, the validator and
+    /// the board read this one rule.
+    public var countsTowardDayLimit: Bool { family != .mobility && brickAfter == nil }
 
     /// The coarse intent every other planner reads (`PlannedWeek`, diet plan, Today).
     public var intent: PlannedDay.Intent {
@@ -322,4 +328,10 @@ public enum StudioReason: String, Codable, CaseIterable, Sendable {
     case matchDay
     /// Strength or mobility shaped by the sport the wearer plays (`StudioSports`, slice 5).
     case sportSupport
+    /// A run straight after a ride, so the legs learn the change.
+    case brickRun
+    /// Race effort practised inside a longer session.
+    case raceEffort
+    /// A swim outside the pool.
+    case openWater
 }

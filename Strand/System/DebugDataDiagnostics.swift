@@ -121,6 +121,10 @@ enum DebugDataDiagnostics {
         let okAt = d.double(forKey: "sync.lastWriteOkAt")
         let stalledAt = d.double(forKey: "sync.lastWriteStalledAt")
         let restoreAt = d.double(forKey: "backup.lastRestoreAt")
+        // What the screen said in plain words stands here as its code (`BackupProblemText`).
+        if let code = d.string(forKey: BackupProblemText.lastCodeKey) {
+            lines.append("Backup:      last problem \(code) \(relTime(now - d.double(forKey: BackupProblemText.lastCodeAtKey)))")
+        }
         // "Offload:", not "Data write:". The stamp is written ONLY when a backfill session persists
         // rows, so it says nothing about live streaming, and the old label read as "this app has stored
         // nothing from your strap" on a strap that offloads nothing but streams happily. Twin of the

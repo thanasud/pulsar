@@ -62,21 +62,38 @@ struct NOOPRingsWidgetView: View {
     var body: some View {
         switch family {
         case .systemMedium:
-            HStack(spacing: 0) {
-                RingGauge(value: snap.recovery, maxValue: 100, tint: chargeTint, label: DomainTheme.charge.productName)
+            VStack(spacing: 4) {
+                HStack(spacing: 0) {
+                    // Each ring opens its own score's page.
+                    Link(destination: WidgetScoreLink.charge) {
+                        RingGauge(value: snap.recovery, maxValue: 100, tint: chargeTint, label: DomainTheme.charge.productName)
+                    }
                     .frame(maxWidth: .infinity)
-                RingGauge(value: snap.effort, maxValue: 100, tint: StrandPalette.effortColor, label: DomainTheme.effort.productName,
-                          shown: snap.effort == nil ? nil : snap.effortDisplay)
+                    Link(destination: WidgetScoreLink.effort) {
+                        RingGauge(value: snap.effort, maxValue: 100, tint: StrandPalette.effortColor,
+                                  label: DomainTheme.effort.productName,
+                                  shown: snap.effort == nil ? nil : snap.effortDisplay)
+                    }
                     .frame(maxWidth: .infinity)
-                RingGauge(value: snap.rest, maxValue: 100, tint: StrandPalette.restColor, label: DomainTheme.rest.productName)
+                    Link(destination: WidgetScoreLink.rest) {
+                        RingGauge(value: snap.rest, maxValue: 100, tint: StrandPalette.restColor, label: DomainTheme.rest.productName)
+                    }
                     .frame(maxWidth: .infinity)
+                }
+                WidgetScoreAge(snapshot: snap, now: entry.date, font: .system(size: 10, weight: .semibold))
             }
             .padding(12)
         default:
             // .systemSmall: Charge alone — the one score that matters most at a glance (matches the
-            // lock-screen accessory's headline choice in NOOPWidget).
-            RingGauge(value: snap.recovery, maxValue: 100, tint: chargeTint, label: DomainTheme.charge.productName)
-                .padding(12)
+            // lock-screen accessory's headline choice in NOOPWidget). A tap opens Charge.
+            VStack(spacing: 2) {
+                RingGauge(value: snap.recovery, maxValue: 100, tint: chargeTint, label: DomainTheme.charge.productName)
+                if let age = snap.chargeAge(now: entry.date) ?? snap.chargeWaitShort {
+                    Text(age).font(.system(size: 9, weight: .semibold)).foregroundStyle(StrandPalette.textTertiary)
+                }
+            }
+            .padding(12)
+            .widgetURL(WidgetScoreLink.charge)
         }
     }
 }

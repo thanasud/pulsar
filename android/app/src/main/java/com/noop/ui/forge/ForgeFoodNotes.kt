@@ -1,5 +1,7 @@
 package com.noop.ui.forge
 
+import com.noop.notif.NotificationOpen.opensVoice
+import com.noop.notif.stage
 import kotlinx.coroutines.launch
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
@@ -71,6 +73,7 @@ import com.noop.core.CoreFoodNotes
 import com.noop.core.CoreRead
 import com.noop.ui.AppLanguagePrefs
 import com.noop.ui.appLaunchIntent
+import com.noop.ui.logicalDayNow
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
@@ -92,7 +95,7 @@ internal fun FoodNoteLine(quality: CoreFoodNotes.Quality, onOpen: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Eco, null, tint = qualityLeaf(), modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(ForgeMetrics.space2))
-            Text(stringResource(R.string.food_quality_title), style = Forge.type.subhead, color = colors.text, maxLines = 1,
+            Text(stringResource(R.string.food_quality_title), style = Forge.type.subhead, color = colors.text, maxLines = 2,
                  modifier = Modifier.weight(1f))
             val note = quality.day
             Text(note?.let { noteText(it.score) + " · " + qualityWord(it.score) } ?: "–", style = Forge.type.subhead,
@@ -440,7 +443,7 @@ class FoodReminderWorker(context: Context, parameters: WorkerParameters) : Corou
         val profile = com.noop.ui.ProfileStore.from(context)
         val plan = com.noop.core.CoreDietPlan.load(context)
         val l = AppLanguagePrefs.wrap(context)
-        val today = LocalDate.now()
+        val today = logicalDayNow()
         // The goal of the day being looked back on, as the Food page resolves it.
         val goals = runCatching {
             com.noop.core.CoreDietPlan.dayGoal(context, plan, dietPerson(context), null, null, emptyMap(),
@@ -481,16 +484,20 @@ class FoodReminderWorker(context: Context, parameters: WorkerParameters) : Corou
                 gap.vegetablePortions?.let { l.getString(R.string.food_evening_vegetables, gramsText(it)) },
             ).joinToString(" ")
         }
+        // The dial, a pause and the meal reminders' own switch (decision 3, `ConversationGate`), asked when it fires.
+        val answer = com.noop.notif.ConversationGate.voice("food", "food.${if (morning) "morning" else "evening"}.$today")
+        if (!answer.speak) return
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, l.getString(R.string.food_reminder_channel), NotificationManager.IMPORTANCE_DEFAULT))
-        val pending = PendingIntent.getActivity(context, 0, appLaunchIntent(context),
+        val pending = PendingIntent.getActivity(context, 0, appLaunchIntent(context).opensVoice("food"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        notifications.notify(if (morning) 4201 else 4202, NotificationCompat.Builder(context, CHANNEL)
+        com.noop.notif.WristNotifications.post(context, CHANNEL, if (morning) 4201 else 4202, NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_heart).setContentTitle(title).setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body)).setContentIntent(pending).setAutoCancel(true).build())
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body)).setContentIntent(pending).setAutoCancel(true)
+            .stage(answer).build())
     }
 
-    private companion object { const val CHANNEL = "noop_food" }
+    internal companion object { const val CHANNEL = "noop_food" }
 }
 
 /** A part's name outside composition, for a notification. */

@@ -499,7 +499,7 @@ struct EcgResultHeader: View {
 /// another strap active, the MG out of range, or the opt-in switched off after recording. A new reading
 /// is offered only with the opt-in on; the capture sheet itself says when the strap cannot start one.
 struct EcgReadingsScreen: View {
-    @EnvironmentObject var model: AppModel
+    @UnobservedAppModel var model: AppModel
     @AppStorage(PuffinExperiment.ecgKey) private var ecgEnabled = true
     @State private var readingPresented = false
 
@@ -585,7 +585,7 @@ struct EcgReadingListView: View {
             if let store = await repo.storeHandle() { readings = (try? await store.ecgReadings()) ?? [] }
             refreshToken &+= 1
         }
-        .alert("The reading could not be deleted.", isPresented: $deleteFailed) { Button("OK", role: .cancel) {} }
+        .alert("The reading couldn't be deleted. It is still saved; try again.", isPresented: $deleteFailed) { Button("OK", role: .cancel) {} }
         .navigationTitle("Saved ECGs (Beta)")
         #if os(iOS)
         .navigationBarTitleDisplayMode(NoopVisualStyle.skin == .forge ? .inline : .automatic)

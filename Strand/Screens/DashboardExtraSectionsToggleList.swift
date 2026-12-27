@@ -3,49 +3,8 @@ import StrandDesign
 import StrandAnalytics
 import WhoopStore
 
-/// The complete opt-in catalogue for the two dashboard styles. The same controls appear in Settings
-/// and in `DashboardExtraSectionsSheet`, which each dashboard opens from a long-press on its wordmark.
-struct DashboardExtraSectionsToggleList: View {
-    /// "trends" or "overview" — keeps each dashboard's on/off state independent.
-    let dashboard: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: NoopMetrics.rowSpacing) {
-            ForEach(DashboardExtraSection.allCases) { section in
-                ExtraSectionToggleRow(section: section, dashboard: dashboard)
-            }
-        }
-    }
-}
-
-private struct ExtraSectionToggleRow: View {
-    let section: DashboardExtraSection
-    @AppStorage private var isOn: Bool
-
-    init(section: DashboardExtraSection, dashboard: String) {
-        self.section = section
-        _isOn = AppStorage(wrappedValue: false, DashboardExtraSection.storageKey(section, dashboard: dashboard))
-    }
-
-    var body: some View {
-        Toggle(isOn: $isOn) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(section.label)
-                    .font(StrandFont.subhead)
-                    .foregroundStyle(StrandPalette.textPrimary)
-                Text(section.detail)
-                    .font(StrandFont.caption)
-                    .foregroundStyle(StrandPalette.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .toggleStyle(.switch)
-        .appleInspiredTint("settings.controls")
-    }
-}
-
-/// The dashboard-native host for `DashboardExtraSectionsToggleList`, opened from either dashboard's
-/// wordmark long-press. Settings embeds the same list directly rather than duplicating its rows.
+/// The dashboard-native host for `DashboardLayoutEditor`, opened from either dashboard's wordmark
+/// long-press.
 struct DashboardExtraSectionsSheet: View {
     let dashboard: String
     let title: String

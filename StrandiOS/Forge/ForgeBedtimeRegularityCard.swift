@@ -35,32 +35,35 @@ struct ForgeBedtimeRegularityCard: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Steady bedtime").font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
                 .accessibilityAddTraits(.isHeader)
-            if let loaded {
-                if let summary = loaded.summary {
-                    content(summary, week: loaded.week)
-                } else {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Your usual bedtime shows once enough nights are recorded.")
-                            .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text("\(max(1, BedtimeRegularity.minimumNights - loaded.nightsRecorded)) nights to go")
-                            .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.restInk)
-                    }
-                    .accessibilityElement(children: .combine)
+            // Worked out from the stored nights in memory; the task keeps it current after a refresh. Before the
+            // store's first refresh there are no nights in memory, which is loading and not "not enough nights".
+            if let shown = loaded, let summary = shown.summary {
+                content(summary, week: shown.week)
+            } else if !repo.loaded || loaded == nil {
+                ForgeLinesLoading(lines: 3)
+            } else if let shown = loaded {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Your usual bedtime shows once enough nights are recorded.")
+                        .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("\(max(1, BedtimeRegularity.minimumNights - shown.nightsRecorded)) nights to go")
+                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.restInk)
                 }
-            } else {
-                Color.clear.frame(height: 120)
+                .accessibilityElement(children: .combine)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .forgeCard(radius: ForgeRadius.card, padding: 16)
+        .onAppear { if loaded == nil, repo.loaded { load(now: Date()) } }
         .task(id: repo.refreshSeq) { load(now: Date()) }
     }
 
+    private func load(now: Date) { loaded = Self.compute(sleeps: repo.sleeps, now: now) }
+
     /// One clock for the whole card: the day keys, the offset and the span all come from `now`.
-    private func load(now: Date) {
+    private static func compute(sleeps: [CachedSleepSession], now: Date) -> Loaded {
         let offset = TimeZone.current.secondsFromGMT(for: now)
-        let sessions = repo.sleeps.map { SleepTimingConsistency.Interval(start: $0.effectiveStartTs, end: $0.endTs) }
+        let sessions = sleeps.map { SleepTimingConsistency.Interval(start: $0.effectiveStartTs, end: $0.endTs) }
         let onsets = BedtimeRegularity.onsets(sessions: sessions, offsetSec: offset) {
             Repository.localDayKey(Date(timeIntervalSince1970: TimeInterval($0)))
         }
@@ -73,7 +76,7 @@ struct ForgeBedtimeRegularityCard: View {
             guard let date = Self.dayParser.date(from: day) else { return nil }
             return Slot(day: day, date: date, night: byDay[day])
         }
-        loaded = Loaded(summary: summary, nightsRecorded: onsets.filter { $0.day <= today }.count, week: week)
+        return Loaded(summary: summary, nightsRecorded: onsets.filter { $0.day <= today }.count, week: week)
     }
 
     private static let dayParser: DateFormatter = {

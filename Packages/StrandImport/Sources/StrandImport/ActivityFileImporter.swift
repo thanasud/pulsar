@@ -1,4 +1,5 @@
 import Foundation
+import StrandTraining
 
 // MARK: - On-device activity-file import (GPX / TCX / FIT) — source "activity-file"
 //
@@ -82,6 +83,10 @@ public struct ActivityFile: Sendable, Equatable {
     /// carried BOTH a timestamp and a valid HR appear here (a sample with no time can't key into the
     /// (deviceId, ts) HR store), so `hrSamples.count <= hrSampleCount` in general.
     public var hrSamples: [ActivityHRSample]
+    /// Power, cadence, speed, altitude and running form the file recorded (FIT only), each on its own 1 Hz grid.
+    public var series: [SessionSeries]
+    /// The swum lengths of a pool swim (FIT only), in order.
+    public var poolLengths: [PoolLength]
 
     public init(
         kind: Kind,
@@ -97,7 +102,9 @@ public struct ActivityFile: Sendable, Equatable {
         gpsPointCount: Int = 0,
         hrSampleCount: Int = 0,
         route: [RoutePoint] = [],
-        hrSamples: [ActivityHRSample] = []
+        hrSamples: [ActivityHRSample] = [],
+        series: [SessionSeries] = [],
+        poolLengths: [PoolLength] = []
     ) {
         self.kind = kind
         self.start = start
@@ -113,6 +120,8 @@ public struct ActivityFile: Sendable, Equatable {
         self.hrSampleCount = hrSampleCount
         self.route = route
         self.hrSamples = hrSamples
+        self.series = series
+        self.poolLengths = poolLengths
     }
 
     /// Duration in seconds, or nil when start == end (no real interval to claim).

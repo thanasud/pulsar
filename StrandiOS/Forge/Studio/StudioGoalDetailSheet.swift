@@ -20,6 +20,8 @@ struct StudioGoalDetailSheet: View {
     /// The played days that are matches (round-2 plan E slice 4a).
     @State var matches: Set<TrainingWeekday> = []
     var onSave: (StudioGoal, Set<TrainingWeekday>, Int, Set<TrainingWeekday>) -> Void
+    /// Keeps the details and opens the race's own questions (course, start, food); nil leaves the row out.
+    var onRaceSetup: ((StudioGoal) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
 
@@ -28,7 +30,6 @@ struct StudioGoalDetailSheet: View {
     @State private var hours = 0
     @State private var minutes = 50
 
-    private static var distances: [(String, Double)] { StudioGoalDetailLogic.distances }
     private static let endurance = StudioGoalDetailLogic.enduranceFamilies
 
     var body: some View {
@@ -36,7 +37,8 @@ struct StudioGoalDetailSheet: View {
             Form { fields.listRowBackground(ForgeColor.card) }
                 .scrollContentBackground(.hidden)
                 .background(ForgeColor.canvas.ignoresSafeArea())
-                .navigationTitle(StudioGoalText.title(goal))
+                // A race's own title carries its distance, which the first row shows and the bar would cut off.
+                .navigationTitle(goal.kind == .race ? String(localized: "Race") : StudioGoalText.title(goal))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(String(localized: "Cancel")) { dismiss() } }
@@ -52,13 +54,16 @@ struct StudioGoalDetailSheet: View {
     @ViewBuilder private var fields: some View {
         switch goal.kind {
         case .race:
+            if goal.multisport != nil { StudioMultisportSection(goal: $goal) }
             Section(String(localized: "Race")) {
-                Picker(String(localized: "Distance"), selection: distance) {
-                    ForEach(Self.distances, id: \.1) { Text($0.0).tag(Optional($0.1)) }
-                }
-                Picker(String(localized: "Sport"), selection: family) {
-                    ForEach(StudioGoalDetailLogic.raceFamilies, id: \.self) {
-                        Text(StudioKind.name($0)).tag(Optional($0))
+                if goal.multisport == nil {
+                    Picker(String(localized: "Distance"), selection: distance) {
+                        ForEach(StudioGoalDetailLogic.distances(with: goal), id: \.1) { Text($0.0).tag(Optional($0.1)) }
+                    }
+                    Picker(String(localized: "Sport"), selection: family) {
+                        ForEach(StudioGoalDetailLogic.raceFamilies, id: \.self) {
+                            Text(StudioKind.name($0)).tag(Optional($0))
+                        }
                     }
                 }
                 DatePicker(String(localized: "Race day"), selection: $date, in: Date()..., displayedComponents: .date)
@@ -66,6 +71,22 @@ struct StudioGoalDetailSheet: View {
                     Text(String(localized: "Main race")).tag(Optional(StudioGoal.EventTier.a))
                     Text(String(localized: "Important")).tag(Optional(StudioGoal.EventTier.b))
                     Text(String(localized: "Training race")).tag(Optional(StudioGoal.EventTier.c))
+                }
+            }
+            if let onRaceSetup {
+                Section {
+                    Button {
+                        let goal = finished()
+                        onSave(goal, played, playedMinutes, matches.intersection(played))
+                        onRaceSetup(goal)
+                        dismiss()
+                    } label: {
+                        Label(String(localized: "Course, start and food"), systemImage: "map").frame(minHeight: 36)
+                    }
+                } footer: {
+                    Text(goal.multisport == nil
+                         ? String(localized: "Add your GPX file and see your finishing time right away. You can also do it later.")
+                         : String(localized: "One value for each sport and you see your finishing time right away. You can also do it later."))
                 }
             }
             Section {
@@ -77,6 +98,7 @@ struct StudioGoalDetailSheet: View {
             } footer: {
                 Text(String(localized: "Without a target the plan trains for your best on the day."))
             }
+            StudioOpenWaterSection(goal: $goal)
         case .endurance:
             Section(String(localized: "Sport")) {
                 Picker(String(localized: "Sport"), selection: family) {
@@ -84,6 +106,7 @@ struct StudioGoalDetailSheet: View {
                 }
                 .pickerStyle(.inline).labelsHidden()
             }
+            StudioOpenWaterSection(goal: $goal)
         case .strength:
             Section {
                 ForEach(mainLifts, id: \.id) { exercise in
@@ -193,6 +216,7 @@ struct StudioGoalDetailSheet: View {
                 .frame(maxWidth: .infinity, minHeight: 36)
                 .foregroundStyle(on ? ForgeColor.onTrainingAccent : ForgeColor.text)
                 .background(Capsule().fill(on ? ForgeColor.trainingAccent : ForgeColor.fill))
+                .tapArea(4)
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(StudioWeekdayText.name(day))
@@ -207,7 +231,7 @@ struct StudioGoalDetailSheet: View {
         Binding { goal.distanceM ?? 10_000 } set: { goal.distanceM = $0 }
     }
     private var family: Binding<PlannedDay.Family?> {
-        Binding { goal.family ?? .running } set: { goal.family = $0 }
+        Binding { goal.family ?? .running } set: { if let f = $0 { StudioGoalDetailLogic.setFamily(&goal, f) } }
     }
     private var tier: Binding<StudioGoal.EventTier?> {
         Binding { goal.tier ?? .a } set: { goal.tier = $0 }

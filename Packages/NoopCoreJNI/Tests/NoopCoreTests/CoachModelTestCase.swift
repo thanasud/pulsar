@@ -1,0 +1,1 @@
+../../../../StrandTests/CoachModelTestCase.swift

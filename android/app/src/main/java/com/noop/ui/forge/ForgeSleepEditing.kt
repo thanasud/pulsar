@@ -102,6 +102,9 @@ internal class SleepChangeHost {
     var undo by mutableStateOf<SleepUndoOffer?>(null)
     var problem by mutableStateOf<String?>(null)
 
+    /** The window just saved, until the page is drawn with it (iOS `SleepNightEditor.saved`). */
+    var saved by mutableStateOf<Pair<Long, Long>?>(null)
+
     /** Take what one change left behind: the sentence, if any, and the offer, if any. */
     fun accept(change: SleepChange) {
         problem = change.message
@@ -374,9 +377,16 @@ private fun DayRow(label: String, day: String, onPick: () -> Unit) {
  * `FoodArrival` does. The entry used to open the tab and stop there (reported 2026-11-20).
  */
 internal object SleepArrival {
-    @Volatile private var pending = false
-    fun requestAdd() { pending = true }
-    fun consume(): Boolean = pending.also { pending = false }
+    var windDown by mutableStateOf(false)
+        private set
+    fun requestWindDown() { windDown = true }
+    fun finishWindDown() { windDown = false }
+
+    // Observable, so a request made while the Sleep tab is already open (its "All in" list) opens the dialog too.
+    var pendingAdd by mutableStateOf(false)
+        private set
+    fun requestAdd() { pendingAdd = true }
+    fun consume(): Boolean = pendingAdd.also { pendingAdd = false }
 }
 
 /** Where the add dialog's pickers open, from the core's own rule; the last hour if the core is not up. */

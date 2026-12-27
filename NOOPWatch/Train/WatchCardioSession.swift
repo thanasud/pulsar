@@ -406,6 +406,12 @@ struct WatchCardioSummaryView: View {
                         WatchSplitRows(splits: result.splits)
                     }
                 }
+                if result.endedEarly {
+                    Text("Your watch ended this recording early. Everything up to that point is saved.")
+                        .font(ForgeWatchPalette.Font.caption)
+                        .foregroundStyle(ForgeWatchPalette.caution)
+                        .multilineTextAlignment(.center)
+                }
                 WatchSummaryFooter(note: result.healthKitWorkoutId == nil ? Text("Not saved to Health")
                                        : Text("Saved to Health and sent to your iPhone"),
                                    onDone: workout.reset)

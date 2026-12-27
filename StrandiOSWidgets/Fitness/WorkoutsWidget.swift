@@ -40,10 +40,6 @@ struct WorkoutsWidgetView: View {
         .widgetURL(URL(string: "noop://workouts"))
     }
 
-    private func countLine(_ week: FitnessWidgetSnapshot.Workouts) -> String {
-        String(localized: "\(week.count) workouts")
-    }
-
     /// One dot per day of the training week: filled when trained, today as a ring, days to come faint.
     private func dots(_ week: FitnessWidgetSnapshot.Workouts, letters: Bool) -> some View {
         HStack(spacing: 4) {

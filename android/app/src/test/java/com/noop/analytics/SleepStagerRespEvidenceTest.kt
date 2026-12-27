@@ -1,18 +1,11 @@
 package com.noop.analytics
 
 import com.noop.analytics.SleepStager.RespEvidence
-import com.noop.data.GravitySample
-import com.noop.data.HrSample
-import com.noop.data.RespSample
-import com.noop.data.RrInterval
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.PI
-import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /**
  * Respiration evidence in the V1 stager: a MISSING RRV is [RespEvidence.UNMEASURED], never
@@ -27,7 +20,6 @@ import kotlin.math.sin
  * of the bias that remains (so the next person to touch the deep gate has the number, not an adjective).
  */
 class SleepStagerRespEvidenceTest {
-
     private val dev = "test"
     private val refMidnight = 1_749_513_600L
 
@@ -389,44 +381,4 @@ class SleepStagerRespEvidenceTest {
     }
 
     // ── V2 (the DEFAULT stager) accepts `resp` and never reads it ────────────────────────────────────
-
-    private fun stillGravity(start: Long, durationS: Int): List<GravitySample> =
-        (0 until durationS).map { GravitySample(deviceId = dev, ts = start + it, x = 0.0, y = 0.0, z = 1.0) }
-
-    private fun sleepHR(start: Long, durationS: Int): List<HrSample> =
-        (0 until durationS).map { HrSample(deviceId = dev, ts = start + it, bpm = 52 + ((it / 60) % 3)) }
-
-    private fun regularRR(start: Long, durationS: Int): List<RrInterval> =
-        (0 until durationS).map { i ->
-            RrInterval(deviceId = dev, ts = start + i, rrMs = 1000 + (40.0 * sin(2.0 * PI * i / 4.0)).roundToInt())
-        }
-
-    /**
-     * A populated `resp` stream must not move a single segment. If this ever fails, V2 started consuming
-     * respiration and the "signature-parity only" doc — and V2's cache key, which deliberately omits
-     * `resp` — are both wrong. It also matters for the bug above: on the shipped default path the raw
-     * respiration ADC is not consulted at all, so the V1 pro-deep bias reaches only users who have turned
-     * the V2 experiment off.
-     */
-    @Test
-    fun v2OutputIsIdenticalWithAndWithoutARespirationStream() {
-        val start = refMidnight + 3_600L
-        val dur = 90 * 60
-        val grav = stillGravity(start, dur)
-        val hr = sleepHR(start, dur)
-        val rr = regularRR(start, dur)
-        // A resp stream with real structure, not a constant — a consumer would produce different RRVs.
-        val resp = (0 until dur).map { i ->
-            RespSample(deviceId = dev, ts = start + i, raw = 1000 + (200.0 * sin(2.0 * PI * i / 4.0)).roundToInt())
-        }
-
-        val without = SleepStagerV2.stageSession(start, start + dur, grav, hr, rr, emptyList())
-        val with = SleepStagerV2.stageSession(start, start + dur, grav, hr, rr, resp)
-        assertEquals(
-            "V2 must ignore `resp` — it recovers respiration regularity from R-R (RSA) instead",
-            without.map { "${it.start}-${it.end}-${it.stage}" },
-            with.map { "${it.start}-${it.end}-${it.stage}" },
-        )
-        assertFalse("the fixture must actually produce segments", without.isEmpty())
-    }
 }

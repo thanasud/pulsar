@@ -1,5 +1,6 @@
 import Foundation
 @preconcurrency import UserNotifications
+import StrandCore
 #if os(iOS)
 import BackgroundTasks
 import WidgetKit
@@ -45,8 +46,7 @@ enum CoachBriefScheduler {
     static let defaultTimeMinutes = CoachDailyLetters.defaultEarliestMinutes
     private static let minutesPerDay = 24 * 60
 
-    /// Category id the posted notification carries, so `NotificationPresenter` can recognise a brief tap
-    /// (as opposed to any other local notification) and route it to Coach.
+    /// Category id the posted notification carries. A tap opens the coach by its voice (`NotificationRoute`).
     nonisolated static let notificationCategoryId = "coach-brief"
     private nonisolated static let requestIdPrefix = "coach-brief-"
 
@@ -157,6 +157,8 @@ enum CoachBriefScheduler {
         // without waiting for the next scheduled refresh. The kind string must match the widget's
         // `kind` property (see CoachBriefWidget.swift in StrandiOSWidgets).
         WidgetCenter.shared.reloadTimelines(ofKind: Self.widgetKind)
+        // Forge Today carries the brief's first sentence too.
+        WidgetCenter.shared.reloadTimelines(ofKind: "ForgeTodayWidget")
     }
     #endif
 
@@ -323,17 +325,24 @@ enum CoachBriefScheduler {
     }
 
     private static func postNotification(title: String, body: String, isRetry: Bool = false) {
-        let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = body
-        content.sound = .default
-        content.categoryIdentifier = notificationCategoryId
-        // Immediate delivery (trigger nil) — this fires the moment generation completes, it is not a
-        // pre-scheduled fixed-content trigger like `WindDownNudge`'s. One id per day, so a retry
-        // replaces rather than stacks the earlier attempt's notification.
-        let request = UNNotificationRequest(identifier: requestIdPrefix + dayKey(Date()),
-                                            content: content, trigger: nil)
-        UNUserNotificationCenter.current().add(request)
+        let day = dayKey(Date())
+        Task { @MainActor in
+            // One voice says the morning, and the dial governs it (decision 3): the morning letter holds the morning
+            // over the brief, and a morning another voice already spoke in keeps it. A retry is the same saying of
+            // the day, so the ledger lets it replace the first.
+            guard VoiceGate.morningOwner(over: .coachBrief) == nil,
+                  await VoiceGate.ask(.coachBrief, id: "\(NotificationVoice.coachBrief.rawValue).\(day)") else { return }
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            content.categoryIdentifier = notificationCategoryId
+            VoiceGate.dress(content, .coachBrief)
+            // Immediate delivery (trigger nil) — this fires the moment generation completes, it is not a
+            // pre-scheduled fixed-content trigger like `WindDownNudge`'s. One id per day, so a retry
+            // replaces rather than stacks the earlier attempt's notification.
+            let request = UNNotificationRequest(identifier: requestIdPrefix + day, content: content, trigger: nil)
+            try? await UNUserNotificationCenter.current().add(request)
+        }
     }
 
     /// yyyy-MM-dd local-day key for the once-per-day dedup. POSIX locale so the key is stable everywhere.

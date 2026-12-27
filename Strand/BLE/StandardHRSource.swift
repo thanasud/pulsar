@@ -2,6 +2,7 @@ import Foundation
 import Combine
 import CoreBluetooth
 import PolarProtocol
+import StrandCore
 import WhoopProtocol
 import WhoopStore
 
@@ -399,6 +400,7 @@ extension StandardHRSource: @preconcurrency CBCentralManagerDelegate {
         flush()
         live.clearSensorMetrics()
         rateComputer.reset()
+        SensorRecording.shared.disconnected(sensor: peripheral.identifier.uuidString, at: Date().timeIntervalSince1970)
         live.connected = false
         if self.peripheral?.identifier == peripheral.identifier {
             self.peripheral = nil
@@ -506,6 +508,11 @@ extension StandardHRSource: @preconcurrency CBPeripheralDelegate {
         // Fitness-sensor measurement (RSC/CSC/CPS) — surface speed/cadence/power ADDITIVELY on LiveState's
         // sensor channel, never on `heartRate`. Cumulative CSC/CPS counters feed the rate computer.
         if let uuid16 = Self.fitnessSensorUUID16(for: characteristic.uuid) {
+            // For the running workout too, unless the sensor list already listens to this device.
+            if !TrainingSensorHub.shared.listens(to: peripheral.identifier) {
+                SensorRecording.shared.packet(sensor: peripheral.identifier.uuidString, uuid16: uuid16, [UInt8](value),
+                                              at: Date().timeIntervalSince1970)
+            }
             ingestFitnessSensor(uuid16: uuid16, bytes: [UInt8](value))
             return
         }

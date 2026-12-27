@@ -29,7 +29,7 @@ public enum PlanAudit {
 
     public static func audit(_ plan: StudioPlan, context: ValidationContext) -> StudioAudit {
         var context = context
-        context.profile = context.profile.map(plan.setup.effectiveProfile)
+        context.profile = context.profile.map(plan.setup.effectiveProfile)?.read(forEngine: plan.engineVersion)
         let catalogue = StudioCatalogue(context.catalogue)
         let profile = context.profile
         let experience = profile?.experience ?? plan.setup.experience
@@ -40,6 +40,7 @@ public enum PlanAudit {
         var load: [Double] = []
         var rampLoad: [Double] = []
         var spacing: [[Int]] = []
+        let legLoad = weeks.map { StudioLegLoad.week($0, catalogue: catalogue, profile: profile) }
         for (i, week) in weeks.enumerated() {
             var bySeconds: [StudioEffort: Double] = [:]
             for s in week {
@@ -49,7 +50,8 @@ public enum PlanAudit {
             sets.append(catalogue.hardSets(week))
             load.append(week.map { sessionLoad($0, profile: profile) }.reduce(0, +))
             rampLoad.append(week.filter { !$0.isRace }.map { sessionLoad($0, profile: profile) }.reduce(0, +))
-            let hard = StudioTimeline.events(plan, weeks: [i]).filter { isHard($0.session) }
+            let hard = StudioTimeline.events(plan, weeks: [i])
+                .filter { isHard($0.session) && $0.session.brickAfter == nil }
             spacing.append(zip(hard, hard.dropFirst()).map { Int(StudioTimeline.hours($0, $1).rounded()) })
         }
 
@@ -62,13 +64,14 @@ public enum PlanAudit {
         }
 
         var check = AuditFindings(plan: plan, weeks: weeks, catalogue: catalogue, context: context,
-                                  experience: experience, seconds: seconds, sets: sets, load: rampLoad)
+                                  experience: experience, seconds: seconds, sets: sets, load: rampLoad,
+                                  legLoad: legLoad)
         check.run(coverage: coverage)
 
         return StudioAudit(effortMinutes: seconds.map { $0.mapValues { Int(($0 / 60).rounded()) } },
                            hardSets: sets.map { $0.filter { $0.value > 0 } },
                            weeklyLoad: load, hardSpacingHours: spacing, goalCoverage: coverage,
-                           findings: check.findings)
+                           findings: check.findings, weeklyLegLoad: legLoad)
     }
 
     // MARK: Load and hardness
@@ -87,6 +90,14 @@ public enum PlanAudit {
 
     /// A session counted on the spacing map: hard by intent, or a key endurance session.
     static func isHard(_ s: StudioSession) -> Bool { s.intent == .hard || s.isHardEndurance }
+
+    /// Whether `me` is on the day after `hard`, a hard endurance session the plan placed. One reader for the validator
+    /// and the audit; the planner reads the same rule by weekday (`SolverRules.dayAfterHard`). The wearer's own fixed
+    /// sessions are theirs to follow with what they like, and a race has its own easy days.
+    static func dayAfterHard(_ me: StudioTimeline.Event, hard e: StudioTimeline.Event) -> Bool {
+        guard case .endurance = e.session.content, e.session.effort.isHard else { return false }
+        return (1...StudioConstants.hoursAfterThreshold).contains((me.day - e.day) * 24)
+    }
 
     // MARK: Strength balance
 
@@ -134,6 +145,7 @@ public enum PlanAudit {
         if !s.serves.isEmpty { return s.serves.contains(goal.id) }
         switch (goal.kind, s.content) {
         case (_, .rest): return false
+        case (.race, .endurance) where goal.multisport != nil: return goal.families.contains(s.family)
         case (.race, .endurance), (.endurance, .endurance): return goal.family == nil || goal.family == s.family
         case (.race, _), (.endurance, _): return false
         case (.strength, .strength), (.muscle, .strength): return true
@@ -146,8 +158,8 @@ public enum PlanAudit {
 
     /// The share (0...1) of one week's demand for a goal that the sessions serving it supply.
     ///
-    /// - race, endurance: endurance minutes against the WHO floor or the wearer's recent running week, whichever is
-    ///   more, and key sessions against the hard sessions the week's training days allow (topics 2, 3, 11).
+    /// - race, endurance: endurance minutes against the WHO floor or the wearer's recent week in that sport, whichever
+    ///   is more, and key sessions against the hard sessions the week's training days allow (topics 2, 3, 11).
     /// - strength: sessions a week holding each goal lift against `strengthFrequencyPerPattern` (topic 6); without
     ///   named lifts, strength sessions against the same.
     /// - muscle: hard sets per region against the low end of the hypertrophy range (topic 6).
@@ -162,8 +174,22 @@ public enum PlanAudit {
         let strength = serving.filter { if case .strength = $0.content { return true } else { return false } }
         func share(_ have: Double, _ need: Double) -> Double { need > 0 ? min(1, have / need) : 1 }
         switch goal.kind {
+        case .race where goal.multisport != nil:
+            // Every sport of the race against its own share of the week, so hours on the bike never make up for a sport
+            // left out.
+            let families = goal.families
+            let recent = families.compactMap { context.profile?.weeklyMinutes($0) }.reduce(0, +)
+            let need = Double(max(StudioConstants.whoModerateMinutes.lowerBound, recent))
+            let shares = goal.multisport?.shares ?? [:]
+            let legs = families.map { f in
+                share(endurance.filter { $0.family == f }
+                    .map { StudioDuration.minutes($0, profile: context.profile) }.reduce(0, +), need * (shares[f] ?? 0))
+            }.reduce(0, +) / Double(max(1, families.count))
+            let keys = Set(endurance.filter(\.isHardEndurance).map(\.weekday)).count
+            let keyNeed = min(2, StudioConstants.maxHardEnduranceSessions(trainingDays: plan.availability.days.count))
+            return (2 * legs + share(Double(keys), Double(keyNeed))) / 3
         case .race, .endurance:
-            let recent = (goal.family ?? .running) == .running ? context.profile?.recentRunMinutesPerWeek ?? 0 : 0
+            let recent = context.profile?.weeklyMinutes(goal.family ?? .running) ?? 0
             let need = Double(max(StudioConstants.whoModerateMinutes.lowerBound, recent))
             let minutes = endurance.map { StudioDuration.minutes($0, profile: context.profile) }.reduce(0, +)
             let keys = endurance.filter(\.isHardEndurance).count
@@ -171,14 +197,28 @@ public enum PlanAudit {
             return (share(minutes, need) + share(Double(keys), Double(keyNeed))) / 2
         case .strength:
             let need = Double(StudioConstants.strengthFrequencyPerPattern.lowerBound)
-            guard !goal.lifts.isEmpty else { return share(Double(strength.count), need) }
+            let setsNeed = Double(StudioConstants.strengthSetsPerPattern.lowerBound)
+            func hardSets(_ s: StudioSession, _ matches: (StudioExercise) -> Bool) -> Int {
+                guard case .strength(let st) = s.content else { return 0 }
+                return st.exercises.filter(matches).reduce(0) { $0 + $1.sets.filter(\.isHard).count }
+            }
+            // Without named lifts: sessions against the frequency, and all hard sets against the four main patterns.
+            guard !goal.lifts.isEmpty else {
+                let sets = strength.reduce(0) { $0 + hardSets($1) { _ in true } }
+                return (share(Double(strength.count), need)
+                        + share(Double(sets), setsNeed * Double(SolverDemands.strengthPatterns))) / 2
+            }
+            // A lift counts how often it comes up in the week and how many hard sets it gets (topic 6): two sessions
+            // of one set each reach the frequency but only half the sets.
             return goal.lifts.map { lift in
                 let key = catalogue.key(lift.exerciseId)
+                func isLift(_ e: StudioExercise) -> Bool { catalogue.key(e.exerciseId) == key }
                 let n = strength.filter { s in
                     guard case .strength(let st) = s.content else { return false }
-                    return st.exercises.contains { catalogue.key($0.exerciseId) == key }
+                    return st.exercises.contains(where: isLift)
                 }.count
-                return share(Double(n), need)
+                let sets = strength.reduce(0) { $0 + hardSets($1, isLift) }
+                return (share(Double(n), need) + share(Double(sets), setsNeed)) / 2
             }.reduce(0, +) / Double(goal.lifts.count)
         case .muscle:
             let regions = goal.regions.isEmpty ? majorRegions : goal.regions
@@ -234,11 +274,14 @@ private struct AuditFindings {
     let sets: [[TrainingBodyRegion: Double]]
     /// Weekly load without the race itself: the race is the goal, never a ramp to warn about.
     let load: [Double]
+    /// Weekly leg load (`StudioLegLoad`).
+    let legLoad: [Double]
     var findings: [StudioFinding] = []
 
     init(plan: StudioPlan, weeks: [[StudioSession]], catalogue: StudioCatalogue, context: ValidationContext,
          experience: TrainingExperience, seconds: [[StudioEffort: Double]], sets: [[TrainingBodyRegion: Double]],
-         load: [Double]) {
+         load: [Double], legLoad: [Double]) {
+        self.legLoad = legLoad
         self.plan = plan; self.weeks = weeks; self.catalogue = catalogue; self.context = context
         self.experience = experience; self.seconds = seconds; self.sets = sets; self.load = load
     }
@@ -263,6 +306,40 @@ private struct AuditFindings {
         balance()
         balanceDays()
         matchDays()
+        // Rules of engine 4: a plan from before is not measured by them.
+        if plan.engineVersion >= 4 { together() }
+    }
+
+    /// The rules that count every sport together: the legs' load against its budget, the week's hard sessions, and
+    /// heavy legs on the day after a hard session. Each is named once, at its first week.
+    private mutating func together() {
+        let today = context.today
+        if let i = weeks.indices.first(where: { i in
+            let ahead = StudioDay.days(from: today, to: plan.weekStart(i)) ?? 0
+            return legLoad[i] > StudioLegLoad.budget(previous: Array(legLoad[PlanStart.weeksBefore(i, in: plan)]), daysAhead: ahead,
+                                                     profile: context.profile) + 0.5
+        }) {
+            add(.legLoadSteep, .notice, week: i, ["value": "\(Int(legLoad[i].rounded()))"])
+        }
+        for i in weeks.indices {
+            let planned = weeks[i].filter { StudioLegLoad.countsAsHard($0, catalogue: catalogue) }.count
+            let own = weeks[i].filter { PlanRepair.isFixed($0) && $0.anchorsKeyDay }.count
+            let days = Set(weeks[i].filter { PlanRepair.isPlanned($0, fixedToo: true) && $0.countsTowardDayLimit }
+                .map(\.weekday)).count
+            let limit = StudioConstants.maxHardSessions(trainingDays: days)
+            guard planned > max(1, limit - own) else { continue }
+            add(.tooManyHardSessions, .notice, week: i, ["value": "\(planned + own)", "limit": "\(limit)"])
+            break
+        }
+        for i in weeks.indices {
+            let all = StudioTimeline.events(plan, weeks: [i - 1, i])
+            guard let me = all.first(where: { me in
+                me.week == i && StudioLegLoad.isHeavy(me.session, catalogue: catalogue)
+                    && all.contains { PlanAudit.dayAfterHard(me, hard: $0) }
+            }) else { continue }
+            add(.dayAfterHardNotEasy, .notice, week: i, session: me.session.id, [:])
+            break
+        }
     }
 
     /// A session too heavy for the day before or after a match (`StudioMatchRule`), named once per kind for the first
@@ -391,7 +468,7 @@ private struct AuditFindings {
     /// A lighter week: the phase's rhythm says so, the phase is recovery, taper or race, or the planned load falls
     /// at least as far as the steepest rise the plan allows (`weeklyCeiling`) would lift it.
     private func isLighter(_ i: Int) -> Bool {
-        if plan.isLighterWeek(i) { return true }
+        if plan.isLighterWeek(i) || (i == 0 && PlanStart.hasStartWeek(plan)) { return true }
         if let kind = plan.phase(ofWeek: i)?.phase.kind, [.recovery, .taper, .race].contains(kind) { return true }
         return i > 0 && load[i - 1] > 0 && load[i] * StudioConstants.weeklyCeiling <= load[i - 1]
     }
@@ -407,7 +484,7 @@ private struct AuditFindings {
     /// week after a lighter one is measured against the weeks before it).
     private mutating func ramp() {
         for i in weeks.indices.dropFirst() {
-            let ref = load[max(0, i - 4)..<i].max() ?? 0
+            let ref = load[PlanStart.weeksBefore(i, in: plan)].max() ?? 0
             guard ref > 0, load[i] > ref * StudioConstants.weeklyCeiling + 1e-9 else { continue }
             add(.loadRampSteep, .notice, week: i,
                 ["value": PlanRepair.format(load[i].rounded()), "reference": PlanRepair.format(ref.rounded()),

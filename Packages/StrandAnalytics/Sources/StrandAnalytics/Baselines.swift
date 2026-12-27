@@ -1,4 +1,5 @@
 import Foundation
+import WhoopStore
 
 // Baselines.swift — personal rolling baselines per nightly metric.
 //
@@ -326,11 +327,13 @@ public enum Baselines {
         return d >= 0 ? d : nil
     }
 
-    /// Days from civil epoch (proleptic Gregorian) for an ISO `yyyy-MM-dd`, or nil if unparseable. TZ-free
-    /// (Howard Hinnant's algorithm), so Swift and Kotlin agree bit-for-bit on the day difference.
+    /// Days from civil epoch (proleptic Gregorian) for an ISO `yyyy-MM-dd`, or nil unless it names a real day
+    /// (`DayKeyNumbers`). TZ-free (Howard Hinnant's algorithm), so every platform reading it through the core gets the
+    /// same day difference; the Kotlin twin went with the Kotlin baselines (decisions 2026-12-17).
     static func isoEpochDay(_ iso: String) -> Int? {
-        let p = iso.split(separator: "-")
-        guard p.count == 3, let y = Int(p[0]), let m = Int(p[1]), let d = Int(p[2]), m >= 1, m <= 12 else { return nil }
+        let p = DayKeyNumbers.of(iso)
+        guard p.count == 3 else { return nil }
+        let (y, m, d) = (p[0], p[1], p[2])
         let yy = m <= 2 ? y - 1 : y
         let era = (yy >= 0 ? yy : yy - 399) / 400
         let yoe = yy - era * 400
@@ -528,9 +531,17 @@ public enum Baselines {
         fmt.timeZone = TimeZone(secondsFromGMT: 0)
         fmt.dateFormat = "yyyy-MM-dd"
         let dropped = dayKeys.reduce(into: 0) { acc, key in
-            if let d = fmt.date(from: key), d.timeIntervalSince1970 < epoch { acc += 1 }
+            if nightPredates(key, epoch: epoch) { acc += 1 }
         }
         return (dropped, fmt.string(from: Date(timeIntervalSince1970: epoch)))
+    }
+
+    /// Whether the night `dayKey` starts (00:00 UTC) before the recalibration `epoch`: the one drop rule of the
+    /// epoch-aware fold, its trace and `epochDropDiagnostic`. A key that names no real day is never dropped. Day
+    /// arithmetic instead of a `DateFormatter`, because a rebuild asks this for every night of every day's window.
+    static func nightPredates(_ dayKey: String, epoch: Double) -> Bool {
+        guard let day = isoEpochDay(dayKey) else { return false }
+        return Double(day) * 86_400 < epoch
     }
 
     public static func foldHistory(_ values: [Double?], dayKeys: [String], cfg: MetricCfg,
@@ -538,19 +549,10 @@ public enum Baselines {
         let epoch = baselineEpoch ?? hrvBaselineEpoch()
         guard epoch > 0 else { return foldHistory(values, cfg: cfg) }
 
-        // Pre-build the day-start epoch (UTC) for each "yyyy-MM-dd" key once.
-        let fmt = DateFormatter()
-        fmt.calendar = Calendar(identifier: .gregorian)
-        fmt.timeZone = TimeZone(secondsFromGMT: 0)
-        fmt.dateFormat = "yyyy-MM-dd"
-
         var state: BaselineState? = nil
         for (i, v) in values.enumerated() {
             // Drop (not skip-and-hold) any night dated before the recalibration epoch.
-            if i < dayKeys.count, let d = fmt.date(from: dayKeys[i]),
-               d.timeIntervalSince1970 < epoch {
-                continue
-            }
+            if i < dayKeys.count, nightPredates(dayKeys[i], epoch: epoch) { continue }
             state = update(state, value: v, cfg: cfg)
         }
         if let s = state { return s }

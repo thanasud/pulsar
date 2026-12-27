@@ -105,6 +105,13 @@ public struct StudioSetup: Codable, Equatable, Sendable {
     /// minutes of a usual week. Recorded runs always win (`effectiveProfile`).
     public var statedLongestRunMinutes: Int?
     public var statedWeeklyRunMinutes: Int?
+    /// Minutes of a usual week per endurance sport as the wearer put them right in the builder, and the day they did.
+    /// They saw their recorded week there, so their amount counts before it for `statedWeeklyDays`; after that the
+    /// recorded weeks hold what they said and win again. Optional, so older setups decode.
+    public var statedWeeklyMinutes: [PlannedDay.Family: Int]?
+    public var statedWeeklyOn: String?
+    /// As long as the window the recorded amount is read over (four weeks).
+    public static let statedWeeklyDays = 28
     /// The wearer's answer to the one offer of strength work when no goal asks for it (decided 2026-12-10, S23):
     /// nil not asked (the engine keeps the WHO strength days), false a plan without strength sessions, true two short
     /// ones. A strength, muscle or keep-what-I-have goal plans its own strength whatever this says.
@@ -188,11 +195,17 @@ public struct StudioSetup: Codable, Equatable, Sendable {
         addsStrength != false || !Self.offersStrength(stack)
     }
 
-    /// The profile the engine plans and checks with: the measured one, with only its missing running values taken from
-    /// what the wearer stated. The one place a stated value enters: the solver, the validator and the audit read their
+    /// The profile the engine plans and checks with: the measured one, with its missing values taken from what the
+    /// wearer stated, and their weekly minutes while they correct the recorded ones (`statedWeeklyMinutes`). The one place a stated value enters: the solver, the validator and the audit read their
     /// profile through it, so a plan is checked against the same start it was built from.
     public func effectiveProfile(_ measured: AthleteProfile) -> AthleteProfile {
         var p = measured
+        let corrects = statedWeeklyOn.map { p.computedFor < StudioDay.add($0, Self.statedWeeklyDays) } ?? false
+        for (family, weekly) in statedWeeklyMinutes ?? [:]
+        where weekly > 0 && (corrects || measured.weeklyMinutes(family) == nil) {
+            p.recentMinutesPerWeek = (p.recentMinutesPerWeek ?? [:]).merging([family: weekly]) { $1 }
+            if family == .running { p.recentRunMinutesPerWeek = weekly }
+        }
         if p.recentRunMinutesPerWeek == nil, let weekly = statedWeeklyRunMinutes, weekly > 0 {
             p.recentRunMinutesPerWeek = weekly
         }
@@ -296,20 +309,24 @@ public struct StudioGrowth: Codable, Equatable, Hashable, Sendable {
     /// The strength sessions take turns from week to week (a published programme's A, B, A then B, A, B): in every
     /// second week each strength session holds the next one's content.
     public var alternates: Bool
+    /// Swims grow by how often a set is repeated, not by how long each repeat is, so a set of 100 m stays one. Plans
+    /// for a race of several sports set it; every other plan keeps the rule it was made with.
+    public var repeatsGrow: Bool
 
     public init(enduranceStep: Double = 0, addSetEveryWeeks: Int = 0, lighterEvery: Int = 0, lighterShare: Double = 0.6,
-                holding: [String] = [], alternates: Bool = false) {
+                holding: [String] = [], alternates: Bool = false, repeatsGrow: Bool = false) {
         self.enduranceStep = min(max(0, enduranceStep), 0.3); self.addSetEveryWeeks = max(0, addSetEveryWeeks)
         self.lighterEvery = max(0, lighterEvery); self.lighterShare = min(max(0.3, lighterShare), 1)
         self.holding = Array(Set(holding)).sorted()
         self.alternates = alternates
+        self.repeatsGrow = repeatsGrow
     }
 
     private enum CodingKeys: String, CodingKey {
-        case enduranceStep, addSetEveryWeeks, lighterEvery, lighterShare, holding, alternates
+        case enduranceStep, addSetEveryWeeks, lighterEvery, lighterShare, holding, alternates, repeatsGrow
     }
 
-    /// Writes `alternates` only when set, so every plan without a programme encodes as before.
+    /// Writes `alternates` and `repeatsGrow` only when set, so every plan without them encodes as before.
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(enduranceStep, forKey: .enduranceStep)
@@ -318,6 +335,7 @@ public struct StudioGrowth: Codable, Equatable, Hashable, Sendable {
         try c.encode(lighterShare, forKey: .lighterShare)
         try c.encode(holding, forKey: .holding)
         if alternates { try c.encode(true, forKey: .alternates) }
+        if repeatsGrow { try c.encode(true, forKey: .repeatsGrow) }
     }
 
     public init(from decoder: Decoder) throws {
@@ -327,7 +345,8 @@ public struct StudioGrowth: Codable, Equatable, Hashable, Sendable {
                   lighterEvery: try c.decode(Int.self, forKey: .lighterEvery),
                   lighterShare: try c.decode(Double.self, forKey: .lighterShare),
                   holding: try c.decodeIfPresent([String].self, forKey: .holding) ?? [],
-                  alternates: try c.decodeIfPresent(Bool.self, forKey: .alternates) ?? false)
+                  alternates: try c.decodeIfPresent(Bool.self, forKey: .alternates) ?? false,
+                  repeatsGrow: try c.decodeIfPresent(Bool.self, forKey: .repeatsGrow) ?? false)
     }
 }
 
@@ -364,7 +383,7 @@ public struct StudioPlan: Codable, Equatable, Sendable, Identifiable {
     public static let schemaVersion = 1
 
     public var schema: Int
-    public let id: String
+    public internal(set) var id: String
     public var title: String
     public var goals: StudioGoalStack
     public var availability: StudioAvailability
@@ -394,6 +413,9 @@ public struct StudioPlan: Codable, Equatable, Sendable, Identifiable {
     /// by the weekly line only; nil until picked.
     public var motives: [StudioMotive]?
     public var ownWhy: String?
+    /// Set on the two plans of a newcomer's first weeks (`StudioFirstSteps`): the one workout they start with and the
+    /// four weeks made from it. Nil for every other plan.
+    public var firstSteps: StudioFirstSteps?
 
     /// The engine version the plan was made under.
     public var engineVersion: Int { engine ?? 1 }
@@ -438,9 +460,9 @@ public struct StudioPlan: Codable, Equatable, Sendable, Identifiable {
     /// What week `index` holds: the override when there is one, else the phase template grown by its rule. The one
     /// reader of a week.
     public func week(_ index: Int) -> [StudioSession] {
-        if let explicit = overrides[index] { return explicit }
+        if let explicit = overrides[index] { return StudioChain.joined(explicit) }
         guard let (phase, n) = phase(ofWeek: index) else { return [] }
-        return StudioGrowthRule.apply(phase.growth, to: phase.template, weekInPhase: n)
+        return StudioChain.joined(StudioGrowthRule.apply(phase.growth, to: phase.template, weekInPhase: n))
     }
 
     /// The sessions of week `index` with their dates.
@@ -500,7 +522,8 @@ public struct StudioPlan: Codable, Equatable, Sendable, Identifiable {
     public func replacing(_ session: StudioSession, inWeek index: Int, now: Int) -> StudioPlan {
         var sessions = week(index)
         guard let at = sessions.firstIndex(where: { $0.id == session.id }) else { return self }
-        sessions[at] = session
+        // A run put on another day than its ride, as in its sheet's day picker, is a run of its own.
+        sessions[at] = session.weekday == sessions[at].weekday ? session : StudioChain.alone(session)
         var out = self
         out.overrides[index] = sessions
         out.updatedAt = now
@@ -510,7 +533,9 @@ public struct StudioPlan: Codable, Equatable, Sendable, Identifiable {
     /// The plan with a session of week `index` moved to another weekday of the same week. The board offers a day;
     /// the validator then judges spacing as for any other change.
     public func moving(sessionId: String, inWeek index: Int, to weekday: TrainingWeekday, now: Int) -> StudioPlan {
-        guard var s = week(index).first(where: { $0.id == sessionId }), s.weekday != weekday else { return self }
+        guard let found = week(index).first(where: { $0.id == sessionId }), found.weekday != weekday else { return self }
+        // A run moved away from its ride becomes a run of its own; a moved ride takes its run along (`week`).
+        var s = StudioChain.alone(found)
         s.weekday = weekday
         s.startMinute = nil
         if !s.reasons.contains(.wantedByWearer) { s.reasons.append(.wantedByWearer) }
@@ -584,7 +609,13 @@ public enum StudioGrowthRule {
                             guard step.role == .drill, case .meters(let m) = step.length else { return nil }
                             return m
                         }.first ?? 25
-                    e = StudioEndurance(steps: e.steps.map { scale($0, factor, length: length) })
+                    let byRepeats = growth.repeatsGrow && s.family == .swimming
+                    e = StudioEndurance(steps: e.steps.map { step in
+                        guard byRepeats, step.isGroup else { return scale(step, factor, length: length) }
+                        var step = step
+                        step.repeats = max(1, Int(Double(step.repeats) * factor))
+                        return step
+                    })
                     s.content = .endurance(e)
                     s.minutes = Int((Double(s.minutes) * factor).rounded())
                 }

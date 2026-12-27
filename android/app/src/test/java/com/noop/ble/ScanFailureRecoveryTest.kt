@@ -48,7 +48,7 @@ class ScanFailureRecoveryTest {
         first!!.onScanFailed(ScanCallback.SCAN_FAILED_ALREADY_STARTED)
         assertFalse(client.state.value.scanning)
         assertTrue("the Live page must show the failure instead of its old searching note",
-            client.state.value.statusNote?.contains("ALREADY_STARTED") == true)
+            client.state.value.statusNote?.startsWith("The search for your strap could not start.") == true)
         client.stopWhoopScan()
         assertNull("a failed scan still needs native cleanup", RegisteredScanner.callback)
 

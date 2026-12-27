@@ -107,7 +107,8 @@ extension NativeWorkoutEngine {
             return lastPerformance.enumerated().map { index, prior in
                 NativeWorkoutSet(index: index, phase: prior.phase, weightKg: prior.weightKg,
                                  reps: prior.reps, leftReps: prior.leftReps, rightReps: prior.rightReps,
-                                 durationS: prior.durationS, distanceM: prior.distanceM)
+                                 durationS: prior.durationS, distanceM: prior.distanceM,
+                                 holdPerRepS: prior.holdPerRepS)
             }
         }
         return (0..<max(1, workingSets)).map { index in

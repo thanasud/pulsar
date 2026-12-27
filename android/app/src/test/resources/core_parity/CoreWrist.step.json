@@ -1,0 +1,3449 @@
+{
+  "cases" : [
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 9000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 9000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 9000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 9000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 9000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 9000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 9000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 9000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 9000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 9000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 9000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 9000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 9000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 9000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 9000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 9000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 9000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 9000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 9001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 9000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 9000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 9001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 9000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 9000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 9001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 9000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 9000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 9001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 9000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 9000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 9500,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 9000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 9000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 9500,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 9000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 9000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 9500,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 9000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 9000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 9500,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 9000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 9000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 9000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 9000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 9000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 9000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 9000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 9000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 14000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10500,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10500,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 14000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10500,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10500,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10500,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10500,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10500,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10500,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10500,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10500,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10500,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10500,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10500,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10500,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10500,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10500,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10500,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10500,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10500,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10500,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10501,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10500,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10500,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10501,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10500,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10500,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10501,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10500,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10500,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10501,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10500,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10500,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10501,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10500,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10500,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10501,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10500,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10500,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 11000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10500,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10500,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 11000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10500,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 10500,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10501,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10500,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 10500,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 10501,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10500,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 10500,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10500,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 10500,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 14000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 11999,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 11999,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 11999,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 11999,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 11999,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 11999,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 11999,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 11999,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 11999,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 11999,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 11999,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 11999,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 11999,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 11999,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 11999,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 11999,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 11999,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 11999,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 11999,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 11999,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 11999,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 11999,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 11999,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 11999,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 11999,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 11999,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 11999,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 11999,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 11999,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 11999,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12499,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 11999,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 11999,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12499,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 11999,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 11999,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 11999,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 11999,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 11999,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 11999,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 14000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 11999,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 11999,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 14000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 12000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 12000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 12000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 12000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 12000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 12000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 12000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 12000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 12000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 12000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 12000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 12000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 12000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 12000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 12000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 12000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 12000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 12000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 12000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 12000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 12000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 12000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 12000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 12000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 12000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 12000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 12000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 12000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 12000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 12000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12500,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 12000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 12000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12500,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 12000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 12000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 12000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 12000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 12001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 12000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 12000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 14000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 12000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 12000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 18000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 13000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 13000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 13000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 13000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 13000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 13000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 13000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 13000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 13000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 13000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 13000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 13000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 13000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 13000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 13000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 13000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 13000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 13000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 13001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 13000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 13000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 13001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 13000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 13000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 13001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 13000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 13000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 13001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 13000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 13000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 13001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 13000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 13000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 13001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 13000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 13000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 13500,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 13000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 13000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 13500,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 13000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 13000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 13001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 13000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 13000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 13001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 13000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 13000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 16000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 13000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 13000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 18000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 25000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 25000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 25000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 25000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 25000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 25000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 25000,
+        "remainingMs" : -1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 25000,
+        "remainingMs" : -1,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 25000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 25000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 25000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 25000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 25000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 25000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 25000,
+        "remainingMs" : 0,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 25000,
+        "remainingMs" : 0,
+        "valid" : true
+      },
+      "output" : {
+        "step" : "timedOut"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 25000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 25000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 25001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 25000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 25000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 25001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 25000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 25000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 25001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 25000,
+        "remainingMs" : 1,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 25000,
+        "remainingMs" : 1,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 25001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 25000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 25000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 25001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 25000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 25000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 25001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 25000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 25000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 25500,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 25000,
+        "remainingMs" : 500,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 25000,
+        "remainingMs" : 500,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 25500,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 25000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 0,
+        "nowMs" : 25000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 25001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 25000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 1,
+        "nowMs" : 25000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 25001,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 25000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 2000,
+        "nowMs" : 25000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 28000,
+        "step" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 25000,
+        "remainingMs" : 30000,
+        "valid" : false
+      },
+      "output" : {
+        "step" : "gone"
+      }
+    },
+    {
+      "input" : {
+        "dueMs" : 10000,
+        "intervalMs" : 4000,
+        "nowMs" : 25000,
+        "remainingMs" : 30000,
+        "valid" : true
+      },
+      "output" : {
+        "nextDueMs" : 30000,
+        "step" : "buzz"
+      }
+    }
+  ],
+  "function" : "CoreWrist.step"
+}

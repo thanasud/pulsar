@@ -1,6 +1,9 @@
 package com.noop.ui.forge
 
 import android.content.Context
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.res.stringResource
+import com.noop.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -176,12 +179,13 @@ internal fun ForgeActivityPrompt() {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun SuggestionCard(r: CoreActivity.Result, item: CoreActivity.Item, more: Int, onMore: () -> Unit,
                            onLater: () -> Unit, onOther: () -> Unit, onAnswer: (String, String?) -> Unit) {
     val colors = Forge.colors
     val tint = colors.effort
-    ForgeCard(Modifier.fillMaxWidth()) {
+    ForgeCard(Modifier.fillMaxWidth(), minimumOpacity = 0.9f) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(icon(item.likelyKind), contentDescription = null, tint = tint,
@@ -189,7 +193,7 @@ private fun SuggestionCard(r: CoreActivity.Result, item: CoreActivity.Item, more
                 val title = titleOf(r, item)
                 Text(title, style = Forge.type.headline, color = colors.text, modifier = Modifier.weight(1f))
                 Icon(Icons.Rounded.Close, contentDescription = r.label("later"), tint = colors.textTertiary,
-                     modifier = Modifier.size(28.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onLater).padding(5.dp))
+                     modifier = Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onLater).padding(15.dp))
             }
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(item.minutes.toString(), style = Forge.type.heroNumber.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Light),
@@ -210,34 +214,45 @@ private fun SuggestionCard(r: CoreActivity.Result, item: CoreActivity.Item, more
             item.likeBefore?.let { like ->
                 Text(likeLine(r, like, item.likelyKind), style = Forge.type.footnote, color = colors.textSecondary)
             }
-            // One row of three compact answers, as on iOS: save as the most likely kind, the rest behind one menu,
-            // "Not training" to discard it for good.
             val likely = item.likelyKind
-            val others = (if (item.track == "walk") listOf("run", "strength") else item.kinds.drop(1).take(2)).filter { it != likely }
-            var menu by remember { mutableStateOf(false) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Pill(kindName(r, likely), Icons.Rounded.Check, tint, prominent = true) {
+            var menu by remember(item.id) { mutableStateOf(false) }
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.space2),
+                verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space2),
+            ) {
+                val name = if (likely == "other") stringResource(R.string.forge_log_generic_kind) else kindName(r, likely)
+                Pill(stringResource(R.string.forge_cy_log_x, name), Icons.Rounded.Check, colors.effortInk, prominent = true) {
                     onAnswer(if (likely == "walk") "walk" else "sport", likely)
                 }
+                // The next likely kinds save in one tap; the sheet is for the time and everything else.
+                val others = (if (item.track == "walk") listOf("run", "strength") else item.kinds.drop(1).take(2)).filter { it != likely }
+                var kindMenu by remember(item.id) { mutableStateOf(false) }
                 androidx.compose.foundation.layout.Box {
-                    Pill(r.label("otherKind"), null, tint) { menu = true }
-                    androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    Pill(r.label("otherKind"), null, tint) { kindMenu = true }
+                    androidx.compose.material3.DropdownMenu(expanded = kindMenu, onDismissRequest = { kindMenu = false }) {
                         others.forEach { kind ->
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { val name = kindName(r, kind); Text(name) },
+                                text = { Text(kindName(r, kind)) },
                                 leadingIcon = { Icon(icon(kind), contentDescription = null) },
-                                onClick = { menu = false; onAnswer(if (kind == "walk") "walk" else "sport", kind) })
+                                onClick = { kindMenu = false; onAnswer(if (kind == "walk") "walk" else "sport", kind) })
                         }
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text(r.label("housework")) },
-                            onClick = { menu = false; onAnswer("housework", null) })
                         androidx.compose.material3.HorizontalDivider()
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text(r.label("adjust")) },
-                            onClick = { menu = false; onOther() })
+                            onClick = { kindMenu = false; onOther() })
                     }
                 }
-                Pill(r.label("notTraining"), null, tint) { onAnswer("everyday", null) }
+                androidx.compose.foundation.layout.Box {
+                    Pill(stringResource(R.string.forge_hint_dismiss), null, tint) { menu = true }
+                    androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(r.label("notTraining")) },
+                            onClick = { menu = false; onAnswer("everyday", null) })
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(r.label("housework")) },
+                            onClick = { menu = false; onAnswer("housework", null) })
+                    }
+                }
             }
             if (more > 0) {
                 Text(fill(r.label("more"), emptyList(), more.toLong()), style = Forge.type.subhead, color = tint,
@@ -254,12 +269,12 @@ private fun Pill(label: String, icon: ImageVector?, tint: Color, prominent: Bool
         Modifier.clip(RoundedCornerShape(50))
             .background(if (prominent) tint else tint.copy(alpha = 0.14f))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .heightIn(min = 48.dp).padding(horizontal = ForgeMetrics.space3, vertical = ForgeMetrics.space2),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        val fg = if (prominent) colors.onDark else colors.text
+        val fg = when { !prominent -> colors.text; colors.dark -> colors.surface; else -> colors.onDark }
         icon?.let { Icon(it, contentDescription = null, tint = fg, modifier = Modifier.size(15.dp)) }
-        Text(label, style = Forge.type.subhead, color = fg, maxLines = 1)
+        Text(label, style = Forge.type.subhead, color = fg)
     }
 }
 

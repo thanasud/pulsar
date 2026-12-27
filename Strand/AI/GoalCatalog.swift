@@ -226,8 +226,11 @@ enum GoalCatalog {
 
     static func availability(_ id: GoalTemplateID, inputs: PeriodGoalInputs,
                              series: [LongTermMetric: [GoalMilestones.Sample]], hasWeight: Bool,
-                             noMaxStrength: Bool = false,
+                             noMaxStrength: Bool = false, appleWatchActive: Bool = false,
                              now: Date = Date(), calendar: Calendar = .autoupdatingCurrent) -> Availability {
+        // The wearable named in the reasons below: the Apple Watch when it is the active device, else the strap.
+        let nights = appleWatchActive ? "Needs nights recorded by your Apple Watch"
+                                      : "Needs nights recorded by your strap"
         // Q67: no maximum-strength goals under 18 or in pregnancy and after birth (`TrainingSafety`).
         if noMaxStrength, LongTermMetric.lifts.contains(id.metric) {
             return .unavailable("Not offered while the safety settings hold back maximum-strength goals")
@@ -254,18 +257,18 @@ enum GoalCatalog {
             return inputs.days.contains { ($0.steps ?? 0) > 0 } ? .available : .unavailable("Needs step data")
         case .sleepConsistency:
             return (series[.sleepConsistency] ?? []).isEmpty
-                ? .unavailable("Needs five nights in a row recorded by your strap") : .available
+                ? .unavailable(appleWatchActive ? "Needs five nights in a row recorded by your Apple Watch" : "Needs five nights in a row recorded by your strap") : .available
         case .sleepHeartRate:
-            return (series[.sleepHeartRate] ?? []).isEmpty ? .unavailable("Needs nights recorded by your strap") : .available
+            return (series[.sleepHeartRate] ?? []).isEmpty ? .unavailable(nights) : .available
         case .sleepAverage:
             return inputs.days.contains { $0.totalSleepMin != nil }
-                ? .available : .unavailable("Needs nights recorded by your strap")
+                ? .available : .unavailable(nights)
         case .hrvAverage:
-            return inputs.days.contains { $0.avgHrv != nil } ? .available : .unavailable("Needs nights recorded by your strap")
+            return inputs.days.contains { $0.avgHrv != nil } ? .available : .unavailable(nights)
         case .recoveryAverage:
-            return inputs.days.contains { $0.recovery != nil } ? .available : .unavailable("Needs nights recorded by your strap")
+            return inputs.days.contains { $0.recovery != nil } ? .available : .unavailable(nights)
         case .restingHr:
-            return (series[.restingHr] ?? []).isEmpty ? .unavailable("Needs nights recorded by your strap") : .available
+            return (series[.restingHr] ?? []).isEmpty ? .unavailable(nights) : .available
         case .vo2max:
             return (series[.vo2max] ?? []).isEmpty
                 ? .unavailable("Wear your Apple Watch on walks, or enter a lab value.") : .available
@@ -275,7 +278,9 @@ enum GoalCatalog {
             return (series[.leanMass] ?? []).isEmpty ? .unavailable("Needs a lean mass reading from a smart scale") : .available
         case .waist:
             return (series[.waist] ?? []).isEmpty ? .unavailable("Needs a waist measurement, entered in Body") : .available
-        case .weightLose, .weightGain, .weightMaintain:
+        case .weightLose, .weightGain:
+            return .available
+        case .weightMaintain:
             return hasWeight ? .available : .unavailable("Needs a weigh-in or a weight in your profile")
         case .trainingDays:
             return .unavailable("Comes with a later update")

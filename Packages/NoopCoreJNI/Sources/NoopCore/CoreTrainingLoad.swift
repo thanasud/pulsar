@@ -25,6 +25,8 @@ public enum CoreTrainingLoad {
         public var learningDays: Int = LaneEngine.learningDays
         /// The descriptive phase (`LanePhase`: building, peak, easyWeek), nil when there is none (Q7).
         public var phase: String?
+        /// Where the lane's dot stands on the four-part scale, 0 to 1 (`LaneScale`); nil while there is no band.
+        public var scalePosition: Double?
 
         init(_ lane: TrainingLoadPreparation.Lane) {
             sevenDayTotal = lane.sevenDayTotal; sevenDayWorkingSets = lane.sevenDayWorkingSets
@@ -40,6 +42,8 @@ public enum CoreTrainingLoad {
             usualHigh = lane.relative.personalRange?.usualUpperBound
             learningDay = lane.reading?.learningDay
             phase = lane.reading?.phase?.rawValue
+            scalePosition = LaneScale.position(ratio: lane.reading?.trend?.ratio, thresholds: lane.reading?.thresholds,
+                                               band: lane.reading?.band)
         }
     }
 
@@ -110,6 +114,8 @@ public enum CoreTrainingLoad {
         /// Records that may be one session (`TrainingSessionFusionResult.ambiguous`, the first group), for iOS's
         /// "Are these the same session?" card; empty when nothing is in doubt.
         public var ambiguous: [Candidate] = []
+        /// The shares of the scale's four parts, less to much more (`LaneScale.segmentWidths`).
+        public var scaleWidths: [Double] = LaneScale.segmentWidths
     }
 
     /// One record of a possibly doubled session: its sport as the screens name it, its start and its source kind.
@@ -278,10 +284,15 @@ public enum CoreTrainingLoad {
                                                       actualWhoopSource: reader.activeDeviceId, from: from, to: to,
                                                       suppressedSleepWakeDays: [])
         var estimates: [VO2maxReading] = []
+        // Each computed source's tags for the whole span in one read, not one read per estimate.
+        var tags: [String: [String: String]] = [:]
         for point in resolution.points {
-            let tag = point.source.hasSuffix("-noop")
-                ? try? await store.scoreInputSource(deviceId: point.source, day: point.day, key: "vo2max_est") : nil
-            estimates.append(VO2maxReading(day: point.day, value: point.value, segment: (tag ?? nil) ?? point.source))
+            if point.source.hasSuffix("-noop"), tags[point.source] == nil {
+                tags[point.source] = (try? await store.scoreInputSources(deviceId: point.source, key: "vo2max_est",
+                    from: resolution.points.first?.day ?? from, to: resolution.points.last?.day ?? to)) ?? [:]
+            }
+            estimates.append(VO2maxReading(day: point.day, value: point.value,
+                                           segment: tags[point.source]?[point.day] ?? point.source))
         }
         return (estimates, apple, healthConnect)
     }

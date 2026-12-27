@@ -96,8 +96,6 @@ struct StrengthView: View {
     @State private var mappingPrimary: HevyMuscleGroup = .other
     @State private var mappingSecondary: Set<HevyMuscleGroup> = []
 
-    private var tzOffset: Int { TimeZone.current.secondsFromGMT() }
-
     // MARK: - The model, read as plain properties
     //
     // Thin proxies rather than `model.` at every use site: the rendering below is unchanged from when
@@ -171,6 +169,7 @@ struct StrengthView: View {
         #if os(iOS)
         .modifier(StatusBarContentFade())
         #endif
+        .forgeScreenBackground()
         .navigationTitle("")
         .safeAreaInset(edge: .top) { syncStatusBar }
         .toolbar {
@@ -233,7 +232,7 @@ struct StrengthView: View {
                         overviewFact(String(localized: "Duration"), durationText(value.durationSeconds))
                         overviewFact(String(localized: "Volume"), volumeText(value.volumeLoadKg))
                         overviewFact(String(localized: "RPE coverage"),
-                                     value.workingSetCount == 0 ? "—" : value.rpeCoverage.formatted(.percent.precision(.fractionLength(0))))
+                                     value.workingSetCount == 0 ? "—" : UnitFormatter.percent(value.rpeCoverage * 100))
                         overviewFact(String(localized: "Average RPE"),
                                      value.averageRPE.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "—")
                         overviewFact(String(localized: "Active weeks"),
@@ -394,7 +393,7 @@ struct StrengthView: View {
     // MARK: - This week
 
     private var weekControl: some View {
-        TrainingWeekControl(overline: String(localized: "Training"), rangeText: weekRangeText,
+        TrainingWeekControl(overline: weekOffset == -1 ? String(localized: "Last week") : String(localized: "Training"), rangeText: weekRangeText,
                             canGoBack: weekOffset > minWeekOffset, canGoForward: weekOffset < 0,
                             step: { delta in stepWeek(delta) },
                             ranges: StrengthModel.HistoryRange.allCases,
@@ -564,98 +563,6 @@ struct StrengthView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-            }
-        }
-    }
-
-    /// The body map: an ESTIMATE of how much load each muscle is carrying.
-    ///
-    /// Shading is `MuscleStimulus` — each set weighed by how heavy it was relative to this person's own
-    /// strength at the time and how close to failure it was taken — measured against their own usual.
-    /// It is not a recovery percentage, and there is no shade that means "ready". Green means little
-    /// load compared with a normal week, red means a lot; the legend says exactly that, because
-    /// green-to-red reads as good-to-bad unless something states otherwise.
-    ///
-    /// The one number here with nothing behind it is how fast load fades, and that is why the wearer
-    /// can answer back: a rating pulls their own time constant away from the assumed default.
-    private var bodyMapCard: some View {
-        NoopCard {
-            VStack(alignment: .leading, spacing: NoopMetrics.space2) {
-                Picker("", selection: $mapMode) {
-                    ForEach(MapMode.allCases) { mode in Text(mode.label).tag(mode) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-
-                Picker("", selection: $mapFace) {
-                    ForEach(MuscleLoadMap.Face.allCases, id: \.self) { face in
-                        Text(face.label).tag(face)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: 220)
-
-                HStack {
-                    Spacer()
-                    Button { showingFullScreenMap = true } label: {
-                        Label("Expand muscle map", systemImage: "arrow.up.left.and.arrow.down.right")
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(StrandPalette.accent)
-                }
-
-                // The map is the point of the card, so it does not compete with the text for width.
-                // Side by side with BOTH the scale and the "last worked" list, a 1:2 figure collapsed
-                // to about a third of the card on a phone — the smallest thing in the section that
-                // exists to be looked at. On a compact width the list drops underneath and only the
-                // narrow colour scale stays beside it.
-                let map = MuscleLoadMap(load: mapLoad,
-                                        face: mapFace,
-                                        onSelect: { selectedRegion = $0 },
-                                        accessibilityValue: { mapAccessibility($0) })
-                if isCompact {
-                    map.frame(maxWidth: .infinity).frame(height: 520)
-                    mapScale
-                    mapLegend
-                } else {
-                    HStack(alignment: .top, spacing: NoopMetrics.space2) {
-                        map.frame(maxWidth: 200)
-                        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
-                            mapScale
-                            mapLegend
-                        }
-                    }
-                }
-
-                Divider().overlay(StrandPalette.hairline)
-                if let selectedRegion, let text = selectedRegionText {
-                    Text(text)
-                        .font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    // Only in the "right now" view: the answer is about how a muscle feels TODAY, so
-                    // offering it while the map shows a week three back would invite rating that week.
-                    if mapMode == .now {
-                        feedbackRow(for: selectedRegion)
-                    }
-                } else {
-                    // The hint sits exactly where the detail will appear, so the affordance is where
-                    // the eye already is. Tucked into the closing caption it was a clause in small
-                    // tertiary text at the bottom of the card, which is a place people do not read
-                    // before deciding a picture is not interactive.
-                    Label(mapMode == .now
-                          ? String(localized: "Tap a muscle for detail — and to correct how recovered it feels.")
-                          : String(localized: "Tap a muscle to see what it did this week."),
-                          systemImage: "hand.tap")
-                        .font(StrandFont.caption)
-                        .foregroundStyle(StrandPalette.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Text(modelCaveat)
-                    .font(StrandFont.caption)
-                    .foregroundStyle(StrandPalette.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -994,9 +901,8 @@ struct StrengthView: View {
     private func trendChipText(_ line: StrengthTrendLine) -> String {
         guard !line.directionIsUnclear else { return String(localized: "no clear direction") }
         let slope = TrainingPreferences.displayWeight(line.slopePerWeek, unit: trainingWeightUnit)
-        return model.trendIsVolume
-            ? String(format: "%+.0f %@/wk", slope, trainingWeightUnit.symbol)
-            : String(format: "%+.1f %@/wk", slope, trainingWeightUnit.symbol)
+        let rate = UnitFormatter.localizedMark(String(format: model.trendIsVolume ? "%+.0f" : "%+.1f", slope))
+        return String(localized: "\("\(rate) \(trainingWeightUnit.symbol)") per week")
     }
 
     private func trendChipColor(_ line: StrengthTrendLine) -> Color {
@@ -1158,7 +1064,7 @@ struct StrengthView: View {
             parts.append(volume)
         }
         if let rpe = s.meanRpe {
-            parts.append(String(localized: "RPE \(String(format: "%.1f", rpe))"))
+            parts.append(String(localized: "RPE \(UnitFormatter.localizedMark(String(format: "%.1f", rpe)))"))
         }
         if let hr = matchedRow(s)?.avgHr {
             parts.append(String(localized: "\(hr) bpm avg"))

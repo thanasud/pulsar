@@ -1,32 +1,12 @@
 {
   "android": [
     [
-      "android/app/src/main/java/com/noop/ui/AddDeviceWizard.kt",
-      "The most common cause is the ring was not fully reset in the Oura app, or the Oura "
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/BreatheScreen.kt",
-      "%.1f br/min"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/Charts.kt",
-      "Bars"
-    ],
-    [
       "android/app/src/main/java/com/noop/ui/Charts.kt",
       "Breakdown, ${segments.size} segments"
     ],
     [
       "android/app/src/main/java/com/noop/ui/Charts.kt",
       "Breakdown, no data"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/Charts.kt",
-      "Timeline"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/Charts.kt",
-      "Trend"
     ],
     [
       "android/app/src/main/java/com/noop/ui/CoachMemoryPage.kt",
@@ -41,10 +21,6 @@
       "coachBreathScale"
     ],
     [
-      "android/app/src/main/java/com/noop/ui/CoachScreen.kt",
-      "dot$i"
-    ],
-    [
       "android/app/src/main/java/com/noop/ui/CompareScreen.kt",
       "\\u2014"
     ],
@@ -55,14 +31,6 @@
     [
       "android/app/src/main/java/com/noop/ui/DevicesScreen.kt",
       " · FW $it"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/FusedRecordScreen.kt",
-      "Scores still calibrating, no single day-owner yet"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/FusedRecordScreen.kt",
-      "Today's scores owned by ${owner.displayName}"
     ],
     [
       "android/app/src/main/java/com/noop/ui/HealthScreen.kt",
@@ -89,40 +57,12 @@
       "r = %+.2f"
     ],
     [
-      "android/app/src/main/java/com/noop/ui/LabBookScreen.kt",
-      "$n reading${if (n == 1) \"\" else \"s\"} line up so far, not enough to read a trend yet "
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/LabBookScreen.kt",
-      "No overlap yet between this marker and ${signal.title.lowercase()}. Log a few more readings "
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/NoopLimitationsScreen.kt",
-      "${row.feature}: WHOOP 4.0 ${row.whoop4.spoken}, 5.0/MG ${row.whoop5.spoken}"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/NoopLimitationsScreen.kt",
-      "5.0/MG"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/NoopLimitationsScreen.kt",
-      "Feature"
-    ],
-    [
       "android/app/src/main/java/com/noop/ui/PipBar.kt",
       "$label: $valueText"
     ],
     [
       "android/app/src/main/java/com/noop/ui/PipBar.kt",
       "$label: $valueText $unit"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/SettingsScreen.kt",
-      "Scores today's hour-by-hour stress timeline against YOUR own cross-day baseline "
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/SettingsScreen.kt",
-      "Surfaces your strap's nightly SpO₂ estimate in the Blood Oxygen tile when no "
     ],
     [
       "android/app/src/main/java/com/noop/ui/StepsCalibrationScreen.kt",
@@ -139,10 +79,6 @@
     [
       "android/app/src/main/java/com/noop/ui/TestCentreScreen.kt",
       "Share captured log"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/UpdateStore.kt",
-      "What's new in NOOP $version"
     ],
     [
       "android/app/src/main/java/com/noop/ui/UpdatesInboxScreen.kt",
@@ -170,79 +106,7 @@
     ],
     [
       "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "0 to 100 Effort"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "0 to 21 strain"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "Active-calorie heatmap, last 13 weeks"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "Done"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "Effort (0-100)"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "FIT"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "Finish selecting"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "From strap HR"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "GPX"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "Last 13 weeks · daily burn"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "Logged sessions across ${effectiveRange.caption}."
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
       "Mostly ${WorkoutEditing.displaySport(modal.sport)} (${effectiveRange.caption})."
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "Save this GPS route as a file to import into Strava, Garmin Connect, or another app. "
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "Select"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "Select sessions to merge or delete"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "Time in each %HRmax zone, derived from the strap's heart rate over this window (approximate)."
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "WHOOP's imported per-zone split for this session."
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "Whoop import"
-    ],
-    [
-      "android/app/src/main/java/com/noop/ui/WorkoutsScreen.kt",
-      "strain (0-21)"
     ],
     [
       "android/app/src/main/java/com/noop/ui/forge/ForgeActivitySuggestion.kt",

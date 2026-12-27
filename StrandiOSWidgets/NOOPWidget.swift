@@ -21,10 +21,15 @@ struct NOOPProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<NOOPEntry>) -> Void) {
         // Gallery previews use `placeholder(in:)` / getSnapshot's preview branch. A real timeline
         // with no shared snapshot must show missing data honestly, never plausible sample numbers.
-        let snap = WidgetSnapshot.load()?.forDisplay() ?? .unavailable
+        let stored = WidgetSnapshot.load()
+        let now = Date()
+        // Now, and at 04:00 when the app's day rolls: yesterday's Effort leaves then, even if WidgetKit asks later.
+        let entries = [now, WidgetDay.nextTurn(after: now)].map {
+            NOOPEntry(date: $0, snapshot: stored?.forDisplay(now: $0) ?? .unavailable)
+        }
         // Refresh roughly every 15 minutes; the app also forces a reload when it publishes fresh data.
-        let next = Calendar.current.date(byAdding: .minute, value: 15, to: Date()) ?? Date().addingTimeInterval(900)
-        completion(Timeline(entries: [NOOPEntry(date: Date(), snapshot: snap)], policy: .after(next)))
+        let next = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
+        completion(Timeline(entries: entries, policy: .after(next)))
     }
 }
 
@@ -44,7 +49,7 @@ struct NOOPWidgetView: View {
     var body: some View {
         switch family {
         case .accessoryCircular:
-            recoveryGauge
+            recoveryGauge.widgetURL(WidgetScoreLink.charge)
         case .accessoryInline:
             Text(inlineText)
         case .accessoryRectangular:
@@ -86,7 +91,13 @@ struct NOOPWidgetView: View {
 
     private var inlineText: String {
         var parts: [String] = []
-        if let r = snap.recovery { parts.append("Charge \(r)%") }
+        if let r = snap.recovery {
+            // The wearer's own name for the score, and its day when it is not today's.
+            let age = snap.chargeAge(now: entry.date).map { " (\($0))" } ?? ""
+            parts.append("\(DomainTheme.charge.productName) \(r)%\(age)")
+        } else if let wait = snap.chargeWait {
+            parts.append(wait)
+        }
         if let b = snap.bpm { parts.append("\(b) bpm") }
         return parts.isEmpty ? "Pulsar" : parts.joined(separator: " · ")
     }
@@ -101,6 +112,9 @@ struct NOOPWidgetView: View {
         }
         .gaugeStyle(.accessoryCircular)
         .tint(chargeColor)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(DomainTheme.charge.productName))
+        .accessibilityValue(Text(snap.recovery.map { "\($0)%" } ?? snap.chargeWait ?? String(localized: "No data")))
     }
 
     /// Lock-Screen rectangular accessory: Charge · Effort · Rest, same trio as the Home Screen rings.
@@ -110,11 +124,15 @@ struct NOOPWidgetView: View {
         // the only reason to add it — squeezed underneath. The title is gone and the heart-rate line is
         // now conditional, so with no live HR the scores get the entire area.
         VStack(spacing: 2) {
-            if let bpm = snap.bpm {
-                Text("\(bpm) bpm")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+            if snap.bpm != nil || snap.chargeWait != nil {
+                HStack(spacing: 4) {
+                    if let wait = snap.chargeWait { Text(wait).minimumScaleFactor(0.7) }
+                    Spacer(minLength: 0)
+                    if let bpm = snap.bpm { Text("\(bpm) bpm") }
+                }
+                .font(.caption2)
+                .lineLimit(1)
+                .foregroundStyle(.secondary)
             }
             HStack(alignment: .top, spacing: 0) {
                 accessoryScore(DomainTheme.charge.productName, symbol: "figure.mind.and.body",
@@ -238,6 +256,7 @@ struct NOOPWidgetView: View {
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(StrandPalette.textSecondary)
             Spacer()
+            WidgetScoreAge(snapshot: snap, now: entry.date)
             Circle()
                 .fill(snap.bonded ? StrandPalette.statusPositive : StrandPalette.statusCritical)
                 .frame(width: 8, height: 8)
@@ -249,7 +268,8 @@ struct NOOPWidgetView: View {
     /// Order matches TodayView: Charge · Effort · Rest. Each cell is honest-null ("–") until scored.
     private func scoreRings(diameter: CGFloat, lineWidth: CGFloat, labelFont: Font) -> some View {
         HStack(alignment: .top, spacing: 0) {
-            WidgetScoreRing(
+            // Each ring opens its own score's page (a Link is honoured on medium and large; small opens the app).
+            Link(destination: WidgetScoreLink.charge) { WidgetScoreRing(
                 text: snap.recovery.map(String.init),
                 fraction: snap.recovery.map { Double($0) / 100 },
                 label: DomainTheme.charge.productName,
@@ -257,9 +277,10 @@ struct NOOPWidgetView: View {
                 diameter: diameter,
                 lineWidth: lineWidth,
                 labelFont: labelFont,
-                accessibilityOutOf: 100
-            )
-            WidgetScoreRing(
+                accessibilityOutOf: 100,
+                missing: snap.chargeWait
+            ) }
+            Link(destination: WidgetScoreLink.effort) { WidgetScoreRing(
                 text: effortText,
                 // Fill is always the stored 0–100 axis so WHOOP 0–21 and native 0–100 agree on arc length.
                 fraction: snap.effort.map { Double($0) / 100 },
@@ -269,8 +290,8 @@ struct NOOPWidgetView: View {
                 lineWidth: lineWidth,
                 labelFont: labelFont,
                 accessibilityOutOf: (snap.effortWhoop == true) ? 21 : 100
-            )
-            WidgetScoreRing(
+            ) }
+            Link(destination: WidgetScoreLink.rest) { WidgetScoreRing(
                 text: snap.rest.map(String.init),
                 fraction: snap.rest.map { Double($0) / 100 },
                 label: DomainTheme.rest.productName,
@@ -279,7 +300,7 @@ struct NOOPWidgetView: View {
                 lineWidth: lineWidth,
                 labelFont: labelFont,
                 accessibilityOutOf: 100
-            )
+            ) }
         }
         .frame(maxWidth: .infinity)
     }
@@ -377,6 +398,8 @@ private struct WidgetScoreRing: View {
     let lineWidth: CGFloat
     let labelFont: Font
     let accessibilityOutOf: Int
+    /// What VoiceOver says for an empty ring when there is more to say than "unavailable".
+    var missing: String? = nil
 
     private var clampedFraction: CGFloat {
         guard let fraction else { return 0 }
@@ -414,7 +437,7 @@ private struct WidgetScoreRing: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(label))
-        .accessibilityValue(Text(text.map { "\($0) out of \(accessibilityOutOf)" } ?? "unavailable"))
+        .accessibilityValue(Text(text.map { "\($0) out of \(accessibilityOutOf)" } ?? missing ?? "unavailable"))
     }
 }
 

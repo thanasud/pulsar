@@ -6,7 +6,7 @@ import XCTest
 /// These exist because a real session could not enter a decimal weight at all. Two separate defects
 /// combined: `trim` rendered one decimal place, and the entry fields read their text back through it
 /// on every keystroke — so "45.5" became "45", then "455". The rounding half is pinned here; the
-/// field half is pinned by `LiftSessionView`'s draft (there is no view test target for it).
+/// field half was pinned by the removed Lift Log session view's draft.
 final class LiftFormatNumberTests: XCTestCase {
 
     // MARK: - trim

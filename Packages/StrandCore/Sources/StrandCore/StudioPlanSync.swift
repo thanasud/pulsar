@@ -35,12 +35,6 @@ public enum StudioPlanSync {
         public let planId: String
         /// Studio plans that were active and now rest.
         public let rested: [String]
-        /// Strength programs (`TrainingProgram` ids) stood down.
-        public let stoodDownPrograms: [String]
-        /// Settings keys of the walking and running plans whose coming days were removed. The plans themselves are
-        /// app preferences (`LadderPlan.Kind.settingsKey`): the caller removes these keys, or the next ladder sync
-        /// writes the days again.
-        public let ladderSettingKeysToClear: [String]
         public let refresh: Result?
     }
 
@@ -51,33 +45,18 @@ public enum StudioPlanSync {
 
     private static let carrierPrefix = "studio:"
 
-    /// Takes a stored plan up: it becomes active, the plan active before rests and loses its open days, every NOOP
-    /// programme being followed (strength, conditioning, mobility) stands down, the walking and running plans lose their open days, and the coming weeks
-    /// are written. `stored` reads one setting (UserDefaults on the iPhone, the arguments Android passed). Nil when no
-    /// plan with that id decodes.
+    /// Takes a stored plan up: it becomes active, the Studio plan active before rests and loses its open days, and the
+    /// coming weeks are written. Programmes the wearer follows besides it (strength, conditioning, mobility) and
+    /// the walking and running plans carry on: a Studio plan lives beside them, and the wearer answers for the
+    /// overlap (owner 2026-12-21, which reverses "a Studio plan stands down every other plan", S1). Nil when no plan
+    /// with that id decodes.
     public static func activate(store: WhoopStore, planId: String, today: String,
-                                now: Int = Int(Date().timeIntervalSince1970),
-                                stored: (String) -> String?) async throws -> Activation? {
+                                now: Int = Int(Date().timeIntervalSince1970)) async throws -> Activation? {
         guard let row = try await store.studioPlan(id: planId), row.plan != nil else { return nil }
         let rested = try await store.studioPlans(status: .active).map(\.id).filter { $0 != planId }
         for id in rested { try await removeOpenDays(store: store, planId: id, today: today) }
         try await store.setStudioPlanStatus(id: planId, .active, now: now)
-
-        var stoodDown: [String] = []
-        for program in try await store.trainingPrograms()
-        where program.isActive && !isCarrier(program) {
-            if try await store.deactivateTrainingProgram(id: program.id, day: today, now: now) {
-                stoodDown.append(program.id.uuidString)
-            }
-        }
-        var keys: [String] = []
-        for kind in LadderPlan.Kind.allCases {
-            guard let ladder = LadderPlan.decode(stored(kind.settingsKey)), ladder.kind == kind else { continue }
-            await LadderPlanSync.end(store: store, kind: kind, today: today)
-            keys.append(kind.settingsKey)
-        }
-        return Activation(planId: planId, rested: rested, stoodDownPrograms: stoodDown, ladderSettingKeysToClear: keys,
-                          refresh: try await refresh(store: store, today: today, now: now))
+        return Activation(planId: planId, rested: rested, refresh: try await refresh(store: store, today: today, now: now))
     }
 
     /// Puts a plan aside (`resting`, or `archived` when it is done with): its open days from today on go; done and
@@ -125,6 +104,27 @@ public enum StudioPlanSync {
         for id in orphans.sorted(by: { $0.uuidString < $1.uuidString }) { try await store.deleteTrainingRoutine(id: id) }
         return Result(planId: plan.id, written: upsert.count, removed: deleteIds.count,
                       routinesWritten: routines.count, routinesRemoved: orphans.count)
+    }
+
+    /// Today's open strength routines of the active plan, in the order of its rows: what a Studio start looks its own
+    /// session up in (`StudioMaterialize.routine(of:planId:week:among:)`). The carrier rests, so `TrainingPlan` never
+    /// holds these routines and the followed programme's open routines cannot answer for them. Left out: a row the
+    /// wearer answered, a routine a saved workout of today ran (`PlannedToday`) and one marked as not happening today
+    /// (`PlanSkipping`). `now` bounds the workouts read around today.
+    public static func todayRoutines(store: WhoopStore, today: String,
+                                     now: Int = Int(Date().timeIntervalSince1970)) async -> [TrainingRoutine] {
+        guard let plan = try? await store.activeStudioPlan()?.plan else { return [] }
+        let rows = ((try? await store.plannedDays(from: today, to: today, source: .studio)) ?? [])
+            .filter { StudioMaterialize.belongs($0, to: plan.id) && $0.status.isOpen }
+            .sorted { $0.id < $1.id }
+        let planned = rows.compactMap(\.routineId)
+        guard !planned.isEmpty else { return [] }
+        let workouts = (try? await store.nativeWorkouts(from: now - 2 * 86_400, to: now + 86_400)) ?? []
+        let open = Set(PlannedToday.openRoutineIds(planned, day: today, workouts: workouts))
+        let skipped = await PlanSkipping.skipped(store: store, day: today)
+        let stored = (try? await store.trainingRoutines(programId: StudioMaterialize.programId(planId: plan.id))) ?? []
+        let byId = Dictionary(stored.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return planned.filter { open.contains($0) && !skipped.contains($0) }.compactMap { byId[$0] }
     }
 
     /// Removes a plan's open days from today on (as `LadderPlanSync.end` does for a ladder plan).

@@ -55,13 +55,30 @@ class OuraRespScaleTest {
     }
 
     /**
-     * A ring row plots as breaths/min; a WHOOP row plots as the ADC count it always did. Without the
-     * scaling the day chart would draw a ring's 14.375 bpm as 14,375 on a track it labels "Respiration".
+     * A ring's or a watch's row plots as breaths/min, never as the stored milli-bpm (14.375, not 14,375).
+     * A watch read through Health Connect stores its rate the same way (the core's HealthStreamMapping);
+     * before, the day chart drew it at 14,375. Swift twin: `testTheTimelinePlotsARatesRowsAsBreathsPerMinute`.
      */
     @Test
-    fun displayValueScalesOnlyTheRingsRows() {
-        assertEquals(14.375, OuraRespScale.displayValue(14_375, ring), 1e-12)
-        assertEquals(14_375.0, OuraRespScale.displayValue(14_375, strap), 1e-12)
+    fun theTimelinePlotsARatesRowsAsBreathsPerMinute() {
+        assertEquals(14.375, OuraRespScale.timelineRate(14_375, ring)!!, 1e-12)
+        assertEquals(15.0, OuraRespScale.timelineRate(15_000, "apple-watch")!!, 1e-12)
+        assertEquals(13.5, OuraRespScale.timelineRate(13_500, "health-connect-watch")!!, 1e-12)
+        assertTrue(OuraRespScale.isRingRateStream("health-connect-watch"))
+    }
+
+    /**
+     * A WHOOP row is never drawn as respiration. The only WHOOP rows are the 4.0 v24 @80, an optical
+     * slot-control word (#2945): on real nights 0x0C01 (3073) almost always and 0x0B01 (2817) otherwise,
+     * which the day chart used to plot verbatim on its "Respiration" track.
+     */
+    @Test
+    fun theTimelineNeverPlotsAWhoopsRowsAsRespiration() {
+        for (id in listOf(strap, "my-whoop", "WHOOP-4C1B2A", "")) {
+            for (word in listOf(3_073, 2_817, 43_777, 14_375)) {
+                assertEquals("$id $word", null, OuraRespScale.timelineRate(word, id))
+            }
+        }
     }
 
     // ── The scoring refusal ──────────────────────────────────────────────────────────────────────────

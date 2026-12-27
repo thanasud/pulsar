@@ -30,13 +30,14 @@ import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.automirrored.rounded.Help
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,9 +60,10 @@ import com.noop.ui.ProfileAvatar
 import com.noop.ui.ProfileStore
 
 /**
- * The page behind the profile photo, as iOS's `ForgeYouView` (owner, 2026-12-05): the personal things that have no
- * place in the five tabs, each as a tile, and Settings as one quiet row at the foot. A feature that lives in a tab is
- * not repeated here, so no screen has two homes. Every tile opens a page Android already has.
+ * The page behind the profile photo, as iOS's `ForgeYouView`: only the person (decision 10, navigation round
+ * 2026-12-17). The profile, the journal and the goals as two tiles, then What Forge learned, Your data and the
+ * achievements, then Settings and Help, as quiet rows in one colour. The tools that lived here (breathing, compare,
+ * body, what works, momentum, explore) are in their tabs' "All in" lists, so no screen has two homes.
  */
 @Composable
 internal fun ForgeYouPage(viewModel: AppViewModel, onClose: () -> Unit, onSearch: (() -> Unit)? = null) {
@@ -73,12 +75,26 @@ internal fun ForgeYouPage(viewModel: AppViewModel, onClose: () -> Unit, onSearch
     var profile by rememberSaveable { mutableStateOf(false) }
     var badges by rememberSaveable { mutableStateOf(false) }
     var battery by rememberSaveable { mutableStateOf(false) }
+    // A Settings page or sub-page opened straight from a row here (Your data, What Forge learned, Help).
+    var settingsSub by remember { mutableStateOf<ForgeSettingsSub?>(null) }
+    var settingsPage by remember { mutableStateOf<ForgeSettingsPage?>(null) }
     // Read again whenever a page closes, so a photo or name changed in Settings shows at once.
     remember(settings, profile) { ProfileStore.from(context).name }
 
     ForgeOverlayPage(onDismiss = onClose) {
         YouContent(viewModel, onClose, onProfile = { profile = true }, onSettings = { settings = true },
-                   onBadges = { badges = true }, onBattery = { battery = true }, onOpen = { more.push(MoreRoute.Dest(it)) })
+                   onBadges = { badges = true }, onBattery = { battery = true }, onOpen = { more.push(MoreRoute.Dest(it)) },
+                   onSub = { settingsSub = it }, onPage = { settingsPage = it })
+    }
+    settingsSub?.let { sub ->
+        ForgeOverlayPage(onDismiss = { settingsSub = null }) {
+            ForgeSettings(viewModel, onClose = { settingsSub = null }, initialSub = sub)
+        }
+    }
+    settingsPage?.let { page ->
+        ForgeOverlayPage(onDismiss = { settingsPage = null }) {
+            ForgeSettings(viewModel, onClose = { settingsPage = null }, initialPage = page)
+        }
     }
     MoreOverlay(more, viewModel, onOpenSettings = { settings = true })
     if (settings) ForgeOverlayPage(onDismiss = { settings = false }) {
@@ -100,7 +116,8 @@ internal fun ForgeYouPage(viewModel: AppViewModel, onClose: () -> Unit, onSearch
 
 @Composable
 private fun YouContent(viewModel: AppViewModel, onClose: () -> Unit, onProfile: () -> Unit, onSettings: () -> Unit,
-                       onBadges: () -> Unit, onBattery: () -> Unit, onOpen: (MoreDest) -> Unit) {
+                       onBadges: () -> Unit, onBattery: () -> Unit, onOpen: (MoreDest) -> Unit,
+                       onSub: (ForgeSettingsSub) -> Unit, onPage: (ForgeSettingsPage) -> Unit) {
     val colors = Forge.colors
     ForgeSceneBackdrop(ForgeBackdrop.Canvas) {
         Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
@@ -124,24 +141,17 @@ private fun YouContent(viewModel: AppViewModel, onClose: () -> Unit, onProfile: 
                 YouTile(YouItem.Journal, tall = true, Modifier.weight(1f)) { onOpen(MoreDest.Journal) }
                 YouTile(YouItem.Goals, tall = true, Modifier.weight(1f)) { onOpen(MoreDest.Goals) }
             }
-            // Everything else in one quiet grid, so the whole page fits one screen: progress first, then the records,
-            // then the tools.
-            YouItem.grid.chunked(4).forEach { rowItems ->
-                Row(horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.space2)) {
-                    rowItems.forEach { item ->
-                        YouTile(item, tall = false, Modifier.weight(1f)) {
-                            if (item == YouItem.Badges) onBadges() else onOpen(item.dest!!)
-                        }
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(forgeCardSurface())
-                    .clickable(role = Role.Button, onClick = onSettings).padding(horizontal = ForgeMetrics.space4, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.space3)) {
-                Icon(Icons.Rounded.Settings, null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
-                Text(stringResource(R.string.nav_settings), style = Forge.type.body, color = colors.text, modifier = Modifier.weight(1f))
-                Icon(Icons.Rounded.ChevronRight, null, tint = colors.textTertiary, modifier = Modifier.size(18.dp))
-            }
+            // What the app knows about the person and what it keeps, then the achievements, as iOS: quiet rows in one colour.
+            YouRows(listOf(
+                YouRow(Icons.Rounded.AutoAwesome, stringResource(R.string.learned_title), MenuTopic.coach.hue) { onSub(ForgeSettingsSub.Learned) },
+                // journal brown is the Journal tile's; data kept and moved is water's
+                YouRow(Icons.Rounded.Folder, stringResource(R.string.forge_your_data), MenuTopic.water.hue) { onSub(ForgeSettingsSub.YourData) },
+                // goals yellow is the Goals tile's; the trophy's orange
+                YouRow(Icons.Rounded.EmojiEvents, stringResource(R.string.forge_you_achievements), MenuHue.orange, onBadges)))
+            YouRows(listOf(
+                YouRow(Icons.Rounded.Settings, stringResource(R.string.nav_settings), MenuTopic.device.hue, onSettings),
+                // journal brown is the Journal tile's
+                YouRow(Icons.AutoMirrored.Rounded.Help, stringResource(R.string.f_you_help), MenuHue.mint) { onPage(ForgeSettingsPage.Help) }))
             Spacer(Modifier.size(ForgeMetrics.space4))
         }
     }
@@ -186,9 +196,9 @@ private fun YouFact(icon: ImageVector, label: String, value: String, source: Str
             Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
         }
         Column {
-            Text(label, style = Forge.type.caption, color = colors.textSecondary, maxLines = 1)
+            Text(label, style = Forge.type.caption, color = colors.textSecondary, maxLines = 2)
             Text(value, style = Forge.type.headline.copy(fontWeight = FontWeight.SemiBold), color = colors.text, maxLines = 1)
-            Text(source, style = Forge.type.caption.copy(fontSize = 11.sp), color = colors.textTertiary, maxLines = 1)
+            Text(source, style = Forge.type.caption.copy(fontSize = 11.sp), color = colors.textTertiary, maxLines = 2)
         }
     }
 }
@@ -206,41 +216,24 @@ private fun YouTitleRow(onClose: () -> Unit) {
     }
 }
 
-/** One entry on the page: its words, its colour, its symbol and the page it opens (iOS's `ForgeYouItem`). */
-private enum class YouItem(val titleRes: Int, val subRes: Int?, val icon: ImageVector, val dest: MoreDest?) {
-    Journal(R.string.forge_more_journal, R.string.forge_you_journal_sub, Icons.Rounded.MenuBook, MoreDest.Journal),
-    Goals(R.string.forge_you_my_goals, R.string.forge_you_goals_sub, Icons.Rounded.Flag, MoreDest.Goals),
-    WhatWorks(R.string.forge_more_what_works, R.string.forge_you_sub_what_works, Icons.Rounded.AutoAwesome, MoreDest.Insights),
-    Momentum(R.string.forge_momentum_title, R.string.forge_you_sub_momentum, Icons.Rounded.Bolt, MoreDest.Momentum),
-    Badges(R.string.forge_you_achievements, R.string.forge_you_sub_badges, Icons.Rounded.EmojiEvents, null),
-    Explore(R.string.nav_explore, R.string.forge_you_sub_explore, Icons.Rounded.Explore, MoreDest.Explore),
-    Records(R.string.forge_log_health_records, R.string.forge_you_sub_records, Icons.Rounded.Science, MoreDest.Biomarkers),
-    Body(R.string.forge_body_title, R.string.forge_you_sub_body, Icons.Rounded.Accessibility, MoreDest.Body),
-    Breathe(R.string.nav_breathe, R.string.forge_you_sub_breathe, Icons.Rounded.Air, MoreDest.Breathe),
-    Compare(R.string.nav_compare, R.string.forge_you_sub_compare, Icons.Rounded.CompareArrows, MoreDest.Compare);
+/** A group of rows in one card, as iOS's `ForgeGroup` of `ForgeRow`, each symbol on its menu hue's tile. */
+@Composable
+private fun YouRows(rows: List<YouRow>) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(forgeCardSurface())) {
+        rows.forEach { HealthLinkRow(it.icon, it.hue.symbol(), it.title, null, it.onClick) }
+    }
+}
 
-    /** Each entry's own colour, the one its symbol is drawn in, so tile and symbol belong together. */
+private class YouRow(val icon: ImageVector, val title: String, val hue: MenuHue, val onClick: () -> Unit)
+
+/** One of the two large tiles (iOS's `ForgeYouItem`): the journal and the goals, each in its menu topic. */
+private enum class YouItem(val titleRes: Int, val subRes: Int?, val icon: ImageVector, val topic: MenuTopic) {
+    Journal(R.string.forge_more_journal, R.string.forge_you_journal_sub, Icons.Rounded.MenuBook, MenuTopic.journal),
+    Goals(R.string.forge_you_my_goals, R.string.forge_you_goals_sub, Icons.Rounded.Flag, MenuTopic.goals);
+
+    /** The symbol's tile colour: its topic's hue (the menu-colour rule of 2026-12-18). */
     @Composable
-    fun tint(): Color {
-        val c = Forge.colors
-        return when (this) {
-            Journal -> c.effort
-            Goals -> c.charge
-            WhatWorks -> c.fat
-            Momentum -> ForgeTokens.Color.systemOrange.resolve()
-            Badges -> ForgeTokens.Color.systemYellow.resolve()
-            Records -> c.protein
-            Body -> ForgeTokens.Color.systemTeal.resolve()
-            Breathe -> c.carbs
-            Explore -> c.carbs
-            Compare -> c.rest
-        }
-    }
-
-    companion object {
-        /** The small tiles, in reading order: progress, records, tools. */
-        val grid = listOf(WhatWorks, Momentum, Badges, Explore, Records, Body, Breathe, Compare)
-    }
+    fun tint(): Color = topic.symbol()
 }
 
 /** A tile: the item's symbol, its name and, on the two large tiles, one line of what it holds, with a wash of its colour. */
@@ -254,10 +247,11 @@ private fun YouTile(item: YouItem, tall: Boolean, modifier: Modifier, onClick: (
             .clickable(role = Role.Button, onClick = onClick)) {
         if (tall) {
             Column(Modifier.fillMaxWidth().heightIn(min = 190.dp).padding(ForgeMetrics.space4), verticalArrangement = Arrangement.SpaceBetween) {
-                Icon(item.icon, null, tint = tint, modifier = Modifier.size(56.dp))
+                // A larger tile of the menu rows' shape (ForgeMenuIcon), the card's own symbol.
+                ForgeMenuIcon(item.icon, tint, 52.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space2)) {
                     Text(stringResource(item.titleRes), style = Forge.type.headline.copy(fontWeight = FontWeight.SemiBold),
-                         color = colors.text, maxLines = 1)
+                         color = colors.text, maxLines = 2)
                     Text(item.subRes?.let { stringResource(it) } ?: "", style = Forge.type.caption, color = colors.textSecondary,
                          minLines = 2, maxLines = 2)
                 }
@@ -265,7 +259,7 @@ private fun YouTile(item: YouItem, tall: Boolean, modifier: Modifier, onClick: (
         } else {
             Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = ForgeMetrics.space4),
                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(item.icon, null, tint = tint, modifier = Modifier.size(36.dp))
+                ForgeMenuIcon(item.icon, tint, 36.dp)
                 // Hyphenated, so a long German word breaks at a syllable ("Gesundheits-akte") and not before its last letter.
                 Text(stringResource(item.titleRes), style = Forge.type.caption.copy(fontWeight = FontWeight.SemiBold, fontSize = 11.sp,
                      hyphens = androidx.compose.ui.text.style.Hyphens.Auto,
@@ -283,9 +277,9 @@ private fun YouTile(item: YouItem, tall: Boolean, modifier: Modifier, onClick: (
 
 @Composable
 private fun YouStrapRuntime(viewModel: AppViewModel) {
-    val live by viewModel.live.collectAsState()
+    val charging = rememberLive(viewModel) { it.charging == true }
     val hours = rememberStrapHoursLeft(viewModel, rememberBatterySamples(viewModel))
-    runtimeLeftText(live.charging == true, hours)?.let {
+    runtimeLeftText(charging, hours)?.let {
         Text(it, style = Forge.type.footnote.copy(fontWeight = FontWeight.Medium), color = Forge.colors.textSecondary, maxLines = 1)
     }
 }

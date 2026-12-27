@@ -1,9 +1,6 @@
 import XCTest
 @testable import Strand
 
-/// Pins the pure, network-free parts of the OpenAI-compatible tool loop (`OpenAICompatibleTools.swift`),
-/// shared by `OpenAIClient` and `OpenRouterClient` — both conform, so either concrete type reaches the
-/// same protocol-extension implementation. Tested via `OpenAIClient` for brevity.
 final class OpenAICompatibleToolsTests: XCTestCase {
 
     // MARK: - Function specs
@@ -26,12 +23,12 @@ final class OpenAICompatibleToolsTests: XCTestCase {
             "role": "assistant",
             "tool_calls": [["id": "call_1", "type": "function", "function": ["name": "get_readiness", "arguments": "{}"]]]
         ]
-        XCTAssertEqual(OpenAIClient.toolCalls(in: message).count, 1)
+        XCTAssertEqual(OpenRouterClient.toolCalls(in: message).count, 1)
     }
 
     func testToolCallsIsEmptyOnAFinalAnswer() {
         let message: [String: Any] = ["role": "assistant", "content": "You're at 72 today."]
-        XCTAssertTrue(OpenAIClient.toolCalls(in: message).isEmpty)
+        XCTAssertTrue(OpenRouterClient.toolCalls(in: message).isEmpty)
     }
 
     // MARK: - parseToolCall
@@ -42,7 +39,7 @@ final class OpenAICompatibleToolsTests: XCTestCase {
             "type": "function",
             "function": ["name": "get_recent_workouts", "arguments": "{\"limit\": 3}"]
         ]
-        let parsed = OpenAIClient.parseToolCall(call)
+        let parsed = OpenRouterClient.parseToolCall(call)
         XCTAssertEqual(parsed?.id, "call_abc")
         XCTAssertEqual(parsed?.name, "get_recent_workouts")
         XCTAssertEqual(parsed?.input["limit"] as? Int, 3)
@@ -50,19 +47,19 @@ final class OpenAICompatibleToolsTests: XCTestCase {
 
     func testParseToolCallDefaultsToEmptyArgumentsWhenMissing() {
         let call: [String: Any] = ["id": "call_x", "function": ["name": "get_readiness"]]
-        let parsed = OpenAICompatibleTools_TestHost.parseToolCall(call)
+        let parsed = OpenRouterClient.parseToolCall(call)
         XCTAssertEqual(parsed?.name, "get_readiness")
         XCTAssertEqual(parsed?.input.count, 0)
     }
 
     func testParseToolCallSkipsAnEntryMissingAnId() {
         let call: [String: Any] = ["function": ["name": "get_readiness", "arguments": "{}"]]
-        XCTAssertNil(OpenAIClient.parseToolCall(call))
+        XCTAssertNil(OpenRouterClient.parseToolCall(call))
     }
 
     func testParseToolCallSkipsMalformedArgumentsJSONRatherThanCrashing() {
         let call: [String: Any] = ["id": "call_y", "function": ["name": "get_readiness", "arguments": "{not json"]]
-        let parsed = OpenAIClient.parseToolCall(call)
+        let parsed = OpenRouterClient.parseToolCall(call)
         // Malformed JSON must still yield a callable tool with empty input, not nil — one bad
         // argument payload shouldn't drop the whole tool call.
         XCTAssertEqual(parsed?.name, "get_readiness")
@@ -78,7 +75,7 @@ final class OpenAICompatibleToolsTests: XCTestCase {
             ["role": "assistant", "tool_calls": [["id": "t1", "function": ["name": "get_readiness", "arguments": "{}"]]]],
             ["role": "tool", "tool_call_id": "t1", "content": "Readiness: MAINTAIN. ACWR 1.1."]
         ]
-        let closing = OpenAIClient.closingWire(from: wire)
+        let closing = ChatCompletions.closingWire(from: wire)
 
         let last = closing.last
         XCTAssertEqual(last?["role"] as? String, "user")
@@ -93,7 +90,7 @@ final class OpenAICompatibleToolsTests: XCTestCase {
             ["role": "assistant", "tool_calls": [["id": "a", "function": ["name": "x", "arguments": "{}"]]]],
             ["role": "tool", "tool_call_id": "a", "content": "R1"]
         ]
-        let closing = OpenAIClient.closingWire(from: wire)
+        let closing = ChatCompletions.closingWire(from: wire)
         // No "tool" role and no contentless "assistant" turn should survive as their own entries —
         // only the system turn plus the synthesized closing user turn.
         XCTAssertEqual(closing.map { $0["role"] as? String }, ["system", "user"])
@@ -101,7 +98,7 @@ final class OpenAICompatibleToolsTests: XCTestCase {
 
     func testClosingWireWithNoGatheredDataStillEndsInAPlainInstruction() {
         let wire: [[String: Any]] = [["role": "user", "content": "Just a question"]]
-        let closing = OpenAIClient.closingWire(from: wire)
+        let closing = ChatCompletions.closingWire(from: wire)
         let last = closing.last?["content"] as? String ?? ""
         XCTAssertFalse(last.contains("Data gathered"), "no gathered data → no fabricated data preamble")
         XCTAssertTrue(last.contains("Do not request more tools"))
@@ -119,7 +116,3 @@ final class OpenAICompatibleToolsTests: XCTestCase {
         XCTAssertNotNil(fn?["parameters"])
     }
 }
-
-/// A second concrete conformer, used once above to confirm `OpenRouterClient` reaches the identical
-/// protocol-extension implementation as `OpenAIClient` — not a copy.
-private typealias OpenAICompatibleTools_TestHost = OpenRouterClient

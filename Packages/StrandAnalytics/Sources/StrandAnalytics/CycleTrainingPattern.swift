@@ -1,4 +1,5 @@
 import Foundation
+import WhoopStore
 
 // CycleTrainingPattern.swift — does training feel harder in one part of THIS person's cycle?
 //
@@ -155,7 +156,7 @@ public enum CycleTrainingPattern {
     }()
 
     private static func date(_ key: String) -> Date? {
-        let parts = key.split(separator: "-").compactMap { Int($0) }
+        let parts = DayKeyNumbers.of(key)
         guard parts.count == 3 else { return nil }
         return utc.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }

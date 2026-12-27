@@ -14,20 +14,32 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * Android's half of the push since the protocol moved into the core (`Packages/StrandPush`): the transport
+ * adds the token, compresses, never follows a redirect and bounds what it reads. Parsing the answers, the
+ * registry and the retry rules are tested in the core (`PushProtocolTests`, `PushSessionTests`).
+ */
 class PushHttpTransportPolicyTest {
-    @Test fun capabilityDnsFailureReturnsStructuredSafeDiagnostic() = runBlocking {
+    private val url = "https://receiver.example/push"
+
+    private fun respond(code: Int, body: ByteArray = ByteArray(0), seen: (okhttp3.Request) -> Unit = {}) =
+        OkHttpClient.Builder().addInterceptor { chain ->
+            seen(chain.request())
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(code).message("response").body(body.toResponseBody()).build()
+        }.build()
+
+    @Test fun dnsFailureReturnsAStructuredSafeCategory() = runBlocking {
         val client = OkHttpClient.Builder()
             .addInterceptor { throw UnknownHostException("canary-secret.example") }
             .build()
-        val endpoint = (PushEndpointPolicy.validate("https://receiver.example/push") as PushEndpointPolicy.Result.Valid).endpoint
 
-        val result = PushHttpTransport(endpoint, "bearer-canary", client).capabilities()
+        val answer = PushHttpTransport("bearer-canary", client).get(url, emptyMap(), PushHttpTransport.MAX_ACK_BYTES)
 
-        assertTrue(result is PushCapabilitiesResult.Rejected)
-        val rejected = result as PushCapabilitiesResult.Rejected
-        assertEquals(PushFailureCode.DNS_LOOKUP, rejected.failure?.code)
-        assertFalse(rejected.reason.contains("canary", ignoreCase = true))
-        assertFalse(rejected.reason.contains("receiver.example", ignoreCase = true))
+        val failed = answer as CorePushBridge.Answer.Failed
+        assertEquals(PushFailureCode.DNS_LOOKUP, failed.failure.code)
+        assertFalse(failed.failure.safeCode.contains("canary", ignoreCase = true))
+        assertFalse(failed.failure.safeCode.contains("receiver.example", ignoreCase = true))
     }
 
     @Test fun explicitConnectionTestIsGatedByNetworkPolicyBeforeAnyTransportIsCreated() {
@@ -37,125 +49,31 @@ class PushHttpTransportPolicyTest {
         assertTrue(canStartPushConnectionTest(networkAvailable = true, endpointValid = true, tokenAvailable = true))
     }
 
-    @Test fun explicitConnectionTestOnlyReadsCapabilitiesAndNeverPostsHealthData() = runBlocking {
-        var capabilityCalls = 0
-        var postCalls = 0
-        val expected = PushCapabilitiesResult.Available(
-            PushCapabilities(setOf(PushAppendTable.HR_SAMPLE), emptySet()),
-        )
-        val endpoint = (PushEndpointPolicy.validate("https://receiver.example/push") as PushEndpointPolicy.Result.Valid).endpoint
-        val tester = PushConnectionTester { capturedEndpoint, capturedToken ->
-            assertEquals(endpoint, capturedEndpoint)
-            assertEquals("secret", capturedToken)
-            object : PushTransport {
-                override suspend fun capabilities(): PushCapabilitiesResult {
-                    capabilityCalls++
-                    return expected
-                }
-
-                override suspend fun post(batch: PushBatch): PushTransportResponse {
-                    postCalls++
-                    error("connection test must not POST")
-                }
-            }
-        }
-
-        assertEquals(expected, tester.test(endpoint, "secret"))
-        assertEquals(1, capabilityCalls)
-        assertEquals(0, postCalls)
-    }
-
-    @Test fun authenticatedCapabilitiesStrictlyNarrowTheFixedV1Registry() = runBlocking {
+    @Test fun theTokenIsAddedHereAndTheCoreHeadersAreKept() = runBlocking {
         var method = ""
         var authorization: String? = null
         var acceptedVersions: String? = null
-        val client = OkHttpClient.Builder().addInterceptor { chain ->
-            method = chain.request().method
-            authorization = chain.request().header("Authorization")
-            acceptedVersions = chain.request().header("NOOP-Push-Accept-Version")
-            Response.Builder()
-                .request(chain.request())
-                .protocol(Protocol.HTTP_1_1)
-                .code(200)
-                .message("ok")
-                .body(
-                    """{"type":"capabilities","protocolVersion":"1.0","receiverStateId":"00000000-0000-4000-8000-000000000099","streams":["hrSample","journal"],"futureOptional":true}"""
-                        .toResponseBody(),
-                )
-                .build()
-        }.build()
-        val endpoint = (PushEndpointPolicy.validate("https://receiver.example/push") as PushEndpointPolicy.Result.Valid).endpoint
+        val client = respond(200) { request ->
+            method = request.method
+            authorization = request.header("Authorization")
+            acceptedVersions = request.header("NOOP-Push-Accept-Version")
+        }
 
-        val result = PushHttpTransport(endpoint, "secret", client).capabilities()
+        PushHttpTransport("secret", client)
+            .get(url, mapOf("NOOP-Push-Accept-Version" to "1.1,1.0", "Authorization" to "Bearer forged"), 1024)
 
         assertEquals("GET", method)
         assertEquals("Bearer secret", authorization)
-        assertEquals("1.0", acceptedVersions)
-        assertEquals(
-            PushCapabilitiesResult.Available(
-                PushCapabilities(
-                    appendTables = setOf(PushAppendTable.HR_SAMPLE),
-                    mutableTables = setOf(PushMutableTable.JOURNAL),
-                    receiverStateId = "00000000-0000-4000-8000-000000000099",
-                ),
-            ),
-            result,
-        )
-    }
-
-    @Test fun receiverWithoutCapabilitiesFailsClosedBeforeHealthDataIsSent() = runBlocking {
-        val client = OkHttpClient.Builder().addInterceptor { chain ->
-            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
-                .code(405).message("legacy").body(ByteArray(0).toResponseBody()).build()
-        }.build()
-        val endpoint = (PushEndpointPolicy.validate("https://receiver.example/push") as PushEndpointPolicy.Result.Valid).endpoint
-
-        val result = PushHttpTransport(endpoint, "secret", client).capabilities()
-
-        assertTrue(result is PushCapabilitiesResult.Rejected)
-        assertEquals(PushFailureCode.HTTP_CLIENT, (result as PushCapabilitiesResult.Rejected).failure?.code)
-    }
-
-    @Test fun malformedOrExpandingCapabilitiesFailClosed() = runBlocking {
-        val bodies = listOf(
-            """{"type":"capabilities","protocolVersion":"1.0","streams":["hrSample"]}""",
-            """{"type":"capabilities","protocolVersion":"1.0","receiverStateId":"00000000-0000-4000-8000-000000000099","streams":["unknown"]}""",
-            """{"type":"capabilities","protocolVersion":"1.0","receiverStateId":"00000000-0000-4000-8000-000000000099","streams":["hrSample","hrSample"]}""",
-            """{"type":"capabilities","protocolVersion":"1.0","receiverStateId":"00000000-0000-4000-8000-000000000099","streams":"hrSample"}""",
-        )
-        val endpoint = (PushEndpointPolicy.validate("https://receiver.example/push") as PushEndpointPolicy.Result.Valid).endpoint
-        for (body in bodies) {
-            val client = OkHttpClient.Builder().addInterceptor { chain ->
-                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
-                    .code(200).message("ok").body(body.toResponseBody()).build()
-            }.build()
-            val result = PushHttpTransport(endpoint, "secret", client).capabilities()
-            assertTrue(result is PushCapabilitiesResult.Rejected && !result.retryable)
-        }
-    }
-
-    @Test fun capabilityFailuresUseTheSameBoundedRetryPolicyAsBatchDelivery() = runBlocking {
-        val endpoint = (PushEndpointPolicy.validate("https://receiver.example/push") as PushEndpointPolicy.Result.Valid).endpoint
-        for ((status, expectedRetryable) in listOf(401 to false, 408 to true, 429 to true, 500 to true)) {
-            val client = OkHttpClient.Builder().addInterceptor { chain ->
-                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
-                    .code(status).message("response").body(ByteArray(0).toResponseBody()).build()
-            }.build()
-
-            val result = PushHttpTransport(endpoint, "secret", client).capabilities()
-
-            assertTrue(result is PushCapabilitiesResult.Rejected)
-            assertEquals(expectedRetryable, (result as PushCapabilitiesResult.Rejected).retryable)
-        }
+        assertEquals("1.1,1.0", acceptedVersions)
     }
 
     @Test fun gzipEncodingIsDeterministicAndBounded() {
-        val decoded = ByteArray(PushProtocol.MAX_BODY_BYTES) { index -> (index * 31).toByte() }
+        val decoded = ByteArray(PushHttpTransport.MAX_BODY_BYTES) { index -> (index * 31).toByte() }
 
         val first = PushHttpTransport.gzip(decoded)
         val retry = PushHttpTransport.gzip(decoded)
 
-        assertTrue(first.size <= PushProtocol.MAX_WIRE_BODY_BYTES)
+        assertTrue(first.size <= PushHttpTransport.MAX_WIRE_BODY_BYTES)
         assertTrue(first.contentEquals(retry))
     }
 
@@ -177,19 +95,14 @@ class PushHttpTransportPolicyTest {
             } else {
                 wire.readByteArray()
             }
-            Response.Builder()
-                .request(chain.request())
-                .protocol(Protocol.HTTP_1_1)
-                .code(if (encoding == "gzip") 415 else 200)
-                .message("response")
-                .body(ByteArray(0).toResponseBody())
-                .build()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(if (encoding == "gzip") 415 else 200).message("response")
+                .body(ByteArray(0).toResponseBody()).build()
         }.build()
-        val endpoint = (PushEndpointPolicy.validate("https://receiver.example/push") as PushEndpointPolicy.Result.Valid).endpoint
 
-        val response = PushHttpTransport(endpoint, "secret", client).post(batch())
+        val answer = PushHttpTransport("secret", client).postBatch(url, emptyMap(), "{}\n".toByteArray())
 
-        assertEquals(200, response.statusCode)
+        assertEquals(200, (answer as CorePushBridge.Answer.Response).status)
         assertEquals(listOf("gzip", null), encodings)
         assertEquals(2, decodedBodies.size)
         assertTrue(decodedBodies[0].contentEquals(decodedBodies[1]))
@@ -197,21 +110,11 @@ class PushHttpTransportPolicyTest {
 
     @Test fun fallbackIsNotUsedForTransientErrors() = runBlocking {
         var calls = 0
-        val client = OkHttpClient.Builder().addInterceptor { chain ->
-            calls++
-            Response.Builder()
-                .request(chain.request())
-                .protocol(Protocol.HTTP_1_1)
-                .code(500)
-                .message("error")
-                .body(ByteArray(0).toResponseBody())
-                .build()
-        }.build()
-        val endpoint = (PushEndpointPolicy.validate("https://receiver.example/push") as PushEndpointPolicy.Result.Valid).endpoint
+        val client = respond(500) { calls++ }
 
-        val response = PushHttpTransport(endpoint, "secret", client).post(batch())
+        val answer = PushHttpTransport("secret", client).postBatch(url, emptyMap(), "{}\n".toByteArray())
 
-        assertEquals(500, response.statusCode)
+        assertEquals(500, (answer as CorePushBridge.Answer.Response).status)
         assertEquals(1, calls)
     }
 
@@ -220,70 +123,47 @@ class PushHttpTransportPolicyTest {
         var authorization: String? = null
         var contentEncoding: String? = null
         var contentType: String? = null
-        var contentLength: Long? = null
         var sentBody = ""
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             calls++
             authorization = chain.request().header("Authorization")
             contentEncoding = chain.request().header("Content-Encoding")
             contentType = chain.request().body!!.contentType().toString()
-            contentLength = chain.request().body!!.contentLength()
             sentBody = chain.request().body!!.let { body ->
                 val buffer = Buffer()
                 body.writeTo(buffer)
                 GzipSource(buffer).buffer().use { it.readUtf8() }
             }
-            Response.Builder()
-                .request(chain.request())
-                .protocol(Protocol.HTTP_1_1)
-                .code(307)
-                .message("redirect")
-                .header("Location", "https://elsewhere.example/steal")
-                .body(ByteArray(0).toResponseBody())
-                .build()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(307).message("redirect").header("Location", "https://elsewhere.example/steal")
+                .body(ByteArray(0).toResponseBody()).build()
         }.build()
-        val endpoint = (PushEndpointPolicy.validate("https://receiver.example/push") as PushEndpointPolicy.Result.Valid).endpoint
-        val response = PushHttpTransport(endpoint, "top-secret", client).post(batch())
 
-        assertEquals(307, response.statusCode)
+        val answer = PushHttpTransport("top-secret", client).postBatch(url, emptyMap(), "{}\n".toByteArray())
+
+        assertEquals(307, (answer as CorePushBridge.Answer.Response).status)
         assertEquals(1, calls)
         assertEquals("Bearer top-secret", authorization)
         assertEquals("gzip", contentEncoding)
         assertEquals("application/x-ndjson; charset=utf-8", contentType)
-        assertTrue(contentLength!! > 0L)
         assertEquals("{}\n", sentBody)
         assertFalse(sentBody.contains("top-secret"))
     }
 
     @Test fun responseReadIsBoundedForAckAndErrorBodies() = runBlocking {
-        val oversized = ByteArray(PushProtocol.MAX_ACK_BYTES + 500) { 'x'.code.toByte() }
-        val client = OkHttpClient.Builder().addInterceptor { chain ->
-            Response.Builder()
-                .request(chain.request())
-                .protocol(Protocol.HTTP_1_1)
-                .code(500)
-                .message("error")
-                .body(oversized.toResponseBody())
-                .build()
-        }.build()
-        val endpoint = (PushEndpointPolicy.validate("https://receiver.example/push") as PushEndpointPolicy.Result.Valid).endpoint
-        val response = PushHttpTransport(endpoint, "secret", client).post(batch())
+        val oversized = ByteArray(PushHttpTransport.MAX_ACK_BYTES + 500) { 'x'.code.toByte() }
 
-        assertEquals(PushProtocol.MAX_ACK_BYTES + 1, response.body.size)
-        assertTrue(response.body.size < oversized.size)
+        val answer = PushHttpTransport("secret", respond(500, oversized)).postBatch(url, emptyMap(), "{}\n".toByteArray())
+
+        assertEquals(PushHttpTransport.MAX_ACK_BYTES + 1, (answer as CorePushBridge.Answer.Response).body.size)
     }
 
-    private fun batch() = PushBatch(
-        protocolVersion = PushProtocol.VERSION,
-        batchId = "00000000-0000-4000-8000-000000000001",
-        sourceId = "00000000-0000-4000-8000-000000000002",
-        table = PushAppendTable.HR_SAMPLE,
-        deviceId = "strap",
-        mode = "append",
-        startCursor = null,
-        endCursor = null,
-        recordCount = 0,
-        window = null,
-        body = "{}\n".toByteArray(),
-    )
+    @Test fun inboxReadIsBoundedByItsOwnLimit() = runBlocking {
+        val oversized = ByteArray(PushHttpTransport.MAX_INBOX_BYTES + 500) { 'x'.code.toByte() }
+
+        val answer = PushHttpTransport("secret", respond(200, oversized))
+            .get("$url/inbox", emptyMap(), PushHttpTransport.MAX_INBOX_BYTES)
+
+        assertEquals(PushHttpTransport.MAX_INBOX_BYTES + 1, (answer as CorePushBridge.Answer.Response).body.size)
+    }
 }

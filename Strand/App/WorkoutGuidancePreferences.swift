@@ -50,15 +50,6 @@ enum WorkoutGuidancePreferences {
         return values.filter { WorkoutGuidance(phases: $0.phases).isValid && !$0.name.isEmpty && seen.insert($0.id).inserted }
     }
 
-    static func saveTemplate(name: String, plan: WorkoutGuidance, defaults: UserDefaults = .standard) {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, plan.isValid else { return }
-        var values = templates(defaults: defaults)
-        values.append(Template(id: UUID(), name: String(name.prefix(80)), phases: plan.phases))
-        guard let data = try? JSONEncoder().encode(values) else { return }
-        defaults.set(String(decoding: data, as: UTF8.self), forKey: templatesKey)
-    }
-
     static func deleteTemplates(ids: Set<UUID>, defaults: UserDefaults = .standard) {
         let remaining = templates(defaults: defaults).filter { !ids.contains($0.id) }
         guard let data = try? JSONEncoder().encode(remaining) else { return }

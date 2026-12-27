@@ -1,5 +1,7 @@
 package com.noop.ui.forge
 
+import com.noop.ui.WristChannelShortcut
+import com.noop.notif.GoalNoticeNotifier
 import android.content.Context
 import com.noop.ui.journalDisplayName
 import androidx.compose.ui.draw.alpha
@@ -107,6 +109,7 @@ private sealed interface GoalsPage {
 @Composable
 fun ForgeGoalsPage(onBack: () -> Unit, initialPage: String = "") {
     val context = LocalContext.current
+    val selectTab = LocalForgeTabSelect.current
     var output by remember { mutableStateOf<CoreGoals.Output?>(null) }
     var loaded by remember { mutableStateOf(false) }
     var revision by remember { mutableIntStateOf(0) }
@@ -144,18 +147,19 @@ fun ForgeGoalsPage(onBack: () -> Unit, initialPage: String = "") {
         GoalsPage.Setup -> GoalSetupPage(onBack = ::back, onCreated = { back(); refresh() })
         is GoalsPage.Detail -> {
             val goal = output?.period?.firstOrNull { it.id == page.id }
-            PeriodGoalPage(goal, onBack = ::back, onChanged = ::refresh,
+            PeriodGoalPage(goal, loaded, onBack = ::back, onChanged = ::refresh,
                            onRemoved = { back(); refresh() })
         }
         is GoalsPage.Daily -> DailyGoalPage(output?.daily?.firstOrNull { it.slot == page.slot },
                                             onBack = ::back, onSaved = { back(); refresh() })
-        is GoalsPage.LongTerm -> LongTermGoalPage(output?.longTerm?.firstOrNull { it.id == page.id },
+        is GoalsPage.LongTerm -> LongTermGoalPage(output?.longTerm?.firstOrNull { it.id == page.id }, loaded,
                                                   output?.period.orEmpty(), onBack = ::back,
                                                   onOpenPeriod = { pageRaw = "detail:$it" }, onChanged = ::refresh,
-                                                  onRemoved = { back(); refresh() })
+                                                  onRemoved = { back(); refresh() },
+                                                  onAskCoach = { onBack(); selectTab(ForgeTab.Coach) })
         GoalsPage.LongTermSetup -> LongTermSetupPage(onBack = ::back, onCreated = { back(); refresh() })
         GoalsPage.Guided -> GoalOnboardingPage(onClose = { back(); refresh() })
-        GoalsPage.Badges -> GoalBadgesPage(output?.motivation, onBack = { back(); refresh() })
+        GoalsPage.Badges -> GoalBadgesPage(output?.motivation, loaded, onBack = { back(); refresh() })
         null -> GoalsOverview(output, loaded, onBack, onOpen = { pageRaw = "detail:$it" },
                               onDaily = { pageRaw = "daily:$it" }, onLongTerm = { pageRaw = "lt:$it" },
                               onAddLongTerm = { pageRaw = "ltsetup" }, onBadges = { pageRaw = "badges" },
@@ -218,6 +222,12 @@ private fun GoalsOverview(output: CoreGoals.Output?, loaded: Boolean, onBack: ()
                     }
                     if (i < output.today.lastIndex) RowDivider()
                 }
+            }
+        }
+        // "Still open from the last days" under today's goals, in a card of its own (iOS `MissedGoalsBlock(inCard:)`).
+        if (output.missed.isNotEmpty()) {
+            ForgeCard(Modifier.fillMaxWidth(), radius = ForgeMetrics.groupedRadius) {
+                ForgeMissedGoalsBlock(output.missed, onAnswered = onChanged)
             }
         }
 
@@ -334,19 +344,17 @@ private fun GoalNotifyOffer(today: List<CoreGoals.Action>) {
  * each off until switched on. Switching one on asks for Android's notification permission where the system needs it.
  */
 @Composable
-internal fun GoalNotificationsCard(inSettings: Boolean = false) {
+internal fun GoalNotificationsCard() {
     val context = LocalContext.current
     val kinds = com.noop.notif.GoalNoticeNotifier.Kind.values()
     var on by remember { mutableStateOf(kinds.associateWith { com.noop.notif.GoalNoticeNotifier.isOn(context, it) }) }
     val periodKinds = com.noop.notif.GoalNoticeNotifier.PeriodKind.values()
     var periodOn by remember { mutableStateOf(periodKinds.associateWith { com.noop.notif.GoalNoticeNotifier.isOn(context, it) }) }
-    val permission = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
-    // The rows are the same on the goals page and in Settings; Settings (iOS `SettingsSection`) puts the header above
-    // the card in its own alignment and the explanation under it as a footer.
-    val rows: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+    val prompt = rememberNotificationToggle()
+    SettingsCard(stringResource(R.string.nav_notifications), stringResource(R.string.forge_gn_footer),
+                 active = on.containsValue(true) || periodOn.containsValue(true)) {
         kinds.forEachIndexed { i, kind ->
-            GoalNoticeToggle(inSettings, stringResource(when (kind) {
+            ToggleRow(stringResource(when (kind) {
                 com.noop.notif.GoalNoticeNotifier.Kind.Reached -> R.string.forge_gn_reached
                 com.noop.notif.GoalNoticeNotifier.Kind.Streak -> R.string.forge_gn_streak
                 com.noop.notif.GoalNoticeNotifier.Kind.Badge -> R.string.forge_gn_badge
@@ -354,47 +362,25 @@ internal fun GoalNotificationsCard(inSettings: Boolean = false) {
             }), detail = null, checked = on[kind] == true) { value ->
                 com.noop.notif.GoalNoticeNotifier.setOn(context, kind, value)
                 on = on + (kind to value)
-                if (value && android.os.Build.VERSION.SDK_INT >= 33 &&
-                    androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
-                    android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                }
+                prompt(value)
             }
             if (i < kinds.lastIndex) RowDivider()
         }
         // The weekly and monthly goals' own notices, after the four (iOS `GoalPrefs.NotificationKind`).
         periodKinds.forEach { kind ->
             RowDivider()
-            GoalNoticeToggle(inSettings, stringResource(when (kind) {
+            ToggleRow(stringResource(when (kind) {
                 com.noop.notif.GoalNoticeNotifier.PeriodKind.WeekStart -> R.string.fsp1_gn_week_start
                 com.noop.notif.GoalNoticeNotifier.PeriodKind.MidWeek -> R.string.fsp1_gn_mid_week
                 com.noop.notif.GoalNoticeNotifier.PeriodKind.Review -> R.string.fsp1_gn_review
             }), detail = null, checked = periodOn[kind] == true) { value ->
                 com.noop.notif.GoalNoticeNotifier.setOn(context, kind, value)
                 periodOn = periodOn + (kind to value)
-                if (value && android.os.Build.VERSION.SDK_INT >= 33 &&
-                    androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
-                    android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                }
+                prompt(value)
             }
         }
+        if (on.values.any { it } || periodOn.values.any { it }) WristChannelShortcut(GoalNoticeNotifier.CHANNEL_ID)
     }
-    if (inSettings) {
-        SettingsCard(stringResource(R.string.forge_gn_title), stringResource(R.string.forge_gn_footer), content = rows)
-    } else {
-        GoalSectionHeader(stringResource(R.string.forge_gn_title))
-        ForgeCard(Modifier.fillMaxWidth(), radius = ForgeMetrics.groupedRadius) {
-            rows()
-            Text(stringResource(R.string.forge_gn_footer), style = Forge.type.caption, color = Forge.colors.textTertiary)
-        }
-    }
-}
-
-/** A goal-notice switch: the Settings look on the Goals settings page, the Forge look on the Goals page itself. */
-@Composable
-private fun GoalNoticeToggle(inSettings: Boolean, title: String, detail: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
-    if (inSettings) ToggleRow(title, detail, checked, onChange = onChange) else ForgeToggleRow(title, detail, checked, onChange = onChange)
 }
 
 // MARK: - Rows
@@ -460,7 +446,7 @@ internal fun PeriodRow(goal: CoreGoals.Period, onClick: () -> Unit) {
         Spacer(Modifier.width(ForgeMetrics.space3))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(shortName(goal), style = Forge.type.body, color = colors.text, maxLines = 1,
+                Text(shortName(goal), style = Forge.type.body, color = colors.text, maxLines = 2,
                      overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(progressText(goal), style = Forge.type.bodyNumber, color = colors.text)
             }
@@ -468,7 +454,7 @@ internal fun PeriodRow(goal: CoreGoals.Period, onClick: () -> Unit) {
             Row {
                 Text(stateWord(goal.state), style = Forge.type.caption, color = stateColor(goal.state))
                 Text(" · " + remainingLine(goal), style = Forge.type.caption, color = colors.textSecondary,
-                     maxLines = 1, overflow = TextOverflow.Ellipsis)
+                     maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.width(ForgeMetrics.space2))
@@ -509,7 +495,7 @@ private fun MetricTile(metric: String) {
 // MARK: - Detail
 
 @Composable
-private fun PeriodGoalPage(goal: CoreGoals.Period?, onBack: () -> Unit, onChanged: () -> Unit, onRemoved: () -> Unit) {
+private fun PeriodGoalPage(goal: CoreGoals.Period?, read: Boolean, onBack: () -> Unit, onChanged: () -> Unit, onRemoved: () -> Unit) {
     val scope = rememberCoroutineScope()
     var confirmDelete by remember { mutableStateOf(false) }
     var choosingPause by remember { mutableStateOf(false) }
@@ -525,7 +511,9 @@ private fun PeriodGoalPage(goal: CoreGoals.Period?, onBack: () -> Unit, onChange
         PageTitle(stringResource(if (goal?.period == "month") R.string.forge_goals_monthly_goal else R.string.forge_goals_weekly_goal),
                   onBack)
         if (goal == null) {
-            Text(stringResource(R.string.forge_goals_gone), style = Forge.type.subhead, color = Forge.sceneInk.secondary)
+            // Not found is only said once the goals were read: a restored page asked before that.
+            if (!read) ForgePageLoading()
+            else Text(stringResource(R.string.forge_goals_gone), style = Forge.type.subhead, color = Forge.sceneInk.secondary)
             return@SettingsColumn
         }
         val colors = Forge.colors
@@ -857,11 +845,11 @@ private fun slotValue(slot: String, value: Double): String = when (slot) {
  */
 @Composable
 fun ForgeTodayGoalsCard(output: CoreGoals.Output?, onOpen: () -> Unit, onToggle: (CoreGoals.Action) -> Unit,
-                        onOpenGoal: ((String) -> Unit)? = null, forge: Boolean = false) {
+                        onOpenGoal: ((String) -> Unit)? = null, forge: Boolean = false, onMissedAnswered: () -> Unit = {}) {
     output ?: return
     val spot = output.spotlight
-    if (spot.rows.isEmpty() && output.today.isEmpty() && spot.weekTotal + spot.monthTotal == 0) return
-    if (forge) { ForgeBoardGoalsCard(output, onOpen, onToggle, onOpenGoal); return }
+    if (spot.rows.isEmpty() && output.today.isEmpty() && spot.weekTotal + spot.monthTotal == 0 && output.missed.isEmpty()) return
+    if (forge) { ForgeBoardGoalsCard(output, onOpen, onToggle, onOpenGoal, onMissedAnswered); return }
     val colors = Forge.colors
     Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space2)) {
         SectionHeader(stringResource(R.string.forge_goals_more_title))
@@ -914,71 +902,10 @@ fun ForgeTodayGoalsCard(output: CoreGoals.Output?, onOpen: () -> Unit, onToggle:
                          modifier = Modifier.size(16.dp))
                 }
             }
-        }
-    }
-}
-
-/**
- * The goals tile of the new Today board (owner 2026-12-07), as iOS's `GoalsTodaySection(forge: true)`: its head inside
- * the card, each goal as a small glowing ring in the goal's colour with its state as a chip, today's daily goals under a
- * glowing count. The goal's own shape stays on its page; Today shows how far, at a glance.
- */
-@Composable
-private fun ForgeBoardGoalsCard(output: CoreGoals.Output, onOpen: () -> Unit, onToggle: (CoreGoals.Action) -> Unit,
-                                onOpenGoal: ((String) -> Unit)?) {
-    val spot = output.spotlight
-    val colors = Forge.colors
-    @Composable fun divider() = Box(Modifier.padding(start = 68.dp).fillMaxWidth().height(ForgeMetrics.hairline).background(colors.divider))
-    ForgeCard(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen)) {
-            ForgeTileHeader(stringResource(R.string.forge_goals_more_title), Icons.Rounded.TrackChanges, colors.accent)
-        }
-        Spacer(Modifier.height(ForgeMetrics.space3))
-        spot.rows.forEachIndexed { i, row ->
-            if (i > 0) divider()
-            if (row.kind == "period") {
-                output.period.firstOrNull { it.id == row.id }?.let { g ->
-                    ForgeGoalRingRow(metricIcon(g.metric), metricColor(g.metric), shortName(g), stateWord(g.state),
-                                     stateColor(g.state), progressText(g), remainingLine(g),
-                                     if (g.state == "achieved") 1.0 else g.fraction,
-                                     Modifier.clickable(role = Role.Button) { onOpenGoal?.invoke("detail:${g.id}") ?: onOpen() })
-                }
-            } else {
-                output.longTerm.firstOrNull { it.id == row.id }?.let { g ->
-                    val tint = if (g.statusText != null) toneColor(g.statusTone) else healthColor(g.health)
-                    ForgeGoalRingRow(Icons.Rounded.TrackChanges, tint, g.title, g.statusText ?: healthWord(g.health), tint,
-                                     g.progress?.let { "${(it * 100).roundToInt()} %" } ?: "",
-                                     g.targetDate?.let { stringResource(R.string.forge_goals_by_date, longDate(it)) } ?: g.nextAction,
-                                     g.progress,
-                                     Modifier.clickable(role = Role.Button) { onOpenGoal?.invoke("lt:${g.id}") ?: onOpen() })
-                }
+            if (output.missed.isNotEmpty()) {
+                if (spot.rows.isNotEmpty() || output.today.isNotEmpty() || parts.isNotEmpty()) RowDivider()
+                ForgeMissedGoalsBlock(output.missed, limit = 3, onAll = onOpen, onAnswered = onMissedAnswered)
             }
-        }
-        if (output.today.isNotEmpty()) {
-            if (spot.rows.isNotEmpty()) {
-                divider()
-                Spacer(Modifier.height(ForgeMetrics.space2))
-            }
-            ForgeDailyGoalsHead(stringResource(R.string.forge_goals_today),
-                                stringResource(R.string.forge_goals_done_count, spot.dailyDone, spot.dailyTotal),
-                                spot.dailyDone, spot.dailyTotal, colors.charge,
-                                Modifier.clickable(role = Role.Button, onClick = onOpen))
-            val order = spot.rings + spot.checks
-            output.today.sortedBy { order.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }.forEach { action ->
-                DailyRow(action) { onToggle(action) }
-            }
-        }
-        val parts = buildList {
-            if (spot.weekTotal > 0) add(stringResource(R.string.forge_goals_week_on_course, spot.weekOnCourse, spot.weekTotal))
-            if (spot.monthTotal > 0) {
-                val month = LocalDate.now().month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())
-                add(stringResource(R.string.forge_goals_month_on_course, month, spot.monthOnCourse, spot.monthTotal))
-            }
-        }
-        if (parts.isNotEmpty()) {
-            Spacer(Modifier.height(ForgeMetrics.space2))
-            Text(parts.joinToString(" · "), style = Forge.type.caption, color = colors.textSecondary,
-                 modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).padding(vertical = 4.dp))
         }
     }
 }
@@ -1383,13 +1310,6 @@ private fun outcomeWord(outcome: String): String = when (outcome) {
 }
 
 @Composable
-private fun outcomeColor(outcome: String): Color = when (outcome) {
-    "almost" -> ForgeTokens.Color.systemOrange.resolve()
-    "missed" -> ForgeTokens.Color.systemRed.resolve()
-    else -> stateColor(outcome)
-}
-
-@Composable
 private fun healthWord(health: String): String = stringResource(healthWordRes(health))
 
 private fun healthWordRes(health: String): Int = when (health) {
@@ -1434,9 +1354,9 @@ private fun weekdayInitial(day: String): String =
 
 /** What a habit goal can count: the journal's active entries, not a feeling and not derived, by name (as on the iPhone). */
 @Composable
-internal fun journalHabits(): List<com.noop.core.CoreJournal.Entry> {
+internal fun journalHabits(): List<com.noop.core.CoreJournal.Entry>? {
     val context = LocalContext.current
-    var items by remember { mutableStateOf<List<com.noop.core.CoreJournal.Entry>>(emptyList()) }
+    var items by remember { mutableStateOf<List<com.noop.core.CoreJournal.Entry>?>(null) }
     LaunchedEffect(Unit) {
         items = withContext(Dispatchers.IO) {
             com.noop.core.CoreJournal.entries(context).filter { it.active && !it.archived && !it.isFeeling && !it.derived }
@@ -1448,12 +1368,15 @@ internal fun journalHabits(): List<com.noop.core.CoreJournal.Entry> {
 
 /** Which journal question a habit goal counts, and whether a yes or a no keeps it. */
 @Composable
-internal fun HabitPicker(items: List<com.noop.core.CoreJournal.Entry>, key: String?, wantsYes: Boolean,
+internal fun HabitPicker(items: List<com.noop.core.CoreJournal.Entry>?, key: String?, wantsYes: Boolean,
                          onKey: (String) -> Unit, onWantsYes: (Boolean) -> Unit) {
-    if (items.isEmpty()) {
+    if (items == null) {
+        ForgeLinesLoading()
+    } else if (items.isEmpty()) {
         Text(stringResource(R.string.forge_goals_habit_none), style = Forge.type.footnote, color = Forge.colors.textSecondary)
     }
-    items.forEachIndexed { i, item ->
+    val shown = items.orEmpty()
+    shown.forEachIndexed { i, item ->
         Row(Modifier.fillMaxWidth().clickable(role = Role.RadioButton) { onKey(item.id) }
                 .padding(vertical = ForgeMetrics.space2),
             verticalAlignment = Alignment.CenterVertically) {
@@ -1461,7 +1384,7 @@ internal fun HabitPicker(items: List<com.noop.core.CoreJournal.Entry>, key: Stri
                  modifier = Modifier.weight(1f))
             if (item.id == key) Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Forge.colors.accent)
         }
-        if (i < items.lastIndex) RowDivider()
+        if (i < shown.lastIndex) RowDivider()
     }
     Spacer(Modifier.height(ForgeMetrics.space2))
     Segmented(listOf(true, false), wantsYes,
@@ -1584,6 +1507,9 @@ private fun LongTermPhotoCard(goal: CoreGoals.LongTerm, onClick: () -> Unit) {
 internal fun goalNumber(context: Context, value: Double, metric: String): String = number(context, value, metric)
 internal fun goalAmount(context: Context, value: Double, metric: String): String = amount(context, value, metric)
 internal fun goalUnit(context: Context, metric: String): String = unit(context, metric)
+@Composable internal fun goalShortName(goal: CoreGoals.Period): String = shortName(goal)
+@Composable internal fun goalHealthWord(health: String): String = healthWord(health)
+internal fun goalMetricIcon(metric: String): ImageVector = metricIcon(metric)
 internal fun goalDayLabel(day: String): String = goalDay(day)
 internal fun goalWeekdayInitial(day: String): String = weekdayInitial(day)
 internal fun goalParseDay(day: String): LocalDate? = parse(day)

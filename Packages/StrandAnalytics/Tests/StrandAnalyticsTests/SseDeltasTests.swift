@@ -103,6 +103,36 @@ final class SseDeltasTests: XCTestCase {
         XCTAssertNil(SseDeltas.geminiDelta("not json"))
     }
 
+    // MARK: - Output-limit stops
+
+    func testGeminiMaxTokensChunkIsALimitStop() {
+        // The final chunk of a reply Gemini cut at maxOutputTokens: it may still carry the last words.
+        let payload = #"{"candidates":[{"content":{"parts":[{"text":"(344 minutos"}]},"finishReason":"MAX_TOKENS"}]}"#
+        XCTAssertTrue(SseDeltas.geminiStoppedAtLimit(payload: payload))
+        XCTAssertEqual(SseDeltas.geminiDelta(payload), "(344 minutos")
+    }
+
+    func testGeminiOrdinaryStopsAreNotLimitStops() {
+        XCTAssertFalse(SseDeltas.geminiStoppedAtLimit(
+            payload: #"{"candidates":[{"content":{"parts":[]},"finishReason":"STOP"}]}"#))
+        XCTAssertFalse(SseDeltas.geminiStoppedAtLimit(
+            payload: #"{"candidates":[{"content":{"parts":[{"text":"Hi"}]}}]}"#))
+        XCTAssertFalse(SseDeltas.geminiStoppedAtLimit(payload: "not json"))
+        XCTAssertFalse(SseDeltas.geminiStoppedAtLimit(["candidates": []]))
+    }
+
+    func testAnthropicStopReasonComesFromMessageDeltaOnly() {
+        let limit = #"{"type":"message_delta","delta":{"stop_reason":"max_tokens","stop_sequence":null},"usage":{"output_tokens":8192}}"#
+        XCTAssertEqual(SseDeltas.anthropicStopReason(payload: limit), "max_tokens")
+        XCTAssertTrue(SseDeltas.anthropicStoppedAtLimit(stopReason: SseDeltas.anthropicStopReason(payload: limit)))
+
+        let finished = #"{"type":"message_delta","delta":{"stop_reason":"end_turn"}}"#
+        XCTAssertFalse(SseDeltas.anthropicStoppedAtLimit(stopReason: SseDeltas.anthropicStopReason(payload: finished)))
+        XCTAssertNil(SseDeltas.anthropicStopReason(
+            payload: #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"x"}}"#))
+        XCTAssertFalse(SseDeltas.anthropicStoppedAtLimit(stopReason: nil))
+    }
+
     // MARK: - Anthropic delta
 
     func testAnthropicTextDelta() {
@@ -227,5 +257,15 @@ final class SseDeltasTests: XCTestCase {
             "",
         ]
         XCTAssertEqual(SseDeltas.reassemble(lines: lines, provider: .openAi), "ok")
+    }
+
+    func testOpenAiLengthChunkIsALimitStop() {
+        XCTAssertTrue(SseDeltas.openAiStoppedAtLimit(
+            payload: #"{"choices":[{"delta":{},"finish_reason":"length"}]}"#))
+        XCTAssertFalse(SseDeltas.openAiStoppedAtLimit(
+            payload: #"{"choices":[{"delta":{},"finish_reason":"stop"}]}"#))
+        XCTAssertFalse(SseDeltas.openAiStoppedAtLimit(
+            payload: #"{"choices":[{"delta":{"content":"hi"},"finish_reason":null}]}"#))
+        XCTAssertFalse(SseDeltas.openAiStoppedAtLimit(payload: "[DONE]"))
     }
 }

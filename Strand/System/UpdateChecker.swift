@@ -45,6 +45,8 @@ final class UpdateChecker: ObservableObject {
         let version: String
         let url: URL
         let notes: String
+        /// GitHub's `published_at` (ISO 8601, UTC), which a testing build compares with its own day.
+        var publishedAt: String? = nil
     }
 
     static func fetchLatest() async -> Release? {
@@ -58,7 +60,8 @@ final class UpdateChecker: ObservableObject {
                   let urlString = json["html_url"] as? String,
                   let url = URL(string: urlString) else { return nil }
             let latest = VersionCheck.displayVersion(tag)
-            return Release(version: latest, url: url, notes: cleanNotes(json["body"] as? String ?? ""))
+            return Release(version: latest, url: url, notes: cleanNotes(json["body"] as? String ?? ""),
+                           publishedAt: json["published_at"] as? String)
         } catch {
             return nil
         }
@@ -72,10 +75,19 @@ final class UpdateChecker: ObservableObject {
                 state = .failed
                 return
             }
-            state = VersionCheck.isNewer(release.version, than: currentVersion)
+            state = Self.isNewer(release, than: currentVersion)
                 ? .available(version: release.version, url: release.url, notes: release.notes)
                 : .upToDate(version: release.version)
         }
+    }
+
+    /// Is [release] newer than what is installed? A testing build also counts a later release of its own
+    /// version (`BuildFreshness`): the testing build of 12 Dec and the release of 14 Dec both read 13.1.0.
+    /// One answer for the button and the automatic check.
+    nonisolated static func isNewer(_ release: Release, than currentVersion: String,
+                                    stamp: String? = LiveState.buildStamp) -> Bool {
+        BuildFreshness.releaseIsNewer(latestVersion: release.version, publishedAt: release.publishedAt,
+                                      currentVersion: currentVersion, stamp: BuildFreshness.parse(stamp))
     }
 
     /// Turn a GitHub release body into a short, readable "what's new" for an inline preview: drop the

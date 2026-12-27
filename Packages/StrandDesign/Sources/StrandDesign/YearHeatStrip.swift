@@ -34,6 +34,8 @@ public struct YearHeatStrip: View {
     public var showsHover: Bool
     /// Formats a day's score for the tooltip's bold line.
     public var valueFormat: (Double) -> String
+    /// Called with the day under a tap; nil leaves the strip a picture.
+    public var onSelect: ((Date) -> Void)?
 
     /// The week-column layout, built ONCE here in `init` from the sorted days rather than on every
     /// `body` eval. `buildWeeks()` reads `.component` for up to 365 days, and `body` re-ran on every
@@ -48,7 +50,8 @@ public struct YearHeatStrip: View {
         spacing: CGFloat = 3,
         showsMonthLabels: Bool = true,
         showsHover: Bool = true,
-        valueFormat: @escaping (Double) -> String = { "Recovery \(Int($0.rounded()))" }
+        valueFormat: @escaping (Double) -> String = { "Recovery \(Int($0.rounded()))" },
+        onSelect: ((Date) -> Void)? = nil
     ) {
         let sorted = days.sorted { $0.date < $1.date }
         self.days = sorted
@@ -57,6 +60,7 @@ public struct YearHeatStrip: View {
         self.showsMonthLabels = showsMonthLabels
         self.showsHover = showsHover
         self.valueFormat = valueFormat
+        self.onSelect = onSelect
         self.weeks = YearHeatStrip.buildWeeks(from: sorted)
     }
 
@@ -189,6 +193,10 @@ public struct YearHeatStrip: View {
         .frame(width: gridWidth, height: gridHeight, alignment: .topLeading)
         .overlay(hoverOverlay(weeks: weeks, gridSize: CGSize(width: gridWidth, height: gridHeight)))
         .contentShape(Rectangle())
+        .onTapGesture(coordinateSpace: .local) { location in
+            guard let onSelect, let day = day(at: location) else { return }
+            onSelect(day)
+        }
         .onContinuousHover(coordinateSpace: .local) { phase in
             guard showsHover else { return }
             switch phase {
@@ -243,6 +251,15 @@ public struct YearHeatStrip: View {
         let withinY = ly - CGFloat(row) * stride
         guard withinX <= cellSize, withinY <= cellSize else { return nil }
         return (week, row)
+    }
+
+    /// The day under a tap. A finger is wider than a cell, so a tap in the gap beside one counts as that cell.
+    private func day(at point: CGPoint) -> Date? {
+        let stride = cellSize + spacing
+        let week = Int(((point.x - gridOriginX) / stride).rounded(.down))
+        let row = Int(((point.y - gridOriginY) / stride).rounded(.down))
+        guard weeks.indices.contains(week), (0..<7).contains(row) else { return nil }
+        return weeks[week].cells[row]?.date
     }
 
     /// Centre of a cell in local coordinates.

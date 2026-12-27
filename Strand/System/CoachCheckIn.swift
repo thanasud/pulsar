@@ -1,6 +1,7 @@
 import Foundation
 @preconcurrency import UserNotifications
 import StrandAnalytics
+import StrandCore
 import WhoopStore
 
 extension Notification.Name {
@@ -97,8 +98,7 @@ enum CoachCheckIn {
         }
         guard on else {
             UserDefaults.standard.set(false, forKey: K.enabled)
-            UNUserNotificationCenter.current()
-                .removePendingNotificationRequests(withIdentifiers: [requestId])
+            NotificationQueue.removePending([requestId])
             completion?(.off)
             return
         }
@@ -215,8 +215,9 @@ enum CoachCheckIn {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Your coach has today's brief")
         content.body = String(localized: "Open NOOP for your readiness and today's plan.")
-        content.sound = .default
         content.categoryIdentifier = Action.category
+        // The snoozed one is the same saying of the day, already counted when the first arrived.
+        VoiceGate.dress(content, .coachCheckIn, id: "\(NotificationVoice.coachCheckIn.rawValue).\(Repository.localDayKey(Date()))")
 
         let trigger = UNTimeIntervalNotificationTrigger(
             timeInterval: TimeInterval(Action.snoozeMinutes * 60), repeats: false)
@@ -224,9 +225,25 @@ enum CoachCheckIn {
             UNNotificationRequest(identifier: "\(requestId)-snoozed", content: content, trigger: trigger))
     }
 
+    /// Plans the reminder again under the wearer's current choices (`VoiceGate.replanAll`): the dial, a pause, its
+    /// switch, and the morning voices before it.
+    static func replan() { if isEnabled { schedule() } }
+
+    /// The next time the daily reminder fires.
+    static func nextFire(after now: Date = Date()) -> Date {
+        let minute = effectiveMinutes
+        let cal = Calendar.current
+        let today = cal.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: now) ?? now
+        return today > now ? today : (cal.date(byAdding: .day, value: 1, to: today) ?? today)
+    }
+
     private static func schedule() {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [requestId])
+        NotificationQueue.removePending([requestId])
+        // One voice says the morning (decision 3, `NotificationVoice.morningOrder`): while the morning letter or the
+        // brief is on, a push promising a brief would say the same morning twice. And the dial, a pause and the
+        // check-in's own switch hold it; `VoiceGate.refresh` plans it again once they let it through.
+        guard !lettersHoldTheMorning, VoiceGate.morningOwner(over: .coachCheckIn) == nil,
+              VoiceGate.mayPlan(.coachCheckIn, at: nextFire()) else { return }
 
         let content = UNMutableNotificationContent()
         // Deliberately GENERIC, and it has to be. This is a REPEATING calendar trigger: its content is
@@ -237,8 +254,9 @@ enum CoachCheckIn {
         // data is current.
         content.title = String(localized: "Your coach has today's brief")
         content.body = String(localized: "Open NOOP for your readiness and today's plan.")
-        content.sound = .default
         content.categoryIdentifier = Action.category
+        // Counted in the ledger on the day it arrives, so the morning advice after it stays silent.
+        VoiceGate.dress(content, .coachCheckIn, planned: true)
 
         let minute = effectiveMinutes
         var comps = DateComponents()
@@ -247,7 +265,7 @@ enum CoachCheckIn {
         // repeats: true → a daily calendar trigger that survives relaunch (it lives in the notification
         // centre, not the process), so the check-in keeps firing each day without the app running.
         let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)
-        center.add(UNNotificationRequest(identifier: requestId, content: content, trigger: trigger))
+        NotificationQueue.add(UNNotificationRequest(identifier: requestId, content: content, trigger: trigger))
     }
 
     // MARK: - Wake-time tracking (.afterWake)
@@ -266,7 +284,17 @@ enum CoachCheckIn {
     /// Recompute the habitual wake time from recent sleep and reschedule — but only when it would change
     /// anything (enabled AND in `.afterWake`). Safe to call on every foreground: it's one bounded read
     /// and a reschedule, and a no-op in fixed mode or when the check-in is off.
+    /// Whether the coach's morning letter is on and so holds the morning push.
+    static var lettersHoldTheMorning: Bool { CoachDailyLetters.isEnabled(.morning) }
+
     static func refreshDynamicScheduleIfNeeded(repo: Repository) async {
+        // A check-in scheduled before the letters were switched on stops at the next foreground.
+        if isEnabled, lettersHoldTheMorning {
+            NotificationQueue.removePending([requestId])
+            return
+        }
+        // And comes back on the next foreground once they are off again (a fixed time is rescheduled as it was).
+        if isEnabled, mode != .afterWake { schedule(); return }
         guard isEnabled, mode == .afterWake else { return }
         await refreshDynamicSchedule(repo: repo)
     }

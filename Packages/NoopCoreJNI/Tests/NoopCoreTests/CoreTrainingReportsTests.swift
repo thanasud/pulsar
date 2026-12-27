@@ -146,7 +146,7 @@ final class CoreTrainingReportsTests: XCTestCase {
 
     func testAllHistoryCanSelectAWeekMoreThanTenYearsAgo() throws {
         let selection = CoreTrainingReports.Selection(days: TrainingHistoryWindow.allDays, requestedOffset: -800,
-            earliestDay: "2008-01-01", now: try clock())
+            sessionDays: ["2008-01-01"], now: try clock())
         XCTAssertLessThan(selection.minWeekOffset, -800)
         XCTAssertEqual(selection.weekOffset, -800)
     }
@@ -228,6 +228,22 @@ final class CoreTrainingReportsTests: XCTestCase {
             return "null"
         }
         XCTAssertEqual(shape(actual), shape(expected), "Swift/Kotlin response contract drifted; regenerate and review both fixtures")
+    }
+
+
+    /// With no week chosen the page opens on last week until this one holds a session; a chosen week always wins.
+    func testAReportWithNoChosenWeekOpensOnTheOneWithASession() {
+        let now = Int(Date().timeIntervalSince1970)
+        let today = StoreReader.localDayKey(Date(timeIntervalSince1970: TimeInterval(now)))
+        let monday = WeeklyDigestEngine.mondayOfWeek(containing: today) ?? today
+        let lastWeek = WeeklyDigestEngine.addDays(monday, -3)
+        func offset(_ requested: Int?, _ days: [String]) -> Int {
+            CoreTrainingReports.Selection(days: 120, requestedOffset: requested, sessionDays: days, now: now).weekOffset
+        }
+        XCTAssertEqual(offset(nil, [lastWeek]), -1)
+        XCTAssertEqual(offset(nil, [lastWeek, today]), 0)
+        XCTAssertEqual(offset(0, [lastWeek]), 0, "the wearer stepped forward to the empty week")
+        XCTAssertEqual(offset(nil, []), 0)
     }
 
 }

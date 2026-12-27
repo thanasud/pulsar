@@ -226,12 +226,11 @@ enum MetricDetailSteps {
     /// of local calendar days. The shared projector then applies the same daily/weekly/monthly fold.
     static func previousPresentation(readings: [(day: String, value: Double)], range: ExploreRange,
                                      currentAnchorDay: String) -> Presentation {
-        let parts = currentAnchorDay.split(separator: "-")
-        guard let dayCount = range.days, parts.count == 3,
-              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]) else {
+        let parts = DayKeyNumbers.of(currentAnchorDay)
+        guard let dayCount = range.days, parts.count == 3 else {
             return Presentation(buckets: [], resolution: resolution(for: range))
         }
-        let previousAnchor = LocalCalendarDate(year: year, month: month, day: day)
+        let previousAnchor = LocalCalendarDate(year: parts[0], month: parts[1], day: parts[2])
             .adding(days: -dayCount).key
         return presentation(readings: readings, range: range,
                             anchorDay: previousAnchor)
@@ -839,11 +838,14 @@ struct MetricExplorerView: View {
                 NoopCard(padding: NoopMetrics.space3) {
                     VStack(spacing: 0) {
                         ForEach(Array(groups.enumerated()), id: \.element.first?.id) { idx, group in
-                            if let metric = group.first {
+                            // Several sources can carry one measure. The row, and the page it opens, read the first
+                            // that holds anything: Apple Health led and said "Nothing measured yet" over weigh-ins
+                            // logged here.
+                            if let metric = group.first(where: { emptyByID[$0.id] == false }) ?? group.first {
                                 NavigationLink {
                                     MetricDetailView(metric: metric)
                                 } label: {
-                                    ForgeMetricRow(metric: metric, sources: group.map(\.sourceLabel),
+                                    ForgeMetricRow(metric: metric, sources: sourceLabels(group),
                                                    isEmpty: emptyByID[metric.id] ?? false)
                                 }
                                 .buttonStyle(.plain)
@@ -908,6 +910,12 @@ struct MetricExplorerView: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Deep Timeline, every second of your day, zoomable")
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// The sources that hold something for a measure; all of them while that is not known, or when none does.
+    private func sourceLabels(_ group: [MetricDescriptor]) -> [String] {
+        let filled = group.filter { emptyByID[$0.id] == false }
+        return (filled.isEmpty ? group : filled).map(\.sourceLabel)
     }
 
     /// One lightweight pass to learn which metrics have no series, so rows can flag them with the
@@ -1137,6 +1145,10 @@ struct MetricDetailView: View {
     let metric: MetricDescriptor
     /// The readout at the originating tap; the history below remains independently explorable.
     var effortReadout: DashboardEffortReadout? = nil
+    /// The vitals whose Today tile fills a day without a strap value from Apple Health.
+    private static let appleFilledVitals: Set<String> = ["hrv", "rhr", "resp_rate", "spo2"]
+    /// The days of the shown series that came from Apple Health because the strap had none.
+    @State private var appleFilledDays: Set<String> = []
     @EnvironmentObject var repo: Repository
     /// The empty state's "Open Data Sources" button routes through the shell (`NavRouter`), because
     /// neither shell exposes a selection this screen could set directly.
@@ -1342,6 +1354,14 @@ struct MetricDetailView: View {
         }
     }
 
+    /// The nights the week's reading compares: the strap's. Apple Health's HRV is another measure of the same nights
+    /// (SDNN at moments of the day, not RMSSD over the night), so the two are never averaged; a wearer without a strap is
+    /// compared within Apple Health's.
+    private var hrvWeekNights: [(day: String, value: Double)] {
+        let own = series.filter { !appleFilledDays.contains($0.day) }
+        return own.isEmpty ? series : own
+    }
+
     /// The personal baseline to annotate the chart with, or nil when there is not one worth drawing.
     ///
     /// HRV and resting HR only: both are levels whose absolute number means little without the reader's
@@ -1497,6 +1517,9 @@ struct MetricDetailView: View {
                     // with the range pill. Then the frosted chart / stat tiles / correlations.
                     heroHeader(effectiveRange: effRange, windowed: win, windowFellBack: fellBack)
                     heroChart(effectiveRange: effRange, windowed: win, windowFellBack: fellBack)
+                    if metric.key == "hrv", metric.source == Repository.whoopSource {
+                        HRVWeekCard(nights: hrvWeekNights, today: Repository.logicalDayKey(Date()), tint: metricDomain(metric).color)
+                    }
                     // #1848: the skin-temp explorer's explanatory note (nil for every other metric and
                     // for a skin-temp screen that needs no explanation). Sits between the chart and the
                     // stats so it reads as context for the series just plotted, not as a generic banner.
@@ -1605,6 +1628,8 @@ struct MetricDetailView: View {
         let requestedRange = range
         let resolution: MetricSeriesResolution
         let loadedSeries: [(day: String, value: Double)]
+        // Days a vital's tile took from Apple Health; set only by the vitals branch below, empty for any other read.
+        var filledFromApple: Set<String> = []
         if isStepsDetail {
             // Steps have one authoritative daily input for values and provenance. ALL deliberately reads
             // the store-backed full-history resolver instead of the bounded in-memory Explore cache.
@@ -1617,15 +1642,39 @@ struct MetricDetailView: View {
                     key: metric.key, source: metric.source, fullHistory: fullHistory)
             }
             loadedSeries = resolution.values
+        } else if metric.key == MeasuredVO2.measuredKey {
+            // The VO₂max every tile and card shows (`MeasuredVO2`: an entered test, then Apple Health, then Health
+            // Connect), so the page a tile opens states the tile's figure. Reading the key's own source instead could
+            // name another value than the tile it was opened from (reported from Android, 46.0 against 52.8).
+            loadedSeries = await repo.measuredVO2Series(days: 4000)
+            resolution = await repo.resolvedSeries(key: metric.key, source: metric.source)
+        } else if metric.source == Repository.whoopSource, Self.appleFilledVitals.contains(metric.key) {
+            // A vital's Today tile takes each day from the strap first and from Apple Health where the strap has
+            // nothing (`BodyVitalSigns.tileSeries`, the same resolver). The page reads the same, so a night only the
+            // watch measured does not leave the page on an older strap figure than the tile it was opened from
+            // (reported from Android: blood oxygen 93 % on the tile, 95 % on its page).
+            let tile = BodyVitalSigns.tileSeries(metricKey: metric.key, sourceRows: repo.vitalMetricRows) ?? []
+            loadedSeries = tile.map { (day: $0.day, value: $0.value) }
+            filledFromApple = Set(tile.filter(\.fromAppleHealth).map(\.day))
+            resolution = await repo.resolvedSeries(key: metric.key, source: metric.source)
         } else {
             // Preserve the generic explorer's established value path and load order.
-            loadedSeries = await repo.exploreSeries(key: metric.key, source: metric.source)
+            var plain = await repo.exploreSeries(key: metric.key, source: metric.source)
+            #if os(iOS)
+            if metric.key == "sleep_total_min" {
+                // The newest night as the time-asleep tile states it (`ForgeRecentSleep`), so the page that tile
+                // opens cannot show another figure for that night.
+                plain = await ForgeRecentSleep.withLatestNight(plain, repo: repo)
+            }
+            #endif
+            loadedSeries = plain
             resolution = await repo.resolvedSeries(key: metric.key, source: metric.source)
         }
         // A range tap changes the task identity. Do not let a cancelled bounded read overwrite a newer
         // full-history ALL read (or vice versa) if the underlying store await completes late.
         guard !Task.isCancelled, !isStepsDetail || requestedRange == range else { return }
         series = loadedSeries
+        appleFilledDays = filledFromApple
         // Per-day provenance for the readings table (task #8). resolvedSeries names the source that
         // actually supplied each day (imported strap / on-device / Apple Health / Health Connect).
         if metric.key == "vo2max_est" {
@@ -1637,8 +1686,20 @@ struct MetricDetailView: View {
             }
             sourceByDay = attributed
         } else {
-            sourceByDay = Dictionary(resolution.points.map { ($0.day, $0.source) },
-                                     uniquingKeysWith: { first, _ in first })
+            var bySource = Dictionary(resolution.points.map { ($0.day, $0.source) },
+                                      uniquingKeysWith: { first, _ in first })
+            for day in appleFilledDays where bySource[day] == nil { bySource[day] = Repository.appleHealthSource }
+            // A score NOOP computed from a watch's readings names the watch, as the hero does: the
+            // stored input provenance says which device fed that day, so a strap day keeps "On-device".
+            for computed in Set(bySource.values) where computed.hasSuffix("-noop") {
+                let tags = await repo.scoreProvenanceTags(resolvedSource: computed, metricKey: metric.key)
+                for (day, source) in bySource where source == computed {
+                    if let tag = tags[day], ScoreProvenance.healthPlatformName(sourceId: tag) != nil {
+                        bySource[day] = tag
+                    }
+                }
+            }
+            sourceByDay = bySource
         }
         // #103/queue-11a follow-up: fill in the spo2 candidate fallback for any day this Explorer's
         // calibrated `spo2` series has no reading for — the SAME fallback Today's Key Metrics tile,
@@ -2212,7 +2273,7 @@ struct MetricDetailView: View {
         }()
         // The sign is a real minus and the decimal follows the app language ("−0,2%", not "-0.2%").
         let deltaPercent: String? = cmp.pctChange.map { pct in
-            (pct >= 0 ? "+" : "−") + abs(pct).formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.activeLocale)) + "%"
+            UnitFormatter.percentText((pct >= 0 ? "+" : "−") + abs(pct).formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.activeLocale)))
         }
         let deltaCaption = hasDelta ? String(localized: "vs prev \(effectiveRange.name)")
             : (effectiveRange == .all ? String(localized: "all history") : String(localized: "no prior \(effectiveRange.name)"))

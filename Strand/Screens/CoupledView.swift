@@ -223,7 +223,7 @@ struct CoupledView: View {
         VStack(spacing: 4) {
             if let r = recovery {
                 CountUpText(value: r,
-                            format: { "\(Int($0.rounded()))%" },
+                            format: { UnitFormatter.percent($0) },
                             font: StrandFont.number(48),
                             color: .white)
                     .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
@@ -312,7 +312,7 @@ struct CoupledView: View {
                         Group {
                             if let s = dayStrain21 {
                                 CountUpText(value: s,
-                                            format: { String(format: "%.1f", $0) },
+                                            format: { UnitFormatter.localizedMark(String(format: "%.1f", $0)) },
                                             font: StrandFont.number(34),
                                             color: .white)
                             } else {

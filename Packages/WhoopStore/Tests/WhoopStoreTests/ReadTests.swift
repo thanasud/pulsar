@@ -20,6 +20,47 @@ final class ReadTests: XCTestCase {
         return store
     }
 
+    func testStreamingMeasuredAndOpticalHeartRatePreservesEachSecond() async throws {
+        let store = try await WhoopStore.inMemory()
+        try await store.upsertDevice(id: "dev1", mac: nil, name: nil)
+        let measured = HRSample(ts: 20, bpm: 96)
+        let ppg = [30, 20, 10].map { PpgHrSample(ts: $0, bpm: 81, conf: 0.8) }
+        _ = try await store.insert(Streams(hr: [measured], ppgHr: ppg), deviceId: "dev1")
+        let expected = [HRSample(ts: 10, bpm: 81), measured, HRSample(ts: 30, bpm: 81)]
+        for limit in [0, 1, 2, Int.max] {
+            let rows = try await store.hrSamples(deviceId: "dev1", from: 10, to: 30, limit: limit)
+            XCTAssertEqual(rows, Array(expected.prefix(limit)))
+        }
+        let empty = try await store.hrSamples(deviceId: "dev1", from: 21, to: 29, limit: 100)
+        XCTAssertTrue(empty.isEmpty)
+    }
+
+    /// Stored optical estimates are REAL: the merged read rounds them half away from zero into the Int domain,
+    /// keeps the measured beat at a shared second, honours both inclusive bounds and stays inside one device.
+    func testMergedHeartRateRoundsOpticalValuesAndKeepsBoundsAndDevice() async throws {
+        let store = try await WhoopStore.inMemory()
+        try await store.upsertDevice(id: "dev1", mac: nil, name: nil)
+        try await store.upsertDevice(id: "other", mac: nil, name: nil)
+        _ = try await store.insert(Streams(hr: [HRSample(ts: 102, bpm: 70), HRSample(ts: 105, bpm: 71)]),
+                                   deviceId: "dev1")
+        _ = try await store.insert(Streams(hr: [HRSample(ts: 103, bpm: 99)]), deviceId: "other")
+        try await store.registryWriter.write { db in
+            for (ts, bpm) in [(100, 80.4), (101, 80.5), (102, 55.0), (103, 80.6), (104, 79.49), (106, 90.0)] {
+                try db.execute(sql: "INSERT INTO ppgHrSample (deviceId, ts, bpm, conf) VALUES ('dev1', ?, ?, 0.9)",
+                               arguments: [ts, bpm])
+            }
+            try db.execute(sql: "INSERT INTO ppgHrSample (deviceId, ts, bpm, conf) VALUES ('other', 101, 40.0, 0.9)")
+        }
+        let all = try await store.hrSamples(deviceId: "dev1", from: 100, to: 106, limit: .max)
+        XCTAssertEqual(all, [HRSample(ts: 100, bpm: 80), HRSample(ts: 101, bpm: 81), HRSample(ts: 102, bpm: 70),
+                             HRSample(ts: 103, bpm: 81), HRSample(ts: 104, bpm: 79), HRSample(ts: 105, bpm: 71),
+                             HRSample(ts: 106, bpm: 90)])
+        let inner = try await store.hrSamples(deviceId: "dev1", from: 101, to: 105, limit: .max)
+        XCTAssertEqual(inner.map(\.ts), [101, 102, 103, 104, 105], "both bounds inclusive")
+        let firstThree = try await store.hrSamples(deviceId: "dev1", from: 100, to: 106, limit: 3)
+        XCTAssertEqual(firstThree, Array(all.prefix(3)), "the limit keeps the oldest across both tables")
+    }
+
     func testHrSamplesRangeOrderLimitAndDeviceScope() async throws {
         let store = try await seeded()
         let all = try await store.hrSamples(deviceId: "dev1", from: 0, to: 1000, limit: 100)
@@ -390,7 +431,7 @@ final class ReadTests: XCTestCase {
         let counts = try await store.storageRowCounts()
         let expected = ["hr", "rr", "events", "battery", "spo2", "skinTemp", "resp", "gravity",
                         "steps", "ppgHr", "sleepState", "ppgWaveform", "ecgWaveform", "v18Aux",
-                        "whoop4Aux"]
+                        "whoop4Aux", "spo2Pct"]
         XCTAssertEqual(Set(counts.keys), Set(expected),
                        "key set must match Android's WhoopRepository.storageRowCounts exactly")
         for k in expected {

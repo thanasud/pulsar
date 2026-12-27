@@ -38,17 +38,32 @@ final class OuraRespScaleTests: XCTestCase {
 
     func testOnlyARingsRowsAreARate() {
         XCTAssertTrue(OuraRespScale.isRingRateStream(deviceId: ring))
+        XCTAssertTrue(OuraRespScale.isRingRateStream(deviceId: HealthPlatformDevice.appleWatch))
+        XCTAssertTrue(OuraRespScale.isRingRateStream(deviceId: HealthPlatformDevice.healthConnectWatch))
         XCTAssertFalse(OuraRespScale.isRingRateStream(deviceId: strap))
         XCTAssertFalse(OuraRespScale.isRingRateStream(deviceId: "my-whoop"))
         XCTAssertFalse(OuraRespScale.isRingRateStream(deviceId: ""))
     }
 
-    /// A ring row plots as breaths/min; a WHOOP row plots as the ADC count it always did. Without the
-    /// scaling the Deep Timeline would draw a ring's 14.375 bpm as 14,375 on a track it labels
-    /// "Respiration".
-    func testDisplayValueScalesOnlyTheRingsRows() {
-        XCTAssertEqual(OuraRespScale.displayValue(raw: 14_375, deviceId: ring), 14.375, accuracy: 1e-12)
-        XCTAssertEqual(OuraRespScale.displayValue(raw: 14_375, deviceId: strap), 14_375, accuracy: 1e-12)
+    /// A ring's or a watch's row plots as breaths/min, never as the stored milli-bpm (14.375, not 14,375).
+    func testTheTimelinePlotsARatesRowsAsBreathsPerMinute() {
+        XCTAssertEqual(OuraRespScale.timelineRate(raw: 14_375, deviceId: ring) ?? -1, 14.375, accuracy: 1e-12)
+        XCTAssertEqual(OuraRespScale.timelineRate(raw: 15_000, deviceId: HealthPlatformDevice.appleWatch) ?? -1,
+                       15.0, accuracy: 1e-12)
+        XCTAssertEqual(OuraRespScale.timelineRate(raw: 13_500, deviceId: HealthPlatformDevice.healthConnectWatch) ?? -1,
+                       13.5, accuracy: 1e-12)
+    }
+
+    /// A WHOOP row is never drawn as respiration. The only WHOOP rows are the 4.0 v24 `@80`, an optical
+    /// slot-control word (#2945): on real nights it holds 0x0C01 (3073) almost always and 0x0B01 (2817)
+    /// otherwise, which the Deep Timeline used to plot verbatim on its "Respiration" track. Registered,
+    /// legacy and empty ids alike.
+    func testTheTimelineNeverPlotsAWhoopsRowsAsRespiration() {
+        for id in [strap, "my-whoop", "WHOOP-4C1B2A", ""] {
+            for word in [3_073, 2_817, 43_777, 14_375] {
+                XCTAssertNil(OuraRespScale.timelineRate(raw: word, deviceId: id), "\(id) \(word)")
+            }
+        }
     }
 
     // MARK: - The scoring refusal

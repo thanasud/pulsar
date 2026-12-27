@@ -61,10 +61,11 @@ extension WhoopStore {
     }
 
     public func studioPlan(id: String) async throws -> StoredStudioPlan? {
-        try syncRead { db in
-            try Row.fetchOne(db, sql: "SELECT * FROM trainingPlan WHERE id = ?", arguments: [id])
-                .flatMap(Self.storedStudioPlan)
-        }
+        try syncRead { db in try Self.studioPlan(id: id, in: db) }
+    }
+
+    static func studioPlan(id: String, in db: Database) throws -> StoredStudioPlan? {
+        try Row.fetchOne(db, sql: "SELECT * FROM trainingPlan WHERE id = ?", arguments: [id]).flatMap(storedStudioPlan)
     }
 
     /// Every plan, or those of one status, most recently changed first.

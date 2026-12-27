@@ -509,6 +509,20 @@ Consecutive same-stage epochs are merged into `StageSegment`s tiling `[start, en
 - `SleepSession` — `start`, `end`, `efficiency` (AASM `asleep / in-bed`, where `asleep = in-bed − wake`), `stages`, per-session `restingHR` (lowest 5-min rolling-mean HR) and `avgHRV` (mean RMSSD over 5-min tumbling windows).
 - `hypnogramMetrics(_:)` — AASM-style roll-up: TIB / TST / SPT / SOL / REM latency / WASO / efficiency / disturbances, plus deep/REM/light minutes and percentages.
 
+### Stage label vocabulary — wake has two spellings
+
+The tree carries **two** stage vocabularies, deliberately (see `SleepStageVocabulary`): **segment `stage` strings** (`StageSegment.stage`, hypnogram rows) canonicalise to `"wake"` — `SleepStagerV2` models its own states as `"awake"` internally and renames on the way out — while **minutes-dictionary keys** (`SleepStageTotals`, `SleepWindowReclip`) canonicalise to `"awake"`.
+
+The failure this guards against is the dictionary vocabulary reaching a **segment** comparison. Imports never pass through `SleepStagerV2`: Oura's phase table is `["deep","light","rem","awake"]`, generic wearable JSON carries whatever the source app wrote, and the `edit_sleep_stages` vocabulary is `"awake"` too. A consumer written `stage == "wake"` silently misfiles those segments, and `stage != "wake"` — used to mean "asleep" — counts them as **sleep**, inflating efficiency and under-counting wake.
+
+Use `SleepStageVocabulary.isWake(_:)` to **compare** any segment stage string, and `SleepStageVocabulary.canonicalStage(_:)` where a consumer must **key** by stage (dictionary buckets, confusion-matrix classes) — it folds either wake spelling onto the segment vocabulary's `"wake"` and tidies everything else. Both operate on in-memory values only: never write `canonicalStage`'s output back to a store, so neither vocabulary moves and no persisted hypnogram changes meaning. Minutes dictionaries are keyed `"awake"` by construction and need neither. [ryanbr/noop#979](https://github.com/ryanbr/noop/issues/979) converted eleven app comparisons to `isWake`. Android's UI-layer `canonicalStage` (`SleepStageTimelineLogic.kt`) folds the same alias set, through the Kotlin `SleepStageVocabulary.isWake`, toward `"awake"`, because its consumers key the minutes/colour vocabulary: one alias rule, one canonical spelling per vocabulary.
+
+### Measuring the stagers — `Tools/SleepBench`
+
+`Tools/SleepBench` replays both stagers over real recorded nights and scores them against every independent reference a database carries: the wearer's manual restages (`userEdited = 1`, and specifically the `stagelock`-cursor subset whose *stages* a human authored), and the strap's own band `sleep_state`. It reports wake-minute error, 4-class and sleep/wake agreement, **per-stage fraction calibration** and first-REM latency — the last two because Cohen's kappa constrains neither how much of the night a recipe spends at each stage nor when it places it. That gap is not hypothetical: [ryanbr/noop#348](https://github.com/ryanbr/noop/pull/348) raised kappa on all three benchmarks and was reverted 48 hours later by [ryanbr/noop#437](https://github.com/ryanbr/noop/pull/437) for re-scoring a healthy night from 6% to 23% awake.
+
+Every stage comparison in the harness goes through `isWake`, and every stage key through `canonicalStage`, so a night scores the same whichever spelling its producer wrote. Before that, the harness compared bare `"wake"` literals: on stage-locked nights stored with `"awake"`, the reference appeared to contain no wake, so section E.1 reported V2 over-calling wake by 11.8 pp of the night where it under-calls it by 6.5 pp, and the confusion matrices dropped every `"awake"` reference epoch (measured on 15 real stage-locked nights; see the README). `swift-packages.yml` builds and tests this package, but that workflow runs only on dispatch and as a gate of `publish-ios-release.yml`, not on a push or a pull request, so run `swift test` there when you change it. See [`Tools/SleepBench/README.md`](../Tools/SleepBench/README.md).
+
 ### Default staging — `SleepStagerV2`, and the Lab recipes
 
 `SleepStager.Method` selects the detection and staging pipeline: **V3** (the default; V2 stages with the conservative-onset detection described above), V2, or the classic V1 whose Stages 1 to 3 are described above. Detection always comes from `SleepStager`; the recipe only re-stages a window already decided to be sleep. `SleepStagerV2` became the default over V1 after a 44-subject leave-one-subject-out benchmark (kappa 0.35 against 0.03, deep recall 55 % against 1 %); its coefficients are fixed a priori from sleep physiology and population base rates, not fitted to labels. Each 30 s epoch is staged from:
@@ -582,7 +596,7 @@ Source: assembled in `AnalyticsEngine` from the `SleepStager` outputs above. Res
   `sleep_consistency` in percent), and every Rest rebuilt from a daily row and every sleep need on screen reads
   them (`RestTraitLookup`). A night not yet scored carries the newest earlier night's traits; with none stored it
   is 8 h and a neutral regularity. The hours-vs-need term clamps at 100.
-- Rest consumes whatever stages each device provides (v25 motion on 4.0; PPG/IMU on 5/MG as it unlocks) — the sleep-staging algorithm itself is unchanged.
+- Rest consumes whatever stages each device provides (v24 motion on 4.0; PPG/IMU on 5/MG as it unlocks) — the sleep-staging algorithm itself is unchanged.
 - The `sleep_performance` key now stores this 0–100 composite. The **Charge** "Rest quality" driver reads it (÷100) instead of raw efficiency.
 
 This composite is similar *in spirit* to WHOOP's Sleep Performance %, but the blend is our own.

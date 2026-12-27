@@ -14,9 +14,48 @@ enum CoreBackupChecks {
         case "backup.checks.noteRun": return noteRun(args)
         case "backup.checks.failing": return CoreRead.json(["failing": BackupChecks.isFailing()])
         case "backup.databaseBytes": return databaseBytes(args)
+        case "backup.problemText":
+            // The iPhone's words for the same code (`BackupProblemText`).
+            return CoreRead.json(["message": BackupProblemText.message(code: args["code"] as? String ?? "",
+                                                                       restoring: args["restoring"] as? Bool ?? false)])
         case "backup.texts": return CoreRead.json(texts(args))
         case "backup.partials": return partials(args)
+        case "backup.safetyNet.recordCopy", "backup.safetyNet.landed", "backup.safetyNet.offer",
+             "backup.safetyNet.clear", "backup.safetyNet.dropUnused":
+            return safetyNet(op, args)
+        case "backup.safetyNet.nothingToKeep":
+            // The session's store, by the rule the Apple apps use. No session: nothing opened, nothing to keep.
+            let path = ShadowSession.storeAndPath?.path
+            return CoreRead.json(["nothingToKeep": path.map { RestoreSafetyNet.nothingToKeep(databaseAt: $0) } ?? true])
         default: return nil
+        }
+    }
+
+    /// The safety copy before every restore and "Undo restore" (`RestoreSafetyNet`, package E). Kotlin writes and
+    /// deletes the file; the core keeps the record and decides when the undo shows. `landed` and `clear` answer the
+    /// path of a copy that should go, for Kotlin to delete, and so does `dropUnused` (a restore that failed, or one
+    /// about to run without a copy of its own).
+    static func safetyNet(_ op: String, _ args: [String: Any], now: Date = Date(),
+                          defaults: UserDefaults = .standard) -> String {
+        struct Offer: Encodable { let path: String?; let madeAt: Double? }
+        struct Gone: Encodable { let remove: String? }
+        switch op {
+        case "backup.safetyNet.recordCopy":
+            guard let path = args["path"] as? String, path.hasPrefix("/") else { return #"{"error":"invalid"}"# }
+            RestoreSafetyNet.recordCopy(path: path, at: now, defaults: defaults)
+            return #"{"ok":true}"#
+        case "backup.safetyNet.landed":
+            return CoreRead.json(Gone(remove: RestoreSafetyNet.restoreLanded(at: now, defaults: defaults)))
+        case "backup.safetyNet.dropUnused":
+            return CoreRead.json(Gone(remove: RestoreSafetyNet.dropUnused(defaults: defaults)))
+        case "backup.safetyNet.clear":
+            let path = RestoreSafetyNet.record(defaults: defaults)?.path
+            RestoreSafetyNet.clear(defaults: defaults)
+            return CoreRead.json(Gone(remove: path))
+        default:
+            let offer = RestoreSafetyNet.offer(RestoreSafetyNet.record(defaults: defaults), now: now,
+                                               fileExists: { FileManager.default.fileExists(atPath: $0) })
+            return CoreRead.json(Offer(path: offer?.path, madeAt: offer.map { $0.madeAt.timeIntervalSince1970 }))
         }
     }
 

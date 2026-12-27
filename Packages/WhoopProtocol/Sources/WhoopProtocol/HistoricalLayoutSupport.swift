@@ -41,6 +41,11 @@ public enum HistoricalLayoutSupport: Equatable, Sendable {
 /// the answer is a property of the LAYOUT, which is the question this whole function asks.
 private let whoop5HistoricalVersionsWithOwnStream: Set<Int> = [16]
 
+/// The 4.0 layouts that decode to optical windows and nothing else. A v25 record (DX23876/noop_forge#87, #173) has
+/// neither heart rate nor motion: its waveform counts as a named signal, but no night can be staged from it, so a
+/// strap that wrote v25 alone must say so in the log instead of passing as supported.
+private let whoop4HistoricalVersionsWithoutScoreableSignal: Set<Int> = [25]
+
 /// Classify a historical record's layout version.
 ///
 /// #1992. This used to be one question — "did the record decode any of `heart_rate`, `gravity_x` or
@@ -58,7 +63,8 @@ private let whoop5HistoricalVersionsWithOwnStream: Set<Int> = [16]
 /// which is what it was always actually measuring.
 ///
 /// WHOOP 4.0 has no equivalent dispatch set, and every layout it maps emits one of the three names, so a
-/// record carrying none of them is genuinely unmapped there. If a 4.0 layout is ever mapped that emits
+/// record carrying none of them is genuinely unmapped there. v25 emits only the waveform, which is not enough to
+/// stage a night, so it is named apart. If a 4.0 layout is ever mapped that emits
 /// none of them, this is the function that has to learn about it, and `HistoricalLayoutSupportTests` is
 /// where that shows up as a failure rather than as a wrong line in somebody's strap log.
 public func historicalLayoutSupport(version: Int,
@@ -74,6 +80,7 @@ public func historicalLayoutSupport(version: Int,
         if whoop5HistoricalVersionsWithOwnStream.contains(version) { return .decodesIntoItsOwnStream }
         return .decodesWithoutNamedSignal
     case .whoop4:
-        return carriesNamedSignal ? .supported : .unmapped
+        guard carriesNamedSignal else { return .unmapped }
+        return whoop4HistoricalVersionsWithoutScoreableSignal.contains(version) ? .decodesWithoutNamedSignal : .supported
     }
 }

@@ -36,6 +36,7 @@ enum AppleHealthImport {
         // incrementally and drops the raw array; `aggregate` consumes the
         // pre-folded `sampleDailies`.
         let result = try ImportCoordinator().importAppleHealth(from: url, retainRawSamples: false)
+        guard result.summary.recordCount > 0 else { throw ImportError.emptyExport("no supported Apple Health records") }
         let daily = AppleHealthAggregator.aggregate(result)
 
         // Apple-specific daily aggregates (steps/energy/vo2/hr/weight).

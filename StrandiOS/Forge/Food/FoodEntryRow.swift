@@ -43,9 +43,25 @@ struct FoodEntryRow: View {
     private var detail: String {
         var parts: [String] = []
         if let rest = nameParts.rest { parts.append(rest) }
-        if let label = entry.portionLabel { parts.append(label) } else if let grams = entry.grams { parts.append("\(FoodText.grams(grams)) g") }
+        if let amount = Self.amount(entry) {
+            // An amount the coach read off a photo stays marked once it is saved (decision 7, 2026-12-17).
+            parts.append(FoodEstimate.isAmountEstimated(entry.estimatedKeys)
+                         ? String(localized: "\(amount), estimated") : amount)
+        }
         if let brand = entry.brand { parts.append(brand) }
         return parts.joined(separator: " · ")
+    }
+
+    /// The amount as the row shows it: the portion's name, or the grams.
+    private static func amount(_ entry: FoodLogEntry) -> String? {
+        if let label = entry.portionLabel { return label }
+        return entry.grams.map { "\(FoodText.grams($0)) g" }
+    }
+
+    /// The entry as the undo bar names it: the first part of its name and its amount ("Oats, 80 g").
+    static func undoName(_ entry: FoodLogEntry) -> String {
+        let name = entry.name.range(of: ", ").map { String(entry.name[..<$0.lowerBound]) } ?? entry.name
+        return amount(entry).map { "\(name), \($0)" } ?? name
     }
 
     private func edit() { onEdit(entry) }

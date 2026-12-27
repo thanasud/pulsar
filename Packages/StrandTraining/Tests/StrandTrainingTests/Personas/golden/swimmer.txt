@@ -1,5 +1,5 @@
 # Persona swimmer
-engine 2
+engine 5
 Swims three days in a 25 m pool, a 400/200 test of 5:52 and 2:50.
 
 ## primaryFirst: 91 min a week, 12 weeks
@@ -108,44 +108,44 @@ week 12: 108 min
   6 swimming easy 44' Technique swim | warmup meters(400.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 14×(steady meters(100.0), recover s(15)), cooldown meters(200.0)
 content 35f64acecdd8448a
 
-## minimal: 43 min a week, 12 weeks
+## minimal: 59 min a week, 12 weeks
 phases base×6 build×6
-coverage swim 0.67
+coverage swim 0.73
 gives up swim
-week 1: 43 min
-  1 swimming easy 15' key Long swim | warmup meters(200.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 1×(steady meters(400.0), recover s(15)), cooldown meters(100.0)
+week 1: 59 min
+  1 swimming easy 31' key Long swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 3×(steady meters(400.0), recover s(15)), cooldown meters(100.0)
   3 swimming steady 28' Easy swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 5×(steady meters(200.0), recover s(15)), cooldown meters(100.0)
-week 2: 48 min
-  1 swimming easy 17' key Long swim | warmup meters(200.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 1×(steady meters(425.0), recover s(15)), cooldown meters(100.0)
-  3 swimming steady 31' Easy swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 5×(steady meters(200.0), recover s(15)), cooldown meters(100.0)
-week 3: 52 min
-  1 swimming easy 18' key Long swim | warmup meters(200.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 1×(steady meters(475.0), recover s(15)), cooldown meters(100.0)
-  3 swimming steady 34' Easy swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 5×(steady meters(225.0), recover s(15)), cooldown meters(100.0)
-week 4: 34 min
-  1 swimming easy 12' key Long swim | warmup meters(200.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 1×(steady meters(300.0), recover s(15)), cooldown meters(100.0)
+week 2: 63 min
+  1 swimming easy 33' key Long swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 3×(steady meters(425.0), recover s(15)), cooldown meters(100.0)
+  3 swimming steady 30' Easy swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 5×(steady meters(200.0), recover s(15)), cooldown meters(100.0)
+week 3: 67 min
+  1 swimming easy 35' key Long swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 3×(steady meters(450.0), recover s(15)), cooldown meters(100.0)
+  3 swimming steady 32' Easy swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 5×(steady meters(225.0), recover s(15)), cooldown meters(100.0)
+week 4: 47 min
+  1 swimming easy 25' key Long swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 3×(steady meters(300.0), recover s(15)), cooldown meters(100.0)
   3 swimming steady 22' Easy swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 5×(steady meters(150.0), recover s(15)), cooldown meters(100.0)
-week 5: 57 min
-  1 swimming easy 20' key Long swim | warmup meters(200.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 1×(steady meters(525.0), recover s(15)), cooldown meters(100.0)
-  3 swimming steady 37' Easy swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 5×(steady meters(250.0), recover s(15)), cooldown meters(100.0)
-week 6: 63 min
-  1 swimming easy 22' key Long swim | warmup meters(200.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 1×(steady meters(575.0), recover s(15)), cooldown meters(100.0)
-  3 swimming steady 41' Easy swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 5×(steady meters(275.0), recover s(15)), cooldown meters(100.0)
-week 7: 55 min
-  1 swimming easy 22' key Long swim | warmup meters(200.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 2×(steady meters(400.0), recover s(15)), cooldown meters(100.0)
-  3 swimming threshold 33' key Threshold swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 13×(work meters(100.0), recover s(15)), cooldown meters(100.0)
-week 8: 58 min
-  1 swimming easy 23' key Long swim | warmup meters(200.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 2×(steady meters(400.0), recover s(15)), cooldown meters(100.0)
-  3 swimming threshold 35' key Threshold swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 13×(work meters(100.0), recover s(15)), cooldown meters(100.0)
-week 9: 60 min
-  1 swimming easy 24' key Long swim | warmup meters(200.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 2×(steady meters(425.0), recover s(15)), cooldown meters(100.0)
-  3 swimming threshold 36' key Threshold swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 13×(work meters(100.0), recover s(15)), cooldown meters(100.0)
-week 10: 44 min
-  1 swimming easy 18' key Long swim | warmup meters(200.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 2×(steady meters(300.0), recover s(15)), cooldown meters(100.0)
-  3 swimming threshold 26' key Threshold swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 13×(work meters(75.0), recover s(15)), cooldown meters(100.0)
-week 11: 63 min
-  1 swimming easy 25' key Long swim | warmup meters(200.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 2×(steady meters(450.0), recover s(15)), cooldown meters(100.0)
-  3 swimming threshold 38' key Threshold swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 13×(work meters(100.0), recover s(15)), cooldown meters(100.0)
-week 12: 67 min
-  1 swimming easy 27' key Long swim | warmup meters(200.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 2×(steady meters(475.0), recover s(15)), cooldown meters(100.0)
-  3 swimming threshold 40' key Threshold swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 13×(work meters(100.0), recover s(15)), cooldown meters(100.0)
-content f6dabb648f3ad99e
+week 5: 71 min
+  1 swimming easy 37' key Long swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 3×(steady meters(475.0), recover s(15)), cooldown meters(100.0)
+  3 swimming steady 34' Easy swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 5×(steady meters(225.0), recover s(15)), cooldown meters(100.0)
+week 6: 76 min
+  1 swimming easy 40' key Long swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 3×(steady meters(500.0), recover s(15)), cooldown meters(100.0)
+  3 swimming steady 36' Easy swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 5×(steady meters(250.0), recover s(15)), cooldown meters(100.0)
+week 7: 74 min
+  1 swimming easy 36' key Long swim | warmup meters(400.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 3×(steady meters(400.0), recover s(15)), cooldown meters(200.0)
+  3 swimming threshold 38' key Threshold swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 16×(work meters(100.0), recover s(15)), cooldown meters(100.0)
+week 8: 76 min
+  1 swimming easy 37' key Long swim | warmup meters(400.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 3×(steady meters(400.0), recover s(15)), cooldown meters(200.0)
+  3 swimming threshold 39' key Threshold swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 16×(work meters(100.0), recover s(15)), cooldown meters(100.0)
+week 9: 77 min
+  1 swimming easy 37' key Long swim | warmup meters(400.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 3×(steady meters(400.0), recover s(15)), cooldown meters(200.0)
+  3 swimming threshold 40' key Threshold swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 16×(work meters(100.0), recover s(15)), cooldown meters(100.0)
+week 10: 59 min
+  1 swimming easy 29' key Long swim | warmup meters(400.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 3×(steady meters(300.0), recover s(15)), cooldown meters(200.0)
+  3 swimming threshold 30' key Threshold swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 16×(work meters(75.0), recover s(15)), cooldown meters(100.0)
+week 11: 78 min
+  1 swimming easy 38' key Long swim | warmup meters(400.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 3×(steady meters(425.0), recover s(15)), cooldown meters(200.0)
+  3 swimming threshold 40' key Threshold swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 16×(work meters(100.0), recover s(15)), cooldown meters(100.0)
+week 12: 80 min
+  1 swimming easy 39' key Long swim | warmup meters(400.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 3×(steady meters(425.0), recover s(15)), cooldown meters(200.0)
+  3 swimming threshold 41' key Threshold swim | warmup meters(300.0), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), drill meters(25.0), recover s(20), 16×(work meters(100.0), recover s(15)), cooldown meters(100.0)
+content adb5e1350386d5ef

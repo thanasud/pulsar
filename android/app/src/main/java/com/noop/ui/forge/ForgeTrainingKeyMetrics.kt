@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.R
 import com.noop.core.CoreRead
 import com.noop.core.CoreTraining
@@ -67,6 +69,10 @@ internal fun TrainingKeyMetrics(week: List<CoreTraining.PlannedDay>, viewModel: 
     val noData = stringResource(R.string.forge_no_data)
     val effortFormat = rememberEffortFormat()
     val coreRevision by com.noop.core.CoreShadow.dataRevision.collectAsState()
+    // Loading is not empty (W2-7): each tile knows whether its own read has come back.
+    var effortRead by remember { mutableStateOf(false) }
+    var vo2Read by remember { mutableStateOf(false) }
+    val workoutsRead by viewModel.workoutsRead.collectAsState()
     val weekEffort by produceState(emptyList<Double?>(), week, coreRevision) {
         val days = week.map { it.day }
         value = if (days.isEmpty()) emptyList() else withContext(Dispatchers.IO) {
@@ -74,6 +80,7 @@ internal fun TrainingKeyMetrics(week: List<CoreTraining.PlannedDay>, viewModel: 
             val byDay = CoreRead.series(CoreRead.Metric.Effort, days.first(), days.last()).associate { it.day to it.value }
             days.map { byDay[it] }
         }
+        effortRead = true
     }
     val vo2max by produceState(emptyList<Double>(), coreRevision) {
         value = withContext(Dispatchers.IO) {
@@ -82,16 +89,24 @@ internal fun TrainingKeyMetrics(week: List<CoreTraining.PlannedDay>, viewModel: 
                 com.noop.core.CoreTile.history("vo2max", manualVO2 = com.noop.core.CoreTile.manualVO2(context)).values
             }.getOrDefault(emptyList())
         }
+        vo2Read = true
     }
     val workouts by viewModel.workouts.collectAsState()
-    val now = System.currentTimeMillis() / 1000
-    val recent = remember(workouts) { workouts.filter { it.startTs >= now - 30 * 86_400 } }
-    val perWeek = remember(recent) {
-        DoubleArray(4).also { weeks -> recent.forEach { r ->
-            val age = ((now - r.startTs) / (7 * 86_400)).toInt()
-            if (age in 0..3) weeks[3 - age] += 1.0
-        } }.toList()
+    // Midnight, a new time zone and the 30-day edge all pass without a new workout, and nothing else would draw the
+    // tile again: a minute's tick does. The list, its edge and the bars then use one instant, read when either changes.
+    val ticks = remember { localMoments() }
+    val tick by ticks.collectAsStateWithLifecycle(initialValue = remember { LocalMoment.now() })
+    val now = remember(workouts, tick) { LocalMoment.now() }
+    // The core says which workouts belong to the 30 days and to which bar, so both phones count from the same local
+    // midnights. The last answer stays while a new one is on its way.
+    var weeks by remember { mutableStateOf<com.noop.core.CoreMath.WorkoutWeeks?>(null) }
+    LaunchedEffect(workouts, now) {
+        weeks = withContext(Dispatchers.IO) {
+            com.noop.core.CoreMath.workoutWeeks(workouts.map { it.startTs }, now.epochSec, now.zone)
+        } ?: weeks
     }
+    val recent = remember(workouts, weeks) { weeks?.let { w -> workouts.filter { it.startTs in w.recent } }.orEmpty() }
+    val perWeek = weeks?.counts ?: List(4) { 0.0 }
     // The pace tile, as iOS's `paceTile`: the last eight runs over half a kilometre, else the walks, as seconds per km.
     fun paces(sport: String) = recent.filter { it.sport.lowercase().contains(sport) && (it.distanceM ?: 0.0) > 500 }
         .sortedBy { it.startTs }.takeLast(8).mapNotNull { r ->
@@ -116,12 +131,12 @@ internal fun TrainingKeyMetrics(week: List<CoreTraining.PlannedDay>, viewModel: 
              modifier = Modifier.padding(horizontal = ForgeMetrics.space1))
         // In iOS's order: Effort this week, the pace (when there is one), VO₂max, the last 30 days, two to a row.
         val tiles = buildList<@Composable (Modifier) -> Unit> {
-            add { m -> MetricTile(Icons.Rounded.Speed, Forge.colors.effort, stringResource(R.string.forge_th_effort_week),
+            add { m -> LoadingTile(!effortRead) { MetricTile(Icons.Rounded.Speed, Forge.colors.effort, stringResource(R.string.forge_th_effort_week),
                        mean?.let(effortFormat), mean?.let { stringResource(R.string.forge_th_avg) }, noData,
                        m.clickable { open = CoreRead.Metric.Effort },
                        below = weekEffort.takeIf { it.any { v -> v != null } }?.let { values ->
                            @Composable { MiniBars(values.map { it ?: 0.0 }, Forge.colors.effort) }
-                       }) }
+                       }) } }
             pace?.let { (label, values) ->
                 add { m -> MetricTile(Icons.Rounded.DirectionsRun, Forge.colors.accent, stringResource(label),
                            com.noop.ui.UnitFormatter.paceFromSecPerKm(values.last(), distanceSystem), null, noData,
@@ -129,16 +144,16 @@ internal fun TrainingKeyMetrics(week: List<CoreTraining.PlannedDay>, viewModel: 
                            // Faster reads higher, as iOS draws the negated paces.
                            below = values.takeIf { it.size > 1 }?.let { v -> @Composable { KeyTileSpark(v.map { -it }, Forge.colors.accent) } }) }
             }
-            add { m -> MetricTile(Icons.Rounded.Air, Forge.colors.charge, stringResource(R.string.forge_th_vo2max),
+            add { m -> LoadingTile(!vo2Read) { MetricTile(Icons.Rounded.Air, Forge.colors.charge, stringResource(R.string.forge_th_vo2max),
                        vo2max.lastOrNull()?.let { decimal.format(it) }, null,
                        stringResource(R.string.forge_vo2_no_measurement), m,
                        below = vo2max.takeLast(30).takeIf { it.size > 1 }?.let { values ->
                            @Composable { KeyTileSpark(values, Forge.colors.charge) }
-                       }) }
-            add { m -> MetricTile(Icons.Rounded.History, Forge.colors.accent, stringResource(R.string.forge_th_last30),
-                       recent.size.toString(), stringResource(R.string.forge_th_workouts_unit), noData,
+                       }) } }
+            add { m -> LoadingTile(!workoutsRead) { MetricTile(Icons.Rounded.History, Forge.colors.accent, stringResource(R.string.forge_th_last30),
+                       recent.size.toString().takeIf { workoutsRead && weeks != null }, stringResource(R.string.forge_th_workouts_unit), noData,
                        m.clickable(onClick = onWorkouts),
-                       below = @Composable { MiniBars(perWeek, Forge.colors.accent) }) }
+                       below = if (workoutsRead) { @Composable { MiniBars(perWeek, Forge.colors.accent) } } else null) } }
         }
         tiles.chunked(2).forEach { pair ->
             // One height per row and never below iOS's `ForgeMetricTile` minimum: a tile without a value or a line
@@ -151,6 +166,11 @@ internal fun TrainingKeyMetrics(week: List<CoreTraining.PlannedDay>, viewModel: 
     }
     ForgeMetricDetail(open) { open = null }
 }
+
+/** One tile that shows its loading bar while [loading] ([LocalForgeLoading]), whatever its neighbours have read. */
+@Composable
+private fun LoadingTile(loading: Boolean, tile: @Composable () -> Unit) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalForgeLoading provides loading, content = tile)
 
 /** A bar per value, scaled to the largest, as iOS's `ForgeMetricTile(bars:)`; an empty value keeps a stub. */
 @Composable
@@ -176,6 +196,7 @@ internal fun TrainingWeekHero(week: List<CoreTraining.PlannedDay>, viewModel: Ap
     val zone = java.time.ZoneId.systemDefault()
     val workouts by viewModel.workouts.collectAsState()
     val days = remember(week) { week.map { LocalDate.parse(it.day) } }
+    val read by viewModel.workoutsRead.collectAsState()
     val inWeek = remember(workouts, days) {
         if (days.isEmpty()) emptyList() else workouts.filter { w ->
             val d = java.time.Instant.ofEpochSecond(w.startTs).atZone(zone).toLocalDate()
@@ -193,7 +214,8 @@ internal fun TrainingWeekHero(week: List<CoreTraining.PlannedDay>, viewModel: Ap
     val plannedLabel = stringResource(R.string.forge_roadmap_status_planned)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(if (inWeek.isEmpty()) stringResource(R.string.forge_tw_none)
+            if (inWeek.isEmpty() && !read) ForgeLinesLoading(lines = 1, modifier = Modifier.padding(vertical = 6.dp))
+            else Text(if (inWeek.isEmpty()) stringResource(R.string.forge_tw_none)
                  else pluralStringResource(R.plurals.forge_tw_count, inWeek.size, inWeek.size),
                  style = Forge.type.title2.copy(fontWeight = FontWeight.Bold), color = colors.text)
             if (inWeek.isNotEmpty()) {
@@ -204,7 +226,8 @@ internal fun TrainingWeekHero(week: List<CoreTraining.PlannedDay>, viewModel: Ap
                      modifier = Modifier.padding(bottom = 2.dp))
             }
         }
-        if (planned.isNotEmpty()) {
+        // How many are left is counted against the sessions, so it waits for them.
+        if (planned.isNotEmpty() && read) {
             val open = planned.count { !trainedOn(it) }
             Text(if (open == 0) stringResource(R.string.forge_tw_all_planned_done)
                  else stringResource(R.string.forge_tw_planned_left, open, planned.size),

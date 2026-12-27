@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import com.noop.core.StudioText
 import android.content.Context
 import com.noop.analytics.LiveSessionEngine
 import com.noop.data.LiveSessionRow
@@ -257,19 +258,18 @@ object LiveSessionPrefs {
 // MARK: - Pure summary helpers (verdict + streak), Context-free so they are JVM-testable
 
 /**
- * One-line plain-English verdict for the summary, from the three accrued buckets. Honest tiers: under a
- * scoreable minute it refuses to judge; ~70%+ in-band is a clean match; then the dominant miss names
- * itself. Never a number dressed up as praise.
+ * One-line verdict for the summary, from the three accrued buckets, in the words and with the limits of iOS's
+ * `LiveSessionView.verdict`: under five scoreable minutes it refuses to judge.
  */
 internal fun liveSessionVerdict(inBandSec: Double, belowSec: Double, aboveSec: Double): String {
     val total = inBandSec + belowSec + aboveSec
-    if (total < 60.0) return "Too short to judge."
+    if (total < 300.0) return StudioText.t("Too short to judge — the band needs a few minutes to mean anything.")
     val share = inBandSec / total
     return when {
-        share >= 0.70 -> "On track. You matched what today could pay for."
-        share >= 0.45 -> "Mixed. In the band about half the time."
-        belowSec >= aboveSec -> "Easy day. You sat under the band most of the way."
-        else -> "Hot. You ran above today's ceiling most of the way."
+        share >= 0.70 -> StudioText.t("You held the band. Right where today wanted you.")
+        share >= 0.40 -> StudioText.t("In and out, but the band won more than it lost.")
+        belowSec >= aboveSec -> StudioText.t("Mostly under the band — there was more in the tank today.")
+        else -> StudioText.t("Mostly over the band — harder than today's Charge could pay for.")
     }
 }
 

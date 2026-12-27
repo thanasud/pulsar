@@ -50,27 +50,65 @@ import kotlinx.coroutines.withContext
  * of their own here; Apple Health shows the history imported from a phone's health store.
  */
 @Composable
-internal fun DevicesSourcesSettings(onOpen: (ForgeSettingsSub) -> Unit) {
-    val indigo = ForgeTokens.Color.systemIndigo.resolve()
+internal fun DevicesSourcesSettings(watch: Boolean, onOpen: (ForgeSettingsSub) -> Unit,
+                                    onPickWearable: (String) -> Unit = {}) {
+    // Symbols in their menu topics (ForgeMenuHues); no hue twice on this page.
     ForgeCard(Modifier.fillMaxWidth(), radius = ForgeMetrics.groupedRadius, contentPadding = 0.dp) {
-        HubRow(Icons.Rounded.DeviceHub, indigo, stringResource(R.string.nav_devices),
+        HubRow(Icons.Rounded.DeviceHub, MenuTopic.device.color(), stringResource(R.string.nav_devices),
                stringResource(R.string.fsp2_dev_row_detail)) { onOpen(ForgeSettingsSub.Devices) }
     }
     // What brings history in sits under its own header, as on iOS.
     SettingsGroupHeader(com.noop.core.StudioText.t("Bring in history"))
     ForgeCard(Modifier.fillMaxWidth(), radius = ForgeMetrics.groupedRadius, contentPadding = 0.dp) {
-        HubRow(Icons.Rounded.CallSplit, indigo, stringResource(R.string.fsp2_ds_title),
+        HubRow(Icons.Rounded.CallSplit, MenuTopic.water.color(), stringResource(R.string.fsp2_ds_title),
                stringResource(R.string.fsp2_ds_detail)) { onOpen(ForgeSettingsSub.DataSources) }
         HubDivider()
-        HubRow(Icons.Rounded.Favorite, ForgeTokens.Color.systemRed.resolve(), stringResource(R.string.nav_apple_health),
+        // water teal is Data sources'; the health store's own heart in red
+        HubRow(Icons.Rounded.Favorite, MenuHue.red.color(), stringResource(R.string.nav_apple_health),
                stringResource(R.string.fsp2_apple_health_detail)) { onOpen(ForgeSettingsSub.AppleHealth) }
         HubDivider()
-        HubRow(Icons.Rounded.Layers, ForgeTokens.Color.systemPurple.resolve(), stringResource(R.string.fsp2_values_title),
+        HubRow(Icons.Rounded.Layers, MenuTopic.coach.color(), stringResource(R.string.fsp2_values_title),
                stringResource(R.string.fsp2_values_detail)) { onOpen(ForgeSettingsSub.FusedRecord) }
     }
-    StepsFromCard()
+    WearableFromCard(onPickWearable)
+    StepsFromCard(watch)
     // Step correction and the estimate under the source, as iOS's data sources page (`SettingsView(embedded: [.steps])`).
     StepsCard(onOpen)
+}
+
+/**
+ * Which wearable NOOP reads from Health Connect in place of a strap (`HealthWearableSource` in the core): automatic
+ * or one the last import found. Shown only when more than one wrote there. A pick reads that wearable's last months
+ * again ([AppViewModel.pickWearable]). The iPhone twin is `ForgeDevicesSourcesView.wearablePicker`.
+ */
+@Composable
+private fun WearableFromCard(onPick: (String) -> Unit) {
+    val context = LocalContext.current
+    var found by remember { mutableStateOf(emptyList<com.noop.core.WearableSourcePrefs.Candidate>()) }
+    var chosen by remember { mutableStateOf(com.noop.core.WearableSourcePrefs.AUTOMATIC) }
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            found = com.noop.core.WearableSourcePrefs.candidates(context)
+            chosen = com.noop.core.WearableSourcePrefs.preferred(context)
+        }
+    }
+    if (found.size < 2) return
+    SettingsCard(title = stringResource(R.string.wearable_source_title),
+                 blurb = stringResource(R.string.wearable_source_blurb)) {
+        val options = listOf(com.noop.core.WearableSourcePrefs.AUTOMATIC to stringResource(R.string.forge_steps_auto)) +
+            found.map { it.key to it.name }
+        options.forEach { (key, label) ->
+            Row(Modifier.fillMaxWidth()
+                    .selectable(selected = key == chosen, role = Role.RadioButton) {
+                        if (chosen != key) { chosen = key; onPick(key) }
+                    }
+                    .padding(vertical = ForgeMetrics.space1),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f), color = Palette.textPrimary)
+                if (key == chosen) Icon(Icons.Rounded.Check, null, tint = Palette.accent)
+            }
+        }
+    }
 }
 
 /**
@@ -78,7 +116,7 @@ internal fun DevicesSourcesSettings(onOpen: (ForgeSettingsSub) -> Unit) {
  * Connect alone. The one steps reader in the core follows `steps.source`, so every screen shows the same count.
  */
 @Composable
-private fun StepsFromCard() {
+private fun StepsFromCard(watch: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var chosen by remember { mutableStateOf("automatic") }
@@ -86,11 +124,13 @@ private fun StepsFromCard() {
         chosen = withContext(Dispatchers.IO) { CorePrefs.read(context).optString(CorePrefs.STEPS_SOURCE, "automatic") }
             .ifEmpty { "automatic" }
     }
-    SettingsCard(title = stringResource(R.string.forge_steps_from), blurb = stringResource(R.string.forge_steps_auto_note)) {
-        // Three in one row, as iOS's segmented "Steps from".
-        val sources = listOf("automatic" to stringResource(R.string.forge_steps_auto),
-                             "strap" to stringResource(R.string.forge_steps_strap),
-                             "phone" to stringResource(R.string.today_source_health_connect))
+    // No strap, no strap count: that choice is left out while a watch is the active device, as on iOS.
+    SettingsCard(title = stringResource(R.string.forge_steps_from),
+                 blurb = stringResource(if (watch) R.string.watch_steps_auto_note else R.string.forge_steps_auto_note)) {
+        // In one row, as iOS's segmented "Steps from".
+        val sources = listOfNotNull("automatic" to stringResource(R.string.forge_steps_auto),
+                                    if (watch) null else "strap" to stringResource(R.string.forge_steps_strap),
+                                    "phone" to stringResource(R.string.today_source_health_connect))
         ForgeSegmented(sources.map { it.second }, sources.indexOfFirst { it.first == chosen }.coerceAtLeast(0),
                        Modifier.fillMaxWidth().padding(vertical = ForgeMetrics.space1)) { i ->
             val key = sources[i].first
@@ -107,14 +147,16 @@ private fun StepsFromCard() {
  * other kind of device the classic wizard, as the More tab does.
  */
 @Composable
-internal fun DevicesSettingsPage(viewModel: AppViewModel, onBack: () -> Unit, title: String) {
+internal fun DevicesSettingsPage(viewModel: AppViewModel, onBack: () -> Unit, title: String, onStrapHealth: () -> Unit,
+                                 onTrainingSensors: () -> Unit) {
     var pairing by remember { mutableStateOf(false) }
     var classicWizard by remember { mutableStateOf(false) }
     if (pairing) {
         BackHandler { pairing = false }
         ForgePairing(viewModel, onClose = { pairing = false }, onOtherDevice = { pairing = false; classicWizard = true })
     } else {
-        Hosted(title, onBack) { DevicesScreen(viewModel, onAddDevice = { pairing = true }) }
+        Hosted(title, onBack) { DevicesScreen(viewModel, onAddDevice = { pairing = true }, onTrainingSensors = onTrainingSensors,
+                                               onStrapHealth = onStrapHealth) }
     }
     if (classicWizard) {
         // Heart-rate straps, gym equipment and rings keep the classic wizard; it runs on the same view model.

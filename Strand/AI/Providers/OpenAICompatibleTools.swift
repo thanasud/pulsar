@@ -3,68 +3,8 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// How a client builds its `system` wire message.
-///
-/// Its own protocol, inherited by BOTH the tool and the streaming client, rather than a requirement
-/// declared on each: `OpenAIClient` and `OpenRouterClient` conform to both, and two protocol extensions
-/// offering the same defaulted member give the compiler no unambiguous witness to pick. One declaration
-/// and one default also means the two loops cannot drift apart on how the prompt is marked cacheable.
-protocol OpenAICompatibleSystemMessaging {
-    /// Defaults to the plain-string form every provider here used before prompt caching; OpenRouter
-    /// overrides it to carry a `cache_control` breakpoint for the vendors that need one
-    /// (`OpenRouterCaching`).
-    func systemMessage(_ systemPrompt: String, model: String) -> [String: Any]
-}
-
-extension OpenAICompatibleSystemMessaging {
-    func systemMessage(_ systemPrompt: String, model: String) -> [String: Any] {
-        ["role": "system", "content": systemPrompt]
-    }
-}
-
-/// Tool-calling for OpenAI-compatible providers. OpenAI itself and OpenRouter both speak the SAME
-/// chat-completions "tools" wire format (OpenRouter is a pass-through gateway over it), so one
-/// implementation serves both instead of writing it twice for an identical shape. `OpenAIClient` and
-/// `OpenRouterClient` each conform via a tiny extension supplying only what differs — the endpoint and
-/// how the key is attached — everything else lives here.
-///
-/// Mirrors `AnthropicTools.swift`'s shape (`maxToolRounds = 5`, and — after B1's fix to the Anthropic
-/// side — a forcing final call that keeps the gathered tool data instead of discarding it) with a
-/// different wire format: `tools: [{type: "function", function: {name, description, parameters}}]`
-/// instead of Anthropic's flat `{name, description, input_schema}`, and a tool round shows up as
-/// `message.tool_calls` (each with a JSON-string `arguments`) rather than `tool_use` content blocks. The
-/// reply continues with one `{"role": "tool", "tool_call_id": …, "content": …}` turn per call.
-///
-/// This does NOT save tokens — a lean tool-mode note plus ~3k tokens of tool definitions, resent every
-/// round, usually costs MORE than the pre-baked context path for a simple question. It's a capability
-/// argument: `propose_plan`, `remember_fact`, `plot_metric`, and the rest become reachable outside
-/// Anthropic. Tool execution and consent-gating (`runCoachTool`) are untouched — this file only differs
-/// in wire format.
-///
-/// Gemini and Custom deliberately do NOT get this (user decision): Gemini's tool format is its own shape
-/// (a second, unrelated test surface); Custom's tool support depends on BOTH the server and the model,
-/// and many local models fail silently or return malformed JSON instead of a clean error.
-protocol OpenAICompatibleToolClient: ToolCallingClient, OpenAICompatibleSystemMessaging {
-    var toolChatEndpoint: URL { get }
-    func authorizeToolRequest(_ req: inout URLRequest, key: String)
-}
-
-extension OpenAIClient: OpenAICompatibleToolClient {
-    var toolChatEndpoint: URL { AIProvider.openAI.endpoint }
-    func authorizeToolRequest(_ req: inout URLRequest, key: String) {
-        req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-    }
-}
-
-extension OpenRouterClient: OpenAICompatibleToolClient {
-    var toolChatEndpoint: URL { AIProvider.openRouter.endpoint }
-    func authorizeToolRequest(_ req: inout URLRequest, key: String) {
-        req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-    }
-}
-
-extension OpenAICompatibleToolClient {
-
+/// OpenRouter uses the Chat Completions tool format.
+extension OpenRouterClient: ToolCallingClient {
     static var maxToolRounds: Int { 5 }   // mirrors AnthropicTools.maxToolRounds
 
     func sendWithTools(
@@ -80,7 +20,7 @@ extension OpenAICompatibleToolClient {
         for m in messages { wire.append(["role": m.role.rawValue, "content": m.content]) }
         let toolSpecs = tools.map { $0.openAIFunctionSpec }
         // Decided at most once per conversation, not per round: if round 1 needs the modern param shape,
-        // every later round will too (same model, same server) — mirrors OpenAIClient.send's own retry.
+        // every later round will too (same model, same server).
         var modernParams = false
         // The evidence chain (P6): every tool name actually called, in call order, across every round.
         var calledTools: [String] = []
@@ -107,13 +47,13 @@ extension OpenAICompatibleToolClient {
 
         // Exhausted the round cap without a final answer: one last call WITHOUT tools forces text, with
         // the gathered tool data folded into the closing turn (B1's fix, same shape here).
-        let closing = try await roundOrRetry(key: key, model: model, wire: Self.closingWire(from: wire),
+        let closing = try await roundOrRetry(key: key, model: model, wire: ChatCompletions.closingWire(from: wire),
                                              tools: [], modernParams: &modernParams, session: session)
         return CoachToolReply(text: (closing["content"] as? String) ?? "", toolsUsed: calledTools)
     }
 
     /// One request, transparently retried once with the modern param shape (`max_completion_tokens`, no
-    /// `temperature`) on the exact 400 signature `OpenAIClient.send` already retries — reasoning models
+    /// `temperature`) on a parameter error — reasoning models
     /// reject the classic shape. `modernParams` is `inout` so a retry on round 1 sticks for every later
     /// round instead of re-discovering it each time.
     private func roundOrRetry(
@@ -148,9 +88,9 @@ extension OpenAICompatibleToolClient {
             body["max_tokens"] = CoachOutputBudget.maxTokens
         }
 
-        var req = URLRequest(url: toolChatEndpoint)
+        var req = URLRequest(url: AIProvider.openRouter.endpoint)
         req.httpMethod = "POST"
-        authorizeToolRequest(&req, key: key)
+        req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
 
@@ -179,6 +119,22 @@ extension OpenAICompatibleToolClient {
         let argsString = fn["arguments"] as? String ?? "{}"
         let input = (try? JSONSerialization.jsonObject(with: Data(argsString.utf8))) as? [String: Any] ?? [:]
         return (id, name, input)
+    }
+}
+
+enum ChatCompletions {
+    /// Token counts from an OpenAI-shaped `usage` object. `prompt_tokens` INCLUDES cached tokens, so the
+    /// cached part is subtracted out to match Anthropic's split, where `input_tokens` excludes them —
+    /// otherwise the same turn would report a different total depending on the provider.
+    static func parseOpenAIUsage(_ usage: [String: Any]) -> CoachUsageLog.Round {
+        let prompt = usage["prompt_tokens"] as? Int ?? 0
+        let cached = ((usage["prompt_tokens_details"] as? [String: Any])?["cached_tokens"] as? Int) ?? 0
+        return CoachUsageLog.Round(
+            inputTokens: max(0, prompt - cached),
+            cacheReadTokens: cached,
+            cacheWriteTokens: 0,   // no OpenAI-shaped provider reports a separate cache-WRITE count
+            outputTokens: usage["completion_tokens"] as? Int ?? 0
+        )
     }
 
     /// Reduce the accumulated tool-call transcript to a tool-less request body, folding gathered `tool`

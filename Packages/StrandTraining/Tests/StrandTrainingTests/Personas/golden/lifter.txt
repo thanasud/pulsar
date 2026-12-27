@@ -1,5 +1,5 @@
 # Persona lifter
-engine 2
+engine 5
 An experienced lifter in a gym: strength, then muscle, five 75-minute days.
 
 ## primaryFirst: 153 min a week, 12 weeks
@@ -136,8 +136,8 @@ content 2bb17b41958d7de
 
 ## minimal: 32 min a week, 12 weeks
 phases accumulation×4 intensification×4 realization×4
-coverage strength 1.00, muscle 0.10
-gives up muscle
+coverage strength 0.69, muscle 0.10
+gives up strength, muscle
 week 1: 32 min
   1 strength hard 16' Full body A | noop:back-squat 1×8-12@3, noop:barbell-bench-press 1×8-12@3, exdb:0027 1×8-12@3
   4 strength hard 16' Full body B | noop:deadlift 1×8-12@3, noop:overhead-press 1×8-12@3, exdb:0017 1×8-12@3

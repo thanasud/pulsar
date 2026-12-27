@@ -1,5 +1,7 @@
 package com.noop.ui
 
+import com.noop.notif.NotificationOpen.opensVoice
+import com.noop.notif.stage
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -60,8 +62,7 @@ object CoachBriefScheduler {
             // A brief already posted stays in the shade until it is swiped away, and tapping it opens Coach.
             // Same leak as the widget, one surface over: AI output still on display, and still interactive,
             // after the AI was switched off.
-            NotificationManagerCompat.from(context).cancel(NOTIF_ID)
-            NotificationManagerCompat.from(context).cancel(NOTIF_ID_UNAVAILABLE)
+            com.noop.notif.WristNotifications.cancelChannel(context, CHANNEL_ID, NOTIF_ID, NOTIF_ID_UNAVAILABLE)
             return
         }
         if (!settings.enabled) {
@@ -123,6 +124,7 @@ object CoachBriefScheduler {
         // below only answers when the core is not up in this process (a worker started before the app).
         com.noop.core.CoreCoach.brief(ctx)?.let { return it }
         val provider = AiKeyStore.readProvider(ctx)
+        if (provider.requiresCore) return null
         val model = AiKeyStore.readModel(ctx, provider)
         val consent = AiKeyStore.readConsent(ctx)
         val customUrl = AiKeyStore.readCustomBaseUrl(ctx)
@@ -151,7 +153,7 @@ object CoachBriefScheduler {
         return firstLine.take(maxLength).trimEnd() + "…"
     }
 
-    private const val CHANNEL_ID = "noop_coach_brief"
+    internal const val CHANNEL_ID = "noop_coach_brief"
     private const val NOTIF_ID = 4213
     private const val NOTIF_ID_UNAVAILABLE = 4214
 
@@ -166,6 +168,8 @@ object CoachBriefScheduler {
         writeBriefToWidgetPrefs(context, text)
         if (text != null) {
             runCatching { com.noop.widget.CoachBriefGlanceWidget().updateAll(context.applicationContext) }
+            // Forge Today carries the brief's first sentence too.
+            runCatching { com.noop.widget.ForgeTodayGlanceWidget().updateAll(context.applicationContext) }
         }
     }
 
@@ -192,6 +196,8 @@ object CoachBriefScheduler {
     private fun postBrief(context: Context, text: String) {
         runCatching {
             if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+            // One voice says the morning, and the dial governs it (decision 3, `ConversationGate`).
+            val answer = briefVoice(context) ?: return
             ensureChannel(context)
             val body = oneLineSummary(text)
             val n = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -201,22 +207,30 @@ object CoachBriefScheduler {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(
                     android.app.PendingIntent.getActivity(
-                        context, 5, appLaunchIntent(context),
+                        context, 5, appLaunchIntent(context).opensVoice("coach-brief"),
                         android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
                     ),
                 )
                 .setAutoCancel(true)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .stage(answer)
                 .build()
-            NotificationManagerCompat.from(context).notify(NOTIF_ID, n)
+            com.noop.notif.WristNotifications.post(context, CHANNEL_ID, NOTIF_ID, n)
         }
+    }
+
+    /** The ledger's answer for today's brief, null when another morning voice holds the morning or the dial is quiet. */
+    private fun briefVoice(context: Context): com.noop.notif.ConversationGate.Answer? {
+        if (!com.noop.notif.ConversationGate.holdsTheMorning(context, "coach-brief")) return null
+        // A retry is the same saying of the day, so the ledger lets it replace the first.
+        return com.noop.notif.ConversationGate.voice("coach-brief", "coach-brief.${dayKey()}").takeIf { it.speak }
     }
 
     @SuppressLint("MissingPermission")
     private fun postUnavailable(context: Context) {
         runCatching {
             if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+            val answer = briefVoice(context) ?: return
             ensureChannel(context)
             val n = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_heart)
@@ -224,15 +238,15 @@ object CoachBriefScheduler {
                 .setContentText(context.getString(R.string.coach_brief_unavailable_body))
                 .setContentIntent(
                     android.app.PendingIntent.getActivity(
-                        context, 6, appLaunchIntent(context),
+                        context, 6, appLaunchIntent(context).opensVoice("coach-brief"),
                         android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
                     ),
                 )
                 .setAutoCancel(true)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .stage(answer)
                 .build()
-            NotificationManagerCompat.from(context).notify(NOTIF_ID_UNAVAILABLE, n)
+            com.noop.notif.WristNotifications.post(context, CHANNEL_ID, NOTIF_ID_UNAVAILABLE, n)
         }
     }
 

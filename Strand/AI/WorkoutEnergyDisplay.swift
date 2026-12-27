@@ -53,9 +53,7 @@ enum WorkoutEnergyDisplay {
 
     /// Identity of one session for the strap-energy lookup. The window is part of it: an edited start
     /// or end is a different window, and must not inherit the old one's figure.
-    static func key(_ row: WorkoutRow) -> String {
-        "\(row.source)|\(row.startTs)|\(row.endTs)|\(row.sport)"
-    }
+    static func key(_ row: WorkoutRow) -> String { StrapSessionEnergy.key(row) }
 
     /// "529 kcal" when it was recorded, "~529 kcal" when it was not. The tilde is the same marker
     /// `EnergyDisplay` uses for a modelled daily total, so one habit reads both.

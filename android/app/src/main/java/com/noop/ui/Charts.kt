@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import com.noop.core.StudioText
 import com.noop.analytics.StagePercentages
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -97,10 +98,10 @@ private fun seriesSummary(values: List<Double>, noun: String): String {
  * `internal` only so the order and the apportionment can be pinned by a test; nothing else calls it.
  */
 internal fun hypnogramSummary(stages: List<Pair<String, Float>>): String {
-    if (stages.isEmpty()) return "Sleep stages, no data"
+    if (stages.isEmpty()) return StudioText.t("Sleep stages, no data")
     // Weights are relative widths, not minutes, so report the share of the night in each stage.
     val total = stages.map { if (it.second.isFinite() && it.second > 0f) it.second else 0f }.sum()
-    if (total <= 0f) return "Sleep stages, no data"
+    if (total <= 0f) return StudioText.t("Sleep stages, no data")
     // TWO orders, deliberately separate, because they answer different questions.
     //
     // `spoken` is what a screen-reader user hears, and it matches the visible row stacks (#2534).
@@ -132,7 +133,7 @@ internal fun hypnogramSummary(stages: List<Pair<String, Float>>): String {
             "${shares[apportion.indexOf(key)]} percent $label"
         }
     }
-    return if (parts.isEmpty()) "Sleep stages, no data" else "Sleep stages, " + parts.joinToString(", ")
+    return if (parts.isEmpty()) StudioText.t("Sleep stages, no data") else "Sleep stages, " + parts.joinToString(", ")
 }
 
 // MARK: - Shared geometry helpers
@@ -274,6 +275,8 @@ fun Sparkline(
     color: Color = Palette.accent,
     area: Boolean = false,
     endDot: Boolean = false,
+    /** The stroke's width; null keeps the tiles' historic 2 px. */
+    lineWidth: androidx.compose.ui.unit.Dp? = null,
 ) {
     // PERF (#scroll-jank): the point mapping + Path were rebuilt inside the Canvas draw lambda EVERY
     // frame. drawWithCache tessellates the Path ONCE (keyed on the values + size — the cache block
@@ -282,14 +285,14 @@ fun Sparkline(
     // ONE collapsed semantics node (see "Accessibility summaries"): the delegate reads a single trend
     // summary instead of walking the canvas. clearAndSetSemantics drops any child nodes (there are none
     // here) and contributes exactly this contentDescription. Changes no drawing.
-    val axSummary = seriesSummary(values, "Trend")
+    val axSummary = seriesSummary(values, StudioText.t("Trend"))
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(Metrics.sparklineHeight)
             .clearAndSetSemantics { contentDescription = axSummary }
             .drawWithCache {
-                val strokePx = 2f
+                val strokePx = lineWidth?.toPx() ?: 2f
                 val pad = strokePx
                 val pts = pointsFor(values, size.width, size.height, pad, pad)
                 if (pts.isEmpty()) {
@@ -498,7 +501,7 @@ fun LineChart(
     // ONE collapsed semantics node for the whole chart (line + fill + selection marker subtree) so the
     // accessibility delegate reads a single trend summary rather than descending into the canvas. The
     // summary uses the same finite-filtered values the line draws. Changes no drawing or interaction.
-    val axSummary = seriesSummary(cleanValues, "Trend")
+    val axSummary = seriesSummary(cleanValues, StudioText.t("Trend"))
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -691,55 +694,6 @@ data class LineSeries(
     val color: Color,
 )
 
-@Composable
-fun MultiLineChart(
-    series: List<LineSeries>,
-    modifier: Modifier,
-) {
-    val cleanSeries = remember(series) {
-        series.map { it.copy(values = it.values.filter { value -> value.isFinite() }) }
-            .filter { it.values.size >= 2 }
-    }
-
-    // ONE collapsed semantics node: summarise across all series (count of lines + overall low/high) so
-    // the a11y delegate reads a single line rather than walking the canvas. Changes no drawing.
-    val axSummary = run {
-        val all = cleanSeries.flatMap { it.values }
-        if (all.isEmpty()) "Trends, no data"
-        else "Trends, ${cleanSeries.size} series, low ${formatLineValue(all.min())}, high ${formatLineValue(all.max())}"
-    }
-
-    Canvas(modifier = modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = axSummary }) {
-        if (cleanSeries.isEmpty()) {
-            drawBaseline()
-            return@Canvas
-        }
-
-        val allValues = cleanSeries.flatMap { it.values }
-        val minV = allValues.minOrNull() ?: return@Canvas
-        val maxV = allValues.maxOrNull() ?: return@Canvas
-        val strokePx = 2.5f
-        val topPad = strokePx + 4f
-        val bottomPad = strokePx + 4f
-
-        cleanSeries.forEach { line ->
-            // MultiLineChart keeps index spacing: its series are index-aligned to each other, not to a
-            // shared clock, so positioning by time would need a per-series timeline it does not have.
-            val pts = pointsFor(line.values, size.width, size.height, topPad, bottomPad, null, minV, maxV)
-            if (pts.isEmpty()) return@forEach
-            val path = Path().apply {
-                moveTo(pts.first().x, pts.first().y)
-                for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
-            }
-            drawPath(
-                path = path,
-                color = line.color,
-                style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
-            )
-        }
-    }
-}
-
 /**
  * Where each point sits horizontally, as a 0..1 fraction of the width.
  *
@@ -885,7 +839,7 @@ fun BarChart(
 
     // ONE collapsed semantics node so the a11y delegate reads a single bar-series summary instead of
     // walking every bar. Summarises the (zeroed-non-finite) source values the bars are scaled from.
-    val axSummary = seriesSummary(cleanValues, "Bars")
+    val axSummary = seriesSummary(cleanValues, StudioText.t("Bars"))
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -1447,7 +1401,7 @@ fun TimelineChart(
 
     // ONE collapsed semantics node (summary of the VISIBLE window) so the a11y delegate reads a single
     // line instead of walking the canvas; recomputes as the zoom/pan window changes. Changes no drawing.
-    val axSummary = seriesSummary(vis.map { it.value }, "Timeline")
+    val axSummary = seriesSummary(vis.map { it.value }, StudioText.t("Timeline"))
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()

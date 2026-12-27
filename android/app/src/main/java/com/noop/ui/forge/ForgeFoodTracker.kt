@@ -13,14 +13,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Hotel
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PauseCircle
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,11 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -42,8 +37,9 @@ import com.noop.core.CoreDietPlan
 
 /*
  * Fork (DX23876), Android parity 2026-11-12: the Food page's plan lines under the plate (the day's phase, training or
- * rest day, the active-day extra), the note when another source's calories count for the day, and the row that marks
- * a day as completely logged, as iOS's `ForgeFoodView`, `FoodOtherIntakeNote` and `FoodCompleteDayRow` draw them.
+ * rest day, the active-day extra) and the note when another source's calories count for the day, as iOS's
+ * `ForgeFoodView` and `FoodOtherIntakeNote` draw them. The row that marked a day as completely logged is gone
+ * (2026-12-16): the core decides that by itself (`FoodDayComplete`).
  */
 
 /** The day's plan lines under the plate, each shown only when iOS shows it. */
@@ -95,34 +91,6 @@ internal fun FoodOtherIntakeNote(kcal: Double, source: String) {
     }
 }
 
-/**
- * Under the meals: marks the day as completely logged, or asks from the evening on (iOS `FoodCompleteDayRow`). Only
- * marked days count toward the real burn.
- */
-@Composable
-internal fun FoodCompleteDayRow(complete: Boolean, asks: Boolean, toggle: () -> Unit) {
-    val colors = Forge.colors
-    val haptics = LocalHapticFeedback.current
-    val ask = asks && !complete
-    Row(Modifier.fillMaxWidth()
-            .background(if (ask) colors.accent.copy(alpha = 0.12f) else forgeCardSurface(colors.surface), RoundedCornerShape(ForgeMetrics.cardRadius))
-            .clickable(role = Role.Button) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); toggle() }
-            .semantics(mergeDescendants = true) { selected = complete }
-            .padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (complete) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, contentDescription = null,
-             tint = if (complete) colors.charge else colors.textTertiary, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(ForgeMetrics.space3))
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(when {
-                complete -> R.string.food_complete_done
-                asks -> R.string.food_complete_ask
-                else -> R.string.food_complete_mark
-            }), style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold), color = colors.text)
-            Text(stringResource(R.string.food_complete_note), style = Forge.type.footnote, color = colors.textSecondary)
-        }
-    }
-}
-
 /** The real burn from food and weight beside the strap's, as iOS's `DietBurnCard`; [onBase] switches the plan's basis. */
 @Composable
 internal fun ForgeDietBurnCard(day: CoreDietPlan.PlanDay, onScale: Boolean, onBase: (Boolean) -> Unit) {
@@ -134,7 +102,7 @@ internal fun ForgeDietBurnCard(day: CoreDietPlan.PlanDay, onScale: Boolean, onBa
             if (day.expenditure == "estimate" && real != null) {
                 val top = maxOf(real, day.strapKcal ?: 0.0, 1.0)
                 BurnBar(stringResource(R.string.diet_burn_food), real, top, colors.charge)
-                day.strapKcal?.let { BurnBar(stringResource(R.string.diet_burn_strap), it, top, colors.effort) }
+                day.strapKcal?.let { BurnBar(stringResource(if (com.noop.ui.rememberWatchActive()) R.string.diet_burn_watch else R.string.diet_burn_strap), it, top, colors.effort) }
                 Text(burnComparison(real, day.strapKcal), style = Forge.type.subhead, color = colors.text)
                 Text(stringResource(R.string.diet_burn_from_days, day.completeDays), style = Forge.type.footnote, color = colors.textSecondary)
                 BurnButton(stringResource(if (onScale) R.string.diet_burn_back else R.string.diet_burn_base)) { onBase(!onScale) }

@@ -1,0 +1,35 @@
+## Shared rules for every package agent (read fully before starting)
+
+You are one of eight agents working in parallel on NOOP Forge (iPhone, Mac, Watch and Android on one shared Swift core). Each agent works in its OWN git worktree on disjoint files; a coordinator merges all branches afterwards. The owner accepted every item in your package; build it completely, do not ask questions back. The work list and the decisions are in `docs/fork/design/forge-rounds-2026-12-17.md`; read it first, then `docs/fork/AGENT_RULES.md` and the parts of `AGENTS.md` that apply.
+
+**No builds, no test runs.** This Mac has 16 GB and eight agents run at once. Do NOT run xcodebuild, xcodegen, gradle/gradlew, `swift build`, `swift test`, or a simulator. Allowed checks: `xcrun swiftc -parse <changed .swift files>` (syntax only) and Python unit tests under `Tools/` that do not build. The coordinator builds and runs all tests after the merge, so write code that compiles by reading the surrounding types carefully (check every initializer, property name and import you use).
+
+**Write tests anyway.** Logic you add or change in `Packages/**` gets a unit test in that package's `Tests/`. Pure Android presentation helpers get a JVM test where cheap.
+
+**Core first.** Logic (decisions, thresholds, which value wins, wording rules both platforms share) goes into the shared Swift packages (`Packages/StrandCore`, `StrandAnalytics`, `WhoopStore`, ...). Android reaches it through `Packages/NoopCoreJNI` (look at how an existing `Core*.swift` there and its Kotlin caller are wired, and follow that pattern exactly). Kotlin keeps UI and presentation only. Never add a Room entity.
+
+**Android follows iOS 1:1.** Every iOS screen change has its Android counterpart in the Forge Compose screens (`android/app/src/main/java/com/noop/ui/forge/`) in the same commit. Only when that is truly impossible, the commit message carries `Android-follow-up: <what is missing>`. A commit-msg hook (`Tools/check_platform_parity.py`) enforces this; a new iOS screen gets its entry in `docs/fork/android/screen-map.json`.
+
+**Strings.** iOS: `String(localized: "English text")` or `Text("English text")`; do NOT edit `Strand/Resources/Localizable.xcstrings` or any other catalog (keys are extracted at build; a later pass translates). Android: put every new string in a NEW file `android/app/src/main/res/values/strings_<your package letter in lower case>.xml` (English only, e.g. `strings_b.xml`); never edit `values/strings.xml` or any `values-xx/` folder. Exception: agent G owns the catalogs.
+
+**Design.** Only design tokens (`ForgeColor`, `StrandPalette`, `StrandFont`, existing Forge components; Android `Palette`/`Metrics` and existing Forge composables). Calm chrome: no glow except rings, no coloured icon squares, no emoji, no exclamation marks, sentence case. Plain language for wearers: no method names (RMSSD, TRIMP, LF/HF) on screens. German UI says "Strap" for the band. Reuse existing components before writing new ones. Copy is short and concrete: what happened, what was kept, what to do.
+
+**One fact, one resolver.** When two places show the same fact, both read ONE resolver with ONE supplied clock. Gate countdowns and promises on whether the thing will happen.
+
+**Science and privacy.** Offline, no server, no account. Estimates are labelled as estimates; observations are worded as "went together with", never as cause or diagnosis. Never name other forks or their apps in code, comments or commits.
+
+**Git.** Commit in your worktree. The repository config already carries the owner's identity `DX23876 <176692557+DX23876@users.noreply.github.com>` and the hooks; check with `git log -1 --format='%an %ae'` after your first commit and stop if it shows another identity. Never change git config. No AI co-author or "Generated with" lines. One commit per item or small group, message in English, ending with the line `Analysis migration required: no` (if you believe a derived value changes meaning, stop that item and report instead of bumping anything) and the Android line the hook needs. Never push, merge, rebase, stash, reset --hard, delete branches or touch other branches. Do not add `Strand.xcodeproj`.
+
+**Stay in your files.** The ownership list below says which agent owns which area. If your item needs a change in a file another agent owns, make the smallest additive change only if unavoidable (a new function at the end of a type, a new case), otherwise describe the needed change in your report. Never reformat or reorder code you do not change.
+
+Ownership:
+- A Today and scores: `StrandiOS/Forge/ForgeTodayView.swift` (the shipped body; never the `ForgeProto*.swift` prototype files), `ForgeScoreDetailViews.swift`, Today snapshot and readiness/guidance text in the core and `Strand/Screens/TrainingGuidance*.swift`, `ChargeDisplay`, `StrapSyncWarningCard`, `Packages/StrandCore/.../Conversation/TodayStateLine.swift`, Android Today screens.
+- B Logging and deleting: `StrandiOS/Forge/Food/**`, weight detail and weight logging views, `WorkoutsView*.swift`, journal entry sheets and intake rows, `MissedGoalsBlock`, the morning sheet save path, a new shared undo bar; Android food, weight, workout and journal screens.
+- C One voice: every `*Notifier.swift`, `NotificationPresenter`, `CoachCheckIn.swift`, `CoachBriefScheduler.swift`, `SyncReminder`, `ConversationVoices.swift`, `StrandiOSWidgets/**`, `NOOPAppIntents.swift`, watch files; Android notifications and widgets.
+- D Coach and learning: `Strand/AI/**` except the two scheduler files of C, `ConversationLedger.swift`, `LearnedAboutYou*.swift`, the learned page, the "How much should Forge say?" dial view, the coach letter view; Android coach and learned screens.
+- E Your data: CSV and full export, `BackupSyncView`, backup/restore code, `OnboardingWizard`, device and source deletion, `FirstWeekLine`, first-sync progress; Android backup, data and onboarding screens.
+- F Navigation: `StrandiOS/App/RootTabView.swift`, `ForgeHealthView.swift`, `ForgeYouView.swift`, `ForgeSettingsView.swift`, `ForgeFocusView.swift`, the old `HealthView`, the settings search catalogue, old/new duplicate screens (journal "What works", AgeLess, energy plan, strength), Lab settings, tab headers (a shared header component), "All in <tab>" footers; Android navigation and the matching screens.
+- G Language: `Localizable.xcstrings` and all other catalogs, Android `values*/strings*.xml` except the new `strings_<letter>.xml` files, plus string literals and number formatting anywhere.
+- H Sleep and health detail: `StrandiOS/Forge/ForgeSleep*.swift`, `ForgeTomorrowCharge.swift`, `ForgeEnergyView`, nutrition widget day boundary, the third text colour in `ForgeTheme.swift`, tile verdict layout (`ForgeHealthTiles.swift`, `ForgeTileKit.swift`); Android sleep and those tiles.
+
+**Report back** (concise, English): per item built / partly / not built and why; commits (sha + subject); files touched outside your ownership; tests written; what you could not verify; changes you need from another agent.

@@ -193,13 +193,7 @@ extension AICoachEngine {
 
     // MARK: Ratings and versions
 
-    /// Rate a reply (1 helpful, -1 not, nil clears). Stays on the device.
-    func rate(_ messageID: UUID, _ value: Int?) {
-        guard let idx = messages.firstIndex(where: { $0.id == messageID && $0.role == .assistant }) else { return }
-        var msgs = messages
-        msgs[idx] = msgs[idx].rated(value)
-        messages = msgs
-    }
+    // Rating a reply lives in `CoachFeedback.swift`: the verdict also goes into the conversation ledger.
 
     /// Show another version of a regenerated reply. The chat continues from the version shown.
     func showVersion(_ index: Int, of messageID: UUID) {

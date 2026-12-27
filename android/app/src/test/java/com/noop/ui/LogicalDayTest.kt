@@ -86,4 +86,15 @@ class LogicalDayTest {
         val expected = LocalDate.of(2026, 6, 12).atStartOfDay(zone).toEpochSecond()
         assertEquals(expected, logicalDayStartEpochSecond(at(9, 0), zone))
     }
+
+    /** The Tonight cards on Today and Sleep: after midnight the night ahead is still the one that ends this morning. */
+    @Test fun theNightAheadKeepsItsWakeTimeUntilFour() {
+        val zone = java.time.ZoneId.of("Europe/Berlin")
+        // Wednesday (Calendar.DAY_OF_WEEK 4) has its own wake time.
+        fun wake(day: Int, hour: Int) = com.noop.ui.forge.tomorrowWake(
+            java.time.ZonedDateTime.of(2026, 12, day, hour, 30, 0, 0, zone), 7 * 60, mapOf(4 to 9 * 60)).toLocalDateTime().toString()
+        assertEquals("2026-12-23T09:00", wake(22, 23))
+        assertEquals("2026-12-23T09:00", wake(23, 1))
+        assertEquals("2026-12-24T07:00", wake(23, 4))
+    }
 }

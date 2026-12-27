@@ -59,7 +59,7 @@ import com.noop.core.CoreMomentum
 import com.noop.core.CoreRead
 import com.noop.core.SwiftCore
 import com.noop.ui.AppViewModel
-import com.noop.ui.CoachMarkdown
+import androidx.compose.ui.text.style.TextOverflow
 import com.noop.ui.NoopPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -84,7 +84,7 @@ internal object TodayNotices {
     /** The Momentum kinds that become notices, by topic (`ForgeNotices.topic`); the rest are said elsewhere. */
     fun topic(kind: String): String? = when (kind) {
         "healthAlert", "hrvTrend" -> "bodySignals"
-        "strapBattery" -> "device"
+        "strapBattery", "caughtUp" -> "device"
         "restDayNeeded", "planDeviation" -> "load"
         "sleepCatchUp" -> "sleep"
         "milestone", "weightMilestone", "streak", "weeklyTrainingGoal" -> "goals"
@@ -99,8 +99,9 @@ internal object TodayNotices {
         else -> 2.0
     }
 
-    /** A reached milestone or a streak is its own news each time. */
-    fun isEvent(kind: String): Boolean = kind == "milestone" || kind == "weightMilestone" || kind == "streak"
+    /** A reached milestone or a streak is its own news each time, and so is a strap catching up on missed nights. */
+    fun isEvent(kind: String): Boolean =
+        kind == "milestone" || kind == "weightMilestone" || kind == "streak" || kind == "caughtUp"
 
     fun key(m: CoreMomentum.Message): String = if (topic(m.kind) == "goals") "${m.kind}|${m.headline}" else m.kind
 
@@ -263,7 +264,8 @@ private fun hintLook(source: TodayHints.Source): Pair<ImageVector, Color> {
 @Composable
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 internal fun ForgeTodayCard(viewModel: AppViewModel, day: String, onCharge: () -> Unit, onGoals: () -> Unit,
-                            onPlan: () -> Unit, onWeight: () -> Unit) {
+                            onPlan: () -> Unit, onWeight: () -> Unit, basisLine: String? = null,
+                            onMomentum: () -> Unit = {}) {
     val context = LocalContext.current
     val colors = Forge.colors
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -363,16 +365,17 @@ internal fun ForgeTodayCard(viewModel: AppViewModel, day: String, onCharge: () -
                           MomentumSwipeHintState.markSeen(context)
                           true
                       })
-                  }) {
+                  }, minimumOpacity = 0.9f) {
         // The size animation lives inside the card: on the card itself it clipped the shadow to a rectangle.
         Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(ForgeMetrics.space4)) {
             top?.let { m ->
-                MomentumSection(m, waiting = pending.size - 1, onDone = { MomentumDoneToday.add(context, m.kind, day) })
+                MomentumSection(m, waiting = pending.size - 1, onDone = { MomentumDoneToday.add(context, m.kind, day) },
+                                onMore = onMomentum)
             }
             // The advice speaks when it decides something; a plain "steady" day is already said by the message above.
             guidance?.takeIf { top == null || it.advice.stance != "steady" }?.let { g ->
                 if (top != null) Box(Modifier.fillMaxWidth().height(ForgeMetrics.hairline).background(colors.divider))
-                AdviceSection(g, words?.first, onCoach = onPlan)
+                AdviceSection(g, words?.first, onCoach = onPlan, basisLine = basisLine)
             }
             proposal?.let { p ->
                 Column(Modifier.fillMaxWidth().background(colors.systemFill, RoundedCornerShape(10.dp)).padding(12.dp),
@@ -448,14 +451,17 @@ internal object MomentumDoneToday {
 }
 
 internal fun topicRes(kind: String): Int = when (kind) {
-    "statusOverride" -> R.string.forge_mt_status
+    "statusOverride", "backOnFeet" -> R.string.forge_mt_status
+    "caughtUp" -> R.string.life_mt_strap
+    "firstCharge" -> R.string.trends_charge
+    "learnedNew" -> R.string.w2_learned_topic
     "calibrating" -> R.string.forge_mt_calibrating
     "planDeviation" -> R.string.forge_mt_plan
     "weeklyTrainingGoal" -> R.string.forge_mt_weekly_goal
     "milestone" -> R.string.forge_mt_goal
     "weightMilestone" -> R.string.forge_mt_weight
     "restDayNeeded" -> R.string.forge_mt_rest_day
-    "recoveryRead" -> R.string.forge_mt_recovery
+    "recoveryRead" -> R.string.forge_charge
     "trainingSuggestion", "trainingAdvice", "trainingNote", "workoutMoment" -> R.string.forge_mt_training
     "morningTalk" -> R.string.forge_mt_morning
     "experimentReminder" -> R.string.forge_mt_experiment
@@ -474,7 +480,8 @@ internal fun topicRes(kind: String): Int = when (kind) {
  * puts it away for today, then what to do in bold and the reasons as one paragraph.
  */
 @Composable
-private fun MomentumSection(m: com.noop.core.CoreMomentum.Message, waiting: Int, onDone: () -> Unit) {
+private fun MomentumSection(m: com.noop.core.CoreMomentum.Message, waiting: Int, onDone: () -> Unit,
+                            onMore: () -> Unit) {
     val colors = Forge.colors
     val tint = when (m.tone) {
         "positive" -> colors.charge
@@ -497,10 +504,20 @@ private fun MomentumSection(m: com.noop.core.CoreMomentum.Message, waiting: Int,
             }
         }
     }
+    // Calm round (2026-12-18, as iOS): the headline at subheadline weight, the reasons cut at two lines with the way to
+    // the whole message on the Momentum page.
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(m.headline, style = Forge.type.body.copy(fontWeight = FontWeight.SemiBold), color = colors.text)
+        Text(m.headline, style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold), color = colors.text)
         val paragraph = listOfNotNull(m.detail, m.actionLine).filter { it.isNotEmpty() }.joinToString(" ")
-        if (paragraph.isNotEmpty()) Text(paragraph, style = Forge.type.subhead, color = colors.textSecondary)
+        if (paragraph.isNotEmpty()) {
+            Column {
+                Text(paragraph, style = Forge.type.subhead, color = colors.textSecondary, maxLines = 2,
+                     overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.forge_cn_more), style = Forge.type.subhead.copy(fontWeight = FontWeight.SemiBold),
+                     color = colors.accent,
+                     modifier = Modifier.clickable(role = Role.Button, onClick = onMore).padding(vertical = ForgeMetrics.space1))
+            }
+        }
     }
 }
 
@@ -509,7 +526,8 @@ private const val TODAY_CARD_HIDDEN = "forge.today.cardHidden"
 
 /** The advice part of the Today card: symbol and sentence, and why. */
 @Composable
-private fun AdviceSection(g: com.noop.core.CoreTrainingGuidance.Snapshot, coachWords: String?, onCoach: () -> Unit) {
+private fun AdviceSection(g: com.noop.core.CoreTrainingGuidance.Snapshot, coachWords: String?, onCoach: () -> Unit,
+                          basisLine: String? = null) {
     val colors = Forge.colors
     val a = g.advice
     val (icon, tint) = when (a.stance) {
@@ -527,17 +545,18 @@ private fun AdviceSection(g: com.noop.core.CoreTrainingGuidance.Snapshot, coachW
         }
     }
     if (coachWords != null) {
-        CoachMarkdown(
-            coachWords,
-            color = colors.text,
-            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onCoach),
-            bodyStyle = Forge.type.subhead,
-        )
-    } else {
+        // Two lines at most (calm round, 2026-12-18, as iOS); the coach's whole words are a tap away.
+        Text(coachWords.replace("**", ""), style = Forge.type.subhead, color = colors.text, maxLines = 2,
+             overflow = TextOverflow.Ellipsis,
+             modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onCoach))
+    } else if (!(a.reason == "steady" && a.state == "ready")) {  // iOS `TrainingGuidanceText.saysItAll`
         Text(a.reasonText.ifEmpty { adviceReason(a) }, style = Forge.type.subhead, color = colors.textSecondary)
     }
     if (a.state == "done") Text(stringResource(R.string.forge_tg_done), style = Forge.type.caption, color = colors.textSecondary)
     if (a.ateTooLittle) Text(stringResource(R.string.forge_tg_ate_too_little), style = Forge.type.caption, color = colors.textSecondary)
+    // What the advice stands on: the nights behind it and whether last night was measured, worded by the core
+    // (`TrainingGuidanceText.basisLine`), as iOS's line under its advice (Forge round 2026-12-17, item 9).
+    basisLine?.let { Text(it, style = Forge.type.caption, color = colors.textTertiary) }
     // The running week against the goal lives on the Training tab, as on iOS (design round 2026-12-05); the card keeps
     // the day's advice and its why.
 }

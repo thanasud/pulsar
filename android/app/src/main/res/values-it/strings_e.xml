@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="e_export_title">Esporta tutto</string>
+    <string name="e_export_subtitle">Tutto ciò che contiene NOOP, come file che puoi aprire in un foglio di calcolo o in un editor di testo.</string>
+    <string name="e_export_row_detail">Ogni tipo di dato come file che puoi aprire, in un unico ZIP.</string>
+    <string name="e_export_what_title">Cosa include</string>
+    <string name="e_export_what_text">I tuoi giorni e punteggi, il sonno con le sue fasi, gli allenamenti, la frequenza cardiaca ora per ora, il peso, i pasti, il diario, gli obiettivi, i valori di laboratorio, ciò che viene da Health Connect e le conversazioni con il coach. Un file per tipo, in un unico ZIP.</string>
+    <string name="e_export_what_note">Un file LEGGIMI all\'interno spiega cosa contiene ogni tabella e in quali unità.</string>
+    <string name="e_export_raw_title">Dati grezzi del bracciale</string>
+    <string name="e_export_raw_toggle">Includi i dati grezzi del bracciale</string>
+    <string name="e_export_raw_estimating">Ogni singola lettura inviata dal bracciale. Calcolo delle dimensioni…</string>
+    <string name="e_export_raw_none">Ogni singola lettura inviata dal bracciale. Su questo dispositivo non ce ne sono ancora.</string>
+    <string name="e_export_raw_size">Ogni singola lettura inviata dal bracciale. Aggiunge circa %1$s al file e la scrittura richiede più tempo.</string>
+    <string name="e_export_backup_note">Questa esportazione serve per leggere e conservare. Per spostare NOOP su un altro telefono, usa invece un backup.</string>
+    <string name="e_export_writing">Scrittura dei file. Con i dati grezzi del bracciale può richiedere alcuni minuti.</string>
+    <string name="e_export_done_title">Esportato</string>
+    <string name="e_export_done_text">Salvato. Apri il LEGGIMI al suo interno per vedere cosa contiene ogni file.</string>
+    <string name="e_export_problem_title">Problema con l\'esportazione</string>
+    <string name="e_your_data_all_title">Tutto in una volta</string>
+    <string name="e_export_failed_text">L\'esportazione non è terminata (%1$s). Non è stato modificato nulla.</string>
+    <string name="e_restore_confirm_text">Sostituire tutti i dati attuali con %1$s? NOOP salva prima una copia dei tuoi dati attuali, così puoi annullare da qui.</string>
+    <string name="e_safety_failed_title">Nessuna copia dei tuoi dati attuali</string>
+    <string name="e_safety_failed">NOOP non è riuscito a salvare prima una copia dei tuoi dati attuali, quindi non è stato ripristinato nulla. (%1$s)</string>
+    <string name="e_safety_without">Ripristina senza copia</string>
+    <string name="e_safety_without_note">Senza una copia il ripristino non può essere annullato.</string>
+    <string name="e_undo_title">Annulla ripristino</string>
+    <string name="e_undo_note">NOOP ha salvato una copia dei tuoi dati subito prima del ripristino del %1$s. Resta qui per 30 giorni.</string>
+    <string name="e_undo_keep">Mantieni i dati ripristinati</string>
+    <string name="e_undo_confirm_title">Annullare il ripristino?</string>
+    <string name="e_undo_confirm_text">Questo rimette ciò che NOOP conteneva prima del ripristino e sostituisce ciò che il ripristino ha portato. Poi NOOP si riavvia.</string>
+    <string name="e_undo_keep_title">Mantenere i dati ripristinati?</string>
+    <string name="e_undo_keep_text">La copia precedente al ripristino viene rimossa e il ripristino non potrà più essere annullato.</string>
+    <string name="e_undo_remove_copy">Rimuovi la copia</string>
+    <string name="e_delete_title">Elimina tutto su questo telefono</string>
+    <string name="e_delete_goes">Cosa viene eliminato: tutti i dati del bracciale, tutto ciò che hai registrato (diario, pasti, peso, valori di laboratorio, obiettivi, importazioni), il coach con le sue conversazioni e chiavi, e tutte le impostazioni.</string>
+    <string name="e_delete_stays">Cosa resta: i backup nella cartella che hai scelto e ciò che NOOP ha scritto in Health Connect. Eliminali lì se vuoi cancellarli anche da lì.</string>
+    <string name="e_delete_export_first">Esporta prima tutto</string>
+    <string name="e_delete_continue">Continua</string>
+    <string name="e_delete_confirm_title">Eliminare tutto su questo telefono?</string>
+    <string name="e_delete_confirm_text">Tutti i dati del bracciale, i registri, il coach e le tue impostazioni vengono eliminati. Non si può annullare. NOOP si chiude e, quando lo riapri, riparte dalla configurazione.</string>
+    <string name="e_delete_now">Elimina tutto</string>
+    <string name="e_delete_failed">Non è stato eliminato nulla. Riprova.</string>
+    <string name="e_onboarding_restore">Ripristina da un backup</string>
+    <string name="e_onboarding_restore_note">Passi a un nuovo dispositivo? Scegli il file di backup fatto sul vecchio.</string>
+    <string name="e_onboarding_backup_warning">Eliminando NOOP si elimina tutto ciò che contiene. Senza un backup, un telefono perso o un\'app rimossa significano perdere la tua cronologia.</string>
+</resources>

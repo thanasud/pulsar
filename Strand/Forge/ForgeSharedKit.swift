@@ -74,31 +74,6 @@ struct ForgeCenteredBar: View {
     }
 }
 
-/// Long guidance in the new design: two lines until the reader asks for the rest. The text stays complete.
-struct ForgeExpandableText: View {
-    let text: String
-    @State private var expanded = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(text)
-                .font(StrandFont.footnote)
-                .foregroundStyle(StrandPalette.textSecondary)
-                .lineLimit(expanded ? nil : 2)
-                .fixedSize(horizontal: false, vertical: true)
-            if text.count > 90 {
-                Button(expanded ? "Show less" : "Show all") {
-                    withAnimation(.snappy) { expanded.toggle() }
-                }
-                .font(StrandFont.footnote.weight(.semibold))
-                .foregroundStyle(StrandPalette.accent)
-                .buttonStyle(.plain)
-                .frame(minHeight: 32)
-            }
-        }
-    }
-}
-
 /// A switch row in the new design's grouped cards.
 struct ForgeToggleRow: View {
     let title: LocalizedStringKey
@@ -381,14 +356,6 @@ enum ForgeEffectWording {
         }
     }
 
-    static func cost(_ cost: ActivityCost) -> String {
-        let points = Int(abs(cost.delta).rounded())
-        if abs(cost.delta) < ActivityCostEngine.barelyMovesPoints {
-            return String(localized: "Sessions like this barely move the next morning's Charge.")
-        }
-        return cost.delta >= 0
-            ? String(localized: "Sessions like this usually cost about \(points) Charge points the next morning.")
-            : String(localized: "Sessions like this usually lift the next morning's Charge by about \(points) points.")
-    }
+    static func cost(_ cost: ActivityCost) -> String { ActivityCostText.card(cost) }
 }
 

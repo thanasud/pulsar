@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w2_learned_topic">已了解</string>
+    <string name="w2_what_works_header_sub">哪些事情与你的评分同时出现</string>
+    <string name="w2_what_works_footnote">你的日子里哪些事情同时出现，而不是谁导致了谁。</string>
+</resources>

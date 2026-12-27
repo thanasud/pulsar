@@ -130,29 +130,4 @@ class SleepAwareStepCounterTest {
         // Unknown +2 in page one is rejected because a later page proves this is a classed stream.
         assertEquals(2, accumulator.finish().totalTicks)
     }
-
-    @Test fun editedBoundsKeepStagesAndTreatNewEdgesAsSleep() {
-        val detected = sleep(100, 200, listOf(StageSegment(100, 200, "light")))
-        val edited = SleepAwareStepCounter.withBounds(detected, start = 90, end = 220)
-        val samples = listOf(
-            step(89, 100), step(90, 101), step(91, 102),
-            step(210, 102), step(211, 104),
-        )
-
-        assertEquals(listOf(StageSegment(100, 200, "light")), edited.stages)
-        assertNull(SleepAwareStepCounter.stepsInWindow(samples, listOf(edited)))
-    }
-
-    @Test fun wakeEditChangesOnlyIntersectingCycleContextSignature() {
-        val before = sleep(100, 180, listOf(StageSegment(100, 180, "light")))
-        val after = SleepAwareStepCounter.withBounds(before, 100, 190)
-        assertEquals(
-            SleepAwareStepCounter.contextSignature(listOf(before), 200, 300),
-            SleepAwareStepCounter.contextSignature(listOf(after), 200, 300),
-        )
-        org.junit.Assert.assertNotEquals(
-            SleepAwareStepCounter.contextSignature(listOf(before), 100, 200),
-            SleepAwareStepCounter.contextSignature(listOf(after), 100, 200),
-        )
-    }
 }

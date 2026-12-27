@@ -92,11 +92,11 @@ extension WhoopStore {
         }
     }
 
-    public func workoutSourceMetadata(from: Int, to: Int) async throws -> [WorkoutSourceMetadataRow] {
-        try syncRead { db in
-            try Row.fetchAll(db, sql: """
+    public nonisolated func workoutSourceMetadata(from: Int, to: Int) async throws -> [WorkoutSourceMetadataRow] {
+        try await sharedRead("workoutSourceMetadata", ["\(from)", "\(to)"]) { db in
+            try Row.decodeAll(db, sql: """
                 SELECT * FROM workoutSourceMetadata WHERE startTs >= ? AND startTs <= ? ORDER BY startTs
-                """, arguments: [from, to]).map { row in
+                """, arguments: [from, to]) { row in
                 WorkoutSourceMetadataRow(componentKey: row["componentKey"], source: row["source"],
                     startTs: row["startTs"], sport: row["sport"], externalId: row["externalId"],
                     sourceBundleId: row["sourceBundleId"], rawActivityType: row["rawActivityType"],
@@ -158,9 +158,9 @@ extension WhoopStore {
         }
     }
 
-    public func trainingSessionLinks() async throws -> [TrainingSessionLinkRow] {
-        try syncRead { db in
-            try Row.fetchAll(db, sql: "SELECT * FROM trainingSessionLink").map { row in
+    public nonisolated func trainingSessionLinks() async throws -> [TrainingSessionLinkRow] {
+        try await sharedRead("trainingSessionLinks") { db in
+            try Row.decodeAll(db, sql: "SELECT * FROM trainingSessionLink") { row in
                 TrainingSessionLinkRow(componentKey: row["componentKey"], sessionId: row["sessionId"],
                                        origin: row["origin"], updatedAtTs: row["updatedAtTs"])
             }
@@ -178,9 +178,9 @@ extension WhoopStore {
         }
     }
 
-    public func trainingSessionPairDecisions() async throws -> [TrainingSessionPairDecisionRow] {
-        try syncRead { db in
-            try Row.fetchAll(db, sql: "SELECT * FROM trainingSessionPairDecision").map { row in
+    public nonisolated func trainingSessionPairDecisions() async throws -> [TrainingSessionPairDecisionRow] {
+        try await sharedRead("trainingSessionPairDecisions") { db in
+            try Row.decodeAll(db, sql: "SELECT * FROM trainingSessionPairDecision") { row in
                 TrainingSessionPairDecisionRow(leftKey: row["leftKey"], rightKey: row["rightKey"],
                     decision: row["decision"], updatedAtTs: row["updatedAtTs"])
             }
@@ -198,9 +198,9 @@ extension WhoopStore {
         }
     }
 
-    public func trainingSessionPreferences() async throws -> [TrainingSessionPreferenceRow] {
-        try syncRead { db in
-            try Row.fetchAll(db, sql: "SELECT * FROM trainingSessionPreference").map { row in
+    public nonisolated func trainingSessionPreferences() async throws -> [TrainingSessionPreferenceRow] {
+        try await sharedRead("trainingSessionPreferences") { db in
+            try Row.decodeAll(db, sql: "SELECT * FROM trainingSessionPreference") { row in
                 TrainingSessionPreferenceRow(sessionId: row["sessionId"], activityKind: row["activityKind"],
                     primaryComponentKey: row["primaryComponentKey"], updatedAtTs: row["updatedAtTs"])
             }

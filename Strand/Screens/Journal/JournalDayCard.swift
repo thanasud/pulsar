@@ -16,6 +16,15 @@ struct JournalDayCard: View {
     @Binding var dayOffset: Int
     /// The host's live "today", so a page left open over midnight re-reads.
     var dayAnchor: String = JournalBookModel.today
+<<<<<<< HEAD
+=======
+    /// A title in place of the day's name, for a host that asks a question ("How was yesterday?").
+    var title: String?
+    /// One short line under the title, in place of the date.
+    var subtitle: String?
+    /// Entries the host asks itself, right beside this card: they count in the ring but are not asked again here.
+    var askedElsewhere: Set<String> = []
+>>>>>>> v13.2.0-dx
 
     @State private var editing: JournalEditTarget?
     @State private var showCatalog = false
@@ -48,6 +57,23 @@ struct JournalDayCard: View {
                         .allowsHitTesting(!switching)
                         .animation(NoopMotion.gated(NoopMotion.value, reduced: reduceMotion), value: dimmed)
                 }
+<<<<<<< HEAD
+=======
+                JournalCard { dayCheck(page) }
+                if !model.stacks.isEmpty { JournalCard { stackRow } }
+                ForEach(page.groups, id: \.category) { group in
+                    let rows = group.rows.filter { !askedElsewhere.contains($0.id) }
+                    if !rows.isEmpty { groupSection(group, rows: rows, page: page) }
+                }
+                if !page.mostlySame.isEmpty { mostlySame(page) }
+                // Below the questions: the morning's task comes first, and the hint sits beside the actions that
+                // act on it (what to ask about).
+                hintCard
+                actions(page)
+                footer
+            } else {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 200)
+>>>>>>> v13.2.0-dx
             }
         }
         .task(id: switching) {
@@ -297,7 +323,7 @@ struct JournalDayCard: View {
 
     @ViewBuilder private var stackRow: some View {
         VStack(alignment: .leading, spacing: 12) {
-            JournalOverline(text: String(localized: "Your sets"), symbol: "square.stack.3d.up.fill", tint: StrandPalette.accent)
+            JournalOverline(text: String(localized: "Your sets"), symbol: "square.stack.3d.up.fill", hue: MenuTopic.journal.role)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(model.stacks) { stack in
@@ -347,13 +373,14 @@ struct JournalDayCard: View {
 
     // MARK: - Groups
 
-    private func groupSection(_ group: JournalBook.Group, page: JournalBook.DayPage) -> some View {
+    private func groupSection(_ group: JournalBook.Group, rows: [JournalBook.Row], page: JournalBook.DayPage) -> some View {
         let tint = JournalTint.category(group.category)
         return VStack(alignment: .leading, spacing: 8) {
-            JournalOverline(text: group.name, symbol: JournalTint.symbol(group.category), tint: tint)
+            JournalOverline(text: group.name, symbol: JournalTint.symbol(group.category),
+                            hue: JournalTint.menuRole(group.category))
                 .padding(.horizontal, 4)
                 .padding(.top, 8)
-            tiles(group.rows, tint: tint, page: page)
+            tiles(rows, tint: tint, page: page)
         }
     }
 
@@ -414,8 +441,7 @@ struct JournalDayCard: View {
                 withAnimation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion)) { showMostlySame.toggle() }
             } label: {
                 HStack(spacing: 8) {
-                    JournalOverline(text: String(localized: "Mostly the same"), symbol: "equal.circle.fill",
-                                    tint: StrandPalette.textSecondary)
+                    JournalOverline(text: String(localized: "Mostly the same"), symbol: "equal.circle.fill")
                     Spacer()
                     Text(verbatim: "\(page.mostlySame.count)")
                         .font(StrandFont.subhead.monospacedDigit())
@@ -577,22 +603,23 @@ private struct JournalPageLoader: ViewModifier {
     }
 }
 
-/// A quiet section label with its symbol in the section's colour.
+/// A section header in sentence case (calm chrome, 2026-12-14: no uppercase tracked labels). A section's symbol
+/// takes its category's menu hue (menu colours, 2026-12-18); a label without one stays in the secondary colour.
 struct JournalOverline: View {
     let text: String
     var symbol: String?
-    var tint: Color = StrandPalette.textSecondary
+    var hue: AppleInspiredColorRole? = nil
+    @AppStorage(AppleInspiredColorsPrefs.enabledKey) private var colouredIcons = AppleInspiredColorsPrefs.defaultEnabled
 
     var body: some View {
         HStack(spacing: 8) {
             if let symbol {
                 Image(systemName: symbol)
                     .font(.system(.footnote, weight: .semibold))
-                    .foregroundStyle(tint)
+                    .foregroundStyle(hue.map { MenuHues.color($0, enabled: colouredIcons) } ?? StrandPalette.textSecondary)
             }
-            Text(verbatim: text.uppercased())
-                .font(.system(.footnote, weight: .semibold))
-                .tracking(1.4)
+            Text(verbatim: text)
+                .font(StrandFont.subhead.weight(.semibold))
                 .foregroundStyle(StrandPalette.textSecondary)
         }
         .accessibilityElement(children: .combine)
@@ -643,6 +670,228 @@ struct JournalProgressRing: View {
     }
 }
 
+<<<<<<< HEAD
+=======
+/// One entry as a row of its own: a soft round symbol in the section's colour, the name with a short line for
+/// amount, time or where a prefill came from, and a switch for no and yes, so what a tap does is always
+/// visible. An entry that takes an amount, a time or minutes opens its details from the name.
+struct JournalEntryRow: View, Equatable {
+    /// Rows compare by what they show, so a render of the page skips every row whose answer did not change. The
+    /// closures are left out on purpose: they act on this same row, so an equal row means an equal action.
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.row == rhs.row && lhs.entry == rhs.entry && lhs.intakes == rhs.intakes && lhs.tint == rhs.tint
+            && lhs.canEdit == rhs.canEdit
+    }
+
+    let row: JournalBook.Row
+    let entry: JournalBook.Entry?
+    /// The day's intakes of this entry, one chip each under a yes.
+    let intakes: [JournalBook.Intake]
+    let tint: Color
+    let canEdit: Bool
+    /// Confirms a suggestion as it stands.
+    let confirm: () -> Void
+    let answer: (Bool) -> Void
+    let clear: () -> Void
+    /// Opens the entry's sheet on the entry, on one intake or on a new one.
+    let open: (JournalEditTarget.Focus) -> Void
+    @Environment(\.journalStyle) private var style
+
+    private var isYes: Bool { row.state == "answered" && row.answer == true }
+    private var isNo: Bool { row.state == "answered" && row.answer == false }
+    private var isSuggested: Bool { row.state == "suggested" }
+    private var hasDetails: Bool { !(entry?.captures.isEmpty ?? true) }
+    /// Amount, time or minutes to say about each yes.
+    private var takesDetails: Bool {
+        let c = entry?.captures ?? []
+        return c.contains("amount") || c.contains("time") || c.contains("duration")
+    }
+    /// A yes with something to say about when and how much: the row unfolds into one chip per intake.
+    private var showsIntakes: Bool { isYes && takesDetails && canEdit && !intakes.isEmpty }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: style.cardRadius - 4, style: .continuous)
+        VStack(alignment: .leading, spacing: 8) {
+            mainLine
+            if showsIntakes { intakeChips.transition(.opacity.combined(with: .move(edge: .top))) }
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        .frame(minHeight: 52)
+        .background {
+            ZStack {
+                shape.fill(style.card)
+                shape.fill(LinearGradient(colors: [tint.opacity(isYes ? 0.24 : 0.08), .clear],
+                                          startPoint: .leading, endPoint: .trailing))
+            }
+        }
+        .animation(.easeInOut(duration: 0.18), value: row.state)
+        .animation(.easeInOut(duration: 0.18), value: row.answer)
+        .animation(.easeInOut(duration: 0.2), value: intakes)
+        .contextMenu {
+            if canEdit {
+                Button { answer(true) } label: { Label("Yes", systemImage: "checkmark") }
+                Button { answer(false) } label: { Label("No", systemImage: "xmark") }
+                if row.state != "open" { Button(role: .destructive, action: clear) { Label("Clear", systemImage: "arrow.uturn.backward") } }
+            }
+            Button { open(.entry) } label: { Label("Details", systemImage: "ellipsis.circle") }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(verbatim: [entry?.name ?? row.id, stateWord, detail].compactMap { $0 }.joined(separator: ", ")))
+    }
+
+    /// One chip per intake (time, amount, minutes), tapping one changes it; a plain yes asks for its details;
+    /// the plus adds another intake.
+    private var intakeChips: some View {
+        JournalFlowLayout(spacing: 6) {
+            ForEach(intakes) { intake in
+                let figures = JournalEntryEditor.figures(intake, entry: entry)
+                let time = intake.minuteOfDay.map(JournalFormat.time)
+                let plain = figures == nil && time == nil
+                Button { if intake.editable { open(.intake(intake.id)) } } label: {
+                    // The time leads each chip on its own; a clock beside it only pushed the plus onto a second line.
+                    HStack(spacing: 4) {
+                        if plain {
+                            Image(systemName: "plus").font(.system(size: 11, weight: .bold))
+                        }
+                        Text(verbatim: plain ? Self.askFor(entry) : [time, figures].compactMap { $0 }.joined(separator: " · "))
+                            .font(StrandFont.footnote.weight(.semibold).monospacedDigit())
+                    }
+                    .foregroundStyle(plain ? StrandPalette.textSecondary : tint)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 28)
+                    .background {
+                        let capsule = Capsule()
+                        if plain {
+                            capsule.strokeBorder(StrandPalette.textTertiary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                        } else {
+                            capsule.fill(tint.opacity(0.16))
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            if intakes.contains(where: { $0.amount != nil || $0.minuteOfDay != nil || $0.durationMinutes != nil }) {
+                Button { open(.new) } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(tint)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(tint.opacity(0.16)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Add another"))
+            }
+        }
+        .padding(.leading, 44)
+        .padding(.bottom, 4)
+    }
+
+    /// What a plain yes is still missing, in the entry's own terms.
+    static func askFor(_ entry: JournalBook.Entry?) -> String {
+        let c = entry?.captures ?? []
+        if c.contains("amount") { return String(localized: "Amount and time") }
+        if c.contains("duration") { return String(localized: "When and how long") }
+        return String(localized: "What time")
+    }
+
+    private var mainLine: some View {
+        HStack(spacing: 12) {
+            Button { open(.entry) } label: {
+                HStack(spacing: 12) {
+                    icon
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 4) {
+                            Text(verbatim: entry?.name ?? row.id)
+                                .font(StrandFont.body.weight(.semibold))
+                                .foregroundStyle(isNo ? StrandPalette.textSecondary : StrandPalette.textPrimary)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                            if hasDetails && canEdit {
+                                Image(systemName: "chevron.right")
+                                    .font(.system(.caption2, weight: .bold))
+                                    .foregroundStyle(StrandPalette.textTertiary)
+                            }
+                        }
+                        if let detail {
+                            Text(verbatim: detail)
+                                .font(StrandFont.footnote)
+                                .foregroundStyle(row.askStillTrue ? StrandPalette.accent : (isYes ? tint : StrandPalette.textSecondary))
+                                .lineLimit(2)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            // Not `disabled`: that would grey the name of every entry without details.
+            .allowsHitTesting(hasDetails && canEdit)
+            JournalAnswerSwitch(state: switchState, suggested: isSuggested, tint: tint) { choice in
+                switch choice {
+                case .no: isNo ? clear() : (isSuggested && row.answer == false ? confirm() : answer(false))
+                case .open: if row.state == "answered" { clear() }
+                case .yes: isYes ? clear() : (isSuggested && row.answer == true ? confirm() : answer(true))
+                }
+            }
+            .disabled(!canEdit)
+        }
+    }
+
+    private var switchState: JournalAnswerSwitch.Choice {
+        if row.state == "answered" || isSuggested {
+            if row.answer == true { return .yes }
+            if row.answer == false { return .no }
+        }
+        return .open
+    }
+
+    /// The entry's symbol on the menu tile in its section's menu hue (menu colours, 2026-12-18), grey and faded once
+    /// answered no. It keeps its 32 pt box, so the names and the intake chips below stay where they were.
+    private var icon: some View {
+        MenuSymbolTile(symbol: entry?.symbol ?? "circle",
+                       role: isNo ? MenuTopic.neutral.role : JournalTint.menuRole(entry?.category ?? ""))
+            .opacity(isNo ? 0.5 : 1)
+            .frame(width: 32, height: 32)
+    }
+
+    private var stateWord: String? {
+        if isYes { return String(localized: "Yes") }
+        if isNo { return String(localized: "No") }
+        if isSuggested { return String(localized: "Suggested") }
+        return nil
+    }
+
+    /// Amount, time and where a prefill came from, in one short line.
+    private var detail: String? {
+        if row.askStillTrue { return String(localized: "Still true?") }
+        if isNo { return nil }
+        var parts: [String] = []
+        // The chips under a yes carry its amounts and times; the line does not say them a second time.
+        if showsIntakes { return nil }
+        if let amount = row.amount, row.answer != false {
+            parts.append(JournalFormat.amount(amount, entry: entry, fallbackUnit: row.unit))
+        }
+        if row.count > 1 { parts.append(String(localized: "\(row.count) times")) }
+        if let minute = row.minuteOfDay, row.answer != false { parts.append(JournalFormat.time(minute)) }
+        if let minutes = row.durationMinutes, row.answer != false { parts.append(JournalFormat.minutes(minutes)) }
+        if isSuggested {
+            switch row.basis {
+            case "yesterday": parts.append(String(localized: "like yesterday"))
+            case "usual": parts.append(String(localized: "Default"))
+            case "measured": parts.append(String(localized: "from your data"))
+            case "derived": parts.append(String(localized: "from the times"))
+            default: break
+            }
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
+>>>>>>> v13.2.0-dx
 /// The journal's colours: one per feeling and one per category, so each section has its own and a row never does.
 enum JournalTint {
     /// The colour of one step of a feeling scale, from a hard day (rose) over the middle (indigo) to a good one
@@ -678,6 +927,25 @@ enum JournalTint {
         case .mind: return StrandPalette.metricPurple
         case .life: return StrandPalette.stressColor
         case .other, nil: return StrandPalette.accent
+        }
+    }
+
+    /// A category's hue in menus: its section header and its entries' symbols (menu colours, 2026-12-18). The
+    /// owner's topics where one fits (drinks water, food, sleep, movement training, body, mind); the others take
+    /// the hues left, so the sections of one page never share a colour.
+    static func menuRole(_ category: String) -> AppleInspiredColorRole {
+        switch JournalBehaviourCategory(rawValue: category) {
+        case .drinks: return MenuTopic.water.role
+        case .food: return MenuTopic.food.role
+        case .supplements: return .cyan
+        case .medication: return .blue
+        case .cycle: return .red
+        case .sleepEvening: return MenuTopic.sleep.role
+        case .movement: return MenuTopic.training.role
+        case .body: return MenuTopic.body.role
+        case .mind: return MenuTopic.mind.role
+        case .life: return MenuTopic.goals.role
+        case .other, nil: return MenuTopic.neutral.role
         }
     }
 

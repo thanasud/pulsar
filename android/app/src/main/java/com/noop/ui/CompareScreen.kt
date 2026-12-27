@@ -528,7 +528,7 @@ fun CompareScreen(vm: AppViewModel) {
             )
             // Only a widened range says so, as on iOS; the reading count is not repeated here.
             if (selected.size >= minSelection && anyWidened) {
-                Text(rangeCaption, style = NoopType.footnote, color = Palette.statusWarning)
+                Text(rangeCaption, style = NoopType.footnote, color = Palette.statusWarningForeground)
             }
         }
         }
@@ -1201,48 +1201,6 @@ private val compareTooltipDateFormatter: DateTimeFormatter =
 private fun prettyCompareDay(day: String): String =
     runCatching { LocalDate.parse(day).format(compareTooltipDateFormatter) }.getOrDefault(day)
 
-@Composable
-private fun Legend(series: List<CompareSeries>) {
-    // Imperial/Metric display preference (D#103). Only weight/lean mass (kg) and skin temp (°C) in the
-    // catalog carry a convertible unit; the min–max labels re-label under the toggle. Display-only.
-    val context = LocalContext.current
-    val unitSystem = UnitPrefs.system(context)
-    val tempUnit = UnitPrefs.temperature(context)
-    Column {
-        series.forEachIndexed { idx, s ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(14.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(s.color),
-                )
-                Text(
-                    s.metric.shownTitle,
-                    style = NoopType.subhead,
-                    color = Palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    uiString(R.string.l10n_compare_screen_s_metric_format_s_realmin_unitsystem_0da2a1f2, s.metric.format(s.realMin, unitSystem, tempUnit), s.metric.format(s.realMax, unitSystem, tempUnit)),
-                    style = NoopType.captionNumber,
-                    color = Palette.textSecondary,
-                )
-            }
-            if (idx < series.size - 1) HorizontalDivider(color = Palette.hairline)
-        }
-    }
-}
-
 // MARK: - The core's reading
 
 /** Where the day shift is kept, the key the iPhone uses (`compare.shiftDays`). */
@@ -1419,16 +1377,16 @@ private fun PairScatter(points: List<kotlin.Pair<Double, Double>>, tint: Color, 
 // MARK: - Insight language (ported from CompareView)
 
 private fun insightSentence(p: PairResult): String {
-    val head = ("${p.a.metric.title} ↔ ${p.b.metric.title}: r = ${signedR(p.r)} " +
-        "(${strengthWord(p.r)} ${directionWord(p.r)}) over ${p.n} shared days.")
+    val head = StudioText.t("%@ ↔ %@: r = %@ (%@ %@) over %lld shared days.", p.a.metric.title, p.b.metric.title,
+        signedR(p.r), strengthWord(p.r), directionWord(p.r), p.n)
         .replace("  ", " ").replace(" )", ")")
     if (!p.clear) {
-        return "$head No clear relationship - they move largely independently."
+        return StudioText.t("%@ No clear relationship. They move largely independently.", head)
     }
     val aT = p.a.metric.title.lowercase()
     val bT = p.b.metric.title.lowercase()
-    val verb = if (p.r < 0) "tends to fall" else "tends to rise"
-    return "$head When $aT rises, $bT $verb - a ${strengthWord(p.r)} ${directionWord(p.r)} link."
+    return StudioText.t(if (p.r < 0) "%@ When %@ rises, %@ tends to fall, a %@ %@ link." else "%@ When %@ rises, %@ tends to rise, a %@ %@ link.",
+        head, aT, bT, strengthWord(p.r), directionWord(p.r))
 }
 
 private fun signedR(r: Double): String {
@@ -1439,22 +1397,17 @@ private fun signedR(r: Double): String {
 private fun strengthWord(r: Double): String {
     val a = abs(r)
     return when {
-        a < 0.1 -> "negligible"
-        a < 0.3 -> "weak"
-        a < 0.5 -> "moderate"
-        a < 0.7 -> "strong"
-        else -> "very strong"
+        a < 0.1 -> StudioText.t("negligible")
+        a < 0.3 -> StudioText.t("weak")
+        a < 0.5 -> StudioText.t("moderate")
+        a < 0.7 -> StudioText.t("strong")
+        else -> StudioText.t("very strong")
     }
 }
 
 private fun directionWord(r: Double): String {
     if (abs(r) < 0.1) return ""
-    return if (r >= 0) "positive" else "negative"
-}
-
-private fun correlationColor(r: Double): Color {
-    val base = if (r >= 0) Palette.statusPositive else Palette.statusCritical
-    return base.copy(alpha = 0.55f + 0.45f * abs(r).coerceAtMost(1.0).toFloat())
+    return StudioText.t(if (r >= 0) "positive" else "negative")
 }
 
 // MARK: - Empty-state note (replaces the macOS ComingSoon placeholder inline)

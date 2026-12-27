@@ -46,12 +46,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.BuildConfig
 import com.noop.analytics.Baselines
 import com.noop.analytics.BatteryEstimator
-import com.noop.analytics.HRVReadiness
-import com.noop.analytics.ReadinessTier
 import com.noop.ble.LiveState
 import com.noop.ble.PuffinExperiment
 import com.noop.ble.WhoopBleClient
 import com.noop.ble.WhoopModel
+import com.noop.core.CoreHrvWeek
 import com.noop.data.DailyMetric
 import com.noop.data.GravitySample
 import com.noop.data.HrSample
@@ -67,10 +66,12 @@ import com.noop.testcentre.TestDomain
 import com.noop.testcentre.TestMode
 import com.noop.testcentre.TestModeRegistry
 import com.noop.testcentre.TestReportFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /**
@@ -103,7 +104,10 @@ fun TestCentreScreen(vm: AppViewModel, onOpenGroundTruthCollector: () -> Unit = 
     }
     // Match the Settings `showFiveMGControls` gate exactly: pref OR a live-detected 5/MG this session, so a
     // 5/MG connected before its pref is written still sees the experimental block. (SettingsScreen.kt:346.)
-    val is5MG = selectedModelName == WhoopModel.WHOOP5_MG.name || live.whoop5Detected
+    // With a Health Connect watch as the active device the strap probes (connection, battery, the raw-data collector,
+    // the 5/MG diagnostics) have nothing to talk to, so they stay out of the page, as on iOS.
+    val watch = vm.watchActive()
+    val is5MG = (selectedModelName == WhoopModel.WHOOP5_MG.name || live.whoop5Detected) && !watch
     val puffinExperiment = remember { PuffinExperiment.from(context) }
     var protocolProbes by remember { mutableStateOf(puffinExperiment.isEnabled) }
     var passiveRawCapture by remember { mutableStateOf(puffinExperiment.isCaptureEnabled) }
@@ -174,6 +178,7 @@ fun TestCentreScreen(vm: AppViewModel, onOpenGroundTruthCollector: () -> Unit = 
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val modes = TestCentreLayout.visibleModes(is5MG)
+                    .filter { !watch || (it.domain != TestDomain.CONNECTION && it.domain != TestDomain.BATTERY) }
                 // Resolve each mode's active flag ONCE. `active()` is a pref read, and for UNIVERSAL it
                 // falls through to anyActive(), which sweeps every domain doing one each. The row below
                 // needs the same answer, so asking twice per recomposition would spend on this screen
@@ -240,7 +245,7 @@ fun TestCentreScreen(vm: AppViewModel, onOpenGroundTruthCollector: () -> Unit = 
         // --- Section 2: Diagnostic tools ---
         if (section == null || section == TestCentreSection.Diagnostics) DiagnosticToolsCard(vm)
 
-        if (section == null) SettingsSectionTC(
+        if (section == null && !watch) SettingsSectionTC(
             icon = Icons.AutoMirrored.Filled.DirectionsWalk,
             title = stringResource(R.string.ground_truth_title),
             blurb = stringResource(R.string.ground_truth_test_centre_desc),
@@ -249,7 +254,7 @@ fun TestCentreScreen(vm: AppViewModel, onOpenGroundTruthCollector: () -> Unit = 
             // iOS card says the same since 2026-11-15; a tester's first capture is what confirms it.
             if (!is5MG) {
                 Text(stringResource(R.string.ground_truth_40_unconfirmed),
-                     style = NoopType.caption, color = Palette.statusWarning)
+                     style = NoopType.caption, color = Palette.statusWarningForeground)
             }
             NoopButton(
                 text = stringResource(R.string.ground_truth_open),
@@ -1149,7 +1154,7 @@ private fun ExperimentalAlgorithmsCard(vm: AppViewModel) {
     var ppgHrSubLag by remember { mutableStateOf(puffin.ppgHrSubLagInterp) }
     var hrvReadiness by remember { mutableStateOf(puffin.hrvReadiness) }
     // The SAME nightly HRV series the recovery UI reads (repo-merged DailyMetric.avgHrv, oldest-first), fed
-    // into the pure HRVReadiness engine ONLY to render the toggle's own reading inline below — the default
+    // into the core's weekly reading ONLY to render the toggle's own reading inline below — the default
     // Charge ring / analyzeDay path is never touched, and this feeds no downstream gate.
     val recentDays by vm.recentDays.collectAsStateWithLifecycle()
     SettingsSectionTC(
@@ -1184,43 +1189,26 @@ private fun ExperimentalAlgorithmsCard(vm: AppViewModel) {
 }
 
 /**
- * Inline, opt-in HRV-readiness readout. Renders directly under the "HRV readiness (Plews/Altini)" toggle when
- * the flag is on, so the toggle's own effect is visible in place. Reads the SAME repo-merged nightly
- * [DailyMetric.avgHrv] series (oldest-first) the recovery UI has and runs it through the pure [HRVReadiness]
- * engine — it never touches the default Charge ring or analyzeDay. Below [HRVReadiness.MIN_NIGHTS] valid
- * nights it shows the honest calibrating count instead of a fabricated tier. Twin of the Swift
- * `hrvReadinessReadout`.
+ * The reading under the "HRV readiness (Plews/Altini)" toggle: the one the HRV page states ([CoreHrvWeek]), with the
+ * engine's extra note on a falling spread. It never touches the Charge ring. Twin of the Swift `hrvReadinessReadout`.
  */
 @Composable
 private fun HrvReadinessReadoutTC(days: List<DailyMetric>) {
-    // Memoize the pure evaluate + valid-night count against the day-list identity so it only recomputes when
-    // the series actually changes (not on every recomposition).
-    val (result, validCount) = remember(days) {
-        val cfg = Baselines.hrvCfg
-        val series = days.map { it.avgHrv }
-        val valid = series.count { v -> v != null && v >= cfg.minVal && v <= cfg.maxVal }
-        HRVReadiness.evaluate(series) to valid
+    val reading by produceState<CoreHrvWeek.Reading?>(null, days) {
+        value = withContext(Dispatchers.Default) {
+            CoreHrvWeek.read(days.mapNotNull { d -> d.avgHrv?.let { d.day to it } }, logicalDayNow().toString())
+        }
     }
+    val r = reading ?: return
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (result != null) {
-            val (word, color) = when (result.tier) {
-                ReadinessTier.PRIMED -> "primed" to Palette.statusPositive
-                ReadinessTier.NORMAL -> "normal" to Palette.textPrimary
-                ReadinessTier.SUPPRESSED -> "suppressed" to Palette.statusWarning
-            }
-            Text(uiString(R.string.l10n_test_centre_screen_hrv_readiness_experimental_word_a471930e, word), style = NoopType.subhead, color = color)
-            val base = result.baseline7Ms.roundToInt()
-            val lo = result.normalLowMs.roundToInt()
-            val hi = result.normalHighMs.roundToInt()
-            val watch = if (result.overreachingWatch) ", overreaching watch" else ""
+        Text(r.line, style = NoopType.subhead, color = Palette.textPrimary)
+        val week = r.weekMs
+        val low = r.lowMs
+        val high = r.highMs
+        if (week != null && low != null && high != null) {
+            val watch = if (r.overreachingWatch) ", overreaching watch" else ""
             Text(
-                uiString(R.string.l10n_test_centre_screen_7_night_baseline_base_ms_normal_43d9cfa6, base, lo, hi, watch),
-                style = NoopType.footnote, color = Palette.textTertiary,
-            )
-        } else {
-            Text(uiString(R.string.l10n_test_centre_screen_hrv_readiness_experimental_924f61bc), style = NoopType.subhead, color = Palette.textTertiary)
-            Text(
-                uiString(R.string.l10n_test_centre_screen_calibrating_validcount_hrvreadiness_min_nights_nights_c5b21706, validCount, HRVReadiness.MIN_NIGHTS),
+                uiString(R.string.l10n_test_centre_screen_7_night_baseline_base_ms_normal_43d9cfa6, week.roundToInt(), low.roundToInt(), high.roundToInt(), watch),
                 style = NoopType.footnote, color = Palette.textTertiary,
             )
         }
@@ -1272,7 +1260,7 @@ private fun ReportReviewDialog(
                     // ships a report a maintainer can't act on. Twin of the Swift review-sheet warning.
                     Text(
                         uiString(R.string.l10n_test_centre_screen_heads_up_this_test_mode_is_8b82ed69),
-                        style = NoopType.footnote, color = Palette.statusWarning,
+                        style = NoopType.footnote, color = Palette.statusWarningForeground,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }

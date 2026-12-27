@@ -131,4 +131,28 @@ final class ChartDifferentiationTests: XCTestCase {
         XCTAssertEqual(ChartDifferentiation.dashPattern(seriesIndex: -1),
                        ChartDifferentiation.dashPattern(seriesIndex: 1))
     }
+
+    // MARK: - Several series
+
+    /// Two weeks on one axis: the ranges must hold both, or the second line's tones run off the scale.
+    func testSeveralSeriesShareTheirAxes() {
+        let plan = AudioGraphPlan.series(title: "Charge", xLabel: "Day", yLabel: "Charge", named: [
+            .init(name: "This week", points: [.init(x: 1, y: 60, label: "b"), .init(x: 0, y: 50, label: "a")]),
+            .init(name: "Last week", points: [.init(x: 6, y: 90, label: "c")]),
+        ])
+        XCTAssertEqual(plan.points.map(\.label), ["a", "b"], "each series is stepped in time order")
+        XCTAssertEqual(plan.xRange, 0...6)
+        XCTAssertEqual(plan.yRange, 50...90)
+        XCTAssertEqual(plan.leadName, "This week")
+        XCTAssertEqual(plan.others.map(\.name), ["Last week"])
+    }
+
+    /// A week without a single value is no series: VoiceOver would announce a line that is not there.
+    func testAnEmptySeriesIsLeftOut() {
+        let plan = AudioGraphPlan.series(title: "Charge", xLabel: "Day", yLabel: "Charge", named: [
+            .init(name: "This week", points: [.init(x: 0, y: 50, label: "a")]), .init(name: "Last week", points: []),
+        ])
+        XCTAssertNil(plan.leadName)
+        XCTAssertTrue(plan.others.isEmpty)
+    }
 }

@@ -16,6 +16,9 @@ final class IntervalTemplateModel: ObservableObject {
     @Published private(set) var builtIns: [IntervalTemplate] = IntervalTemplate.builtIns
     @Published private(set) var own: [IntervalTemplate] = []
     @Published private(set) var studio: IntervalTemplate?
+    /// Today's guided workouts from the wearer's intervals.icu plan (`IntervalsICUPlan`), offered first. Read from
+    /// the kept plan against the current zones, so they show offline after the last fetch; empty until connected.
+    @Published private(set) var intervalsICU: [IntervalTemplate] = []
 
     func load(repo: Repository) async {
         guard let store = await repo.storeHandle() else { return }
@@ -30,6 +33,12 @@ final class IntervalTemplateModel: ObservableObject {
         }
         own = await IntervalLibrary.own(store: store)
         studio = await IntervalLibrary.studioToday(store: store)
+        if IntervalsICUApp.isConnected {
+            intervalsICU = await IntervalsICUPlan.templates(for: Date(), cache: IntervalsICUApp.planCache,
+                                                            zones: IntervalsICUApp.currentZones())
+        } else {
+            intervalsICU = []
+        }
     }
 
     func save(_ t: IntervalTemplate, repo: Repository) async {
@@ -46,7 +55,7 @@ final class IntervalTemplateModel: ObservableObject {
 
     func template(id: String) -> IntervalTemplate? {
         if studio?.id == id { return studio }
-        return (builtIns + own).first { $0.id == id }
+        return (intervalsICU + builtIns + own).first { $0.id == id }
     }
 }
 
@@ -67,6 +76,11 @@ struct IntervalStartPicker: View {
         VStack(alignment: .leading, spacing: NoopMetrics.space1) {
             Menu {
                 Button(IntervalText.none) { choose(nil) }
+                if !model.intervalsICU.isEmpty {
+                    Section(String(localized: "From intervals.icu")) {
+                        ForEach(model.intervalsICU) { t in Button(t.name) { choose(t) } }
+                    }
+                }
                 if let studio = model.studio {
                     Section { Button(IntervalText.name(studio)) { choose(studio) } }
                 }

@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import com.noop.analytics.LabMarkerCategory
 import com.noop.analytics.MarkerCatalog
+import com.noop.core.ImportFailures
+import com.noop.core.StudioText
 import com.noop.data.ImportSummary
 import com.noop.data.LabMarkerRow
 import com.noop.data.WhoopRepository
@@ -108,9 +110,9 @@ object LabMarkerCsvImport {
     ): ImportSummary {
         val bytes: ByteArray = try {
             context.contentResolver.openInputStream(uri)?.use { it.readCapped(MAX_BYTES) }
-                ?: throw IllegalStateException("Could not open input stream for $uri")
+                ?: throw java.io.FileNotFoundException()
         } catch (e: Exception) {
-            return ImportSummary.failure(SOURCE_LABEL, "Could not read CSV: ${e.message ?: "unknown error"}")
+            return ImportFailures.of(SOURCE_LABEL, ImportFailures.Source.MARKERS, e)
         }
 
         // Route a WHOOP biomarker export to its vendor parser (packed units, US 2-digit dates, a Status
@@ -135,13 +137,10 @@ object LabMarkerCsvImport {
             }
         }
         if (result.fileTooLarge) {
-            return ImportSummary.failure(SOURCE_LABEL, "That file is too large for a markers CSV import.")
+            return ImportFailures.of(SOURCE_LABEL, ImportFailures.Source.MARKERS, ImportFailures.Problem.TOO_LARGE)
         }
         if (result.rows.isEmpty()) {
-            return ImportSummary.failure(
-                SOURCE_LABEL,
-                "No usable rows found. Check the file has date, marker and value columns.",
-            )
+            return ImportFailures.of(SOURCE_LABEL, ImportFailures.Source.MARKERS, ImportFailures.Problem.NOTHING_USABLE)
         }
 
         val markerRows = result.rows.map { r ->
@@ -168,28 +167,21 @@ object LabMarkerCsvImport {
             counts = linkedMapOf("labMarker" to markerRows.size),
             firstDay = result.earliestDay,
             lastDay = result.latestDay,
-            message = buildString {
-                append("Imported ${result.importedReadings} reading")
-                if (result.importedReadings != 1) append("s")
-                append(" across ${result.distinctMarkers} marker")
-                if (result.distinctMarkers != 1) append("s")
-                if (result.earliestDay != null && result.latestDay != null &&
-                    result.earliestDay != result.latestDay
-                ) {
-                    append(" (${result.earliestDay} → ${result.latestDay})")
-                }
-                append(".")
-                if (result.skippedRows > 0) {
-                    append(" ${result.skippedRows} row")
-                    if (result.skippedRows != 1) append("s")
-                    append(" skipped.")
-                }
+            message = listOfNotNull(
+                StudioText.t("Imported %lld readings (%lld markers)", result.importedReadings, result.distinctMarkers),
+                when (result.skippedRows) {
+                    0 -> null
+                    1 -> StudioText.t("1 row skipped")
+                    else -> StudioText.t("%lld rows skipped", result.skippedRows)
+                },
                 // A vendor export's not-measured markers ("--" / "No Data Available") are absent by
                 // design, not malformed — report them apart so a clean import doesn't look broken.
-                if (result.notMeasured > 0) {
-                    append(" ${result.notMeasured} not measured.")
-                }
-            },
+                when (result.notMeasured) {
+                    0 -> null
+                    1 -> StudioText.t("1 not measured")
+                    else -> StudioText.t("%lld not measured", result.notMeasured)
+                },
+            ).joinToString(" · "),
         )
     }
 

@@ -49,9 +49,6 @@ enum OpenRouterCaching {
 }
 
 extension OpenRouterClient {
-    /// Satisfies the identically-named requirement on BOTH `OpenAICompatibleToolClient` and
-    /// `OpenAICompatibleStreamingClient` — one concrete method, so the tool loop and the streaming loop
-    /// cannot end up caching differently.
     func systemMessage(_ systemPrompt: String, model: String) -> [String: Any] {
         OpenRouterCaching.systemMessage(systemPrompt, model: model)
     }

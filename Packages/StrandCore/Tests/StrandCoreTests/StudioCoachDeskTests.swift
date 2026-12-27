@@ -84,6 +84,30 @@ final class StudioCoachDeskTests: XCTestCase {
         XCTAssertTrue(reply.contains("is unchanged"), reply)
     }
 
+    /// Plan S5.6: what the coach changed in a draft can be taken back, until the wearer starts the plan.
+    func testACoachChangeIsTakenBack() async throws {
+        let store = try await WhoopStore.inMemory()
+        _ = await StudioCoachDesk.propose(["plan": plan], store: store, env: env(now: 1_000), wearerMessage: nil)
+        let first = try await store.studioPlans().first
+        let before = try XCTUnwrap(first)
+        _ = await StudioCoachDesk.revise(
+            ["plan_id": before.id, "changes": [["op": "move_session", "week": 2, "session_id": "p1-s2", "weekday": "friday"]]],
+            store: store, env: env(now: 3_000))
+        let changes = try await store.trainingChanges()
+        XCTAssertEqual(changes.map(\.source), [.coach, .coach])
+        let revision = try XCTUnwrap(changes.first)
+        XCTAssertEqual(revision.planBefore, before.json)
+        let undone = try await store.undoTrainingChange(id: revision.id, now: 4_000)
+        XCTAssertTrue(undone)
+        let restored = try await store.studioPlan(id: before.id)
+        XCTAssertEqual(restored?.json, before.json)
+
+        _ = try await store.setStudioPlanStatus(id: before.id, .active, now: 5_000)
+        let made = try XCTUnwrap(changes.last)
+        let refused = try await store.undoTrainingChange(id: made.id, now: 6_000)
+        XCTAssertFalse(refused, "a started plan is the wearer's")
+    }
+
     func testImportKeepsTheSourceTextAndMarksTheOrigin() async throws {
         let store = try await WhoopStore.inMemory()
         _ = await StudioCoachDesk.importPlan(["plan": plan, "source_text": "Mon: squats 3x8\nThu: easy run 35'"],

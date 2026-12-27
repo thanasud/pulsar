@@ -1,5 +1,6 @@
 import XCTest
 @testable import NoopCore
+import StrandAnalytics
 import StrandCore
 import StrandTraining
 import WhoopStore
@@ -265,5 +266,59 @@ final class CoreTrainingTests: XCTestCase {
         XCTAssertEqual(rpe[next.id.uuidString]?.effortValue, 9.5)
         let off = await CoreTraining.previousSets(store: store, reader: reader, dismissedWorkoutSpans: [], effortScale: "off")
         XCTAssertNil(off[next.id.uuidString]?.effortScale)
+    }
+
+    /// The first time with an exercise and a taken machine, as Android's logger asks for them.
+    func testTheLoggerHelpsWithANewExerciseAndATakenMachine() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("first-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try await WhoopStore(path: dir.appendingPathComponent("s.sqlite").path)
+        let reader = StoreReader(store: store, activeDeviceId: "my-whoop", registeredWhoopIds: [])
+        let bench = "noop:barbell-bench-press", row = "noop:lat-pulldown"
+        _ = await CoreTraining.startDraft(reader: reader, routineIds: [], dismissedWorkoutSpans: [])
+        _ = await CoreTraining.changeDraft(store: store, args: ["change": "addExercise", "exerciseId": bench])
+        let two = await CoreTraining.changeDraft(store: store, args: ["change": "addExercise", "exerciseId": row])
+        let first = try XCTUnwrap(two?.exercises.first)
+        let new = await CoreTraining.newExercises(store: store, reader: reader, dismissedWorkoutSpans: [])
+        XCTAssertEqual(Set(new), Set((two?.exercises ?? []).map(\.exerciseId)))
+        let lines = await CoreTraining.firstTimeLines(store: store, new: new)
+        XCTAssertEqual(lines[first.id.uuidString], LoggerHelpText.firstTime(.startWithBar))
+
+        let answer = await CoreTraining.whileTaken(store: store, reader: reader, entry: first.id.uuidString, equipment: [],
+                                                   today: "2026-12-24", dismissedWorkoutSpans: [])
+        let taken = try XCTUnwrap(answer)
+        XCTAssertFalse(taken.suggestions.isEmpty)
+        XCTAssertFalse(taken.suggestions.contains { $0[0] == bench || $0[0] == row })
+        XCTAssertNotNil(taken.doLater)
+        let later = await CoreTraining.changeDraft(store: store, args: ["change": "postponeExercise", "exercise": first.id.uuidString])
+        XCTAssertEqual(later?.exercises.last?.id, first.id)
+        let last = await CoreTraining.whileTaken(store: store, reader: reader, entry: first.id.uuidString, equipment: [],
+                                                 today: "2026-12-24", dismissedWorkoutSpans: [])
+        XCTAssertNil(last?.doLater, "it already stands last")
+
+        // Logged once, the exercise is known: no line next time, and a swap to it opens on what was lifted.
+        let set = try XCTUnwrap(later?.exercises.last?.sets.first)
+        _ = await CoreTraining.changeDraft(store: store, args: ["change": "set", "exercise": first.id.uuidString,
+                                                                "set": set.id.uuidString, "weightKg": 70, "reps": 6, "done": true])
+        let finished = await CoreTraining.finishDraft(store: store, sessionRPE: nil).workout
+        let id = try XCTUnwrap(finished).id
+        _ = await CoreTraining.startDraft(reader: reader, routineIds: [], dismissedWorkoutSpans: [])
+        let again = await CoreTraining.changeDraft(store: store, args: ["change": "addExercise", "exerciseId": row])
+        let known = await CoreTraining.newExercises(store: store, reader: reader, dismissedWorkoutSpans: [])
+        XCTAssertFalse(known.contains(first.exerciseId))
+        let entry = try XCTUnwrap(again?.exercises.first)
+        let swapped = await CoreTraining.changeDraft(store: store, args: ["change": "replaceExercise", "exercise": entry.id.uuidString,
+                                                                          "exerciseId": bench], reader: reader)
+        XCTAssertEqual(swapped?.exercises.first?.sets.first?.weightKg, 70)
+
+        // The session just finished closes on one sentence; the same session a week later does not.
+        let zones = HRZones.zones(bpmEdges: [100, 120, 140, 160, 180, 200], maxHR: 200)
+        let page = await CoreTrainingSession.read(reader: reader, id: "noop-native:" + id.uuidString, zoneSet: zones, dismissed: [])
+        XCTAssertEqual(page?.takeaway, SessionTakeawayText.line(.firstStrength))
+        let old = await CoreTrainingSession.read(reader: reader, id: "noop-native:" + id.uuidString, zoneSet: zones, dismissed: [],
+                                                 now: Int(Date().timeIntervalSince1970) + 7 * 86_400)
+        XCTAssertNotNil(old)
+        XCTAssertNil(old?.takeaway)
     }
 }

@@ -18,4 +18,9 @@ extension Color {
     static let systemPink   = Color(light: "#FF2D55", dark: "#FF375F")
     static let systemBrown  = Color(light: "#A2845E", dark: "#AC8E68")
     static let systemGray   = Color(light: "#8E8E93", dark: "#98989D")
+    // Menu tiles only: Apple's teal, mint and cyan one step deeper, so a white symbol stands on them and they read as
+    // strong as blue or orange beside them in a menu (owner, 2026-12-18). Charts and identity icons keep Apple's own.
+    static let menuTileTeal = Color(light: "#0E9AB5", dark: "#1FA6C0")
+    static let menuTileMint = Color(light: "#00ADA5", dark: "#1DB8B0")
+    static let menuTileCyan = Color(light: "#1E96D9", dark: "#2EA6E6")
 }

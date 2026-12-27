@@ -1,5 +1,6 @@
 import Foundation
 import StrandAnalytics
+import StrandCore
 
 /// The data's own notices on the new design's Today timeline (2026-11-07): the Momentum signals that are
 /// worth an entry, plus the strap that has not yet handed over the night. One feed instead of a banner, a
@@ -28,7 +29,7 @@ enum ForgeNotices {
     static func topic(for kind: MomentumKind) -> TimelineFeed.Topic? {
         switch kind {
         case .healthAlert, .hrvTrend: return .bodySignals
-        case .strapBattery: return .device
+        case .strapBattery, .caughtUp: return .device
         case .restDayNeeded, .planDeviation: return .load
         case .sleepCatchUp: return .sleep
         case .milestone, .weightMilestone, .streak, .weeklyTrainingGoal: return .goals
@@ -46,9 +47,10 @@ enum ForgeNotices {
         }
     }
 
-    /// A reached milestone or a streak is its own news each time; a warning stays a warning while it lasts.
+    /// A reached milestone or a streak is its own news each time; a warning stays a warning while it lasts. A strap
+    /// catching up on missed nights is news once per catch-up (`LifeEvents`), whatever the strap said that week.
     static func isEvent(_ kind: MomentumKind) -> Bool {
-        kind == .milestone || kind == .weightMilestone || kind == .streak
+        kind == .milestone || kind == .weightMilestone || kind == .streak || kind == .caughtUp
     }
 
     static func key(_ message: MomentumMessage, day: String = LogicalDay.key(Date())) -> String {
@@ -63,7 +65,7 @@ enum ForgeNotices {
         case .some(.chargeBreakdown): return .charge
         case .some(.goalJourney): return .goals
         case .some(.plan): return .plan
-        case .some(.liveSession), .some(.none), nil: return .none
+        case .some(.liveSession), .some(.none), .some(.morningLetter), .some(.journalYesterday), nil: return .none
         }
     }
 

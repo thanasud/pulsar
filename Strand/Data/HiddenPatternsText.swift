@@ -32,13 +32,17 @@ enum HiddenPatternsText {
         let rows: [Row]
     }
 
+    /// `daysUntilSearch` is how many days of history the first search still needs (`HiddenPatterns.daysUntilFirstSearch`,
+    /// the rule the search itself applies), so the empty card says what is missing; nil or 0 keeps the general line.
     static func words(_ stored: [HiddenPatternRow], reactions: [String: HiddenPatternsPass.Reaction],
-                      name: (String) -> String) -> Words {
+                      daysUntilSearch: Int? = nil, name: (String) -> String) -> Words {
         Words(title: String(localized: "Hidden patterns"),
               toggle: String(localized: "Show hidden patterns"),
               toggleCaption: String(localized: "What the weekly search found in your own data. For testing: nothing of it reaches the coach yet."),
               intro: String(localized: "Each day with a factor is compared with the most similar day without it. A find counts only once the five occasions after it agree."),
-              empty: String(localized: "Nothing found yet. The search runs once a week and needs a few months of days."),
+              empty: (daysUntilSearch ?? 0) > 0
+                ? String(localized: "Nothing found yet. The first search needs \(daysUntilSearch ?? 0) more days of history.")
+                : String(localized: "Nothing found yet. The search runs once a week and needs a few months of days."),
               question: String(localized: "Did you know that already?"),
               knew: String(localized: "I knew"),
               new: String(localized: "New to me"),
@@ -146,6 +150,7 @@ enum HiddenPatternsText {
         parse.dateFormat = "yyyy-MM-dd"
         guard let date = parse.date(from: day) else { return day }
         let show = DateFormatter()
+        show.locale = AppLanguage.activeLocale
         show.dateStyle = .medium
         show.timeStyle = .none
         return show.string(from: date)

@@ -20,6 +20,7 @@
       "screenshotURLs": [],
       "versions": [
         {
+<<<<<<< HEAD
           "version": "13.1.5",
           "buildVersion": "340",
           "date": "2026-12-26",
@@ -27,6 +28,24 @@
           "downloadURL": "https://github.com/thanasud/pulsar/releases/download/v13.1.5/Pulsar-13.1.5.ipa",
           "size": 59702608,
           "minOSVersion": "26.0"
+=======
+          "version": "13.1.1",
+          "buildVersion": "336",
+          "date": "2026-12-16",
+          "localizedDescription": "NOOP Forge 13.1.1. See the release notes for what changed.",
+          "downloadURL": "https://github.com/DX23876/noop_forge/releases/download/v13.1.1-dx/NOOP-ios-unsigned-v13.1.1-dx.ipa",
+          "size": 194690957,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "13.1.0",
+          "buildVersion": "335",
+          "date": "2026-12-14",
+          "localizedDescription": "NOOP Forge 13.1.0. See the release notes for what changed.",
+          "downloadURL": "https://github.com/DX23876/noop_forge/releases/download/v13.1.0-dx/NOOP-ios-unsigned-v13.1.0-dx.ipa",
+          "size": 194260449,
+          "minOSVersion": "17.0"
+>>>>>>> v13.2.0-dx
         },
         {
           "version": "13.1.4",
@@ -68,6 +87,7 @@
           "NSHealthUpdateUsageDescription": "Pulsar writes the metrics it computes from your strap back into Apple Health, on-device and only when you allow it."
         }
       },
+<<<<<<< HEAD
       "version": "13.1.5",
       "buildVersion": "340",
       "versionDate": "2026-12-26",
@@ -75,6 +95,15 @@
       "downloadURL": "https://github.com/thanasud/pulsar/releases/download/v13.1.5/Pulsar-13.1.5.ipa",
       "size": 59702608,
       "minOSVersion": "26.0"
+=======
+      "version": "13.1.1",
+      "buildVersion": "336",
+      "versionDate": "2026-12-16",
+      "versionDescription": "NOOP Forge 13.1.1. See the release notes for what changed.",
+      "downloadURL": "https://github.com/DX23876/noop_forge/releases/download/v13.1.1-dx/NOOP-ios-unsigned-v13.1.1-dx.ipa",
+      "size": 194690957,
+      "minOSVersion": "17.0"
+>>>>>>> v13.2.0-dx
     }
   ]
 }

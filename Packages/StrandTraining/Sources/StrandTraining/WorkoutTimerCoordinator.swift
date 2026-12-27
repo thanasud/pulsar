@@ -20,7 +20,9 @@ public enum WorkoutTimerCoordinator {
     }
 
     public static func pause(_ timer: WorkoutTimerState, now: Int) -> WorkoutTimerState {
+        guard timer.pausedRemainingSeconds == nil else { return timer }
         var value = timer
+        value.carriedSeconds = (timer.carriedSeconds ?? 0) + max(0, now - timer.startedAtTs)
         value.pausedRemainingSeconds = remaining(timer, now: now)
         return value
     }
@@ -37,6 +39,9 @@ public enum WorkoutTimerCoordinator {
     public static func adjust(_ timer: WorkoutTimerState, by seconds: Int, now: Int) -> WorkoutTimerState {
         let adjusted = max(1, remaining(timer, now: now) + seconds)
         var value = timer
+        if timer.pausedRemainingSeconds == nil {
+            value.carriedSeconds = (timer.carriedSeconds ?? 0) + max(0, now - timer.startedAtTs)
+        }
         value.startedAtTs = now
         value.endsAtTs = now + adjusted
         value.pausedRemainingSeconds = timer.pausedRemainingSeconds == nil ? nil : adjusted

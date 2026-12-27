@@ -42,7 +42,7 @@ struct DietChangeCard: View {
         .forgeCard(padding: 14)
     }
 
-    private var today: String { Repository.localDayKey(.now) }
+    private var today: String { Repository.logicalDayKey(.now) }
 
     private var lines: [String] {
         var out: [String] = []

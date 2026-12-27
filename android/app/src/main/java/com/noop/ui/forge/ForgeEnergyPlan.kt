@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import com.noop.R
+import com.noop.core.CoreDietPlan
 import com.noop.core.CoreEnergyPlan
 import com.noop.core.CoreRead
 import kotlinx.coroutines.Dispatchers
@@ -51,17 +52,20 @@ internal fun ForgeEnergyPlanPage(onBack: () -> Unit, onDetail: () -> Unit = {}) 
     var plan by remember { mutableStateOf<CoreEnergyPlan.Plan?>(null) }
     var revision by remember { mutableIntStateOf(0) }
     var loaded by remember { mutableStateOf(false) }
+    // The diet plan's pace while one runs: it sets the pace then, and the rate below is locked (`FoodGoalAuthority`).
+    var dietPace by remember { mutableStateOf<Double?>(null) }
     LaunchedEffect(revision) {
         plan = withContext(Dispatchers.IO) { CoreRead.open(context); CoreEnergyPlan.plan(context, dismissedTrainingWorkouts(context)) }
+        dietPace = withContext(Dispatchers.IO) { CoreDietPlan.load(context)?.let { CoreDietPlan.paceKgPerWeek(it, dietPerson(context)) } }
         loaded = true
     }
     fun change(block: () -> Unit) { scope.launch { withContext(Dispatchers.IO) { block() }; revision++ } }
     SettingsColumn {
-        PageTitle(stringResource(R.string.forge_energy_title), onBack)
+        PageTitle(stringResource(R.string.f_energy_plan), onBack)
         val p = plan
         if (p == null || !p.available) {
-            Text(stringResource(if (loaded) R.string.forge_goals_no_data_yet else R.string.forge_goals_loading),
-                 style = Forge.type.body, color = Forge.sceneInk.secondary)
+            if (!loaded) ForgePageLoading(3)
+            else Text(stringResource(R.string.forge_goals_no_data_yet), style = Forge.type.body, color = Forge.sceneInk.secondary)
             return@SettingsColumn
         }
         ForgeTitledCard(title = null, blurb = null) {
@@ -74,7 +78,7 @@ internal fun ForgeEnergyPlanPage(onBack: () -> Unit, onDetail: () -> Unit = {}) 
                 done(ok); if (ok) revision++
             }
         })
-        TargetCard(p) { rate -> change { CoreEnergyPlan.setTargetKgPerWeek(context, rate) } }
+        TargetCard(p, dietPace) { rate -> change { CoreEnergyPlan.setTargetKgPerWeek(context, rate) } }
         ActivityCard(p) { level -> change { CoreEnergyPlan.setActivity(context, level) } }
         var enteringMeasured by remember { mutableStateOf(false) }
         FormulaCard(p, onMeasured = { enteringMeasured = true }) { formula -> change { CoreEnergyPlan.switchFormula(context, formula) } }
@@ -103,6 +107,7 @@ private fun MeasuredBasalDialog(p: CoreEnergyPlan.Plan, onDismiss: () -> Unit, o
     var day by remember { mutableStateOf(p.measuredBasalDay?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } ?: java.time.LocalDate.now()) }
     var pickingDay by remember { mutableStateOf(false) }
     var farRate by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     val kcal = text.trim().replace(',', '.').toDoubleOrNull()
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
@@ -121,8 +126,11 @@ private fun MeasuredBasalDialog(p: CoreEnergyPlan.Plan, onDismiss: () -> Unit, o
         confirmButton = {
             androidx.compose.material3.TextButton(enabled = kcal != null, onClick = {
                 val value = kcal ?: return@TextButton
-                val rate = CoreEnergyPlan.measuredRate(context, value, day.toString()) ?: return@TextButton
-                if (rate.second) onSave(rate.first) else farRate = rate.first
+                val measuredOn = day.toString()
+                scope.launch {
+                    val rate = withContext(Dispatchers.IO) { CoreEnergyPlan.measuredRate(context, value, measuredOn) } ?: return@launch
+                    if (rate.second) onSave(rate.first) else farRate = rate.first
+                }
             }) { Text(stringResource(R.string.forge_energy_rmr_save)) }
         },
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.forge_energy_rmr_cancel)) } },
@@ -228,13 +236,23 @@ private fun TodayCard(p: CoreEnergyPlan.Plan, onSave: (Double, (Boolean) -> Unit
 }
 
 @Composable
-private fun TargetCard(p: CoreEnergyPlan.Plan, onRate: (Double) -> Unit) {
-    val rate = p.targetKgPerWeek
-    val label = when {
-        rate == 0.0 -> stringResource(R.string.forge_energy_hold)
+private fun TargetCard(p: CoreEnergyPlan.Plan, dietPace: Double?, onRate: (Double) -> Unit) {
+    @Composable fun label(rate: Double) = when {
+        abs(rate) < 0.025 -> stringResource(R.string.forge_energy_hold)
         rate < 0 -> stringResource(R.string.forge_energy_lose, rateText(-rate))
         else -> stringResource(R.string.forge_energy_gain, rateText(rate))
     }
+    if (dietPace != null) {
+        // A diet plan sets the pace while it runs; this rate acts again once the plan ends.
+        ForgeTitledCard(title = null, blurb = null) {
+            SettingRow(label(dietPace)) {}
+            Text(stringResource(R.string.forge_energy_pace_from_plan), style = Forge.type.caption,
+                 color = Forge.colors.textSecondary)
+        }
+        return
+    }
+    val rate = p.targetKgPerWeek
+    val label = label(rate)
     ForgeTitledCard(title = null, blurb = null) {
         SettingRow(label) {
             Stepper(rateText(rate), onMinus = { onRate((rate - 0.25).coerceAtLeast(-1.0)) }, onPlus = { onRate((rate + 0.25).coerceAtMost(0.5)) })

@@ -126,13 +126,7 @@ extension Repository {
         let sessionsByDay = await loggedSessionsByDay(days: days)
         // Resolve body mass separately for every day. Using today's profile weight for history leaks
         // future information backwards and can rewrite old calorie totals after a new weigh-in.
-        let weightObservations = await weightSeries(days: max(days + 100, 100)).compactMap { point in
-            WeightSeries.date(forDay: point.day).map {
-                CausalWeightObservation(
-                    timestamp: Int($0.timeIntervalSince1970), weightKg: point.value,
-                    source: point.source == .manual ? .manual : .health)
-            }
-        }
+        let weightPoints = await weightSeries(days: max(days + 100, 100))
 
         let calendar = Calendar.current
         let cutoffDate = calendar.date(byAdding: .day, value: -max(0, days), to: now) ?? now
@@ -161,7 +155,10 @@ extension Repository {
         //
         // Once per day per session, and cheap when there is nothing to do: the refresh reads today's
         // heart-rate buckets and returns immediately when the strap has not offloaded any.
-        if derivedByDay[todayKey] == nil, repairedTodayEnergyOn != todayKey {
+        // A watch wearer's day without a model row is one only the watch measured, which takes the watch's own
+        // calories (`EnergyModelRefresh.watchOnlyDays`); asking the model to price it would change nothing.
+        let watchActive = HealthPlatformDevice.isHealthPlatform(deviceId)
+        if derivedByDay[todayKey] == nil, repairedTodayEnergyOn != todayKey, !watchActive {
             repairedTodayEnergyOn = todayKey
             await refreshWhoopEnergyModel(days: 1, profile: profile)
             derivedByDay = await derivedRows()
@@ -194,18 +191,35 @@ extension Repository {
         var inputs = EnergySummaryPreparation.Inputs(
             appleByDay: appleByDay, strapByDay: strapByDay, derivedByDay: derivedByDay,
             strapActiveByDay: strapActiveByDay, stepHoursByDay: stepHoursByDay,
-            sessionsByDay: sessionsByDay, weightObservations: weightObservations,
+            sessionsByDay: sessionsByDay, weightObservations: [],
             calibrationStatus: calibration.status, calibrationFactor: calibrationFactor,
             shape: shape, adaptivePrior: adaptivePrior, appleCoverageByDay: appleCoverageByDay,
             stride: appleReference.stride)
         // The scale's correction (`BurnCorrection`), from the day the wearer agreed to it.
         inputs.scaleCorrection = EnergyPlanStore.scaleCorrection
+        if watchActive {
+            inputs.watchOnlyDays = Set(strapByDay.keys).union([todayKey]).subtracting(derivedByDay.keys)
+        }
         // What digesting each completely logged day cost; the rest take the standard tenth (`Digestion`).
         if let store {
             inputs.digestionByDay = await NutritionReads.digestionByDay(store: store, from: cutoff, to: todayKey)
         }
-        return EnergySummaryPreparation.summaries(inputs, profile: profile, hrMax: strainProfile?.hrMax,
-            now: now, calendar: calendar, bodyFatOn: bodyFatOn)
+        // Priced off the main actor: a goal refresh asks for 400 days, the widget and Today ask on every data
+        // refresh, and everything below is pure over the rows just read.
+        let gathered = inputs
+        let hrMax = strainProfile?.hrMax
+        return await Task.detached(priority: .utility) {
+            var source = gathered
+            source.weightObservations = weightPoints.compactMap { point in
+                WeightSeries.date(forDay: point.day).map {
+                    CausalWeightObservation(
+                        timestamp: Int($0.timeIntervalSince1970), weightKg: point.value,
+                        source: point.source == .manual ? .manual : .health)
+                }
+            }
+            return EnergySummaryPreparation.summaries(source, profile: profile, hrMax: hrMax,
+                now: now, calendar: calendar, bodyFatOn: bodyFatOn)
+        }.value
     }
 
     // MARK: - The scale's look at the strap (owner decisions 2026-11-27, Q10, Q20 to Q23, Q33)
@@ -262,52 +276,6 @@ extension Repository {
     func todayEnergy(profile: UserProfile) async -> DailyEnergySummary? {
         let todayKey = Self.localDayKey(Date())
         return await energySummaries(days: 2, profile: profile).last { $0.day == todayKey }
-    }
-
-    /// Cumulative v5 output for the current day. Basal accrues continuously from midnight while
-    /// active energy comes only from the persisted, context-qualified five-minute buckets.
-    func todayEnergyTimeline(profile: UserProfile, now: Date = Date()) async
-        -> [EnergyTimelinePoint] {
-        var profile = profile
-        profile.bodyFatPercent = await bodyFatResolver(for: profile.basalFormula)(Self.localDayKey(now))
-        guard let store = await storeHandle(),
-              let bmr = Calories.bmrKcalPerDay(profile: profile) else { return [] }
-        let calendar = Calendar.current
-        let day = Self.localDayKey(now)
-        let start = calendar.startOfDay(for: now)
-        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
-        let duration = end.timeIntervalSince(start)
-        let rows = (try? await store.whoopEnergyBuckets(deviceId: deviceId, day: day)) ?? []
-        guard !rows.isEmpty else { return [] }
-        let calibration = await energyCalibrationState(store: store)
-        let activeFactor = calibration.status == .active ? (calibration.factor ?? 1) : 1
-        // The day's everyday share as the headline total carries it: the buckets' own share plus the awake
-        // time no bucket represented. The buckets' running share is scaled up to it, so the curve ends on
-        // the same figure the day's total shows instead of a second, smaller one.
-        let counted = rows.filter { $0.bucketStart < Int(now.timeIntervalSince1970) }
-        let bucketEveryday = counted.reduce(0) { $0 + $1.everydayKcal }
-        let dayEveryday = (try? await store.whoopDailyEnergy(deviceId: deviceId, from: day, to: day))?
-            .first { $0.modelVersion == WhoopDailyEnergyEstimate.modelVersion }
-            .map { WhoopEnergyModel.everydayKcal(basalPerSecond: bmr / 86_400, seconds: Double($0.everydaySeconds)) }
-        let everydayScale = bucketEveryday > 0 ? max(1, (dayEveryday ?? bucketEveryday) / bucketEveryday) : 1
-        var active = 0.0
-        var everyday = 0.0
-        var points = [EnergyTimelinePoint(timestamp: start, basalKcal: 0, activeKcal: 0)]
-        for row in counted {
-            active += row.activeKcal * activeFactor
-            everyday += row.everydayKcal * everydayScale
-            let bucketEnd = min(now, Date(timeIntervalSince1970:
-                TimeInterval(row.bucketStart + row.durationSeconds)))
-            let elapsed = min(duration, max(0, bucketEnd.timeIntervalSince(start)))
-            points.append(.init(timestamp: bucketEnd, basalKcal: bmr * elapsed / duration,
-                                activeKcal: active, everydayKcal: everyday))
-        }
-        let elapsed = min(duration, max(0, now.timeIntervalSince(start)))
-        if points.last?.timestamp != now {
-            points.append(.init(timestamp: now, basalKcal: bmr * elapsed / duration,
-                                activeKcal: active, everydayKcal: everyday))
-        }
-        return points
     }
 
     // MARK: - Burn rate
@@ -371,14 +339,6 @@ extension Repository {
         return result
     }
 
-    /// What the strap energy model charged for each session that recorded no energy of its own,
-    /// keyed by `WorkoutEnergyDisplay.key(_:)`. Sessions it cannot answer for are absent; the tile then
-    /// falls back to the heart-rate and activity-table estimates as before.
-    ///
-    /// Only days whose stored model row is the CURRENT generation are read: a superseded day still
-    /// holds buckets priced under the previous inclusion rules, which is the exact disagreement this
-    /// exists to remove. `maxDays` bounds the bucket reads for a long list — rows arrive newest first,
-    /// so it is the oldest sessions that keep their fallback.
     /// Records where a saved manual row's energy came from (`workoutEnergySource`).
     ///
     /// A figure the save left unchanged keeps the source it had, so editing a computed walk's notes does
@@ -476,20 +436,12 @@ extension Repository {
         return await EnergyCorrections.peakMETByDay(store: store, deviceId: deviceId, fromDay: fromDay, toDay: toDay)
     }
 
+    /// What the strap energy model charged for each session without energy of its own (`StrapSessionEnergy`).
     func strapSessionEnergy(for rows: [WorkoutRow], maxDays: Int = 120) async -> [String: Double] {
-        let candidates = rows.filter { row in
-            row.endTs > row.startTs && !(row.energyKcal.map { $0.isFinite && $0 > 0 } ?? false)
-        }
-        guard !candidates.isEmpty, let store = await storeHandle(),
-              let earliest = candidates.map(\.startTs).min(),
-              let latest = candidates.map({ $0.endTs - 1 }).max() else { return [:] }
-        func dayKey(_ ts: Int) -> String { Self.localDayKey(Date(timeIntervalSince1970: TimeInterval(ts))) }
-        let current = Set(((try? await store.whoopDailyEnergy(
-            deviceId: deviceId, from: dayKey(earliest), to: dayKey(latest))) ?? [])
-            .filter { $0.modelVersion == WhoopDailyEnergyEstimate.modelVersion }
-            .map(\.day))
-        guard !current.isEmpty else { return [:] }
+        guard rows.contains(where: { !($0.energyKcal.map { $0.isFinite && $0 > 0 } ?? false) }),
+              let store = await storeHandle() else { return [:] }
         let calibration = await energyCalibrationState(store: store)
+<<<<<<< HEAD
         let activeFactor = calibration.status == .active ? (calibration.factor ?? 1) : 1
 
         let partLinks = (try? await store.workoutParts(from: earliest, to: latest)) ?? [:]
@@ -527,6 +479,11 @@ extension Repository {
             }
         }
         return result
+=======
+        return await StrapSessionEnergy.kcal(for: rows, store: store, deviceId: deviceId,
+                                             activeFactor: calibration.status == .active ? (calibration.factor ?? 1) : 1,
+                                             maxDays: maxDays)
+>>>>>>> v13.2.0-dx
     }
 
     /// The median rate curve over the `windowDays` days BEFORE `day`, or nil when too few of them
@@ -712,9 +669,6 @@ extension Repository {
         guard UserDefaults.standard.bool(forKey: Self.energyHealthRefreshPendingKey) else { return }
         await refreshWhoopEnergyModelAfterHealthSync(profile: profile)
     }
-
-    /// The shortest refresh window the opt-in Watch calibration refits from: the Health-sync window.
-    static let energyCalibrationFitMinimumDays = EnergyModelRefresh.calibrationFitMinimumDays
 
     /// Whether a Health-sync refresh already ran within the interval. A clock moved backwards does not
     /// count as recent, so a wrong wall clock can never stop the refresh for good.
@@ -924,14 +878,6 @@ extension Repository {
         return await EnergySummaryStoreReads.appleReference(reader: storeReader(store), days: days, now: Date())
     }
 
-    /// Real local-day bounds for the energy engine. Calendar arithmetic is essential here: daylight-
-    /// saving transitions produce 23- and 25-hour days, for which a fixed 86,400 denominator makes both
-    /// basal accrual and the active-energy projection wrong.
-    nonisolated static func energyDayContext(day: String, now: Date = Date(),
-                                             calendar: Calendar = .current) -> EnergyEngine.DayContext {
-        EnergySummaryPreparation.dayContext(day: day, now: now, calendar: calendar)
-    }
-
     /// The `UserProfile` the analytics package expects, from the app's `ProfileStore`. One conversion
     /// site, so the BMR behind the energy card and the BMR behind a workout's calories are the same
     /// person. Main-actor isolated because `ProfileStore` is — callers read it where they already
@@ -950,7 +896,7 @@ extension Repository {
 
     /// The body fat in force on a day, for Katch–McArdle; a resolver that answers nil without reading
     /// anything for every other formula.
-    func bodyFatResolver(for formula: BasalFormula) async -> (String) -> Double? {
+    func bodyFatResolver(for formula: BasalFormula) async -> @Sendable (String) -> Double? {
         guard formula.needsBodyFat else { return { _ in nil } }
         let metrics = await bodyMetrics()
         return { metrics.asOf("body_fat", day: $0)?.value }

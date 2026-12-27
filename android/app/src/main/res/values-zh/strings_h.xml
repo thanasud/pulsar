@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="forge_h_usual_from_nights">
+        <item quantity="other">通常为%1$s，依据 %2$d 晚</item>
+    </plurals>
+    <string name="forge_h_tomorrow_title">明天早晨</string>
+    <string name="forge_h_tomorrow_range">%1$s可能在 %2$d 到 %3$d 之间</string>
+    <string name="forge_h_tomorrow_about">约</string>
+    <plurals name="forge_h_tomorrow_assumes_nights">
+        <item quantity="other">如果你今晚睡约%1$s，和最近 %2$d 晚一样。</item>
+    </plurals>
+    <string name="forge_h_tomorrow_assumes_last_night">如果你今晚睡约%1$s，和昨晚一样。</string>
+    <string name="forge_h_tomorrow_assumes_need">如果你今晚睡约%1$s，即你的睡眠需求。</string>
+    <plurals name="forge_h_tomorrow_estimate_from">
+        <item quantity="other">根据今天的 Effort 和你最近 %1$d 个已评分夜晚得出的估算，并非实测。</item>
+    </plurals>
+    <string name="forge_h_tomorrow_estimate_from_last_night">根据今天的 Effort 和你最近一个已评分夜晚得出的估算，并非实测。</string>
+    <string name="forge_h_tomorrow_building">随着夜晚增多，范围会变窄。</string>
+    <string name="forge_h_tomorrow_spoken">%1$s，估算。%2$s。%3$s</string>
+    <string name="forge_h_partly_measured">部分已测量</string>
+    <string name="forge_h_partly_measured_body">这一晚只有 %1$d%% 有睡眠阶段数据。阶段合计只涵盖这部分时间。</string>
+    <string name="forge_h_may_be_incomplete">可能不完整</string>
+    <string name="forge_h_may_be_incomplete_body">你的手环整晚记录到的活动很少，所以这一晚的时长可能偏短。请确保手环已完全同步；数字保持原样。</string>
+    <string name="forge_h_rough_stages">这一晚的活动记录断断续续，所以睡眠阶段只是粗略估算。</string>
+    <string name="forge_h_source_whoop_import">来自你的 WHOOP 导出</string>
+    <string name="forge_h_source_device_stages">睡眠阶段取自你的 Oura 戒指的记录</string>
+    <string name="forge_h_source_on_device">在这部手机上根据你的手环数据计算得出</string>
+    <string name="forge_h_hr_title">夜间前后的心率</string>
+    <string name="forge_h_hr_before_sleep">入睡前</string>
+    <string name="forge_h_hr_asleep">睡眠中</string>
+    <plurals name="forge_h_hr_pre_about">
+        <item quantity="other">入睡前半小时与你平常的 %1$d 相近，依据 %2$d 晚。</item>
+    </plurals>
+    <plurals name="forge_h_hr_pre_above">
+        <item quantity="other">入睡前半小时比你平常的 %2$d 高 %1$d，依据 %3$d 晚。</item>
+    </plurals>
+    <plurals name="forge_h_hr_pre_below">
+        <item quantity="other">入睡前半小时比你平常的 %2$d 低 %1$d，依据 %3$d 晚。</item>
+    </plurals>
+    <string name="forge_h_hr_settling">你的平常值仍在形成中。</string>
+    <plurals name="forge_h_hr_dip_lower">
+        <item quantity="other">比之前清醒的 %2$d 小时低 %1$d%%，当时平均为 %3$d。</item>
+    </plurals>
+    <plurals name="forge_h_hr_dip_higher">
+        <item quantity="other">比之前清醒的 %2$d 小时高 %1$d%%，当时平均为 %3$d。</item>
+    </plurals>
+    <string name="forge_h_hr_footnote">这只是对这一晚的描述。仅凭一晚看不出原因。</string>
+</resources>

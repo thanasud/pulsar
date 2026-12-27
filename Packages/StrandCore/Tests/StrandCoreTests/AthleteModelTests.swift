@@ -333,6 +333,15 @@ final class AthleteModelTests: XCTestCase {
         }
         for d in 0..<14 { inputs.restingHeartRate[PlannedWeek.addDays(today, -d)] = 50 + Double(d % 3) }
         let profile = AthleteModel.estimate(inputs: inputs, today: today)
+        // Every endurance sport is counted over the same four weeks: 480 minutes on the bike are 120 a week.
+        var rides = inputs
+        rides.workouts += (1...4).map { .init(startTs: 0, day: PlannedWeek.addDays(today, -7 * $0 + 1), startMinute: 600,
+                                              family: .cycling, durationS: 7_200) }
+        rides.workouts.append(.init(startTs: 0, day: today, startMinute: 600, family: .strength, durationS: 3_600))
+        let rider = AthleteModel.estimate(inputs: rides, today: today)
+        XCTAssertEqual(rider.recentMinutesPerWeek, [.running: 33, .cycling: 120])
+        XCTAssertEqual(rider.weeklyMinutes(.cycling), 120)
+        XCTAssertEqual(rider.weeklyEnduranceMinutes, 153)
         let monday = profile.adherenceByWeekday[.monday], thursday = profile.adherenceByWeekday[.thursday]
         XCTAssertEqual(monday?.basis, .personal)
         // Shrunk to the overall 5 of 8 with the weight of four entries: (4·1 + 4·0.625) / 8.
@@ -347,5 +356,6 @@ final class AthleteModelTests: XCTestCase {
         // The last 30 days hold three Mondays and the 40-minute Thursday; four weeks hold 130 minutes.
         XCTAssertEqual(profile.longestRecentMinutes[.running], 40)
         XCTAssertEqual(profile.recentRunMinutesPerWeek, 33)
+        XCTAssertEqual(profile.recentMinutesPerWeek, [.running: 33])
     }
 }

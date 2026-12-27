@@ -94,7 +94,7 @@ struct TrendsMetricStrip: View {
         case .steps:
             let value = day?.steps ?? appleDay?.steps
             return value.map { "\($0)" } ?? "—"
-        case .bloodOxygen: return day?.spo2Pct.map { "\(Int($0.rounded()))%" } ?? "—"
+        case .bloodOxygen: return day?.spo2Pct.map { UnitFormatter.percent($0) } ?? "—"
         case .skinTemp:    return day?.skinTempDevC.map {
             String(format: "%+.1f°", locale: AppLanguage.activeLocale, $0)
         } ?? "—"

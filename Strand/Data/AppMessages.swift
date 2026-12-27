@@ -51,6 +51,9 @@ enum AppMessageKind: String, Codable, CaseIterable, Sendable {
     case backupDeviceOnly = "backup-device-only"
     /// Backups into the folder failed twice in a row (`BackupChecks.noteRun`).
     case backupFailing = "backup-failing"
+    /// The strap keeps its stored history for the official app (`StrapHistoryAccess`): said once per strap,
+    /// loudly, because the wearer otherwise only sees thin nights.
+    case strapLocked = "strap-locked"
     case nightMissing = "night-missing"
     case notWorn = "not-worn"
     case restingHRUp = "resting-hr-up"
@@ -77,14 +80,18 @@ enum AppMessageKind: String, Codable, CaseIterable, Sendable {
     /// the evening at wind-down with one journal question. Written by the coach only, kept seven days.
     case morningLetter = "morning-letter"
     case eveningLetter = "evening-letter"
+    /// The year read back from what is stored (wave 2, `YearReview`): offered by itself once, in the first two weeks of
+    /// January for a year with enough days, and on demand from Trends and the inbox. Words from its figures
+    /// (`YearLetterText`), never a notification.
+    case yearLetter = "year-letter"
 
     var priority: AppMessagePriority {
         switch self {
-        case .batteryCritical, .batteryBedtime, .nightMissing, .illness: return .urgent
+        case .batteryCritical, .batteryBedtime, .nightMissing, .illness, .strapLocked: return .urgent
         case .batteryLow, .batteryRuntime, .batteryStale, .backupDeviceOnly, .backupFailing, .notWorn, .restingHRUp, .skinTempUp,
              .sleepDebt:
             return .important
-        case .goalAchieved, .goalReview, .weekRecap: return .progress
+        case .goalAchieved, .goalReview, .weekRecap, .yearLetter: return .progress
         // The plan offer is the coach's one message that may notify (plan C3).
         case .coachPlan: return .important
         // The daily letters may notify; each has its own switch (`CoachDailyLetters`).
@@ -99,13 +106,13 @@ enum AppMessageKind: String, Codable, CaseIterable, Sendable {
     var topic: String {
         switch self {
         case .batteryLow, .batteryRuntime, .batteryCritical, .batteryBedtime, .batteryStale, .batteryFull,
-             .notWorn: return "strap"
+             .notWorn, .strapLocked: return "strap"
         case .nightMissing, .sleepDebt: return "sleep"
         case .illness, .restingHRUp, .skinTempUp: return "body"
         case .inactivity, .personalBest: return "activity"
         case .smartAlarm: return "sleep"
         case .goalAchieved, .goalReview, .goalMilestone, .dayStreak: return "goals"
-        case .weekRecap: return "data"
+        case .weekRecap, .yearLetter: return "data"
         case .backupDeviceOnly, .backupFailing: return "data"
         case .coachQuestion, .coachPattern, .coachPlan, .coachSuggestion, .experimentResult, .morningLetter,
              .eveningLetter: return "coach"
@@ -123,7 +130,9 @@ enum AppMessageKind: String, Codable, CaseIterable, Sendable {
         case .illness, .goalAchieved, .goalReview, .restingHRUp, .skinTempUp, .sleepDebt, .backupFailing: return 2 * day
         case .backupDeviceOnly, .goalMilestone, .personalBest, .weekRecap, .coachQuestion, .coachPattern,
              .coachPlan, .helpTip, .didYouKnow, .morningLetter, .eveningLetter: return 7 * day
-        case .coachSuggestion, .experimentResult: return 14 * day
+        case .coachSuggestion, .experimentResult, .strapLocked: return 14 * day
+        // As long as the list keeps anything (`AppMessageInbox.keepSeconds`).
+        case .yearLetter: return 30 * day
         case .dayStreak: return 2 * day
         }
     }
@@ -132,7 +141,7 @@ enum AppMessageKind: String, Codable, CaseIterable, Sendable {
     var destination: String? {
         switch self {
         case .batteryLow, .batteryRuntime, .batteryCritical, .batteryBedtime, .batteryStale, .batteryFull,
-             .nightMissing, .notWorn: return "devices"
+             .nightMissing, .notWorn, .strapLocked: return "devices"
         case .backupDeviceOnly, .backupFailing: return "backupSync"
         case .sleepDebt: return "sleep"
         case .goalMilestone, .dayStreak: return "goals"
@@ -142,8 +151,8 @@ enum AppMessageKind: String, Codable, CaseIterable, Sendable {
         case .coachQuestion, .coachPattern, .coachPlan: return "coach"
         // The answers are on the coach's memory page; the letter says so.
         case .coachSuggestion, .experimentResult: return nil
-        // A daily letter opens as a letter.
-        case .morningLetter, .eveningLetter: return nil
+        // A daily letter and the year letter open as a letter.
+        case .morningLetter, .eveningLetter, .yearLetter: return nil
         // The topic's own place, read from the message id (`HelpTips.topic(ofMessage:)`).
         case .helpTip, .didYouKnow: return nil
         }
@@ -153,6 +162,7 @@ enum AppMessageKind: String, Codable, CaseIterable, Sendable {
     var symbol: String {
         switch self {
         case .nightMissing: return "moon.zzz"
+        case .strapLocked: return "lock.fill"
         case .notWorn: return "applewatch.slash"
         case .restingHRUp: return "heart.text.square"
         case .sleepDebt: return "bed.double"
@@ -169,6 +179,7 @@ enum AppMessageKind: String, Codable, CaseIterable, Sendable {
         case .experimentResult: return "testtube.2"
         case .morningLetter: return "sun.horizon"
         case .eveningLetter: return "moon.stars"
+        case .yearLetter: return "calendar.badge.checkmark"
         default: break
         }
         switch topic {
@@ -190,7 +201,7 @@ extension AppMessageKind {
     /// weekly review, a suggestion and an experiment's result.
     var isLetter: Bool {
         self == .weekRecap || self == .coachSuggestion || self == .experimentResult || self == .morningLetter
-            || self == .eveningLetter
+            || self == .eveningLetter || self == .yearLetter
     }
 }
 
@@ -349,8 +360,17 @@ struct AppMessageInbox: Codable, Equatable, Sendable {
     /// The unread letter to open by itself now: only in `.popup` mode and only a letter at most two days old.
     func nextLetter(mode: CoachLetterMode, now: Int) -> AppMessage? {
         guard mode == .popup else { return nil }
+<<<<<<< HEAD
         return messages.first { m in
             m.kind.isLetter && !m.isRead && m.poppedAt == nil && m.dismissedAt == nil && m.expiresAt > now
+=======
+        // The morning letter never opens over the page (plan "lebendig", 2026-12-17): the morning has one voice, the
+        // morning talk card, which carries the letter for whoever wants to read it.
+        guard let i = messages.indices.first(where: {
+            let m = messages[$0]
+            // The year letter waits in the inbox: the ledger let it speak there, not over the page.
+            return m.kind.isLetter && m.kind != .morningLetter && m.kind != .yearLetter && !m.isRead && m.poppedAt == nil && m.dismissedAt == nil && m.expiresAt > now
+>>>>>>> v13.2.0-dx
                 && m.createdAt >= now - 2 * 86_400 && Self.letterIsSettled(m, now: now)
         }
     }
@@ -477,8 +497,9 @@ enum AppMessageText {
         case .batteryBedtime: return batteryBedtime(leftLabel: hours("left"), neededLabel: hours("needed"))
         case .batteryStale: return batteryStale(pct: int("pct"), ageLabel: ageLabel(int("ageSeconds")))
         case .batteryFull: return batteryFull()
-        case .nightMissing: return nightMissing()
-        case .notWorn: return notWorn(nights: int("nights"))
+        case .nightMissing: return nightMissing(reason: MissingNightRule.Reason(rawValue: int(reasonKey)))
+        case .strapLocked: return strapLocked()
+        case .notWorn: return notWorn(nights: int("nights"), reason: MissingNightRule.Reason(rawValue: int(reasonKey)))
         case .restingHRUp: return restingHRUp(nights: int("nights"), bpm: int("bpm"))
         case .skinTempUp: return skinTempUp()
         case .sleepDebt: return sleepDebt(debtLabel: clock(numbers["debtMin"] ?? 0))
@@ -487,33 +508,63 @@ enum AppMessageText {
             return personalBest(seconds: int("seconds"), previousSeconds: int("previousSeconds"), meters: numbers["meters"] ?? 1000)
         case .goalMilestone: return nil
         case .weekRecap: return weekRecap(numbers)
+        case .yearLetter: return YearLetterText.words(numbers)
         case .illness, .inactivity, .smartAlarm, .goalAchieved, .goalReview, .backupDeviceOnly, .backupFailing, .coachQuestion,
              .coachPattern, .coachPlan, .helpTip, .didYouKnow, .coachSuggestion, .experimentResult, .morningLetter,
              .eveningLetter: return nil
         }
     }
 
+    /// The strap holds its stored history back (`StrapHistoryAccess`). Names the one free way out the wearer has.
+    static func strapLocked() -> Words {
+        Words(title: String(localized: "Your strap is locked"),
+              body: String(localized: "Its firmware keeps your sleep, steps and recovery for the official app, so Forge only sees what arrives live. Strap Lab (straplab.org) can unlock it. Open Devices to see what still works."))
+    }
+
     /// Two hours past the usual wake time and no night has arrived (`MissingNightRule`).
-    static func nightMissing() -> Words {
-        Words(title: String(localized: "Last night is missing"),
+    static func nightMissing(reason: MissingNightRule.Reason? = nil) -> Words {
+        if let reason { return Words(title: String(localized: "Last night is missing"), body: reasonBody(reason)) }
+        return Words(title: String(localized: "Last night is missing"),
               body: String(localized: "No sleep has reached NOOP since you woke. If you wore the strap, keep it near the phone and open NOOP so it can catch up."))
     }
 
     /// Several nights in a row without a recording.
-    static func notWorn(nights: Int) -> Words {
-        Words(title: String(localized: "Strap not worn?"),
-              body: String(localized: "Nights without a recording: \(nights). Wear the strap tonight and NOOP picks up from there."))
+    static func notWorn(nights: Int, reason: MissingNightRule.Reason? = nil) -> Words {
+        switch reason {
+        case .offWrist: return Words(title: String(localized: "Strap not worn?"), body: reasonBody(.offWrist))
+        case .hardlyRecorded:
+            return Words(title: String(localized: "Your strap hardly records"), body: reasonBody(.hardlyRecorded))
+        case nil: break
+        }
+        // Without a word from the strap's own data nobody can say that it was not worn: the nights may still be on it.
+        return Words(title: String(localized: "Several nights are missing"),
+              body: String(localized: "Nights without sleep in NOOP: \(nights). If you wore the strap, keep it near the phone and open NOOP so it can catch up."))
+    }
+
+    /// The figure a missing night's reason is stored under (`MissingNightRule.Reason`); absent when it is not known.
+    static let reasonKey = "reason"
+
+    /// What the strap's own data says about the night, and what is worth trying before the next one.
+    private static func reasonBody(_ reason: MissingNightRule.Reason) -> String {
+        switch reason {
+        case .offWrist:
+            return String(localized: "Your strap reported that it was not on your wrist. If you did wear it, clean the sensor, wear it a little tighter and charge the strap fully before tonight.")
+        case .hardlyRecorded:
+            return String(localized: "The strap has handed over last night, but it recorded almost nothing. Clean the sensor, wear it a little tighter and charge the strap fully before tonight.")
+        }
     }
 
     /// The finding as a message: its kind, figures and episode id (one per day for a missing night, one per gap for a
     /// strap left off).
-    static func message(for finding: MissingNightRule.Finding, now: Int) -> (kind: AppMessageKind, id: String, numbers: [String: Double]) {
+    static func message(for finding: MissingNightRule.Finding, reason: MissingNightRule.Reason? = nil,
+                        now: Int) -> (kind: AppMessageKind, id: String, numbers: [String: Double]) {
+        let why = reason.map { [reasonKey: Double($0.rawValue)] } ?? [:]
         switch finding {
         case .nightMissing:
-            return (.nightMissing, AppMessageInbox.dayID(.nightMissing, now: now), [:])
+            return (.nightMissing, AppMessageInbox.dayID(.nightMissing, now: now), why)
         case .notWorn(let lastNightEnd, let nights):
             return (.notWorn, "\(AppMessageKind.notWorn.rawValue):\(lastNightEnd)",
-                    ["nights": Double(nights), "lastNightEnd": Double(lastNightEnd)])
+                    ["nights": Double(nights), "lastNightEnd": Double(lastNightEnd)].merging(why) { a, _ in a })
         }
     }
 
@@ -672,11 +723,14 @@ struct CoachLetter: Equatable {
     let signature: String
     /// The evening letter's journal question, with its answer once given.
     let question: LetterQuestion?
+    /// The year letter's own page, which the phones draw in place of the paragraphs; nil for every other letter.
+    let year: YearLetterPage?
 
     init(message: AppMessage, coachName: String) {
         title = message.shownTitle
         let words = (message.letter?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
-            ?? message.shownBody
+            ?? (message.kind == .yearLetter ? YearLetterText.prose(message.numbers).joined(separator: "\n") : message.shownBody)
+        year = message.kind == .yearLetter ? YearLetterPage(message.numbers) : nil
         paragraphs = words.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         figures = message.kind == .weekRecap ? Self.weekFigures(message.numbers) : []
         signature = coachName

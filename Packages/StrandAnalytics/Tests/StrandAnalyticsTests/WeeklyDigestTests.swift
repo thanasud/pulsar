@@ -3,6 +3,15 @@ import XCTest
 
 final class WeeklyDigestTests: XCTestCase {
 
+    /// 2026-12-22 is a Tuesday; its week starts on the 21st, the one before on the 14th.
+    func testATrainingPageOpensOnTheLastWeekUntilThisOneHoldsASession() {
+        func opens(_ days: [String]) -> Int { WeeklyDigestEngine.openingWeekOffset(sessionDays: days, today: "2026-12-22") }
+        XCTAssertEqual(opens(["2026-12-20", "2026-12-14"]), -1, "nothing yet this week")
+        XCTAssertEqual(opens(["2026-12-14", "2026-12-21"]), 0, "trained on Monday")
+        XCTAssertEqual(opens(["2026-12-13"]), 0, "a longer break is shown as one")
+        XCTAssertEqual(opens([]), 0)
+    }
+
     // MARK: - Pure week math
 
     func testMondayOfWeek() {

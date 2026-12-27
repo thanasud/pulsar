@@ -1,7 +1,9 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import StrandDesign
+import StrandCore
 import WhoopStore
+import StrandCore
 import UserNotifications
 
 // MARK: - OnboardingWizard
@@ -38,24 +40,34 @@ public struct OnboardingWizard: View {
     // handles the bond→celebration transition without re-rendering the root.
 
     private enum Step: Int, CaseIterable {
-        case welcome, what, expectations, bluetooth, wear, scan, bonded, profile, priorities, tiles, importData, backup,
-             memory, notifications, appearance, done
+        case welcome, what, expectations, device, watch, ring, bluetooth, wear, scan, bonded, profile, priorities, tiles,
+             importData, backup, memory, notifications, appearance, done
 
         var isFirst: Bool { self == .welcome }
         var isLast: Bool { self == .done }
 
-        /// The steps this platform walks. What matters to the wearer, the tiles it proposes and the backup are the
-        /// phone's (onboarding round 7): the Mac has no Forge Today and keeps its backup in its own pane.
-        static var flow: [Step] {
+        /// The steps this platform walks for the chosen device. What matters to the wearer, the tiles it proposes
+        /// and the backup are the phone's (onboarding round 7): the Mac has no Forge Today and keeps its backup in
+        /// its own pane. The device choice is the phone's too (NOOP without a strap, 2026-12-09): an Apple Watch
+        /// skips Bluetooth, wearing and the scan, and gets its own step with Apple Health instead. An Oura ring
+        /// (2026-12-10) gets its own step too, which opens the ring takeover the Devices screen already has.
+        static func flow(_ device: OnboardingDevice) -> [Step] {
             #if os(iOS)
-            return allCases
+            switch device {
+            case .strap: return allCases.filter { ![.watch, .ring].contains($0) }
+            case .appleWatch: return allCases.filter { ![.ring, .bluetooth, .wear, .scan, .bonded].contains($0) }
+            case .oura: return allCases.filter { ![.watch, .bluetooth, .wear, .scan, .bonded].contains($0) }
+            }
             #else
-            return allCases.filter { ![.priorities, .tiles, .backup, .memory].contains($0) }
+            return allCases.filter { ![.device, .watch, .ring, .priorities, .tiles, .backup, .memory].contains($0) }
             #endif
         }
-
-        var index: Int { Self.flow.firstIndex(of: self) ?? 0 }
     }
+
+    /// The device the wearer sets up with, chosen on the device step.
+    @State private var device: OnboardingDevice = .strap
+    private var flow: [Step] { Step.flow(device) }
+    private var stepIndex: Int { flow.firstIndex(of: step) ?? 0 }
 
     /// The packages picked on the priorities step, in the order they were tapped (onboarding round 7).
     @State private var picked: [OnboardingPackage] = []
@@ -104,6 +116,9 @@ public struct OnboardingWizard: View {
                     case .welcome:    WelcomeStep()
                     case .what:       WhatItDoesStep()
                     case .expectations: ExpectationsStep()
+                    case .device:     DeviceStep(device: $device)
+                    case .watch:      WatchSetupStep()
+                    case .ring:       RingSetupStep()
                     case .bluetooth:  BluetoothStep()
                     case .wear:       WearStep()
                     case .scan:       ScanStep(advance: advance)
@@ -114,7 +129,7 @@ public struct OnboardingWizard: View {
                     case .importData: ImportStep()
                     case .backup:     BackupStep()
                     case .memory:     MemoryStep()
-                    case .notifications: NotificationsStep()
+                    case .notifications: NotificationsStep(device: device)
                     case .appearance: AppearanceStep()
                     case .done:       DoneStep()
                     }
@@ -219,7 +234,7 @@ public struct OnboardingWizard: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text(ambience.enabled ? "Sound off" : "Calm sound"))
 
-            Text("\(step.index + 1) / \(Step.flow.count)")
+            Text("\(stepIndex + 1) / \(flow.count)")
                 .font(StrandFont.captionNumber)
                 .foregroundStyle(StrandPalette.textTertiary)
         }
@@ -243,8 +258,8 @@ public struct OnboardingWizard: View {
     }
 
     private var progress: Double {
-        guard Step.flow.count > 1 else { return 1 }
-        return Double(step.index) / Double(Step.flow.count - 1)
+        guard flow.count > 1 else { return 1 }
+        return Double(stepIndex) / Double(flow.count - 1)
     }
 
     private var ctaTitle: String {
@@ -252,6 +267,7 @@ public struct OnboardingWizard: View {
         case .welcome:    return String(localized: "Get Started")
         case .what:       return String(localized: "Continue")
         case .expectations: return String(localized: "I understand")
+        case .device, .watch, .ring: return String(localized: "Continue")
         case .bluetooth:  return String(localized: "Continue")
         case .wear:       return String(localized: "I'm wearing it")
         case .scan:       return String(localized: "Continue")
@@ -278,6 +294,7 @@ public struct OnboardingWizard: View {
 
     private func primaryAction() {
         if step.isLast {
+            rememberDeviceChoice()
             ambience.finish()
             #if os(iOS)
             // The tour on Today starts as the onboarding ends (round 7): four things to do once, by hand.
@@ -288,6 +305,7 @@ public struct OnboardingWizard: View {
                 ForgeDesignPrefs.applyStoredProfile()
             }
             #endif
+            FirstWeekLine.markStart(todayKey: LogicalDay.key(Date()))
             onFinished()
         } else {
             advance()
@@ -320,16 +338,28 @@ public struct OnboardingWizard: View {
         advanceStep()
     }
 
+    /// The presenter stores the choice as the device (`AppModel.applySetupDeviceChoice`) once setup is closed.
+    private func rememberDeviceChoice() {
+        UserDefaults.standard.set(device.rawValue, forKey: OnboardingDevice.storageKey)
+    }
+
     private func advanceStep() {
         if step == .tiles { applyTiles() }
-        let flow = Step.flow
-        guard step.index + 1 < flow.count else { ambience.finish(); onFinished(); return }
-        withAnimation(StrandMotion.gentle) { step = flow[step.index + 1] }
+        let flow = self.flow
+        guard stepIndex + 1 < flow.count else {
+            rememberDeviceChoice()
+            ambience.finish()
+            // The first week starts now; an import of older nights later does not end it (`FirstWeekLine`).
+            FirstWeekLine.markStart(todayKey: LogicalDay.key(Date()))
+            onFinished()
+            return
+        }
+        withAnimation(StrandMotion.gentle) { step = flow[stepIndex + 1] }
     }
 
     private func back() {
-        guard step.index > 0 else { return }
-        withAnimation(StrandMotion.gentle) { step = Step.flow[step.index - 1] }
+        guard stepIndex > 0 else { return }
+        withAnimation(StrandMotion.gentle) { step = flow[stepIndex - 1] }
     }
 
     /// Leaving the tiles step sets Today up: the kept tiles in their proposed order replace the first set, and
@@ -406,7 +436,7 @@ private struct WelcomeStep: View {
                     .foregroundStyle(StrandPalette.textPrimary)
                     .multilineTextAlignment(.center)
                     .opacity(appear ? 1 : 0)
-                Text("Your strap measures, NOOP Forge shows what to do with it. Everything stays on \(Platform.deviceNounPhrase).")
+                Text("Your strap or watch measures, NOOP Forge shows what to do with it. Everything stays on \(Platform.deviceNounPhrase).")
                     .font(StrandFont.body)
                     .foregroundStyle(StrandPalette.textSecondary)
                     .multilineTextAlignment(.center)
@@ -416,9 +446,87 @@ private struct WelcomeStep: View {
                 WelcomeSoundInvite()
                     .opacity(appear ? 1 : 0)
                 Spacer()
+                // A new phone with a backup from the old one starts from that backup instead of from nothing
+                // (package E).
+                WelcomeRestore()
+                    .opacity(appear ? 1 : 0)
             }
         }
         .onAppear { withAnimation(StrandMotion.hero) { appear = true } }
+    }
+}
+
+/// "Restore from a backup" on the first page (package E, decision 4 of 2026-12-17): a new phone picks the backup file
+/// from the old one, NOOP restores it and starts again, and setup is skipped because the backup brings the history
+/// and the settings. A new install has nothing to protect, so no safety copy is written first.
+private struct WelcomeRestore: View {
+    @State private var busy = false
+    @State private var restored = false
+    @State private var problem: String?
+    @State private var oversize: String?
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Button { run(allowOversize: false) } label: {
+                if busy {
+                    ProgressView()
+                } else {
+                    Label(String(localized: "Restore from a backup"), systemImage: "arrow.counterclockwise")
+                        .font(StrandFont.subhead)
+                }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(StrandPalette.textSecondary)
+            .disabled(busy)
+            Text("Moving to a new device? Pick the backup file you made on the old one.")
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.textTertiary)
+                .multilineTextAlignment(.center)
+        }
+        .alert(String(localized: "Backup restored"), isPresented: $restored) {
+            Button { finish(); AppRestart.now() } label: { AppRestart.buttonTitle }
+            Button("Later", role: .cancel) { finish() }
+        } message: {
+            AppRestart.explanation
+        }
+        .alert(String(localized: "Backup problem"), isPresented: Binding(
+            get: { problem != nil }, set: { if !$0 { problem = nil } }
+        )) {
+            Button("OK", role: .cancel) { problem = nil }
+        } message: { Text(problem ?? "") }
+        .alert(String(localized: "Backup problem"), isPresented: Binding(
+            get: { oversize != nil }, set: { if !$0 { oversize = nil } }
+        )) {
+            Button("Restore") { oversize = nil; run(allowOversize: true) }
+            Button("Cancel", role: .cancel) { oversize = nil }
+        } message: { Text(oversize ?? "") }
+    }
+
+    private func run(allowOversize: Bool) {
+        busy = true
+        Task {
+            let result = await DataBackup.runImport(allowOversize: allowOversize)
+            busy = false
+            switch result {
+            case .imported:
+                restored = true
+            case .cancelled:
+                break
+            case .failure(let message):
+                problem = message
+            case .restoreTooLarge(let name, let limit):
+                let cap = ByteCountFormatter.string(fromByteCount: limit, countStyle: .file)
+                oversize = String(localized: "\(name) is larger than the \(cap) NOOP restores without asking. That limit guards against a malicious archive expanding to fill this \(Platform.deviceNoun) — a backup you exported yourself is not that. Restoring it needs the space the database will take. You'll be asked to choose the file again.")
+            case .exported, .exportedOversize:
+                break
+            }
+        }
+    }
+
+    /// The backup brought the history and the settings: setup is done, and What's New does not follow it.
+    private func finish() {
+        UserDefaults.standard.set(true, forKey: "noop.onboarded")
+        UserDefaults.standard.set(AppChangelog.currentVersion, forKey: "noop.lastSeenChangelogVersion")
     }
 }
 
@@ -442,12 +550,15 @@ private struct WhatItDoesStep: View {
         .init(icon: "waveform.path.ecg",
               role: "red",
               title: String(localized: "Your pulse, live"),
-              body: String(localized: "Connect a WHOOP, a chest strap or a gym machine and see every beat as it happens. Your history from WHOOP, Apple Health, Oura, Fitbit or Garmin comes along.")),
+              body: String(localized: "Connect a WHOOP, a chest strap or a gym machine and see every beat as it happens. No strap? A watch works too. Your history from WHOOP, Apple Health, Oura, Fitbit or Garmin comes along.")),
         .init(icon: "lock.shield",
               role: "blue",
               title: String(localized: "Your data stays with you"),
               body: String(localized: "Everything is stored on \(Platform.deviceNounPhrase). No account, no cloud, nobody reading along.")),
     ]
+
+    /// "How accurate is this?": the scores are introduced here, so what they rest on is one tap away.
+    @State private var showsAccuracy = false
 
     var body: some View {
         StepShell(title: String(localized: "What NOOP does"), subtitle: String(localized: "Three things up front.")) {
@@ -455,7 +566,21 @@ private struct WhatItDoesStep: View {
                 ForEach(Array(slides.enumerated()), id: \.element.id) { index, slide in
                     SlideRow(slide: slide, index: index)
                 }
+                Button { showsAccuracy = true } label: {
+                    Text(AccuracyText.onboardingLink)
+                        .font(StrandFont.subhead.weight(.semibold))
+                        .foregroundStyle(StrandPalette.accent)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
+        }
+        .sheet(isPresented: $showsAccuracy) {
+            NavigationStack { AccuracyView(onClose: { showsAccuracy = false }) }
+                #if os(macOS)
+                .frame(minWidth: 480, minHeight: 560)
+                #endif
         }
     }
 
@@ -644,7 +769,7 @@ private struct ScanStep: View {
         StepShell(title: String(localized: "Find your strap"),
                   subtitle: live.bonded ? String(localized: "Connected. Let's go.") : String(localized: "Tap Scan. Pulsar will find it.")) {
             VStack(spacing: 24) {
-                RadarSweep(active: scanning && !live.bonded, bonded: live.bonded)
+                RadarSweep(active: scanning && !live.bonded && !live.strapRadio.isProblem, bonded: live.bonded)
                     .frame(width: 220, height: 220)
 
                 statusLine
@@ -659,15 +784,22 @@ private struct ScanStep: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: 360)
 
-                    Button(action: { startScan() }) {
-                        Label(scanning ? "Scanning…" : "Scan", systemImage: "dot.radiowaves.left.and.right")
+                    if live.strapRadio.isProblem {
+                        // The system named the reason, so the search and its "that's normal" would be wrong here.
+                        StrapRadioNotice(radio: live.strapRadio)
+                            .frame(maxWidth: 480)
+                            .transition(.opacity)
+                    } else {
+                        Button(action: { startScan() }) {
+                            Label(scanning ? "Scanning…" : "Scan", systemImage: "dot.radiowaves.left.and.right")
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .disabled(scanning)
+
+                        DisclosureToggle(open: $showHelp, label: String(localized: "Don't see it?"))
+
+                        if showHelp { reassurance }
                     }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .disabled(scanning)
-
-                    DisclosureToggle(open: $showHelp, label: String(localized: "Don't see it?"))
-
-                    if showHelp { reassurance }
 
                     // WHOOP is NOOP's primary band, so onboarding leads with it — but it isn't required.
                     // Make that obvious so a non-WHOOP user doesn't feel stuck here: they can continue now
@@ -690,6 +822,8 @@ private struct ScanStep: View {
                 StatePill("Connected", tone: .positive)
             } else if live.connected {
                 StatePill("Connecting…", tone: .warning, pulsing: true)
+            } else if live.strapRadio.isProblem {
+                StatePill("Not connected", tone: .warning, showsDot: false)
             } else if scanning {
                 StatePill("Searching", tone: .accent, pulsing: true)
             } else {
@@ -798,6 +932,18 @@ private struct BondedStep: View {
                     }
                 }
                 .opacity(bloom ? 1 : 0)
+                // Said at pairing, from the strap's own hello: a locked strap keeps its history, and the wearer
+                // should know before the first morning shows a thin night. The firmware major 50 is the 5/MG.
+                let access = StrapHistoryAccess.current(
+                    live, isWhoop5: live.strapLockState != nil || (live.strapFirmware?.hasPrefix("50.") ?? false))
+                if access != .open {
+                    StrapHistoryAccessNote(access: access)
+                        .padding(NoopMetrics.cardPadding)
+                        .frame(maxWidth: 460, alignment: .leading)
+                        .background(StrandPalette.surfaceRaised,
+                                    in: RoundedRectangle(cornerRadius: NoopMetrics.groupedRadius, style: .continuous))
+                        .transition(.opacity)
+                }
                 Spacer()
             }
         }
@@ -1030,7 +1176,15 @@ private struct ImportStep: View {
     }
 
     private func handleImportResult(_ result: Result<[URL], Error>, for target: ImportTarget) {
-        guard case .success(let urls) = result, let url = urls.first else { return }
+        let url: URL
+        switch result {
+        case .success(let urls):
+            guard let first = urls.first else { return }
+            url = first
+        case .failure(let error):
+            model.failImport(target == .whoop ? .whoop : .appleHealth, error: error)
+            return
+        }
         switch target {
         case .whoop:
             model.importWhoop(url: url)
@@ -1068,6 +1222,9 @@ private struct ImportStep: View {
 // MARK: - Step 9 · Notifications (wrist alerts priming)
 
 private struct NotificationsStep: View {
+    /// The device chosen earlier. An Apple Watch has no strap to tap: NOOP's alerts reach it as any iPhone
+    /// notification does, so the step says that instead of promising a strap buzz.
+    var device: OnboardingDevice = .strap
     @State private var pulse = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Low Power Mode / "Reduce motion in NOOP" pose these looping glows still too. Onboarding is
@@ -1094,6 +1251,31 @@ private struct NotificationsStep: View {
                 .frame(height: 130)
 
                 #if os(iOS)
+                if device == .appleWatch {
+                    InfoCard(
+                        icon: "applewatch.radiowaves.left.and.right",
+                        role: "green",
+                        title: String(localized: "On your wrist"),
+                        message: String(localized: "NOOP's reminders reach your Apple Watch like any notification from \(Platform.deviceNounPhrase). No need to reach for it.")
+                    )
+                    VStack(spacing: 12) {
+                        Checkline(text: String(localized: "Strain nudges and reminders show on your watch the moment they fire."))
+                        Checkline(text: String(localized: "Everything stays on \(Platform.deviceNounPhrase): no account, no cloud."))
+                    }
+                    .frame(maxWidth: 460)
+                } else if device == .oura {
+                    InfoCard(
+                        icon: "iphone.radiowaves.left.and.right",
+                        role: "green",
+                        title: String(localized: "On your phone"),
+                        message: String(localized: "The ring cannot buzz, so NOOP's reminders arrive as notifications on \(Platform.deviceNounPhrase).")
+                    )
+                    VStack(spacing: 12) {
+                        Checkline(text: String(localized: "Strain nudges and reminders show the moment they fire."))
+                        Checkline(text: String(localized: "Everything stays on \(Platform.deviceNounPhrase): no account, no cloud."))
+                    }
+                    .frame(maxWidth: 460)
+                } else {
                 // iOS gives an app no way to observe *other* apps' notifications, and the per-app picker
                 // behind it is NSWorkspace-based (macOS-only). So drop the cross-app relay claim here and
                 // keep only what iOS genuinely does: NOOP's own strain nudges + smart alarm buzz the strap
@@ -1110,6 +1292,7 @@ private struct NotificationsStep: View {
                     Checkline(text: String(localized: "It all stays on your strap and \(Platform.deviceNounPhrase): no account, no cloud."))
                 }
                 .frame(maxWidth: 460)
+                }
                 #else
                 InfoCard(
                     icon: "applewatch.radiowaves.left.and.right",
@@ -1477,6 +1660,7 @@ private struct OnboardingAppleHealthConnect: View {
 
     var body: some View {
         // Nothing to connect on a build Apple Health refuses: the card is left out.
+        // empty-card: it starts drawn; the check only ever takes it away
         card.task { await health.checkSignatureAllowsHealth() }
     }
 
@@ -1619,6 +1803,7 @@ private struct OnboardingPreview: View {
     var body: some View {
         OnboardingWizard(onFinished: {})
             .environmentObject(model)
+            .environmentObject(model.liveHR)
             .environmentObject(model.live)
             .environmentObject(model.profile)
             .frame(width: 1100, height: 780)
@@ -1821,6 +2006,11 @@ private struct BackupStep: View {
                 InfoCard(icon: "externaldrive.fill.badge.icloud", role: "blue",
                          title: String(localized: "A folder you choose"),
                          message: String(localized: "iCloud Drive, a cloud folder or one on this phone. NOOP writes a backup there each day and keeps the last few."))
+                // Said once, plainly (package E): the app is the only place the data lives.
+                Text("Deleting NOOP deletes everything it holds. Without a backup, a lost phone or a removed app means your history is gone.")
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textSecondary)
+                    .multilineTextAlignment(.center)
                 Button { open = true } label: {
                     Label(String(localized: "Choose a backup folder"), systemImage: "folder.badge.plus")
                         .font(StrandFont.headline)
@@ -1941,3 +2131,169 @@ private struct OnboardingDayPicture: View {
     }
 }
 #endif
+
+// MARK: - Device choice (NOOP without a strap, 2026-12-09)
+
+/// The device the wearer sets up with. An Apple Watch replaces the strap: its readings come from Apple Health.
+enum OnboardingDevice: String, CaseIterable {
+    case strap, appleWatch, oura
+
+    /// The choice setup ended with, for `AppModel.applySetupDeviceChoice`, which stores it as the device and
+    /// removes the key.
+    static let storageKey = "onboarding.chosenDevice"
+}
+
+/// Strap or Apple Watch. The watch is greyed out, with the reason, where this installation may not read
+/// Apple Health (`AppleWatchAvailability`), so a sideloaded build says why instead of failing later.
+private struct DeviceStep: View {
+    @Binding var device: OnboardingDevice
+
+    var body: some View {
+        StepShell(title: String(localized: "What do you wear?"),
+                  subtitle: String(localized: "NOOP works with a WHOOP strap, an Apple Watch or an Oura ring.")) {
+            VStack(spacing: 12) {
+                choice(.strap, icon: "sensor.fill", role: "orange", photo: "deviceStrap", title: String(localized: "WHOOP strap"),
+                       body: String(localized: "Connects over Bluetooth. Every score is measured by the strap."),
+                       unusable: nil)
+                #if os(iOS)
+                // "Beta" until the watch has run on real data for a while (strapless plan, owner 2026-12-16).
+                choice(.appleWatch, icon: "applewatch", role: "teal", photo: "deviceWatch", title: String(localized: "Apple Watch (Beta)"),
+                       body: String(localized: "No strap needed. NOOP reads your watch's heart rate, sleep and activity from Apple Health and scores them with the same formulas. The scores come close to a strap's, they are not the same."),
+                       unusable: AppleWatchAvailabilityReader.dataSourceStatus().reason
+                        .map(AppleWatchAvailabilityReader.text))
+                choice(.oura, icon: "circle.circle", role: "indigo", photo: "deviceRing", title: String(localized: "Oura ring (Beta)"),
+                       body: String(localized: "NOOP takes the ring over and reads it directly over Bluetooth, without the Oura app. Tested on few rings so far."),
+                       unusable: nil)
+                #endif
+            }
+        }
+    }
+
+    /// `photo` names a picture in the iOS asset catalogue only, shown there in place of the icon tile; the Mac
+    /// keeps the icon, since its catalogue has no such picture.
+    private func choice(_ value: OnboardingDevice, icon: String, role: String, photo: String, title: String,
+                        body: String, unusable: String?) -> some View {
+        Button {
+            withAnimation(StrandMotion.gentle) { device = value }
+        } label: {
+            HStack(alignment: .top, spacing: 14) {
+                #if os(iOS)
+                GoalHeroImage(name: photo)
+                    .frame(width: 64, height: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous))
+                #else
+                OnboardingIcon(symbol: icon, role: role, size: 32)
+                #endif
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(StrandFont.headline).foregroundStyle(StrandPalette.textPrimary)
+                    Text(unusable ?? body).font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: device == value ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(device == value ? StrandPalette.accent : StrandPalette.textTertiary)
+            }
+            .padding(14)
+            .frame(maxWidth: 520, alignment: .leading)
+            .background(NoopPanelSurface(cornerRadius: 14))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(unusable != nil)
+        .opacity(unusable != nil ? 0.5 : 1)
+        .accessibilityAddTraits(device == value ? .isSelected : [])
+    }
+}
+
+/// The Oura ring's setup (2026-12-10): what taking the ring over means, then the takeover the Devices screen
+/// already runs (`AddDeviceWizard`, Oura gate with its consent tick). Nothing here talks to the ring itself.
+private struct RingSetupStep: View {
+    #if os(iOS)
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var live: LiveState
+    @State private var showTakeover = false
+    #endif
+
+    var body: some View {
+        StepShell(title: String(localized: "Your Oura ring"),
+                  subtitle: String(localized: "NOOP reads the ring itself. That needs one decision first.")) {
+            VStack(spacing: 12) {
+                row("arrow.triangle.2.circlepath", "orange", String(localized: "NOOP takes the ring over"),
+                    String(localized: "Reset the ring in the Oura app first. NOOP then installs its own key, and the Oura app no longer works with this ring. To go back, pair it again in the Oura app."))
+                row("lock.fill", "green", String(localized: "Nothing leaves your \(Platform.deviceNoun)"),
+                    String(localized: "NOOP talks to the ring directly over Bluetooth. No Oura account, no server."))
+                row("bed.double.fill", "indigo", String(localized: "Wear it at night"),
+                    String(localized: "Your scores and your sleep come from the nights the ring records."))
+                row("info.circle.fill", "blue", String(localized: "Rather keep the Oura app?"),
+                    String(localized: "Skip this and import Oura's export under Data Sources later."))
+                #if os(iOS)
+                StrandCard {
+                    ImportActionButton(
+                        title: model.ouraAdoptPhase == .streaming ? String(localized: "Ring connected")
+                                                                  : String(localized: "Take over my ring"),
+                        systemImage: model.ouraAdoptPhase == .streaming ? "checkmark.circle.fill" : "circle.circle",
+                        disabled: model.ouraAdoptPhase == .streaming) {
+                        showTakeover = true
+                    }
+                }
+                .frame(maxWidth: 520)
+                .sheet(isPresented: $showTakeover) {
+                    AddDeviceWizard(live: live, onClose: { showTakeover = false }, startAt: (.oura, .type))
+                }
+                #endif
+            }
+        }
+    }
+
+    private func row(_ icon: String, _ role: String, _ title: String, _ body: String) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            OnboardingIcon(symbol: icon, role: role, size: 32)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(StrandFont.headline).foregroundStyle(StrandPalette.textPrimary)
+                Text(body).font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: 520, alignment: .leading)
+        .background(NoopPanelSurface(cornerRadius: 14))
+    }
+}
+
+/// The Apple Watch's setup: connect Apple Health (the history is read at once), and what makes the scores good.
+private struct WatchSetupStep: View {
+    var body: some View {
+        StepShell(title: String(localized: "Your Apple Watch"),
+                  subtitle: String(localized: "Three habits make the scores as good as the watch allows.")) {
+            VStack(spacing: 12) {
+                #if os(iOS)
+                OnboardingAppleHealthConnect()
+                #endif
+                row("bed.double.fill", "indigo", String(localized: "Wear it at night"),
+                    String(localized: "Your scores and your sleep come from the nights the watch records."))
+                row("moon.zzz.fill", "purple", String(localized: "Let the watch track your sleep"),
+                    String(localized: "In the Health app, set a sleep schedule and turn on Track Sleep with Apple Watch."))
+                row("battery.100.bolt", "green", String(localized: "Charge it in the morning or evening"),
+                    String(localized: "Not at night, so no night is missing."))
+                row("info.circle.fill", "blue", String(localized: "What differs from a strap"),
+                    String(localized: "The watch measures less often during the day, so the day's load is rougher. Stress is not available with the watch yet."))
+            }
+        }
+    }
+
+    private func row(_ icon: String, _ role: String, _ title: String, _ body: String) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            OnboardingIcon(symbol: icon, role: role, size: 32)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(StrandFont.headline).foregroundStyle(StrandPalette.textPrimary)
+                Text(body).font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: 520, alignment: .leading)
+        .background(NoopPanelSurface(cornerRadius: 14))
+    }
+}

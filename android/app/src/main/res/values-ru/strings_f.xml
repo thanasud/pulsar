@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="f_all_in_today">Подробнее о твоём дне</string>
+    <string name="f_all_in_training">Подробнее о твоих тренировках</string>
+    <string name="f_all_in_nutrition">Подробнее о твоём питании</string>
+    <string name="f_all_in_sleep">Подробнее о твоём сне</string>
+    <string name="f_all_in_health">Подробнее о твоём здоровье</string>
+    <string name="f_heart_rate_day">Пульс в течение дня</string>
+    <string name="f_cycle">Цикл</string>
+    <string name="f_messages">Сообщения</string>
+    <string name="f_log">Запись</string>
+    <string name="f_you_help">Помощь</string>
+    <string name="f_lab_experimental_devices">Экспериментальные устройства</string>
+    <string name="f_lab_experimental_devices_detail">Предлагает Oura, Amazfit и Zepp, Mi Band и Garmin при добавлении устройства. Работает как получится и проверено не на каждой модели. Уже добавленное устройство продолжает работать, когда это выключено.</string>
+    <string name="f_journal_experiments">Эксперименты и что с чем шло</string>
+    <string name="f_journal_experiments_sub">Твои эксперименты, с чем шла каждая запись, цена каждой активности и кофеин</string>
+    <string name="f_energy_plan">План энергии</string>
+    <string name="f_fitness_progress">Форма и прогресс</string>
+    <string name="forge_page_race">Забег</string>
+</resources>

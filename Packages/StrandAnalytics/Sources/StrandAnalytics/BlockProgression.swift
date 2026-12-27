@@ -1,4 +1,5 @@
 import Foundation
+import WhoopStore
 
 // BlockProgression.swift — progression for lifters past linear gains (Training Load plan §9.3 Paket 2, Q20, Q75;
 // release B). Beginners keep `TrainingProgressionEngine` (a step each session, double progression after two
@@ -101,7 +102,7 @@ public enum BlockProgression {
     public static func deloadSets(_ sets: Int) -> Int { max(1, Int((Double(sets) * deloadSetShare).rounded())) }
 
     private static func dayNumber(_ day: String) -> Int? {
-        let p = day.split(separator: "-").compactMap { Int($0) }
+        let p = DayKeyNumbers.of(day)
         guard p.count == 3 else { return nil }
         var c = DateComponents(); c.year = p[0]; c.month = p[1]; c.day = p[2]
         var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!

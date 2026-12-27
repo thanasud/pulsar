@@ -82,7 +82,7 @@ public enum ScaleCorrectionUpdate {
         let from = WeightSeries.date(forDay: today)
             .flatMap { Calendar.current.date(byAdding: .day, value: -ScaleBurn.windowDays, to: $0) }
             .map(StoreReader.localDayKey) ?? today
-        let complete = (try? await store.foodCompleteDays(from: from, to: today)) ?? []
+        let complete = await FoodDayComplete.days(store: store, from: from, to: today, today: today)
         let intake = await NutritionReads.nutritionByDay(store: store, from: from, to: today).compactMapValues(\.calories)
         let completeIntake = intake.filter { complete.contains($0.key) }
         // A day with a water-marked weigh-in is left out of the trend; "creatine started" also holds the correction.

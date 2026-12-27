@@ -83,13 +83,20 @@ fun StudioDraftReview(plan: JSONObject, onClose: () -> Unit, onChanged: () -> Un
     // The draft on the page: the critique switches change it here only, as iOS's `@State var plan`.
     var draft by remember(plan) { mutableStateOf(plan) }
     var selected by remember { mutableIntStateOf(0) }
+    var begins by remember { mutableStateOf("week") }
     var working by remember { mutableStateOf(false) }
     var model by remember { mutableStateOf<JSONObject?>(null) }
+    // What `model` answers: "Start plan" waits until it is the draft and the start day on screen.
+    var answered by remember { mutableStateOf<Pair<JSONObject, String>?>(null) }
     var auditOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(draft, selected) {
-        model = withContext(Dispatchers.IO) {
-            CoreStudio.call(context, "studio.entry.draft", JSONObject().put("plan", draft).put("week", selected))
-        } ?: model
+    LaunchedEffect(draft, selected, begins) {
+        val asked = draft to begins
+        withContext(Dispatchers.IO) {
+            CoreStudio.call(context, "studio.entry.draft", JSONObject().put("plan", draft).put("week", selected).put("begins", begins))
+        }?.let {
+            model = it
+            answered = asked
+        }
     }
 
     Column(Modifier.fillMaxSize().background(colors.canvas).statusBarsPadding()) {
@@ -122,6 +129,7 @@ fun StudioDraftReview(plan: JSONObject, onClose: () -> Unit, onChanged: () -> Un
                             }
                         }
                     }
+                    m.optJSONObject("begin")?.let { begin -> StudioBeginPicker(begin) { begins = it } }
                     StudioSeasonBand(weeks = m.optJSONArray("seasonWeeks").objects(), currentWeek = null,
                                      eventWeek = m.int("eventWeek"), selected = selected,
                                      onSelectedChange = { selected = it })
@@ -149,7 +157,8 @@ fun StudioDraftReview(plan: JSONObject, onClose: () -> Unit, onChanged: () -> Un
                     onClose()
                 }
             }
-            DraftButton(StudioText.t("Start plan"), prominent = true, enabled = !working, modifier = Modifier.weight(1f)) {
+            DraftButton(StudioText.t("Start plan"), prominent = true,
+                        enabled = !working && answered?.first === draft && answered?.second == begins, modifier = Modifier.weight(1f)) {
                 val checked = model?.optJSONObject("checked") ?: return@DraftButton
                 working = true
                 scope.launch {

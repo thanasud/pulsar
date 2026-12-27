@@ -947,6 +947,338 @@ and diverge beyond, so the choice of formula matters less than the ceiling.
 
 ---
 
+## 15. Course: distance, height, climbs, ground
+
+Topics 15 to 21 belong to `Packages/StrandTraining/Sources/StrandTraining/Endurance/`. Their citations were checked on
+2026-12-22 against Europe PMC, PubMed or Crossref; numbers were read in the abstract, or in the full text where that is
+said.
+
+**(a) Rule.** The wearer's own GPX only (G5). Points outside the valid range, the 0,0 fix and lone jumps are dropped
+(the importer's rules), distance is the haversine on 6,371 km. The course is resampled every 25 m (longer courses
+coarser, at most 8000 samples), heights get a median of three and a moving mean of ±40 m, gradients gpx.studio's 50 m
+window. Ascent counts a turn after 3 m. Up to 20 % missing height is filled in, more means "no height": climbs and
+cycling times are then refused, a running time is given for a flat course and says so. A climb is found by adding up
+height gained beyond a 2 % slope; it ends when that sum has fallen by 10 m (cycling) or 5 m (running). Cycling climbs
+count from 500 m, 3 % and length × gradient above 3500; categories from length (m) × gradient (%): 8000 → 4, 16000 → 3,
+32000 → 2, 64000 → 1, 80000 → beyond category. Running hills are named by gradient alone (5, 10, 15 %). Ground:
+the runner rates a stretch; uneven +6 %, technical +15 %, very technical +30 % time. No rating, no surcharge (G11).
+
+**(b) Evidence strength.** None in the study sense. Categories are a platform convention, the rest is engineering
+(NOOP) and the ground surcharges are assumptions.
+
+**(c) Sources**
+
+- Strava support, "Climb Categorization" (support.strava.com/hc/en-us/articles/216917057) and Garmin's owner manuals,
+  "Climb Categories": the same thresholds in both.
+- navigo (`totorototo/navigo`, MIT): the qualification of a climb. gpx.studio (MIT): gradient window.
+- ai-running-coach (`mmornati/ai-running-coach`, MIT): order of size of the ground surcharges, its own assumptions.
+
+**(d) Use.** Race page, pacing, `EnduranceRace.demand` for the planner.
+
+**(e) Must not claim** an official category, a height for a file that has none, or that unrated ground is easy.
+
+**(f) Conflicts.** The importer's `ascentM` counts every rise above 1 m between two points, a course counts turns above
+3 m of smoothed height. A recorded run and its course can therefore show different ascents; the page should show the
+course's.
+
+---
+
+## 16. Cycling: speed from power and back
+
+**(a) Rule.** Weight on the slope, rolling resistance, bearings, air, 97.6 % efficiency, acceleration of rider and
+wheels; air density from height and temperature; wind at body height 0.59 of the 10 m wind. Corners at 25° lean, braking
+0.25 g, at most 70 km/h, less grip off asphalt and in rain. Below 3 km/h the bike is pushed. Drag area 0.45 upright,
+0.35 hoods, 0.31 drops, 0.25 aero bars for 75 kg, scaled with body mass^0.762. Rolling resistance 0.004 asphalt, 0.006
+rough asphalt, 0.010 gravel, 0.0219 trail. The rider is taken to ride alone.
+
+What a rider can hold: critical power read as a 30 minute effort, P = CP · (T / 30 min)^−0.10, range 0.07 to 0.15. How
+much of the rider a ride uses is the sum of (P / S)^10 · t, so uneven riding costs more than its average.
+
+**(b) Evidence strength.** Forces: validated on the road in one study. Shape of the power curve: Obs, large.
+Exponent, drag areas and the steps of rolling resistance: assumptions.
+
+**(c) Sources**
+
+- Martin JC et al. 1998. Validation of a mathematical model for road cycling power. *J Appl Biomech* 14:276-291.
+  doi:10.1123/jab.14.3.276, PMID 28121252. R² 0.97, standard error 2.7 W.
+- Heil DP 2001. Body mass scaling of projected frontal area in competitive cyclists. *Eur J Appl Physiol* 85:358-366.
+  doi:10.1007/s004210100424, PMID 11560092. Body frontal area ∝ mass^0.762.
+- Maier T et al. 2018. Reliability of the virtual elevation method to evaluate rolling resistance of different mountain
+  bike cross-country tyres. *J Sports Sci* 36:156-161. doi:10.1080/02640414.2017.1287935, PMID 28282753. Mean 0.0219.
+- Debraux P et al. 2011. Aerodynamic drag in cycling: methods of assessment. *Sports Biomech* 10:197-218.
+  doi:10.1080/14763141.2011.592209, PMID 21936289. **Drag areas per position UNVERIFIED** (table not read).
+- McCole SD et al. 1990. Energy expenditure during bicycling. *J Appl Physiol* 68:748-753.
+  doi:10.1152/jappl.1990.68.2.748, PMID 2318782. Riding behind others lowers oxygen uptake by 18 to 39 %; not used.
+- Drake JP, Finke A, Ferguson RA 2024. Modelling human endurance: power laws vs critical power. *Eur J Appl Physiol*
+  124:507-526. doi:10.1007/s00421-023-05274-5, PMID 37563307 (full text read in parts). 5805 cyclists. **The cyclists'
+  exponents are not given in the parts read: 0.10 is an assumption.**
+- virtual-cyclist (`glandais/virtual-cyclist`, MIT): how the forces, corners and braking are put together.
+
+**(d) Use.** Finishing time, power per section, the power a climb time needs.
+
+**(e) Must not claim** accuracy for a course without a comparison ride; a group, a bad road or traffic is not modelled.
+
+**(f) Conflicts.** `StudioConstants.easyCeilingFractionOfCP` is untouched. The model has **not** been compared with real
+rides yet: GoldenCheetah OpenData (G22) is the next step.
+
+---
+
+## 17. Running: pace on slopes and finishing time
+
+**(a) Rule.** Pace ratio on gradient m (Kay 2012): 1 + 3.639m + 17.757m² − 3.100m³ − 23.834m⁴, straight beyond −26 % and
++32 %, clamped at 45 %. Downhill only half of the gain is credited until the runner's own hills are known. Personal model:
+per 4 % class the median of the own ratio over the general one, weighted distance / (distance + 3 km), 0.7 to 1.5.
+Walking is suggested from 20 %. Time: T2 = T1 (D2/D1)^k on the flat-equivalent distance; k = 1.06 (1.05 to 1.08) to the
+half marathon, 1.10 (1.06 to 1.15) to the marathon, 1.15 (1.07 to 1.30) beyond; two races of clearly different length
+give the runner's own k (1.03 to 1.20). Independent uncertainties add as squares.
+
+**(b) Evidence strength.** Kay: fit to elite mountain race results. Riegel: record tables and one large survey (Obs).
+Everything about the personal model, the halved downhill gain and k beyond the half marathon: assumptions.
+
+**(c) Sources**
+
+- Kay A 2012. Pace and critical gradient for hill runners: an analysis of race records. *J Quant Anal Sports* 8(4).
+  doi:10.1515/1559-0410.1456 (Crossref). **Coefficients UNVERIFIED in the paper**; they are ai-running-coach's.
+- Giovanelli N et al. 2016. Energetics of vertical kilometer foot races; is steeper cheaper? *J Appl Physiol*
+  120:370-375. doi:10.1152/japplphysiol.00546.2015, PMID 26607247. Walking 8.5 % cheaper at 15.8° and steeper, not at 9.4°.
+- Riegel PS 1981. Athletic records and human endurance. *Am Sci* 69:285-290. PMID 7235349 (no abstract).
+- Vickers AJ, Vertosick EA 2016. An empirical study of race times in recreational endurance runners. *BMC Sports Sci Med
+  Rehabil* 8:26. doi:10.1186/s13102-016-0052-y, PMID 27570626 (full text read in parts). k = 1.07 fits to the half
+  marathon and is at least 10 minutes too fast for the marathon in half of the runners.
+- World Athletics, athlete page of the 100 km record holder: marathon 2:25:33, 100 km 6:05:35 (k = 1.07; seen in a search
+  result, not on the page). ai-running-coach uses 1.30.
+
+**(d) Use.** Pace per section, finishing time, "if it were today" (`EnduranceRace.ifToday`: the same without the race
+day's weather). `RaceDayForm` reads freshness from the existing forecast (topic 8) against the wearer's usual range. The two weeks
+before the race are judged and not compared with; tired also takes more fatigue than fitness, fresh the opposite; with
+fewer than one training day a week on record nothing is said (assumptions, 2026-12-23).
+
+**(e) Must not claim** that training still to come will make the runner faster by a number, or that form predicts the
+result.
+
+**(f) Conflicts.** The recorded-run screen adjusts pace with Minetti's energy cost, the course model with Kay's pace: one
+is a cost, the other a speed. `PlanSimulation.raceOutlook` still uses k = 1.06 for the marathon too, so its marathon time
+is about 3 % quicker than the course model's from the same critical speed. Up to the half marathon they agree
+(`EnduranceMirrorTests`). The screens must show one of them, best the course model's.
+
+---
+
+## 18. Weather and height
+
+**(a) Rule.** Heat load = simplified WBGT: 0.567 T + 0.393 e + 3.94, e from the dew point. Between 7.5 and 15 nothing is
+added. Per degree above: 0.6 % (0.3 to 1.2), used to heat 0.45 % (0.15 to 0.6); below: 0.3 % (0.1 to 0.5); under half an
+hour in proportion. Wind on foot: 0.001 of the running cost per (m/s)² of air speed, a tail wind counts half. Height: 6.3 %
+per 1000 m (4.6 to 7.5) above 300 m or above home. Heat classes 10, 18, 23, 28. The same loss is taken from cycling power
+and from running speed.
+
+Data: Open-Meteo, forecast up to 15 days ahead (16 with today), before that the median of ±3 days in five earlier
+years; position rounded to 0.1°; "Weather: Open-Meteo" beside the data (CC BY 4.0). Usual wind has no direction and is
+left out of the time. Sunrise and sunset by NOAA's formula.
+
+**(b) Evidence strength.** Obs (1258 races; marathon results), small laboratory studies for wind and height. How it scales
+for slower people, short races and cycling: assumptions.
+
+**(c) Sources**
+
+- Mantzios K et al. 2022. Effects of weather parameters on endurance running performance. *Med Sci Sports Exerc*
+  54:153-161. doi:10.1249/mss.0000000000002769, PMID 34652333 (full text read in parts). Best at 7.5 to 15 °C WBGT; 0.4 ±
+  0.4 % per degree above, 0.3 ± 0.2 % below; quotes 0.6 % for well-trained runners; medical classes.
+- Ely MR et al. 2007. Impact of weather on marathon-running performance. *Med Sci Sports Exerc* 39:487-493.
+  doi:10.1249/mss.0b013e31802d3aba, PMID 17473775. Slower runners lose more.
+- Tatterson AJ et al. 2000. Effects of heat stress on physiological responses and exercise performance in elite cyclists.
+  *J Sci Med Sport* 3:186-193. doi:10.1016/s1440-2440(00)80080-8, PMID 11104310. Power −6.5 % at 32 against 23 °C, 60 %
+  humidity, 30 minutes, 11 riders; the rule gives about 5.8 %.
+- Racinais S et al. 2015. Consensus recommendations on training and competing in the heat. *Sports Med* 45:925-938.
+  doi:10.1007/s40279-015-0343-6, PMID 26002286. One to two weeks of heat training.
+- Davies CT 1980. Effects of wind assistance and resistance on the forward motion of a runner. *J Appl Physiol*
+  48:702-709. doi:10.1152/jappl.1980.48.4.702, PMID 7380693. Pugh LG 1971. The influence of wind resistance in running and
+  walking. *J Physiol* 213:255-276. doi:10.1113/jphysiol.1971.sp009381, PMID 5574828. Pugh's strong-wind numbers would give
+  about twice the coefficient used.
+- Wehrlin JP, Hallén J 2006. Linear decrease in VO2max and performance with increasing altitude. *Eur J Appl Physiol*
+  96:404-412. doi:10.1007/s00421-005-0081-9, PMID 16311764. Eight athletes, 300 to 2800 m.
+- Simplified WBGT: listed as "ACSM 1987" in a comparison of approximations (PMC9941479) and in open code as the Australian
+  Bureau of Meteorology's; the bureau's own page could not be opened (**attribution UNVERIFIED**).
+- NOAA Global Monitoring Division. General Solar Position Calculations (read). Open-Meteo API documentation (read).
+
+**(e) Must not claim** a safe race in the heat. In the extreme class the page warns before it shows a time.
+
+**(f) Conflicts.** The approximation assumes full sun and light wind and reads too high at night and under cloud.
+
+---
+
+## 19. Pacing, aid stations, time limits, night
+
+**(a) Rule.** Even effort. Running: pace follows the slope model; from four hours the pace drifts from 5 % faster to 5 %
+slower than average. Cycling: base power on the flat, +8 % uphill (never above critical power in a long ride), +4 % into
+wind above 3 m/s, 40 % on descents over 3 %; the base is set so that the whole ride uses the rider exactly once. Three
+strategies: all out 100 %, steady 96 % power or 98 % speed, safe 90 % or 94 %. All out is not offered with a known
+condition, pulse medication, under 18, pregnancy or in the year after a birth; pregnancy leaves safe only; open warning
+signs leave no plan. Night on trail +5 %, on descents up to +13 %. A time limit is "tight" with under 30 minutes in hand or
+when a slow day misses it.
+
+**(b) Evidence strength.** Direction: laboratory and modelling studies. Every size: assumption.
+
+**(c) Sources**
+
+- Abbiss CR, Laursen PB 2008. Describing and understanding pacing strategies during athletic competition. *Sports Med*
+  38:239-252. doi:10.2165/00007256-200838030-00004, PMID 18278984.
+- Swain DP 1997. A model for optimizing cycling performance by varying power on hills and in wind. *Med Sci Sports Exerc*
+  29:1104-1108. doi:10.1097/00005768-199708000-00017, PMID 9268969.
+- Drake 2024 (topic 16). Renfree A et al. 2016. The influence of performance level, age and gender on pacing strategy
+  during a 100-km ultramarathon. *Eur J Sport Sci* 16:409-415. doi:10.1080/17461391.2015.1041061, PMID 26034882.
+- ai-running-coach (MIT): night and time-limit rules, its own assumptions.
+
+**(e) Must not claim** that a limit will be met.
+
+---
+
+## 20. Eating and drinking in a race
+
+**(a) Rule**
+
+| Time | Carbohydrate an hour |
+|---|---|
+| to 75 min | none (from 45 min a sweet sip) |
+| to 2.5 h | 30 to 60 g |
+| longer | 45 to 60 g; practised stomach up to its own amount, never above 90 g |
+| over 6 h on foot | 30 to 50 g unless practised |
+
+Drink 400 to 800 ml an hour by heat and body size, with a sweat test 50 to 80 % of the loss, never more than is lost, at
+most 800 ml (750 over six hours), always "when thirsty". Sodium only over two hours or for heavy sweaters: half to all of
+what the drink replaces, at most 1 g an hour. Loading over 90 minutes: 8 to 10 g per kg a day, one day, two from three
+hours. Last meal 1 to 2.5 g per kg three hours before, 5 to 10 ml per kg to drink. Caffeine only for people used to it:
+3 mg per kg an hour before, at most 200 mg at once and 400 mg in all (200 mg in the year after a birth). Per-kg amounts
+use at most the weight at a body-mass index of 25, or 90 kg. Known condition: no loading, breakfast, sodium or caffeine
+numbers, "ask your doctor". Pregnancy: no loading, sodium or caffeine numbers. Under 18: no loading, no caffeine.
+
+**(b) Evidence strength.** Position statements on RCTs for carbohydrate, fluid and caffeine. Sodium in the race: weak. The
+weight cap, the heat steps and the cautious loading: assumptions.
+
+**(c) Sources**
+
+- Thomas DT, Erdman KA, Burke LM 2016. Nutrition and athletic performance. *Med Sci Sports Exerc* 48:543-568.
+  doi:10.1249/mss.0000000000000852, PMID 26891166 (numbers read in the Dietitians of Canada edition). 30 to 60 g/h, up to
+  90 g/h; 10 to 12 g/kg for 36 to 48 h; 1 to 4 g/kg 1 to 4 h before; 5 to 10 ml/kg; 0.4 to 0.8 l/h; sodium over 2 h,
+  above 1.2 l/h or for salty sweat.
+- Jeukendrup A 2014. *Sports Med* 44 Suppl 1:S25-33. doi:10.1007/s40279-014-0148-z, PMID 24791914.
+- Bussau VA et al. 2002. Carbohydrate loading in human muscle: an improved 1 day protocol. *Eur J Appl Physiol* 87:290-295.
+  doi:10.1007/s00421-002-0621-5, PMID 12111292. 10 g/kg filled the stores in one day (n = 8).
+- Tiller NB et al. 2019. *J Int Soc Sports Nutr* 16:50. doi:10.1186/s12970-019-0312-9, PMID 31699159.
+- Sawka MN et al. 2007. *Med Sci Sports Exerc* 39:377-390. doi:10.1249/mss.0b013e31802ca597, PMID 17277604.
+- Baker LB et al. 2016. *J Sports Sci* 34:358-368. doi:10.1080/02640414.2015.1055291, PMID 26070030. 35.9 ± 10.4 mmol/l.
+- Hew-Butler T et al. 2017. Exercise-associated hyponatremia: 2017 update. *Front Med* 4:21.
+  doi:10.3389/fmed.2017.00021, PMID 28316971. Drinking beyond thirst is the main cause.
+- Hoffman MD, Stuempfle KJ, Valentino T 2015. *Sports Med Open* 1:39. doi:10.1186/s40798-015-0040-x, PMID 26709371. Sodium
+  does not prevent cramps, nausea or hyponatremia in a 161 km race.
+- Guest NS et al. 2021. *J Int Soc Sports Nutr* 18:1. doi:10.1186/s12970-020-00383-4, PMID 33388079.
+- EFSA 2015. Scientific opinion on the safety of caffeine. *EFSA Journal* 13(5):4102. doi:10.2903/j.efsa.2015.4102 (read as
+  a search summary of the abstract; the page itself refused access).
+
+**(e) Must not claim** that sodium prevents cramps, that drinking more helps, or an amount for someone who is ill.
+
+---
+
+## 21. Race week, race day, afterwards, shoes
+
+**(a) Rule.** The week holds what surrounds the training: rules, kit, forecast, familiar food, loading, bag, two good
+nights; the planner keeps the sessions (taper, topic 4). Morning: last meal three hours before, caffeine 60 minutes
+before, warm-up 25 minutes for races under an hour, 15 under two, none beyond. Splits: even effort, or a second half 1 %
+faster. After: a marathon gives 7 days without hard running (2 rest, 5 easy) and 7 to return; shorter 3 to 8 days in
+all; over six hours 3 + 7 + 14; cycling about half. Shoes: worn in after 30 km, worth a look at 500 km, worn at 800 km;
+race shoes 250 and 400 km.
+
+**(b) Evidence strength.** Obs for the marathon markers, one laboratory study for shoes; the rest is practice (Expert) or
+assumption.
+
+**(c) Sources**
+
+- Bosquet 2007 (topic 4), Bernat-Adell 2021 (topic 10), Thomas 2016 and Guest 2021 (topic 20).
+- Cook SD, Kester MA, Brunet ME 1985. Shock absorption characteristics of running shoes. *Am J Sports Med* 13:248-253.
+  doi:10.1177/036354658501300406, PMID 4025676. About 70 % left after 500 miles on runners' feet.
+- Kong PW et al. 2009. Running in new and worn shoes: a comparison of three types of cushioning footwear. *Br J Sports Med* 43:745-749. doi:10.1136/bjsm.2008.047761, PMID
+  18801775.
+
+**(e) Must not claim** that replacing shoes prevents injuries.
+
+---
+
+## 22. Several sports on one pair of legs (engine 4)
+
+Added 2026-12-22 with planning engine 4. This topic separates what a study supports from what NOOP assumed to make
+one rule out of it.
+
+**(a) Rules in the engine**
+
+| Rule | Basis |
+|---|---|
+| One figure per session for what it asks of the legs: endurance minutes × effort (easy 1, moderate 1.5, threshold 2, hard 2.5) × the sport's share (running 1, hiking 0.8, cycling 0.6, rowing 0.5, walking 0.4, swimming 0.1); a hard leg set counts 4 | **Assumption.** That running costs the legs more than cycling at the same effort is described (Millet 2009: eccentric work and impact); the shares are not from a study |
+| A week's leg figure stays under 1.2 × the most of the four weeks before, never under 300 | **Assumption**, the weekly ceiling of topic 3 read on this figure |
+| A week of one sport stays under 1.2 × the most of the four weeks before; running also under 1.3 × over two weeks | 1.3 over two weeks: Nielsen 2014 (topic 3), novice runners only. The other sports have no such study and keep the ceiling alone |
+| The whole week's load (minutes × effort, all sports) stays under 1.2 × | **Assumption** (existing rule) |
+| At most three hard sessions a week with up to five training days, four with more; heavy leg days count | **Assumption.** At most two hard endurance sessions stands as before (Q37) |
+| The day after hard endurance holds no heavy leg work and no second hard session | Direction: Stanley 2013, Thomas 2018 (topic 10, 24 to 48 h). One whole day is NOOP's reading |
+| Heavy leg days are never next to each other | Thomas 2018 (fatigue up to 48 to 72 h), read as at least one day between |
+| One day a week stays without a session unless the wearer's own fixed sessions fill it | **Assumption** (habit) |
+| A race on the way ranked B: endurance shortened by 41 % for half the shorter end of its full taper (4, 5 or 7 days), then 3, 5 or 7 easy days | 41 %: Bosquet 2007 for a full taper (topic 4). Half the length and the easy days are an **assumption**; no study was found on tapers for races on the way |
+| Ranked C: trained through, only the two days before and the day after stay easy | **Assumption** (coaching practice) |
+| The taper's length follows how long the race takes, in any sport | Bosquet 2007 pooled swimming, cycling and running; the cut points at 80 and 150 minutes are an **assumption** that keeps the former running table (10 km, half marathon, marathon) |
+
+**(b) Sources added**
+
+- Millet GP, Vleck VE, Bentley DJ 2009. Physiological differences between cycling and running: lessons from
+  triathletes. *Sports Med* 39:179-206. doi:10.2165/00007256-200939030-00002, PMID 19290675. Title and record checked
+  in PubMed on 2026-12-22; the statement above rests on general knowledge of the review, its text was not read again.
+
+---
+
+## 23. Kinds of rides and runs in the session library (engine 4)
+
+The library holds 198 rides (`StudioRideTable`): 179 interval structures from Domestique (Apache-2.0) and 19 of NOOP's
+own. A structure was taken only when it kept the limits of its kind; `StudioSessionLibraryTests` checks every line.
+Shares are of critical power. The records below were checked in PubMed on 2026-12-22 and their abstracts read; the full
+texts were not. The groups were small and mostly trained cyclists or runners, so the studies support the *kind* of
+session. The dose limits in the table are NOOP's reading of the sessions they used.
+
+| Kind | Work, one block, whole ride | About this kind | Limits |
+|---|---|---|---|
+| Steady (tempo) | 76 to 87 %, 1 to 90 min, 20 to 90 min | common practice | assumption |
+| Sweet spot | 88 to 94 %, 4 to 30 min, 20 to 90 min | common practice, no trial found | assumption |
+| Threshold | 95 to 102 %, 4 to 30 min, 16 to 60 min | topic 7 (threshold work 90 to 100 % of critical speed); Seiler 2013 (recreational cyclists: 4 × 8 min gained more than 4 × 16 and 4 × 4 min) | assumption |
+| Threshold with surges | 80 to 110 %, up to 5 min, 15 to 60 min | common practice, no trial found | assumption |
+| Long intervals | 106 to 120 %, 2 to 5 min, 10 to 30 min | Seiler 2013; Stepto 1999 (8 × 4 min just under peak power improved the 40 km time trial) | assumption, range from topic 7 |
+| Short intervals | 105 to 130 %, 15 to 60 s, 6 to 20 min | Rønnestad 2015 and 2020 (3 × 13 × 30/15 s improved more than effort-matched 5 min blocks, 7 to 9 riders a group) | assumption |
+| Hard repeats | 121 to 170 %, 20 to 120 s, 3 to 12 min | Stepto 1999 (12 × 30 s far above peak power improved the time trial, 12 × 60 s at peak power did not) | assumption |
+| Sprints | all out, 6 to 20 s, up to 6 min | Gist 2014 (sprint intervals, mostly 30 s) | assumption |
+| Heavy gear | 76 to 94 %, 3 to 10 min at 55 to 70 per minute | Kristoffersen 2014: twelve weeks at 40 per minute and moderate effort improved nothing, the same time at a free rate did. Paton 2009: hard sprints with jumps probably helped more at 60 to 70 than at 110 to 120 per minute. **Offered to swap in, never planned** | assumption |
+| Long with a strong finish | up to 105 %, after 50 easy minutes at least | Maunder 2021 describes the loss of power late in a ride. That training for it helps is an **assumption** | assumption |
+| Fast legs | easy, 1 to 2 min fast turns | common practice | assumption |
+
+Runs (`StudioRuns`), fast minutes in one run as a share of the week's running:
+
+| Kind | Share, minutes | About this kind |
+|---|---|---|
+| Threshold | 10 %, 12 to 40, blocks up to 12 min (one block up to 20) | topic 7. The tenth of the week is a coaching rule taken over from the open project vtrain, not a finding |
+| Intervals | 8 %, 9 to 24, 3 min | topic 7 |
+| Hills | 5 %, 6 to 12, 1 min | Barnes 2013 (every one of five uphill programmes improved the 5 km, no clear best); assumption for the dose |
+| Fartlek | 10 %, 8 to 24 | common practice |
+| Gets faster | 12 %, 10 to 30 | common practice |
+| Treadmill | the same run at 1 % incline | Jones & Doust 1996 (nine trained men; at their two slowest speeds, up to 12 km/h, a flat belt was no different) |
+
+**Sources**
+
+- Rønnestad BR et al. 2015. *Scand J Med Sci Sports* 25:143-51. doi:10.1111/sms.12165, PMID 24382021.
+- Rønnestad BR et al. 2020. *Scand J Med Sci Sports* 30:849-857. doi:10.1111/sms.13627, PMID 31977120.
+- Seiler S et al. 2013. *Scand J Med Sci Sports* 23:74-83. doi:10.1111/j.1600-0838.2011.01351.x, PMID 21812820.
+- Stepto NK et al. 1999. *Med Sci Sports Exerc* 31:736-41. PMID 10331896.
+- Gist NH et al. 2014. *Sports Med* 44:269-79. doi:10.1007/s40279-013-0115-0, PMID 24129784.
+- Paton CD et al. 2009. *J Strength Cond Res* 23:1758-63. doi:10.1519/JSC.0b013e3181b3f1d3, PMID 19675486.
+- Kristoffersen M et al. 2014. *Front Physiol* 5:34. doi:10.3389/fphys.2014.00034, PMID 24550843.
+- Maunder E et al. 2021. *Sports Med* 51:1619-1628. doi:10.1007/s40279-021-01459-0, PMID 33886100.
+- Barnes KR et al. 2013. *Int J Sports Physiol Perform* 8:639-47. PMID 23538293.
+- Jones AM, Doust JH 1996. *J Sports Sci* 14:321-7. PMID 8887211.
+
+---
+
 ## Strap inputs for this engine (WHOOP 4.0 vs 5.0 / MG)
 
 Public facts only (manufacturer and press descriptions, plus this repository's own protocol documentation). GPS
@@ -977,7 +1309,7 @@ evidence, and must be labelled so in code comments.
 
 | Name | Value | Range | Role | Source |
 |---|---|---|---|---|
-| `concurrentMinGapHours` | 3 | 3 to 6 | hard when strength ranks higher and goal is power or tier advanced | Schumann 2022; Petré 2021 |
+| `concurrentMinGapHours` | 3 | 3 to 6 | hard for every same-day pair (engine 4; NOOP widened it from power and advanced) | Schumann 2022; Petré 2021 |
 | `concurrentPreferredGapHours` | 6 | 6 to 24 | soft | Robineau 2016 |
 | `strengthFirstWhenStrengthRanksHigher` | true | | soft | Murlasits 2018; Eddens 2018 |
 | `heavyLegsBeforeKeyRunHours` | 48 | 48 to 72 | hard (exists, `HybridWeek.clearDays`) | Thomas 2018; Q73 |
@@ -987,11 +1319,13 @@ evidence, and must be labelled so in code comments.
 | `easyShareFloor.under3h` | 0.70 | 0.65 to 0.80 | soft, needs owner decision | Festa 2019; Rosenblat 2025 (NOOP extrapolation) |
 | `easyCeilingFractionOfCS` | 0.80 | 0.78 to 0.84 | soft | Hunter 2024 (82.3 %, CI 81.1 to 83.6) |
 | `maxHardEnduranceSessions` | 1 (≤3 days), 2 (≥4 days) | | hard (exists) | Q37 |
+| `maxHardSessions` | 3 (≤5 days), 4 (≥6 days), heavy leg days included | | hard (engine 4) | NOOP (topic 22) |
+| `twoWeekRunCeiling` | 1.30 | | hard for runs (engine 4) | Nielsen 2014 |
 | `singleSessionCap` | 1.10 × longest of 30 days | | hard (exists) | Frandsen 2025 |
 | `weeklyGrowth` / `weeklyCeiling` | 1.10 / 1.20 | | soft, habit (exists) | Buist 2008 (null); Nielsen 2014 (30 % over 2 weeks) |
 | `lighterEveryWeeks` | 3 beginners, 4 others | 3 to 5 | soft (exists) | practice (Expert) |
 | `taperVolumeCut` | 0.41 to 0.60 | | hard with race date | Bosquet 2007; Wang 2023 |
-| `taperDays` | 7 to 10 (5 to 10 km), 10 to 14 (half), 14 to 21 (marathon), about 7 (strength) | | soft | Bosquet 2007; Smyth 2021; Travis 2020 |
+| `taperDays` | 7 to 10 (races under 80 min), 10 to 14 (under 150), 14 to 21 (longer, running), about 7 (strength) | | soft | Bosquet 2007; Smyth 2021; Travis 2020 |
 | `taperKeepsIntensity` | true | | hard | Bosquet 2007 |
 | `maintain.endurance` | 2 sessions/week at usual intensity, or 13 to 26 min sessions | | hard floor for "keep" goals | Hickson 1981, 1982, 1985; Spiering 2021 |
 | `maintain.strength.under60` | 1 session/week, 1 set per exercise, same load | | hard floor for "keep" goals | Spiering 2021; Bickel 2011 |
@@ -1027,6 +1361,14 @@ evidence, and must be labelled so in code comments.
 | `cyclePhasePlanning` | false | | hard | McNulty 2020; Colenso-Semple 2023; §9.5 |
 | `testEveryWeeks` | 6 to 8 | | offer | Q34, Q78; Hunter 2023 |
 | `reportableChange.oneRM` | ≥ 6 to 8 % | | display | Grgic 2020 (CV 4.2 %); Hopkins 2000; NOOP |
+| `RunTime` exponent | 1.06 / 1.10 / 1.15 (half / marathon / beyond) | 1.05 to 1.08 / 1.06 to 1.15 / 1.07 to 1.30 | display | Riegel 1981; Vickers 2016; NOOP beyond the half |
+| `GradientPace.downhillShare` | 0.5 of Kay's gain | | display | NOOP |
+| `RidePower.loss` | 0.10 | 0.07 to 0.15 | display | shape Drake 2024; value NOOP |
+| `WeatherEffect.hot` / `cold` | 0.6 % / 0.3 % per degree of heat load outside 7.5 to 15 | 0.3 to 1.2 % / 0.1 to 0.5 % | display | Mantzios 2022; Ely 2007; upper end NOOP |
+| `WeatherEffect.altitude` | 6.3 % per 1000 m above 300 m | 4.6 to 7.5 % | display | Wehrlin & Hallén 2006 |
+| `RaceFuel.carbsCeiling` | 90 g an hour | | hard | Thomas 2016 |
+| `RaceFuel.drinkCeiling` | 800 ml an hour (750 over 6 h), never above the sweat loss | | hard | Thomas 2016; Tiller 2019; Hew-Butler 2017 |
+| `RaceFuel.caffeineDose` / `caffeineDay` | 200 mg / 400 mg | | hard | EFSA 2015 |
 
 ---
 
@@ -1048,3 +1390,240 @@ evidence, and must be labelled so in code comments.
    distributions at low volume (Rosenblat 2025, Festa 2019), and marathon tapers of up to three weeks are
    associated with better results (Smyth 2021, Wang 2023). Both are owner decisions (Q37), so the Studio needs
    these as goal- and volume-dependent parameters rather than constants.
+
+---
+
+# Measured sessions (training overhaul, stage 3, 2026-12-22)
+
+Topics 30 to 32 belong to the measured values of sessions: `Packages/StrandTraining/.../Measure`. They stand at the end
+of the file, numbered from 30, because three other branches wrote topics 15 to 21 at the same time. Here every number
+is marked **belegt** (a source says it) or **Annahme** (NOOP chose it). Abstracts were read on PubMed on 2026-12-22;
+full texts were not.
+
+## 30. Learning a threshold from ordinary sessions
+
+Code: `ThresholdLearning`, `ThresholdOffers`. A learned value is only ever an offer; it reaches the plan after the
+wearer's yes (G3).
+
+**Critical power from a power meter.** Work = CP · t + W′, least squares over the best efforts of 3 to 15 minutes.
+
+| Number | Value | Mark | Source |
+|---|---|---|---|
+| Model | W = CP · t + W′ | belegt | topic 7 (Jones 2010; Karsten 2015) |
+| Effort length | 2 to 15 min; read at 3, 4, 5, 6, 8, 10, 12, 15 min | belegt / steps Annahme | topic 7 |
+| Efforts needed | 3 | belegt | topic 7 |
+| Window | 8 weeks | belegt (6 to 8) | Hunter 2023, topic 7 |
+| Range shown | at least ±5 % | belegt (SEE 4.5 to 5.8 % in the field) | Karsten 2015, topic 7 |
+| Hard = last minute reached 90 % of maximal heart rate | 0.90 | Annahme | as `AthleteModel` for runs |
+| No quarter below 85 % of the effort's mean | 0.85 | Annahme | |
+| A shorter effort within 1 % of a longer one is left out | 0.01 | Annahme | |
+| Longest effort ≥ 2.5 × the shortest, R² ≥ 0.99, SE ≤ 5 % | | Annahme | |
+| W′ believed between 4 and 50 kJ, never shown or used | | Annahme | topic 7 on W′ from habitual data |
+
+**Swim threshold from pool lengths.** Distance = CSS · t + D′. From a 200 and a 400 m swim this is exactly
+200 / (t400 − t200), the formula the stated test already uses; the test compares the two.
+
+| Number | Value | Mark | Source |
+|---|---|---|---|
+| Model, linear over 50 to 400 m (r² > 0.997) | D = a + b · T | belegt | Wakayoshi 1992 |
+| Two distances, 200 and 400 m, are enough | | belegt | Dekerle 2002 |
+| Range shown | at least ±3.2 % | belegt (how far this speed lay above a 30-minute swim) | Dekerle 2002 |
+| D′ is no measure of anaerobic capacity | not used | belegt | Dekerle 2002 |
+| Break that ends an effort | over 3 s | Annahme | |
+| D′ believed between 3 and 60 m | | Annahme | |
+| Always "at least" | | Annahme | heart rate in water does not show whether a swim was all-out |
+
+**Hour power from climbs, no power meter.** Lift + rolling + still-air drag, divided by the drivetrain's efficiency.
+
+| Number | Value | Mark | Source |
+|---|---|---|---|
+| Force model | R² 0.97, SE 2.7 W against a power meter | belegt | Martin 1998 |
+| Accuracy of the climb estimate | bias −0.95 %, 95 % limits −10.4 to +8.5 %; range shown ±10 % | belegt | Millet 2014 |
+| Gradients | 4.4 to 10.7 % studied; 4.4 to 12 % used | belegt / upper end Annahme | Millet 2014 |
+| Drivetrain efficiency | 0.976 | UNVERIFIED (not in the abstract) | attributed to Martin 1998 |
+| Rolling resistance 0.004, drag area 0.35 m², bicycle and clothes 10 kg | | Annahme | |
+| Air density | 1.225 kg/m³ at sea level, standard atmosphere | belegt | ISO 2533 |
+| 20 minutes hold 95 % | 0.95 | belegt on average, up to about 40 W off for one person | Borszcz 2018 |
+| Other lengths by a power law through that point | (t / 60 min)^0.047 | Annahme | |
+| Two climbing days needed; each quarter rises ≥ 2 % | | Annahme | |
+
+The result is tested against a second published rule that knows neither rolling nor air: W/kg = VAM / (200 + 10 · grade
+in %) (Ferrari, 53x12.com 2003, seen only as cited by Wikipedia). The two agree within 10 % between 6 and 10 %.
+
+Hour power and critical power are not the same number: McGrath 2021 measured 266 W and 282 W on the same riders. The
+offer says how it was found.
+
+**When it is offered.** A difference above the method's own error (5 / 10 / 3.2 %, belegt as above). A lower value, or
+one the wearer declined, only after 8 weeks (Annahme). A climb estimate never questions a measured value (Annahme).
+
+## 31. What one session says
+
+Code: `SessionInsights`, `RouteComparison`.
+
+| Number | Value | Mark | Source |
+|---|---|---|---|
+| Decoupling | (EF1 − EF2) / EF1, halves of the session | belegt as practice (Friel) | as `AthleteModel` |
+| Only from 40 min, mean heart rate ≤ 85 % of maximum, pace varying ≤ 10 % (power ≤ 15 %) | | Annahme | as `AthleteModel`; the power limit is new |
+| Pace is compared only up to 10 m climbing per km | | Annahme | |
+| Long-run drift | heart rate / speed per 5 km against km 5 to 10 | belegt | Smyth 2022 |
+| Onset above 1.025; low < 1.1, moderate, high ≥ 1.2 at km 35 to 40 | | belegt | Smyth 2022 |
+| Shown from 20 km, classes only for a run that reached 40 km | | Annahme | the classes were made on marathons |
+| Durability | best 5 min after ≥ 20 kJ/kg against the best before 10 kJ/kg | belegt steps | Mateo-March 2025: no loss up to 10 kJ/kg, a loss above |
+| Vertical ratio | rise / step length | definition | |
+| Form is averaged from 140 steps a minute | | Annahme | |
+| First against last quarter only at the same pace (±5 %) | | Annahme | |
+| Same route | 90 % of 100 points within 40 m, same direction, length ±8 % | Annahme | |
+| Change per heartbeat only from three earlier attempts | | Annahme | |
+
+No norm table for running form and no sentence that a value prevents injuries (R12).
+
+## 32. The radar of a race
+
+Code: `RaceRadar`. An axis is what the wearer showed divided by what the race asks for. No comparison with others. Too
+little data gives a reason instead of a value.
+
+| Number | Value | Mark | Source |
+|---|---|---|---|
+| Share of threshold in the race | 100 % up to 30 min | belegt (a threshold lasts about 20 to 30 min) | Jones 2019 |
+| | 93.0 % at 2 h 30, 78.9 % at 6 h | belegt for runners | Smyth & Muniz-Pumares 2020 |
+| | the same curve for cycling and swimming; 55 % at 24 h; straight lines between | Annahme | |
+| Reserve above threshold | 15 kJ, 150 m running, 15 m swimming | Annahme | |
+| Climbing counted as distance | 1 m up = 8 m flat | belegt for fell runners | Scarf 2007 |
+| Uphill 55 %, downhill 30 % of a mountain race | | Annahme | |
+| Longest session | 80 % of a ride (≤ 6 h), 75 % of a run (≤ 3 h), 60 % of a trail race (≤ 7 h), 80 % of a swim | Annahme | coaching practice |
+| Weekly time | 1.2 × the race, with a floor and a cap per sport | Annahme | |
+| Durability needed | 95 %, on trails 90 %; only from 90 min | Annahme | |
+| 50 m sprint needed | 1.2 × threshold speed | Annahme | |
+| Climbing rate | best 10 min on ≥ 8 % slopes, two outings | Annahme | |
+| Change since four weeks ago | above 3 % (speed), 5 % (power), 10 % (estimates, volume) | belegt where topic 30 says so, else Annahme | |
+| Focus | gap × min(1, weeks left / 4, 6 or 8) | Annahme | |
+
+**Sources of topics 30 to 32**
+
+- Martin JC et al. 1998. *J Appl Biomech* 14:276-291. doi:10.1123/jab.14.3.276, PMID 28121252.
+- Millet GP et al. 2014. *Int J Sports Physiol Perform* 9:777-782. doi:10.1123/ijspp.2013-0320, PMID 24306321.
+- Wakayoshi K et al. 1992. *Eur J Appl Physiol* 64:153-157. doi:10.1007/BF00717953.
+- Wakayoshi K et al. 1992. *Ann Physiol Anthropol* 11:301-307. doi:10.2114/ahs1983.11.301.
+- Dekerle J et al. 2002. *Int J Sports Med* 23:93-98. doi:10.1055/s-2002-20125.
+- Borszcz FK et al. 2018 (topic 14). McGrath E et al. 2021. *Int J Exerc Sci* 14:45-59. doi:10.70252/ISYH9512.
+- Mateo-March M et al. 2025. *J Sci Med Sport* 28:661-665. doi:10.1016/j.jsams.2025.02.009, PMID 40148210.
+- Maunder E et al. 2021. *Sports Med* 51:1619-1628. doi:10.1007/s40279-021-01459-0 (durability as a concept).
+- Smyth B et al. 2022. *Sports Med* 52:2283-2295. doi:10.1007/s40279-022-01680-5.
+- Smyth B, Muniz-Pumares D 2020. *Med Sci Sports Exerc* 52:2637-2645. doi:10.1249/MSS.0000000000002412.
+- Jones AM et al. 2019. *Physiol Rep* 7:e14098. doi:10.14814/phy2.14098.
+- Scarf P 2007. *J Sports Sci* 25:719-726. doi:10.1080/02640410600874906, PMID 17454539.
+
+---
+
+Topics 40 to 44 belong to triathlon, duathlon and open water swimming (stage 4 of the training overhaul). Marks as in
+topics 30 to 32: **belegt** (a source says it) or **Annahme** (NOOP chose it). The sources were opened on 2026-12-22; the
+list at the end says for each whether the abstract or the full text was read.
+
+## 40. Dividing the week of a triathlon or duathlon
+
+Code: `StudioMultisport`, `MultisportWeek`.
+
+| Number | Value | Mark | Source |
+|---|---|---|---|
+| Hours of recreational athletes before an Olympic distance | 6 to 9 a week; 28 % swimming, 44 % riding, 28 % running | belegt, nine athletes | Falk Neto 2021 |
+| Hours before a full distance | 12.9 a week on average, 20.9 in the biggest week | belegt, 15 amateurs | Esteve-Lanao 2017 |
+| Shares, sprint and Olympic | swim 20, ride 45, run 35 % | Annahme | near Falk Neto 2021, less swimming and more running because running explained most of the result there (about 47 %, ride 36, swim 18: Figueiredo 2016) |
+| Shares, half and full distance | swim 15, ride 55, run 30 % | Annahme | ride and run explained about 40 % each at the full distance (Figueiredo 2016) |
+| Shares, duathlon | half and half | Annahme | no study found |
+| Weak side | its share × 1.35, then all brought back to 100 % | Annahme | |
+| Biggest week | 5 h sprint, 7 h Olympic, 10 h half, 13 h full, never more than the wearer offers | Annahme, inside the ranges above | |
+| Longest swim, ride, run (minutes) | sprint 45/75/45, Olympic 60/120/75, half 70/180/105, full 90/300/150 | Annahme | |
+| Mostly easy | 68 % of the time was easy; more easy time went with faster races at the full distance | belegt, nine athletes | Muñoz 2014 |
+| Taper | 7 to 10 days sprint and Olympic, 10 to 14 half, 14 to 21 full | Annahme around two weeks | Bosquet 2007 (topic 4), Banister 1999, Clemente-Suárez 2019 (two weeks) |
+
+Growth keeps the limits of topics 3 and 22; one leg load counts all sports. A session grows by at most 8 % a week
+(**Annahme**, a little under the general tenth). A sport near its target waits, so the weak side catches up, and a day
+with two sessions holds two sports.
+
+## 41. The run after the ride
+
+Code: `MultisportWeek.withBrick`, `MultisportContent.brickRun`, `MultisportRace.runLoss`.
+
+| Number | Value | Mark | Source |
+|---|---|---|---|
+| Extra energy cost of running after a ride | 1.6 to 11.6 %, least in the best athletes | belegt | Millet & Vleck 2000 |
+| Oxygen uptake after 40 km of riding | 51.7 against 48.3 ml/kg/min, heart rate 175 against 168 | belegt, seven men | Hue 1998 |
+| How long running feels uneven | about 680 m after a 40 km ride | belegt | Weich 2022 |
+| Shorter steps after the ride | about 0.1 m | belegt | Olcina 2019 |
+| Run slower than the same distance alone, sprint and Olympic | 5 % (2 to 12 %) | Annahme, read from the first two rows | |
+| The same, half and full distance | 8 % (3 to 15 %), 12 % (5 to 25 %) | Annahme | no study found |
+| First run of a duathlon held back | 3 % (1 to 6 %) | Annahme | |
+| Run off the bike every week, first 10 min, later 15, 20, 30 or 40 min by format | | Annahme | short runs practise the uneven part; no study of the best length found |
+
+## 42. How hard each part of the race is
+
+Code: `MultisportRace.rideShare` (on screen "Race effort on the bike"), `swimShare`.
+
+| Number | Value | Mark | Source |
+|---|---|---|---|
+| Ride in a sprint | 179.7 of 216.3 W, about 83 % | belegt, 15 men | Andrade 2023 |
+| Ride in an Olympic distance | 165.3 of 216.3 W, about 76 % | belegt, same men | Andrade 2023 |
+| Ride at the full distance | 188 of 274 W, about 69 % of the power at the ventilatory threshold | belegt, eleven athletes | Laursen 2002 |
+| Planned ride | 85, 80, 75, 68 % of threshold power | Annahme next to these; the half distance has no study found | |
+| Never more than the rider can hold for the time the ride takes | | model | topic 17 |
+| Swimming a sprint at 80 to 85 % of the time-trial speed made the ride and the whole race faster than 98 to 102 %; at 90 to 95 % only the ride was faster | | belegt, nine men | Peeling 2005 |
+| Swim in races | 106 % (sprint) and 102 % (Olympic) of critical speed | belegt | Andrade 2023 |
+| Planned swim | 98, 97, 95, 92 % of threshold speed | Annahme, on the calm side | Fujito 2025: best 10 km swimmers held 92.7 % |
+
+## 43. Open water
+
+Code: `StudioSwim.openWater`, `StudioStepText.tip`.
+
+| Number | Value | Mark | Source |
+|---|---|---|---|
+| Looking up every six to nine strokes | | Annahme (coaching practice) | no study found |
+| Blocks of 7 or 10 min, one easy minute between | | Annahme | |
+| The long swim moves outdoors with the build | | Annahme | |
+| The long swim is one steady swim without a break, for a beginner its second half | | Annahme | |
+| Extra distance swum | up to 5 % | Annahme | |
+| One point of technique per drill | | coaching practice | |
+| Threshold speed | from the wearer's own pool sessions | topic 30 | |
+
+## 44. Race day over three parts
+
+Code: `MultisportRace.plan`.
+
+| Number | Value | Mark | Source |
+|---|---|---|---|
+| Carbohydrate eaten in races | 62 to 71 g an hour (full distance), 65 g (half) | belegt | Pfeiffer 2012 |
+| Serious stomach trouble | about 31 % at the full distance, 14 % at the half | belegt | Pfeiffer 2012 |
+| More carbohydrate on the ride made the run 4 % faster | 1.8 g a minute | belegt, ten athletes | McGawley 2012 |
+| Amounts an hour | as `RaceFuel` | topic 20 | |
+| Nothing in the water, the upper amount on the ride, the lower on the run | | Annahme | |
+| Both changes together | 4, 5, 8, 15 min | Annahme | |
+| Width of a change the wearer names | −20 to +25 % | Annahme | |
+| Wetsuit in open water | 3 % faster, 0 to 5 % | belegt for the middle: 1500 m 3.2 %, 400 m 5.0 % faster in 14 swimmers | Cordain 1991, Quagliarotti 2021 (size uncertain) |
+| Pace a wearer names for half an hour in the water | ±5 % | Annahme | |
+| Weather | the hour each run falls into, nothing for swim and ride | topic 18 for the run, the rest Annahme | |
+| At the start | 90 min before, place set up 80 min before | Annahme | |
+| Both changes practised | once, 4 days before | Annahme | |
+| Days after the race | the longer of the running alone and the whole length as a ride | Annahme on topic 21 | |
+| Target time of a triathlon for the radar | shared by the planner's round paces | Annahme | |
+| Ride time | −2.5 to +5 % for wind and corners | Annahme | |
+| Range of the finishing time | the parts' ranges added as squares | Annahme that they miss independently | |
+
+**Sources of topics 40 to 44** (abstract read, unless it says full text)
+
+- Andrade VFDS et al. 2023. *Eur J Sport Sci* 23:885-895. doi:10.1080/17461391.2022.2072772, PMID 35502595.
+- Banister EW et al. 1999. *Eur J Appl Physiol* 79:182-191. PMID 10029340.
+- Clemente-Suárez VJ, Ramos-Campo DJ 2019. *Int J Environ Res Public Health* 16:2807. PMID 31390818.
+- Cordain L, Kopriva R 1991. *Br J Sports Med* 25:31-33. doi:10.1136/bjsm.25.1.31, PMID 1913028.
+- Esteve-Lanao J et al. 2017. *Front Physiol* 8:298. doi:10.3389/fphys.2017.00298. Full text, PMC5447032.
+- Falk Neto JH et al. 2021. *Sports* 9:94. doi:10.3390/sports9070094. Full text, PMC8309729.
+- Figueiredo P et al. 2016. *J Strength Cond Res* 30:2406-2415. PMID 26808853.
+- Fujito Y et al. 2025. *J Funct Morphol Kinesiol* 10:302. PMC12371947.
+- Hue O et al. 1998. *Eur J Appl Physiol* 77:98-105. doi:10.1007/s004210050306, PMID 9459528.
+- Laursen PB et al. 2002. *Eur J Appl Physiol* 87:433-440. doi:10.1007/s00421-002-0659-4, PMID 12172884.
+- McGawley K et al. 2012. *Appl Physiol Nutr Metab* 37:664-671. PMID 22616665.
+- Millet GP, Vleck VE 2000. *Br J Sports Med* 34:384-390. doi:10.1136/bjsm.34.5.384, PMID 11049151.
+- Muñoz I et al. 2014. *Int J Sports Physiol Perform* 9:332-339. PMID 23921084.
+- Olcina G et al. 2019. *Sports* 7:115. PMID 31100906.
+- Peeling PD et al. 2005. *Br J Sports Med* 39:960-964. doi:10.1136/bjsm.2005.020370, PMID 16306507.
+- Pfeiffer B et al. 2012. *Med Sci Sports Exerc* 44:344-351. doi:10.1249/MSS.0b013e31822dc809, PMID 21775906.
+- Quagliarotti C et al. 2021. *Int J Sports Physiol Perform* 16:1217-1224. doi:10.1123/ijspp.2020-0808, PMID 34311439.
+- Weich C et al. 2022. *Front Sports Act Living* 4:1065741. PMID 36589784.

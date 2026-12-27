@@ -89,4 +89,35 @@ object CoreIllness {
             )
         }.getOrNull()
     }
+
+    /** Today's illness hint in the core's words (`today.illnessHint`, `IllnessHintText`), as the iPhone's card shows it. */
+    data class Hint(val title: String, val signals: List<String>, val note: String, val notDiagnosis: String,
+                    val doesntFit: String)
+
+    /** The hint for today's reading; null without a core. Blocking: call it off the main thread. */
+    fun hint(context: Context): Hint? {
+        if (!SwiftCore.available) return null
+        CoreRead.open(context)
+        val json = SwiftCore.call("today.illnessHint", "{}") ?: return null
+        return parseHint(json)
+    }
+
+    internal fun parseHint(json: String): Hint? = runCatching {
+        val o = JSONObject(json)
+        if (o.has("error")) return@runCatching null
+        val a = o.optJSONArray("signals")
+        Hint(o.getString("title"), a?.let { arr -> (0 until arr.length()).map { arr.getString(it) } }.orEmpty(),
+             o.getString("note"), o.getString("notDiagnosis"), o.getString("doesntFit"))
+    }.getOrNull()
+
+    /** Where the day the hint was put away with "Doesn't fit" is kept (`TodayIllnessHint.dismissedDayKey`). */
+    const val DISMISSED_DAY_KEY = "today.illnessHint.dismissedDay"
+
+    /** Records "Doesn't fit" for [day] in the conversation ledger, as the iPhone does. Blocking. */
+    fun doesntFit(context: Context, day: String) {
+        NoopPrefs.of(context).edit().putString(DISMISSED_DAY_KEY, day).apply()
+        if (!SwiftCore.available) return
+        CoreRead.open(context)
+        SwiftCore.call("today.illnessDoesntFit", JSONObject().put("day", day).toString())
+    }
 }

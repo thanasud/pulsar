@@ -23,6 +23,10 @@ struct StudioBuilderView: View {
     /// "Plan it in the Studio" from an AgeLess lever without a plan (round-2 plan C.P2.3, S48): the goal card opens
     /// with a health goal and the AgeLess reason picked, all of it changeable.
     var fromAgeLess = false
+    /// "Plan a race": the goal card opens with a race and its details.
+    var fromRace = false
+    /// The first four weeks are through: the quick path opens on what they were.
+    var after: StudioPlan? = nil
     @EnvironmentObject private var repo: Repository
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -32,11 +36,26 @@ struct StudioBuilderView: View {
     @State private var b = StudioBuilderState()
     @State private var editing: StudioGoal?
     @State private var editingFixed = false
+    /// The race whose own questions open, and the one waiting until the details sheet has closed.
+    @State private var racing: StudioGoal?
+    @State private var nextRace: StudioGoal?
     @State private var saving = false
+<<<<<<< HEAD
     @State private var saveFailed = false
     /// Runs of `solve()` under way, from before the calendar is read: a count, as going back and on again starts a
     /// second one while the first still waits.
     @State private var preparing = 0
+=======
+    /// A session of the review's first week opened for editing, and the changes its sheet collects for the whole plan.
+    @State private var reviewing: ReviewedSession?
+    @State private var pendingSwaps: [(String, StudioSwapChoice)] = []
+    @State private var pendingLikes: [String] = []
+
+    private struct ReviewedSession: Identifiable {
+        let session: StudioSession
+        var id: String { session.id }
+    }
+>>>>>>> v13.2.0-dx
 
     private var card: StudioBuilderCard { b.card }
     private var goals: StudioGoalStack { b.goals }
@@ -49,10 +68,14 @@ struct StudioBuilderView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                ProgressView(value: Double(card.rawValue + 1), total: Double(StudioBuilderCard.allCases.count))
+                ProgressView(value: Double(b.progress.step), total: Double(b.progress.of))
                     .tint(ForgeColor.trainingAccent)
                     .padding(.horizontal, 16).padding(.top, 4)
-                    .accessibilityLabel(Text(String(localized: "Step \(card.rawValue + 1) of \(StudioBuilderCard.allCases.count)")))
+                    .accessibilityLabel(Text(String(localized: "Step \(b.progress.step) of \(b.progress.of)")))
+                // What the answers so far add up to, in view on every card before the plan itself (G38).
+                if let p = StudioBuilderPreview.make(b, today: studio.today, raceTimes: studio.raceTimes) {
+                    RacePreviewStrip(title: p.title, value: p.value, detail: p.detail).padding(.top, 8)
+                }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         if b.showsTitle {
@@ -69,7 +92,14 @@ struct StudioBuilderView: View {
                 .id(card)
                 .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
                                                                   removal: .opacity))
+<<<<<<< HEAD
                 if saveFailed, card == .review { SaveFailedNote().padding(.horizontal, 16).padding(.top, 8) }
+=======
+                if let hint = b.nextHint {
+                    Text(hint).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                        .frame(maxWidth: .infinity).padding(.horizontal, 16).padding(.top, 10)
+                }
+>>>>>>> v13.2.0-dx
                 footer
             }
             .background(ForgeColor.canvas.ignoresSafeArea())
@@ -88,16 +118,47 @@ struct StudioBuilderView: View {
                     }
                 }
             }
-            .sheet(item: $editing) { goal in
+            .sheet(item: $editing, onDismiss: { racing = nextRace; nextRace = nil }) { goal in
                 StudioGoalDetailSheet(goal: goal, exercises: studio.exercises,
                                       played: b.playedDays(goal.id),
                                       playedMinutes: b.playedMinutes(goal.id),
                                       matches: availability.matchDays(goal.id)) { saved, days, minutes, matches in
                     b.saveGoal(saved, days: days, minutes: minutes, matches: matches)
+                } onRaceSetup: { nextRace = $0 }
+            }
+            .sheet(item: $racing) { goal in
+                RaceSetupView(studio: studio, goal: goal, setup: b.setup, followed: false) { saved, power in
+                    b.goals.replace(saved)
+                    b.setup.statedCriticalPowerW = power
+                    await studio.loadRaceTimes(goals: [saved], setup: b.setup, repo: repo)
+                    return true
                 }
             }
             .sheet(isPresented: $editingFixed) {
                 StudioFixedSessionsSheet(availability: $b.availability)
+            }
+            // A session of the first week opened from the review: the exercises can be changed, added or taken out
+            // before the plan starts, as on the plan's own page.
+            .sheet(item: $reviewing, onDismiss: { pendingSwaps = []; pendingLikes = [] }) { item in
+                StudioSessionSheet(session: item.session, detailed: b.setup.detailed, exercises: studio.exercises,
+                                   onSave: { edited in
+                                       b.saveReviewedSession(edited, sessionId: item.session.id, swaps: pendingSwaps,
+                                                             likes: pendingLikes, catalogue: studio.exercises,
+                                                             now: Int(Date().timeIntervalSince1970)) {
+                                           studio.validated($0, limits: limits)
+                                       }
+                                       pendingSwaps = []
+                                       pendingLikes = []
+                                   },
+                                   onRemove: {
+                                       b.removeReviewedSession(sessionId: item.session.id,
+                                                               now: Int(Date().timeIntervalSince1970)) {
+                                           studio.validated($0, limits: limits)
+                                       }
+                                   },
+                                   setup: b.setup,
+                                   onSwapWholePlan: { entry, choice in pendingSwaps.append((entry.id, choice)) },
+                                   profile: b.setup.effectiveProfile(studio.profile))
             }
             // A sport goal taken off the stack takes its played days with it.
             .onChange(of: goals.goals.map(\.id)) { _, _ in
@@ -107,13 +168,16 @@ struct StudioBuilderView: View {
                 b.system = system
                 b.quick = quick
                 b.fromAgeLess = fromAgeLess
+                b.fromRace = fromRace
                 b.weekStart = .stored()
                 b.open(experience: studio.profile.experience,
-                       motivationTags: Set(CoachGoalStore.shared.goals.flatMap(\.motivationTags)), today: studio.today)
+                       motivationTags: Set(CoachGoalStore.shared.goals.flatMap(\.motivationTags)), today: studio.today,
+                       priorities: OnboardingPriorities.load(), after: after)
             }
             .task {
                 b.hasEatingPlan = DietPlan.decode(UserDefaults.standard.string(forKey: DietPlan.storageKey)) != nil
                 b.hasWeight = await repo.latestWeightKg() != nil
+                if fromRace, card == .goals { editing = goals.goals.first { $0.id == StudioBuilderState.raceGoalId } }
             }
             .onChange(of: chosen) { _, kind in
                 if let plan = studio.candidates.first(where: { $0.strategy == kind })?.plan { studio.simulate(plan) }
@@ -125,12 +189,17 @@ struct StudioBuilderView: View {
     @ViewBuilder private var content: some View {
         switch card {
         case .goals:
+            // Time and place stand before the picture tiles: below them they were out of sight, with Next in view.
+            if isQuick {
+                quickTime
+                Text(String(localized: "What do you train for?")).font(ForgeFont.section).foregroundStyle(ForgeColor.text)
+                    .accessibilityAddTraits(.isHeader)
+            }
             Text(String(localized: "Pick what matters, then drag to put the most important first. The first goal leads; the others are kept going."))
                 .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
-            StudioGoalStackView(stack: $b.goals, onDetails: { editing = $0 })
+            StudioGoalStackView(stack: $b.goals, onDetails: { editing = $0 }, quick: isQuick)
             strengthOffer
             balanceOffer
-            if isQuick { quickTime }
         case .why:
             StudioMotiveCard(motives: $b.motives, ownWhy: $b.ownWhy)
         case .week:
@@ -146,47 +215,59 @@ struct StudioBuilderView: View {
 
     // MARK: Place and body
 
-    /// A running goal with no recorded runs to start from: the plan asks where the wearer stands instead of starting
-    /// every runner at the twenty-minute floor. Recorded runs always win (`StudioSetup.effectiveProfile`).
-    private var needsRunningStart: Bool { b.needsRunningStart(profile: studio.profile) }
-
-    private var runningStart: some View {
+    /// A usual week of each endurance sport in the goals, filled in from the recorded weeks. A running goal without
+    /// recorded runs asks for the longest run too, so the plan does not start every runner at the twenty-minute floor.
+    private var usualWeek: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(String(localized: "Your running now")).font(ForgeFont.section)
-            Text(String(localized: "There are no runs of yours here yet. Say where you stand and the plan starts there; recorded runs take over as soon as there are some."))
+            Text(String(localized: "Your training in a usual week")).font(ForgeFont.section).foregroundStyle(ForgeColor.text)
+                .accessibilityAddTraits(.isHeader)
+            Text(b.weeklyCaption(profile: studio.profile))
                 .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4).padding(.bottom, 8)
-            HStack {
-                Text(String(localized: "Longest recent run"))
-                Spacer()
-                Picker(String(localized: "Longest recent run"), selection: $b.setup.statedLongestRunMinutes) {
-                    Text(String(localized: "Not sure")).tag(Int?.none)
-                    ForEach(StudioBuilderState.longestRunOptions, id: \.self) { m in
-                        Text(String(localized: "\(m) min")).tag(Int?.some(m))
-                    }
-                }
-                .pickerStyle(.menu)
-                .tint(ForgeColor.trainingAccent)
+            ForEach(b.weeklySports, id: \.self) { family in
+                if family != b.weeklySports.first { Divider() }
+                weeklyRow(family)
             }
-            .padding(.vertical, 4)
-            Divider()
-            HStack {
-                Text(String(localized: "Running in a usual week"))
-                Spacer()
-                Picker(String(localized: "Running in a usual week"), selection: $b.setup.statedWeeklyRunMinutes) {
-                    Text(String(localized: "None yet")).tag(Int?.none)
-                    ForEach(StudioBuilderState.weeklyRunOptions, id: \.self) { m in
-                        Text(StudioWeekCardLogic.hoursAndMinutes(m))
-                            .tag(Int?.some(m))
+            if b.needsRunningStart(profile: studio.profile) {
+                Divider()
+                HStack {
+                    Text(String(localized: "Longest recent run"))
+                    Spacer()
+                    Picker(String(localized: "Longest recent run"), selection: $b.setup.statedLongestRunMinutes) {
+                        Text(String(localized: "Not sure")).tag(Int?.none)
+                        ForEach(StudioBuilderState.longestRunOptions, id: \.self) { m in
+                            Text(String(localized: "\(m) min")).tag(Int?.some(m))
+                        }
                     }
+                    .pickerStyle(.menu)
+                    .tint(ForgeColor.trainingAccent)
                 }
-                .pickerStyle(.menu)
-                .tint(ForgeColor.trainingAccent)
+                .padding(.vertical, 4)
             }
-            .padding(.vertical, 4)
         }
         .forgeCard()
+    }
+
+    private func weeklyRow(_ family: PlannedDay.Family) -> some View {
+        let profile = studio.profile
+        return HStack {
+            Text(StudioKind.name(family))
+            Spacer()
+            Picker(StudioKind.name(family), selection: Binding(
+                get: { b.weeklyAmount(family, profile: profile) },
+                set: { b.stateWeekly(family, $0, profile: profile, today: studio.today) })) {
+                if StudioBuilderState.recordedWeek(family, profile: profile) == nil {
+                    Text(String(localized: "None yet")).tag(Int?.none)
+                }
+                ForEach(b.weeklyOptions(family, profile: profile), id: \.self) { m in
+                    Text(StudioWeekCardLogic.hoursAndMinutes(m)).tag(Int?.some(m))
+                }
+            }
+            .pickerStyle(.menu)
+            .tint(ForgeColor.trainingAccent)
+        }
+        .padding(.vertical, 4)
     }
 
     /// A cycling goal: the wearer may state a critical power or FTP, so rides carry watts (round-2 plan E slice 1).
@@ -210,10 +291,17 @@ struct StudioBuilderView: View {
                 }
                 .pickerStyle(.menu)
                 .tint(ForgeColor.trainingAccent)
+                .onChange(of: b.setup.statedCriticalPowerW) { _, typed in typedThreshold(.cyclingPower, typed) }
             }
             .padding(.vertical, 4)
         }
         .forgeCard()
+    }
+
+    /// A value the wearer enters goes before a learned one they accepted earlier.
+    private func typedThreshold(_ kind: ThresholdKind, _ value: Int?) {
+        guard value != nil else { return }
+        Task { if let store = await repo.storeHandle() { await SessionMeasures.clear(kind, store: store) } }
     }
 
     /// A swimming goal: the pool length and, optionally, a 400 m and 200 m test, which gives the critical swim speed
@@ -227,6 +315,12 @@ struct StudioBuilderView: View {
                 .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4).padding(.bottom, 8)
+            if let learned = StudioBuilderState.learnedSwimPace(studio.profile) {
+                Label(learned, systemImage: "checkmark.circle.fill")
+                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 8)
+            }
             HStack {
                 Text(String(localized: "Pool length"))
                 Spacer()
@@ -244,6 +338,7 @@ struct StudioBuilderView: View {
             swimTime(String(localized: "200 m time"), selection: $b.setup.statedSwim200S, options: StudioBuilderState.swim200Options)
         }
         .forgeCard()
+        .onChange(of: b.setup.statedThresholds[.swimSpeed]) { _, typed in typedThreshold(.swimSpeed, typed.map { _ in 1 }) }
     }
 
     private func swimTime(_ label: String, selection: Binding<Int?>, options: [Int]) -> some View {
@@ -285,7 +380,7 @@ struct StudioBuilderView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if needsRunningStart { runningStart }
+            if !b.weeklySports.isEmpty { usualWeek }
             if ridesInPlan { cyclingPower }
             if swimsInPlan { swimTest }
             VStack(alignment: .leading, spacing: 0) {
@@ -302,6 +397,8 @@ struct StudioBuilderView: View {
                 StudioStrengthPrefsCard(prefs: Binding(get: { b.strengthPrefs },
                                                        set: { b.setup.strength = $0 }),
                                         recommended: b.recommendedStrength, detailed: setup.detailed)
+                StudioWantedExercisesCard(wanted: $b.setup.wanted, exercises: studio.exercises,
+                                          name: studio.exerciseName)
             }
             healthAndFood
             if !b.hasEatingPlan {
@@ -383,10 +480,10 @@ struct StudioBuilderView: View {
                 HStack(alignment: .top, spacing: 12) {
                     ForgeSymbolTile(symbol: "dumbbell.fill", tint: StudioKind.tint(.strength).color, size: 28)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(String(localized: "Two short strength sessions as well?"))
+                        Text(String(localized: "Add short strength sessions?"))
                             .font(.system(.callout, weight: .semibold))
                             .foregroundStyle(ForgeColor.text)
-                        Text(String(localized: "Twice a week keeps muscles and bones strong and helps your endurance too. Without it, the plan stays endurance only."))
+                        Text(String(localized: "Strength work keeps muscles and bones strong and helps your endurance too. Without it, the plan stays endurance only."))
                             .font(ForgeFont.caption)
                             .foregroundStyle(ForgeColor.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -593,7 +690,6 @@ struct StudioBuilderView: View {
     @ViewBuilder private var reviewCard: some View {
         if let checked {
             let plan = checked.plan
-            let start = plan.weekStart(0)
             // The reveal: the plan as it will stand on its own page, its photo, name and figures first.
             StudioPlanHero(plan: plan, currentWeek: nil, height: 300, topInset: 72, showsWeekTime: true)
                 .clipShape(RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous))
@@ -613,15 +709,20 @@ struct StudioBuilderView: View {
                 }
                 .buttonStyle(.plain)
             }
+            if b.offersToday, let later = b.reviews[.week]?.plan {
+                StudioBeginPicker(begins: $b.begins, later: later, plan: plan)
+            }
             Text(String(localized: "Your first week")).font(ForgeFont.section).foregroundStyle(ForgeColor.text)
                 .accessibilityAddTraits(.isHeader)
-            StudioWeekBoard(days: (0..<7).map { offset in
-                                let day = StudioDay.add(start, offset)
-                                return (day, plan.datedWeek(0).filter { $0.day == day }.map(\.session))
-                            },
+            StudioWeekBoard(days: StudioBeginLogic.days(plan, today: studio.today),
                             canMove: { _, _ in false },
+                            onOpen: { reviewing = ReviewedSession(session: $0) },
                             exerciseName: studio.exerciseName,
                             today: studio.today)
+            if plan.week(0).contains(where: { if case .strength = $0.content { return true } else { return false } }) {
+                Text(String(localized: "Tap a session to change its exercises before you start."))
+                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+            }
             let repaired = b.adjusted
             if !repaired.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
@@ -726,12 +827,13 @@ struct StudioBuilderView: View {
             b.calendarRead(await StudioCalendar.busy(from: b.startDay(today: studio.today),
                                                      days: StudioBuilderState.calendarDays))
         }
+        await studio.loadRaceTimes(goals: b.goals.goals, setup: b.setup, repo: repo)
         await studio.solve(request)
         if let plan = b.solved(studio.candidates) { studio.simulate(plan) }
     }
 
     private func review() {
-        b.review(studio.candidates) { studio.validated($0, limits: limits) }
+        b.review(studio.candidates, today: studio.today, catalogue: studio.exercises) { studio.validated($0, limits: limits) }
     }
 
     private func finish(activate: Bool) async {

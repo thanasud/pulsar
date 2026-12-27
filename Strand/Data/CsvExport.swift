@@ -228,7 +228,7 @@ enum CsvExport {
             return .exported(dest)
             #endif
         } catch {
-            return .failure("CSV export failed: \(error.localizedDescription)")
+            return .failure(BackupProblemText.say(BackupProblemText.code(writing: error), restoring: false))
         }
     }
 

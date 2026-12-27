@@ -351,7 +351,7 @@ struct HRZoneEditorSheet: View {
         let v = (fraction * 1000).rounded() / 10
         return abs(v - v.rounded()) < 1e-9
             ? String(format: "%.0f", v.rounded())
-            : String(format: "%.1f", v)
+            : UnitFormatter.localizedMark(String(format: "%.1f", v))
     }
 
     private func bpmRange(_ zone: HRZone) -> String {

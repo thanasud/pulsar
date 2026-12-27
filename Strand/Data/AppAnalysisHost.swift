@@ -16,6 +16,8 @@ final class AppAnalysisHost: AnalysisHost {
     var diagnosticSink: ((String, TestDomain?) -> Void)?
     /// Told when a pass has finished writing, so the app can reload what reads derived series.
     var passFinishedSink: (@MainActor () -> Void)?
+    /// Told when a pass starts, so the app holds back the per-kind change counters until it has finished.
+    var passStartedSink: (@MainActor () -> Void)?
 
     private let defaults: UserDefaults
 
@@ -38,7 +40,8 @@ final class AppAnalysisHost: AnalysisHost {
             effortStrengthBonus: PuffinExperiment.effortStrengthBonusEnabled,
             sleepStagerMethod: PuffinExperiment.sleepStagerMethod(in: defaults),
             sleepStagingRecipe: PuffinExperiment.sleepStagingRecipe(in: defaults),
-            whoop4Spo2Candidate: defaults.bool(forKey: PuffinExperiment.whoop4Spo2CandidateKey))
+            whoop4Spo2Candidate: defaults.bool(forKey: PuffinExperiment.whoop4Spo2CandidateKey),
+            watchParallel: defaults.bool(forKey: PuffinExperiment.watchParallelKey))
     }
 
     func diagnostic(_ line: String, domain: TestDomain?) {
@@ -54,6 +57,7 @@ final class AppAnalysisHost: AnalysisHost {
     func store(_ value: Double, forKey key: String) { defaults.set(value, forKey: key) }
 
     func passWillStart() -> AnalysisPassTicket {
+        passStartedSink?()
         let cpu = RescoreBackgroundScheduler.processCPUSeconds()
         let expiries = RescoreBackgroundScheduler.assertionExpiries
         let token = RescoreBackgroundScheduler.markRescoreOwed(passStarting: true)

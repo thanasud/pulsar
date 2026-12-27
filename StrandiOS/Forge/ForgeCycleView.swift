@@ -14,14 +14,24 @@ struct ForgeCycleView: View {
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var appModel: AppModel
     @AppStorage(AppModel.cycleAwarenessKey) private var cycleEnabled = false
-    @State private var starts: [String] = []
-    @State private var log: [String: CycleLog.Day] = [:]
+    /// The last read of this run (`ForgeLastValues`), so the page opened again draws the dial at once.
+    @State private var starts: [String] = ForgeCycleView.kept?.starts ?? []
+    @State private var log: [String: CycleLog.Day] = ForgeCycleView.kept?.log ?? [:]
     /// Worked out once per load, not in `body`: it walks the logged days and the nights of this cycle.
-    @State private var snap: ForgeCycleSnapshot?
+    @State private var snap: ForgeCycleSnapshot? = ForgeCycleView.kept?.snap
     @State private var logging = false
     @State private var showingHistory = false
     @State private var scrolledPast = false
-    @State private var pattern: CycleTrainingPattern.Result?
+    @State private var pattern: CycleTrainingPattern.Result? = ForgeCycleView.kept?.pattern
+
+    private struct Kept {
+        let starts: [String]
+        let log: [String: CycleLog.Day]
+        let snap: ForgeCycleSnapshot?
+        let pattern: CycleTrainingPattern.Result?
+    }
+
+    private static var kept: Kept? { ForgeLastValues.value(ForgeLastValues.dayKey("cycle.page")) }
     @AppStorage(ForgeCyclePush.learningKey) private var learning = true
     @AppStorage(ForgeCycleSnapshot.fertileKey) private var showFertile = true
     @AppStorage(CycleContext.key) private var cycleContextRaw = ""
@@ -30,13 +40,14 @@ struct ForgeCycleView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                ForgeDetailHeader(overline: nil, title: String(localized: "Cycle"), scrolledPast: $scrolledPast, picture: PagePicture(symbol: "drop.fill", accent: "moon.fill", tint: .pink))
+                // No page picture: the red disc with its drop was decoration only (unslop round 2026-12-18).
+                ForgeDetailHeader(overline: nil, title: String(localized: "Cycle"), scrolledPast: $scrolledPast)
                 if !cycleEnabled {
                     optIn
                 } else if let snap {
                     content(snap)
                 } else {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+                    ForgePageLoading(cards: 3)
                 }
             }
             .padding(.horizontal, 16)
@@ -46,7 +57,7 @@ struct ForgeCycleView: View {
         .forgeDetailBar(title: String(localized: "Cycle"), showsTitle: scrolledPast)
         .task(id: "\(repo.cycleTrackingSeq)-\(repo.refreshSeq)") { await load() }
         .sheet(isPresented: $logging) {
-            ForgeCycleLogSheet(day: Repository.localDayKey(Date()), existing: log[Repository.localDayKey(Date())] ?? CycleLog.Day(),
+            ForgeCycleLogSheet(day: Repository.logicalDayKey(Date()), existing: log[Repository.logicalDayKey(Date())] ?? CycleLog.Day(),
                                starts: starts) {
                 await appModel.refreshV5Signals()
             }
@@ -62,18 +73,27 @@ struct ForgeCycleView: View {
         guard cycleEnabled else { snap = nil; return }
         let today = Date()
         let from = Repository.localDayKey(today.addingTimeInterval(-180 * 86_400))
-        starts = await repo.periodStarts()
-        log = await repo.cycleLog(from: from, to: Repository.localDayKey(today))
+        // The starts, the log and the phase read side by side; the dial is built once all three are in.
+        let repo = repo, appModel = appModel
+        async let startsRead = repo.periodStarts()
+        async let logRead = repo.cycleLog(from: from, to: Repository.logicalDayKey(today))
         // Always re-read: a phase computed before the nights arrived would otherwise stay "learning".
-        await appModel.refreshV5Signals()
+        async let signals: Void = appModel.refreshV5Signals()
+        let (readStarts, readLog) = await (startsRead, logRead)
+        await signals
+        guard !Task.isCancelled else { return }
+        starts = readStarts
+        log = readLog
         rebuild()
         FertileReminder.reschedule(windowStart: snap?.fertileStartAhead)
         if learning { pattern = await learnPattern() }
+        ForgeLastValues.keep(Kept(starts: starts, log: log, snap: snap, pattern: pattern), ForgeLastValues.dayKey("cycle.page"))
     }
 
     private func rebuild() {
         snap = ForgeCycleSnapshot.make(result: appModel.cyclePhase, starts: starts, log: log, days: repo.days,
                                        today: Date(), showFertile: showFertile)
+        ForgeLastValues.keep(Kept(starts: starts, log: log, snap: snap, pattern: pattern), ForgeLastValues.dayKey("cycle.page"))
     }
 
     /// The wearer's own sessions by phase, through the reading the Android core shares (`CyclePatternReading`).
@@ -98,10 +118,11 @@ struct ForgeCycleView: View {
                 appModel.cycleAwarenessEnabled = true
                 Task { await appModel.refreshV5Signals(); await load() }
             } label: {
+                // In the page's own accent, the period red the dial and the log use, not the app's blue.
                 Text("Turn on cycle tracking")
-                    .font(.system(.body, weight: .semibold)).foregroundStyle(ForgeColor.onAccent)
+                    .font(.system(.body, weight: .semibold)).foregroundStyle(ForgeColor.onCyclePeriod)
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(Capsule().fill(ForgeColor.accent))
+                    .background(Capsule().fill(ForgeColor.cyclePeriod))
             }
             .buttonStyle(.plain)
             footer
@@ -319,7 +340,9 @@ struct ForgeCycleView: View {
                 }
             }
             .frame(height: 120)
-            .accessibilityLabel(Text("Skin temperature over this cycle"))
+            .spokenChart(String(localized: "Skin temperature over this cycle"), .placed(snap.temps.map {
+                (at: Double($0.day), when: String(localized: "Day \($0.day)"), value: $0.value)
+            }), as: .number(decimals: 1, unit: "°C"))
             Text(snap.shiftDay.map { String(localized: "The rise around day \($0) is the shift NOOP reads from your nights.") }
                  ?? String(localized: "No rise in temperature yet this cycle."))
                 .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
@@ -340,7 +363,7 @@ extension CycleSnapshot {
 
     static func make(result: CyclePhaseEngine.Result?, starts: [String], log: [String: CycleLog.Day],
                      days: [DailyMetric], today: Date, showFertile: Bool = false) -> CycleSnapshot {
-        make(result: result, starts: starts, log: log, days: days, today: Repository.localDayKey(today), showFertile: showFertile)
+        make(result: result, starts: starts, log: log, days: days, today: Repository.logicalDayKey(today), showFertile: showFertile)
     }
 
     /// The first day of this cycle as a local date.
@@ -677,16 +700,16 @@ struct ForgeCycleCalendar: View {
     private var weeks: [Date] {
         var cal = Calendar.current
         cal.firstWeekday = 2
-        let anchor = snap.startDate ?? cal.date(byAdding: .day, value: -20, to: Date())!
+        let anchor = snap.startDate ?? cal.date(byAdding: .day, value: -20, to: Repository.logicalDay(Date()))!
         let first = cal.dateInterval(of: .weekOfYear, for: anchor)?.start ?? anchor
         return (0..<35).compactMap { cal.date(byAdding: .day, value: $0, to: first) }
     }
 
     var body: some View {
         let days = weeks
-        let todayKey = Repository.localDayKey(Date())
+        let todayKey = Repository.logicalDayKey(Date())
         let next: Set<String> = Set(snap.nextWindow.map { w in
-            (w.lowerBound...w.upperBound).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: Date()) }.map(Repository.localDayKey)
+            (w.lowerBound...w.upperBound).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: Repository.logicalDay(Date())) }.map(Repository.localDayKey)
         } ?? [])
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {

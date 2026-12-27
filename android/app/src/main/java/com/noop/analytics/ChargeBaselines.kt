@@ -26,7 +26,6 @@ import com.noop.data.DailyMetric
  * Byte-identical twin of the Swift `ChargeBaselines`.
  */
 object ChargeBaselines {
-
     /**
      * Calendar days of nightly history a Charge baseline reads, counted back from the anchor day and
      * including it. The anchor is the day before the scored day ([anchorDay]), so these are the 90 nights
@@ -191,26 +190,5 @@ object ChargeBaselines {
             restingHR = Baselines.foldHistory(rhrHistory.values, rhrHistory.dayKeys, rhrCfg, recoveryEpoch),
             resp = Baselines.foldHistory(respHistory.values, respHistory.dayKeys, respCfg, recoveryEpoch),
         )
-    }
-
-    /**
-     * The Recovery test-mode line naming what each Charge baseline was folded from this pass. Per metric,
-     * `own/N` means the own nights alone, N of them valid; `seed/N+M` means N valid own nights still seeded by
-     * M imported nights. It reports only the composition the engine decided, not why the wearer's values
-     * moved. Swift twin: `ChargeBaselines.logLine`, byte-identical.
-     */
-    fun logLine(
-        anchorDay: String,
-        hrv: History,
-        restingHR: History,
-        resp: History,
-        skin: History,
-        windowDays: Int = ChargeBaselines.windowDays,
-    ): String {
-        val part = { h: History ->
-            if (h.seededByImport) "seed/${h.ownValidNights}+${h.importedNights}" else "own/${h.ownValidNights}"
-        }
-        return "charge baseline anchor=$anchorDay window=${windowDays}d hrv=${part(hrv)} " +
-            "rhr=${part(restingHR)} resp=${part(resp)} skin=${part(skin)}"
     }
 }

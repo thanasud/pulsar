@@ -247,6 +247,7 @@ public struct WhoopRowFold {
         try writer.write { db in
             try db.execute(sql: "UPDATE scoreInputProvenance SET sourceId = ? WHERE sourceId = ?",
                            arguments: [canonicalId, source])
+            try StrapPairing.reKey(db, from: source, to: canonicalId)
             try db.execute(sql: "DELETE FROM pairedDevice WHERE id = ?", arguments: [source])
             try db.execute(sql: "DELETE FROM device WHERE id = ?", arguments: [source])
         }
@@ -317,6 +318,8 @@ public struct WhoopRowFold {
             let wasActive = try Bool.fetchOne(db, sql: "SELECT 1 FROM pairedDevice WHERE id = ? AND status = 'active'",
                                               arguments: [canonicalId]) ?? false
             let trimmed = nickname?.trimmingCharacters(in: .whitespacesAndNewlines)
+            try StrapPairing.noteTakeOver(db, strapId: canonicalId, peripheralId: peripheralId,
+                                          now: Int(Date().timeIntervalSince1970))
             try db.execute(sql: "UPDATE pairedDevice SET peripheralId = ?, model = ?, nickname = ? WHERE id = ?",
                            arguments: [peripheralId, model,
                                        (trimmed?.isEmpty == false) ? trimmed : nil, canonicalId])

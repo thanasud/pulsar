@@ -56,4 +56,17 @@ final class MetricCatalogStepsTests: XCTestCase {
     func testBareKeyStepsResolutionStaysAppleHealth() {
         XCTAssertEqual(MetricCatalog.all.first(where: { $0.key == "steps" })?.source, "apple-health")
     }
+
+    /// DX23876/noop#131: a steps tile shows the fused step resolver's figure, so its tap opens the fused
+    /// series. Opening one stored source left an empty explorer under a tile with a number on it.
+    func testStepsTilesOpenTheFusedSeries() {
+        XCTAssertEqual(MetricCatalog.detailSource(key: "steps", source: "my-whoop"),
+                       MetricCatalog.combinedStepsSource)
+        XCTAssertEqual(MetricCatalog.detailSource(key: "steps", source: "apple-health"),
+                       MetricCatalog.combinedStepsSource)
+        XCTAssertEqual(MetricCatalog.detailSource(key: "rhr", source: "my-whoop"), "my-whoop")
+        XCTAssertNotNil(MetricCatalog.metric(key: "steps", source: MetricCatalog.combinedStepsSource))
+        XCTAssertEqual(TodayView.keyMetricRoute(.steps),
+                       .metricSourced(key: "steps", source: MetricCatalog.combinedStepsSource))
+    }
 }

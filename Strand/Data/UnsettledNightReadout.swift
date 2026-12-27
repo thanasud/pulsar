@@ -39,7 +39,7 @@ enum UnsettledNightReadout {
     ///     `SleepWindowSettledness` detects; within two minutes of it).
     ///   - fetching: an offload is running right now (`LiveState.backfilling`).
     static func reading(wakeTs: Int, fetching: Bool,
-                        locale: Locale = .current, timeZone: TimeZone = .current) -> Reading {
+                        locale: Locale = AppClock.formattingLocale, timeZone: TimeZone = .current) -> Reading {
         let at = timeString(wakeTs, locale: locale, timeZone: timeZone)
         let line = fetching
             ? String(localized: "Data up to \(at), still coming in.")
@@ -58,7 +58,7 @@ enum UnsettledNightReadout {
 
     /// The wake as a short local time. One formatter for both surfaces: the classic card built its own
     /// and Forge printed none, which is how a screen and a log end up naming different minutes.
-    static func timeString(_ ts: Int, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+    static func timeString(_ ts: Int, locale: Locale = AppClock.formattingLocale, timeZone: TimeZone = .current) -> String {
         let df = DateFormatter()
         df.locale = locale
         df.timeZone = timeZone

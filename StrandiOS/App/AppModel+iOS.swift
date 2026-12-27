@@ -27,6 +27,8 @@ extension AppModel {
             PendingIntents.openGoalsRequested = false
             router?.openGoals()
         }
+        // "Log food from text": the Food page takes the block from the inbox and opens its preview.
+        if FoodBlockInbox.hasPending { router?.openFood() }
         for item in PendingIntents.drain() {
             switch item.action {
             case .markMoment: markMoment(at: item.date ?? Date())

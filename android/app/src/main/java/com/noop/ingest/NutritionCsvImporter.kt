@@ -2,6 +2,7 @@ package com.noop.ingest
 
 import android.content.Context
 import android.net.Uri
+import com.noop.core.ImportFailures
 import com.noop.data.ImportSummary
 import com.noop.data.MetricSeriesRow
 import com.noop.data.WhoopRepository
@@ -68,29 +69,22 @@ object NutritionCsvImporter {
     ): ImportSummary {
         val bytes: ByteArray = try {
             context.contentResolver.openInputStream(uri)?.use { it.readCapped(MAX_BYTES) }
-                ?: throw IllegalStateException("Could not open input stream for $uri")
+                ?: throw java.io.FileNotFoundException()
         } catch (e: Exception) {
-            return ImportSummary.failure(SOURCE_LABEL, "Could not read CSV: ${e.message ?: "unknown error"}")
+            return ImportFailures.of(SOURCE_LABEL, ImportFailures.Source.NUTRITION, e)
         }
 
         val table = CsvTable.fromData(bytes)
         if (table.rows.isEmpty()) {
-            return ImportSummary.failure(SOURCE_LABEL, "CSV contained no data rows.")
+            return nothingUsable("no data rows")
         }
         if (resolveColumns(table.normalizedHeaders) == null) {
-            return ImportSummary.failure(
-                SOURCE_LABEL,
-                "Couldn't recognise the columns - expected a date column plus any of " +
-                    "calories / protein / carbs / fat / weight.",
-            )
+            return nothingUsable("columns not recognised")
         }
 
         val rows = parse(table, deviceId)
         if (rows.isEmpty()) {
-            return ImportSummary.failure(
-                SOURCE_LABEL,
-                "No usable nutrition rows (check the date column format).",
-            )
+            return nothingUsable("no usable rows")
         }
 
         repo.upsertDevice(deviceId, name = "Nutrition CSV")
@@ -106,14 +100,12 @@ object NutritionCsvImporter {
             counts = linkedMapOf("metricSeries" to rows.size),
             firstDay = firstDay,
             lastDay = lastDay,
-            message = buildString {
-                append("Imported ${rows.size} nutrition values across $dayCount day")
-                if (dayCount != 1) append("s")
-                if (firstDay != null && lastDay != null) append(" ($firstDay → $lastDay)")
-                append(".")
-            },
+            message = com.noop.core.StudioText.t("Imported %lld days (%lld values)", dayCount, rows.size),
         )
     }
+
+    private fun nothingUsable(detail: String) =
+        ImportFailures.of(SOURCE_LABEL, ImportFailures.Source.NUTRITION, ImportFailures.Problem.NOTHING_USABLE, detail)
 
     // MARK: - Column resolution (3 explicit shapes + tolerant fallback)
 

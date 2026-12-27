@@ -206,7 +206,7 @@ struct GoalsOverviewView: View {
         }
         .task {
             await tracking.refresh(repo: repo)
-            if hydrationOn { hydrationML = await repo.hydrationTotal(day: Repository.localDayKey(Date())) }
+            if hydrationOn { hydrationML = await repo.hydrationTotal(day: Repository.logicalDayKey(Date())) }
         }
         .sheet(item: $sheet) { which in
             switch which {

@@ -4,7 +4,6 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -152,6 +151,8 @@ object Palette {
     // Status (Classic = green/amber/red).
     val statusPositive get() = ramp.statusPositive
     val statusWarning get() = ramp.statusWarning
+    /** The warning colour for words; [statusWarning] is for fills, symbols and charts. */
+    val statusWarningForeground get() = active.statusWarningForeground
     val statusCritical get() = ramp.statusCritical
 
     // Per-metric accents (Classic = purple HRV, red risk).
@@ -588,11 +589,9 @@ private val NoopShapes = Shapes(
  */
 @Composable
 fun NoopTheme(content: @Composable () -> Unit) {
-    val dark = when (AppearancePrefs.mode) {
-        AppearanceMode.LIGHT -> false
-        AppearanceMode.DARK -> true
-        AppearanceMode.SYSTEM -> isSystemInDarkTheme()
-    }
+    // The one decision ([forgeDark]), also for the bars: a colour profile that is light only kept its light pages on a
+    // dark phone while the status bar turned its icons white, unreadable on them.
+    val dark = com.noop.ui.forge.forgeDark()
     val tokens = if (dark) DarkTokens else LightTokens
     if (Palette.scheme !== tokens) Palette.scheme = tokens
 

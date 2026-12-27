@@ -30,6 +30,23 @@ struct YesterdayCheckSheet: View {
     }
 }
 
+/// One session's rating as a sheet: the card the workout page shows, opened from its notification.
+struct SessionRatingSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let request: YesterdayCheckCenter.SessionRequest
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                SessionRPECard(startTs: request.startTs, sport: request.sport, durationS: request.durationS).padding(16)
+            }
+            .navigationTitle(request.sport)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(String(localized: "Done")) { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
 private struct YesterdayCheckHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
@@ -50,6 +67,10 @@ struct YesterdayCheckSheetHost: ViewModifier {
                 if let ask = repo.trainingGuidance?.askRating { presented = Presented(ask: ask) }
             }
             .sheet(item: $presented) { YesterdayCheckSheet(ask: $0.ask) }
+            // The rating notification of one session opens that session's own rating (the card's editor).
+            .sheet(item: Binding(get: { center.session }, set: { if $0 == nil { center.closeRating() } })) { request in
+                SessionRatingSheet(request: request).environmentObject(repo)
+            }
     }
 }
 

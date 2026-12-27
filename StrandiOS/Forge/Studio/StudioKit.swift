@@ -152,6 +152,7 @@ struct StudioSessionCard: View {
 
     /// The line under the title: the effort of an endurance session (its minutes stand at the right).
     private var detail: String? {
+        if let follows = StudioSessionText.follows(session) { return follows }
         if case .endurance = session.content { return StudioKind.effortWord(session.effort) }
         return nil
     }
@@ -215,6 +216,7 @@ struct StudioSessionCard: View {
 
     private var accessibilityText: String {
         var parts = [StudioKind.name(session.family), StudioSessionText.title(session), subtitle]
+        if let follows = StudioSessionText.follows(session) { parts.append(follows) }
         if session.isKey { parts.append(String(localized: "studio.session.key", defaultValue: "Matters most this week")) }
         return parts.joined(separator: ", ")
     }

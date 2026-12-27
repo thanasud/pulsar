@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +50,7 @@ import com.noop.data.WhoopRepository
 import com.noop.push.SelfHostedPushScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -69,6 +72,12 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(AppLanguagePrefs.wrap(newBase))
     }
 
+    /** A turned phone, a resized window and the dark mode change the pages in place, so nothing typed or running is lost. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        (resources as? ScoreNamesResources)?.follow()
+        super.onConfigurationChanged(newConfig)
+    }
+
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             // Permission results flow back into the BLE client's own runtime checks;
@@ -80,17 +89,32 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         com.noop.notif.SessionRatingNavigation.accept(intent)
         com.noop.widget.WeightNavigation.accept(intent)
+        com.noop.widget.ScoreNavigation.accept(intent)
+        com.noop.widget.WidgetPageNavigation.accept(intent)
         com.noop.notif.JournalNavigation.accept(intent)
+        com.noop.ui.forge.FoodBlockShare.accept(intent)
+        com.noop.notif.StressCheckInNotifier.accept(intent)
         com.noop.notif.TrainingNotificationOpen.accept(this, intent)
+        com.noop.notif.NotificationOpen.accept(intent)
     }
 
     /** The weight widgets follow the app to the front, as iOS's do (`WeightWidgets.refresh`). */
     override fun onResume() {
         super.onResume()
+        // The phone's language, region or 24-hour switch may have changed in its settings meanwhile.
+        lifecycleScope.launch {
+            runCatching {
+                if (com.noop.core.CoreShadow.conventionsChanged(applicationContext)) AppLanguagePrefs.applyToCore(applicationContext)
+            }
+        }
         lifecycleScope.launch(Dispatchers.IO) { runCatching { com.noop.widget.WeightWidgets.refresh(applicationContext) } }
+        // The Log widget's tiles and what it can be set to log.
+        lifecycleScope.launch(Dispatchers.IO) { runCatching { com.noop.widget.QuickLogWidgets.refresh(applicationContext) } }
         // The fitness and energy widgets too, as the iPhone publishes them with its main glance (2026-11-28).
         lifecycleScope.launch(Dispatchers.IO) { runCatching { com.noop.widget.FitnessWidgets.refresh(applicationContext) } }
         lifecycleScope.launch(Dispatchers.IO) { runCatching { com.noop.widget.DayWidgets.refreshEnergy(applicationContext) } }
+        // The launcher's "Log water" and "Rate workout" (iOS's two App Intents), kept current with the app.
+        lifecycleScope.launch(Dispatchers.IO) { com.noop.ui.QuickShortcuts.publish(applicationContext) }
         // The Studio's session notes are planned again: the plan's rows may have moved while the app was away
         // (iOS `StrandiOSApp` foreground, `StudioReminderScheduler.replan`).
         lifecycleScope.launch { runCatching { com.noop.ui.forge.studio.StudioReminderScheduler.replan(applicationContext) } }
@@ -109,22 +133,37 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         runCatching { com.noop.core.CoreCoachMemory.startWatching(applicationContext) }
+        // Food blocks from the agent inbox open in the food preview while NOOP is in front; installing the receiver
+        // hands over what waits in the core's queue, where each stays until its preview closed, so none is lost.
+        com.noop.push.FoodBlockPreviewHandOff.receiver = { com.noop.ui.forge.FoodBlockShare.syncInbox(it) }
     }
 
     /** Leaving the app stops the memory's work and releases its model, as iOS does on background. */
     override fun onStop() {
         super.onStop()
+        com.noop.push.FoodBlockPreviewHandOff.receiver = null
         runCatching { com.noop.core.CoreCoachMemory.stopWatching(applicationContext) }
         val memorySeq = com.noop.core.CoreCoachMemory.nextLifecycleSeq()
         Thread { runCatching { com.noop.core.CoreCoachMemory.appWentToBackground(memorySeq) } }.start()
+        // What was logged in the app shows on the Log widget the wearer returns to.
+        com.noop.widget.QuickLogWidgets.refreshSoon(applicationContext)
+        // An alarm or wake time changed in the app shows on the Tonight widget.
+        com.noop.widget.TonightWidget.refreshSoon(applicationContext)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Debug capture start `demo_fresh`: the gates passed, nothing seeded. First, before anything opens the core.
+        com.noop.ui.forge.ForgeDemoStart.acceptFresh(this, intent)
         com.noop.notif.SessionRatingNavigation.accept(intent)
         com.noop.widget.WeightNavigation.accept(intent)
+        com.noop.widget.ScoreNavigation.accept(intent)
+        com.noop.widget.WidgetPageNavigation.accept(intent)
         com.noop.notif.JournalNavigation.accept(intent)
+        com.noop.ui.forge.FoodBlockShare.accept(intent)
+        com.noop.notif.StressCheckInNotifier.accept(intent)
         com.noop.notif.TrainingNotificationOpen.accept(this, intent)
+        com.noop.notif.NotificationOpen.accept(intent)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // NOTE: `crash` stays RAW here on purpose. acknowledge() fingerprints what it is given, and
         // pendingCrash() fingerprints the stored file — hand it redacted text and the two hashes never
@@ -181,7 +220,7 @@ class MainActivity : ComponentActivity() {
         // 46-to-108 range and this phone 76 ms over 53 to 105, from what was supposed to be one account.
         // Both seeders refuse a store that already holds days, so it was never a conflict, only a race —
         // and a race decides which account the wearer gets.
-        if (BuildConfig.ENABLE_DEMO) {
+        if (BuildConfig.ENABLE_DEMO && !com.noop.ui.forge.ForgeDemoStart.fresh) {
             // The demo account's body, from the same shared dataset, because a history without a person
             // leaves the calorie goal, the zones and the body pages with nothing to start from.
             //
@@ -204,7 +243,14 @@ class MainActivity : ComponentActivity() {
         // appears, notifications when it enables the background keep-alive, so the OS prompt never
         // lands before the screen that justifies it.
         if (NoopPrefs.of(this).getBoolean(NoopPrefs.KEY_ONBOARDED, false)) {
-            requestBlePermissions()
+            // A wearer whose active device is a Health Connect watch has no Bluetooth link to ask for,
+            // so only notifications are pre-warmed (the onboarding skipped the Bluetooth step for them too).
+            lifecycleScope.launch {
+                val active = withContext(Dispatchers.IO) {
+                    runCatching { (application as NoopApplication).deviceRegistry.activeDeviceId() }.getOrNull()
+                }
+                requestBlePermissions(bluetooth = !com.noop.core.CoreHealthPlatform.isActive(active))
+            }
         }
 
         // Re-arm the daily debug export (#510) so its schedule self-heals after a reboot or app update
@@ -230,6 +276,8 @@ class MainActivity : ComponentActivity() {
         runCatching { BackupSync.reschedule(applicationContext) }
         // The automatic Hevy import: re-arm the worker on the chosen interval (cancelled when off or no key).
         lifecycleScope.launch(Dispatchers.IO) { runCatching { HevyAutoImportScheduler.reschedule(applicationContext) } }
+        // The automatic intervals.icu runs: re-arm the worker (cancelled without a key or an automatic direction).
+        lifecycleScope.launch(Dispatchers.IO) { runCatching { IntervalsICUAutoScheduler.reschedule(applicationContext) } }
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching { BackupSync.catchUpIfDue(applicationContext) }
         }
@@ -272,15 +320,17 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Request the BLE permissions appropriate to the running OS version. */
-    private fun requestBlePermissions() {
+    private fun requestBlePermissions(bluetooth: Boolean = true) {
         val needed = buildList {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                // Android 12+: granular Bluetooth permissions.
-                add(Manifest.permission.BLUETOOTH_SCAN)
-                add(Manifest.permission.BLUETOOTH_CONNECT)
-            } else {
-                // Pre-12: location is required for BLE scanning.
-                add(Manifest.permission.ACCESS_FINE_LOCATION)
+            if (bluetooth) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    // Android 12+: granular Bluetooth permissions.
+                    add(Manifest.permission.BLUETOOTH_SCAN)
+                    add(Manifest.permission.BLUETOOTH_CONNECT)
+                } else {
+                    // Pre-12: location is required for BLE scanning.
+                    add(Manifest.permission.ACCESS_FINE_LOCATION)
+                }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 add(Manifest.permission.POST_NOTIFICATIONS)
@@ -303,17 +353,21 @@ private fun CrashRecoveryScreen(crash: String, onContinue: () -> Unit) {
     val shown = remember(crash) { com.noop.ble.redactStrapLogPii(crash) }
     Surface(Modifier.fillMaxSize(), color = Palette.surfaceBase) {
         Column(
-            Modifier.padding(horizontal = 20.dp, vertical = 32.dp).verticalScroll(rememberScrollState()),
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(stringResource(R.string.crash_recovery_title), style = NoopType.title1, color = Palette.textPrimary)
             Text(stringResource(R.string.crash_recovery_body), style = NoopType.body, color = Palette.textSecondary)
-            Button(onClick = { clipboard.setText(AnnotatedString(shown)) }) {
-                Text(stringResource(R.string.crash_recovery_copy))
-            }
-            Button(onClick = onContinue) {
-                Text(stringResource(R.string.crash_recovery_continue))
-            }
+            // Opening the app again is what almost everyone wants here; the report is the second choice.
+            NoopButton(stringResource(R.string.crash_recovery_continue), onClick = onContinue)
+            NoopButton(
+                stringResource(R.string.crash_recovery_copy),
+                kind = NoopButtonKind.Secondary,
+                onClick = { clipboard.setText(AnnotatedString(shown)) },
+            )
             SelectionContainer {
                 Text(shown, style = NoopType.caption, color = Palette.textSecondary)
             }
@@ -558,10 +612,6 @@ object NoopPrefs {
     fun idleThrottleBatteryPct(context: Context): Int =
         clampIdleThrottlePct(of(context).getInt(KEY_IDLE_THROTTLE_BATTERY_PCT, 0))
 
-    fun setIdleThrottleBatteryPct(context: Context, pct: Int) {
-        of(context).edit().putInt(KEY_IDLE_THROTTLE_BATTERY_PCT, clampIdleThrottlePct(pct)).apply()
-    }
-
     /** 0 (off) or 10..30, the range every other battery threshold in this file offers. Anything else is
      *  out of range rather than a smaller/larger preference, so it reads as OFF - failing closed, because
      *  the failure mode of the alternative is a link that keeps dropping. Pure, so it is testable
@@ -701,6 +751,18 @@ object NoopPrefs {
 
     fun whoop4Spo2Candidate(context: Context): Boolean =
         of(context).getBoolean(KEY_WHOOP4_SPO2_CANDIDATE, false)
+
+    /** Lab "Experimental devices" (decision 13, 2026-12-17), as iOS's `PuffinExperiment.experimentalDevicesKey`: the
+     *  add-device assistant offers Oura, Amazfit and Zepp, Mi Band and Garmin only while this is on. Default off; a
+     *  device already added keeps working either way. */
+    const val KEY_LAB_EXPERIMENTAL_DEVICES = "noopLabExperimentalDevices"
+
+    fun labExperimentalDevices(context: Context): Boolean =
+        of(context).getBoolean(KEY_LAB_EXPERIMENTAL_DEVICES, false)
+
+    fun setLabExperimentalDevices(context: Context, enabled: Boolean) {
+        of(context).edit().putBoolean(KEY_LAB_EXPERIMENTAL_DEVICES, enabled).apply()
+    }
 
     fun setWhoop4Spo2Candidate(context: Context, enabled: Boolean) {
         of(context).edit().putBoolean(KEY_WHOOP4_SPO2_CANDIDATE, enabled).apply()
@@ -1289,20 +1351,6 @@ object NoopPrefs {
 
 
 
-    /**
-     * When the live /models catalogue was last pulled for a provider, epoch millis, keyed per
-     * provider so switching does not hide a stale list behind another provider's refresh.
-     *
-     * Exists so the model picker can carry what the provider offers TODAY without this app shipping a
-     * new build for every model release. The built-in lists stay as the offline seed.
-     */
-    fun coachModelsRefreshedAt(context: Context, provider: String): Long =
-        of(context).getLong("noop.coachModelsRefreshed.$provider", 0L)
-
-    fun setCoachModelsRefreshedAt(context: Context, provider: String, atMillis: Long) {
-        of(context).edit().putLong("noop.coachModelsRefreshed.$provider", atMillis).apply()
-    }
-
     /** Master switch for the AI Coach, offered in Settings under Bottom bar because the Coach tab is
      *  what a wearer sees it as (#2218 promoted Coach to a top-level tab). A fresh install starts with it
      *  OFF, as the fork's iOS `CoachFeaturePrefs` does; an install that already used the app keeps it ON
@@ -1370,10 +1418,6 @@ object NoopPrefs {
     fun coachMultimodal(context: Context): Boolean =
         of(context).getBoolean(KEY_COACH_MULTIMODAL, false)
 
-    fun setCoachMultimodal(context: Context, enabled: Boolean) {
-        of(context).edit().putBoolean(KEY_COACH_MULTIMODAL, enabled).apply()
-    }
-
     /** The user's EDITED Coach system prompt. Empty/absent means "use the built-in default". A small,
      *  non-secret text key, read FRESH per request so an edit takes effect on the next message. Mirrors
      *  macOS/iOS UserDefaults "ai.systemPrompt". */
@@ -1382,13 +1426,6 @@ object NoopPrefs {
     /** The stored prompt override, or empty string when nothing custom is set. */
     fun coachSystemPrompt(context: Context): String =
         of(context).getString(KEY_COACH_SYSTEM_PROMPT, "").orEmpty()
-
-    /** Persist [prompt] as the prompt override; a blank value clears it (back to default). */
-    fun setCoachSystemPrompt(context: Context, prompt: String) {
-        val trimmed = prompt.trim()
-        if (trimmed.isEmpty()) of(context).edit().remove(KEY_COACH_SYSTEM_PROMPT).apply()
-        else of(context).edit().putString(KEY_COACH_SYSTEM_PROMPT, prompt).apply()
-    }
 
     /** "Auto-detect workouts" (MVP, opt-in, on-device, NON-DESTRUCTIVE). When ON, NOOP scans the last
      *  day or two of strap HR for a sustained-elevated bout and surfaces ONE dismissible Today card
@@ -1722,17 +1759,21 @@ object NoopPrefs {
         of(context).edit().putLong(key, epochSec).apply()
     }
 
+    /** What is known about this strap's own clock, as the core keeps it (`StrapClockVerdict.stored`), keyed by BLE
+     *  address. Null when it was never checked, which is always so for a 5.0/MG. */
+    fun strapClockVerdictFor(context: Context, peripheralId: String?): String? =
+        peripheralId?.takeIf { it.isNotBlank() }?.let { of(context).getString("strapClock.verdict.$it", null) }
+
+    fun setStrapClockVerdictFor(context: Context, peripheralId: String?, verdict: String) {
+        if (peripheralId.isNullOrBlank()) return
+        of(context).edit().putString("strapClock.verdict.$peripheralId", verdict).apply()
+    }
+
     /** Last-known strap firmware string, persisted on connect so the debug export can name it OFFLINE
      *  (LiveState.strapFirmware is cleared on disconnect and gone in the scheduled/background export). */
     const val KEY_LAST_FIRMWARE = "noop.lastFirmware"
 
     fun lastFirmware(context: Context): String? = of(context).getString(KEY_LAST_FIRMWARE, null)
-
-    fun setLastFirmware(context: Context, fw: String?) {
-        of(context).edit().apply {
-            if (fw.isNullOrBlank()) remove(KEY_LAST_FIRMWARE) else putString(KEY_LAST_FIRMWARE, fw)
-        }.apply()
-    }
 
     /** This device's own persisted firmware, keyed by BLE address - see [com.noop.ble.firmwarePrefKey].
      *  Null when nothing was ever recorded for that device. */
@@ -1812,11 +1853,13 @@ fun NoopRoot() {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 appViewModel.ble.onForeground()
+                appViewModel.topUpTodaySteps()
                 // A reported problem that moved, at most every six hours, and only this device's own.
                 // With nothing reported it never calls the service at all.
                 appViewModel.viewModelScope.launch {
                     val changes = com.noop.notif.ReportAnswerNotifier.checkIfDue(context)
-                    com.noop.notif.ReportAnswerNotifier.announce(context, changes)
+                    // Asks the core whether it may speak, so not on this scope's main thread.
+                    withContext(Dispatchers.IO) { com.noop.notif.ReportAnswerNotifier.announce(context, changes) }
                 }
             }
         }

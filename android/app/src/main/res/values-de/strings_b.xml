@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Package B of the 2026-12-17 rounds: logging and deleting (the shared undo bar, confirmations, save failures).
+     English only; the language pass translates these. -->
+<resources>
+    <!-- The shared undo bar (ForgeUndoBar.kt, iOS ForgeUndoBar.swift) -->
+    <string name="forge_b_undo">Rückgängig</string>
+    <string name="forge_b_deleted">Gelöscht: %1$s</string>
+    <string name="forge_b_removed">Entfernt: %1$s</string>
+    <string name="forge_b_not_deleted_entry">Nicht gelöscht. Dein Eintrag ist noch da.</string>
+    <string name="forge_b_not_deleted_meal">Nicht gelöscht. Deine Mahlzeit ist noch da.</string>
+    <string name="forge_b_not_deleted_weigh_in">Nicht gelöscht. Deine Gewichtsmessung ist noch da.</string>
+    <string name="forge_b_not_deleted_workout">Nicht gelöscht. Dein Workout ist noch da.</string>
+    <string name="forge_b_not_deleted_workouts">Nicht gelöscht. Deine Workouts sind noch da.</string>
+    <string name="forge_b_not_removed_intake">Nicht entfernt. Dein Eintrag ist noch da.</string>
+
+    <!-- Food -->
+    <string name="forge_b_delete_meal_title">%1$s löschen?</string>
+    <plurals name="forge_b_delete_meal_body">
+        <item quantity="one">%d Lebensmittel dieser Mahlzeit wird gelöscht. Du kannst es gleich danach rückgängig machen.</item>
+        <item quantity="other">Alle %d Lebensmittel dieser Mahlzeit werden gelöscht. Du kannst es gleich danach rückgängig machen.</item>
+    </plurals>
+    <string name="forge_b_amount_estimated">%1$s, geschätzt</string>
+    <string name="forge_b_quick_not_saved">Nicht gespeichert. Dein Eintrag ist noch da, versuch es noch einmal.</string>
+    <plurals name="forge_b_discard_items">
+        <item quantity="one">%d Eintrag verwerfen?</item>
+        <item quantity="other">%d Einträge verwerfen?</item>
+    </plurals>
+    <string name="forge_b_discard_body">Im Warenkorb ist noch nichts eingetragen.</string>
+    <string name="forge_b_discard">Verwerfen</string>
+    <string name="forge_b_keep_adding">Weiter hinzufügen</string>
+
+    <!-- Workouts -->
+    <plurals name="forge_b_delete_workouts_title">
+        <item quantity="one">%d Workout löschen?</item>
+        <item quantity="other">%d Workouts löschen?</item>
+    </plurals>
+    <string name="forge_b_delete_workouts_body">Du kannst es gleich danach rückgängig machen.</string>
+    <plurals name="forge_b_workouts_count">
+        <item quantity="one">%d Workout</item>
+        <item quantity="other">%d Workouts</item>
+    </plurals>
+
+    <!-- Morning sheet -->
+    <string name="forge_b_rating_not_saved">Nicht gespeichert. Deine Antwort ist wie vorher. Tippe noch einmal, um es erneut zu versuchen.</string>
+</resources>

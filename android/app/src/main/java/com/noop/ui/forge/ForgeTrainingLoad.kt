@@ -2,6 +2,8 @@ package com.noop.ui.forge
 
 import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -94,6 +96,33 @@ private fun LoadSection(title: String, overline: String, content: @Composable ()
     }
 }
 
+/** The two lanes' shapes and the statement under them while the page is computed, spoken once as loading. */
+@Composable
+private fun TrainingLoadLoading() {
+    val loading = stringResource(R.string.forge_a_loading)
+    Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = loading },
+           verticalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.space3)) {
+            repeat(2) {
+                ForgeCard(Modifier.weight(1f), contentPadding = 16.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ForgeLoadingBar(64.dp, 12.dp)
+                        ForgeLoadingBar(88.dp, 28.dp)
+                        ForgeLoadingBar(110.dp, 10.dp)
+                    }
+                }
+            }
+        }
+        ForgeCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ForgeLoadingBar(180.dp, 18.dp)
+                ForgeLoadingBar(260.dp, 12.dp)
+                ForgeLoadingBar(220.dp, 12.dp)
+            }
+        }
+    }
+}
+
 /** The detail a Training Load summary tile or explainer opens. */
 private enum class LoadDetail { Adaptation, Recovery, History, Session, Maturity, Basis, Method }
 
@@ -133,8 +162,14 @@ fun ForgeTrainingLoadPage(onClose: () -> Unit, onStrength: (() -> Unit)? = null,
         // iOS writes the subtitle in the shipped design only (`classicOnlySubtitle`).
         if (!ForgeDesign.preview) Text(stringResource(R.string.forge_tl_subtitle), style = Forge.type.subhead,
                                        color = Forge.sceneInk.secondary, modifier = Modifier.padding(horizontal = ForgeMetrics.space1))
-        if (!loaded) return@SettingsColumn
-        if (o == null) return@SettingsColumn
+        // The page stood empty under its title while the lanes were computed, which takes seconds after a cold start.
+        if (!loaded) { TrainingLoadLoading(); return@SettingsColumn }
+        if (o == null) {
+            ForgeCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+                Text(com.noop.core.StudioText.t("Nothing recorded yet"), style = Forge.type.body, color = Forge.colors.text)
+            }
+            return@SettingsColumn
+        }
         // Training Load plan, phase 2: today's advice, "enough?", the verdicts against the goal, the Lab markers.
         val guidance = rememberTrainingGuidance(reload)
         val lab = remember(reload) { com.noop.ui.NoopPrefs.of(context).getBoolean(com.noop.core.TrainingGuidancePrefs.LAB_INSTRUMENTS, false) }
@@ -333,6 +368,8 @@ private fun ForgeLaneRow(lane: TrainingLane, l: CoreTrainingLoad.Lane, verdict: 
             TypicalRangeBar((l.sevenDayTotal / top).toFloat(), (low / top).toFloat(), (high / top).toFloat(),
                 (if (lane == TrainingLane.Strength) ForgeTokens.StrandPalette.forgeTrainingAccent else ForgeTokens.StrandPalette.metricCyan).resolve())
         }
+        // The change against usual in words, as iOS's `TrainingGuidanceText.loadChange`.
+        l.percent?.let { Text(loadChange(it), style = Forge.type.subhead, color = colors.text) }
         evidence?.let { Text(it, style = Forge.type.caption, color = colors.textSecondary) }
         caveat?.let {
             Row(verticalAlignment = Alignment.Top) {
@@ -348,6 +385,15 @@ private fun ForgeLaneRow(lane: TrainingLane, l: CoreTrainingLoad.Lane, verdict: 
                 Text(it, style = Forge.type.caption, color = colors.textTertiary)
             }
         }
+    }
+}
+
+private fun loadChange(percent: Double): String {
+    val n = abs(percent).roundToInt()
+    return when {
+        percent >= 15 -> com.noop.core.StudioText.t("Last seven days: %lld %% more training than usual", n)
+        percent <= -15 -> com.noop.core.StudioText.t("Last seven days: %lld %% less training than usual", n)
+        else -> com.noop.core.StudioText.t("Last seven days: about as much training as usual")
     }
 }
 
@@ -393,6 +439,11 @@ private fun ForgeHistoryCard(o: CoreTrainingLoad.Output) {
 @Composable
 private fun ForgeDevelopment(o: CoreTrainingLoad.Output, open: (LoadDetail) -> Unit) {
     val colors = Forge.colors
+    // "With your rating from yesterday" under the session load, only when that rating fed it (wave 3, the core's
+    // `learned.answerNote`, iOS `AnswerEchoText.trainingLoadNote`).
+    val answerNote by androidx.compose.runtime.produceState<String?>(null, o) {
+        value = withContext(Dispatchers.IO) { com.noop.core.CoreLearned.answerNote(com.noop.core.CoreLearned.TRAINING_LOAD).note }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(ForgeMetrics.gap)) {
         TrainingSectionHead(stringResource(R.string.forge_tl_development), null)
         ForgeCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
@@ -406,13 +457,14 @@ private fun ForgeDevelopment(o: CoreTrainingLoad.Output, open: (LoadDetail) -> U
                 open(LoadDetail.Recovery)
             }
             DevelopmentRow(Icons.Rounded.HowToReg, TrainingTint.cyan, stringResource(R.string.forge_tl_session_load),
-                           sessionText(o.session)) { open(LoadDetail.Session) }
+                           sessionText(o.session), note = answerNote) { open(LoadDetail.Session) }
         }
     }
 }
 
 @Composable
-private fun DevelopmentRow(icon: ImageVector, tint: Color, title: String, subtitle: String, onClick: () -> Unit) {
+private fun DevelopmentRow(icon: ImageVector, tint: Color, title: String, subtitle: String, note: String? = null,
+                           onClick: () -> Unit) {
     val colors = Forge.colors
     Box(Modifier.padding(start = 68.dp).fillMaxWidth().height(ForgeMetrics.hairline).background(colors.divider))
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
@@ -422,6 +474,7 @@ private fun DevelopmentRow(icon: ImageVector, tint: Color, title: String, subtit
         Column(Modifier.weight(1f)) {
             Text(title, style = Forge.type.body.copy(fontWeight = FontWeight.SemiBold), color = colors.text)
             Text(subtitle, style = Forge.type.caption, color = colors.textSecondary, maxLines = 2)
+            note?.let { Text(it, style = Forge.type.caption, color = colors.textTertiary) }
         }
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.textTertiary)
     }
@@ -663,7 +716,7 @@ private fun RoomCard(o: CoreTrainingLoad.Output) {
         Text(stringResource(R.string.forge_tl_room_today), style = Forge.type.headline, color = Forge.colors.text)
         Spacer(Modifier.height(ForgeMetrics.space2))
         RoomRow(TrainingLane.Strength, o.strengthRoom, o.strengthSettles, stringResource(R.string.forge_tl_weighted_sets_unit))
-        RoomRow(TrainingLane.Cardio, o.cardioRoom, o.cardioSettles, "TRIMP")
+        RoomRow(TrainingLane.Cardio, o.cardioRoom, o.cardioSettles, stringResource(R.string.forge_load_cardio_unit))
         Spacer(Modifier.height(ForgeMetrics.space2))
         Text(stringResource(R.string.forge_tl_room_caption), style = Forge.type.caption, color = Forge.colors.textTertiary)
     }
@@ -986,6 +1039,8 @@ private fun ExerciseVO2maxRow(x: CoreTrainingLoad.ExerciseVO2max) {
             else -> stringResource(R.string.forge_tl_xvo2_some_climbs, graded, x.weekSessions ?: 0)
         }
         Text(grade, style = Forge.type.caption, color = Forge.colors.textTertiary)
+        // The way back to the Lab switch that shows this figure (decision 13, iOS `ForgeVO2LabNote`).
+        ForgeVO2LabNote()
         Text(stringResource(R.string.forge_tl_xvo2_rough), style = Forge.type.caption, color = Forge.colors.textTertiary)
         val mae = x.meanAbsoluteError
         val validation = if (x.pairs < x.pairsNeeded || mae == null) {

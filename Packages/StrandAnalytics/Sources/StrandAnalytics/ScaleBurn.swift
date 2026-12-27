@@ -57,7 +57,7 @@ public enum ScaleBurn {
                                 gates: Gates = .full, calendar deviceCalendar: Calendar = .current) -> Outcome {
         let calendar = deviceCalendar.gregorianForDayKeys
         func date(_ day: String) -> Date? {
-            let parts = day.split(separator: "-").compactMap { Int($0) }
+            let parts = DayKeyNumbers.of(day)
             guard parts.count == 3 else { return nil }
             return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
         }
@@ -286,7 +286,7 @@ public struct BurnCorrection: Codable, Equatable, Sendable {
     static func days(from: String, to: String, calendar deviceCalendar: Calendar) -> Int? {
         let calendar = deviceCalendar.gregorianForDayKeys
         func date(_ day: String) -> Date? {
-            let parts = day.split(separator: "-").compactMap { Int($0) }
+            let parts = DayKeyNumbers.of(day)
             guard parts.count == 3 else { return nil }
             return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
         }

@@ -91,6 +91,8 @@ public struct RawHistoryArchive {
         case failed
     }
 
+    private static let writing = NSLock()
+
     private let directory: URL
     /// Effective cap/floor; default to the static constants but overridable so tests can drive the
     /// eviction path with a small archive instead of generating 5 MB of frames. (#344)
@@ -151,6 +153,10 @@ public struct RawHistoryArchive {
     /// incoming frames alone can't fit even an empty archive are they skipped (`.capReached`).
     public func archive(_ frames: [[UInt8]], trim: UInt32, family: DeviceFamily) -> Result {
         guard !frames.isEmpty else { return .written(count: 0) }
+        // An offload and a day being kept (`OlderStrapRecords.keep`) can both write: one at a time, or two appends
+        // land on the same end of the file.
+        Self.writing.lock()
+        defer { Self.writing.unlock() }
         let url = fileURL
         // Ensure the directory exists AND (on iOS) carries after-first-unlock protection before the reads
         // below, so a locked background wake can read the existing archive and rewrite it rather than

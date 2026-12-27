@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forge_a_loading">a carregar</string>
+    <string name="forge_a_below_target">abaixo da meta</string>
+    <string name="forge_a_within_target">dentro da meta</string>
+    <string name="forge_a_above_target">acima da meta</string>
+    <string name="forge_a_opens_goals">Abre os Objetivos</string>
+    <string name="forge_a_hides_hint">Esconde esta dica por hoje</string>
+</resources>

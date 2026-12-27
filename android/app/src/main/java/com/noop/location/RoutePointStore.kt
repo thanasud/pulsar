@@ -35,6 +35,16 @@ object RoutePointStore {
         if (file.exists()) decode(file.readText()).takeIf { it.size >= 2 } else null
     }.getOrNull()
 
+    /** Hands the points of one workout to another start or sport, after an edit or a merge. Without a file nothing happens. */
+    fun move(context: Context, fromTs: Long, fromSport: String, toTs: Long, toSport: String) =
+        move(File(context.filesDir, DIR), fromTs, fromSport, toTs, toSport)
+
+    internal fun move(dir: File, fromTs: Long, fromSport: String, toTs: Long, toSport: String) {
+        val from = File(dir, fileName(fromTs, fromSport))
+        val to = File(dir, fileName(toTs, toSport))
+        if (from != to && from.exists()) runCatching { from.renameTo(to) }
+    }
+
     /** The points of the workout that started at [startTs], whatever its sport was named; null without a file. */
     fun loadAny(context: Context, startTs: Long): List<RoutePoint>? = runCatching {
         File(context.filesDir, DIR).listFiles()?.firstOrNull { it.name.startsWith("$startTs-") }

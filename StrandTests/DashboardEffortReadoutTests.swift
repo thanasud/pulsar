@@ -49,7 +49,7 @@ final class DashboardEffortReadoutTests: XCTestCase {
     func testNavigationPreservesAnExplicitlyMissingReadout() {
         let missing = DashboardEffortReadout(day: today, value: nil)
         let route = TabRoute.effort(missing)
-        guard case .effort(let detail) = route else { return XCTFail("Wrong destination") }
+        guard case .effort(let detail, _) = route else { return XCTFail("Wrong destination") }
         XCTAssertEqual(detail.day, today)
         XCTAssertNil(detail.point)
     }

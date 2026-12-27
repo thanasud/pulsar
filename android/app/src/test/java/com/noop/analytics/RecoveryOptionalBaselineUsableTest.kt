@@ -3,7 +3,6 @@ package com.noop.analytics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -135,42 +134,4 @@ class RecoveryOptionalBaselineUsableTest {
         }
     }
 
-    @Test fun respirationTraceUsesExactlyTheScoredTerms() {
-        for (status in statuses) {
-            val base = optionalBaselineFixture(16.0, 2.0, status)
-            for (value in respiratoryValues) {
-                val actual = RecoveryScorerTrace.recoveryTrace(hrv = 55.0, rhr = 58.0, resp = value,
-                    hrvBaseline = hrv, rhrBaseline = rhr, respBaseline = base,
-                    sleepPerf = 0.85, skinTempDev = 0.2)
-                val expected = RecoveryScorerTrace.recoveryTrace(hrv = 55.0, rhr = 58.0, resp = value,
-                    hrvBaseline = hrv, rhrBaseline = rhr, respBaseline = base.takeIf { it.usable },
-                    sleepPerf = 0.85, skinTempDev = 0.2)
-                assertEquals(expected.first?.toRawBits(), actual.first?.toRawBits())
-                assertEquals(expected.second, actual.second)
-                assertEquals(base.usable && value != null, actual.second.any { it.startsWith("charge term resp ") })
-                assertEquals(base.usable, actual.second.any { it.startsWith("charge baseline resp ") })
-                assertEquals(!base.usable || value == null,
-                    actual.second.any { it.startsWith("charge nilTerm dropped=") && it.contains("resp") })
-            }
-        }
-    }
-
-    @Test fun dominantHrvColdStartStillRefusesEveryOptionalState() {
-        for (status in listOf(BaselineStatus.CALIBRATING, BaselineStatus.STALE)) {
-            val coldHrv = optionalBaselineFixture(50.0, 8.0, status)
-            for (optionalStatus in statuses) {
-                val base = optionalBaselineFixture(16.0, 2.0, optionalStatus)
-                assertNull(RecoveryScorer.recovery(hrv = 55.0, rhr = 58.0, resp = 14.0,
-                    hrvBaseline = coldHrv, rhrBaseline = rhr, respBaseline = base, sleepPerf = 0.85,
-                    effortBaseline = optionalBaselineFixture(45.0, 10.0, optionalStatus), priorDayEffort = 60.0))
-                assertTrue(RecoveryDrivers.chargeDrivers(hrv = 55.0, rhr = 58.0, resp = 14.0,
-                    hrvBaseline = coldHrv, rhrBaseline = rhr, respBaseline = base, sleepPerf = 0.85).isEmpty())
-                val trace = RecoveryScorerTrace.recoveryTrace(hrv = 55.0, rhr = 58.0, resp = 14.0,
-                    hrvBaseline = coldHrv, rhrBaseline = rhr, respBaseline = base, sleepPerf = 0.85)
-                assertNull(trace.first)
-                assertEquals(1, trace.second.size)
-                assertTrue(trace.second.firstOrNull()?.contains("hrvBaselineNotUsable") == true)
-            }
-        }
-    }
 }

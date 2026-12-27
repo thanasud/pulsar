@@ -34,13 +34,6 @@ enum IllnessNotifier {
         post(message)
     }
 
-    /// Ask up front (called when the user enables the watch) so the system dialog appears at a
-    /// predictable moment, not on the first 3 a.m. transition.
-    static func requestAuthorization() {
-        UNUserNotificationCenter.current()
-            .requestAuthorization(options: [.alert, .sound]) { _, _ in }
-    }
-
     /// Post the early-warning, at most once per local calendar day.
     static func post(_ message: String) {
         let day = dayKey(Date())

@@ -219,6 +219,9 @@ final class ChatGPTSignInTests: XCTestCase {
     }
 
     func testTheNewestGeneralModelIsRecommendedAndItsMiniForBackgroundWork() {
+        let named = ["gpt-5", "gpt-6-luna", "gpt-6.2-sol", "gpt-6.3-astra", "gpt-6.4-codex"]
+        XCTAssertEqual(ChatGPTSignIn.recommendedChatModel(in: named), "gpt-6.3-astra")
+        XCTAssertEqual(ChatGPTSignIn.recommendedCheapModel(in: named), "gpt-6-luna")
         let plan = ["gpt-5.1-codex", "gpt-5", "gpt-5.2", "gpt-5.2-pro", "gpt-5-mini", "gpt-5.1-mini", "gpt-5.2-codex-mini",
                     "gpt-oss-120b"]
         XCTAssertEqual(ChatGPTSignIn.recommendedChatModel(in: plan), "gpt-5.2")
@@ -253,6 +256,22 @@ final class ChatGPTResponsesTests: XCTestCase {
         let tools = b["tools"] as? [[String: Any]] ?? []
         XCTAssertEqual(tools.first?["name"] as? String, "plot")
         XCTAssertEqual(tools.first?["type"] as? String, "function")
+    }
+
+    func testStatelessToolRoundCarriesEncryptedReasoning() throws {
+        let payload = #"{"type":"response.output_item.done","item":{"type":"reasoning","encrypted_content":"opaque"}}"#
+        guard case .encryptedReasoning(let content) = ChatGPTResponses.event(fromPayload: payload) else {
+            return XCTFail("Missing reasoning item")
+        }
+        let request = body(ChatGPTResponses.requestBody(model: "gpt-6.3-astra", instructions: "", input: [
+            .reasoning(content), .functionCall(callID: "c1", name: "plot", arguments: "{}"),
+            .functionOutput(callID: "c1", output: "ok")
+        ], tools: [], maxOutputTokens: 8192))
+        let input = try XCTUnwrap(request["input"] as? [[String: Any]])
+        XCTAssertEqual(input.compactMap { $0["type"] as? String }, ["reasoning", "function_call", "function_call_output"])
+        XCTAssertEqual(input.first?["encrypted_content"] as? String, "opaque")
+        XCTAssertEqual(request["max_output_tokens"] as? Int, 8192)
+        XCTAssertEqual(request["store"] as? Bool, false)
     }
 
     func testToolRoundItems() {

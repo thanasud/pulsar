@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="e_export_title">Экспортировать всё</string>
+    <string name="e_export_subtitle">Всё, что хранит NOOP, в виде файлов, которые можно открыть в таблице или текстовом редакторе.</string>
+    <string name="e_export_row_detail">Каждый вид записей как файл, который можно открыть, в одном ZIP.</string>
+    <string name="e_export_what_title">Что входит</string>
+    <string name="e_export_what_text">Твои дни и оценки, сон с фазами, тренировки, пульс по часам, вес, еда, дневник, цели, лабораторные показатели, то, что пришло из Health Connect, и разговоры с коучем. Один файл на каждый вид, всё в одном ZIP.</string>
+    <string name="e_export_what_note">Файл README внутри объясняет, что содержит каждая таблица и в каких единицах.</string>
+    <string name="e_export_raw_title">Необработанные данные браслета</string>
+    <string name="e_export_raw_toggle">Включить необработанные данные браслета</string>
+    <string name="e_export_raw_estimating">Каждое измерение, которое прислал браслет. Считаю размер…</string>
+    <string name="e_export_raw_none">Каждое измерение, которое прислал браслет. На этом устройстве их пока нет.</string>
+    <string name="e_export_raw_size">Каждое измерение, которое прислал браслет. Добавляет около %1$s к файлу, запись занимает дольше.</string>
+    <string name="e_export_backup_note">Этот экспорт нужен для чтения и хранения. Чтобы перенести NOOP на другой телефон, используй резервную копию.</string>
+    <string name="e_export_writing">Записываю файлы. С необработанными данными браслета это может занять несколько минут.</string>
+    <string name="e_export_done_title">Экспортировано</string>
+    <string name="e_export_done_text">Сохранено. Открой в нём README, чтобы увидеть, что содержит каждый файл.</string>
+    <string name="e_export_problem_title">Проблема с экспортом</string>
+    <string name="e_your_data_all_title">Всё сразу</string>
+    <string name="e_export_failed_text">Экспорт не завершён (%1$s). Ничего не изменено.</string>
+    <string name="e_restore_confirm_text">Заменить все текущие данные копией %1$s? NOOP сначала сохранит копию твоих текущих данных, так что это можно отменить здесь.</string>
+    <string name="e_safety_failed_title">Нет копии твоих текущих данных</string>
+    <string name="e_safety_failed">NOOP не смог сначала сохранить копию твоих текущих данных, поэтому ничего не восстановлено. (%1$s)</string>
+    <string name="e_safety_without">Восстановить без копии</string>
+    <string name="e_safety_without_note">Без копии восстановление нельзя отменить.</string>
+    <string name="e_undo_title">Отменить восстановление</string>
+    <string name="e_undo_note">NOOP сохранил копию твоих данных прямо перед восстановлением, %1$s. Она хранится здесь 30 дней.</string>
+    <string name="e_undo_keep">Оставить восстановленные данные</string>
+    <string name="e_undo_confirm_title">Отменить восстановление?</string>
+    <string name="e_undo_confirm_text">Это вернёт то, что было в NOOP до восстановления, и заменит то, что принесло восстановление. После этого NOOP перезапустится.</string>
+    <string name="e_undo_keep_title">Оставить восстановленные данные?</string>
+    <string name="e_undo_keep_text">Копия, сделанная до восстановления, удаляется, и восстановление больше нельзя отменить.</string>
+    <string name="e_undo_remove_copy">Удалить копию</string>
+    <string name="e_delete_title">Удалить всё с этого телефона</string>
+    <string name="e_delete_goes">Что исчезнет: все данные браслета, всё записанное (дневник, еда, вес, лабораторные показатели, цели, импорт), коуч с разговорами и ключами и все настройки.</string>
+    <string name="e_delete_stays">Что останется: резервные копии в выбранной папке и то, что NOOP записал в Health Connect. Удали это там, если оно тоже не нужно.</string>
+    <string name="e_delete_export_first">Сначала экспортируй всё</string>
+    <string name="e_delete_continue">Продолжить</string>
+    <string name="e_delete_confirm_title">Удалить всё с этого телефона?</string>
+    <string name="e_delete_confirm_text">Все данные браслета, записи, коуч и твои настройки будут удалены. Отменить это нельзя. NOOP закроется, а при следующем запуске начнёт с настройки.</string>
+    <string name="e_delete_now">Удалить всё</string>
+    <string name="e_delete_failed">Ничего не удалено. Попробуй снова.</string>
+    <string name="e_onboarding_restore">Восстановить из резервной копии</string>
+    <string name="e_onboarding_restore_note">Переходишь на новое устройство? Выбери файл резервной копии, сделанный на старом.</string>
+    <string name="e_onboarding_backup_warning">Удаление NOOP стирает всё, что в нём хранится. Без резервной копии потерянный телефон или удалённое приложение означает потерю истории.</string>
+</resources>

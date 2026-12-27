@@ -54,10 +54,14 @@ enum MeasureTileReading {
                        low: figure(key: key, value: low), high: figure(key: key, value: high))
     }
 
+    /// Stored in minutes and read as hours and minutes, so their unit is "h" (the catalogue's "min" is the stored one).
+    /// Sleep debt and the zone minutes were written "1:02 h" as the figure and "62 h" in the line under it.
+    static let clockKeys: Set<String> = ["sleep_total_min", "sleep_debt_min", "hr_zones13_min", "hr_zones45_min"]
+
     /// A value as Today's tile writes it, with the catalog's decimals: sleep as hours and minutes, a skin temperature
     /// stored as a change with its sign.
     static func figure(key: String, value: Double) -> String {
-        if key == "sleep_total_min" {
+        if clockKeys.contains(key) {
             let total = Int(value.rounded())
             return "\(total / 60):\(String(format: "%02d", total % 60))"
         }
@@ -68,7 +72,7 @@ enum MeasureTileReading {
 
     /// The latest value and the median of the 30 before it: the one reading both the figure and its colour come from.
     private static func lastAndUsual(key: String, values: [Double]) -> (last: Double, usual: Double)? {
-        guard !["stress", "steps", "sleep_total_min", "active_kcal", "calories_in"].contains(key),
+        guard !["stress", "steps", "active_kcal", "calories_in"].contains(key), !clockKeys.contains(key),
               let last = values.last, values.count >= 8 else { return nil }
         let before = values.dropLast().suffix(30).sorted()
         return (last, before[before.count / 2])

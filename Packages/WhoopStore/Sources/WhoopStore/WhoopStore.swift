@@ -92,6 +92,17 @@ public actor WhoopStore {
     var stepDataRevision = StepDataRevisionIndex()
     let revisionInstanceToken = UUID().uuidString
     let dbWriter: any DatabaseWriter
+    /// Counts committed writes per kind of data (`DataRevisions`).
+    let revisionObserver = DataRevisionObserver()
+
+    /// The change counters per kind of data since this store was opened. Read without the actor: a screen asks
+    /// for it on every render of a key.
+    public nonisolated var dataRevisions: DataRevisions { revisionObserver.revisions }
+
+    /// Hands the counters to `handler` after every commit that moved one, on the writer's queue.
+    public nonisolated func onDataRevisionsChange(_ handler: @escaping @Sendable (DataRevisions) -> Void) {
+        revisionObserver.onChange(handler)
+    }
 
     /// Read-only handle to the underlying GRDB writer for the synchronous `DeviceRegistryStore`.
     /// `nonisolated` because a GRDB `DatabaseWriter` (here a `DatabasePool`) is `Sendable` and
@@ -103,6 +114,7 @@ public actor WhoopStore {
         self.dbWriter = dbWriter
         try UpstreamMigrationBridge.adopt(dbWriter)
         try WhoopStore.makeMigrator().migrate(dbWriter)
+        dbWriter.add(transactionObserver: revisionObserver, extent: .databaseLifetime)
     }
 
     /// Store an already-open, already-migrated writer WITHOUT re-running the migrator: the
@@ -111,6 +123,7 @@ public actor WhoopStore {
     /// (#261)
     private init(preMigrated dbWriter: any DatabaseWriter) {
         self.dbWriter = dbWriter
+        dbWriter.add(transactionObserver: revisionObserver, extent: .databaseLifetime)
     }
 
     /// Open an existing, compatible store for offline inspection. Does not adopt, migrate,
@@ -141,6 +154,7 @@ public actor WhoopStore {
             try db.execute(sql: "PRAGMA cache_size = -16000")     // ~16 MB page cache
             try db.execute(sql: "PRAGMA mmap_size = 268435456")   // 256 MB memory-mapped I/O
             try db.execute(sql: "PRAGMA temp_store = MEMORY")
+            try ReusedPages.clear(db)
         }
         config.busyMode = .timeout(5)
         // Five simultaneous SQLite scans were faster on small stores, but on a multi-GB phone database
@@ -308,26 +322,6 @@ public actor WhoopStore {
             }
         }
         return found ? total : nil
-    }
-
-    /// TEMP DIAGNOSTIC (#freeze-investigation) — the three on-disk components separately, in MB.
-    ///
-    /// `databaseFileSizeBytes` deliberately SUMS them, which is right for the Storage screen and wrong
-    /// for this question: a `-wal` that keeps growing because no checkpoint can run — a reader snapshot
-    /// is always open on a live dashboard — makes every later write in the same session slower than the
-    /// one before it, while the total barely moves. That is the shape a real measurement showed: an
-    /// analysis pass whose persist phase went 33.6 → 57.4 → 60.2 → 67.9 → 71.3 s across one session
-    /// while the work it was persisting got SMALLER. Reading the components apart is what tells that
-    /// case from a single slow write. Remove with the rest of the FREEZE-DIAG block.
-    public func databaseFootprintMB() async -> (db: Double, wal: Double, shm: Double)? {
-        let base = dbWriter.path
-        guard base != ":memory:", !base.isEmpty else { return nil }
-        let fm = FileManager.default
-        let mb = { (suffix: String) -> Double in
-            let size = (try? fm.attributesOfItem(atPath: base + suffix))?[.size] as? NSNumber
-            return (size?.doubleValue ?? 0) / 1_048_576
-        }
-        return (db: mb(""), wal: mb("-wal"), shm: mb("-shm"))
     }
 
     // MARK: - Introspection (used by tests)

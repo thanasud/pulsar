@@ -1,4 +1,5 @@
 import Foundation
+import StrandCore
 
 /// Pure readouts for the redesigned Today hero (2026-11). Every value here is a re-expression of a number
 /// another screen already shows: the Effort target band is `CoupledView.optimalStrainRange`, the bedtime is
@@ -101,12 +102,20 @@ enum ForgeToday {
     /// Every screen that names a bedtime reads this one function.
     static func bedtime(now: Date, calendar: Calendar = .current,
                         wakeMinutes: (Int) -> Int, sleepNeedMinutes: Int) -> Date? {
-        guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) else {
+        wake(now: now, calendar: calendar, wakeMinutes: wakeMinutes)?
+            .addingTimeInterval(TimeInterval(-sleepNeedMinutes * 60))
+    }
+
+    /// The alarm the night ahead ends with, the one `bedtime` counts back from. Takes the plain `now` and applies the
+    /// logical day (04:00 rollover) itself: at 01:00 the night ahead is still the one just begun, so its alarm is this
+    /// morning's, not the next. Callers never shift `now` themselves, or the rollover is applied twice.
+    static func wake(now: Date, calendar: Calendar = .current, wakeMinutes: (Int) -> Int) -> Date? {
+        guard let tomorrow = calendar.date(byAdding: .day, value: 1,
+                                           to: calendar.startOfDay(for: LogicalDay.date(now))) else {
             return nil
         }
         let weekday = calendar.component(.weekday, from: tomorrow)
-        let wake = tomorrow.addingTimeInterval(TimeInterval(wakeMinutes(weekday) * 60))
-        return wake.addingTimeInterval(TimeInterval(-sleepNeedMinutes * 60))
+        return tomorrow.addingTimeInterval(TimeInterval(wakeMinutes(weekday) * 60))
     }
 
     /// When the evening report and the coach's evening recap may appear: two hours before tonight's planned
@@ -131,6 +140,11 @@ enum ForgeToday {
     @MainActor static func plannedBedtime(now: Date) -> Date? {
         bedtime(now: now, wakeMinutes: { WindDownNudge.wakeMinutes(forWeekday: $0) },
                 sleepNeedMinutes: WindDownNudge.sleepNeedMinutes)
+    }
+
+    /// `wake` with the planner's stored wake times: the alarm every bedtime screen names beside the bedtime.
+    @MainActor static func plannedWake(now: Date) -> Date? {
+        wake(now: now, wakeMinutes: { WindDownNudge.wakeMinutes(forWeekday: $0) })
     }
 
     // MARK: - Charge drivers in the reader's language

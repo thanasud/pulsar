@@ -9,7 +9,9 @@ struct FoodPacksSection: View {
 
     var body: some View {
         Section("On this iPhone") {
-            if packs.installed.isEmpty {
+            if packs.installed.isEmpty, !packs.installedRead {
+                ForgeLinesLoading(lines: 1)
+            } else if packs.installed.isEmpty {
                 Text("No country downloaded yet.").foregroundStyle(ForgeColor.secondary)
             }
             ForEach(packs.installed, id: \.country) { pack in

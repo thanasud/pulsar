@@ -70,4 +70,25 @@ final class NightSummaryFactsTests: XCTestCase {
         rows.append(day("2026-10-06", asleep: 400, deep: 100, rem: nil))
         XCTAssertEqual(NightSummaryFacts.typicalRestorativeMin(rows)!, 200, accuracy: 0.0001)
     }
+
+    /// A usual says how many nights it stands on ("usually 7:40 h, from 12 nights"), with the same floor and
+    /// the same thirty-night window as the mean, so the count never belongs to a usual that is not shown.
+    func testTheUsualCarriesItsNightCount() {
+        XCTAssertEqual(NightSummaryFacts.typicalAsleepNightCount(days(4)), 0)
+        XCTAssertEqual(NightSummaryFacts.typicalAsleepNightCount(days(12)), 12)
+        XCTAssertEqual(NightSummaryFacts.typicalAsleepNightCount(days(45)), 30)
+        var rows = days(6, deep: 100, rem: 100)
+        rows.append(day("2026-10-07", asleep: 400, deep: 100, rem: nil))
+        rows.append(day("2026-10-08", asleep: 0, deep: nil, rem: nil))
+        let facts = NightSummaryFacts.read(night: NightSummaryFacts.Night(inBedMin: 480, asleepMin: 450, deepMin: 90,
+                                                                        remMin: 100, storedEfficiency: nil),
+                                           days: rows)
+        XCTAssertEqual(facts.typicalAsleepNights, 7)
+        XCTAssertEqual(facts.typicalRestorativeNights, 6)
+        let thin = NightSummaryFacts.read(night: NightSummaryFacts.Night(inBedMin: 480, asleepMin: 450, deepMin: 90,
+                                                                       remMin: 100, storedEfficiency: nil),
+                                          days: days(3))
+        XCTAssertNil(thin.typicalAsleepMin)
+        XCTAssertEqual(thin.typicalAsleepNights, 0)
+    }
 }

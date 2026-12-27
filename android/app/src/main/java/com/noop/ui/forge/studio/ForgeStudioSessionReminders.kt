@@ -1,5 +1,7 @@
 package com.noop.ui.forge.studio
 
+import com.noop.ui.TimeChip
+import com.noop.ui.WristChannelShortcut
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,7 +45,6 @@ import com.noop.ui.forge.Forge
 import com.noop.ui.forge.ForgeCard
 import com.noop.ui.forge.ForgeMetrics
 import com.noop.ui.forge.RowDivider
-import com.noop.ui.forge.TimeChip
 import com.noop.ui.forge.ToggleRow
 import com.noop.ui.forge.needsNotificationPermission
 import kotlinx.coroutines.Dispatchers
@@ -111,6 +112,7 @@ fun StudioRemindersSheet(plan: JSONObject, onClose: () -> Unit) {
                         if (value && needsNotificationPermission(context)) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
                         else toggle(value)
                     }
+                    if (on) WristChannelShortcut(StudioReminderWorker.CHANNEL)
                     Text(StudioText.t("One quiet note on days with a session, at the time you name. Nothing on rest days, nothing if you skip."),
                          style = Forge.type.caption, color = Forge.colors.textSecondary)
                     if (denied) {

@@ -33,6 +33,12 @@ struct StrengthSessionHighlights: Sendable {
         let previousTs: Int
 
         var id: String { exerciseId }
+
+        /// More (1), less (-1) or neither when weight and repetitions moved against each other.
+        var direction: Int {
+            let weight = deltaKg.map { $0 > 0 ? 1 : -1 } ?? 0, reps = (deltaReps ?? 0).signum()
+            return weight * reps < 0 ? 0 : (weight != 0 ? weight : reps)
+        }
     }
 
     let records: [Record]

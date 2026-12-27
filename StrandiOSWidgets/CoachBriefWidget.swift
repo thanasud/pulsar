@@ -13,42 +13,37 @@ import StrandDesign
 ///   The Lock Screen accessory shows the first line; the Home Screen widget shows more.
 struct CoachBriefEntry: TimelineEntry {
     let date: Date
-    let briefText: String?
-    let briefDate: Date?
+    let brief: WidgetCoachBrief?
+
+    /// When the brief is from: its time while it is today's, its day afterwards.
+    var stamp: String? {
+        guard let brief, let written = brief.written else { return nil }
+        return brief.age(at: date) ?? written.formatted(.dateTime.hour().minute())
+    }
 }
 
 struct CoachBriefProvider: TimelineProvider {
-    /// App Group keys — must match `CoachBriefScheduler.K.widgetBriefKey` / `.widgetBriefDateKey`.
-    private static let briefKey = "coachBrief.widgetText"
-    private static let briefDateKey = "coachBrief.widgetDate"
-
     func placeholder(in context: Context) -> CoachBriefEntry {
         CoachBriefEntry(
             date: Date(),
-            briefText: "Recovery is strong today — consider a higher-intensity session this afternoon.",
-            briefDate: Date()
+            brief: WidgetCoachBrief(text: "Recovery is strong today. A harder session this afternoon fits.", written: Date())
         )
     }
 
     func getSnapshot(in context: Context, completion: @escaping (CoachBriefEntry) -> Void) {
-        let entry = loadEntry()
-        completion(entry)
+        completion(CoachBriefEntry(date: Date(), brief: WidgetCoachBrief.load()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<CoachBriefEntry>) -> Void) {
-        let entry = loadEntry()
+        let now = Date()
+        let brief = WidgetCoachBrief.load()
+        // Now, and at 04:00, when the app's day rolls and the brief names its day instead of its time.
+        let entries = [now, WidgetDay.nextTurn(after: now)].map { CoachBriefEntry(date: $0, brief: brief) }
         // Refresh every 30 minutes — the app pushes a reload via WidgetCenter when a new brief is
         // published, so this is just a safety net for when the app isn't running.
-        let next = Calendar.current.date(byAdding: .minute, value: 30, to: Date())
-            ?? Date().addingTimeInterval(1800)
-        completion(Timeline(entries: [entry], policy: .after(next)))
-    }
-
-    private func loadEntry() -> CoachBriefEntry {
-        let defaults = UserDefaults(suiteName: WidgetSnapshot.suiteName)
-        let text = defaults?.string(forKey: CoachBriefProvider.briefKey)
-        let date = defaults?.object(forKey: CoachBriefProvider.briefDateKey) as? Date
-        return CoachBriefEntry(date: Date(), briefText: text, briefDate: date)
+        let next = Calendar.current.date(byAdding: .minute, value: 30, to: now)
+            ?? now.addingTimeInterval(1800)
+        completion(Timeline(entries: entries, policy: .after(next)))
     }
 }
 
@@ -79,8 +74,8 @@ struct CoachBriefWidgetView: View {
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(StrandPalette.textSecondary)
                 Spacer(minLength: 0)
-                if let date = entry.briefDate {
-                    Text(date, style: .time)
+                if let stamp = entry.stamp {
+                    Text(stamp)
                         .font(.caption2)
                         .foregroundStyle(StrandPalette.textTertiary)
                 }
@@ -112,7 +107,7 @@ struct CoachBriefWidgetView: View {
                     .foregroundStyle(StrandPalette.textSecondary)
                 Spacer()
             }
-            if entry.briefText == nil {
+            if entry.brief == nil {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("No brief yet")
                         .font(.system(size: 14, weight: .medium))
@@ -130,8 +125,8 @@ struct CoachBriefWidgetView: View {
                     .minimumScaleFactor(0.8)
             }
             Spacer(minLength: 0)
-            if let date = entry.briefDate {
-                Text(date, format: .dateTime.hour().minute())
+            if let stamp = entry.stamp {
+                Text(stamp)
                     .font(.caption2)
                     .foregroundStyle(StrandPalette.textTertiary)
             }
@@ -143,18 +138,21 @@ struct CoachBriefWidgetView: View {
 
     /// The full brief text for the widget body, or a placeholder when there's no brief.
     private var briefDisplay: String {
-        entry.briefText ?? "No brief available."
+        entry.brief?.text ?? String(localized: "No brief yet")
     }
 
     /// One-line summary for the inline accessory (capped at ~100 chars).
     private var briefOneLine: String {
-        guard let text = entry.briefText else { return "Coach: no brief yet" }
+        guard let brief = entry.brief else { return String(localized: "No brief yet") }
+        let text = brief.text
+        // One line has no corner for the time: a brief from another day says so first.
+        let coach = brief.age(at: entry.date).map { "Coach (\($0))" } ?? "Coach"
         let firstLine = text.split(separator: "\n", omittingEmptySubsequences: true)
             .first.map(String.init) ?? text
         let trimmed = firstLine.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count > 100 else { return "Coach: \(trimmed)" }
+        guard trimmed.count > 100 else { return "\(coach): \(trimmed)" }
         let cut = trimmed.index(trimmed.startIndex, offsetBy: 100)
-        return "Coach: \(trimmed[..<cut].trimmingCharacters(in: .whitespaces))…"
+        return "\(coach): \(trimmed[..<cut].trimmingCharacters(in: .whitespaces))…"
     }
 }
 
@@ -165,6 +163,7 @@ struct CoachBriefWidget: Widget {
         StaticConfiguration(kind: Self.kind, provider: CoachBriefProvider()) { entry in
             if #available(iOS 17.0, *) {
                 CoachBriefWidgetView(entry: entry)
+                    .widgetURL(URL(string: "noop://coach"))
                     .appGroupNotice().containerBackground(StrandPalette.surfaceBase, for: .widget)
             } else {
                 CoachBriefWidgetView(entry: entry)

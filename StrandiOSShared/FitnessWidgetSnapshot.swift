@@ -1,4 +1,5 @@
 import Foundation
+import StrandDesign
 
 /// What the app publishes for the ten fitness widgets (sleep, HRV, resting HR, Charge and Effort weeks,
 /// steps, weight, workouts, consistency, vitals). One small App-Group payload beside `WidgetSnapshot` and
@@ -117,7 +118,8 @@ public struct FitnessWidgetSnapshot: Codable, Equatable {
         public var inRange: Bool? { usual.map { $0.contains(value) } }
     }
 
-    /// Day keys (yyyy-MM-dd) of the series below, oldest first: the last 14 local days, today last.
+    /// Day keys (yyyy-MM-dd) of the series below, oldest first: the last 14 days, Today's own day last
+    /// (`TodaySnapshot.anchorDate`).
     public var days: [String]
     /// One localized letter per day ("M").
     public var dayLetters: [String]
@@ -143,6 +145,12 @@ public struct FitnessWidgetSnapshot: Codable, Equatable {
     public var activeDays: [Bool?]
     public var vitals: [Vital]
     public var updated: Date
+
+    /// The figures belong to an earlier day than the app's day at `date`, which rolls at 04:00 (`WidgetDay`). The later
+    /// of their own last day and the day they were written: after a night banked before 04:00 the last day is ahead.
+    public func isStale(at date: Date, calendar: Calendar = .current) -> Bool {
+        max(days.last ?? "", WidgetDay.key(updated, calendar: calendar)) < WidgetDay.key(date, calendar: calendar)
+    }
 
     public init(days: [String], dayLetters: [String], charge: [Double?], effort: [Double?],
                 effortTexts: [String?], hrv: [Double?], rhr: [Double?], sleepHours: [Double?], steps: [Int?],

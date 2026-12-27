@@ -57,28 +57,70 @@ public enum ExerciseSwap {
     public static func suggestions(for exercise: TrainingExercise, library: [TrainingExercise],
                                    equipment: Set<String> = [], held: Set<String> = [],
                                    limit: Int = 5) -> [TrainingExercise] {
+        Array(ranked(for: exercise, library: library, equipment: equipment, leavingOut: held).prefix(limit).map(\.exercise))
+    }
+
+    /// Up to `limit` exercises to do while the station of `exercise` is taken, best first: the same movement with
+    /// other equipment, since a taken rack or cable is taken for every exercise that needs it, reviewed entries before
+    /// guessed ones and one the wearer has done before ahead of a new one. Only then the same equipment, for a gym with
+    /// two of them. `leavingOut` holds the exercises of a joint report and those already in the workout.
+    ///
+    /// It asks for nothing and records nothing: a full gym is no pain report.
+    public static func whileTaken(_ exercise: TrainingExercise, library: [TrainingExercise],
+                                  equipment: Set<String> = [], leavingOut: Set<String> = [],
+                                  doneBefore: Set<String> = [], limit: Int = 4) -> [TrainingExercise] {
+        // A bench or the wearer's own body is never what is taken.
+        func station(_ e: TrainingExercise) -> Set<String> {
+            Set(e.equipmentIds.map(TrainingEquipmentCatalog.canonical)).subtracting(["bench", "bodyweight"])
+        }
+        let own = station(exercise)
+        func tier(_ r: Ranked) -> Int {
+            (r.samePattern ? 0 : 4) + (own.isDisjoint(with: station(r.exercise)) ? 0 : 2)
+        }
+        return ranked(for: exercise, library: library, equipment: equipment, leavingOut: leavingOut).enumerated()
+            .sorted { a, b in
+                let (x, y) = (a.element, b.element)
+                if tier(x) != tier(y) { return tier(x) < tier(y) }
+                let (doneX, doneY) = (doneBefore.contains(x.exercise.id), doneBefore.contains(y.exercise.id))
+                if doneX != doneY { return doneX }
+                if x.reviewed != y.reviewed { return x.reviewed }
+                return a.offset < b.offset
+            }
+            .prefix(limit).map(\.element.exercise)
+    }
+
+    private struct Ranked {
+        let exercise: TrainingExercise
+        let score: Int
+        let samePattern: Bool
+        let reviewed: Bool
+    }
+
+    private static func ranked(for exercise: TrainingExercise, library: [TrainingExercise], equipment: Set<String>,
+                               leavingOut: Set<String>) -> [Ranked] {
         guard let anatomy = TrainingMuscleProjection.anatomy(for: exercise) else { return [] }
         let main = Set(anatomy.primaryMuscleIds)
-        let scored: [(TrainingExercise, Int)] = library.compactMap { other in
-            guard other.id != exercise.id, !held.contains(other.id),
+        let scored: [Ranked] = library.compactMap { other in
+            guard other.id != exercise.id, !leavingOut.contains(other.id),
                   let a = TrainingMuscleProjection.anatomy(for: other) else { return nil }
             let samePattern = a.movementPattern == anatomy.movementPattern && anatomy.movementPattern != .other
             let shared = main.intersection(a.primaryMuscleIds).count
             guard samePattern || shared > 0 else { return nil }
             let hasGear = equipment.isEmpty || other.equipmentIds.allSatisfy { equipment.contains($0.lowercased()) }
             guard hasGear else { return nil }
-            return (other, (samePattern ? 100 : 0) + shared * 10 + (other.mode == exercise.mode ? 1 : 0))
+            return Ranked(exercise: other,
+                          score: (samePattern ? 100 : 0) + shared * 10 + (other.mode == exercise.mode ? 1 : 0),
+                          samePattern: samePattern, reviewed: a.confidence == .reviewed)
         }
         // Two catalogues can hold the same exercise under two ids (`ExerciseIdentity`): an exercise already
         // offered, or the exercise itself, is offered once at most, as its preferred entry, since two rows saying
         // the same thing are no choice.
         var seen: Set<String> = [ExerciseIdentity.key(exercise)]
         return scored.sorted {
-            if $0.1 != $1.1 { return $0.1 > $1.1 }
-            if $0.0.title != $1.0.title { return $0.0.title < $1.0.title }
-            return ExerciseIdentity.preferred($0.0, over: $1.0)
+            if $0.score != $1.score { return $0.score > $1.score }
+            if $0.exercise.title != $1.exercise.title { return $0.exercise.title < $1.exercise.title }
+            return ExerciseIdentity.preferred($0.exercise, over: $1.exercise)
         }
-            .filter { seen.insert(ExerciseIdentity.key($0.0)).inserted }
-            .prefix(limit).map(\.0)
+        .filter { seen.insert(ExerciseIdentity.key($0.exercise)).inserted }
     }
 }

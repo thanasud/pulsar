@@ -18,14 +18,20 @@ import WhoopStore
 /// coloured by, so on that scale a whole night would read one shade of blue and show nothing.
 ///
 /// A symbol in the header swaps the lanes for the Mac's stages graph (`ForgeStageGraph`), which the wearer can
-/// tap stage by stage; the choice is kept on the device (`ForgeNightChart`).
+/// tap stage by stage, or for the Mac's stepped stage chart in the shape picked there; the choice is kept on the
+/// device (`ForgeNightChart`).
 struct ForgeStageLanes: View {
     let night: Night
     @EnvironmentObject private var repo: Repository
     @State private var nightHR: [HRBucket] = []
+    /// The night's pulse has been read once, so the card may say that there is none.
+    @State private var pulseRead = false
     /// Which chart this card draws, chosen in its header and kept on this device (Android keeps the same
     /// choice under the same key in its preferences).
     @AppStorage(ForgeNightChart.storageKey) private var chartRaw = ForgeNightChart.lanes.rawValue
+    /// The Mac's stepped chart shape (Settings › Appearance › Sleep chart, the key the Mac reads), used by the
+    /// third choice; Classic there means the rows the "graph" choice draws, so it reads as Fill here.
+    @AppStorage(SleepChartStyle.storageKey) private var macStyleRaw = SleepChartStyle.classic.rawValue
 
     fileprivate static var clock: DateFormatter { AppClock.hourMinuteFormatter() }
 
@@ -46,6 +52,9 @@ struct ForgeStageLanes: View {
             switch chart {
             case .lanes: lanes
             case .graph: ForgeStageGraph(night: night)
+            case .hypnogram:
+                StageDetailView(night: night, intervals: night.intervals.sorted { $0.start < $1.start },
+                                styleOverride: macStyle)
             }
         }
     }
@@ -53,17 +62,31 @@ struct ForgeStageLanes: View {
     /// The section title with the chart choice beside it: a quiet symbol that opens the two charts, the one
     /// on screen ticked. The title names the chart that is showing.
     private func header(_ chart: ForgeNightChart) -> some View {
-        let title: LocalizedStringKey = chart == .lanes ? "Stages in lanes" : "Stages graph"
+        let title: LocalizedStringKey = switch chart {
+        case .lanes: "Stages in lanes"
+        case .graph: "Stages graph"
+        case .hypnogram: "Stages"
+        }
         return HStack(alignment: .firstTextBaseline, spacing: 4) {
             ForgeSectionTitle(title: title)
             Menu {
                 Picker(selection: $chartRaw) {
                     Text("Stages in lanes").tag(ForgeNightChart.lanes.rawValue)
                     Text("Stages graph").tag(ForgeNightChart.graph.rawValue)
+                    Text("Stage breakdown").tag(ForgeNightChart.hypnogram.rawValue)
                 } label: {
                     Text("Choose the stages chart")
                 }
                 .pickerStyle(.inline)
+                if chart == .hypnogram {
+                    // The Mac's stepped shapes and colour ramps, the same choice its Appearance settings offer.
+                    Picker(selection: macStyleBinding) {
+                        ForEach(Self.steppedStyles) { Text($0.label).tag($0) }
+                    } label: {
+                        Text("Style")
+                    }
+                    .pickerStyle(.inline)
+                }
             } label: {
                 Text(Image(systemName: "chart.xyaxis.line"))
                     .font(ForgeFont.rowLabel)
@@ -75,11 +98,24 @@ struct ForgeStageLanes: View {
         }
     }
 
+    /// The stepped shapes the Mac draws (Classic is the rows of the "graph" choice).
+    private static let steppedStyles: [SleepChartStyle] = [.filled, .garminFilled, .ribbon]
+
+    /// The Mac chart's shape: the stored one, Fill while the stored one is Classic.
+    private var macStyle: SleepChartStyle {
+        let stored = SleepChartStyle.resolve(macStyleRaw)
+        return Self.steppedStyles.contains(stored) ? stored : .filled
+    }
+
+    private var macStyleBinding: Binding<SleepChartStyle> {
+        Binding(get: { macStyle }, set: { macStyleRaw = $0.rawValue })
+    }
+
     /// The default chart: the pulse on its timeline, then the four lanes ruled at its marks, in one card with
     /// no panels inside it.
     private var lanes: some View {
         let smoothed = Self.smoothed(night)
-        let origin = smoothed.first?.start ?? 0
+        let origin = Night.chartOrigin
         let span = max(1, (smoothed.map(\.end).max() ?? 1) - origin)
         let s = night.stages
         return VStack(alignment: .leading, spacing: 16) {
@@ -92,7 +128,10 @@ struct ForgeStageLanes: View {
         .forgeCard(radius: ForgeRadius.card, padding: 16)
         // Keyed on the window the night now has, so a corrected bed or wake time reloads the line.
         .task(id: [night.session.effectiveStartTs, night.session.endTs]) {
-            nightHR = await repo.hrBuckets(from: night.session.effectiveStartTs, to: night.session.endTs, bucketSeconds: 180)
+            let read = await repo.hrBuckets(from: night.session.effectiveStartTs, to: night.session.endTs, bucketSeconds: 180)
+            guard !Task.isCancelled else { return }
+            nightHR = read
+            pulseRead = true
         }
     }
 
@@ -121,6 +160,25 @@ struct ForgeStageLanes: View {
                             start: night.onsetDate, end: night.onsetDate.addingTimeInterval(span))
                 .frame(height: 120)
         }
+        // The curve itself is hidden from VoiceOver; the card says in words what it draws.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Heart rate through the night"))
+        .accessibilityValue(Text(pulseSummary(low: low)))
+        .chartAudio(String(localized: "Heart rate through the night"), [.dated(nightHR.filter { $0.bpm > 0 }.map {
+            (date: Date(timeIntervalSince1970: TimeInterval($0.ts)), value: $0.bpm)
+        }, as: .time)], as: .number(unit: "bpm"))
+    }
+
+    /// The pulse curve in words: its range over the night and when it was lowest.
+    private func pulseSummary(low: HRBucket?) -> String {
+        let beats = nightHR.map(\.bpm).filter { $0 > 0 }
+        guard let lo = beats.min(), let hi = beats.max() else {
+            return pulseRead ? String(localized: "No heart rate for this night") : String(localized: "loading")
+        }
+        let range = String(localized: "from \(Int(lo.rounded())) to \(Int(hi.rounded())) bpm")
+        guard let low else { return range }
+        let at = Self.clock.string(from: Date(timeIntervalSince1970: TimeInterval(low.ts)))
+        return range + ", " + String(localized: "lowest at \(at)")
     }
 
     private func lane(_ stage: SleepStage, minutes: Double, percent: Int, intervals: [SleepInterval],
@@ -258,6 +316,9 @@ enum ForgeNightChart: String, CaseIterable {
     case lanes
     /// The Mac's stages graph (`StageDetailView`'s timeline), as `ForgeStageGraph` draws it.
     case graph
+    /// The Mac's stepped stage chart as its Sleep tab draws it (`StageDetailView` in Fill, Garmin Fill or
+    /// Ribbon), the shape picked under it (owner, 2026-12-18).
+    case hypnogram
 
     /// Kept per device. Android stores the same values under the same key (`ForgeSleepStageGraph.kt`).
     static let storageKey = "forge.sleep.nightChart"
@@ -285,7 +346,7 @@ struct ForgeStageGraph: View {
 
     var body: some View {
         let smoothed = ForgeStageLanes.smoothed(night)
-        let origin = smoothed.first?.start ?? 0
+        let origin = Night.chartOrigin
         let span = max(1, (smoothed.map(\.end).max() ?? 1) - origin)
         let s = night.stages
         VStack(alignment: .leading, spacing: 10) {

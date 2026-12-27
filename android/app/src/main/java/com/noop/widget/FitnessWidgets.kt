@@ -19,7 +19,6 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
@@ -39,10 +38,14 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.noop.R
+import com.noop.ui.ChartStyle
+import com.noop.ui.ChartStyleTable
 import com.noop.ui.EffortScale
-import com.noop.ui.MainActivity
 import com.noop.ui.UnitPrefs
 import com.noop.ui.UnitSystem
+import com.noop.ui.forge.ChargeBand
+import com.noop.ui.isRunningDay
+import com.noop.ui.logicalDayKeyNow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.NumberFormat
@@ -52,6 +55,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as DayStyle
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -59,8 +64,8 @@ import kotlin.math.roundToInt
  * Fork (DX23876), 2026-11-28: the iPhone's ten fitness widgets (`StrandiOSWidgets/Fitness`) on Android, which had
  * none: Sleep, HRV, Resting HR, Charge week, Effort week, Steps, Weight, Training week, Consistency and Vitals. The
  * numbers come from the shared core (`widgets.fitness`, read as the iPhone's `FitnessWidgetPublisher` reads them),
- * are stored once in the widget prefs when the app comes to the front, and every widget draws from that copy; the
- * widgets never read the store. Words come from the iPhone's catalogue (`fw_*` strings).
+ * are stored in the widget prefs when the app comes to the front and after new data ([WidgetRefresh]), and every
+ * widget draws from that copy; the widgets never read the store. Words come from the iPhone's catalogue (`fw_*` strings).
  */
 object FitnessWidgets {
     private const val PREFS = "noop_widget"
@@ -94,8 +99,8 @@ object FitnessWidgets {
         return receivers.any { manager.getAppWidgetIds(ComponentName(context, it)).isNotEmpty() }
     }
 
-    /** Reads the core's numbers and redraws placed widgets when they changed; called when the app comes to the front,
-     *  as the iPhone publishes with its main glance. Blocking work runs on the caller's dispatcher. */
+    /** Reads the core's numbers and redraws placed widgets when they changed; called when the app comes to the front
+     *  and after new data, as the iPhone publishes with its main glance. Blocking work runs on the caller's dispatcher. */
     suspend fun refresh(context: Context) {
         val app = context.applicationContext
         if (!placed(app) || !com.noop.core.SwiftCore.available) return
@@ -158,7 +163,8 @@ abstract class FitnessGlanceWidget(private val kind: FitnessWidgets.Kind) : Glan
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val dark = WidgetTheme.isDark(context)
-        if (FitnessWidgets.stored(context) == null) runCatching { FitnessWidgets.refresh(context) }
+        // Glance runs this on the main thread, and the refresh waits for the core.
+        if (FitnessWidgets.stored(context) == null) withContext(Dispatchers.IO) { runCatching { FitnessWidgets.refresh(context) } }
         provideContent { FitnessWidgetContent(kind, FitnessWidgets.stored(context), dark) }
     }
 }
@@ -206,12 +212,10 @@ internal class WidgetInk(val dark: Boolean) {
     val accent = pick(0xFF007AFF, 0xFF0A84FF)
     val green = pick(0xFF34C759, 0xFF30D158)
     val weight = pick(0xFFFF2D55, 0xFFFF375F)
-    /** The iPhone's `chargeRingColor`: red below 34, yellow below 67, green above. */
-    fun charge(v: Double) = when {
-        v >= 67 -> green
-        v >= 34 -> pick(0xFFFFCC00, 0xFFFFD60A)
-        else -> pick(0xFFFF3B30, 0xFFFF453A)
-    }
+    /** The iPhone widgets' `chargeRingColor`: the colour of the score's band in the default chart style, which the
+     *  iPhone's widgets always draw in. */
+    fun charge(v: Double): Color =
+        ChartStyleTable.of(ChartStyle.DEFAULT, light = !dark).chargeBands[ChargeBand.of(v).ordinal]
 }
 
 private fun whole(v: Double): String = NumberFormat.getIntegerInstance(Locale.getDefault()).format(v.roundToInt())
@@ -239,9 +243,17 @@ internal class Dims(private val widthDp: Float, private val heightDp: Float, val
     fun px(dp: Int): Int = (dp * density).toInt()
 }
 
-/** The latest value of a series and whether it is the last day's. */
-private fun latest(series: List<Double?>): Pair<Double, Boolean>? =
-    series.indexOfLast { it != null }.takeIf { it >= 0 }?.let { series[it]!! to (it == series.lastIndex) }
+/**
+ * The latest value of a series, whether it is today's, and its day. The stored series can be from yesterday when the
+ * app did not run since, so the last day of the series is today's only while its own day is ([isRunningDay]).
+ */
+internal data class LatestDay(val value: Double, val isToday: Boolean, val day: String?)
+
+internal fun latestDay(series: List<Double?>, days: List<String>, today: String = logicalDayKeyNow()): LatestDay? {
+    val index = series.indexOfLast { it != null }.takeIf { it >= 0 } ?: return null
+    val day = days.getOrNull(index)
+    return LatestDay(series[index]!!, index == series.lastIndex && isRunningDay(day, today), day)
+}
 
 @Composable
 private fun chart(bitmap: Bitmap?, description: String, height: Int) {
@@ -299,7 +311,7 @@ internal fun FitnessWidgetContent(kind: FitnessWidgets.Kind, payload: FitnessWid
     val dims = Dims(size.width.value, size.height.value, context.resources.displayMetrics.density)
     Column(
         modifier = GlanceModifier.fillMaxSize().background(ColorProvider(ink.surface)).cornerRadius(16.dp)
-            .clickable(actionStartActivity<MainActivity>()).padding(12.dp),
+            .clickable(openPageAction(context, kind.page)).padding(12.dp),
         verticalAlignment = Alignment.Top,
     ) {
         when (kind) {
@@ -323,17 +335,17 @@ private fun TrendBody(context: Context, kind: FitnessWidgets.Kind, p: FitnessWid
     val unit = if (hrv) "ms" else "bpm"
     val series = (if (hrv) p?.hrv else p?.rhr).orEmpty()
     val usual = if (hrv) p?.hrvUsual else p?.rhrUsual
-    val last = latest(series)
+    val last = latestDay(series, p?.days.orEmpty())
     if (p == null || last == null) return NoData(title, tint, context.getString(R.string.fw_no_scored_night), ink)
     val usualLine = usual?.let { context.getString(R.string.fw_usual_range, whole(it.low), whole(it.high), unit) }
     val shown = if (wide) series else series.takeLast(7)
     val bmp = WidgetCharts.line(shown, usual?.low, usual?.high, tint.toArgb(), dims.w, dims.px(dims.h(if (wide) 4 else 2)), dims.density)
     Header(title, tint)
-    Hero(whole(last.first), unit, ink)
+    Hero(whole(last.value), unit, ink)
     if (wide && usual != null) {
         Caption(context.getString(when {
-            usual.contains(last.first) -> R.string.fw_in_usual
-            last.first > usual.high -> R.string.fw_above_usual
+            usual.contains(last.value) -> R.string.fw_in_usual
+            last.value > usual.high -> R.string.fw_above_usual
             else -> R.string.fw_below_usual
         }), ink)
         Caption(context.getString(R.string.fw_last_14), ink)
@@ -349,8 +361,8 @@ private fun WeekBody(context: Context, kind: FitnessWidgets.Kind, p: FitnessWidg
     val charge = kind == FitnessWidgets.Kind.ChargeWeek
     val title = context.getString(if (charge) R.string.fw_charge else R.string.fw_effort)
     val series = (if (charge) p?.charge else p?.effort).orEmpty()
-    val last = latest(series)
-    val tint = if (charge) ink.charge(last?.first ?: 70.0) else ink.effort
+    val last = latestDay(series, p?.days.orEmpty())
+    val tint = if (charge) ink.charge(last?.value ?: 70.0) else ink.effort
     if (p == null || last == null) return NoData(title, tint, context.getString(R.string.fw_no_scored_day), ink)
     val scale = UnitPrefs.effortScale(context)
     fun text(v: Double) = if (charge) "${whole(v)} %" else if (scale == EffortScale.WHOOP) com.noop.ui.UnitFormatter.effortDisplay(v, scale) else whole(v)
@@ -358,7 +370,7 @@ private fun WeekBody(context: Context, kind: FitnessWidgets.Kind, p: FitnessWidg
     val bmp = WidgetCharts.bars(week, 100.0, null, ink.track.toArgb(), { v -> (if (charge) ink.charge(v) else ink.effort).toArgb() },
                                 dims.w, dims.px(dims.h(if (wide) 4 else 2)), dims.density)
     Header(title, tint)
-    Hero(text(last.first), null, ink)
+    Hero(text(last.value), null, ink)
     if (wide) week.filterNotNull().takeIf { it.isNotEmpty() }?.average()?.let { mean ->
         Caption(if (charge) "Ø ${whole(mean)} %" else "Ø ${text(mean)}", ink)
     }
@@ -366,24 +378,25 @@ private fun WeekBody(context: Context, kind: FitnessWidgets.Kind, p: FitnessWidg
     chart(bmp, title, dims.h(if (wide) 4 else 2))
     if (wide) Caption(p.days.takeLast(7).joinToString("   ") { letter(it) }, ink)
     Spacer(GlanceModifier.height(4.dp))
-    Footnote(context, p, if (last.second) null else context.getString(R.string.fw_today_not_scored), ink)
+    Footnote(context, p, if (last.isToday) null else context.getString(R.string.fw_today_not_scored), ink)
 }
 
 @Composable
 private fun StepsBody(context: Context, p: FitnessWidgets.Payload?, ink: WidgetInk, wide: Boolean, dims: Dims) {
     val title = context.getString(R.string.fw_name_steps)
     val series = p?.steps.orEmpty()
-    val last = latest(series)
+    val last = latestDay(series, p?.days.orEmpty())
     if (p == null || last == null) return NoData(title, ink.steps, context.getString(R.string.fw_steps_none), ink)
     val goal = p.stepsGoal
     val muted = ink.steps.copy(alpha = 0.5f).toArgb()
     val bmp = WidgetCharts.bars(series.takeLast(7), null, goal, ink.track.toArgb(),
                                 { v -> if (goal != null && v >= goal) ink.steps.toArgb() else muted },
                                 dims.w, dims.px(dims.h(if (wide) 3 else 2)), dims.density)
-    val dayLine = if (!last.second) series.indexOfLast { it != null }.let { p.days.getOrNull(it) }?.let { dayText(it) } else null
+    // Yesterday's count under today's goal read as today's: an older one names its day instead.
+    val dayLine = if (last.isToday) null else last.day?.let { dayText(it) }
     val goalLine = goal?.let { context.getString(R.string.fw_of_goal, whole(it)) }
     Header(title, ink.steps)
-    Hero(whole(last.first), null, ink)
+    Hero(whole(last.value), null, ink)
     if (wide) Caption(context.getString(R.string.fw_last_7), ink)
     Spacer(GlanceModifier.height(4.dp))
     chart(bmp, title, dims.h(if (wide) 3 else 2))

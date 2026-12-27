@@ -55,7 +55,7 @@ final class AppleWatchDeviceTests: XCTestCase {
         ]
         let dev = AppleWatchDevice.device(daily: d, apple: [], authorized: true)
         XCTAssertNotNil(dev)
-        XCTAssertEqual(dev?.id, "apple-health")
+        XCTAssertEqual(dev?.id, "apple-watch", "the watch is a device of its own (GRDB v114), apart from Health's imports")
         XCTAssertEqual(dev?.brand, "Apple")
         XCTAssertEqual(dev?.model, "Apple Watch")
         XCTAssertEqual(dev?.sourceKind, .liveAppleWatch)
@@ -90,7 +90,7 @@ final class AppleWatchDeviceTests: XCTestCase {
     /// A refresh keeps a user nickname and the original pairing date; only the capability set and
     /// last-seen move with the freshest data.
     func testRefreshPreservesNicknameAndAddedAt() {
-        let existing = PairedDevice(id: "apple-health", brand: "Apple", model: "Apple Watch",
+        let existing = PairedDevice(id: "apple-watch", brand: "Apple", model: "Apple Watch",
                                     nickname: "My Watch", peripheralId: nil,
                                     sourceKind: .liveAppleWatch, capabilities: [.hr],
                                     status: .active, addedAt: 1000, lastSeenAt: 1000)

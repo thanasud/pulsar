@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Package E (decision 4 of 2026-12-17): your data. English only; translations follow in their own round. -->
+<resources>
+    <!-- Export everything (iOS ExportEverythingView) -->
+    <string name="e_export_title">Export everything</string>
+    <string name="e_export_subtitle">Everything NOOP holds, as files you can open in a spreadsheet or a text editor.</string>
+    <string name="e_export_row_detail">Every kind of record as a file you can open, in one ZIP.</string>
+    <string name="e_export_what_title">What goes in</string>
+    <string name="e_export_what_text">Your days and scores, sleep with its stages, workouts, heart rate by the hour, weight, food, journal, goals, lab values, what came from Health Connect and your coach conversations. One file per kind, packed in one ZIP.</string>
+    <string name="e_export_what_note">A README in the file says what each table holds and in which units.</string>
+    <string name="e_export_raw_title">Raw strap data</string>
+    <string name="e_export_raw_toggle">Include raw strap data</string>
+    <string name="e_export_raw_estimating">Every single reading the strap sent. Working out the size…</string>
+    <string name="e_export_raw_none">Every single reading the strap sent. There is none on this device yet.</string>
+    <string name="e_export_raw_size">Every single reading the strap sent. Adds about %1$s to the file, more to write.</string>
+    <string name="e_export_backup_note">This export is for reading and for keeping. To move NOOP to another phone, use a backup instead.</string>
+    <string name="e_export_writing">Writing the files. With raw strap data this can take a few minutes.</string>
+    <string name="e_export_done_title">Exported</string>
+    <string name="e_export_done_text">Saved. Open the README in it to see what each file holds.</string>
+    <string name="e_export_problem_title">Export problem</string>
+    <string name="e_your_data_all_title">All of it at once</string>
+    <string name="e_export_failed_text">The export did not finish (%1$s). Nothing was changed.</string>
+
+    <!-- The safety copy before a restore and Undo restore (iOS BackupSyncView) -->
+    <string name="e_restore_confirm_text">Replace all current data with %1$s? NOOP saves a copy of your current data first, so you can undo it here.</string>
+    <string name="e_safety_failed_title">No copy of your current data</string>
+    <string name="e_safety_failed">NOOP couldn\'t save a copy of your current data first, so nothing was restored. (%1$s)</string>
+    <string name="e_safety_without">Restore without a copy</string>
+    <string name="e_safety_without_note">Without a copy the restore cannot be undone.</string>
+    <string name="e_undo_title">Undo restore</string>
+    <string name="e_undo_note">NOOP saved a copy of your data just before the restore on %1$s. It stays here for 30 days.</string>
+    <string name="e_undo_keep">Keep the restored data</string>
+    <string name="e_undo_confirm_title">Undo the restore?</string>
+    <string name="e_undo_confirm_text">This puts back what NOOP held before the restore and replaces what the restore brought. NOOP restarts afterwards.</string>
+    <string name="e_undo_keep_title">Keep the restored data?</string>
+    <string name="e_undo_keep_text">The copy from before the restore is removed, and the restore can no longer be undone.</string>
+    <string name="e_undo_remove_copy">Remove the copy</string>
+
+    <!-- Delete everything (iOS DeleteEverythingView) -->
+    <string name="e_delete_title">Delete everything on this phone</string>
+    <string name="e_delete_goes">What goes: all strap data, everything you logged (journal, food, weight, lab values, goals, imports), the coach with its conversations and keys, and every setting.</string>
+    <string name="e_delete_stays">What stays: backups in the folder you chose, and what NOOP wrote into Health Connect. Delete those there if you want them gone too.</string>
+    <string name="e_delete_export_first">Export everything first</string>
+    <string name="e_delete_continue">Continue</string>
+    <string name="e_delete_confirm_title">Delete everything on this phone?</string>
+    <string name="e_delete_confirm_text">All strap data, logs, the coach and your settings are deleted. This cannot be undone. NOOP closes; when you open it again, it starts with setup.</string>
+    <string name="e_delete_now">Delete everything</string>
+    <string name="e_delete_failed">Nothing was deleted. Try again.</string>
+
+    <!-- Setup (iOS OnboardingWizard) -->
+    <string name="e_onboarding_restore">Restore from a backup</string>
+    <string name="e_onboarding_restore_note">Moving to a new device? Pick the backup file you made on the old one.</string>
+    <string name="e_onboarding_backup_warning">Deleting NOOP deletes everything it holds. Without a backup, a lost phone or a removed app means your history is gone.</string>
+</resources>

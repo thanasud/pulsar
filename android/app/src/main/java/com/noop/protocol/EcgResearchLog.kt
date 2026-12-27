@@ -199,22 +199,6 @@ class EcgResearchLog(
         return sb.toString()
     }
 
-    fun commandsCsv(): String {
-        val sb = StringBuilder(
-            "monotonic_ms,wall_iso,opcode_dec,opcode_hex,command,arg_hex,status_level,persistence,ack_result,elapsed_ms,ack_raw_hex\n",
-        )
-        for (c in commandRows) {
-            sb.append(c.monotonicMs).append(',').append(iso(c.wallMs)).append(',')
-                .append(c.opcode).append(',').append(hex2(c.opcode)).append(',')
-                .append(csv(CommandNames.label(c.opcode))).append(',').append(csv(c.argHex)).append(',')
-                .append(csv(c.statusLevel)).append(',').append(csv(c.persistence)).append(',')
-                .append(csv(c.ackResult ?: "")).append(',')
-                .append(c.elapsedToAckMs?.toString() ?: "").append(',')
-                .append(csv(c.ackRawHex ?: "")).append('\n')
-        }
-        return sb.toString()
-    }
-
     /** Only the RX rows the framing parser did NOT recognise — the unknown-packet corpus (Phase 6/7). */
     fun unknownPacketsCsv(): String {
         val sb = StringBuilder("monotonic_ms,wall_iso,char_uuid,len,packet_type,crc_ok,payload_hex\n")

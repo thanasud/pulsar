@@ -13,9 +13,9 @@ enum LabReportPDFTextExtractor {
 
         var errorDescription: String? {
             switch self {
-            case .unreadable: return "This PDF couldn't be opened on this device."
-            case .tooManyPages: return "This PDF has too many pages to review locally."
-            case .noSelectableText: return "This PDF has no selectable text. Add the readings manually for now."
+            case .unreadable: return String(localized: "This PDF couldn't be opened on this device.")
+            case .tooManyPages: return String(localized: "This PDF has too many pages to review locally.")
+            case .noSelectableText: return String(localized: "This PDF has no selectable text. Add the readings manually for now.")
             }
         }
     }

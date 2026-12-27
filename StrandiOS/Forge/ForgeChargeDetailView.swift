@@ -4,13 +4,21 @@ import Charts
 import StrandDesign
 import StrandAnalytics
 import WhoopStore
+import StrandCore
 
-/// Routes that only exist in the redesign. Registered on the redesign's tab stacks next to `TabRoute`.
-enum ForgeRoute: Hashable {
+/// Routes that only exist in the redesign. Registered on the redesign's tab stacks next to `TabRoute`. `Codable` so a
+/// tab's open page survives a restart (`ForgeShellMemory`).
+enum ForgeRoute: Hashable, Codable {
     case charge
     /// Effort as the Today ring shows it, with the Charge its target comes from.
-    case effort(stored: Double?, charge: Double?)
-    case rest(Double?)
+    /// `charge` is today's own Charge, nil when the ring carries an earlier night's: a carried night sets no target.
+    case effort(stored: Double?, charge: Double?, notKept: NotKeptAcrossLaunch = .init())
+    /// Rest as the ring shows it, with whose night it is when it is carried.
+    case rest(Double?, carriedCaption: String? = nil, notKept: NotKeptAcrossLaunch = .init())
+    /// A score page opened on a past day ("yyyy-MM-dd"), from Trends and the weekly report.
+    case scoreDay(ScoreDay.Kind, day: String)
+    /// A past day's three scores, readings and workouts, from the date in Today's header.
+    case day(String)
     case weeklyReport
     /// Training › Strength and its body map.
     case strength
@@ -20,8 +28,12 @@ enum ForgeRoute: Hashable {
     case search
     /// The redesigned AgeLess page. Routing this case to `AgeLessScreen()` restores the shipped page.
     case ageless
-    /// One of the Health tab's focus areas.
-    case focus(ForgeFocusArea)
+    /// Each vital on its band against the wearer's usual (it was the Health tab's "Heart and vitals" area page).
+    case vitalBands
+    /// One logged strength session, opened from the Strength page's recent list.
+    case strengthSession(workoutId: String)
+    /// Letters from the coach and app messages, one inbox (the bell's sheet, as a page for search).
+    case inbox
     /// One workout's detail page, straight from a list (the shipped route goes through the old list first).
     case workout(startTs: Int, sport: String)
     /// The cycle page: dial, logging, phase cards, nightly temperature and calendar.
@@ -29,31 +41,53 @@ enum ForgeRoute: Hashable {
     /// The food log for a day (decision 2026-11-08).
     case food
     /// The food log with its add sheet open: Today's Log sheet and the Health card's button.
-    case foodAdd
+    case foodAdd(notKept: NotKeptAcrossLaunch = .init())
     /// Training › Fitness & progress: what the training builds (design round 2026-12-02).
     case fitnessProgress
+    /// The jet-lag plan: a trip's days of light and sleep, or the form for one ahead (Forge wave 2).
+    case jetLag
+    /// What a workout, the coach or an offer changed in the training plan, each with its undo.
+    case strengthChanges
+    /// Strength beside running or cycling, by the distance to the race.
+    case enduranceStrength
+    /// The followed Studio plan, or the way to one.
+    case trainingStudio
+    /// The race of the followed plan, or the way to one.
+    case race
 }
 
 extension View {
     func forgeRouteDestinations(coach: AICoachEngine, onAsk: @escaping (String) -> Void) -> some View {
         navigationDestination(for: ForgeRoute.self) { route in
             switch route {
-            case .charge: ForgeChargeDetailView(onAsk: onAsk)
-            case .effort(let stored, let charge): ForgeEffortDetailView(effortStored: stored, charge: charge, onAsk: onAsk)
-            case .rest(let rest): ForgeRestDetailView(rest: rest, onAsk: onAsk)
+            case .charge: ForgeScoreDayHost(kind: .charge) { ForgeChargeDetailView(onAsk: onAsk) }
+            case .effort(let stored, let charge, _):
+                ForgeScoreDayHost(kind: .effort) { ForgeEffortDetailView(effortStored: stored, charge: charge, onAsk: onAsk) }
+            case .rest(let rest, let caption, _):
+                ForgeScoreDayHost(kind: .rest) { ForgeRestDetailView(rest: rest, carriedCaption: caption, onAsk: onAsk) }
+            case .scoreDay(let kind, let day):
+                ForgeScoreDayHost(kind: kind, day: day) { ForgeScoreToday(kind: kind, onAsk: onAsk) }
+            case .day(let day): ForgeTodayDayPage(day: day)
             case .weeklyReport: ForgeWeeklyReportView(onAsk: onAsk, coach: coach)
             case .strength: ForgeStrengthView()
+            case .strengthChanges: StrengthChangesView()
+            case .enduranceStrength: StrengthEnduranceView()
             case .muscles: ForgeMusclesView()
             case .workouts: ForgeWorkoutsView()
             case .weekPlan: ForgeWeekPlanView(onAsk: onAsk)
             case .search: ForgeSearchView()
             case .ageless: ForgeAgeLessView()
-            case .focus(let area): ForgeFocusView(area: area)
+            case .vitalBands: ForgeVitalBandsPage()
+            case .strengthSession(let id): ForgeStrengthSessionHost(workoutId: id)
+            case .inbox: ForgeInboxPage()
             case .workout(let startTs, let sport): ForgeWorkoutDetailHost(startTs: startTs, sport: sport)
             case .cycle: ForgeCycleView()
             case .food: ForgeFoodView(onAsk: onAsk)
             case .foodAdd: ForgeFoodView(onAsk: onAsk, opensAdd: true)
             case .fitnessProgress: TrainingLoadView(page: .fitness)
+            case .jetLag: ForgeJetLagView()
+            case .trainingStudio: StudioHomePage(kind: .studio, onAsk: onAsk)
+            case .race: StudioHomePage(kind: .race, onAsk: onAsk)
             }
         }
     }
@@ -76,9 +110,12 @@ struct ForgeChargeDetailView: View {
 
     @EnvironmentObject private var repo: Repository
     @AppStorage(CoachFeaturePrefs.enabledKey) private var coachFeatureEnabled = false
-    @State private var rest: Double?
+    @AppStorage(ScoreRingStyle.storageKey) private var ringStyleRaw = ScoreRingStyle.defaultStyle.rawValue
+    /// Today's Rest from what the repository holds, read directly so the breakdown draws with it on the first frame.
+    private var rest: Double? {
+        DashboardRestScore.value(day: todayKey, days: repo.days, importedSleep: repo.importedSleep, restTraits: repo.restTraits)
+    }
     @State private var scrolledPast = false
-    @State private var rowWidth: CGFloat = 0
 
     private var todayKey: String { Repository.logicalDayKey(Date()) }
     private var displayDay: DailyMetric? {
@@ -90,21 +127,14 @@ struct ForgeChargeDetailView: View {
     /// The row the ring shows: today's own, else the carried last-scored night.
     private var row: DailyMetric? {
         let calibrating: Bool = { if case .calibrating = display { return true } else { return false } }()
-        return TodayView.lastScoredRecoveryDay(days: repo.days, selectedDayKey: todayKey, isToday: true,
-                                               todayScored: displayDay?.recovery != nil,
-                                               isCalibrating: calibrating) ?? displayDay
+        // Never a night from before a recalibration, as the ring's own carry (`TodaySnapshot.recalibrationFloor`).
+        return CarriedRecovery.lastScored(days: repo.days, selectedDayKey: todayKey, isToday: true,
+                                          todayScored: displayDay?.recovery != nil, isCalibrating: calibrating,
+                                          notBefore: TodaySnapshot.storedRecalibrationFloor()) ?? displayDay
     }
 
     /// The night's figure for a driver, read from a day row, by the driver's label.
-    static func driverFigure(_ label: String, _ d: DailyMetric) -> Double? {
-        switch label {
-        case "Heart rate variability": return d.avgHrv
-        case "Resting heart rate": return d.restingHr.map(Double.init)
-        case "Respiratory rate": return d.respRateBpm
-        case "Skin temperature": return d.skinTempDevC
-        default: return nil
-        }
-    }
+    static func driverFigure(_ label: String, _ d: DailyMetric) -> Double? { ScoreDay.figure(label, d) }
 
     /// A driver's usual range, as the prototype drew it: the middle half (25 % to 75 %) of the 30 nights
     /// before the shown one, the night's figure placed on a track around it. Nil under 7 nights, where the
@@ -149,15 +179,17 @@ struct ForgeChargeDetailView: View {
                     OrganicScoreHeroClock(dataReady: true) { frame in
                         ScoreRing(
                             model: OrganicScoreVisualModel.resolve(metric: .charge, value: pct, scaleMaximum: 100),
-                            tint: pct.map { _ in StrandPalette.chargeColor } ?? StrandPalette.organicMissing,
+                            tint: ForgeScoreTint.living(.charge, score: pct),
                             score: pct, decimals: 0, frame: frame, diameter: 170, hitDiameter: 170, namesBand: false)
                             .frame(width: 170, height: 170)
                     }
-                    ForgeScoreCaption(name: DomainTheme.charge.productName, tint: ForgeColor.chargeInk,
+                    // The band's colour, as Today's ring draws the same figure (`ForgeScoreTint`).
+                    ForgeScoreCaption(name: DomainTheme.charge.productName,
+                                      tint: ForgeScoreTint.shown(.charge, score: pct, style: ScoreRingStyle.resolve(ringStyleRaw)),
                                       detail: pct.map { ChargeBand.of(score: $0).word.lowercased(with: AppLanguage.activeLocale) })
                     // Only today's own Charge sets today's target; a carried one names its night in the overline.
-                    if display.carriedCaption == nil,
-                       let target = repo.trainingGuidance?.advice.effortTarget ?? ForgeToday.effortTargetStored(charge: pct) {
+                    if let target = TodaySnapshot.effortTarget(advice: repo.trainingGuidance?.advice.effortTarget,
+                                                               ownCharge: display.carriedCaption == nil ? pct : nil) {
                         let t = ForgeToday.targetText(target, scale: UnitPrefs.currentEffortScale())
                         Text("Today's Effort target: \(t.low) to \(t.high).")
                             .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.effortInk)
@@ -206,7 +238,7 @@ struct ForgeChargeDetailView: View {
                 ForgeDailyChart(title: String(localized: "Last 14 days"),
                                 points: repo.days.suffix(14).compactMap { d in d.recovery.map { (d.day, $0) } },
                                 maxValue: 100, tint: ForgeColor.charge, bars: false,
-                                history: TabRoute.metric(HeroRingMetric.charge))
+                                history: TabRoute.metric(HeroRingMetric.charge), loading: !repo.loaded)
 
                 ForgeExplainer(title: "How Charge is made",
                                text: "Charge compares last night's heart rate variability, resting heart rate, breathing, skin temperature and sleep with your own usual values. Everything is calculated on this iPhone.") { ExplainerScoreInputs.charge }
@@ -216,9 +248,6 @@ struct ForgeChargeDetailView: View {
         }
         .background(ForgeBackground(tab: .today))
         .forgeDetailBar(title: DomainTheme.charge.productName, showsTitle: scrolledPast)
-        .task {
-            rest = DashboardRestScore.value(day: todayKey, days: repo.days, importedSleep: repo.importedSleep, restTraits: repo.restTraits)
-        }
     }
 }
 #endif

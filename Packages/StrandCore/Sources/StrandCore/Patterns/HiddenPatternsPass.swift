@@ -170,6 +170,20 @@ public enum HiddenPatternsPass {
 
     static func reactionCursor(_ id: String) -> String { "hidden.reaction." + id }
 
+    /// The finds the wearer has not disowned. "Not true" or "Forget" on a find's line on the learned page
+    /// (`LearnedAboutYou`, forge rounds 2026-12-17 item 4) takes it out of the pattern cards and out of the
+    /// suggestions built on finds; before, the mark only hid that one line. A running experiment keeps being judged.
+    public static func trusted(store: WhoopStore) async throws -> [HiddenPatternRow] {
+        let rows = try await store.hiddenPatterns()
+        let disowned = disownedIds(await LearnedAboutYou.marks(store: store))
+        return disowned.isEmpty ? rows : rows.filter { !disowned.contains($0.id) }
+    }
+
+    /// The finds a learned mark disowns.
+    static func disownedIds(_ marks: [String: LearnedAboutYou.Mark]) -> Set<String> {
+        Set(marks.keys.compactMap { LearnedAboutYou.patternReaction(fromId: $0)?.0 })
+    }
+
     /// The owner's answers to `ids`, by id; a find without one is absent.
     public static func reactions(store: WhoopStore, ids: [String]) async -> [String: Reaction] {
         var out: [String: Reaction] = [:]
@@ -187,6 +201,26 @@ public enum HiddenPatternsPass {
 
     // MARK: - Input
 
+    /// The first day of the search's history: the earliest day with a daily row or a journal answer, nil when there is
+    /// none up to `last`.
+    static func historyStart(_ days: [String], through last: String) -> String? {
+        guard let first = days.min(), first <= last else { return nil }
+        return first
+    }
+
+    /// How many days of history the search would read now (`input`'s range, the same start and end), for the line
+    /// that says how long until the first search (`HiddenPatterns.daysUntilFirstSearch`).
+    public static func historyDays(reader: StoreReader, now: Date = Date()) async -> Int {
+        let today = StoreReader.localDayKey(now)
+        let from = "2000-01-01"
+        let daily = StoreReader.mergeDaily(imported: await reader.unionDailyMetrics(from: from, to: today),
+                                           computed: await reader.unionComputedDailyMetrics(from: from, to: today))
+        let entries = JournalAnswers.entries(await JournalObservations.read(reader: reader, from: from, to: today))
+        guard let first = historyStart(daily.map(\.day) + entries.map(\.day), through: today),
+              let gap = ConversationLedger.dayGap(from: first, to: today) else { return 0 }
+        return gap + 1
+    }
+
     /// The search's input from the merged daily rows, the journal's yes/no rows, the night onsets (keyed by the
     /// evening's day) and the resolved outcome series. Pure, so the feature library is tested without a store.
     public static func makeInput(dailyRows: [DailyMetric], entries: [JournalEntry], onsets: [String: Int],
@@ -194,7 +228,7 @@ public enum HiddenPatternsPass {
                                  calendar: Calendar = .current) -> HiddenPatterns.Input {
         var input = HiddenPatterns.Input()
         let byDay = Dictionary(dailyRows.map { ($0.day, $0) }, uniquingKeysWith: { _, b in b })
-        guard let first = (dailyRows.map(\.day) + entries.map(\.day)).min(), first <= last else { return input }
+        guard let first = historyStart(dailyRows.map(\.day) + entries.map(\.day), through: last) else { return input }
         var days: [String] = []
         var day = first
         while day <= last { days.append(day); day = WeeklyDigestEngine.addDays(day, 1) }

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Forge wave 2, package 3: Quick Settings tiles and the fasting timer. English only; translations follow. -->
+<resources>
+    <!-- Fasting timer on the Nutrition page -->
+    <string name="w23_fasting">Post</string>
+    <string name="w23_fasting_timer">Timer postu</string>
+    <string name="w23_start">Rozpocznij</string>
+    <string name="w23_end_fast">Zakończ post</string>
+    <string name="w23_start_fast">Rozpocznij post</string>
+    <string name="w23_keep_fasting">Kontynuuj post</string>
+    <string name="w23_fasting_since">Post trwa od %1$s</string>
+    <string name="w23_left">Pozostało</string>
+    <string name="w23_length_reached">Długość osiągnięta</string>
+    <string name="w23_length">Długość: %1$s</string>
+    <string name="w23_no_length">Bez ustalonej długości</string>
+    <string name="w23_hours">%1$d godz.</string>
+    <string name="w23_fasted">Post: %1$s</string>
+    <string name="w23_time_range">%1$s do %2$s</string>
+    <string name="w23_delete">Usuń</string>
+    <string name="w23_deleted_fast">Usunięto: post z %1$s</string>
+    <string name="w23_not_deleted_fast">Nie usunięto. Twój post nadal jest zapisany.</string>
+    <string name="w23_meal_question">Czy ten posiłek zakończył Twój post?</string>
+    <string name="w23_meal_question_body">Podczas postu zapisano posiłek. Zakończenie liczy post do tego posiłku.</string>
+    <!-- The ongoing notification while a fast runs -->
+    <string name="w23_channel">Timer postu</string>
+    <string name="w23_notif_until">Wybrana długość do %1$s</string>
+    <!-- Quick Settings tiles -->
+    <string name="w23_tile_sync">Synchronizuj opaskę</string>
+    <string name="w23_tile_live_hr">Tętno na żywo</string>
+    <string name="w23_tile_syncing">Synchronizacja</string>
+    <string name="w23_tile_not_connected">Opaska niepołączona</string>
+</resources>

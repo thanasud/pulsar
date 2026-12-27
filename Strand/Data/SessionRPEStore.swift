@@ -14,9 +14,6 @@ import WhoopStore
 // local SQLite and .noopbak. These rows never overwrite an imported source or a set-level rating.
 
 extension Repository {
-    nonisolated static let sessionRPEDeviceId = "training-load"
-    nonisolated static let sessionRPECategory = "trainingLoad"
-    nonisolated static let sessionRPEMarkerKey = "session_rpe"
     nonisolated static let sessionRPESource = SessionRPEEntry.manualSource
 
     /// Every whole-session rating in the requested time range, oldest first.

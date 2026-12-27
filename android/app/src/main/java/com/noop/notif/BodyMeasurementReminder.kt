@@ -1,5 +1,6 @@
 package com.noop.notif
 
+import com.noop.notif.NotificationOpen.opensVoice
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -29,10 +30,10 @@ import java.util.concurrent.TimeUnit
  * local only. Each fires once and arms the next, so it lands at the clock time. Analysis migration required: no.
  */
 object BodyMeasurementReminder {
-    private const val WEEKLY_ENABLED = "body.reminder.weekly.enabled"
+    internal const val WEEKLY_ENABLED = "body.reminder.weekly.enabled"
     private const val WEEKLY_WEEKDAY = "body.reminder.weekly.weekday"   // 1 = Sunday … 7 = Saturday, as iOS
     private const val WEEKLY_MINUTES = "body.reminder.weekly.minutes"
-    private const val DAILY_ENABLED = "body.reminder.daily.enabled"
+    internal const val DAILY_ENABLED = "body.reminder.daily.enabled"
     private const val DAILY_MINUTES = "body.reminder.daily.minutes"
     /** Weekdays the weigh-in reminder comes on, as iOS: 1 = Sunday ... 7 = Saturday, comma separated; empty = every day. */
     private const val DAILY_WEEKDAYS = "body.reminder.daily.weekdays"
@@ -118,10 +119,13 @@ class BodyReminderWorker(context: Context, parameters: WorkerParameters) : Corou
         runCatching {
             val notifications = NotificationManagerCompat.from(context)
             if (!notifications.areNotificationsEnabled()) return
+            // The dial, a pause and its own switch govern it (decision 3, `ConversationGate`), asked when it fires.
+            val answer = ConversationGate.voice("weight", "weight.${java.time.LocalDate.now()}${if (daily) "" else ".week"}")
+            if (!answer.speak) return
             val localized = AppLanguagePrefs.wrap(context)
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(CHANNEL, localized.getString(R.string.forge_body_title), NotificationManager.IMPORTANCE_DEFAULT))
-            val pending = PendingIntent.getActivity(context, 0, appLaunchIntent(context),
+            val pending = PendingIntent.getActivity(context, 0, appLaunchIntent(context).opensVoice("weight"),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val notification = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_heart)
@@ -129,10 +133,11 @@ class BodyReminderWorker(context: Context, parameters: WorkerParameters) : Corou
                 .setContentText(localized.getString(if (daily) R.string.body_reminder_weigh_body else R.string.body_reminder_measure_body))
                 .setStyle(NotificationCompat.BigTextStyle().bigText(localized.getString(
                     if (daily) R.string.body_reminder_weigh_body else R.string.body_reminder_measure_body)))
-                .setContentIntent(pending).setAutoCancel(true).setCategory(NotificationCompat.CATEGORY_REMINDER).build()
-            notifications.notify(if (daily) BodyMeasurementReminder.DAILY_ID else BodyMeasurementReminder.WEEKLY_ID, 0, notification)
+                .setContentIntent(pending).setAutoCancel(true).setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .stage(answer).build()
+            WristNotifications.post(context, if (daily) BodyMeasurementReminder.DAILY_ID else BodyMeasurementReminder.WEEKLY_ID, 0, notification)
         }
     }
 
-    private companion object { const val CHANNEL = "noop_body" }
+    internal companion object { const val CHANNEL = "noop_body" }
 }

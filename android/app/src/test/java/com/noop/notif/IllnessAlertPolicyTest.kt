@@ -6,7 +6,7 @@ import org.junit.Test
 
 /**
  * Unit tests for [IllnessAlertPolicy], the pure once-per-local-day gate behind the illness
- * early-warning notification (CallAlertPolicy test idiom). The gate is persisted, so the two
+ * early-warning notification. The gate is persisted, so the two
  * call sites (app-open AppViewModel + background WhoopConnectionService) can never double-post.
  */
 class IllnessAlertPolicyTest {

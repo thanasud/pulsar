@@ -1,7 +1,6 @@
 package com.noop.analytics
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -17,7 +16,6 @@ import org.junit.Test
  * same selection rule (overnight-preferring, then longest), same fixtures, same invariant.
  */
 class MainNightConsistencyTest {
-
     /** An arbitrary fixed UTC midnight (ref % 86400 == 0). tzOffset 0 → local == UTC. */
     private val refMidnight = 1_749_513_600L
     private fun atHour(hourUTC: Int): Long = refMidnight + hourUTC * 3_600L
@@ -97,128 +95,12 @@ class MainNightConsistencyTest {
 
     // ── the #525 seam invariant: total == main night, not the sum ────────────────────────────────
 
-    @Test
-    fun overnightPlusNapReportsConsistentTotalsNotTheSum() {
-        val nightStart = atHour(23) - 86_400L
-        val napStart = atHour(14)
-        val nightStages = """{"awake":24,"light":214,"deep":82,"rem":96}""" // 392 min asleep
-        val napStages = """{"awake":2,"light":30,"deep":10,"rem":8}"""       // 48 min asleep
-
-        val mainOnly = SleepStageTotals.dailyAggregate(listOf(nightStages))!!
-        assertEquals(392.0, mainOnly.totalSleepMin, 1e-6)
-
-        val r = SleepStageTotals.dailyAggregateHonoringEdits(
-            detected = listOf(nightStart to nightStages, napStart to napStages),
-            edited = emptyMap(),
-            onsetByStart = mapOf(nightStart to nightStart, napStart to napStart),
-            offsetSec = 0L,
-        )
-        assertNotNull(r)
-        assertEquals("day total = MAIN night, not night+nap sum", mainOnly.totalSleepMin, r!!.sleep.totalSleepMin, 1e-6)
-        assertEquals(mainOnly.deepMin, r.sleep.deepMin, 1e-6)
-        assertEquals(mainOnly.remMin, r.sleep.remMin, 1e-6)
-        assertNotEquals("must NOT sum the nap in", 440.0, r.sleep.totalSleepMin, 1e-6)
-    }
-
-    @Test
-    fun honoringEditsMainNightModeTracksEditedNightNotNapSum() {
-        val nightStart = atHour(23) - 86_400L
-        val napStart = atHour(14)
-        val r = SleepStageTotals.dailyAggregateHonoringEdits(
-            detected = listOf(
-                nightStart to """{"awake":24,"light":214,"deep":82,"rem":96}""",
-                napStart to """{"awake":2,"light":30,"deep":10,"rem":8}""",
-            ),
-            edited = mapOf(nightStart to """{"awake":0,"light":118,"deep":82,"rem":96}"""), // trimmed to 296
-            onsetByStart = mapOf(nightStart to nightStart, napStart to napStart),
-            offsetSec = 0L,
-        )
-        assertNotNull(r)
-        assertTrue(r!!.editApplied)
-        assertEquals("tracks the EDITED main night, nap excluded", 296.0, r.sleep.totalSleepMin, 1e-6)
-    }
-
-    @Test
-    fun honoringEditsLegacySumWhenNoOnsets() {
-        // With NO onsets the seam keeps the legacy sum-of-all-blocks total (older callers unchanged).
-        val r = SleepStageTotals.dailyAggregateHonoringEdits(
-            detected = listOf(
-                100L to """{"awake":2,"light":30,"deep":10,"rem":8}""",
-                1000L to """{"awake":24,"light":214,"deep":82,"rem":96}""",
-            ),
-            edited = emptyMap(),
-        )
-        assertNotNull(r)
-        assertEquals(48.0 + 392.0, r!!.sleep.totalSleepMin, 1e-6)
-    }
-
     // The end-to-end analyzeDay variant (overnight + synthetic daytime nap, asserting 2 detected) was
     // dropped on both platforms: it leaned on the SleepStager detecting a synthetic nap, which the
     // daytime-false-sleep guard rejects by design, so it tested detection (a #508 concern), not #525's
     // aggregation. The seam tests above cover the main-night-not-sum reconciliation deterministically.
 
     // ── #777/#705 inter-fragment awake (out-of-bed gap between bridged fragments) ────────────────────
-
-    /** The shared definition: sum only the POSITIVE gaps between consecutive (start,end) spans, sorted by
-     *  start. Abutting / overlapping fragments contribute 0; an unsorted input is sorted first. Mirrors
-     *  Swift testInterFragmentAwakeSecondsSumsPositiveGapsOnly. */
-    @Test
-    fun interFragmentAwakeSecondsSumsPositiveGapsOnly() {
-        val f1 = 0L to 6 * 3600L
-        val f2 = (6 * 3600L + 20 * 60L) to 9 * 3600L
-        assertEquals((20 * 60).toDouble(), SleepStageTotals.interFragmentAwakeSeconds(listOf(f1, f2)), 1e-6)
-        // Order-independent.
-        assertEquals((20 * 60).toDouble(), SleepStageTotals.interFragmentAwakeSeconds(listOf(f2, f1)), 1e-6)
-        // Abutting / single → 0.
-        assertEquals(0.0, SleepStageTotals.interFragmentAwakeSeconds(listOf(0L to 100L, 100L to 200L)), 1e-6)
-        assertEquals(0.0, SleepStageTotals.interFragmentAwakeSeconds(listOf(0L to 100L)), 1e-6)
-        // Two gaps across three fragments sum (60s + 40s = 100s).
-        val three = listOf(0L to 100L, 160L to 300L, 340L to 500L)
-        assertEquals(100.0, SleepStageTotals.interFragmentAwakeSeconds(three), 1e-6)
-    }
-
-    /** #777/#705 regression fixture: a main night bridged from two fragments split by a 20-min OUT-OF-BED
-     *  gap reports ~20 min AWAKE on the day's rollup (it read as ~0 before). The seam folds the gap into
-     *  AWAKE via the in-bed denominator with NO double-count. Mirrors Swift
-     *  testHonoringEditsFragmentedNightCountsGapAsAwake. */
-    @Test
-    fun honoringEditsFragmentedNightCountsGapAsAwake() {
-        val f1Start = atHour(23) - 86_400L          // 23:00 onset, 180 min span
-        val f2Start = atMin(2, 20)                  // 02:20 onset → 20-min gap after f1's 02:00 end
-        val f1Stages = """{"awake":0,"light":120,"deep":30,"rem":30}""" // 180 asleep, 180 in-bed
-        val f2Stages = """{"awake":0,"light":140,"deep":40,"rem":40}""" // 220 asleep, 220 in-bed
-
-        val r = SleepStageTotals.dailyAggregateHonoringEdits(
-            detected = listOf(f1Start to f1Stages, f2Start to f2Stages),
-            edited = emptyMap(),
-            onsetByStart = mapOf(f1Start to f1Start, f2Start to f2Start),
-            offsetSec = 0L,
-        )
-        assertNotNull(r)
-        assertFalse(r!!.editApplied)
-        // Asleep is the SUM of the two fragments (400 min); the gap is awake, not sleep.
-        assertEquals("asleep is the sum of both fragments", 400.0, r.sleep.totalSleepMin, 1e-6)
-        // In-bed = 180 + 220 + 20 (gap) = 420 min. Awake = in-bed − asleep = 20 min (the gap), NOT ~0.
-        val awakeMin = r.sleep.totalSleepMin / r.sleep.efficiency - r.sleep.totalSleepMin
-        assertEquals("the 20-min out-of-bed gap reads as ~20 min awake (#777)", 20.0, awakeMin, 0.01)
-        assertEquals("efficiency reflects the gap", 400.0 / 420.0, r.sleep.efficiency, 1e-4)
-    }
-
-    /** The seam definition and the standalone aggregate agree to the minute (no double-count): feeding the
-     *  SAME gap to dailyAggregate(_, interFragmentAwakeSeconds) yields the identical in-bed/awake the seam
-     *  reports. A zero gap reproduces the legacy behaviour exactly. Mirrors Swift
-     *  testInterFragmentAwakeFoldsConsistentlyNoDoubleCount. */
-    @Test
-    fun interFragmentAwakeFoldsConsistentlyNoDoubleCount() {
-        val f1 = """{"awake":0,"light":120,"deep":30,"rem":30}""" // 180 asleep
-        val f2 = """{"awake":0,"light":140,"deep":40,"rem":40}""" // 220 asleep
-        val agg = SleepStageTotals.dailyAggregate(listOf(f1, f2), (20 * 60).toDouble())!!
-        assertEquals(400.0, agg.totalSleepMin, 1e-6)
-        assertEquals(400.0 / 420.0, agg.efficiency, 1e-4)
-        val legacy = SleepStageTotals.dailyAggregate(listOf(f1, f2))!!
-        val folded0 = SleepStageTotals.dailyAggregate(listOf(f1, f2), 0.0)!!
-        assertEquals(legacy.efficiency, folded0.efficiency, 1e-12)
-    }
 
     // ── #547 learned-timing scored selector (the gate is gone) ───────────────────────────────────
 
@@ -366,21 +248,6 @@ class MainNightConsistencyTest {
             "a 6h daytime sleep (360) beats a 4h night even WITH its bonus (315) — longest wins, by design",
             1, SleepStageTotals.mainNightIndex(blocks, 0L),
         )
-    }
-
-    /** Nap-only day (NO hard duration floor): a lone short nap still resolves to a main block. */
-    @Test
-    fun napOnlyDayResolvesToTheNapAsMain() {
-        val nap = atHour(13)  // 40 min daytime nap, the only block
-        assertEquals(0, SleepStageTotals.mainNightIndex(
-            listOf(SleepStageTotals.NightBlock(nap, nap + 40 * 60)), 0L))
-        val r = SleepStageTotals.dailyAggregateHonoringEdits(
-            detected = listOf(nap to """{"awake":2,"light":24,"deep":8,"rem":6}"""),
-            edited = emptyMap(),
-            onsetByStart = mapOf(nap to nap), offsetSec = 0L,
-        )
-        assertNotNull(r)
-        assertEquals("nap-only day reports the nap's sleep", 38.0, r!!.sleep.totalSleepMin, 1e-6)
     }
 
     /** Biphasic / bridged night: two runs separated by a < 60 min wake are one block for selection. */
@@ -549,65 +416,6 @@ class MainNightConsistencyTest {
     }
 
     // ── #547 wire-through: effective (edited) onset crosses the boundary (audit finding C / #8) ────
-
-    /** Finding C: the seam must score on the EFFECTIVE (edited) onset, not the immutable detected key, so
-     *  the seam and the Sleep tab pick the SAME block. The main block (300 asleep) is detected at 09:30
-     *  (daytime → 0 bonus) but EDITED to 22:30 (overnight → ~75 bonus → ~375); a longer 340-asleep nap
-     *  with no bonus loses to the effective-onset main (375>340) but BEATS the detected-onset main
-     *  (340>300). The chosen block flips with the onset used — proving the fix. Mirrors Swift. */
-    @Test
-    fun editedOnsetCrossingBoundaryIsScoredOnTheEffectiveOnset() {
-        val detectedStart = atMin(9, 30)            // detected daytime onset (bonus 0)
-        val effectiveStart = atMin(22, 30) - 86_400L // user moved bedtime to the prior evening (bonus ~75)
-        val napStart = atHour(15)                    // far from the band center (bonus 0)
-        val mainStages = """{"awake":0,"light":150,"deep":80,"rem":70}"""   // 300 asleep
-        val napStages = """{"awake":0,"light":170,"deep":90,"rem":80}"""    // 340 asleep (longer)
-        val blocksByStages = listOf(detectedStart to mainStages, napStart to napStages)
-        val onEffective = mapOf(detectedStart to effectiveStart, napStart to napStart)
-        assertEquals(
-            "effective overnight onset earns the bonus → the main block wins", 0,
-            SleepStageTotals.mainNightIndexByStages(blocksByStages, onEffective, 0L),
-        )
-        val onDetected = mapOf(detectedStart to detectedStart, napStart to napStart)
-        assertEquals(
-            "detected onset misses the bonus → the longer nap mis-wins (the finding-C bug)", 1,
-            SleepStageTotals.mainNightIndexByStages(blocksByStages, onDetected, 0L),
-        )
-        val r = SleepStageTotals.dailyAggregateHonoringEdits(
-            detected = listOf(detectedStart to mainStages, napStart to napStages),
-            edited = mapOf(detectedStart to mainStages),
-            onsetByStart = onEffective, offsetSec = 0L,
-        )
-        assertNotNull(r)
-        assertTrue(r!!.editApplied)
-        assertEquals(
-            "seam scores on the EFFECTIVE onset → the corrected overnight block is the day total",
-            300.0, r.sleep.totalSleepMin, 1e-6,
-        )
-    }
-
-    /** The habitual midsleep threads through the seam: an afternoon habitual makes a longer afternoon
-     *  block the headline total over a shorter overnight one, exactly as the bare selector does. */
-    @Test
-    fun honoringEditsHonorsHabitualMidsleep() {
-        val habitual = sod(14, 0)
-        val nightStart = atHour(23) - 86_400L  // 4h overnight, mid 01:00
-        val dayStart = atHour(11)              // 6h afternoon, mid 14:00 (on the habitual)
-        val nightStages = """{"awake":0,"light":120,"deep":60,"rem":60}"""  // 240 asleep
-        val dayStages = """{"awake":0,"light":200,"deep":80,"rem":80}"""    // 360 asleep
-        val r = SleepStageTotals.dailyAggregateHonoringEdits(
-            detected = listOf(nightStart to nightStages, dayStart to dayStages),
-            edited = mapOf(dayStart to dayStages),
-            onsetByStart = mapOf(nightStart to nightStart, dayStart to dayStart),
-            offsetSec = 0L,
-            habitualMidsleepSec = habitual,
-        )
-        assertNotNull(r)
-        assertEquals(
-            "afternoon habitual → the on-timing afternoon block is the headline total",
-            360.0, r!!.sleep.totalSleepMin, 1e-6,
-        )
-    }
 
     // ── selection REASON (explainability — one test per branch) ──────────────────────────────────
     // mainNightSelection mirrors mainNightIndex (same score, same tie-break, same null-on-empty) and adds
@@ -857,24 +665,5 @@ class MainNightConsistencyTest {
         val habitualMid = ((a + 70 * 60) % 86_400L)
         assertEquals(listOf(0, 1), SleepStageTotals.mainNightGroupIndices(blocks, 0L, habitualMid))
         assertTrue(SleepStageTotals.mainNightIndex(blocks, 0L) in listOf(0, 1))
-    }
-
-    /** The stages-path seam SUMS the bridged biphasic group (analyzeDay parity), not the longest fragment. */
-    @Test
-    fun honoringEditsSumsBiphasicGroup() {
-        val a = atHour(23) - 86_400L
-        val aStages = """{"awake":8,"light":24,"deep":82,"rem":96}"""   // 202 asleep + 8 wake = 210 in-bed
-        val aInBedSec = 210 * 60
-        val b = a + aInBedSec + 20 * 60                                  // 20-min wake gap < 60-min bridge
-        val bStages = """{"awake":10,"light":20,"deep":90,"rem":70}"""   // 180 asleep
-        val r = SleepStageTotals.dailyAggregateHonoringEdits(
-            detected = listOf(a to aStages, b to bStages),
-            edited = emptyMap(),
-            onsetByStart = mapOf(a to a, b to b),
-            offsetSec = 0L,
-        )
-        assertNotNull(r)
-        assertEquals("the seam SUMS the bridged biphasic group", 382.0, r!!.sleep.totalSleepMin, 1e-6)
-        assertEquals(172.0, r.sleep.deepMin, 1e-6)   // 82 + 90
     }
 }

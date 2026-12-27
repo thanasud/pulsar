@@ -76,6 +76,31 @@ final class CoreGoalStateTests: XCTestCase {
         let changed = try await store.commitGoalPreferenceState(expected: first, replacement: second)
         XCTAssertTrue(changed)
     }
+
+    /// Today's goals card, its goals line and the coach read the goals in the same moment; each must get them.
+    func testReadingsAtTheSameTimeAllReturnTheGoals() async throws {
+        let store = try await WhoopStore.inMemory()
+        try await CoreGoalState.change(store: store) { context in
+            context.periods.commit(PeriodGoal(metric: .workouts, period: .week, target: 3), today: "2026-10-27")
+        }
+        let counts = try await withThrowingTaskGroup(of: Int.self) { group in
+            for i in 0..<6 {
+                group.addTask { @MainActor in
+                    try await CoreGoalState.change(store: store) { context in
+                        context.preferences.set(i, forKey: "test.reader\(i)")
+                        return context.periods.goals.count
+                    }
+                }
+            }
+            return try await group.reduce(into: []) { $0.append($1) }
+        }
+        XCTAssertEqual(counts, Array(repeating: 1, count: 6))
+        // And no writer's part was lost to another's.
+        let kept = try await CoreGoalState.read(store: store) { context in
+            (0..<6).filter { context.preferences.object(forKey: "test.reader\($0)") != nil }
+        }
+        XCTAssertEqual(kept, Array(0..<6))
+    }
 }
 
 /// What the coach and its goal screens save on Android lands in the persisted goal image (`CoreGoalHost`).

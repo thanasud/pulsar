@@ -36,6 +36,18 @@ final class DevicePillStateTests: XCTestCase {
             DevicePillState(label: "In use", tone: .positive))
     }
 
+    /// The strap in use without a link is not "Active": that green word read as connected.
+    func testStrapWithoutALinkSaysSo() {
+        let pill = DevicePillState.resolve(isArchived: false, isActive: true, isReconnecting: false,
+                                           bondRefused: false, isLiveConnected: false, expectsLink: true)
+        XCTAssertEqual(pill.label, "Not connected")
+        XCTAssertEqual(pill.tone, .warning)
+        XCTAssertEqual(
+            DevicePillState.resolve(isArchived: false, isActive: true, isReconnecting: false,
+                                     bondRefused: false, isLiveConnected: true, expectsLink: true).label,
+            "Active · Live")
+    }
+
     func testNonActiveAndArchived() {
         XCTAssertEqual(
             DevicePillState.resolve(isArchived: false, isActive: false, isReconnecting: false,

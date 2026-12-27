@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Navigation round 2026-12-17 (package F): one home per function. English only; translations follow in the catalogue round. -->
+<resources>
+    <string name="f_all_in_today">Mehr zum heutigen Tag</string>
+    <string name="f_all_in_training">Mehr zu deinem Training</string>
+    <string name="f_all_in_nutrition">Mehr zu deiner Ernährung</string>
+    <string name="f_all_in_sleep">Mehr zu deinem Schlaf</string>
+    <string name="f_all_in_health">Mehr zu deiner Gesundheit</string>
+    <string name="f_heart_rate_day">Herzfrequenz im Tagesverlauf</string>
+    <string name="f_cycle">Zyklus</string>
+    <string name="f_messages">Postfach</string>
+    <string name="f_log">Eintragen</string>
+    <string name="f_you_help">Hilfe</string>
+    <string name="f_lab_experimental_devices">Experimentelle Geräte</string>
+    <string name="f_lab_experimental_devices_detail">Bietet Oura, Amazfit und Zepp, Mi Band und Garmin an, wenn du ein Gerät hinzufügst. Ohne Gewähr und nicht mit jedem Modell geprüft. Ein bereits hinzugefügtes Gerät funktioniert weiter, wenn das aus ist.</string>
+    <string name="f_journal_experiments">Experimente und was womit zusammenging</string>
+    <string name="f_journal_experiments_sub">Deine Experimente, womit jeder Eintrag zusammenging und was jede Aktivität und Koffein kosten</string>
+    <string name="f_energy_plan">Energieplan</string>
+    <string name="f_fitness_progress">Fitness und Entwicklung</string>
+    <string name="forge_page_race">Wettkampf</string>
+</resources>

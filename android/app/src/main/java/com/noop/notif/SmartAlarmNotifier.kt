@@ -1,5 +1,6 @@
 package com.noop.notif
 
+import com.noop.notif.NotificationOpen.opensIdentifier
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,7 +10,6 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.noop.R
-import com.noop.ui.NotifPrefs
 import com.noop.ui.appLaunchIntent
 
 /**
@@ -27,18 +27,20 @@ object SmartAlarmNotifier {
 
     @SuppressLint("MissingPermission") // guarded by areNotificationsEnabled() + runCatching
     fun onFired(context: Context) {
-        // On the messages page as on the iPhone (`AlertInbox`), whatever the notification settings say.
-        runCatching {
+        QuietWakeFacts.onSmartAlarm(context)
+        // On the messages page as on the iPhone (`AlertInbox`), whatever the notification settings say. Off the
+        // caller's thread: the page is the core's, and the strap's events arrive on the main thread.
+        kotlin.concurrent.thread(name = "noop-smart-alarm-page") { runCatching {
             com.noop.ui.UpdateStore.from(context).postMessage("smart-alarm", title = context.getString(R.string.smart_alarm_title),
                                                             body = context.getString(R.string.smart_alarm_body))
-        }
+        } }
         if (!NotifPrefs.getBool(context, NotifPrefs.MASTER, false)) return
         runCatching {
             if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
             ensureChannel(context)
             val openApp = PendingIntent.getActivity(
                 context, 6,
-                appLaunchIntent(context),
+                appLaunchIntent(context).opensIdentifier("smart-alarm-wake"),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             val n = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -50,7 +52,7 @@ object SmartAlarmNotifier {
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
-            NotificationManagerCompat.from(context).notify(NOTIF_ID, n)
+            WristNotifications.post(context, NOTIF_ID, n)
         }
     }
 

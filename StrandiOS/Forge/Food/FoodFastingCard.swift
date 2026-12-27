@@ -1,0 +1,184 @@
+#if os(iOS)
+import SwiftUI
+import StrandDesign
+import StrandCore
+import WhoopStore
+
+/// The fasting timer on the Nutrition page (Forge wave 2): a plain clock beside the meals. Idle it offers a length
+/// and Start; running it shows how long the fast has lasted, the time left when a length was chosen, and End. The
+/// fasts that ended today and yesterday stand under it, each deletable through the page's undo bar. No streaks, no
+/// badges, no phases: it says how long, nothing about what a fast does.
+struct FoodFastingCard: View {
+    @ObservedObject var fasting: ForgeFastingModel
+    let undo: ForgeUndoQueue
+    @EnvironmentObject private var repo: Repository
+    /// The length picked for the next fast; nil until the wearer picks one, then the last one is offered.
+    @State private var nextTarget: Int??
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let running = fasting.running {
+                runningView(running)
+            } else if !fasting.loaded {
+                ForgeLinesLoading()
+            } else {
+                // Idle with no fast ended today or yesterday: the timer's picture above Start, as on Android
+                // (`ForgeFasting.kt`). Decorative only.
+                if fasting.visibleEnded.isEmpty {
+                    // A strip, not the page's largest picture: the timer is idle (unslop round, 2026-12-19).
+                    GoalHeroImage(name: "fastingHero")
+                        .frame(height: 96)
+                        .clipShape(RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous))
+                }
+                idleView
+            }
+            ForEach(fasting.visibleEnded) { line in
+                Rectangle().fill(ForgeColor.separator).frame(height: 0.5)
+                endedRow(line)
+            }
+        }
+        .forgeCard(padding: 16)
+        .task { await fasting.load(repo: repo) }
+    }
+
+    private var chosenTarget: Int? { nextTarget ?? fasting.lastTargetMinutes }
+
+    private var idleView: some View {
+        HStack(spacing: 12) {
+            icon
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Fasting timer").font(ForgeFont.rowLabel).foregroundStyle(ForgeColor.text)
+                lengthMenu(selected: chosenTarget) { nextTarget = .some($0) }
+            }
+            Spacer(minLength: 8)
+            ForgeChip(title: String(localized: "Start"), systemImage: "play.fill", prominent: true,
+                      tint: ForgeColor.nutritionInk) {
+                Task { await fasting.start(targetMinutes: chosenTarget, repo: repo) }
+            }
+        }
+    }
+
+    private func runningView(_ fast: FastingWindow) -> some View {
+        let start = Date(timeIntervalSince1970: TimeInterval(fast.startTs))
+        let status = FastingTimer.status(fast, now: Int(Date().timeIntervalSince1970))
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                icon
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Fasting since \(start.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale)))")
+                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    Text(timerInterval: start...Date.distantFuture, countsDown: false)
+                        .font(ForgeFont.figure(28)).foregroundStyle(ForgeColor.text)
+                }
+                Spacer(minLength: 8)
+                ForgeChip(title: String(localized: "End fast"), systemImage: "stop.fill", prominent: true,
+                      tint: ForgeColor.nutritionInk) {
+                    Task { await fasting.stop(repo: repo) }
+                }
+            }
+            HStack(spacing: 8) {
+                lengthMenu(selected: fast.targetMinutes) { minutes in
+                    Task { await fasting.setTarget(minutes, repo: repo) }
+                }
+                Spacer(minLength: 8)
+                if let end = status.targetEndTs.map({ Date(timeIntervalSince1970: TimeInterval($0)) }) {
+                    if status.targetReached {
+                        Text("Length reached").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    } else {
+                        HStack(spacing: 4) {
+                            Text("Left").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                            Text(timerInterval: Date()...end, countsDown: true)
+                                .font(ForgeFont.caption.monospacedDigit()).foregroundStyle(ForgeColor.text)
+                        }
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func endedRow(_ line: FastingTimer.Line) -> some View {
+        let from = Date(timeIntervalSince1970: TimeInterval(line.startTs))
+        let to = Date(timeIntervalSince1970: TimeInterval(line.endTs))
+        let style = Date.FormatStyle.dateTime.hour().minute().locale(AppLanguage.activeLocale)
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ForgeFastingModel.endedTitle(line)).font(ForgeFont.body).foregroundStyle(ForgeColor.text)
+                Text(verbatim: "\(from.formatted(style)) – \(to.formatted(style))")
+                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+            }
+            Spacer(minLength: 8)
+            Button(role: .destructive) {
+                fasting.delete(line, undo: undo, repo: repo)
+            } label: {
+                Image(systemName: "trash").font(.subheadline).foregroundStyle(ForgeColor.secondary)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Delete"))
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var icon: some View {
+        Image(systemName: "timer")
+            .font(.system(.subheadline, weight: .semibold))
+            .foregroundStyle(ForgeColor.nutritionInk)
+            .frame(width: 34, height: 34)
+            .background(Circle().fill(ForgeColor.nutritionAccent.opacity(0.35)))
+    }
+
+    /// The length picker: no set length, or one of the core's plain choices.
+    private func lengthMenu(selected: Int?, pick: @escaping (Int?) -> Void) -> some View {
+        Menu {
+            Button(ForgeFastingModel.targetName(nil)) { pick(nil) }
+            ForEach(FastingTimer.targetHours, id: \.self) { hours in
+                Button(ForgeFastingModel.targetName(hours * 60)) { pick(hours * 60) }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(selected.map { String(localized: "Length: \(ForgeFastingModel.targetName($0))") }
+                     ?? ForgeFastingModel.targetName(nil))
+                Image(systemName: "chevron.up.chevron.down").font(.caption2)
+            }
+            .font(ForgeFont.caption)
+            .foregroundStyle(ForgeColor.nutritionInk)
+        }
+    }
+}
+
+/// The one question a meal logged during a fast asks (Forge wave 2): did it end the fast? Asked once per fast; either
+/// answer settles it (`FastingTimer.answer`). The core notes the meal whichever way it was logged (`FoodLog.save`);
+/// the host reads again when `trigger` moves (a save, a sheet closing), because an alert cannot rise over a sheet.
+struct ForgeFastingQuestion: ViewModifier {
+    @ObservedObject var fasting: ForgeFastingModel
+    let trigger: String
+    @EnvironmentObject private var repo: Repository
+    @State private var showing = false
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Did this meal end your fast?", isPresented: $showing) {
+                Button("End fast") { Task { await fasting.answer(endFast: true, repo: repo) } }
+                Button("Keep fasting", role: .cancel) { Task { await fasting.answer(endFast: false, repo: repo) } }
+            } message: {
+                Text("A meal was logged while your fast runs. Ending it counts the fast up to the meal.")
+            }
+            .onChange(of: trigger, initial: true) { _, _ in
+                showing = false
+                Task {
+                    await fasting.load(repo: repo)
+                    showing = fasting.asksToEnd
+                }
+            }
+    }
+}
+
+extension View {
+    /// Asks once whether a meal logged during a fast ended it (`ForgeFastingQuestion`).
+    func forgeFastingQuestion(trigger: String, _ fasting: ForgeFastingModel = .shared) -> some View {
+        modifier(ForgeFastingQuestion(fasting: fasting, trigger: trigger))
+    }
+}
+#endif

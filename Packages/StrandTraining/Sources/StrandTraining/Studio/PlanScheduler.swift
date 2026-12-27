@@ -10,9 +10,10 @@ import Foundation
 // Rules, in the order a day is checked:
 // 1. The day is one the wearer trains on and has the minutes (fixed sessions do not use the day's minutes).
 // 2. One session a day, two only where the day allows a double; then at least `doubleGapHours` (6 h) from the end of
-//    one to the start of the other. When a hard endurance session and a strength session share a day, strength first
-//    is preferred: endurance before resistance work in the same day blunts lower-body strength gains (Eddens et al.
-//    2018, Sports Med 48:177-188); the 6 h gap alone does not make the reverse order an error, so it is a preference.
+//    one to the start of the other. Strength and endurance on one day may sit closer when the day has no more room, but
+//    never under `StudioConstants.concurrentMinGapHours` (3 h), and six hours are taken when they fit. The session of
+//    the goal ranked higher comes first (`strengthFirst`): endurance before resistance work in the same day blunts
+//    lower-body strength gains (Eddens et al. 2018, Sports Med 48:177-188). The order is a preference, not an error.
 // 3. Session plus `bufferMinutes` (10) fit one free stretch between 05:00 and 22:00, outside every busy interval and
 //    outside the last hour before the wearer's usual sleep window when one is given.
 // 4. Two hard sessions are `hardGapHours` (48 h) apart, counted in whole days between their days: 48 h means one day
@@ -109,12 +110,16 @@ public enum PlanScheduler {
         /// Exercise definitions by id, to tell a heavy lower-body session; unknown ids resolve through the anatomy
         /// catalogue by name.
         public var library: [String: TrainingExercise]
+        /// The plan's goals in order, which decide what comes first on a shared day; nil reads as strength first.
+        public var goals: StudioGoalStack?
 
         public init(availability: StudioAvailability, busy: [String: [ClosedRange<Int>]] = [:],
                     adherence: [TrainingWeekday: StudioEstimate] = [:], usualStart: [TrainingWeekday: Int] = [:],
-                    rules: Rules = .init(), library: [String: TrainingExercise] = [:]) {
+                    rules: Rules = .init(), library: [String: TrainingExercise] = [:],
+                    goals: StudioGoalStack? = nil) {
             self.availability = availability; self.busy = busy; self.adherence = adherence
             self.usualStart = usualStart; self.rules = rules; self.library = library
+            self.goals = goals
         }
     }
 
@@ -139,14 +144,35 @@ public enum PlanScheduler {
             placements.append(Placement(day: day, session: placed, added: []))
         }
         var misses: [Miss] = []
-        let movable = sessions.filter { !isFixed($0) && !isRest($0) }.sorted(by: priority)
-        for s in movable {
-            switch placeOne(s, dates: dates, occupied: occupied, reference: weekStart, context: context) {
-            case .success(let (slot, added)):
+        let ids = Set(sessions.map(\.id))
+        let movable = sessions.filter { !isFixed($0) && !isRest($0) }
+            .map { s in s.brickAfter.map(ids.contains) == false ? StudioChain.alone(s) : s }.sorted(by: priority)
+        for s in movable where s.brickAfter == nil {
+            // A ride and the run off it are placed as one block, never shortened apart.
+            let after = StudioChain.followers(of: s.id, in: movable)
+            var block = s
+            var rules = context
+            if !after.isEmpty {
+                block.minutes += after.reduce(0) { $0 + $1.minutes }
+                rules.rules.allowShortening = false
+            }
+            switch placeOne(block, dates: dates, occupied: occupied, reference: weekStart, context: rules) {
+            case .success(let (found, added)):
+                var slot = found
+                if !after.isEmpty { slot.minutes = s.minutes; slot.session.minutes = s.minutes }
                 occupied.append(slot)
                 placements.append(Placement(day: slot.day, session: slot.session, added: added))
+                var end = slot.start + slot.minutes
+                for f in after {
+                    var next = Slot(day: slot.day, offset: slot.offset, start: end, minutes: f.minutes, session: f)
+                    next.session.weekday = slot.session.weekday
+                    next.session.startMinute = min(end, 24 * 60 - 1)
+                    occupied.append(next)
+                    placements.append(Placement(day: next.day, session: next.session, added: []))
+                    end += f.minutes
+                }
             case .failure(let why):
-                misses.append(Miss(sessionId: s.id, reason: why.reason))
+                misses += ([s] + after).map { Miss(sessionId: $0.id, reason: why.reason) }
             }
         }
         placements.sort { ($0.day, $0.startMinute, $0.session.id) < ($1.day, $1.startMinute, $1.session.id) }
@@ -159,7 +185,8 @@ public enum PlanScheduler {
                              library: [String: TrainingExercise] = [:]) -> Result {
         let context = Context(availability: plan.availability, busy: busy,
                               adherence: profile?.adherenceByWeekday ?? [:],
-                              usualStart: profile?.usualStartByWeekday ?? [:], rules: rules, library: library)
+                              usualStart: profile?.usualStartByWeekday ?? [:], rules: rules, library: library,
+                              goals: plan.goals)
         let start = plan.weekStart(weekIndex)
         let week = plan.week(weekIndex)
         return place(week.filter { !isFixed($0) }, weekStart: start, context: context,
@@ -188,6 +215,10 @@ public enum PlanScheduler {
             else { continue }
             var best: (Slot, [Double])?
             for day in dates {
+                if takesLastRestDay(session, day: day, occupied: occupied, reference: reference) {
+                    if Unplaced.spacing.rank > worst.rank { worst = .spacing }
+                    continue
+                }
                 switch check(candidate, day: day, occupied: occupied, reference: reference, context: context) {
                 case .success(let slot):
                     let score = dayScore(slot, planned: session, context: context)
@@ -211,6 +242,15 @@ public enum PlanScheduler {
         return .failure(Failure(reason: worst))
     }
 
+    /// Whether a move would fill the week's last day without a session: a rest day stays empty. The session's own
+    /// weekday is always open to it, so a week the wearer planned full is placed as it was planned.
+    static func takesLastRestDay(_ session: StudioSession, day: String, occupied: [Slot], reference: String) -> Bool {
+        guard StudioDay.weekday(day) != session.weekday else { return false }
+        let week = Int((Double(offset(day, reference)) / 7).rounded(.down))
+        let taken = Set(occupied.filter { Int((Double($0.offset) / 7).rounded(.down)) == week }.map(\.day))
+        return !taken.contains(day) && taken.count >= 6
+    }
+
     /// Whether `session` fits on `day`, and where: the slot with the best start, or the first rule that failed.
     static func check(_ session: StudioSession, day: String, occupied: [Slot], reference: String,
                       context: Context) -> Swift.Result<Slot, Failure> {
@@ -220,7 +260,19 @@ public enum PlanScheduler {
         let sameDay = occupied.filter { $0.day == day && $0.session.id != session.id }
         let used = sameDay.filter { !$0.fixed }.reduce(0) { $0 + $1.minutes }
         guard used + session.minutes <= avail.minutes else { return .failure(Failure(reason: .dayTooShort)) }
-        guard sameDay.isEmpty || (avail.allowsDouble && sameDay.count < 2) else {
+        if let id = session.brickAfter, let before = sameDay.first(where: { $0.session.id == id }) {
+            // The run starts when its ride ends, whatever else the day holds.
+            let start = before.start + before.minutes
+            guard windowFits(start, session.minutes, day: day, context: context) else {
+                return .failure(Failure(reason: .noFreeWindow))
+            }
+            var slot = Slot(day: day, offset: offset(day, reference), start: start, minutes: session.minutes, session: session)
+            slot.session.weekday = weekday
+            slot.session.startMinute = start
+            return .success(slot)
+        }
+        let others = sameDay.filter { $0.session.brickAfter == nil }
+        guard others.isEmpty || (avail.allowsDouble && others.count < 2) else {
             return .failure(Failure(reason: .dayFull))
         }
         let ideal = idealStart(session, day, context)
@@ -228,23 +280,33 @@ public enum PlanScheduler {
         var starts = Set(stride(from: rules.earliest, through: rules.latest, by: rules.startStep))
         starts.insert(ideal)
         for b in context.busy[day] ?? [] { starts.insert(b.upperBound) }
-        for o in sameDay { starts.insert(o.start + o.minutes + rules.doubleGapHours * 60) }
+        for o in sameDay {
+            for gap in Set([leastGapHours(session, o.session, rules: rules), rules.doubleGapHours]) {
+                starts.insert(o.start + o.minutes + gap * 60)
+                starts.insert(o.start - session.minutes - gap * 60)
+            }
+        }
         let framed = starts.filter { windowFits($0, session.minutes, day: day, context: context) }.sorted()
         guard !framed.isEmpty else { return .failure(Failure(reason: .noFreeWindow)) }
-        let gap = rules.doubleGapHours * 60
-        let apart = framed.filter { s in
-            sameDay.allSatisfy { o in s >= o.start + o.minutes + gap || s + session.minutes + gap <= o.start }
+        /// Whether a start keeps `hours` from every session of the day, the hours read per pair.
+        func keeps(_ s: Int, _ hours: (Slot) -> Int) -> Bool {
+            sameDay.allSatisfy { o in
+                let gap = hours(o) * 60
+                return s >= o.start + o.minutes + gap || s + session.minutes + gap <= o.start
+            }
         }
+        let apart = framed.filter { s in keeps(s) { leastGapHours(session, $0.session, rules: rules) } }
         guard !apart.isEmpty else { return .failure(Failure(reason: .dayFull)) }
         let slots = apart.map { Slot(day: day, offset: off, start: $0, minutes: session.minutes, session: session) }
             .filter { !conflicts($0, occupied, context: context) }
         guard !slots.isEmpty else { return .failure(Failure(reason: .spacing)) }
-        // Strength before hard endurance on a shared day, then nearest to the ideal start, then earlier.
-        let best = slots.min { a, b in
-            let ka = (orderPenalty(a, sameDay), abs(a.start - ideal), a.start)
-            let kb = (orderPenalty(b, sameDay), abs(b.start - ideal), b.start)
-            return ka < kb
-        }!
+        // The preferred order on a shared day, then the preferred gap, then nearest to the ideal start, then earlier.
+        let first = strengthFirst(context.goals)
+        func key(_ s: Slot) -> (Int, Int, Int, Int) {
+            (orderPenalty(s, sameDay, strengthFirst: first), keeps(s.start) { _ in rules.doubleGapHours } ? 0 : 1,
+             abs(s.start - ideal), s.start)
+        }
+        let best = slots.min { key($0) < key($1) }!
         var s = best
         s.session.weekday = weekday
         s.session.startMinute = s.start
@@ -280,6 +342,7 @@ public enum PlanScheduler {
         let legs = isHeavyLowerBody(slot.session, library: context.library)
         let key = isKeyEndurance(slot.session)
         for o in occupied where o.session.id != slot.session.id {
+            if StudioChain.linked(slot.session, o.session) { continue }
             if isHard(slot.session), isHard(o.session), abs(slot.offset - o.offset) * 24 < r.hardGapHours { return true }
             if legs, isKeyEndurance(o.session), slot.t0 < o.t0, o.t0 - slot.t1 < r.legsBeforeKeyHours * 60 { return true }
             if key, isHeavyLowerBody(o.session, library: context.library), o.t0 < slot.t0,
@@ -288,11 +351,31 @@ public enum PlanScheduler {
         return false
     }
 
-    /// 1 when a hard endurance session would come before a strength session on the same day.
-    static func orderPenalty(_ slot: Slot, _ sameDay: [Slot]) -> Int {
+    /// The least hours two sessions of one day keep: strength and endurance `concurrentMinGapHours` (or the rules' own
+    /// gap when that is shorter), any other pair the rules' gap.
+    static func leastGapHours(_ a: StudioSession, _ b: StudioSession, rules: Rules) -> Int {
+        let concurrent = a.family.isStrength != b.family.isStrength
+            && (SolverDemands.isEndurance(a.family) || SolverDemands.isEndurance(b.family))
+        return concurrent ? min(rules.doubleGapHours, StudioConstants.concurrentMinGapHours) : rules.doubleGapHours
+    }
+
+    /// Whether strength comes first on a day it shares with hard endurance: when a strength or muscle goal ranks above
+    /// the endurance goals, or when there is no endurance goal. An endurance goal ranked higher, or alone, turns the
+    /// order round, so its key session is done fresh (science.md topic 1).
+    static func strengthFirst(_ goals: StudioGoalStack?) -> Bool {
+        guard let endurance = goals?.goals.firstIndex(where: \.isEndurance) else { return true }
+        guard let strength = goals?.goals.firstIndex(where: \.isStrength) else { return false }
+        return strength < endurance && StudioConstants.strengthFirstWhenStrengthRanksHigher
+    }
+
+    /// 1 when strength and a hard endurance session of one day come in the other order than `strengthFirst` asks for.
+    static func orderPenalty(_ slot: Slot, _ sameDay: [Slot], strengthFirst: Bool) -> Int {
         for o in sameDay {
-            if slot.session.family.isStrength, o.session.isHardEndurance, o.start < slot.start { return 1 }
-            if slot.session.isHardEndurance, o.session.family.isStrength, slot.start < o.start { return 1 }
+            let strength: Slot, endurance: Slot
+            if slot.session.family.isStrength, o.session.isHardEndurance { (strength, endurance) = (slot, o) }
+            else if slot.session.isHardEndurance, o.session.family.isStrength { (strength, endurance) = (o, slot) }
+            else { continue }
+            if (strength.start < endurance.start) != strengthFirst { return 1 }
         }
         return 0
     }

@@ -1,4 +1,5 @@
 import Foundation
+import WhoopStore
 
 // MARK: - New fitness markers, as Lab instruments only
 //
@@ -168,7 +169,7 @@ public enum FitnessInstruments {
 
     /// Days since 1970-01-01 for a `yyyy-MM-dd` key, nil when it is not one.
     public static func dayNumber(_ day: String) -> Int? {
-        let p = day.split(separator: "-").compactMap { Int($0) }
+        let p = DayKeyNumbers.of(day)
         guard p.count == 3 else { return nil }
         // Days since a fixed epoch, enough to order and space keys (Howard Hinnant's days_from_civil).
         let y = p[1] <= 2 ? p[0] - 1 : p[0]

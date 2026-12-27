@@ -27,6 +27,25 @@ final class ExerciseSwapTests: XCTestCase {
         XCTAssertEqual(s.map(\.title), ["Dumbbell Bench Press"])
     }
 
+    /// A taken rack is taken for every exercise that needs it: another station first, then what the wearer knows.
+    func testATakenStationIsLeftForAnother() throws {
+        let library = TrainingStarterCatalog.exercises
+        let squat = try XCTUnwrap(library.first { $0.id == "noop:back-squat" })
+        func ids(leavingOut: Set<String> = [], limit: Int = 10) -> [String] {
+            ExerciseSwap.whileTaken(squat, library: library, leavingOut: leavingOut, limit: limit).map(\.id)
+        }
+        let all = ids()
+        let press = try XCTUnwrap(all.firstIndex(of: "noop:leg-press"))
+        XCTAssertLessThan(press, try XCTUnwrap(all.firstIndex(of: "noop:front-squat")), "the front squat needs the same rack")
+        XCTAssertFalse(ids(leavingOut: ["noop:leg-press"]).contains("noop:leg-press"))
+        XCTAssertEqual(ids(limit: 1).count, 1)
+
+        let bench = ex("bb", "Barbell Bench Press", ["barbell", "bench"])
+        let pair = [ex("db", "Dumbbell Bench Press", ["dumbbell", "bench"]), ex("ma", "Machine Chest Press", ["machine"])]
+        XCTAssertEqual(ExerciseSwap.whileTaken(bench, library: pair, doneBefore: ["ma"]).map(\.id), ["ma", "db"])
+        XCTAssertEqual(ExerciseSwap.whileTaken(bench, library: pair, doneBefore: ["db"]).map(\.id), ["db", "ma"])
+    }
+
     func testReportsHoldForTwoWeeksAndRecurringOnesAreNoticed() {
         var r: [ExerciseSwap.PainReport] = []
         r = ExerciseSwap.report("bb", on: "2026-11-20", to: r)

@@ -20,19 +20,35 @@ final class AnalysisRecipeTests: XCTestCase {
     }
 
     /// The tests above are written against `current`, so they stay green through a bump without ever
-    /// witnessing one. This one names AI-40 (walks priced from their moderate minutes only, Training Load plan
-    /// §9.7 Q69; the strap's own verdict on an evening block, #60) and requires every older stored recipe, AI-39 included (shipped in 13.0.0), to request that
-    /// migration.
+    /// witnessing one. This one names AI-42 (WHOOP 4.0 stand-in intervals are no beats, DX23876/noop#134)
+    /// and requires every older stored recipe, AI-40 (13.1.0) and AI-41 (test builds) included, to request that migration.
     ///
     /// It is deliberately a LITERAL pin. A future bump is supposed to make this line fail, because that
     /// failure is the prompt to answer "Analysis migration required: yes/no" for whatever the bump carries.
-    func testRecipeVersionIsFortyAndOlderInstallsMigrateToIt() {
-        XCTAssertEqual(AnalysisRecipe.currentVersion, 40,
+    func testRecipeVersionIsFortyTwoAndOlderInstallsMigrateToIt() {
+        XCTAssertEqual(AnalysisRecipe.currentVersion, 42,
                        "recipe version changed — answer 'Analysis migration required' for what moved")
-        for stored in [0, 8, 11, 15, 19, 20, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39] {
+        for stored in [0, 8, 11, 15, 19, 20, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41] {
             XCTAssertEqual(AnalysisRecipe.decision(storedVersion: stored),
-                           .migrate(from: stored, to: 40))
+                           .migrate(from: stored, to: 42))
         }
+    }
+
+    /// AI-41 answers the journal's food questions from the food log over the whole history: the step is part of
+    /// every bump's rebuild, before the journal effects that read the answers, and a finished AI-40 rebuild (13.1.0)
+    /// owes the whole AI-41 rebuild.
+    func testAI41RebuildWritesTheFoodAnswersBeforeTheJournalEffects() {
+        let steps = AnalysisRecipe.RebuildStep.allCases
+        XCTAssertLessThan(steps.firstIndex(of: .journalFood)!, steps.firstIndex(of: .journalEffects)!)
+        XCTAssertLessThan(steps.firstIndex(of: .energyHistory)!, steps.firstIndex(of: .journalFood)!)
+        XCTAssertEqual(AnalysisRecipe.firstOwedStep(target: 41,
+                                                    storedPosition: AnalysisRecipe.rebuildPosition(target: 40,
+                                                                                                   after: .publish)),
+                       .legacyRepairs)
+        XCTAssertEqual(AnalysisRecipe.firstOwedStep(target: 41,
+                                                    storedPosition: AnalysisRecipe.rebuildPosition(target: 41,
+                                                                                                   after: .energyHistory)),
+                       .journalFood)
     }
 
     /// AI-40 re-prices walks, so its rebuild must reach the cardio ledger: the step is part of every bump's
@@ -74,7 +90,8 @@ final class AnalysisRecipeTests: XCTestCase {
     func testEveryBumpRunsTheSameRebuildInOrder() {
         XCTAssertEqual(AnalysisRecipe.RebuildStep.allCases,
                        [.legacyRepairs, .healthspanReset, .workoutPeaks, .dailyHistory, .weeklyScores, .stressProxy,
-                        .rhythmDays, .workoutHeartRate, .cardioLoad, .energyHistory, .journalEffects, .athleteModel,
+                        .rhythmDays, .workoutHeartRate, .cardioLoad, .energyHistory, .journalFood, .journalEffects,
+                        .athleteModel,
                         .hiddenPatterns, .publish])
     }
 
@@ -98,7 +115,9 @@ final class AnalysisRecipeTests: XCTestCase {
         let finished = AnalysisRecipe.rebuildPosition(target: 32, after: .publish)
         XCTAssertNil(AnalysisRecipe.firstOwedStep(target: 32, storedPosition: finished))
         let afterEnergy = AnalysisRecipe.rebuildPosition(target: 32, after: .energyHistory)
-        XCTAssertEqual(AnalysisRecipe.firstOwedStep(target: 32, storedPosition: afterEnergy), .journalEffects)
+        XCTAssertEqual(AnalysisRecipe.firstOwedStep(target: 32, storedPosition: afterEnergy), .journalFood)
+        let afterFood = AnalysisRecipe.rebuildPosition(target: 32, after: .journalFood)
+        XCTAssertEqual(AnalysisRecipe.firstOwedStep(target: 32, storedPosition: afterFood), .journalEffects)
         let afterJournal = AnalysisRecipe.rebuildPosition(target: 32, after: .journalEffects)
         XCTAssertEqual(AnalysisRecipe.firstOwedStep(target: 32, storedPosition: afterJournal), .athleteModel)
         let afterAthlete = AnalysisRecipe.rebuildPosition(target: 32, after: .athleteModel)
@@ -110,11 +129,12 @@ final class AnalysisRecipeTests: XCTestCase {
     /// The repairs of stored inputs that older recipes shipped still run for a store that predates them;
     /// everything the other old recipes derived is part of the rebuild.
     func testOnlyStoresThatPredateTheInputRepairsOweThem() {
-        XCTAssertEqual(AnalysisRecipe.legacyRepairs(from: 0), [.workoutEnergy, .healthProjections])
-        XCTAssertEqual(AnalysisRecipe.legacyRepairs(from: 14), [.workoutEnergy, .healthProjections])
-        XCTAssertEqual(AnalysisRecipe.legacyRepairs(from: 15), [.healthProjections])
-        XCTAssertEqual(AnalysisRecipe.legacyRepairs(from: 19), [])
-        XCTAssertEqual(AnalysisRecipe.legacyRepairs(from: 30), [])
+        XCTAssertEqual(AnalysisRecipe.legacyRepairs(from: 0), [.workoutEnergy, .healthProjections, .whoop4StandInBeats])
+        XCTAssertEqual(AnalysisRecipe.legacyRepairs(from: 14), [.workoutEnergy, .healthProjections, .whoop4StandInBeats])
+        XCTAssertEqual(AnalysisRecipe.legacyRepairs(from: 15), [.healthProjections, .whoop4StandInBeats])
+        XCTAssertEqual(AnalysisRecipe.legacyRepairs(from: 19), [.whoop4StandInBeats])
+        XCTAssertEqual(AnalysisRecipe.legacyRepairs(from: 41), [.whoop4StandInBeats])
+        XCTAssertEqual(AnalysisRecipe.legacyRepairs(from: 42), [])
     }
 
     /// The daily step reaches the oldest day with raw strap data, never fewer than the standard window.

@@ -6,6 +6,7 @@ import android.util.Xml
 import com.noop.analytics.RouteMath
 import com.noop.data.DailyMetric
 import com.noop.data.HrSample
+import com.noop.core.ImportFailures
 import com.noop.data.ImportSummary
 import com.noop.data.WhoopRepository
 import com.noop.data.WorkoutRow
@@ -181,19 +182,16 @@ object ActivityFileImporter {
         val filename = displayName(context, uri)
         val bytes: ByteArray = try {
             context.contentResolver.openInputStream(uri)?.use { it.readCapped(MAX_BYTES) }
-                ?: return ImportSummary.failure(SOURCE_LABEL, "Could not open the selected file.")
+                ?: return ImportFailures.of(SOURCE_LABEL, ImportFailures.Source.ACTIVITY, ImportFailures.Problem.FILE_MISSING)
         } catch (e: Exception) {
-            return ImportSummary.failure(SOURCE_LABEL, "Could not read the file: ${e.message ?: "unknown error"}")
+            return ImportFailures.of(SOURCE_LABEL, ImportFailures.Source.ACTIVITY, e)
         }
 
         val result = parse(bytes, filename)
         val activity = result.activity
         val durationS = activity?.durationS
         if (activity == null || durationS == null || durationS <= 0) {
-            return ImportSummary.failure(
-                SOURCE_LABEL,
-                "No usable activity found - point at a .gpx, .tcx or .fit workout file.",
-            )
+            return ImportFailures.of(SOURCE_LABEL, ImportFailures.Source.ACTIVITY, ImportFailures.Problem.NOTHING_USABLE)
         }
 
         val row = WorkoutRow(
@@ -253,7 +251,7 @@ object ActivityFileImporter {
             counts = counts,
             firstDay = dayString(activity.startTs),
             lastDay = dayString(activity.endTs),
-            message = summaryText(activity),
+            message = com.noop.core.StudioText.t("Imported 1 workout"),
         )
     }
 

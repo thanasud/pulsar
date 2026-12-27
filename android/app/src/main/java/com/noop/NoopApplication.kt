@@ -45,11 +45,15 @@ class NoopApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Cold start to Today's first values, for Perfetto (`NoopTrace`, W2-7).
+        NoopTrace.launchBegan()
         // Install before any app-owned startup work so even an early failure is preserved for the
         // recovery screen on the next launch.
         CrashCapture.install(this)
         // A native crash, a hang or a memory kill on screen ended the last run without the handler (#81).
         CrashCapture.recordSystemExit(this)
+        // Before any thread of the app's own: a screen must never meet state younger than itself.
+        com.noop.ui.SharedUiState.prepare(this)
         // #91: the cache is trimmed once it passes its budget, off the main thread.
         Thread({ runCatching { com.noop.storage.CacheJanitor.run(this) } }, "cache-janitor").start()
         // The core's ChatGPT sign-in is copied to the encrypted store after every coach call.
@@ -80,10 +84,14 @@ class NoopApplication : Application() {
         com.noop.core.SwiftCore.start(this)
         // The core's daily pass paces and spaces itself while no NOOP screen is in front, as on iOS.
         com.noop.core.CoreForeground.install(this)
+        // The home-screen widgets follow what the store takes in, so a night scored in the background reaches them.
+        com.noop.widget.WidgetRefresh.start(this)
+        com.noop.ble.TrainingSensorHub.install(this) { ble.externalLog(it) }
         // Android without Room (docs/fork/android/CORE-ONLY-PLAN.md): the data access runs in the core's store,
-        // and the core scores every day; the Kotlin engine stands down whenever the core is in this build.
+        // and the core scores every day. There is no Kotlin scoring: a build without the core shows no scores.
         com.noop.core.CoreDb.init(this)
-        com.noop.analytics.IntelligenceEngine.coreOwnsScores = { com.noop.core.SwiftCore.available }
+        // Quiet Hours can open the sleep store on its worker. Swift must load on the main thread first.
+        com.noop.notif.QuietHoursDnd.restore(this)
         com.noop.core.CoreMath.enabled = { com.noop.core.SwiftCore.available }
         // The Body page's and the journal's reminders re-arm at their clock time, as iOS refreshes them on launch.
         // Off the main thread and after the core started: the weigh-in reminder asks the core (`weight.nextReminder`),
@@ -93,6 +101,8 @@ class NoopApplication : Application() {
             runCatching { com.noop.notif.BodyMeasurementReminder.refresh(this) }
             runCatching { com.noop.notif.JournalReminder.refresh(this) }
         }
+        // The tiles' fixed tables (units, colours), so the first Today draws with them and no screen waits for them.
+        kotlin.concurrent.thread(name = "tile-tables", isDaemon = true) { runCatching { com.noop.core.CoreTile.warm() } }
         // The diet plan into the core's defaults, where the shared coach looks for it (2026-11-30), off the main thread.
         kotlin.concurrent.thread(name = "plan-mirror", isDaemon = true) {
             runCatching { com.noop.core.CoreDietPlan.mirror(com.noop.core.CoreDietPlan.load(this)) }
@@ -220,15 +230,28 @@ class NoopApplication : Application() {
         return if (SourceIdentity.isWhoop(row)) id else WhoopBleClient.DEFAULT_DEVICE_ID
     }
 
+    /**
+     * [ble] only if something built it already. Building it reads the registry, which waits for the core to open its
+     * store, so a notification, a phone call or a Quick Settings tile that wakes the process asks this one from the
+     * main thread. Null means the same as a client with no link: no strap is connected in this process.
+     */
+    val bleIfBuilt: WhoopBleClient? get() = if (lazyBle.isInitialized()) lazyBle.value else null
+
     /** Process-wide BLE client. Owns the GATT connection and outlives any single Activity/ViewModel. */
-    val ble: WhoopBleClient by lazy {
+    val ble: WhoopBleClient get() = lazyBle.value
+
+    private val lazyBle: Lazy<WhoopBleClient> = lazy {
         val startupId = whoopStartupDeviceId()
         WhoopBleClient(
             applicationContext,
             repository = repository,
             deviceId = startupId,
+            // On a thread of its own: with push set up, the core checks the stored address first, and an offload ends
+            // on the main thread.
             successfulOffloadSink = {
-                SelfHostedPushScheduler.enqueueAfterSuccessfulOffload(applicationContext)
+                kotlin.concurrent.thread(name = "push-enqueue", isDaemon = true) {
+                    runCatching { SelfHostedPushScheduler.enqueueAfterSuccessfulOffload(applicationContext) }
+                }
             },
         ).apply {
             // #1881: the same fact seeds the connect gate, closing the launch race where the radio can
@@ -327,6 +350,10 @@ class NoopApplication : Application() {
 
     companion object {
         @Volatile private var instance: NoopApplication? = null
+
+        /** The process's application, for a helper with no context of its own (`ConversationGate`); null before
+         *  attach. */
+        internal fun current(): NoopApplication? = instance
 
         /** Resolve app-owned UI copy from composable and non-composable presentation helpers alike. */
         fun localizedString(@StringRes id: Int, vararg formatArgs: Any): String {

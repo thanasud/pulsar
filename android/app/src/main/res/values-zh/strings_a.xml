@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forge_a_loading">加载中</string>
+    <string name="forge_a_below_target">低于目标</string>
+    <string name="forge_a_within_target">目标范围内</string>
+    <string name="forge_a_above_target">高于目标</string>
+    <string name="forge_a_opens_goals">打开目标</string>
+    <string name="forge_a_hides_hint">今天不再显示此提示</string>
+</resources>

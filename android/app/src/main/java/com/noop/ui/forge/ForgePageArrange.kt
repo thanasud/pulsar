@@ -289,6 +289,8 @@ private fun ArrangeRow(page: String, id: String, hidden: Boolean, tint: Color, m
 /** A section's name and icon on the board, the same words as its heading on the page and as iOS's board. */
 @Composable
 private fun sectionLabel(page: String, id: String): Pair<String, ImageVector> = when (page to id) {
+    CorePageLayout.SLEEP to "week" -> stringResource(R.string.forge_tr_your_week) to Icons.Rounded.CalendarMonth
+    CorePageLayout.SLEEP to "stages" -> stringResource(R.string.forge_sl_stages) to Icons.Rounded.Insights
     CorePageLayout.SLEEP to "night" -> stringResource(R.string.forge_last_night) to Icons.Rounded.Nightlight
     CorePageLayout.SLEEP to "details" -> stringResource(R.string.forge_sl_shaped) to Icons.Rounded.Insights
     CorePageLayout.SLEEP to "tonight" -> stringResource(R.string.forge_sl_tonight) to Icons.Rounded.Bedtime

@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import com.noop.core.StudioText
 import com.noop.R
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -141,14 +142,14 @@ fun LabBookScreen(vm: AppViewModel) {
         scope.launch {
             val summary = withContext(Dispatchers.IO) {
                 runCatching { LabMarkerCsvImport.importCsv(context, uri, vm.repo) }
-                    .getOrElse { ImportSummary.failure("Lab Book CSV", it.message ?: "failed") }
+                    .getOrElse { com.noop.core.ImportFailures.of("Lab Book CSV", com.noop.core.ImportFailures.Source.MARKERS, it) }
             }
             // Mirror into the exported strap log (issue #421 parity): counts only on
             // success, the human reason on failure — never a file name, path or value.
             if (summary.totalRows > 0) {
                 vm.ble.externalLog("Import ${summary.source}: labMarker=${summary.totalRows}")
             } else {
-                vm.ble.externalLog("Import ${summary.source} failed: ${summary.message}")
+                vm.ble.externalLog("Import ${summary.source} failed: ${summary.logDetail ?: summary.message}")
             }
             csvSummary = summary.message
             csvFailed = summary.totalRows == 0
@@ -164,7 +165,7 @@ fun LabBookScreen(vm: AppViewModel) {
     // byte-identical; the sheets below the scaffold are untouched.
     LazyScreenScaffold(
         title = uiString(R.string.l10n_lab_book_screen_lab_book_f966c140),
-        subtitle = "Your bloods, BP and body numbers. Kept private, on this phone.",
+        subtitle = uiString(R.string.l10n_lab_book_screen_your_bloods_bp_and_body_numbers_kept_pri),
     ) {
         // Header card: count + scope + add action.
         item {
@@ -204,7 +205,7 @@ fun LabBookScreen(vm: AppViewModel) {
                     style = NoopType.subhead,
                     color = Palette.textSecondary,
                 )
-                PrimaryActionButton("Add a reading", Icons.Filled.Add) { showEditor = true }
+                PrimaryActionButton(StudioText.t("Add a reading"), Icons.Filled.Add) { showEditor = true }
             }
         }
         }
@@ -233,7 +234,7 @@ fun LabBookScreen(vm: AppViewModel) {
                     color = Palette.textSecondary,
                 )
                 PrimaryActionButton(
-                    if (csvImporting) "Importing…" else "Choose CSV…",
+                    if (csvImporting) "Importing…" else StudioText.t("Choose CSV…"),
                     Icons.Filled.FileUpload,
                     enabled = !csvImporting,
                 ) { csvImportLauncher.launch(arrayOf("*/*")) }
@@ -241,12 +242,14 @@ fun LabBookScreen(vm: AppViewModel) {
                     Text(
                         s,
                         style = NoopType.subhead,
-                        color = if (csvFailed) Palette.statusWarning else Palette.statusPositive,
+                        color = if (csvFailed) Palette.statusWarningForeground else Palette.statusPositive,
                     )
                 }
             }
         }
         }
+
+        item { BloodPressureCard(LAB_STRAP_DEVICE_ID, reloadSeq) { reloadSeq++ } }
 
         item {
         when {
@@ -419,7 +422,7 @@ private fun MarkerDetailSheet(
                     Text(trendSentence(markerKey, numeric, unit), style = NoopType.subhead, color = Palette.textSecondary)
                     latestReferenceText(readings)?.let { ref ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            SourceBadge("from your report", tint = Palette.textTertiary)
+                            SourceBadge(StudioText.t("from your report"), tint = Palette.textTertiary)
                             Text(ref, style = NoopType.footnote, color = Palette.textSecondary)
                         }
                     }
@@ -495,11 +498,10 @@ private fun CorrelationResult(
         computing -> Text(uiString(R.string.l10n_lab_book_screen_lining_them_up_c59ee297), style = NoopType.subhead, color = Palette.textTertiary)
         n < LAB_FLOOR -> Text(
             if (n == 0) {
-                "No overlap yet between this marker and ${signal.title.lowercase()}. Log a few more readings " +
-                    "(and keep wearing your strap)."
+                StudioText.t("No overlap yet between this marker and %@. Log a few more readings (and keep wearing your strap).",
+                    signal.title)
             } else {
-                "$n reading${if (n == 1) "" else "s"} line up so far, not enough to read a trend yet " +
-                    "(NOOP waits for $LAB_FLOOR)."
+                StudioText.t("%lld readings line up so far, not enough to read a trend yet (NOOP waits for %lld).", n, LAB_FLOOR)
             },
             style = NoopType.subhead,
             color = Palette.textTertiary,
@@ -578,7 +580,9 @@ private fun HistoryRow(markerKey: String, row: LabMarkerRow, onDelete: (String) 
                 Text(it, style = NoopType.footnote, color = Palette.textSecondary)
             }
         }
-        Box(
+        // A reading from the phone's health store is changed there; deleting it here would bring it back.
+        val origin = importedFrom(row)
+        if (origin != null) Text(origin, style = NoopType.footnote, color = Palette.textTertiary) else Box(
             modifier = Modifier
                 .size(28.dp)
                 .clip(RoundedCornerShape(8.dp))
@@ -599,11 +603,11 @@ private fun LabBookDisclaimerSheet(onDismiss: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(uiString(R.string.l10n_lab_book_screen_about_lab_book_37bf2691), style = NoopType.title2, color = Palette.textPrimary)
             Text(uiString(R.string.l10n_lab_book_screen_a_private_notebook_not_a_medical_f63242cb), style = NoopType.subhead, color = Palette.textSecondary)
-            DisclaimerBullet("NOOP stores and lines up the numbers you enter yourself. It does not test you, read your results, give medical advice, or diagnose anything.")
-            DisclaimerBullet("Anything you see here (including any side-by-side trend) is your own information shown back to you. It's an association, never a cause, and never a medical finding.")
+            DisclaimerBullet(StudioText.t("NOOP stores and lines up the numbers you enter yourself. It does not test you, read your results, give medical advice, or diagnose anything."))
+            DisclaimerBullet(StudioText.t("Anything you see here (including any side-by-side trend) is your own information shown back to you. It's an association, never a cause, and never a medical finding."))
             DisclaimerBullet("NOOP never decides whether a value is \"normal,\" \"high,\" or \"low.\" Any reference range shown is exactly what you typed from your own report.")
             DisclaimerBullet("Your records never leave this phone. There's no account, no cloud, no NOOP server. Because NOOP is an independent app you run yourself (not a healthcare provider), it isn't \"HIPAA-covered,\" and that protection doesn't apply here; the safety comes from the data being local-only and yours.")
-            DisclaimerBullet("Always rely on your doctor, pharmacist, or a qualified professional to interpret results and make decisions. If a number worries you, talk to them, not to an app.")
+            DisclaimerBullet(StudioText.t("Always rely on your doctor, pharmacist, or a qualified professional to interpret results and make decisions. If a number worries you, talk to them, not to an app."))
             PrimaryActionButton("Got it", Icons.Filled.Check, onClick = onDismiss)
         }
     }
@@ -639,22 +643,21 @@ data class LabSignal(val key: String, val title: String, val source: String)
 private val LAB_SIGNALS = listOf(
     LabSignal("rhr", "Resting Heart Rate", "my-whoop"),
     LabSignal("hrv", "Heart Rate Variability", "my-whoop"),
-    LabSignal("recovery", "Charge", "my-whoop"),
-    LabSignal("sleep_performance", "Rest", "my-whoop"),
+    LabSignal("recovery", StudioText.t("Charge"), "my-whoop"),
+    LabSignal("sleep_performance", StudioText.t("Rest"), "my-whoop"),
     LabSignal("sleep_total_min", "Asleep Time", "my-whoop"),
-    LabSignal("strain", "Effort", "my-whoop"),
+    LabSignal("strain", StudioText.t("Effort"), "my-whoop"),
     LabSignal("skin_temp", "Skin Temperature", "my-whoop"),
-    LabSignal("steps", "Steps", "apple-health"),
-    LabSignal("weight", "Weight", "apple-health"),
+    LabSignal("steps", StudioText.t("Steps"), "apple-health"),
+    LabSignal("weight", StudioText.t("Weight"), "apple-health"),
 )
 
 // MARK: - Helpers (display, formatting, trend, correlation)
 
 private fun countLine(markers: List<LabMarkerRow>): String {
     val keys = markers.map { it.markerKey }.toSet().size
-    val markerWord = if (keys == 1) "marker" else "markers"
-    val readingWord = if (markers.size == 1) "reading" else "readings"
-    return "$keys $markerWord tracked · ${markers.size} $readingWord"
+    return if (markers.size == 1) StudioText.t("%lld markers tracked · 1 reading", keys)
+    else StudioText.t("%lld markers tracked · %lld readings", keys, markers.size)
 }
 
 private fun displayName(key: String): String =
@@ -675,6 +678,13 @@ private fun orderedCategories(markers: List<LabMarkerRow>): List<LabMarkerCatego
 private fun markerKeys(markers: List<LabMarkerRow>, category: LabMarkerCategory): List<String> =
     markers.filter { it.category == category.raw }.map { it.markerKey }.toSet().sortedBy { displayName(it) }
 
+/** The health store a reading came from; null for one entered in NOOP (iOS `WhoopStore.healthMarkerSources`). */
+private fun importedFrom(row: LabMarkerRow): String? = when (row.source) {
+    "health-connect" -> StudioText.t("From Health Connect")
+    "apple-health" -> StudioText.t("From Apple Health")
+    else -> null
+}
+
 private fun valueLabel(key: String, row: LabMarkerRow): String =
     row.value?.let { "${formatValue(it, key)} ${row.unit}" } ?: (row.valueText ?: "—")
 
@@ -684,7 +694,7 @@ private fun latestLabel(row: LabMarkerRow?, key: String): String {
 }
 
 private fun lastTakenCaption(row: LabMarkerRow?): String =
-    if (row == null) "no readings yet" else "last taken ${labDayLabel(row.takenAt)}"
+    if (row == null) StudioText.t("no readings yet") else StudioText.t("last taken %@", labDayLabel(row.takenAt))
 
 private fun formatValue(v: Double, key: String): String = LabValueFormat.value(v, key)
 
@@ -694,39 +704,39 @@ private fun latestReferenceText(readings: List<LabMarkerRow>): String? =
 /** "Your last 3 readings: 3.4 → 3.1 → 2.9 mmol/L, trending down." — descriptive only. */
 private fun trendSentence(key: String, numeric: List<LabMarkerRow>, unit: String): String {
     val last = numeric.lastOrNull()?.value
-        ?: return numeric.lastOrNull()?.valueText?.let { "Latest entry: $it." } ?: "No numeric readings yet."
+        ?: return numeric.lastOrNull()?.valueText?.let { StudioText.t("Latest entry: %@.", it) } ?: StudioText.t("No numeric readings yet.")
     if (numeric.size < 2) {
-        return "One reading so far: ${formatValue(last, key)} $unit. Log a few more to see a trend."
+        return StudioText.t("One reading so far: %@ %@. Log a few more to see a trend.", formatValue(last, key), unit)
     }
     val shown = numeric.takeLast(3).mapNotNull { it.value }
     val arrowed = shown.joinToString(" → ") { formatValue(it, key) }
     val first = shown.first()
-    val direction = when {
-        last > first -> "trending up"
-        last < first -> "trending down"
-        else -> "holding steady"
+    return when {
+        last > first -> StudioText.t("Your last %lld readings: %@ %@, trending up.", shown.size, arrowed, unit)
+        last < first -> StudioText.t("Your last %lld readings: %@ %@, trending down.", shown.size, arrowed, unit)
+        else -> StudioText.t("Your last %lld readings: %@ %@, holding steady.", shown.size, arrowed, unit)
     }
-    return "Your last ${shown.size} readings: $arrowed $unit, $direction."
 }
 
 private fun signedR(r: Double): String = (if (r >= 0) "+" else "−") + java.lang.String.format(Locale.US, "%.2f", abs(r))
 
 private fun strengthWord(r: Double): String = when {
-    abs(r) < 0.1 -> "negligible"
-    abs(r) < 0.3 -> "weak"
-    abs(r) < 0.5 -> "moderate"
-    abs(r) < 0.7 -> "strong"
-    else -> "very strong"
+    abs(r) < 0.1 -> StudioText.t("negligible")
+    abs(r) < 0.3 -> StudioText.t("weak")
+    abs(r) < 0.5 -> StudioText.t("moderate")
+    abs(r) < 0.7 -> StudioText.t("strong")
+    else -> StudioText.t("very strong")
 }
 
-private fun directionWord(r: Double): String = if (abs(r) < 0.1) "" else if (r >= 0) "positive" else "negative"
+private fun directionWord(r: Double): String = if (abs(r) < 0.1) "" else if (r >= 0) StudioText.t("positive") else StudioText.t("negative")
 
 private fun insightSentence(markerName: String, signalName: String, r: Double, clear: Boolean): String {
     if (!clear) {
-        return "Over your readings, $markerName and ${signalName.lowercase()} move largely independently. No clear relationship."
+        return StudioText.t("Over your readings, %@ and %@ move largely independently. No clear relationship.",
+            markerName, signalName)
     }
-    val verb = if (r < 0) "tends to be lower" else "tends to be higher"
-    return "When $markerName is higher, ${signalName.lowercase()} $verb."
+    return if (r < 0) StudioText.t("When %@ is higher, %@ tends to be lower.", markerName, signalName)
+    else StudioText.t("When %@ is higher, %@ tends to be higher.", markerName, signalName)
 }
 
 @Composable
@@ -738,7 +748,7 @@ private fun correlationColor(r: Double): Color {
 /** A correlation from the core (`CoreStats`) and whether the app's one rule calls it clear. */
 private data class LabCorrelation(val r: Double, val n: Int, val clear: Boolean)
 
-private val labDayFmt = SimpleDateFormat("d MMM yyyy", Locale.US)
+private val labDayFmt = SimpleDateFormat(displayDatePattern("dMMMyyyy"), Locale.getDefault())
 private fun labDayLabel(epochSeconds: Long): String = labDayFmt.format(Date(epochSeconds * 1000L))
 
 /** "yyyy-MM-dd" parser + "d MMM yyyy" render, both pinned to UTC, so a stored day key renders the same
@@ -747,7 +757,7 @@ private fun labDayLabel(epochSeconds: Long): String = labDayFmt.format(Date(epoc
 private val labDayKeyParser = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
     timeZone = java.util.TimeZone.getTimeZone("UTC")
 }
-private val labDayKeyFmt = SimpleDateFormat("d MMM yyyy", Locale.US).apply {
+private val labDayKeyFmt = SimpleDateFormat(displayDatePattern("dMMMyyyy"), Locale.getDefault()).apply {
     timeZone = java.util.TimeZone.getTimeZone("UTC")
 }
 private fun labDayFromKey(day: String): String =

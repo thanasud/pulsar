@@ -566,9 +566,11 @@ below your heart rate; it never paces below a safe rate and is not cardiac contr
 
 ### Trends, insights and journal
 
-**Trends.** Range from a week to all, a Charge chart, daily signals (HRV, resting HR, Effort), a Charge year
-heat strip and a weekly digest with week-over-week changes. **Export trends report** makes a one-page PDF on
-the device. **Weekly report** (Health › Weekly report) shows the week in figures against last week,
+**Trends.** How you are developing, over a range from a week to all: one sentence, then Charge, Effort and Rest
+in one chart from 0 to 100 with what happened in it (another strap, a gap, being ill, another time zone), or the
+weekly balance between Effort and Charge. Below it what moved further than it usually does, every measure before and now, the
+week's HRV, slow values over twelve months, the average by weekday, a Charge and wear calendar and every week back
+to the first. **Export trends report** makes a one-page PDF on the device. **Weekly report** (Health › Weekly report) shows the week in figures against last week,
 highlights, Charge per day, sleep against need, load and goals, plus the coach's weekly review if the coach
 is on.
 

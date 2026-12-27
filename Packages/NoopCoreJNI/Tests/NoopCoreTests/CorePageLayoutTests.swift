@@ -26,9 +26,16 @@ final class CorePageLayoutTests: XCTestCase {
         XCTAssertEqual(training.orderKey, "forge.training.sectionOrder")
         XCTAssertTrue(training.isDefault)
         let sleep = try await call("page.layout.resolve", ["page": "sleep"])
-        XCTAssertEqual(sleep.visible, ["night", "details", "tonight", "history"])
+        XCTAssertEqual(sleep.visible, ["stages", "week", "night", "details", "tonight", "history"])
         let health = try await call("page.layout.resolve", ["page": "health"])
         XCTAssertEqual(health.hiddenKey, "forge.health.hiddenSections")
+    }
+
+    func testSavedWeekFirstSleepLayoutSurvivesNewDefault() async throws {
+        let saved = ["week", "stages", "night", "details", "tonight", "history"]
+        let result = try await call("page.layout.resolve", ["page": "sleep", "order": saved])
+        XCTAssertEqual(result.visible, saved)
+        XCTAssertFalse(result.isDefault)
     }
 
     func testMoveStepAndHide() async throws {

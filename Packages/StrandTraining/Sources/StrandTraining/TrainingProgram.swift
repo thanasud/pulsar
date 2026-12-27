@@ -115,10 +115,13 @@ public struct TrainingProgramBlock: Codable, Equatable, Sendable {
     public var progression: BlockProgressionPolicy
     /// The local day the block started, which is the day the plan was activated. Nil until then.
     public var startedOn: String?
+    /// Sets that rise week by week per muscle until its upper bound or two bad signals (`VolumeRamp`). Nil: they do not.
+    public var volumeRamp: VolumeRampPlan?
 
     public init(weeks: Int = 8, deloadInFinalWeek: Bool = true, deloadEveryWeeks: Int? = nil,
                 deloadFactor: Double = 0.9, progression: BlockProgressionPolicy = .none,
-                startedOn: String? = nil) {
+                startedOn: String? = nil, volumeRamp: VolumeRampPlan? = nil) {
+        self.volumeRamp = volumeRamp
         self.weeks = min(52, max(1, weeks))
         self.deloadInFinalWeek = deloadInFinalWeek
         self.deloadEveryWeeks = deloadEveryWeeks.map { max(2, $0) }
@@ -276,5 +279,14 @@ public enum TrainingProgramEditing {
             if !mapped.isEmpty { out[entry.key] = mapped }
         }
         return (copy, copied)
+    }
+}
+
+public extension TrainingProgram {
+    /// The unnamed plan every store is born with to hold a wearer's routines (migration v90), while nothing is in it
+    /// yet: no plan anyone made, so no screen shows it as one and a newcomer still counts as having none.
+    func isUntouchedHolder(among routines: [TrainingRoutine]) -> Bool {
+        title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && origin == .own && block == nil && targets.isEmpty
+            && targets.intent == nil && schedule.values.allSatisfy(\.isEmpty) && !routines.contains { $0.programId == id || $0.programId == nil }
     }
 }

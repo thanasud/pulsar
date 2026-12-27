@@ -16,7 +16,7 @@ final class CoachToolSchemaTests: XCTestCase {
         let chatGPTTools = try XCTUnwrap(body["tools"] as? [[String: Any]])
         XCTAssertEqual(chatGPTTools.count, tools.count)
 
-        let geminiBody = GeminiClient.requestBody(systemPrompt: "", contents: [], tools: tools)
+        let geminiBody = GeminiClient.requestBody(model: "test", systemPrompt: "", contents: [], tools: tools)
         let geminiToolGroups = try XCTUnwrap(geminiBody["tools"] as? [[String: Any]])
         let geminiTools = try XCTUnwrap(geminiToolGroups.first?["functionDeclarations"] as? [[String: Any]])
         XCTAssertEqual(geminiTools.count, tools.count)

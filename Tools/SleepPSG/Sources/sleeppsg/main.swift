@@ -27,7 +27,7 @@ while let k = it.next() {
     case "--seed": a.seed = UInt64(it.next() ?? "") ?? a.seed
     case "-h", "--help":
         print("""
-        usage: sleeppsg --dataset <sleep-accel root> [--section all|port|baseline|strata|rem|variants|priors|restless]
+        usage: sleeppsg --dataset <sleep-accel root> [--section all|port|baseline|strata|rem|variants|priors|restless|edges]
                         [--subjects N] [--csv <path>] [--seed <n>]
 
           --dataset   PhysioNet sleep-accel v1.0.0, extracted. See README.md for the download step and the
@@ -95,6 +95,36 @@ guard let root = SleepAccel.resolveRoot(datasetArg) else {
 
 var ids = SleepAccel.subjectIDs(root: root)
 if let n = a.subjects { ids = Array(ids.prefix(n)) }
+if a.section == "edges" {
+    func detect(_ n: EdgeNight, _ g: [GravitySample], _ m: SleepStager.Method) -> [SleepSession] {
+        SleepStager.detectSleep(hr: n.hr, rr: n.rr, gravity: g, tzOffsetSeconds: 0, method: m)
+    }
+    func trimmed(_ n: EdgeNight, _ g: [GravitySample], _ p: HeartRateEdgeTrim.Params) -> [SleepSession] {
+        detect(n, g, .v3).map { s in
+            HeartRateEdgeTrim.apply(s, bounds: HeartRateEdgeTrim.trimmedBounds(start: s.start, end: s.end, hr: n.hr, params: p))
+        }
+    }
+    var variants: [Edges.Variant] = [("v3 (default)", { detect($0, $1, .v3) })]
+    variants.append(("v3+trim standard", { trimmed($0, $1, .standard) }))
+    // Diagnosis only (which edge carries the gain and the harm), not a tuning step.
+    variants.append(("trim onset only", { n, g in detect(n, g, .v3).map { s in
+        let b = HeartRateEdgeTrim.trimmedBounds(start: s.start, end: s.end, hr: n.hr)
+        return HeartRateEdgeTrim.apply(s, bounds: (b.start, s.end)) } }))
+    variants.append(("trim end only", { n, g in detect(n, g, .v3).map { s in
+        let b = HeartRateEdgeTrim.trimmedBounds(start: s.start, end: s.end, hr: n.hr)
+        return HeartRateEdgeTrim.apply(s, bounds: (s.start, b.end)) } }))
+    if ProcessInfo.processInfo.environment["EDGES_SWEEP"] != nil {
+        for rise in [0.06, 0.08, 0.12, 0.15] {
+            for sustain in [3, 5, 10] {
+                var p = HeartRateEdgeTrim.Params.standard
+                p.riseFraction = rise; p.sustainMin = sustain
+                variants.append(("trim r\(rise) s\(sustain)", { trimmed($0, $1, p) }))
+            }
+        }
+    }
+    Edges.run(root: root, ids: ids, variants: variants)
+    exit(0)
+}
 // Loaded concurrently — the motion files run to tens of megabytes of text each and the read dominates the
 // whole run. Order is restored from `ids` afterwards so the report is identical however the threads finish.
 var loaded = [PSGSubject?](repeating: nil, count: ids.count)

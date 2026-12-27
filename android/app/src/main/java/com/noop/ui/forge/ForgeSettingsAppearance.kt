@@ -2,6 +2,7 @@ package com.noop.ui.forge
 
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import com.noop.ingest.WhoopCsvExporter
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -138,7 +139,6 @@ import com.noop.ble.PuffinExperiment
 import com.noop.core.CoreShadow
 import com.noop.push.SelfHostedPushScreen
 import com.noop.ui.AppViewModel
-import com.noop.ui.AutomationsScreen
 import com.noop.ui.CardAppearance
 import com.noop.ui.BackupSyncScreen
 import com.noop.ui.ClassicSettingsCard
@@ -196,6 +196,7 @@ internal val ForgeColorProfile.settingsLabelRes: Int
 @Composable
 internal fun LanguageUnitsSection(context: Context, change: (() -> Unit) -> Unit) {
     val language = AppLanguagePrefs.selected(context)
+    val scope = rememberCoroutineScope()
     val systemDefault = stringResource(R.string.settings_language_system)
     SettingsCard(title = stringResource(R.string.settings_language), blurb = null) {
         SettingRow(stringResource(R.string.settings_language)) {
@@ -204,8 +205,10 @@ internal fun LanguageUnitsSection(context: Context, change: (() -> Unit) -> Unit
                        onSelect = { option ->
                            if (option != language) {
                                // Every string switches at once by recreating the activity, as the classic row does.
-                               AppLanguagePrefs.set(context, option)
-                               context.hostingActivity()?.recreate()
+                               scope.launch {
+                                   withContext(NonCancellable) { AppLanguagePrefs.set(context, option) }
+                                   context.hostingActivity()?.recreate()
+                               }
                            }
                        })
         }
@@ -217,8 +220,10 @@ internal fun LanguageUnitsSection(context: Context, change: (() -> Unit) -> Unit
             ToggleRow(stringResource(R.string.score_names_in_my_language), stringResource(R.string.score_names_in_my_language_detail),
                       checked = named, onChange = { on ->
                           named = on
-                          com.noop.ui.ScoreNames.set(context, on)
-                          context.hostingActivity()?.recreate()
+                          scope.launch {
+                              withContext(NonCancellable) { com.noop.ui.ScoreNames.set(context, on) }
+                              context.hostingActivity()?.recreate()
+                          }
                       })
         }
         RowDivider()
@@ -233,15 +238,20 @@ internal fun LanguageUnitsSection(context: Context, change: (() -> Unit) -> Unit
         SettingsChoiceRow(
             stringResource(R.string.l10n_settings_screen_clock_04f6b3ea), Icons.Rounded.AccessTime,
             listOf(ClockFormatPreference.SYSTEM, ClockFormatPreference.TWELVE_HOUR, ClockFormatPreference.TWENTY_FOUR_HOUR),
-            clock, clockLabel,
-        ) { change { ClockPrefs.setPreference(context, it) } }
+            clock, clockLabel, tint = MenuTopic.device.color(),
+        ) {
+            change { ClockPrefs.setPreference(context, it) }
+            // The core writes times too (a letter, "last seen at"), so it learns the choice at once.
+            scope.launch { withContext(NonCancellable) { AppLanguagePrefs.applyToCore(context) } }
+        }
         RowDivider()
         // The first day of the week (iOS `TrainingWeekStart`): training, the weekly review and the week strips follow it.
         val weekLabel: @Composable (Boolean) -> String = { stringResource(if (it) R.string.fsp4_sunday else R.string.fsp4_monday) }
         SettingsChoiceRow(
             stringResource(R.string.fsp4_week_start), Icons.Rounded.CalendarToday,
             listOf(false, true),
-            WeekStartPrefs.sundayFirst(context), weekLabel,
+            // no topic of its own; a free hue for the calendar
+            WeekStartPrefs.sundayFirst(context), weekLabel, tint = MenuHue.yellow.color(),
         ) { change { WeekStartPrefs.set(context, it) } }
         Text(stringResource(R.string.fsp4_week_start_note), style = Forge.type.caption, color = Forge.colors.textSecondary)
     }
@@ -253,7 +263,7 @@ internal fun LanguageUnitsSection(context: Context, change: (() -> Unit) -> Unit
         SettingsChoiceRow(
             stringResource(R.string.units_body_measurements), Icons.Rounded.Straighten,
             listOf(UnitSystem.METRIC, UnitSystem.IMPERIAL),
-            UnitPrefs.system(context), bodyLabel,
+            UnitPrefs.system(context), bodyLabel, tint = MenuTopic.body.color(),
         ) { change { NoopPrefs.setUnitSystem(context, it) } }
         RowDivider()
         val distanceLabel: @Composable (UnitSystem) -> String = {
@@ -262,7 +272,7 @@ internal fun LanguageUnitsSection(context: Context, change: (() -> Unit) -> Unit
         SettingsChoiceRow(
             stringResource(R.string.units_exercise_distance_pace), Icons.Rounded.DirectionsRun,
             listOf(UnitSystem.METRIC, UnitSystem.IMPERIAL),
-            UnitPrefs.distanceSystem(context), distanceLabel,
+            UnitPrefs.distanceSystem(context), distanceLabel, tint = MenuTopic.training.color(),
         ) { change { NoopPrefs.setDistanceUnitSystem(context, it) } }
         RowDivider()
         // Unset follows the body measurements, which is what the first choice says.
@@ -278,7 +288,8 @@ internal fun LanguageUnitsSection(context: Context, change: (() -> Unit) -> Unit
         SettingsChoiceRow(
             stringResource(R.string.l10n_settings_screen_temperature_0a9062a9), Icons.Rounded.Thermostat,
             listOf("", TemperatureUnit.CELSIUS.raw, TemperatureUnit.FAHRENHEIT.raw),
-            temperatureRaw, temperatureLabel,
+            // no topic of its own; warmth in a free hue
+            temperatureRaw, temperatureLabel, tint = MenuHue.red.color(),
         ) { change { NoopPrefs.setTemperatureUnit(context, TemperatureUnit.fromRaw(it)) } }
         RowDivider()
         val skinLabel: @Composable (SkinTempDisplay.Kind) -> String = {
@@ -288,14 +299,16 @@ internal fun LanguageUnitsSection(context: Context, change: (() -> Unit) -> Unit
         SettingsChoiceRow(
             stringResource(R.string.l10n_settings_screen_skin_temperature_fc103030), Icons.Rounded.TouchApp,
             listOf(SkinTempDisplay.Kind.ABSOLUTE, SkinTempDisplay.Kind.DEVIATION),
-            UnitPrefs.skinTempPreferred(context), skinLabel,
+            // body pink is the measurements'; skin temperature is read through the night
+            UnitPrefs.skinTempPreferred(context), skinLabel, tint = MenuTopic.sleep.color(),
         ) { change { NoopPrefs.setSkinTempDisplay(context, it) } }
         RowDivider()
         val effortLabel: @Composable (EffortScale) -> String = { if (it == EffortScale.HUNDRED) "0–100" else "0–21" }
         SettingsChoiceRow(
             stringResource(R.string.l10n_settings_screen_effort_scale_81afa9ef), Icons.Rounded.Speed,
             listOf(EffortScale.HUNDRED, EffortScale.WHOOP),
-            UnitPrefs.effortScale(context), effortLabel,
+            // training orange is distance's; how a score is shown is the coach's subject
+            UnitPrefs.effortScale(context), effortLabel, tint = MenuTopic.coach.color(),
         ) { change { UnitPrefs.setEffortScale(context, it) } }
     }
 }
@@ -322,10 +335,15 @@ internal enum class ThemePresetChoice(val labelRes: Int, val accent: String, val
 /** A choice from a menu: the current one in the accent, the options under it (iOS's `.pickerStyle(.menu)`). */
 @Composable
 internal fun <T> MenuPicker(current: String, options: List<T>, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
-    var open by remember { mutableStateOf(false) }
+    MenuPicker(true, current, options, label, onSelect)
+}
+
+@Composable
+internal fun <T> MenuPicker(enabled: Boolean, current: String, options: List<T>, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
+    var open by remember(enabled) { mutableStateOf(false) }
     Box {
-        Text(current, style = Forge.type.body, color = Forge.colors.accent,
-             modifier = Modifier.clickable(role = Role.Button) { open = true }.padding(vertical = 8.dp))
+        Text(current, style = Forge.type.body, color = if (enabled) Forge.colors.accent else Forge.colors.textTertiary,
+             modifier = Modifier.clickable(enabled = enabled, role = Role.Button) { open = true }.padding(vertical = 8.dp))
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { option -> DropdownMenuItem(text = { Text(label(option)) }, onClick = { open = false; onSelect(option) }) }
         }
@@ -550,38 +568,6 @@ private fun ScoreRingsRow(change: (() -> Unit) -> Unit) {
          modifier = Modifier.padding(bottom = ForgeMetrics.space2))
 }
 
-/** The iOS Settings › Dashboard card: which dashboard Today shows, and for Trends its four metric slots. */
-@Composable
-private fun DashboardStyleSection(change: (() -> Unit) -> Unit) {
-    val context = LocalContext.current
-    var style by remember { mutableStateOf(DashboardStylePrefs.style(context)) }
-    val ids = DashboardStylePrefs.STYLES
-    // One list names the styles; the labels come from it, so a reorder cannot label a style wrongly.
-    val labels = ids.map { stringResource(DashboardStylePrefs.labelRes(it)) }
-    SettingsCard(title = stringResource(R.string.forge_db_style), blurb = null) {
-        SettingRow(stringResource(R.string.forge_db_style)) {
-            ReportPicker(labels[ids.indexOf(style).coerceAtLeast(0)], labels) { i ->
-                change { DashboardStylePrefs.set(context, ids[i]); style = ids[i] }
-            }
-        }
-        if (style == "trends") {
-            val slotLabels = listOf(R.string.forge_db_slot1, R.string.forge_db_slot2, R.string.forge_db_slot3, R.string.forge_db_slot4)
-            val cards = com.noop.ui.DashboardCard.entries
-            val titles = cards.map { stringResource(it.titleRes) }
-            val chosen = remember { mutableStateOf(TrendsMetricSlots.slots(context)) }
-            TrendsMetricSlots.KEYS.forEachIndexed { i, key ->
-                RowDivider()
-                SettingRow(stringResource(slotLabels[i])) {
-                    ReportPicker(titles[cards.indexOf(chosen.value[i]).coerceAtLeast(0)], titles) { k ->
-                        change { NoopPrefs.of(context).edit().putString(key, cards[k].raw).apply()
-                                 chosen.value = chosen.value.toMutableList().also { it[i] = cards[k] } }
-                    }
-                }
-            }
-        }
-    }
-}
-
 /**
  * The iOS "Cards on Today" card: water gates the water card, its page and hydration goals; the journal switch gates
  * the journal card. Its Dashboard card is above it.
@@ -596,7 +582,6 @@ internal fun TodayCardsSection(change: (() -> Unit) -> Unit) {
         ToggleRow(stringResource(R.string.forge_settings_journal_card), stringResource(R.string.forge_settings_journal_card_detail),
                   NoopPrefs.journalReminderEnabled(context)) { on -> change { NoopPrefs.setJournalReminderEnabled(context, on) } }
     }
-    SettingsCard(title = stringResource(R.string.journal_reminder_title), blurb = null) { JournalReminderRows() }
     // The coach's entry on Today (banner, floating button, its corner), moved here from the coach settings as on iOS.
     if (com.noop.ui.NoopPrefs.coachEnabled(context)) {
         com.noop.ui.CoachTodayCard(vm = androidx.lifecycle.viewmodel.compose.viewModel<com.noop.ui.CoachViewModel>())

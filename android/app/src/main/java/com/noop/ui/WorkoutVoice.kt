@@ -187,18 +187,18 @@ class WorkoutVoice(context: Context) {
                                                 android.app.NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) })
             val pending = android.app.PendingIntent.getActivity(app, 0, appLaunchIntent(app),
                 android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
-            n.notify(WARNING_ID, 0, androidx.core.app.NotificationCompat.Builder(app, WARNING_CHANNEL)
+            com.noop.notif.WristNotifications.post(app, WARNING_ID, 0, androidx.core.app.NotificationCompat.Builder(app, WARNING_CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_heart).setContentTitle(r.getString(R.string.wv_warnings)).setContentText(text)
                 .setContentIntent(pending).setAutoCancel(true).setSilent(true).build())
         }
     }
 
     /** Clears a warning notification once the workout is over. */
-    fun clearWarning() { runCatching { androidx.core.app.NotificationManagerCompat.from(app).cancel(WARNING_ID, 0) } }
+    fun clearWarning() { runCatching { com.noop.notif.WristNotifications.cancel(app, 0, WARNING_ID) } }
 
-    private companion object {
+    internal companion object {
         const val WARNING_CHANNEL = "noop_workout_warnings"
-        const val WARNING_ID = "noop-live-workout-warning"
+        private const val WARNING_ID = "noop-live-workout-warning"
     }
 
     fun shutdown() { tts?.shutdown(); tts = null; ready = false }

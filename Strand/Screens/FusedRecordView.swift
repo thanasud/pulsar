@@ -440,7 +440,7 @@ enum FusionFormat {
         case .hrv:
             return "\(Int(v.rounded())) ms"
         case .spo2:
-            return "\(Int(v.rounded()))%"
+            return UnitFormatter.percent(v)
         case .skinTemp:
             // #111/#622: this column is BIMODAL — CSV/Health imports carry an ABSOLUTE wrist °C (~30-35),
             // the live BLE pipeline a signed DEVIATION from baseline. Fusion is the one screen that can
@@ -456,16 +456,19 @@ enum FusionFormat {
             return "\(integerGrouped(v)) kcal"
         case .other:
             // Unknown unit: a trimmed number, no fake unit.
-            return v == v.rounded() ? "\(Int(v))" : String(format: "%.1f", v)
+            return v == v.rounded() ? "\(Int(v))" : UnitFormatter.localizedMark(String(format: "%.1f", v))
         }
     }
 
-    /// "8,420" — grouped integer.
-    private static func integerGrouped(_ v: Double) -> String {
+    private static let integerFormatter: NumberFormatter = {
         let f = NumberFormatter()
         f.numberStyle = .decimal
         f.maximumFractionDigits = 0
-        return f.string(from: NSNumber(value: v.rounded())) ?? "\(Int(v.rounded()))"
+        return f
+    }()
+    /// "8,420" — grouped integer.
+    private static func integerGrouped(_ v: Double) -> String {
+        integerFormatter.string(from: NSNumber(value: v.rounded())) ?? "\(Int(v.rounded()))"
     }
 
     /// "7h 12m" from a minutes value; "52m" under an hour; "0m" for nothing.

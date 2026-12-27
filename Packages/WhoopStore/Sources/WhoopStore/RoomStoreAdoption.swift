@@ -89,6 +89,9 @@ extension RoomStoreAdoption {
             }
             let mainTables = Set(try String.fetchAll(db, sql: "SELECT name FROM main.sqlite_master WHERE type = 'table'"))
             let rawStart = try rawStartByStrap(db, roomTables: roomTables)
+            // The straps this copies in were paired long ago, however new their rows are here.
+            let lastPairing = try Int64.fetchOne(db, sql: "SELECT MAX(id) FROM main.strapPairing") ?? 0
+            defer { try? db.execute(sql: "DELETE FROM main.strapPairing WHERE id > ?", arguments: [lastPairing]) }
 
             for table in sharedTables where roomTables.contains(table) {
                 guard mainTables.contains(table) else { report.skipped[table] = "noCoreTable"; continue }

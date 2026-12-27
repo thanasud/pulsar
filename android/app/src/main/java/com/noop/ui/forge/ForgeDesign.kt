@@ -95,6 +95,9 @@ object ForgeDesign {
     /** Set by Today's "What changed" card: the Health tab it selects opens Trends over itself, once. */
     var openTrends by mutableStateOf(false)
 
+    /** Set by the search: the page the Training tab it selects opens, once (`MoreDest.trainingPage`). */
+    var openTraining by mutableStateOf<String?>(null)
+
     fun set(context: Context, on: Boolean) {
         context.getSharedPreferences(NoopPrefs.NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
         preview = on

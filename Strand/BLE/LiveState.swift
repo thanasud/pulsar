@@ -4,6 +4,7 @@ import StrandAnalytics
 import WhoopProtocol
 import WhoopStore
 import OuraProtocol
+import StrandCore
 
 /// Observable snapshot of the live connection + biometric state, driven by FrameRouter
 /// (from decoded frames) and BLEManager (from CoreBluetooth callbacks).
@@ -13,8 +14,14 @@ public final class LiveState: ObservableObject {
     @Published public var connected: Bool = false {
         // When the current link came up, for `StrapSyncHealth`: a new link gets time to offload before a missing
         // history counts. Set here rather than at each of the write sites, so none can forget it.
-        didSet { if connected != oldValue { connectedAt = connected ? Date() : nil } }
+        didSet {
+            guard connected != oldValue else { return }
+            connectedAt = connected ? Date() : nil
+            onLinkChange?(connected)
+        }
     }
+    /// Told when a link comes up or ends (`BLEManager.noteLink`), for the same reason as above.
+    var onLinkChange: ((Bool) -> Void)?
     public private(set) var connectedAt: Date?
     // NOTE: do NOT auto-clear `pairingHint` when `bonded` flips true. On a 5/MG, `bonded` is also set by
     // the live-HR shortcut (BLEManager — HR over the unbonded standard profile), so clearing the hint
@@ -367,6 +374,10 @@ public final class LiveState: ObservableObject {
     /// cleared on disconnect so a stale version can't outlive the link. Twin of the Android
     /// LiveState.strapFirmware.
     @Published public var strapFirmware: String? = nil
+    /// The lock state the strap reported in its revision-3 hello (`HelloLockState`): "locked", "unlocked" or
+    /// "not_initialised"; nil until a 5/MG answers it, and cleared on disconnect with the firmware. Twin of
+    /// the Android `LiveState.strapLockState`.
+    @Published public var strapLockState: String? = nil
     /// True while a user-initiated reboot (#166) is in flight — from sending REBOOT_STRAP until the strap
     /// reconnects (or the settle timeout gives up). Combined with `!connected` it drives the Devices
     /// card's transient "Reconnecting…" pill so the restart reads as intentional. Twin of the Android
@@ -583,6 +594,10 @@ public final class LiveState: ObservableObject {
     /// anyway, so persisting a stale error across launches would outlive its relevance.
     @Published public var lastSyncError: String? = nil
 
+    /// What the system last said about Bluetooth (`StrapRadioState`), written only by `BLEManager` from its central's
+    /// state updates. Setup and Today's strap warning name the cause from here; it ends with the next update.
+    @Published public var strapRadio: StrapRadioState = .unknown
+
     /// True while a historical offload session is running, so screens can say "Syncing strap
     /// history…" instead of presenting half-loaded data as final (#77).
     @Published public var backfilling = false
@@ -596,6 +611,9 @@ public final class LiveState: ObservableObject {
     /// Chunks acked during the current offload session — an honest progress signal (total pending is
     /// unknowable from the protocol, so a count, never a percent).
     @Published public var syncChunksThisSession: Int = 0
+    /// The newest record the history download has banked (`Backfiller.historyFrontierUnix`), set at each acked
+    /// chunk. With `strapRange` it gives the first sync's percent (`FirstWeekLine.historyPercent`). Display only.
+    @Published public var historyFrontierUnix: Int?
     /// A post-offload scoring pass is waiting out the chain or running. Twin of the Android
     /// `LiveState.analyzingHistory`, which has published this since its own pacing landed.
     ///
@@ -742,10 +760,14 @@ public final class LiveState: ObservableObject {
         rrSeq += 1
         let valid = intervals.filter { $0 > 0 }
         guard !valid.isEmpty else { return }
-        rrRecent.append(contentsOf: valid)
-        if rrRecent.count > recentLimit {
-            rrRecent.removeFirst(rrRecent.count - recentLimit)
+        // Built aside and assigned once: an append and a trim on the published array were two change
+        // notifications per packet, each a pass over every view that observes this object.
+        var recent = rrRecent
+        recent.append(contentsOf: valid)
+        if recent.count > recentLimit {
+            recent.removeFirst(recent.count - recentLimit)
         }
+        rrRecent = recent
     }
 
     /// Blank the live heart rate and the latest R-R packet while the link stays up: the strap reported itself

@@ -108,16 +108,18 @@ private class RingCache(val preparation: OrganicPreparation) {
  */
 @Composable
 fun OrganicRing(score: Double?, tint: Color, diameter: Dp, metric: OrganicMetric, modifier: Modifier = Modifier,
-                format: (Double) -> String = WHOLE_NUMBER) {
+                format: (Double) -> String = WHOLE_NUMBER, loading: Boolean = false) {
+    // `loading`: the first read has not come back (`ForgeLoadPhase.Loading`, wave 3). Every style then draws its quiet
+    // empty track without the dash, which would read as "no data" (iOS `ScoreRing.loading`).
     // Settings, Style, Rings: the classic or the coloured ring draws instead, everywhere a score ring is shown (iOS
     // `ScoreRing`).
     when (ScoreRingStyle.current) {
         ScoreRingStyle.Classic -> {
-            ClassicScoreRing(score, if (score == null) Forge.colors.missing else tint, diameter, modifier, format)
+            ClassicScoreRing(score, if (score == null) Forge.colors.missing else tint, diameter, modifier, format, loading)
             return
         }
         ScoreRingStyle.Colored -> {
-            ColoredScoreRing(score, metric, diameter, modifier, format)
+            ColoredScoreRing(score, metric, diameter, modifier, format, loading)
             return
         }
         ScoreRingStyle.Organic -> Unit
@@ -239,7 +241,7 @@ fun OrganicRing(score: Double?, tint: Color, diameter: Dp, metric: OrganicMetric
                 }
             }
         }
-        ScoreNumber(score, diameter, still, onLight, format)
+        ScoreNumber(score, diameter, still, onLight, format, loading)
     }
 }
 
@@ -262,7 +264,8 @@ private fun DrawScope.drawParticles(f: RingFrame, tint: Color, onLight: Boolean,
 
 /** The score in the middle: counts up to a new value, dark ink with a paper halo on light, a shadow on dark. */
 @Composable
-private fun ScoreNumber(score: Double?, diameter: Dp, still: Boolean, onLight: Boolean, format: (Double) -> String) {
+private fun ScoreNumber(score: Double?, diameter: Dp, still: Boolean, onLight: Boolean, format: (Double) -> String,
+                        loading: Boolean = false) {
     val colors = Forge.colors
     val shown by animateFloatAsState(
         targetValue = (score ?: 0.0).toFloat(),
@@ -271,7 +274,7 @@ private fun ScoreNumber(score: Double?, diameter: Dp, still: Boolean, onLight: B
     val size = with(LocalDensity.current) { (diameter * 0.27f).toSp() }
     val shadow = if (!onLight) Shadow(Color.Black.copy(alpha = 0.72f), Offset(0f, 2f), 8f)
                  else Shadow(Color.White.copy(alpha = 0.85f), Offset.Zero, 6f)
-    Text(if (score == null) DASH else format(shown.toDouble()),
+    Text(if (score == null) (if (loading) "" else DASH) else format(shown.toDouble()),
          style = Forge.type.heroNumber.copy(fontSize = size, shadow = shadow), textAlign = TextAlign.Center,
          color = if (!onLight) colors.onDark else colors.text, maxLines = 1,
          modifier = Modifier.requiredWidth(diameter * 0.62f))

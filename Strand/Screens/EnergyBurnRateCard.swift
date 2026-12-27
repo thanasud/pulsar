@@ -172,7 +172,10 @@ struct EnergyBurnRateCard: View {
         // ABOVE the plot area — into whatever is there. Without reserved space they landed on the
         // comparison selector. The padding is the space they are drawn in, not decoration.
         .padding(.top, raisedBands.isEmpty ? 26 : 52)
-        .accessibilityLabel(Text("Burn rate through the day, in kilocalories per minute"))
+        // The chart is one element, so the sessions marked over it are named with it.
+        .spokenChart(([String(localized: "Burn rate through the day, in kilocalories per minute")] + bands.map(spokenBand))
+                         .joined(separator: ". "),
+                     .dated(points.map { (date: date($0), value: $0.kcalPerMinute) }, as: .time), as: .number(decimals: 1))
     }
 
     /// The day's line and the session bands: the Liquid design's green, the new design's fire.
@@ -200,18 +203,19 @@ struct EnergyBurnRateCard: View {
         return raised
     }
 
+    private func spokenBand(_ band: EnergyTrainingBand) -> String {
+        WorkoutSource.localizedDisplaySport(band.sport) + ", " + [time(band.start), time(band.end)].joined(separator: "–")
+    }
+
     @ViewBuilder private func bandLabel(_ band: EnergyTrainingBand) -> some View {
         if NoopVisualStyle.skin == .forge {
             // The new design marks each session with its sport's icon: two captions side by side
-            // overlapped, an icon fits over every band. The words stay for VoiceOver.
+            // overlapped, an icon fits over every band. The words are in the chart's spoken title (`spokenBand`).
             let tint = AppleInspiredColors.role(forSport: band.sport).color
             WorkoutTypeIcon(workoutType: band.sport, size: 12, weight: .semibold, color: tint)
                 .frame(width: 24, height: 24)
                 .background(Circle().fill(StrandPalette.surfaceInset))
                 .overlay(Circle().strokeBorder(tint.opacity(0.55), lineWidth: 1))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: WorkoutSource.localizedDisplaySport(band.sport) + ", "
-                                         + [time(band.start), time(band.end)].joined(separator: "–")))
         } else if labelledBands.contains(band) {
             let timeRange = [time(band.start), time(band.end)].joined(separator: "–")
             VStack(spacing: 0) {

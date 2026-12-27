@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forge_a_loading">загрузка</string>
+    <string name="forge_a_below_target">ниже цели</string>
+    <string name="forge_a_within_target">в пределах цели</string>
+    <string name="forge_a_above_target">выше цели</string>
+    <string name="forge_a_opens_goals">Открывает «Цели»</string>
+    <string name="forge_a_hides_hint">Скрывает эту подсказку на сегодня</string>
+</resources>

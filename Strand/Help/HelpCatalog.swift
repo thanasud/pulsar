@@ -56,7 +56,7 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
         case .rings: return String(localized: "What Charge, Rest and Effort tell you")
         case .todayAdvice: return String(localized: "The advice for today")
         case .momentum: return String(localized: "What Momentum shows")
-        case .bell: return String(localized: "The bell and your notifications")
+        case .bell: return String(localized: "The bell and your Inbox")
         case .status: return String(localized: "Sick, injured or taking a break")
         case .logEntry: return String(localized: "Add an entry")
         case .strapWearCharge: return String(localized: "Wear, charge and sync your strap")
@@ -89,7 +89,7 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
         case .momentum:
             return String(localized: "Momentum gathers what stands out about you right now, such as a better night or a goal coming closer. Swipe a row on the tile to put it away for today; the Momentum page keeps everything.")
         case .bell:
-            return String(localized: "The bell at the top of Today glows orange when something new is waiting. Tap it to read your notifications.")
+            return String(localized: "The bell at the top of Today glows orange when something new is waiting. Tap it to open your Inbox.")
         case .status:
             return String(localized: "Tap the status under the date on Today to say you are sick, injured or on a break. NOOP then stops pushing you to train and reads your values with that in mind.")
         case .logEntry:

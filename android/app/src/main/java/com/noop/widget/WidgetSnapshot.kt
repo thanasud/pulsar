@@ -5,7 +5,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.glance.LocalContext
 import androidx.glance.appwidget.updateAll
 import com.noop.ui.TodayScores
@@ -60,6 +60,17 @@ data class WidgetSnapshot(
     val stressDay: Long? = null,
     /** Wall-clock millis of the last push, so the widget can show honest staleness. */
     val updatedAtMs: Long = 0L,
+    /** The night a carried Charge and a carried Rest come from (`TodayScores.Scores.chargeCarriedDay`,
+     *  `restCarriedDay`, `yyyy-MM-dd`), null for today's own; written by a producer, so a widget can name the age. */
+    val chargeDay: String? = null,
+    val restDay: String? = null,
+    /** How old the Charge and the rings together are, in the watch's and the iPhone widgets' words (`ScoreFreshness`
+     *  through `widgets.scoreAge`), null while they are today's. Filled by `load` only, never stored. */
+    val chargeAge: String? = null,
+    val scoresAge: String? = null,
+    /** While Charge is still learning its baseline, the nights it needs before the first one, so a widget says when
+     *  instead of an empty score. Filled by `load`: the store keeps it itself, producers do not send it. */
+    val chargeNightsLeft: Int? = null,
 )
 
 /**
@@ -92,18 +103,35 @@ object WidgetSnapshotStore {
     /** The unrounded Effort (#114), beside the rounded `effort` the rings draw. */
     private const val KEY_EFFORT_SCORE = "effortScore"
     private const val KEY_ALIVE_AT = "aliveAt"
+    /** When the rings were last brought up to date (a push or a read from the core), and the carried nights' days. */
+    private const val KEY_SCORES_AT = "scoresAt"
+    private const val KEY_CHARGE_DAY = "chargeDay"
+    private const val KEY_REST_DAY = "restDay"
+    /** The nights left until the first Charge, and the logical day they were counted on. */
+    private const val KEY_CHARGE_NIGHTS = "chargeNightsLeft"
+    private const val KEY_CHARGE_NIGHTS_DAY = "chargeNightsLeftDay"
 
     /** Moves on every write, so a widget Glance is already composing reads the new numbers too: `updateAll` on a
      *  running Glance session does not call `provideGlance` again. */
     private val revision = MutableStateFlow(0L)
 
-    /** The stored snapshot, read again after every write. Call inside `provideContent`. */
+    /** The stored snapshot a widget starts with: read before `provideContent`, for [current]. */
+    suspend fun first(context: Context): WidgetSnapshot = withContext(Dispatchers.IO) {
+        // A corrupt pref must degrade to the empty-state widget, not throw.
+        runCatching { load(context) }.getOrDefault(WidgetSnapshot())
+    }
+
+    /**
+     * The stored snapshot, read again after every write. Call inside `provideContent` with [first]'s answer. Glance
+     * composes on the main thread and [load] asks the core how old the scores are, so the read runs beside the
+     * composition and the widget keeps what it shows until then.
+     */
     @Composable
-    fun current(): WidgetSnapshot {
+    fun current(atStart: WidgetSnapshot): WidgetSnapshot {
         val context = LocalContext.current
         val rev by revision.collectAsState()
-        // A corrupt pref must degrade to the empty-state widget, not throw mid-compose.
-        return remember(rev) { runCatching { load(context) }.getOrDefault(WidgetSnapshot()) }
+        val shown by produceState(atStart, rev) { value = first(context) }
+        return shown
     }
 
     /**
@@ -113,9 +141,18 @@ object WidgetSnapshotStore {
      */
     suspend fun scoresToShow(context: Context): TodayScores.Scores? = withContext(Dispatchers.IO) {
         if (!com.noop.core.SwiftCore.available) return@withContext null
-        TodayScores.current(context) ?: load(context).let {
+        TodayScores.current(context)?.also { noteNightsLeft(context, it.chargeNightsLeft) } ?: load(context).let {
             TodayScores.Scores(it.recoveryPct?.toDouble(), it.effortPct?.toDouble(), it.restPct?.toDouble())
         }
+    }
+
+    /** Keeps the nights left beside the scores, written only when they moved: both producers and a redraw read them. */
+    private fun noteNightsLeft(context: Context, nights: Int?) {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val today = logicalDayNow().toEpochDay()
+        if (prefs.getInt(KEY_CHARGE_NIGHTS, -1) == (nights ?: -1) &&
+            prefs.getLong(KEY_CHARGE_NIGHTS_DAY, Long.MIN_VALUE) == today) return
+        prefs.edit().putInt(KEY_CHARGE_NIGHTS, nights ?: -1).putLong(KEY_CHARGE_NIGHTS_DAY, today).apply()
     }
 
     /**
@@ -124,14 +161,46 @@ object WidgetSnapshotStore {
      */
     suspend fun refreshScores(context: Context) {
         val scores = runCatching { withContext(Dispatchers.IO) { TodayScores.current(context) } }.getOrNull() ?: return
+        noteNightsLeft(context, scores.chargeNightsLeft)
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putInt("recovery", scores.charge?.roundToInt() ?: -1)
             .putInt("rest", scores.rest?.roundToInt() ?: -1)
             .putInt("effort", scores.effort?.roundToInt() ?: -1)
             .putFloat(KEY_EFFORT_SCORE, scores.effort?.toFloat() ?: -1f)
             .putLong(KEY_SCORE_DAY, logicalDayNow().toEpochDay())
+            .putLong(KEY_SCORES_AT, System.currentTimeMillis())
+            .putString(KEY_CHARGE_DAY, scores.chargeCarriedDay)
+            .putString(KEY_REST_DAY, scores.restCarriedDay)
             .apply()
         revision.update { it + 1 }
+    }
+
+    /** What the ring widgets were last sent by [refreshRings]. */
+    @Volatile private var ringsSent: String? = null
+
+    /**
+     * The scores read again after the store took in new data ([WidgetRefresh]) and the widgets that draw them redrawn
+     * when one changed: without a connected strap no producer pushes, so a night from Health Connect or a late pass
+     * waited for the app. Ends at once when none of those widgets is placed. Blocking reads; call off the main thread.
+     */
+    suspend fun refreshRings(context: Context) {
+        val app = context.applicationContext
+        val manager = GlanceAppWidgetManager(app)
+        suspend fun placed(kind: Class<out androidx.glance.appwidget.GlanceAppWidget>) =
+            runCatching { manager.getGlanceIds(kind).isNotEmpty() }.getOrDefault(false)
+        val standard = placed(NoopGlanceWidget::class.java)
+        val compact = placed(NoopCompactGlanceWidget::class.java)
+        val rings = placed(RingsGlanceWidget::class.java) || placed(ForgeTodayGlanceWidget::class.java)
+        if (!standard && !compact && !rings) return
+        refreshScores(app)
+        val shown = load(app)
+        val key = "${shown.recoveryPct}|${shown.restPct}|${effortTenths(shown)}|${shown.chargeAge}|${shown.scoresAge}|" +
+            "${shown.chargeNightsLeft}"
+        if (key == ringsSent) return
+        ringsSent = key
+        if (standard) runCatching { NoopGlanceWidget().updateAll(app) }
+        if (compact) runCatching { NoopCompactGlanceWidget().updateAll(app) }
+        if (rings) DayWidgets.redrawRings(app)
     }
 
     suspend fun push(context: Context, snap: WidgetSnapshot) {
@@ -323,6 +392,9 @@ object WidgetSnapshotStore {
             .putLong("updatedAt", snap.updatedAtMs)
             .putLong(KEY_ALIVE_AT, snap.updatedAtMs)
             .putLong(KEY_SCORE_DAY, logicalDayNow().toEpochDay())
+            .putLong(KEY_SCORES_AT, snap.updatedAtMs)
+            .putString(KEY_CHARGE_DAY, snap.chargeDay)
+            .putString(KEY_REST_DAY, snap.restDay)
         // Retain the last live HR across a quiet patch: only overwrite `hr`/`hrAt` when this push carries a
         // live sample; a null-HR push (strap quiet / mid-reconnect) leaves the last reading in place, and
         // `hrLive` records that the retained value is now a carry-over so the widget dims it (see HrDisplay).
@@ -351,6 +423,11 @@ object WidgetSnapshotStore {
         revision.update { it + 1 }
     }
 
+    /** The nights left a widget may name: none beside a Charge, and none counted on an earlier day, since a night may
+     *  have passed. */
+    internal fun nightsLeftToShow(recovery: Int?, stored: Int, countedOn: Long, today: Long): Int? =
+        stored.takeIf { recovery == null && it > 0 && countedOn == today }
+
     fun load(context: Context): WidgetSnapshot {
         val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         // Resolved ONCE. Asking twice let the two stress fields straddle midnight and disagree, the
@@ -362,13 +439,30 @@ object WidgetSnapshotStore {
             live = p.getBoolean("hrLive", false),
             nowMs = System.currentTimeMillis(),
         )
+        // How old the rings are, by the rule the iPhone widgets and the watch use (`ScoreFreshness`, through the
+        // core): past about a day and a half they state no score at all and name the age instead. Without a core,
+        // or before anything was stored, no age is claimed.
+        val scoresAt = p.getLong(KEY_SCORES_AT, p.getLong("updatedAt", 0L))
+        val storedAny = p.getInt("recovery", -1) >= 0 || p.getInt("rest", -1) >= 0
+        val ages = if (scoresAt > 0L && storedAny) runCatching {
+            com.noop.core.CoreWidgetAge.read(
+                scoreDay = p.getLong(KEY_SCORE_DAY, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }
+                    ?.let { java.time.LocalDate.ofEpochDay(it).toString() },
+                chargeDay = p.getString(KEY_CHARGE_DAY, null), restDay = p.getString(KEY_REST_DAY, null),
+                asOfSec = scoresAt / 1000,
+            )
+        }.getOrNull() else null
+        val stale = ages?.stale == true
         // Effort belongs to one day; Charge and Rest are carried as Today carries them.
         val effortPct = p.getInt("effort", -1).takeIf {
-            it >= 0 && p.getLong(KEY_SCORE_DAY, Long.MIN_VALUE) == logicalDayNow().toEpochDay()
+            it >= 0 && !stale && p.getLong(KEY_SCORE_DAY, Long.MIN_VALUE) == logicalDayNow().toEpochDay()
         }
+        val recovery = p.getInt("recovery", -1).takeIf { it >= 0 && !stale }
         return WidgetSnapshot(
-            recoveryPct = p.getInt("recovery", -1).takeIf { it >= 0 },
-            restPct = p.getInt("rest", -1).takeIf { it >= 0 },
+            recoveryPct = recovery,
+            chargeNightsLeft = nightsLeftToShow(recovery, p.getInt(KEY_CHARGE_NIGHTS, -1),
+                countedOn = p.getLong(KEY_CHARGE_NIGHTS_DAY, Long.MIN_VALUE), today = logicalDayNow().toEpochDay()),
+            restPct = p.getInt("rest", -1).takeIf { it >= 0 && !stale },
             effortPct = effortPct,
             effortScore = effortPct?.let { pct ->
                 // A store from before #114 has no exact figure; the rounded one stands in for it.
@@ -399,6 +493,10 @@ object WidgetSnapshotStore {
             // anything that later treated the pair as writable state.
             stressDay = p.getLong(KEY_STRESS_DAY, Long.MIN_VALUE).takeIf { it == today },
             updatedAtMs = p.getLong("updatedAt", 0L),
+            chargeDay = p.getString(KEY_CHARGE_DAY, null),
+            restDay = p.getString(KEY_REST_DAY, null),
+            chargeAge = ages?.charge?.let { com.noop.core.CoreWidgetAge.words(context, it) },
+            scoresAge = ages?.scores?.let { com.noop.core.CoreWidgetAge.words(context, it) },
         )
     }
 }
@@ -486,7 +584,7 @@ internal object RenderedGate {
             "${visible.batteryPct}|${visible.connected}|${visible.heartRate}|" +
             "${visible.heartRateStale}|${visible.hrSeries.size}|${newest?.ts}|${newest?.bpm}|" +
             "${visible.stressSeries.size}|${newestStress?.ts}|${newestStress?.level}|" +
-            "$dark"
+            "${visible.scoresAge}|${visible.chargeAge}|${visible.chargeNightsLeft}|$dark"
         val differs = key != last
         last = key
         return differs

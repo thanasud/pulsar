@@ -50,7 +50,8 @@ struct ForgeLoadCalendar: View {
             }
             .font(StrandFont.subhead).foregroundStyle(ForgeColor.secondary)
             if loading {
-                ProgressView().frame(maxWidth: .infinity, minHeight: Self.laneHeight * 2)
+                ForgeLinesLoading(lines: 3)
+                    .frame(maxWidth: .infinity, minHeight: Self.laneHeight * 2, alignment: .leading)
             } else if let week {
                 let layout = LoadCalendarLayout(week)
                 chart(week, layout)
@@ -80,18 +81,24 @@ struct ForgeLoadCalendar: View {
                     .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).tint(ForgeColor.secondary)
                 }
             } else {
-                Text("Training data unavailable").font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                Text("Training couldn't be loaded just now. Your sessions are still saved; open this page again to retry.").font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
             }
         }
         .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.cardPadding)
         .task(id: "\(repo.refreshSeq)|\(offset)") { await load() }
     }
 
+<<<<<<< HEAD
     static func weekInterval(_ week: TrainingWeek) -> String? {
+=======
+    private static let intervalFormatter = DateIntervalFormatter()
+
+    private static func weekInterval(_ week: TrainingWeek) -> String? {
+>>>>>>> v13.2.0-dx
         guard let lastDay = week.days.last?.day,
               let start = TrainingFlagshipText.dayDate(week.start),
               let end = TrainingFlagshipText.dayDate(lastDay) else { return nil }
-        let formatter = DateIntervalFormatter()
+        let formatter = intervalFormatter
         formatter.locale = AppLanguage.activeLocale
         formatter.dateTemplate = Calendar.current.isDate(start, equalTo: end, toGranularity: .year) ? "MMMd" : "yMMMd"
         return formatter.string(from: start, to: end)

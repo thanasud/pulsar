@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import com.noop.core.StudioText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -75,13 +76,19 @@ import kotlin.math.roundToInt
 
 // MARK: - Window range (W / M / 3M / 6M / 1Y / ALL)
 
-private enum class ExploreRange(val days: Int?, val label: String, val windowName: String) {
-    Week(7, "W", "week"),
-    Month(30, "M", "month"),
-    Quarter(90, "3M", "quarter"),
-    Half(180, "6M", "6 months"),
-    Year(365, "1Y", "year"),
-    All(null, "ALL", "all time");
+private enum class ExploreRange(val days: Int?, private val labelKey: String, private val windowKey: String,
+                                private val titleKey: String) {
+    Week(7, "W", "week", "Last 7 days"),
+    Month(30, "M", "month", "Last 30 days"),
+    Quarter(90, "3M", "quarter", "Last 90 days"),
+    Half(180, "6M", "6 months", "Last 6 months"),
+    Year(365, "1Y", "year", "Last year"),
+    All(null, "ALL", "all time", "All history");
+
+    /** The picker's label, the window inside a sentence and the window as a line of its own, in the iPhone's words. */
+    val label: String get() = StudioText.t(labelKey)
+    val windowName: String get() = StudioText.t(windowKey)
+    val windowTitle: String get() = StudioText.t(titleKey)
 
     /** This range plus every larger range, ascending , the auto-widen search order. */
     val widening: List<ExploreRange>
@@ -135,7 +142,7 @@ private data class MetricSpec(
     val displayUnit: String get() = if (whoopEffort) "/21" else unit
 
     fun format(v: Double): String {
-        if (!v.isFinite()) return ","
+        if (!v.isFinite()) return "—"
         // Effort (#268): the stored value is 0–100; convert to 0–21 for display when that scale is picked.
         val shown = if (whoopEffort) UnitFormatter.effortValue(v, EffortScale.WHOOP) else v
         val n = if (decimals == 0) "${shown.roundToInt()}" else String.format(Locale.US, "%.${decimals}f", shown)
@@ -144,12 +151,10 @@ private data class MetricSpec(
 }
 
 /**
- * The built-in measures whose title or category holds [query], as (Explore key, title, category), for the one search's
- * "Metrics" section (iOS `ForgeSearchView` lists `MetricCatalog` hits there). At most eight, as iOS shows.
+ * The built-in measures as (Explore key, title, category), for the one search's "Metrics" section (iOS `ForgeSearchView`
+ * lists `MetricCatalog` hits there).
  */
-internal fun exploreMetricHits(query: String): List<Triple<String, String, String>> =
-    builtInMetrics.filter { it.title.contains(query, ignoreCase = true) || it.category.contains(query, ignoreCase = true) }
-        .take(8).map { Triple(it.key, it.title, it.category) }
+internal fun exploreMetrics(): List<Triple<String, String, String>> = builtInMetrics.map { Triple(it.key, it.title, it.category) }
 
 /** The built-in DailyMetric-backed metrics, in the macOS ordering (Charge first). */
 private val builtInMetrics: List<MetricSpec> = listOf(
@@ -322,7 +327,8 @@ fun TrendsExploreScreen(vm: AppViewModel) {
     val launchedKey = remember { ExploreLaunch.pendingKey?.also { ExploreLaunch.pendingKey = null } }
     val launchedTitle = remember { ExploreLaunch.pendingTitle?.also { ExploreLaunch.pendingTitle = null } }
     val massSystem = UnitPrefs.system(LocalContext.current)
-    val metrics = remember(extraKeys, massSystem) {
+    // The units come from the core's fixed table, which can arrive after the first frame.
+    val metrics = remember(extraKeys, massSystem, com.noop.core.CoreTile.units) {
         val builtInKeys = builtInMetrics.map { it.key }.toSet()
         val extras = extraKeys
             .filter { (k, _) -> k !in builtInKeys }
@@ -342,8 +348,14 @@ fun TrendsExploreScreen(vm: AppViewModel) {
                 )
             }
         val all = builtInMetrics + extras
-        if (launchedKey == null || launchedTitle == null) all
-        else {
+        if (launchedKey == null) all
+        else if (launchedTitle == null) {
+            // A measure asked for by key that has no value yet ("Mood" before the first check-in) opens on itself and
+            // says so, as iOS's page does; without this the list's first measure stood under its name.
+            val known = knownSeriesMetrics[launchedKey]
+            if (known == null || all.any { it.key == launchedKey }) all
+            else all + known.copy(seriesKey = launchedKey, seriesSource = if (launchedKey == MoodStore.MOOD_KEY) MoodStore.MOOD_DEVICE_ID else null)
+        } else {
             val unit = com.noop.core.CoreTile.units[launchedKey].orEmpty()
             val listed = all.firstOrNull { it.key == launchedKey } ?: knownSeriesMetrics[launchedKey]
             val spec = MetricSpec(
@@ -422,6 +434,11 @@ fun TrendsExploreScreen(vm: AppViewModel) {
         }
     }
 
+    // Until the measure was read its emptiness means nothing: the page asked for an import and said "no readings yet"
+    // for the first seconds over a full history.
+    val daysRead by vm.recentDaysRead.collectAsStateWithLifecycle()
+    val read = seriesKeyLoaded == selected.key && (daysRead || loadedSeries.isNotEmpty())
+
     // Resolve the active window with the macOS sparse-widen rule.
     val series = if (seriesKeyLoaded == selected.key) loadedSeries else emptyList()
     // How much data stands behind the measure over the last 13 weeks (iOS `MetricExplorerView.basisLine`).
@@ -455,7 +472,7 @@ fun TrendsExploreScreen(vm: AppViewModel) {
 
         // Nothing to explore until history is imported , lead with the verbatim note so
         // the empty picker/chart below is explained.
-        if (series.isEmpty()) {
+        if (series.isEmpty() && read && recentDays.isEmpty()) {
             item {
             DataPendingNote(
                 title = stringResource(R.string.explore_import_title),
@@ -476,9 +493,11 @@ fun TrendsExploreScreen(vm: AppViewModel) {
         // RANGE BAR , overline + title + the one segmented window control, with a caption
         // that flags a sparse auto-widen.
         item {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(modifier = Modifier.weight(1f)) {
-                Overline(selected.category)
+        // The window control stands under the words, not beside them: beside them it left the title and its
+        // explanation a third of the width.
+        Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+            Column {
+                if (selected.category != selected.title) Overline(selected.category)
                 Text(selected.title, style = NoopType.title2, color = Palette.textPrimary)
                 // The plain-English one-liner for the three headline scores (Charge/Effort/Rest);
                 // null for every other metric, so only the scores show a subtitle here.
@@ -503,8 +522,13 @@ fun TrendsExploreScreen(vm: AppViewModel) {
         Text(
             text = rangeCaption(series, windowed, range, effectiveRange, fellBack),
             style = NoopType.footnote,
-            color = if (fellBack) Palette.statusWarning else Palette.textTertiary,
+            color = if (fellBack) Palette.statusWarningForeground else Palette.textTertiary,
         )
+        }
+
+        if (!read) {
+            item { com.noop.ui.forge.ForgePageLoading() }
+            return@LazyScreenScaffold
         }
 
         // HERO CHART , line over the window + latest "as of" read-out in the card.
@@ -682,16 +706,12 @@ private fun HeroChartCard(
     fellBack: Boolean,
     basis: com.noop.ui.forge.CoreDataBasis.Line? = null,
 ) {
-    val heroValue = latest?.let { metric.format(it.value) } ?: ","
+    val heroValue = latest?.let { metric.format(it.value) } ?: "—"
     // Nothing stored says what is missing in the measure's own words ("No nights yet"), as iOS.
-    val asOf = latest?.let { "as of ${it.day}" } ?: basis?.emptyLine ?: "no readings yet"
+    val asOf = latest?.let { StudioText.t("as of %@", prettyExploreDate(it.day)) } ?: basis?.emptyLine ?: StudioText.t("no readings yet")
     // The range bar above already prints the authoritative reading-count caption; the hero only
     // names its window so the count isn't doubled in one card height.
-    val subtitle = if (fellBack) {
-        "Trailing ${effectiveRange.windowName}"
-    } else {
-        "Trailing ${range.windowName}"
-    }
+    val subtitle = (if (fellBack) effectiveRange else range).windowTitle
     // Wash the hero card in the metric's domain world (Charge green / Effort amber / Rest indigo).
     NoopCard(tint = domainTint(metric.category)) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
@@ -798,9 +818,9 @@ private fun HeroChartCard(
 }
 
 /** ISO "yyyy-MM-dd" to the same compact date used by both the axis and selection label. */
-private fun prettyExploreDate(day: String?): String =
+internal fun prettyExploreDate(day: String?): String =
     day?.let {
-        runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.US)) }
+        runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern(displayDatePattern("dMMM"), Locale.getDefault())) }
             .getOrDefault(it)
     }.orEmpty()
 
@@ -863,7 +883,7 @@ private fun StatRow(
     val prevStat = statOf(prev.map { it.value })
     val hasDelta = s.n > 0 && prevStat.n > 0
     val delta = if (hasDelta) s.mean - prevStat.mean else Double.NaN
-    val deltaText = if (hasDelta) signed(metric, delta) else ","
+    val deltaText = if (hasDelta) signed(metric, delta) else "—"
     val pctChange = if (hasDelta && prevStat.mean != 0.0) {
         ((s.mean - prevStat.mean) / abs(prevStat.mean)) * 100.0
     } else null
@@ -885,7 +905,7 @@ private fun StatRow(
         StatTile(
             modifier = Modifier.fillMaxWidth(),
             label = stringResource(R.string.explore_average),
-            value = if (s.n > 0) metric.format(s.mean) else ",",
+            value = if (s.n > 0) metric.format(s.mean) else "—",
             caption = pluralStringResource(R.plurals.explore_n_days, s.n, s.n),
             accent = metric.accent,
         )
@@ -893,13 +913,13 @@ private fun StatRow(
             StatTile(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.explore_min),
-                value = if (s.n > 0) metric.format(s.min) else ",",
+                value = if (s.n > 0) metric.format(s.min) else "—",
                 accent = Palette.textPrimary,
             )
             StatTile(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.explore_max),
-                value = if (s.n > 0) metric.format(s.max) else ",",
+                value = if (s.n > 0) metric.format(s.max) else "—",
                 accent = Palette.textPrimary,
             )
         }
@@ -917,7 +937,7 @@ private fun StatRow(
             StatTile(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.explore_latest),
-                value = latest?.let { metric.format(it.value) } ?: ",",
+                value = latest?.let { metric.format(it.value) } ?: "—",
                 caption = latest?.day,
                 accent = metric.accent,
             )
@@ -953,9 +973,11 @@ private fun rangeCaption(
     effectiveRange: ExploreRange,
     fellBack: Boolean,
 ): String {
-    if (series.isEmpty()) return ","
+    if (series.isEmpty()) return ""
     val n = windowed.size
-    val unit = if (n == 1) "reading" else "readings"
-    return if (fellBack) "$n $unit · sparse , widened to ${effectiveRange.windowName}"
-    else "$n $unit · ${range.windowName}"
+    return when {
+        !fellBack -> uiPlural(R.plurals.forge_hl_n_readings, n, n) + " · " + range.windowName
+        n == 1 -> StudioText.t("1 reading · sparse, widened to %@", effectiveRange.windowName)
+        else -> StudioText.t("%lld readings · sparse, widened to %@", n, effectiveRange.windowName)
+    }
 }

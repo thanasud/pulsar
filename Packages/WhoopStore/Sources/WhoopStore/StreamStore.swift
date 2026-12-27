@@ -228,330 +228,11 @@ extension WhoopStore {
                 ecgWaveformPruneEveryRows: Int = WhoopStore.ecgWaveformPruneEveryRows) async throws
         -> (hr: Int, rr: Int, events: Int, battery: Int,
             spo2: Int, skinTemp: Int, resp: Int, gravity: Int) {
+        let rows = try syncWrite { try insertRows($0, streams, deviceId: deviceId) }
         // Banked rows, accumulated across batches so the sweep does not run on every one.
-        var v18Written = 0
-        var ppgWaveformWritten = 0
-        var ecgWaveformWritten = 0
-        let result: (Int, Int, Int, Int, Int, Int, Int, Int) = try syncWrite { db in
-            var hr = 0, rr = 0, ev = 0, bat = 0
-            var spo2 = 0, skin = 0, resp = 0, grav = 0
-            var changedAnalysisTimestamps = Set<Int>()
-            // Reuse one prepared statement per table instead of recompiling the same SQL on every
-            // row. This is the hottest write path (every Collector.flush + every Backfiller chunk
-            // over potentially millions of historical rows). cachedStatement persists the compiled
-            // statement on the connection across insert() calls too. Each loop is guarded so empty
-            // streams (the common live case) compile nothing.
-            if !streams.hr.isEmpty {
-                let stmt = try db.cachedStatement(sql: """
-                    INSERT INTO hrSample (deviceId, ts, bpm) VALUES (?, ?, ?)
-                    ON CONFLICT(deviceId, ts) DO NOTHING
-                    """)
-                for s in streams.hr {
-                    try stmt.execute(arguments: [deviceId, s.ts, s.bpm])
-                    let changed = db.changesCount
-                    hr += changed
-                    if changed > 0 { changedAnalysisTimestamps.insert(s.ts) }
-                }
-            }
-            if hr > 0, let first = streams.hr.map(\.ts).min(), let last = streams.hr.map(\.ts).max(),
-               deviceId == "my-whoop" || deviceId.hasPrefix("whoop-") {
-                try Self.enqueueHealthExport(db, kind: "heartRate", fromTs: first, toTs: last)
-            }
-            if !streams.rr.isEmpty {
-                let stmt = try db.cachedStatement(sql: """
-                    INSERT INTO rrInterval (deviceId, ts, rrMs, seq, ord, srcChannel, transport)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(deviceId, ts, rrMs, seq) DO UPDATE SET transport = excluded.transport
-                    WHERE excluded.transport IS NOT NULL
-                      AND (rrInterval.transport IS NULL OR excluded.transport > rrInterval.transport)
-                    """)
-                // v24 (#163): number EQUAL (ts, rrMs) beats 0, 1, … within this batch so both survive;
-                // distinct beats keep seq 0 and their own (ts, rrMs, 0) key, so a distinct beat is never
-                // dropped even across batches (rrMs stays in the key). Re-syncing identical rows reproduces
-                // the same (ts, rrMs, seq) → still idempotent. Nested dict = (ts, rrMs) occurrence counter.
-                //
-                // v30 (#823): `ord` is the beat's position among ALL beats sharing this ts in this batch —
-                // its emission order. `seq` cannot express it (it keys on (ts, rrMs), so distinct beats in
-                // a second are all 0). Not in the key, never changes which rows survive; it exists so reads
-                // return beats in heart order rather than sorted by value, which biases RMSSD down. Same
-                // batch-local caveat as seq: a second split across two live flushes restarts ord at 0 and
-                // DO NOTHING keeps the first row. The historical path delivers a second atomically.
-                // Twin of Kotlin assignRrSeq.
-                //
-                // `srcChannel` carries Oura optical channels or WHOOP 5 transport provenance. WHOOP 4
-                // and legacy rows stay NULL. Like `ord` it is OUTSIDE the key: two observations of a beat can
-                // yield the same (ts, rrMs), and keying on the label would store both — which is precisely
-                // the double-count this fixes. A collision never inserts another beat. A newly observed
-                // canonical WHOOP 5 transport can promote the existing source and order below; the read
-                // filter separates sources across the full requested interval.
-                let promote = try db.cachedStatement(sql: """
-                    UPDATE rrInterval SET srcChannel = :source, ord = :ord
-                    WHERE deviceId = :device AND ts = :ts AND rrMs = :rr AND seq = :seq
-                    AND ((:source = 5 AND (srcChannel IS NULL OR srcChannel IN (6, 7)))
-                      OR (:source = 7 AND (srcChannel IS NULL OR srcChannel = 6)))
-                    """)
-                let promoteWhoop4History = try db.cachedStatement(sql: """
-                    UPDATE rrInterval SET srcChannel = :source, ord = :ord
-                    WHERE deviceId = :device AND ts = :ts AND rrMs = :rr AND seq = :seq
-                    AND :source = 8 AND (srcChannel IS NULL OR srcChannel IN (9, 10))
-                    """)
-                var seqByTsRr: [RRBatchSecond: [Int: Int]] = [:]
-                var ordByTs: [RRBatchSecond: Int] = [:]
-                for r in streams.rr {
-                    // A second's native historical array is atomic. A standard packet in the same
-                    // batch must not change its order or the occurrence number of an equal interval.
-                    let key = RRBatchSecond(ts: r.ts,
-                        transport: r.srcChannel?.isWhoop5Transport == true ? r.srcChannel!.rawValue : 0)
-                    let seq = seqByTsRr[key]?[r.rrMs] ?? 0
-                    seqByTsRr[key, default: [:]][r.rrMs] = seq + 1
-                    let ord = ordByTs[key] ?? 0
-                    ordByTs[key] = ord + 1
-                    try stmt.execute(arguments: [deviceId, r.ts, r.rrMs, seq, ord,
-                                                 r.srcChannel?.rawValue, r.transport?.rawValue])
-                    // Counts an insert AND a transport upgrade of an existing row: both change what the
-                    // read-side reconciler selects, so both must move the day's analysis revision.
-                    let changed = db.changesCount
-                    rr += changed
-                    if changed > 0 { changedAnalysisTimestamps.insert(r.ts) }
-                    if let source = r.srcChannel,
-                       source == .whoop5Historical || source == .whoop5Standard {
-                        // Canonical precedence is history > standard > native/legacy. The winning
-                        // observation supplies its order; values/keys and Oura labels remain intact.
-                        // The WHERE guard makes this a no-op on a row that already carries the label.
-                        try promote.execute(arguments: ["source": source.rawValue, "ord": ord,
-                            "device": deviceId, "ts": r.ts, "rr": r.rrMs, "seq": seq])
-                        if db.changesCount > 0 { changedAnalysisTimestamps.insert(r.ts) }
-                    }
-                    // A WHOOP 4 history beat already stored unlabelled, or under a live label (9 realtime, 10
-                    // standard), gains the history label. The label moves the beat up the reconciler's
-                    // precedence, so a promotion also moves the day's revision.
-                    if changed == 0, r.srcChannel == .whoop4Historical {
-                        try promoteWhoop4History.execute(arguments: [
-                            "source": RRSourceChannel.whoop4Historical.rawValue, "ord": ord,
-                            "device": deviceId, "ts": r.ts, "rr": r.rrMs, "seq": seq])
-                        if db.changesCount > 0 { changedAnalysisTimestamps.insert(r.ts) }
-                    }
-                }
-                // #2371: mark the strap's 500 ms fill beats in this batch's window. The batch's heart rate
-                // was written above, so the same-second rate the rule reads is already on disk. Only a batch
-                // that carries a 500 ms WHOOP 5 beat pays for the statement. Android runs the same statement
-                // from `WhoopRepository.insertWithinTransaction`.
-                let fillTs = streams.rr.filter {
-                    $0.rrMs == 500 && ($0.srcChannel == .whoop5Historical || $0.srcChannel == .whoop5Standard)
-                }.map(\.ts)
-                if let fromTs = fillTs.min(), let toTs = fillTs.max() {
-                    try db.execute(sql: WhoopStore.whoop5RrFillFlagSQL,
-                                   arguments: ["deviceId": deviceId, "fromTs": fromTs, "toTs": toTs])
-                }
-            }
-            if !streams.events.isEmpty {
-                let stmt = try db.cachedStatement(sql: """
-                    INSERT INTO event (deviceId, ts, kind, payloadJSON) VALUES (?, ?, ?, ?)
-                    ON CONFLICT(deviceId, ts, kind) DO NOTHING
-                    """)
-                for e in streams.events {
-                    let json = try WhoopStore.encodePayload(e.payload)
-                    try stmt.execute(arguments: [deviceId, e.ts, e.kind, json])
-                    let changed = db.changesCount
-                    ev += changed
-                    if changed > 0 { changedAnalysisTimestamps.insert(e.ts) }
-                }
-            }
-            if !streams.battery.isEmpty {
-                let stmt = try db.cachedStatement(sql: """
-                    INSERT INTO battery (deviceId, ts, soc, mv, charging) VALUES (?, ?, ?, ?, ?)
-                    ON CONFLICT(deviceId, ts) DO NOTHING
-                    """)
-                for b in streams.battery {
-                    try stmt.execute(arguments: [deviceId, b.ts, b.soc, b.mv, b.charging])
-                    bat += db.changesCount
-                }
-            }
-            if !streams.spo2.isEmpty {
-                let stmt = try db.cachedStatement(sql: """
-                    INSERT INTO spo2Sample (deviceId, ts, red, ir) VALUES (?, ?, ?, ?)
-                    ON CONFLICT(deviceId, ts) DO NOTHING
-                    """)
-                for s in streams.spo2 {
-                    try stmt.execute(arguments: [deviceId, s.ts, s.red, s.ir])
-                    let changed = db.changesCount
-                    spo2 += changed
-                    if changed > 0 { changedAnalysisTimestamps.insert(s.ts) }
-                }
-            }
-            // `aux1Raw`/`aux2Raw` (v31) are the two auxiliary thermal channels riding the same v18 record
-            // as the primary reading. nil (a WHOOP 4.0, or a byte that failed the decoder's thermal gate)
-            // stores SQL NULL, so an absent channel stays absent.
-            if !streams.skinTemp.isEmpty {
-                let stmt = try db.cachedStatement(sql: """
-                    INSERT INTO skinTempSample (deviceId, ts, raw, aux1Raw, aux2Raw) VALUES (?, ?, ?, ?, ?)
-                    ON CONFLICT(deviceId, ts) DO NOTHING
-                    """)
-                for s in streams.skinTemp {
-                    try stmt.execute(arguments: [deviceId, s.ts, s.raw, s.aux1Raw, s.aux2Raw])
-                    let changed = db.changesCount
-                    skin += changed
-                    if changed > 0 { changedAnalysisTimestamps.insert(s.ts) }
-                }
-            }
-            if !streams.resp.isEmpty {
-                let stmt = try db.cachedStatement(sql: """
-                    INSERT INTO respSample (deviceId, ts, raw) VALUES (?, ?, ?)
-                    ON CONFLICT(deviceId, ts) DO NOTHING
-                    """)
-                for s in streams.resp {
-                    try stmt.execute(arguments: [deviceId, s.ts, s.raw])
-                    let changed = db.changesCount
-                    resp += changed
-                    if changed > 0 { changedAnalysisTimestamps.insert(s.ts) }
-                }
-            }
-            // `dynAccel` (v31) is the strap's OWN gravity-removed motion magnitude for the same second —
-            // stored BESIDE the vector, never in place of it, and read by nothing. nil (a WHOOP 4.0, or an
-            // f32 outside the decoder's [0, 8] g gate) stores SQL NULL.
-            if !streams.gravity.isEmpty {
-                let stmt = try db.cachedStatement(sql: """
-                    INSERT INTO gravitySample (deviceId, ts, x, y, z, dynAccel) VALUES (?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(deviceId, ts) DO NOTHING
-                    """)
-                for s in streams.gravity {
-                    try stmt.execute(arguments: [deviceId, s.ts, s.x, s.y, s.z, s.dynAccel])
-                    let changed = db.changesCount
-                    grav += changed
-                    if changed > 0 { changedAnalysisTimestamps.insert(s.ts) }
-                }
-            }
-            // WHOOP5 step counter (#78). Persist-only, the count is not surfaced in the return tuple
-            // (no consumer reads it; keeping the 8-field tuple avoids touching any caller/test).
-            // `activityClass` (#316, v19 column) is the @63 activity-class enum (0=still/1=walk/2=run) the
-            // decoder already carries on each StepSample; it was dropped here before v19. Bound as `s.activityClass`
-            //, nil (the byte was 0xFF/invalid/absent) stores SQL NULL, so an absent class stays absent.
-            if !streams.steps.isEmpty {
-                let stmt = try db.cachedStatement(sql: """
-                    INSERT INTO stepSample (deviceId, ts, counter, activityClass) VALUES (?, ?, ?, ?)
-                    ON CONFLICT(deviceId, ts) DO NOTHING
-                    """)
-                var insertedSteps = 0
-                var insertedStepTimestamps: [Int] = []
-                for s in streams.steps {
-                    try stmt.execute(arguments: [deviceId, s.ts, s.counter, s.activityClass])
-                    // `changesCount` read ONCE and shared: upstream counts the insert for the step
-                    // revision index, this fork also marks the day for `analysisInputRevision`. Two reads
-                    // would be two different answers.
-                    let inserted = db.changesCount
-                    insertedSteps += inserted
-                    if inserted > 0 {
-                        insertedStepTimestamps.append(s.ts)
-                        changedAnalysisTimestamps.insert(s.ts)
-                    }
-                }
-                stepDataRevision.record(deviceId: deviceId, insertedTimestamps: insertedStepTimestamps)
-            }
-            // Band sleep_state (#175). Persist-only, same as steps — the strap's OWN @81 high-nibble state
-            // (0 wake/1 still/2 asleep/3 up), decoded and streamed but dropped at storage until now. Keyed by
-            // (deviceId, ts); ON CONFLICT DO NOTHING keeps the first-seen state for a second so a re-sync is
-            // idempotent. The raw 0-3 code is stored verbatim — a strap that never reports it inserts nothing.
-            // `rawByte` (v31) is the WHOLE @81 byte; `state` remains exactly its high nibble, so every
-            // existing #175 consumer is bit-identical. nil stores SQL NULL.
-            if !streams.sleepState.isEmpty {
-                let stmt = try db.cachedStatement(sql: """
-                    INSERT INTO sleepStateSample (deviceId, ts, state, rawByte) VALUES (?, ?, ?, ?)
-                    ON CONFLICT(deviceId, ts) DO NOTHING
-                    """)
-                for s in streams.sleepState {
-                    try stmt.execute(arguments: [deviceId, s.ts, s.state, s.rawByte])
-                    if db.changesCount > 0 { changedAnalysisTimestamps.insert(s.ts) }
-                }
-            }
-            // PPG-derived HR from the v26 optical buffer (#156). Persist-only, same as steps, the count
-            // is not added to the 8-field return tuple (the Backfiller call site reads that tuple by name;
-            // extending it would ripple), so it is inserted without being counted. ON CONFLICT DO NOTHING
-            // keeps the FIRST estimate for a second; the measured hrSample is never touched here.
-            if !streams.ppgHr.isEmpty {
-                let stmt = try db.cachedStatement(sql: """
-                    INSERT INTO ppgHrSample (deviceId, ts, bpm, conf) VALUES (?, ?, ?, ?)
-                    ON CONFLICT(deviceId, ts) DO NOTHING
-                    """)
-                for s in streams.ppgHr {
-                    try stmt.execute(arguments: [deviceId, s.ts, s.bpm, s.conf])
-                    if db.changesCount > 0 { changedAnalysisTimestamps.insert(s.ts) }
-                }
-            }
-            // RAW v26 optical PPG waveform (#156 follow-up) — the samples `ppgHr` above is derived FROM.
-            // Persist-only, same as steps/sleepState/ppgHr: not added to the 8-field return tuple. ON
-            // CONFLICT DO NOTHING keeps the FIRST-seen waveform for a second, matching every other
-            // per-second stream's dedupe rule. Packed into one compact BLOB per row (see
-            // `packPpgSamples`) rather than 24 scalar rows, so this insert is O(records), not O(samples).
-            if !streams.ppgWaveform.isEmpty {
-                let stmt = try db.cachedStatement(sql: """
-                    INSERT INTO ppgWaveformSample (deviceId, ts, samples, burstIndex, baseCode)
-                    VALUES (?, ?, ?, ?, ?)
-                    ON CONFLICT(deviceId, ts) DO NOTHING
-                    """)
-                for s in streams.ppgWaveform {
-                    try stmt.execute(arguments: [deviceId, s.ts, WhoopStore.packPpgSamples(s.samples),
-                                                 s.burstIndex, s.baseCode])
-                    ppgWaveformWritten += 1
-                }
-            }
-            // Flash-banked MG ECG records (#2847), one row per strap-second of a reading, holding the
-            // record's inner bytes verbatim. Persist-only like the three streams above: not added to the
-            // 8-field return tuple, whose shape eleven call sites depend on.
-            //
-            // The length is ASSERTED rather than trusted. `parseR16` refuses a record of any other
-            // length, so a row that is not `r16InnerLength` bytes could only come from a caller that
-            // built the sample by hand, and a short blob would read back as a record the decoder rejects
-            // for the rest of that row's life. Skipping it keeps the table's one structural invariant
-            // true for every row in it.
-            if !streams.ecgWaveform.isEmpty {
-                let stmt = try db.cachedStatement(sql: """
-                    INSERT INTO ecgWaveformSample (deviceId, ts, sequence, record)
-                    VALUES (?, ?, ?, ?)
-                    ON CONFLICT(deviceId, ts, sequence) DO NOTHING
-                    """)
-                for s in streams.ecgWaveform {
-                    guard s.record.count == Whoop5Ecg.r16InnerLength else { continue }
-                    try stmt.execute(arguments: [deviceId, s.ts, s.sequence, Data(s.record)])
-                    ecgWaveformWritten += 1
-                }
-            }
-            // Every remaining v18 slot (v31), one compact blob per strap-second. Persist-only, same as
-            // steps/sleepState/ppgHr/ppgWaveform: not added to the 8-field return tuple. A sample whose
-            // slots are all absent packs to empty and is SKIPPED rather than banking a meaningless row —
-            // which is also what keeps a WHOOP 4.0 offload from writing here at all.
-            if !streams.v18Aux.isEmpty {
-                let stmt = try db.cachedStatement(sql: """
-                    INSERT INTO v18AuxSample (deviceId, ts, fields) VALUES (?, ?, ?)
-                    ON CONFLICT(deviceId, ts) DO NOTHING
-                    """)
-                for s in streams.v18Aux {
-                    let blob = V18AuxCodec.pack(s)
-                    if blob.isEmpty { continue }
-                    try stmt.execute(arguments: [deviceId, s.ts, blob])
-                    let changed = db.changesCount
-                    v18Written += changed
-                    if changed > 0 { changedAnalysisTimestamps.insert(s.ts) }
-                }
-            }
-            // #85: the WHOOP 4.0 v24 per-second fields. Persist-only like v18Aux, and NOT a scoring input, so it
-            // stamps no analysis change. ON CONFLICT DO NOTHING keeps the first-seen row, so a re-sync is idempotent.
-            if !streams.whoop4Aux.isEmpty {
-                let stmt = try db.cachedStatement(sql: """
-                    INSERT INTO whoop4AuxSample (deviceId, ts, beatConfidence, motionIntensity, coarseTemp, byte86)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(deviceId, ts) DO NOTHING
-                    """)
-                for s in streams.whoop4Aux where !s.isEmpty {
-                    try stmt.execute(arguments: [deviceId, s.ts, s.beatConfidence, s.motionIntensity, s.coarseTemp,
-                                                 s.byte86])
-                }
-            }
-            // Stamp only REAL scoring-input changes. A duplicate/empty offload leaves both the global
-            // gate and the per-UTC-day revisions unchanged, so it cannot trigger a redundant rescore.
-            try WhoopStore.markAnalysisInputsChanged(db, deviceId: deviceId,
-                                                     timestamps: changedAnalysisTimestamps)
-            return (hr, rr, ev, bat, spo2, skin, resp, grav)
-        }
+        let v18Written = rows.v18Aux
+        let ppgWaveformWritten = rows.ppgWaveform
+        let ecgWaveformWritten = rows.ecgWaveform
 
         // Rolling retention is amortised. The delete finds the Nth-newest row by rank, so it walks up to
         // `v18AuxRetentionRows` index entries. The 604,800-row cap is swept
@@ -613,7 +294,346 @@ extension WhoopStore {
                 ecgWaveformRowsSincePrune[deviceId] = 0
             }
         }
-        return result
+        return rows.counts
+    }
+
+    /// What one batch wrote: the eight counts `insert` reports, and the rows its three rolling caps count.
+    struct InsertedRows {
+        var counts: (hr: Int, rr: Int, events: Int, battery: Int,
+                     spo2: Int, skinTemp: Int, resp: Int, gravity: Int)
+        var v18Aux = 0
+        var ppgWaveform = 0
+        var ecgWaveform = 0
+    }
+
+    /// Rows per statement in `insertSamples`. The widest table binds six values a row, far below SQLite's limit.
+    static let sampleRowsPerInsert = 32
+
+    /// Inserts one per-second stream keyed `(deviceId, ts)`, a full batch of rows per statement: running a statement
+    /// costs more than adding a row to it. Rows go in the order given, so the first of two readings of one second
+    /// still wins. Returns how many were new and adds to `changed` a second of each UTC day that gained one.
+    ///
+    /// `changed` is only read by day (`markAnalysisInputsChanged`), and a statement reports a count, not which rows
+    /// were new. So a batch never spans two UTC days: a repeated row must not mark its day as changed because a row
+    /// of the next day was new.
+    static func insertSamples<Sample>(_ db: Database, _ samples: [Sample], into table: String, columns: String,
+                                      ts: (Sample) -> Int, changed: inout Set<Int>,
+                                      values: (Sample) -> StatementArguments) throws -> Int {
+        guard !samples.isEmpty else { return 0 }
+        let row = "(" + columns.split(separator: ",").map { _ in "?" }.joined(separator: ", ") + ")"
+        func statement(rows: Int) throws -> Statement {
+            try db.cachedStatement(sql: """
+                INSERT INTO \(table) (\(columns)) VALUES \(Array(repeating: row, count: rows).joined(separator: ", "))
+                ON CONFLICT(deviceId, ts) DO NOTHING
+                """)
+        }
+        // The short end of a stream or of a day goes row by row, so a table needs two statements, not one per length.
+        let single = try statement(rows: 1)
+        let full = samples.count < sampleRowsPerInsert ? single : try statement(rows: sampleRowsPerInsert)
+        var inserted = 0
+        var rest = samples[...]
+        while let first = rest.first {
+            let day = utcDay(ts(first))
+            let batch = rest.prefix(sampleRowsPerInsert).prefix { utcDay(ts($0)) == day }
+            rest = rest.dropFirst(batch.count)
+            let before = inserted
+            if batch.count == sampleRowsPerInsert {
+                var arguments = StatementArguments()
+                for sample in batch { arguments += values(sample) }
+                try full.execute(arguments: arguments)
+                inserted += db.changesCount
+            } else {
+                for sample in batch {
+                    try single.execute(arguments: values(sample))
+                    inserted += db.changesCount
+                }
+            }
+            if inserted > before { changed.insert(ts(first)) }
+        }
+        return inserted
+    }
+
+    /// The rows of one decoded batch, written inside the caller's transaction. `insert` runs it alone; moving a
+    /// day of set-aside records in (`keepHeldDay`) runs it together with their removal, so a day is in exactly one
+    /// of the two places.
+    func insertRows(_ db: Database, _ streams: Streams, deviceId: String) throws -> InsertedRows {
+        var v18Written = 0
+        var ppgWaveformWritten = 0
+        var ecgWaveformWritten = 0
+        var hr = 0, rr = 0, ev = 0, bat = 0
+        var spo2 = 0, skin = 0, resp = 0, grav = 0
+        var changedAnalysisTimestamps = Set<Int>()
+        // Reuse prepared statements per table instead of recompiling the same SQL on every
+        // row. This is the hottest write path (every Collector.flush + every Backfiller chunk
+        // over potentially millions of historical rows). cachedStatement persists the compiled
+        // statement on the connection across insert() calls too. Each loop is guarded so empty
+        // streams (the common live case) compile nothing.
+        hr = try Self.insertSamples(
+            db, streams.hr, into: "hrSample", columns: "deviceId, ts, bpm",
+            ts: \.ts, changed: &changedAnalysisTimestamps) { [deviceId, $0.ts, $0.bpm] }
+        if hr > 0, let first = streams.hr.map(\.ts).min(), let last = streams.hr.map(\.ts).max(),
+           deviceId == "my-whoop" || deviceId.hasPrefix("whoop-") {
+            try Self.enqueueHealthExport(db, kind: "heartRate", fromTs: first, toTs: last)
+        }
+        if !streams.rr.isEmpty {
+            let stmt = try db.cachedStatement(sql: """
+                INSERT INTO rrInterval (deviceId, ts, rrMs, seq, ord, srcChannel, transport)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(deviceId, ts, rrMs, seq) DO UPDATE SET transport = excluded.transport
+                WHERE excluded.transport IS NOT NULL
+                  AND (rrInterval.transport IS NULL OR excluded.transport > rrInterval.transport)
+                """)
+            // v24 (#163): number EQUAL (ts, rrMs) beats 0, 1, … within this batch so both survive;
+            // distinct beats keep seq 0 and their own (ts, rrMs, 0) key, so a distinct beat is never
+            // dropped even across batches (rrMs stays in the key). Re-syncing identical rows reproduces
+            // the same (ts, rrMs, seq) → still idempotent. Nested dict = (ts, rrMs) occurrence counter.
+            //
+            // v30 (#823): `ord` is the beat's position among ALL beats sharing this ts in this batch —
+            // its emission order. `seq` cannot express it (it keys on (ts, rrMs), so distinct beats in
+            // a second are all 0). Not in the key, never changes which rows survive; it exists so reads
+            // return beats in heart order rather than sorted by value, which biases RMSSD down. Same
+            // batch-local caveat as seq: a second split across two live flushes restarts ord at 0 and
+            // DO NOTHING keeps the first row. The historical path delivers a second atomically.
+            // Twin of Kotlin assignRrSeq.
+            //
+            // `srcChannel` carries Oura optical channels or WHOOP 5 transport provenance. WHOOP 4
+            // and legacy rows stay NULL. Like `ord` it is OUTSIDE the key: two observations of a beat can
+            // yield the same (ts, rrMs), and keying on the label would store both — which is precisely
+            // the double-count this fixes. A collision never inserts another beat. A newly observed
+            // canonical WHOOP 5 transport can promote the existing source and order below; the read
+            // filter separates sources across the full requested interval.
+            let promote = try db.cachedStatement(sql: """
+                UPDATE rrInterval SET srcChannel = :source, ord = :ord
+                WHERE deviceId = :device AND ts = :ts AND rrMs = :rr AND seq = :seq
+                AND ((:source = 5 AND (srcChannel IS NULL OR srcChannel IN (6, 7)))
+                  OR (:source = 7 AND (srcChannel IS NULL OR srcChannel = 6)))
+                """)
+            let promoteWhoop4History = try db.cachedStatement(sql: """
+                UPDATE rrInterval SET srcChannel = :source, ord = :ord
+                WHERE deviceId = :device AND ts = :ts AND rrMs = :rr AND seq = :seq
+                AND :source = 8 AND (srcChannel IS NULL OR srcChannel IN (9, 10))
+                """)
+            var seqByTsRr: [RRBatchSecond: [Int: Int]] = [:]
+            var ordByTs: [RRBatchSecond: Int] = [:]
+            for r in streams.rr {
+                // A second's native historical array is atomic. A standard packet in the same
+                // batch must not change its order or the occurrence number of an equal interval.
+                let key = RRBatchSecond(ts: r.ts,
+                    transport: r.srcChannel?.isWhoop5Transport == true ? r.srcChannel!.rawValue : 0)
+                let seq = seqByTsRr[key]?[r.rrMs] ?? 0
+                seqByTsRr[key, default: [:]][r.rrMs] = seq + 1
+                let ord = ordByTs[key] ?? 0
+                ordByTs[key] = ord + 1
+                try stmt.execute(arguments: [deviceId, r.ts, r.rrMs, seq, ord,
+                                             r.srcChannel?.rawValue, r.transport?.rawValue])
+                // Counts an insert AND a transport upgrade of an existing row: both change what the
+                // read-side reconciler selects, so both must move the day's analysis revision.
+                let changed = db.changesCount
+                rr += changed
+                if changed > 0 { changedAnalysisTimestamps.insert(r.ts) }
+                if let source = r.srcChannel,
+                   source == .whoop5Historical || source == .whoop5Standard {
+                    // Canonical precedence is history > standard > native/legacy. The winning
+                    // observation supplies its order; values/keys and Oura labels remain intact.
+                    // The WHERE guard makes this a no-op on a row that already carries the label.
+                    try promote.execute(arguments: ["source": source.rawValue, "ord": ord,
+                        "device": deviceId, "ts": r.ts, "rr": r.rrMs, "seq": seq])
+                    if db.changesCount > 0 { changedAnalysisTimestamps.insert(r.ts) }
+                }
+                // A WHOOP 4 history beat already stored unlabelled, or under a live label (9 realtime, 10
+                // standard), gains the history label. The label moves the beat up the reconciler's
+                // precedence, so a promotion also moves the day's revision.
+                if changed == 0, r.srcChannel == .whoop4Historical {
+                    try promoteWhoop4History.execute(arguments: [
+                        "source": RRSourceChannel.whoop4Historical.rawValue, "ord": ord,
+                        "device": deviceId, "ts": r.ts, "rr": r.rrMs, "seq": seq])
+                    if db.changesCount > 0 { changedAnalysisTimestamps.insert(r.ts) }
+                }
+            }
+            // #2371: mark the strap's 500 ms fill beats in this batch's window. The batch's heart rate
+            // was written above, so the same-second rate the rule reads is already on disk. Only a batch
+            // that carries a 500 ms WHOOP 5 beat pays for the statement. Android runs the same statement
+            // from `WhoopRepository.insertWithinTransaction`.
+            let fillTs = streams.rr.filter {
+                $0.rrMs == 500 && ($0.srcChannel == .whoop5Historical || $0.srcChannel == .whoop5Standard)
+            }.map(\.ts)
+            if let fromTs = fillTs.min(), let toTs = fillTs.max() {
+                try db.execute(sql: WhoopStore.whoop5RrFillFlagSQL,
+                               arguments: ["deviceId": deviceId, "fromTs": fromTs, "toTs": toTs])
+            }
+        }
+        if !streams.events.isEmpty {
+            let stmt = try db.cachedStatement(sql: """
+                INSERT INTO event (deviceId, ts, kind, payloadJSON) VALUES (?, ?, ?, ?)
+                ON CONFLICT(deviceId, ts, kind) DO NOTHING
+                """)
+            for e in streams.events {
+                let json = try WhoopStore.encodePayload(e.payload)
+                try stmt.execute(arguments: [deviceId, e.ts, e.kind, json])
+                let changed = db.changesCount
+                ev += changed
+                if changed > 0 { changedAnalysisTimestamps.insert(e.ts) }
+            }
+        }
+        if !streams.battery.isEmpty {
+            let stmt = try db.cachedStatement(sql: """
+                INSERT INTO battery (deviceId, ts, soc, mv, charging) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(deviceId, ts) DO NOTHING
+                """)
+            for b in streams.battery {
+                try stmt.execute(arguments: [deviceId, b.ts, b.soc, b.mv, b.charging])
+                bat += db.changesCount
+            }
+        }
+        spo2 = try Self.insertSamples(
+            db, streams.spo2, into: "spo2Sample", columns: "deviceId, ts, red, ir",
+            ts: \.ts, changed: &changedAnalysisTimestamps) { [deviceId, $0.ts, $0.red, $0.ir] }
+        // `aux1Raw`/`aux2Raw` (v31) are the two auxiliary thermal channels riding the same v18 record
+        // as the primary reading. nil (a WHOOP 4.0, or a byte that failed the decoder's thermal gate)
+        // stores SQL NULL, so an absent channel stays absent.
+        skin = try Self.insertSamples(
+            db, streams.skinTemp, into: "skinTempSample", columns: "deviceId, ts, raw, aux1Raw, aux2Raw",
+            ts: \.ts, changed: &changedAnalysisTimestamps) { [deviceId, $0.ts, $0.raw, $0.aux1Raw, $0.aux2Raw] }
+        resp = try Self.insertSamples(
+            db, streams.resp, into: "respSample", columns: "deviceId, ts, raw",
+            ts: \.ts, changed: &changedAnalysisTimestamps) { [deviceId, $0.ts, $0.raw] }
+        // `dynAccel` (v31) is the strap's OWN gravity-removed motion magnitude for the same second —
+        // stored BESIDE the vector, never in place of it, and read by nothing. nil (a WHOOP 4.0, or an
+        // f32 outside the decoder's [0, 8] g gate) stores SQL NULL.
+        grav = try Self.insertSamples(
+            db, streams.gravity, into: "gravitySample", columns: "deviceId, ts, x, y, z, dynAccel",
+            ts: \.ts, changed: &changedAnalysisTimestamps) { [deviceId, $0.ts, $0.x, $0.y, $0.z, $0.dynAccel] }
+        // WHOOP5 step counter (#78). Persist-only, the count is not surfaced in the return tuple
+        // (no consumer reads it; keeping the 8-field tuple avoids touching any caller/test).
+        // `activityClass` (#316, v19 column) is the @63 activity-class enum (0=still/1=walk/2=run) the
+        // decoder already carries on each StepSample; it was dropped here before v19. Bound as `s.activityClass`
+        //, nil (the byte was 0xFF/invalid/absent) stores SQL NULL, so an absent class stays absent.
+        if !streams.steps.isEmpty {
+            let stmt = try db.cachedStatement(sql: """
+                INSERT INTO stepSample (deviceId, ts, counter, activityClass) VALUES (?, ?, ?, ?)
+                ON CONFLICT(deviceId, ts) DO NOTHING
+                """)
+            var insertedSteps = 0
+            var insertedStepTimestamps: [Int] = []
+            for s in streams.steps {
+                try stmt.execute(arguments: [deviceId, s.ts, s.counter, s.activityClass])
+                // `changesCount` read ONCE and shared: upstream counts the insert for the step
+                // revision index, this fork also marks the day for `analysisInputRevision`. Two reads
+                // would be two different answers.
+                let inserted = db.changesCount
+                insertedSteps += inserted
+                if inserted > 0 {
+                    insertedStepTimestamps.append(s.ts)
+                    changedAnalysisTimestamps.insert(s.ts)
+                }
+            }
+            stepDataRevision.record(deviceId: deviceId, insertedTimestamps: insertedStepTimestamps)
+        }
+        // Band sleep_state (#175). Persist-only, same as steps — the strap's OWN @81 high-nibble state
+        // (0 wake/1 still/2 asleep/3 up), decoded and streamed but dropped at storage until now. Keyed by
+        // (deviceId, ts); ON CONFLICT DO NOTHING keeps the first-seen state for a second so a re-sync is
+        // idempotent. The raw 0-3 code is stored verbatim — a strap that never reports it inserts nothing.
+        // `rawByte` (v31) is the WHOLE @81 byte; `state` remains exactly its high nibble, so every
+        // existing #175 consumer is bit-identical. nil stores SQL NULL.
+        if !streams.sleepState.isEmpty {
+            let stmt = try db.cachedStatement(sql: """
+                INSERT INTO sleepStateSample (deviceId, ts, state, rawByte) VALUES (?, ?, ?, ?)
+                ON CONFLICT(deviceId, ts) DO NOTHING
+                """)
+            for s in streams.sleepState {
+                try stmt.execute(arguments: [deviceId, s.ts, s.state, s.rawByte])
+                if db.changesCount > 0 { changedAnalysisTimestamps.insert(s.ts) }
+            }
+        }
+        // PPG-derived HR from the v26 optical buffer (#156). Persist-only, same as steps, the count
+        // is not added to the 8-field return tuple (the Backfiller call site reads that tuple by name;
+        // extending it would ripple), so it is inserted without being counted. ON CONFLICT DO NOTHING
+        // keeps the FIRST estimate for a second; the measured hrSample is never touched here.
+        if !streams.ppgHr.isEmpty {
+            let stmt = try db.cachedStatement(sql: """
+                INSERT INTO ppgHrSample (deviceId, ts, bpm, conf) VALUES (?, ?, ?, ?)
+                ON CONFLICT(deviceId, ts) DO NOTHING
+                """)
+            for s in streams.ppgHr {
+                try stmt.execute(arguments: [deviceId, s.ts, s.bpm, s.conf])
+                if db.changesCount > 0 { changedAnalysisTimestamps.insert(s.ts) }
+            }
+        }
+        // RAW v26 optical PPG waveform (#156 follow-up) — the samples `ppgHr` above is derived FROM.
+        // Persist-only, same as steps/sleepState/ppgHr: not added to the 8-field return tuple. ON
+        // CONFLICT DO NOTHING keeps the FIRST-seen waveform for a second, matching every other
+        // per-second stream's dedupe rule. Packed into one compact BLOB per row (see
+        // `packPpgSamples`) rather than 24 scalar rows, so this insert is O(records), not O(samples).
+        if !streams.ppgWaveform.isEmpty {
+            let stmt = try db.cachedStatement(sql: """
+                INSERT INTO ppgWaveformSample (deviceId, ts, samples, burstIndex, baseCode)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(deviceId, ts) DO NOTHING
+                """)
+            for s in streams.ppgWaveform {
+                try stmt.execute(arguments: [deviceId, s.ts, WhoopStore.packPpgSamples(s.samples),
+                                             s.burstIndex, s.baseCode])
+                ppgWaveformWritten += 1
+            }
+        }
+        // Flash-banked MG ECG records (#2847), one row per strap-second of a reading, holding the
+        // record's inner bytes verbatim. Persist-only like the three streams above: not added to the
+        // 8-field return tuple, whose shape eleven call sites depend on.
+        //
+        // The length is ASSERTED rather than trusted. `parseR16` refuses a record of any other
+        // length, so a row that is not `r16InnerLength` bytes could only come from a caller that
+        // built the sample by hand, and a short blob would read back as a record the decoder rejects
+        // for the rest of that row's life. Skipping it keeps the table's one structural invariant
+        // true for every row in it.
+        if !streams.ecgWaveform.isEmpty {
+            let stmt = try db.cachedStatement(sql: """
+                INSERT INTO ecgWaveformSample (deviceId, ts, sequence, record)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(deviceId, ts, sequence) DO NOTHING
+                """)
+            for s in streams.ecgWaveform {
+                guard s.record.count == Whoop5Ecg.r16InnerLength else { continue }
+                try stmt.execute(arguments: [deviceId, s.ts, s.sequence, Data(s.record)])
+                ecgWaveformWritten += 1
+            }
+        }
+        // Every remaining v18 slot (v31), one compact blob per strap-second. Persist-only, same as
+        // steps/sleepState/ppgHr/ppgWaveform: not added to the 8-field return tuple. A sample whose
+        // slots are all absent packs to empty and is SKIPPED rather than banking a meaningless row —
+        // which is also what keeps a WHOOP 4.0 offload from writing here at all.
+        if !streams.v18Aux.isEmpty {
+            let stmt = try db.cachedStatement(sql: """
+                INSERT INTO v18AuxSample (deviceId, ts, fields) VALUES (?, ?, ?)
+                ON CONFLICT(deviceId, ts) DO NOTHING
+                """)
+            for s in streams.v18Aux {
+                let blob = V18AuxCodec.pack(s)
+                if blob.isEmpty { continue }
+                try stmt.execute(arguments: [deviceId, s.ts, blob])
+                let changed = db.changesCount
+                v18Written += changed
+                if changed > 0 { changedAnalysisTimestamps.insert(s.ts) }
+            }
+        }
+        // #85: the WHOOP 4.0 v24 per-second fields. Persist-only like v18Aux, and NOT a scoring input, so it
+        // stamps no analysis change. ON CONFLICT DO NOTHING keeps the first-seen row, so a re-sync is idempotent.
+        if !streams.whoop4Aux.isEmpty {
+            let stmt = try db.cachedStatement(sql: """
+                INSERT INTO whoop4AuxSample (deviceId, ts, beatConfidence, motionIntensity, coarseTemp, byte86)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(deviceId, ts) DO NOTHING
+                """)
+            for s in streams.whoop4Aux where !s.isEmpty {
+                try stmt.execute(arguments: [deviceId, s.ts, s.beatConfidence, s.motionIntensity, s.coarseTemp,
+                                             s.byte86])
+            }
+        }
+        // Stamp only REAL scoring-input changes. A duplicate/empty offload leaves both the global
+        // gate and the per-UTC-day revisions unchanged, so it cannot trigger a redundant rescore.
+        try WhoopStore.markAnalysisInputsChanged(db, deviceId: deviceId,
+                                                 timestamps: changedAnalysisTimestamps)
+        return InsertedRows(counts: (hr, rr, ev, bat, spo2, skin, resp, grav), v18Aux: v18Written,
+                            ppgWaveform: ppgWaveformWritten, ecgWaveform: ecgWaveformWritten)
     }
 
     // MARK: - Raw sensor CSV export (diagnostic)
@@ -881,14 +901,35 @@ extension WhoopStore {
         try syncRead { db in try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM v18AuxSample") ?? 0 }
     }
 
+    /// The in-band `@82` SpO2 percentages (v133) in `[from, to]` for one device, ascending by ts. Unlike
+    /// `v18AuxSamples` this reaches back over the whole recorded history, since `spo2PctSample` is never pruned.
+    /// Rows exist from the first offload after v133 on, plus whatever aux rows v133 found to backfill from.
+    /// Values are raw in-band bytes: run grouping and ramp trimming are the caller's choice. Nothing reads this
+    /// for a score yet.
+    public func spo2PctSamples(deviceId: String, from: Int, to: Int, limit: Int = 200_000) async throws
+        -> [Spo2PctSample] {
+        try syncRead { db in
+            try Row.fetchAll(db, sql: """
+                SELECT ts, pct FROM spo2PctSample
+                WHERE deviceId = ? AND ts >= ? AND ts <= ?
+                ORDER BY ts LIMIT ?
+                """, arguments: [deviceId, from, to, limit])
+                .map { Spo2PctSample(ts: $0["ts"], pct: $0["pct"]) }
+        }
+    }
+
+    public func spo2PctCountForTest() async throws -> Int {
+        try syncRead { db in try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM spo2PctSample") ?? 0 }
+    }
+
     public func ppgHrCountForTest() async throws -> Int {
         try syncRead { db in try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM ppgHrSample") ?? 0 }
     }
 
     /// The RAW v26 optical PPG waveform (#156 follow-up), one record per second, in `[from, to]` for one
     /// device, ascending by ts. `samples` are the raw i16 ADC counts the strap sent, unpacked from the
-    /// compact on-disk BLOB (`packPpgSamples`/`unpackPpgSamples`). Empty when the strap never emitted
-    /// v26 (the WHOOP 4.0 / v18-only common case) or the window has no v26-heavy stretch.
+    /// compact on-disk BLOB (`packPpgSamples`/`unpackPpgSamples`). A WHOOP 4.0's v25 windows are stored here
+    /// too. Empty when the strap never emitted either or the window has no such stretch.
     public func ppgWaveformSamples(deviceId: String, from: Int, to: Int, limit: Int = 200_000) async throws
         -> [PpgWaveformSample] {
         try syncRead { db in

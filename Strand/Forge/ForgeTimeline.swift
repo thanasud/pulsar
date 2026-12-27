@@ -107,6 +107,15 @@ enum ForgeTimeline {
         let averageHr: Int?
     }
 
+    /// An ended fast of the fasting timer, at the moment it ended: one line, "Fasted 16 h 10" (`FastingTimer.line`).
+    struct Fast: Equatable {
+        let id: String
+        let start: Date
+        let end: Date
+        /// The length as the core words it, "16 h 10".
+        let durationText: String
+    }
+
     /// A notice from the data (a Momentum signal, a strap that still has the night, a body signal),
     /// already admitted by `TimelineFeed.admit` and placed at the moment it first appeared.
     struct Notice: Equatable {
@@ -169,6 +178,7 @@ enum ForgeTimeline {
         var dayLogs: [DayLog] = []
         var meals: [Meal] = []
         var ecgs: [Ecg] = []
+        var fasts: [Fast] = []
         var notices: [Notice] = []
         /// The day's own close, shown when no evening recap from the coach covers it.
         var dayEnd: DayEnd? = nil
@@ -186,6 +196,7 @@ enum ForgeTimeline {
             case dayLog(DayLog.Kind)
             case meal
             case ecg
+            case fast
             case notice
             case dayEnd
             case walks
@@ -302,6 +313,10 @@ enum ForgeTimeline {
             entries.append(Entry(id: "ecg-\(e.id)", date: e.date, kind: .ecg, title: "", detail: "",
                                  value: e.averageHr.map(Double.init), sourceId: e.id))
         }
+        for f in input.fasts where f.end <= now {
+            entries.append(Entry(id: "fast-\(f.id)", date: f.end, kind: .fast, title: f.durationText, detail: "",
+                                 value: f.end.timeIntervalSince(f.start) / 60, sourceId: f.id))
+        }
         if let end = input.dayEnd, end.date <= now,
            !input.coach.contains(where: { $0.origin == .evening && dayKey($0.date) == dayKey(end.date) && $0.date <= now }) {
             entries.append(Entry(id: "dayEnd-\(dayKey(end.date))", date: end.date, kind: .dayEnd, title: "",
@@ -345,7 +360,7 @@ enum ForgeTimeline {
 
     static func isRow(_ kind: Entry.Kind) -> Bool {
         switch kind {
-        case .workout, .walks, .weight, .dayLog, .meal, .ecg, .nap: return true
+        case .workout, .walks, .weight, .dayLog, .meal, .ecg, .nap, .fast: return true
         case .coach, .wake, .notice, .dayEnd: return false
         }
     }

@@ -305,6 +305,8 @@ object AndroidDiagnostics {
                     "(if you restored a backup, fully restart the app — #57)")
             }
             if (restoreAt > 0L) add("Last restore: ${relTime(now - restoreAt * 1000L)}")
+            // What the screen said in plain words stands here as its code (`BackupProblemText` in the core).
+            com.noop.core.BackupFailures.lastProblem(context)?.let { (code, at) -> add("Backup:      last problem $code ${relTime(now - at)}") }
             // What the home-screen widgets actually cost. Reported unconditionally, including the "no
             // pushes" case, because the absence of widget activity is itself the answer to a drain
             // report — and until this line existed an export could not distinguish the two.

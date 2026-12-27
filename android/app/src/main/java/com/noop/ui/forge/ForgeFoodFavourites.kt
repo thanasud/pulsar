@@ -84,7 +84,7 @@ internal fun FoodThumb(motif: String?, size: Dp = 44.dp) {
 
 /** A small pill button: an amount or energy and a plus, one tap to add. */
 @Composable
-private fun AddPill(text: String, description: String, onClick: () -> Unit) {
+internal fun AddPill(text: String, description: String, onClick: () -> Unit) {
     Row(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClickLabel = description, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.background(Forge.colors.inset, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp),
@@ -108,7 +108,7 @@ internal fun FoodPickRow(item: CoreFood.Item, motif: String?, lastGrams: Double?
                 Text(item.name, style = Forge.type.body.copy(fontWeight = FontWeight.SemiBold), color = Forge.colors.text, maxLines = 2)
                 val extra = when (item.source) { "recipe" -> stringResource(R.string.food_recipe); "own" -> stringResource(R.string.food_yours); else -> null }
                 Text(listOfNotNull(item.brand, stringResource(R.string.food_kcal_per_100g, kcalText(item.per100g["energy_kcal"])), extra).joinToString(" · "),
-                     style = Forge.type.footnote, color = Forge.colors.textSecondary, maxLines = 1)
+                     style = Forge.type.footnote, color = Forge.colors.textSecondary, maxLines = 2)
             }
         }
         IconButton(onClick = { onFavourite(!favourite) }) {
@@ -139,8 +139,8 @@ internal fun SavedMealRow(meal: CoreFoodNotes.Meal, onLog: () -> Unit, onEdit: (
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.space2)) {
                 FoodThumb(meal.motif)
                 Column(Modifier.weight(1f)) {
-                    Text(meal.name, style = Forge.type.body.copy(fontWeight = FontWeight.SemiBold), color = Forge.colors.text, maxLines = 1)
-                    Text(meal.foods, style = Forge.type.footnote, color = Forge.colors.textSecondary, maxLines = 1)
+                    Text(meal.name, style = Forge.type.body.copy(fontWeight = FontWeight.SemiBold), color = Forge.colors.text, maxLines = 2)
+                    Text(meal.foods, style = Forge.type.footnote, color = Forge.colors.textSecondary, maxLines = 2)
                 }
             }
             AddPill(stringResource(R.string.food_kcal_value, kcalText(meal.kcal)), stringResource(R.string.food_log_again, meal.name), onLog)
@@ -148,6 +148,33 @@ internal fun SavedMealRow(meal: CoreFoodNotes.Meal, onLog: () -> Unit, onEdit: (
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.food_meal_edit)) }, onClick = { menu = false; onEdit() })
             DropdownMenuItem(text = { Text(stringResource(R.string.food_favourite_remove)) }, onClick = { menu = false; onRemove() })
+        }
+    }
+}
+
+/** The wearer's own dishes that fit what today still leaves, as iOS `FoodIdeasCard`: one tap logs one. */
+@Composable
+internal fun FoodIdeasCard(ideas: List<CoreFoodNotes.Idea>, onLog: (CoreFoodNotes.Idea) -> Unit) {
+    ForgeCard(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.food_ideas_body), style = Forge.type.footnote, color = Forge.colors.textSecondary)
+        ideas.forEach { idea ->
+            Row(Modifier.fillMaxWidth().padding(vertical = ForgeMetrics.space1), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.space2)) {
+                FoodThumb(idea.motif)
+                Column(Modifier.weight(1f)) {
+                    Text(idea.name, style = Forge.type.body.copy(fontWeight = FontWeight.SemiBold), color = Forge.colors.text, maxLines = 2)
+                    val energy = stringResource(R.string.food_ideas_energy, kcalText(idea.kcal), gramsText(idea.proteinG))
+                    val portion = when {
+                        idea.kind != "pot" -> null
+                        idea.servings < 1 -> stringResource(R.string.food_ideas_half)
+                        else -> stringResource(R.string.food_pot_one)
+                    }
+                    Text(listOfNotNull(portion, energy).joinToString(" · "), style = Forge.type.footnote, color = Forge.colors.textSecondary)
+                }
+                IconButton(onClick = { onLog(idea) }) {
+                    Icon(Icons.Rounded.AddCircle, stringResource(R.string.food_ideas_log, idea.name), tint = Forge.colors.food)
+                }
+            }
         }
     }
 }
@@ -187,7 +214,7 @@ private fun FavouriteTile(motif: String?, title: String, detail: String, modifie
             Text(title, style = Forge.type.body.copy(fontWeight = FontWeight.SemiBold), color = Forge.colors.text, maxLines = 1)
             Text(detail, style = Forge.type.footnote, color = Forge.colors.textSecondary, maxLines = 1)
         }
-        Icon(Icons.Rounded.Add, null, tint = Forge.colors.food, modifier = Modifier.size(16.dp))
+        Icon(Icons.Rounded.Add, null, tint = Forge.colors.nutritionInk, modifier = Modifier.size(16.dp))
     }
 }
 

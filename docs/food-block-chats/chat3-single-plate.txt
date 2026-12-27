@@ -1,0 +1,14 @@
+Ich: Hab gerade gefrühstückt: Ehrmann High Protein Pudding Schoko, 50 g Haferflocken, eine Banane, ein Esslöffel Erdnussbutter. Mach mir das für NOOP, gegessen um halb acht.
+
+KI: Klar, hier für NOOP:
+
+NOOP-ESSEN v1
+Name: Frühstück
+Portionen: 1
+Gegessen: 07:30
+Mahlzeit: Frühstück
+- High Protein Pudding Schoko | Suche: Pudding Schokolade | 200 g | Marke: Ehrmann | pro 100 g: 75 kcal
+- Haferflocken | Suche: Haferflocken | 50 g | pro 100 g: 370 kcal
+- Banane | Suche: Banane roh | 120 g | roh | pro 100 g: 93 kcal
+- Erdnussbutter | Suche: Erdnussmus | 15 g | pro 100 g: 600 kcal
+ENDE

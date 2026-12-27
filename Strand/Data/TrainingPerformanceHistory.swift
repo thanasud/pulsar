@@ -91,6 +91,22 @@ struct TrainingPerformanceHistory: Sendable {
         return (native + imported).sorted { $0.startTs < $1.startTs }
     }
 
+    /// Start of the newest strength session before `ts`, whichever exercise it held; nil when there is none.
+    func lastStart(before ts: Int) -> Int? {
+        (nativeByIdentity.values.joined().lazy.map(\.startTs) + importedByAnatomy.values.joined().lazy.map(\.startTs))
+            .filter { $0 < ts }.max()
+    }
+
+    /// Whether an earlier session, logged here or imported, holds a working set of the exercise.
+    func wasDone(_ exerciseId: String) -> Bool {
+        entries(for: exerciseId).contains { !$0.workingSets.isEmpty }
+    }
+
+    /// The heaviest working set of the exercise's last session, what a swap to it opens on.
+    func lastWeightKg(for exerciseId: String) -> Double? {
+        entries(for: exerciseId).last { !$0.workingSets.isEmpty }?.workingSets.compactMap(\.weightKg).max()
+    }
+
     func latest(for exerciseId: String) -> Entry? {
         entries(for: exerciseId).last
     }

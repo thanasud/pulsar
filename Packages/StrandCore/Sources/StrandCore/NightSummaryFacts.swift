@@ -43,6 +43,10 @@ public enum NightSummaryFacts {
         public let efficiencyPct: Double?
         public let typicalAsleepMin: Double?
         public let typicalRestorativeMin: Double?
+        /// How many nights each usual is the mean of, so a screen can say "usually 7:40 h, from 12 nights"
+        /// rather than state a usual of five nights as firmly as one of thirty. Zero while there is no usual.
+        public var typicalAsleepNights: Int = 0
+        public var typicalRestorativeNights: Int = 0
     }
 
     /// One stored night, as the typicals read it. The screens hold their day rows in different shapes —
@@ -73,7 +77,9 @@ public enum NightSummaryFacts {
               efficiencyPct: efficiencyPct(asleepMin: night.asleepMin, inBedMin: night.inBedMin,
                                            stored: night.storedEfficiency),
               typicalAsleepMin: typicalAsleepMin(nights),
-              typicalRestorativeMin: typicalRestorativeMin(nights))
+              typicalRestorativeMin: typicalRestorativeMin(nights),
+              typicalAsleepNights: typicalAsleepNightCount(nights),
+              typicalRestorativeNights: typicalRestorativeNightCount(nights))
     }
 
     /// The same, from the stored day rows the Apple screens already hold.
@@ -99,8 +105,15 @@ public enum NightSummaryFacts {
 
     /// The wearer's usual night, as the mean of the stored totals.
     public static func typicalAsleepMin(_ nights: [NightRow]) -> Double? {
-        mean(nights.suffix(typicalNights).compactMap(\.asleepMin).filter { $0 > 0 })
+        mean(asleepValues(nights))
     }
+
+    /// How many nights `typicalAsleepMin` is the mean of; zero while there are too few for a usual.
+    public static func typicalAsleepNightCount(_ nights: [NightRow]) -> Int {
+        count(asleepValues(nights))
+    }
+
+    public static func typicalAsleepNightCount(_ days: [DailyMetric]) -> Int { typicalAsleepNightCount(rows(days)) }
 
     public static func typicalAsleepMin(_ days: [DailyMetric]) -> Double? { typicalAsleepMin(rows(days)) }
 
@@ -110,15 +123,34 @@ public enum NightSummaryFacts {
     /// otherwise contribute to one mean and not the other, and the two halves would be taken over
     /// different nights.
     public static func typicalRestorativeMin(_ nights: [NightRow]) -> Double? {
-        mean(nights.suffix(typicalNights).compactMap { night in
-            guard let deep = night.deepMin, let rem = night.remMin else { return nil }
-            let value = deep + rem
-            return value > 0 ? value : nil
-        })
+        mean(restorativeValues(nights))
+    }
+
+    /// How many nights `typicalRestorativeMin` is the mean of; zero while there are too few for a usual.
+    public static func typicalRestorativeNightCount(_ nights: [NightRow]) -> Int {
+        count(restorativeValues(nights))
     }
 
     public static func typicalRestorativeMin(_ days: [DailyMetric]) -> Double? {
         typicalRestorativeMin(rows(days))
+    }
+
+    private static func asleepValues(_ nights: [NightRow]) -> [Double] {
+        nights.suffix(typicalNights).compactMap(\.asleepMin).filter { $0 > 0 }
+    }
+
+    private static func restorativeValues(_ nights: [NightRow]) -> [Double] {
+        nights.suffix(typicalNights).compactMap { night in
+            guard let deep = night.deepMin, let rem = night.remMin else { return nil }
+            let value = deep + rem
+            return value > 0 ? value : nil
+        }
+    }
+
+    /// The nights a usual stands on, by the same floor `mean` applies, so the count is never stated for a
+    /// usual that is not shown.
+    private static func count(_ values: [Double]) -> Int {
+        values.count >= minimumNightsForTypical ? values.count : 0
     }
 
     private static func mean(_ values: [Double]) -> Double? {

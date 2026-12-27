@@ -2,138 +2,57 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-import StrandAnalytics
+import StrandCore
 
-struct OpenAIClient: AIProviderClient {
-    var readsImages: Bool { true }
+/// API keys and ChatGPT plans share the same stateless Responses conversation.
+struct OpenAIClient: AIProviderClient, ToolCallingClient, StreamingToolClient {
+    enum Access { case apiKey, chatGPT }
+    var access: Access = .apiKey
+    var provider: AIProvider { access == .apiKey ? .openAI : .chatGPT }
 
-    /// The picture as a data URL inside the user turn (the chat completions vision shape).
-    func sendWithImage(key: String, model: String, systemPrompt: String, text: String, imageBase64: String,
-                       mimeType: String, session: URLSession) async throws -> String {
-        let wire: [[String: Any]] = [
-            ["role": "system", "content": systemPrompt],
-            ["role": "user", "content": [
-                ["type": "text", "text": text],
-                ["type": "image_url", "image_url": ["url": "data:\(mimeType);base64,\(imageBase64)"]],
-            ]],
-        ]
-        do {
-            return try await chat(key: key, model: model, wire: wire, modernParams: false, session: session)
-        } catch let AICoachError.server(code, detail) where code == 400 {
-            let d = detail.lowercased()
-            if d.contains("max_completion_tokens") || d.contains("max_tokens") || d.contains("temperature") {
-                return try await chat(key: key, model: model, wire: wire, modernParams: true, session: session)
-            }
-            throw AICoachError.server(code, detail)
+    func bearer(_ key: String, session: URLSession) async throws -> String {
+        switch access {
+        case .apiKey: return key
+        case .chatGPT: return try await ChatGPTTokenBroker.shared.accessToken(session: session)
         }
     }
 
-    func send(
-        key: String,
-        model: String,
-        systemPrompt: String,
-        messages: [(role: ChatMessage.Role, content: String)],
-        session: URLSession
-    ) async throws -> String {
-        var wire: [[String: Any]] = [["role": "system", "content": systemPrompt]]
-        for m in messages { wire.append(["role": m.role.rawValue, "content": m.content]) }
+    func fetchModels(key: String, session: URLSession) async throws -> ModelListing {
+        var req = URLRequest(url: provider.modelsEndpoint)
+        req.setValue("Bearer \(try await bearer(key, session: session))", forHTTPHeaderField: "Authorization")
+        let data: Data
+        let response: URLResponse
+        do { (data, response) = try await session.data(for: req) } catch { throw coachTransportError(error) }
+        try check(response, body: data)
+        return .gpt(parseModels(data))
+    }
 
-        // Standard params first (gpt-4 family). Newer/reasoning models reject `temperature` and want
-        // `max_completion_tokens`; if the provider 400s about either, retry with the modern shape.
-        do {
-            return try await chat(key: key, model: model, wire: wire, modernParams: false, session: session)
-        } catch let AICoachError.server(code, detail) where code == 400 {
-            let d = detail.lowercased()
-            if d.contains("max_completion_tokens") || d.contains("max_tokens")
-                || d.contains("temperature") || d.contains("unsupported") {
-                return try await chat(key: key, model: model, wire: wire, modernParams: true, session: session)
-            }
-            throw AICoachError.server(code, detail)
+    /// The chat models of an API account: every GPT generation and the o-series reasoning models, older ones
+    /// included so a wearer can keep the model they chose. Audio, image, search and similar models are left out.
+    func parseModels(_ data: Data) -> [String] {
+        let ids = ChatGPTSignIn.modelSlugs(fromModelsResponse: data)
+        guard provider.requiresModelChoice else { return ids }
+        let nonChat: Set<Substring> = ["audio", "transcribe", "tts", "realtime", "image", "codex", "search", "pro"]
+        return ids.filter { id in
+            (id.hasPrefix("gpt-") || id.range(of: #"^o[0-9]"#, options: .regularExpression) != nil) &&
+                nonChat.isDisjoint(with: id.split(separator: "-")) && !id.hasSuffix("-deep-research")
         }
     }
 
-    /// K1: Stream via `stream: true`. Same body as `send`, with `stream: true` added. SSE parsing
-    /// via `SseDeltas.openAiDelta`. The modern-params retry on 400 is NOT streamed (rare path;
-    /// falls back to `send`'s retry). Byte-parity pin in `SseDeltasTests.openAiReassembleMatchesFullReply`.
-    func stream(
-        key: String,
-        model: String,
-        systemPrompt: String,
-        messages: [(role: ChatMessage.Role, content: String)],
-        session: URLSession,
-        onDelta: (String) -> Void
-    ) async throws {
-        var wire: [[String: Any]] = [["role": "system", "content": systemPrompt]]
-        for m in messages { wire.append(["role": m.role.rawValue, "content": m.content]) }
-
-        var body: [String: Any] = ["model": model, "messages": wire, "stream": true]
-        body["temperature"] = 0.6
-        body["max_tokens"] = 4096
-
-        var req = URLRequest(url: AIProvider.openAI.endpoint)
-        req.httpMethod = "POST"
-        req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        try await performStreamingRequest(req, session: session) { payload in
-            if let delta = SseDeltas.openAiDelta(payload) {
-                onDelta(delta)
-            }
+    /// Maps a non-2xx answer: plan refusals first (they arrive as 400, 403, 429 or 503), then the usual statuses.
+    func check(_ response: URLResponse, body: Data) throws {
+        guard let http = response as? HTTPURLResponse else { throw AICoachError.network("no HTTP response") }
+        guard !(200...299).contains(http.statusCode) else { return }
+        if access == .chatGPT {
+            if let refusal = ChatGPTSignIn.planRefusal(in: body) { throw AICoachError.chatGPTPlan(refusal) }
+            if http.statusCode == 401 { throw AICoachError.chatGPTSignInAgain }
         }
-    }
-
-    func fetchModels(key: String, session: URLSession) async throws -> [String] {
-        var req = URLRequest(url: AIProvider.openAI.modelsEndpoint)
-        req.httpMethod = "GET"
-        req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-
-        return parseModels(try await performRequest(req, session: session))
-    }
-
-    /// Pure: unwrap the `/models` body into chat-capable ids (gpt*/o*). No network — unit-tested.
-    func parseModels(_ json: [String: Any]) -> [String] {
-        guard let list = json["data"] as? [[String: Any]] else { return [] }
-        return list.compactMap { row in
-            guard let id = row["id"] as? String, !id.isEmpty else { return nil }
-            return (id.hasPrefix("gpt") || id.hasPrefix("o")) ? id : nil
+        switch http.statusCode {
+        case 401: throw AICoachError.badKey
+        case 429: throw AICoachError.rateLimited(retryAfter: retryAfterSeconds(http))
+        default:
+            let detail = providerErrorMessage(from: body)
+            throw AICoachError.server(http.statusCode, detail.isEmpty ? (String(data: body, encoding: .utf8) ?? "") : detail)
         }
-    }
-
-    // MARK: Private
-
-    /// `modernParams`: use `max_completion_tokens`, drop `temperature` — required by reasoning models.
-    private func chat(
-        key: String,
-        model: String,
-        wire: [[String: Any]],
-        modernParams: Bool,
-        session: URLSession
-    ) async throws -> String {
-        var body: [String: Any] = ["model": model, "messages": wire]
-        // #1074: 900 truncated detailed coaching replies mid-sentence; 4096 lets a full multi-section
-        // reply complete (a cap, not a target — the system prompt keeps it short). Matches Gemini + Android.
-        if modernParams {
-            body["max_completion_tokens"] = CoachOutputBudget.maxTokens
-        } else {
-            body["temperature"] = 0.6
-            body["max_tokens"] = CoachOutputBudget.maxTokens
-        }
-
-        var req = URLRequest(url: AIProvider.openAI.endpoint)
-        req.httpMethod = "POST"
-        req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let json = try await performRequest(req, session: session)
-        guard let choices = json["choices"] as? [[String: Any]],
-              let first = choices.first,
-              let message = first["message"] as? [String: Any],
-              let content = (message["content"] as? String)?
-                  .trimmingCharacters(in: .whitespacesAndNewlines), !content.isEmpty else {
-            throw emptyReplyError(json)   // #1074: surface the provider's real error if the 200 body has one
-        }
-        return content
     }
 }

@@ -30,7 +30,9 @@ struct WatchTrainingView: View {
         // Read here, inside body, so Observation re-renders the page when a session starts or ends.
         let isLive = launcher.hasSessionOnScreen
         Group {
-            if isCompanion {
+            if isPhoneRequested {
+                WatchPhoneHeartRateView()
+            } else if isCompanion {
                 WatchWorkoutView()
             } else {
                 list
@@ -43,7 +45,12 @@ struct WatchTrainingView: View {
         .onAppear { launcher.wantsTrainingPage = false }
     }
 
-    private var isCompanion: Bool { link.strengthWorkout != nil || workout.descriptor?.purpose == .companion }
+    private var isCompanion: Bool {
+        link.strengthWorkout?.isRunning == true || workout.descriptor?.purpose == .companion
+    }
+
+    /// The phone started a session for its own heart-rate readout (`WatchPhoneHeartRateView`).
+    private var isPhoneRequested: Bool { workout.descriptor?.purpose == .phoneRequested && workout.isBusy }
 
     /// The session drives the cover. A running session cannot be swiped away; the system close button
     /// on a summary does what its Done button does, so the cover and the session never disagree (a
@@ -63,52 +70,75 @@ struct WatchTrainingView: View {
     /// large over a glow in its colour, Start at the bottom. The crown turns from one to the next; past
     /// the last it goes on to the app's other pages. Planned today comes first, then the wearer's sports
     /// (used last first), then strength.
+    ///
+    /// Two layers. Below, the rows (symbol and name): what the crown and a finger move, always the same
+    /// height. Above, the page of the row in the middle, which steps aside while the list moves. The rows used
+    /// to grow into the pages themselves, so the whole list changed its height at every start and stop: turned
+    /// click by click, it lost its place and went back to today's plan before anything could be chosen.
     private var list: some View {
         let items = pickerItems
-        // Each page is the whole screen, under the time and the buttons too, so the crown turns exactly
-        // one workout and the glow reaches the bottom edge.
-        //
-        // While the crown or a finger moves the list, the pages shrink into rows (symbol and name, as in
-        // Apple's Workout app) so several pass by at once; when it comes to rest, the row in the middle
-        // grows back into its page.
+        let shown = items.first { $0.id == selection } ?? items.first
         return GeometryReader { proxy in
             let insets = proxy.safeAreaInsets
             let full = CGSize(width: proxy.size.width + insets.leading + insets.trailing,
                               height: proxy.size.height + insets.top + insets.bottom)
-            let rowHeight = compact ? WatchPickerPage<EmptyView, EmptyView>.compactHeight : full.height
-            let margin = compact ? (full.height - rowHeight) / 2 : 0
-            ScrollView(.vertical) {
-                LazyVStack(spacing: 0) {
-                    ForEach(items) { item in
-                        WatchPickerPage(item: item, topInset: insets.top, compact: compact,
-                                        focused: item.id == selection, start: { start(item) }) {
-                            leadingButton(item)
-                        } trailing: {
-                            trailingButton(item)
+            ZStack {
+                ScrollView(.vertical) {
+                    LazyVStack(spacing: 0) {
+                        ForEach(items) { item in
+                            WatchPickerRow(item: item)
+                                .frame(width: full.width, height: WatchPickerRow.height)
+                                .contentShape(Rectangle())
+                                .onTapGesture { choose(item, shown: shown) }
+                                .id(item.id)
                         }
-                        .frame(width: full.width, height: rowHeight)
-                        .id(item.id)
                     }
+                    .scrollTargetLayout()
                 }
-                .scrollTargetLayout()
+                // The first and the last row reach the middle of the screen too.
+                .contentMargins(.vertical, max(0, (full.height - WatchPickerRow.height) / 2), for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
+                .scrollPosition(id: $selection, anchor: .center)
+                .scrollIndicators(.hidden)
+                .modifier(WatchPickerCompactOnScroll(compact: $compact))
+                .accessibilityHidden(true)
+                if let shown {
+                    WatchPickerPage(item: shown, topInset: insets.top, start: { start(shown) },
+                                    move: { step in move(step, from: shown, in: items) }) {
+                        leadingButton(shown)
+                    } trailing: {
+                        trailingButton(shown)
+                    }
+                    .frame(width: full.width, height: full.height)
+                    .scaleEffect(compact ? 0.7 : 1)
+                    .opacity(compact ? 0 : 1)
+                    .allowsHitTesting(!compact)
+                }
             }
-            .contentMargins(.vertical, margin, for: .scrollContent)
-            .scrollTargetBehavior(WatchPickerSnap(rowHeight: rowHeight))
-            .scrollPosition(id: $selection, anchor: .center)
-            .scrollIndicators(.hidden)
+            .frame(width: full.width, height: full.height)
             .ignoresSafeArea()
-            .modifier(WatchPickerCompactOnScroll(compact: $compact))
         }
         .onAppear {
             if selection == nil, let demoAnchor {
                 selection = anchorId(demoAnchor == "moving" ? "hike" : demoAnchor, in: items)
                 compact = demoAnchor == "moving"
             }
+            // Held from the start: without a choice of its own the page followed whatever came first, so a plan
+            // arriving from the phone changed the workout under the finger just before Start.
+            if selection == nil { selection = items.first?.id }
         }
+        .onChange(of: items.map(\.id)) { old, new in
+            // The chosen workout is gone (done, or taken off on the phone): the one now in its place.
+            guard let chosen = selection, !new.contains(chosen) else { return }
+            let index = min(old.firstIndex(of: chosen) ?? 0, max(0, new.count - 1))
+            selection = new.indices.contains(index) ? new[index] : nil
+        }
+        // A list replaced while it moves never reports that it stopped, and came back without its page.
+        .onDisappear { compact = false }
         .navigationDestination(isPresented: $addingWorkout) { WatchAddWorkoutView() }
         .toolbar {
             // The views and the goal of the workout on screen; gone while the list moves.
-            if !compact, let sport = sport(of: items.first { $0.id == selection } ?? items.first) {
+            if !compact, let sport = sport(of: shown) {
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink { WatchSportViewsSheet(sport: sport) } label: {
                         Image(systemName: "rectangle.stack")
@@ -123,6 +153,23 @@ struct WatchTrainingView: View {
                 }
             }
         }
+    }
+
+    /// A tapped row opens: the one in the middle at once, another one after the list has brought it there. While
+    /// a page covers the rows, a tap beside its buttons does nothing.
+    private func choose(_ item: WatchPickerItem, shown: WatchPickerItem?) {
+        guard compact else { return }
+        withAnimation(.snappy(duration: 0.3)) {
+            if item.id == shown?.id { compact = false } else { selection = item.id }
+        }
+    }
+
+    /// The way through the list for VoiceOver, one workout per swipe, and for a finger that starts on the buttons.
+    private func move(_ step: Int, from item: WatchPickerItem, in items: [WatchPickerItem]) {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        let target = min(max(index + step, 0), items.count - 1)
+        guard target != index else { return }
+        withAnimation(.snappy(duration: 0.3)) { selection = items[target].id }
     }
 
     private func sport(of item: WatchPickerItem?) -> WatchCardioSport? {
@@ -453,7 +500,7 @@ enum WatchTrainingDemo {
             }.environment(WatchWorkoutSession.demo()))
         case "instructions":
             let content = Content.make()
-            guard let definition = content.exercises.first(where: { !$0.instructions.isEmpty }) else { return nil }
+            guard let definition = content.exercises.first(where: { !ExerciseInstructions.steps($0).isEmpty }) else { return nil }
             return AnyView(NavigationStack { WatchExerciseInstructionsView(definition: definition) })
         case "routine":
             let content = Content.make()

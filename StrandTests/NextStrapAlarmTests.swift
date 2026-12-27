@@ -58,6 +58,15 @@ final class NextStrapAlarmTests: XCTestCase {
                                             overrides: [:], from: now))
     }
 
+    /// A bedtime card names the alarm that will ring, never the planned wake time: off reads "No alarm set", and one
+    /// that rings later than a day from now carries its weekday.
+    func testStatementNamesTheAlarmOrThatNoneIsSet() {
+        XCTAssertEqual(NextStrapAlarm.statement(for: nil, now: date(13, 21), calendar: cal, style: english24), "No alarm set")
+        XCTAssertEqual(NextStrapAlarm.statement(for: date(14, 6), now: date(13, 21), calendar: cal, style: english24), "Alarm 06:00")
+        let later = NextStrapAlarm.statement(for: date(17, 8), now: date(13, 21), calendar: cal, style: english24)
+        XCTAssertTrue(later.hasPrefix("Alarm Sat"), later)
+    }
+
     /// Every alarm readout resolves through `NextStrapAlarm`. A screen that called `nextSmartAlarmDate`
     /// itself would skip the gate and could promise a buzz a 5/MG never gives.
     func testNoScreenResolvesTheAlarmPastTheSharedResolver() throws {
@@ -74,7 +83,7 @@ final class NextStrapAlarmTests: XCTestCase {
         XCTAssertEqual(offenders, [], "these resolve the next alarm without the shared gate")
         let today = try String(contentsOf: root.appendingPathComponent("Strand/Screens/TodayNextAlarmLine.swift"),
                                encoding: .utf8)
-        XCTAssertTrue(today.contains("NextStrapAlarm.date("), "Today's line must use the shared resolver")
+        XCTAssertTrue(today.contains("NextStrapAlarm.next("), "Today's line must use the shared resolver")
     }
 
     private static func repositoryRoot(file: StaticString = #filePath) throws -> URL {

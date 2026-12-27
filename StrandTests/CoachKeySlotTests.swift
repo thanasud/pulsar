@@ -8,25 +8,12 @@ import XCTest
 /// handling must be covered without writing anything to the wearer's real Keychain.
 final class CoachKeySlotTests: XCTestCase {
 
-    /// A vault in memory, with the same contract as the Keychain one: one item per service and account,
-    /// replaced whole.
-    private final class MemoryVault: SecretVault {
-        var items: [String: Data] = [:]
-        private func key(_ service: String, _ account: String) -> String { service + "|" + account }
-        func read(service: String, account: String) -> Data? { items[key(service, account)] }
-        func write(_ data: Data, service: String, account: String) -> Bool {
-            items[key(service, account)] = data
-            return true
-        }
-        func delete(service: String, account: String) { items[key(service, account)] = nil }
-    }
-
-    private var vault = MemoryVault()
+    private var vault = CoachMemoryVault()
     private let ownerKey = "ai.keyProvider"
 
     override func setUp() {
         super.setUp()
-        vault = MemoryVault()
+        vault = CoachMemoryVault()
         secretVaultOverride = vault
         UserDefaults.standard.removeObject(forKey: ownerKey)
     }

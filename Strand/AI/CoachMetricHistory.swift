@@ -1,4 +1,5 @@
 import Foundation
+import WhoopStore
 import StrandCore
 
 /// A compact, local-only view of a metric over a long period. It deliberately emits aggregates and
@@ -56,7 +57,7 @@ struct CoachMetricHistory {
     }
 
     private static func localDay(_ day: String) -> Date? {
-        let pieces = day.split(separator: "-").compactMap { Int($0) }
+        let pieces = DayKeyNumbers.of(day)
         guard pieces.count == 3 else { return nil }
         return Calendar(identifier: .gregorian).date(from: DateComponents(
             calendar: Calendar(identifier: .gregorian), year: pieces[0], month: pieces[1], day: pieces[2]

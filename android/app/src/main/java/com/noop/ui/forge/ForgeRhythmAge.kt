@@ -1,5 +1,7 @@
 package com.noop.ui.forge
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,8 +63,8 @@ internal fun ForgeRhythmAgePage(onBack: () -> Unit) {
         PageTitle(stringResource(R.string.forge_rhythm_title), onBack)
         val o = output
         if (o == null) {
-            Text(stringResource(if (loaded) R.string.forge_rhythm_empty else R.string.forge_goals_loading),
-                 style = Forge.type.body, color = Forge.sceneInk.secondary)
+            if (!loaded) ForgePageLoading(3)
+            else Text(stringResource(R.string.forge_rhythm_empty), style = Forge.type.body, color = Forge.sceneInk.secondary)
             return@SettingsColumn
         }
         when (o.state) {
@@ -173,7 +175,9 @@ private fun HourBars(hourly: List<Double?>, typical: List<Double>) {
 
 @Composable
 private fun Steps(title: String, labels: List<Int>, selected: Int?) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // One element, as on the iPhone: the question and the step that applies, not the three words side by side.
+    val spoken = listOfNotNull(title, selected?.let { labels.getOrNull(it) }?.let { stringResource(it) }).joinToString(", ")
+    Column(Modifier.clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = Forge.type.subhead, color = Forge.colors.text)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             labels.forEachIndexed { i, label ->

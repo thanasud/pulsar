@@ -68,6 +68,17 @@ public enum SessionRatingReminders {
         return fire
     }
 
+    /// How long after its end a session can still be rated by a shortcut without naming it.
+    public static let shortcutWindowSeconds = 36 * 3600
+
+    /// The session a rating shortcut ("Rate my workout 7") rates: the one that ended last, within the shortcut's
+    /// window. Nil when none ended in that time, so a shortcut never rates a session from days ago by mistake.
+    public static func latestToRate(_ sessions: [UnifiedTrainingSession], now: Int) -> UnifiedTrainingSession? {
+        sessions.filter { $0.row.endTs > $0.row.startTs && $0.row.endTs <= now
+                          && now - $0.row.endTs <= shortcutWindowSeconds }
+            .max { ($0.row.endTs, $0.id) < ($1.row.endTs, $1.id) }
+    }
+
     public static func isWorthAsking(reader: StoreReader, startTs: Int, endTs: Int, sport: String,
                                      source: String, averageHR: Double?, restingHR: Double?, maxHR: Double?,
                                      prompt: SessionRatingPrompt,

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -134,6 +135,27 @@ val studioCardRadius: Dp get() = ForgeMetrics.cardRadius
 fun studioSymbol(name: String?): ImageVector = when (name) {
     "arrow.down" -> Icons.Rounded.ArrowDownward
     "arrow.up" -> Icons.Rounded.ArrowUpward
+    "arrow.up.right" -> Icons.Rounded.NorthEast
+    "arrow.down.right" -> Icons.Rounded.SouthEast
+    "arrow.right" -> Icons.AutoMirrored.Rounded.ArrowForward
+    "archivebox" -> Icons.Rounded.Inventory2
+    "bag.fill" -> Icons.Rounded.ShoppingBag
+    "bed.double.fill" -> Icons.Rounded.Bed
+    "car.fill" -> Icons.Rounded.DirectionsCar
+    "circle.grid.3x3.fill" -> Icons.Rounded.Grain
+    "cloud.rain.fill" -> Icons.Rounded.Umbrella
+    "cloud.sun.fill" -> Icons.Rounded.WbCloudy
+    "cup.and.saucer.fill" -> Icons.Rounded.LocalCafe
+    "doc.badge.plus" -> Icons.Rounded.UploadFile
+    "drop.fill" -> Icons.Rounded.WaterDrop
+    "flag" -> Icons.Rounded.OutlinedFlag
+    "flashlight.on.fill" -> Icons.Rounded.FlashlightOn
+    "location.fill" -> Icons.Rounded.MyLocation
+    "map" -> Icons.Rounded.Map
+    "mappin" -> Icons.Rounded.Place
+    "moon.fill" -> Icons.Rounded.DarkMode
+    "person.3.fill" -> Icons.Rounded.Groups
+    "sun.max.fill" -> Icons.Rounded.WbSunny
     "arrow.forward.circle" -> Icons.AutoMirrored.Rounded.ArrowForward
     "arrow.left.arrow.right" -> Icons.Rounded.SwapHoriz
     "arrow.triangle.2.circlepath", "clock.arrow.circlepath" -> Icons.Rounded.Autorenew
@@ -150,6 +172,7 @@ fun studioSymbol(name: String?): ImageVector = when (name) {
     "chart.line.uptrend.xyaxis" -> Icons.AutoMirrored.Rounded.ShowChart
     "checkmark" -> Icons.Rounded.Check
     "checkmark.circle.fill" -> Icons.Rounded.CheckCircle
+    "lightbulb.fill" -> Icons.Rounded.Lightbulb
     "checkmark.seal.fill" -> Icons.Rounded.Verified
     "chevron.down" -> Icons.Rounded.KeyboardArrowDown
     "chevron.up" -> Icons.Rounded.KeyboardArrowUp
@@ -468,15 +491,18 @@ fun StudioPhotoFigure(value: String, label: String, modifier: Modifier = Modifie
 
 /**
  * iOS `.studioPhotoPage(title:photoGone:)`: a page that opens on an edge-to-edge photo under a clear bar; the bar takes
- * its surface and the page's name back once the photo has scrolled away ([photoGone]).
+ * its surface and the page's name back once the photo has scrolled away ([photoGone]). [action] is the bar's one button
+ * at the end: its symbol, the words a screen reader says and what it does.
  */
 @Composable
-fun StudioPhotoPage(title: String, photoGone: Boolean, onClose: () -> Unit, content: @Composable () -> Unit) {
+fun StudioPhotoPage(title: String, photoGone: Boolean, onClose: () -> Unit, action: Triple<String, String, () -> Unit>? = null,
+                    content: @Composable () -> Unit) {
+    PhotoStatusBar(onPhoto = !photoGone)
     Box(Modifier.fillMaxSize().background(Forge.colors.canvas)) {
         content()
         Row(Modifier.fillMaxWidth()
             .background(if (photoGone) Forge.colors.surface else Color.Transparent)
-            .padding(horizontal = 8.dp, vertical = 8.dp).heightIn(min = 44.dp),
+            .statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp).heightIn(min = 44.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(CircleShape)
                 .background(if (photoGone) Color.Transparent else ForgePhoto.shade.copy(alpha = 0.3f))
@@ -486,9 +512,28 @@ fun StudioPhotoPage(title: String, photoGone: Boolean, onClose: () -> Unit, cont
             }
             Text(if (photoGone) title else "", modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                 color = Forge.colors.text, maxLines = 1, style = Forge.type.headline.copy(fontWeight = FontWeight.Bold))
-            Spacer(Modifier.size(44.dp))
+            if (action == null) Spacer(Modifier.size(44.dp))
+            else Box(Modifier.size(44.dp).clip(CircleShape)
+                .background(if (photoGone) Color.Transparent else ForgePhoto.shade.copy(alpha = 0.3f))
+                .semantics { contentDescription = action.second }
+                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = action.third), contentAlignment = Alignment.Center) {
+                Icon(studioSymbol(action.first), null, tint = if (photoGone) builderAccent() else ForgePhoto.ink)
+            }
         }
     }
+}
+
+/** The clock and battery in white while a dark photo lies under them, and as they were before once the page is left. */
+@Composable
+private fun PhotoStatusBar(onPhoto: Boolean) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val dark = Forge.colors.dark
+    fun bars() = (view.context as? android.app.Activity)?.window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+    androidx.compose.runtime.DisposableEffect(view) {
+        val before = bars()?.isAppearanceLightStatusBars
+        onDispose { if (before != null) bars()?.isAppearanceLightStatusBars = before }
+    }
+    androidx.compose.runtime.SideEffect { bars()?.isAppearanceLightStatusBars = !onPhoto && !dark }
 }
 
 /** A photo with a bold title, an optional short line under it and up to three figures: the head of a session sheet. */
@@ -532,7 +577,7 @@ fun StudioDeepSymbol(symbol: String, tint: Color, modifier: Modifier = Modifier,
 // MARK: The season curve
 
 /** Catmull-Rom through the points as cubic curves, control points kept inside the points' own height (iOS `StudioSmoothPath`). */
-private fun smoothLine(points: List<Offset>): Path {
+internal fun smoothLine(points: List<Offset>): Path {
     val path = Path()
     val first = points.firstOrNull() ?: return path
     path.moveTo(first.x, first.y)
@@ -550,7 +595,7 @@ private fun smoothLine(points: List<Offset>): Path {
     return path
 }
 
-private fun smoothArea(points: List<Offset>, baseline: Float): Path {
+internal fun smoothArea(points: List<Offset>, baseline: Float): Path {
     val path = smoothLine(points)
     val first = points.firstOrNull() ?: return path
     val last = points.last()

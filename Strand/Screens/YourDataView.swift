@@ -16,6 +16,9 @@ struct YourDataView: View {
     #endif
     @AppStorage(CoachDataAccessMode.expertChosenKey) private var expertAccessChosen = false
     @AppStorage(CoachFeaturePrefs.enabledKey) private var coachFeatureEnabled = false
+    @EnvironmentObject private var repo: Repository
+    /// The one switch kept in the database, where both phones and a backup find it.
+    @State private var weatherOn = false
 
     var body: some View {
         ScreenScaffold(title: "Your data",
@@ -24,10 +27,19 @@ struct YourDataView: View {
                 recordsGroup
                 whereGroup
                 exitsGroup
+                // A sideloaded build near the end of its signing: back up before installing it again (package E).
+                ReinstallReminderLine()
+                keepGroup
                 notGroup
             }
         }
         .pagePicture("hand.raised.fill", accent: "lock.fill", tint: .teal)
+        .onAppear { Task { await readWeather() } }
+    }
+
+    private func readWeather() async {
+        guard let store = await repo.storeHandle() else { return }
+        weatherOn = await RaceWeatherKeeper.consent(store) == true
     }
 
     // MARK: - What is recorded
@@ -73,8 +85,14 @@ struct YourDataView: View {
             autoBackup: FolderBackup.autoEnabled,
             hevyConnected: HevyCredentials.isConnected,
             hevyAutoSync: HevySyncState.isEnabled,
+<<<<<<< HEAD
             projectSharing: false,
             updateCheck: UpdateWatch.isEnabled)
+=======
+            projectSharing: ProjectSharing.standard.isOn,
+            updateCheck: UpdateWatch.isEnabled,
+            weather: weatherOn)
+>>>>>>> v13.2.0-dx
         #if os(iOS)
         given.healthWriteBack = health.auth == .authorized
         given.shortcutsExport = UserDefaults.standard.bool(forKey: ShortcutHealthExport.enabledKey)
@@ -110,8 +128,19 @@ struct YourDataView: View {
             #endif
         case .hevy: link(label) { DataSourcesView() }
         case .updateCheck: link(label) { SettingsPageDestination(page: .about, belowDeclaringScreen: true) }
+<<<<<<< HEAD
         // The exports by hand sit on the page this one was opened from.
         case .manualExport, .projectSharing: label
+=======
+        case .weather:
+            #if os(iOS)
+            link(label) { WeatherSettingsView() }
+            #else
+            label
+            #endif
+        // The readable export of everything; the backup file itself sits on the Backup page.
+        case .manualExport: link(label) { ExportEverythingView() }
+>>>>>>> v13.2.0-dx
         }
     }
 
@@ -121,36 +150,42 @@ struct YourDataView: View {
             .buttonStyle(.plain)
     }
 
+    /// Most ways out are the water topic (data that moves), so each takes its own hue here: no colour twice on
+    /// the page.
     private func exitLabel(_ exit: DataExit, _ state: DataExitState) -> YourDataExitLabel {
         switch exit {
         case .coach:
             return YourDataExitLabel(symbol: "sparkles", title: Text("AI coach"), detail: coachDetail, state: state)
         case .backupFolder:
-            return YourDataExitLabel(symbol: "folder.fill", title: Text("Backup folder"),
+            return YourDataExitLabel(symbol: "folder.fill", hue: .cyan, title: Text("Backup folder"),
                                      detail: Text("A full backup to the folder you chose. If that folder syncs to a cloud, the file goes there too."),
                                      state: state)
         case .healthWriteBack:
-            return YourDataExitLabel(symbol: "heart.text.square.fill", title: Text("Apple Health"),
+            return YourDataExitLabel(symbol: "heart.text.square.fill", topic: .water, title: Text("Apple Health"),
                                      detail: Text("Your strap's sleep, heart rate and workouts are written into Health on this device. Health may sync them to your iCloud if you allowed that there."),
                                      state: state)
         case .shortcutsExport:
-            return YourDataExitLabel(symbol: "square.and.arrow.up.fill", title: Text("Shortcuts export"),
+            return YourDataExitLabel(symbol: "square.and.arrow.up.fill", hue: .indigo, title: Text("Shortcuts export"),
                                      detail: Text("A file a Shortcut reads to bring your strap data into Apple Health."),
                                      state: state)
         case .hevy:
-            return YourDataExitLabel(symbol: "dumbbell.fill", title: Text("Hevy"),
+            return YourDataExitLabel(symbol: "dumbbell.fill", topic: .training, title: Text("Hevy"),
                                      detail: Text("Your lifting log is fetched from Hevy with your own key."),
                                      state: state)
         case .projectSharing:
-            return YourDataExitLabel(symbol: "hand.thumbsup.fill", title: Text("Taking part in the project"),
+            return YourDataExitLabel(symbol: "hand.thumbsup.fill", hue: .yellow, title: Text("Taking part in the project"),
                                      detail: Text("Thumbs, wishes, problem reports and motion recordings, each only when you send it."),
                                      state: state)
         case .updateCheck:
-            return YourDataExitLabel(symbol: "arrow.down.circle.fill", title: Text("Update check"),
+            return YourDataExitLabel(symbol: "arrow.down.circle.fill", hue: .mint, title: Text("Update check"),
                                      detail: Text("Once a day NOOP reads the newest version number. Nothing about you is sent."),
                                      state: state)
+        case .weather:
+            return YourDataExitLabel(symbol: "cloud.sun.fill", hue: .blue, title: Text("Weather"),
+                                     detail: Text("A place rounded to about 10 km and dates go to Open-Meteo. Nothing about you is sent."),
+                                     state: state)
         case .manualExport:
-            return YourDataExitLabel(symbol: "square.and.arrow.up", title: Text("Export and CSV"),
+            return YourDataExitLabel(symbol: "square.and.arrow.up", hue: .green, title: Text("Export and CSV"),
                                      detail: Text("A file you save or share yourself, from Data & backup."),
                                      state: state)
         }
@@ -169,6 +204,30 @@ struct YourDataView: View {
         case .expert: level = Text("Expert")
         }
         return Text("Only with your own key, and only what you allow. Privacy level: \(level).")
+    }
+
+    // MARK: - Take it with you, or start over
+
+    /// The two things a person may want to do with all of it at once: take it along as readable files, or
+    /// remove it from this device (package E, decision 4 of 2026-12-17).
+    private var keepGroup: some View {
+        SettingsListGroup(title: "All of it at once") {
+            NavigationLink(destination: ExportEverythingView()) {
+                // Water by topic, which Apple Health holds on this page; brown is free.
+                SettingsLinkLabel(icon: SettingsIcon("doc.zipper", hue: .brown), title: Text("Export everything"),
+                                  info: Text("Every kind of record as a file you can open, in one ZIP."))
+            }
+            .buttonStyle(.plain)
+            #if os(iOS)
+            NavigationLink(destination: DeleteEverythingView()) {
+                SettingsLinkLabel(icon: SettingsIcon("trash"),
+                                  title: Text("Delete everything on \(Platform.deviceNounPhrase)")
+                                      .foregroundColor(StrandPalette.statusCritical),
+                                  info: Text("Strap data, logs, coach and settings. NOOP starts again with setup."))
+            }
+            .buttonStyle(.plain)
+            #endif
+        }
     }
 
     // MARK: - What NOOP does not do
@@ -208,6 +267,9 @@ struct YourDataView: View {
 /// One way out: its tile, name and one plain sentence, and its state at the end.
 private struct YourDataExitLabel: View {
     let symbol: String
+    /// The symbol's topic, or a free hue where its topic's colour is already on the page (`SettingsIcon`).
+    var topic: MenuTopic? = nil
+    var hue: AppleInspiredColorRole? = nil
     let title: Text
     let detail: Text
     let state: DataExitState
@@ -215,7 +277,7 @@ private struct YourDataExitLabel: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: SettingsListMetrics.gap) {
-            SettingsTile(icon: SettingsIcon(symbol))
+            SettingsTile(icon: SettingsIcon(symbol, topic: topic, hue: hue))
             VStack(alignment: .leading, spacing: 2) {
                 title
                     .font(.system(.body))

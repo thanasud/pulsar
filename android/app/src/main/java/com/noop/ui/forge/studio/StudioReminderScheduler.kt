@@ -1,5 +1,7 @@
 package com.noop.ui.forge.studio
 
+import com.noop.notif.NotificationOpen.opensVoice
+import com.noop.notif.stage
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -119,16 +121,21 @@ class StudioReminderWorker(context: Context, parameters: WorkerParameters) : Cor
         runCatching {
             val notifications = NotificationManagerCompat.from(context)
             if (!notifications.areNotificationsEnabled()) return
+            // The dial, a pause and the planned sessions' own switch (decision 3, `ConversationGate`), asked when it
+            // fires.
+            val answer = com.noop.notif.ConversationGate.voice("training-plan", "plan.${inputData.getString(ID) ?: "studio"}")
+            if (!answer.speak) return
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(CHANNEL, StudioText.t("Reminders"), NotificationManager.IMPORTANCE_DEFAULT))
-            val pending = PendingIntent.getActivity(context, REQUEST, appLaunchIntent(context),
+            val pending = PendingIntent.getActivity(context, REQUEST, appLaunchIntent(context).opensVoice("training-plan"),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val body = inputData.getString(BODY).orEmpty()
-            notifications.notify(inputData.getString(ID) ?: "studio-remind", 0, NotificationCompat.Builder(context, CHANNEL)
+            com.noop.notif.WristNotifications.post(context, inputData.getString(ID) ?: "studio-remind", 0, NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_heart)
                 .setContentTitle(inputData.getString(TITLE).orEmpty())
                 .setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
-                .setContentIntent(pending).setAutoCancel(true).setCategory(NotificationCompat.CATEGORY_REMINDER).build())
+                .setContentIntent(pending).setAutoCancel(true).setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .stage(answer).build())
         }
     }
 
@@ -136,7 +143,7 @@ class StudioReminderWorker(context: Context, parameters: WorkerParameters) : Cor
         const val ID = "id"
         const val TITLE = "title"
         const val BODY = "body"
-        private const val CHANNEL = "noop_studio_reminders"
+        internal const val CHANNEL = "noop_studio_reminders"
         private const val REQUEST = 4320
     }
 }

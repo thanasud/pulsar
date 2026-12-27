@@ -7,9 +7,9 @@ import org.json.JSONObject
 
 /**
  * Fork (DX23876), Android without Room (`docs/fork/android/CORE-ONLY-PLAN.md`, decision 6): Android's screens ask the
- * shared Swift code for the computations they used to run as Kotlin copies (`math.*`, the Swift `CoreMath`). Each
- * Kotlin copy calls in first and keeps its own body only for a build without the core: [enabled] is off until
- * `NoopApplication` turns it on, so the pure-JVM tests keep exercising the Kotlin copy as before.
+ * shared Swift code for the computations they used to run as Kotlin copies (`math.*`, the Swift `CoreMath`). The
+ * Kotlin copies are gone (decisions 2026-12-17): without an answer from the core a caller has no value. [enabled]
+ * is off until `NoopApplication` turns it on, so in the pure-JVM tests every call here answers null.
  */
 object CoreMath {
     /** Whether the core answers; `NoopApplication` points it at the loaded library. */
@@ -44,17 +44,17 @@ object CoreMath {
         return Answer(optDouble(answer, "value"))
     }
 
-    fun profile(p: com.noop.analytics.UserProfile): JSONObject = JSONObject().put("weightKg", p.weightKg)
-        .put("heightCm", p.heightCm).put("age", p.age).put("sex", p.sex).put("stepTicksPerStep", p.stepTicksPerStep)
+    /** The workouts of the last 30 days (by start) and how many fall in each of the four weeks under them. */
+    data class WorkoutWeeks(val counts: List<Double>, val recent: Set<Long>)
 
-    /** `WorkoutDetector.estimateBoutCalories` in the core: (active, total) kcal for one bout. */
-    fun boutCalories(hr: List<com.noop.data.HrSample>, profile: com.noop.analytics.UserProfile, hrmax: Double?,
-                     restingHR: Double?): Pair<Double, Double>? {
-        val args = JSONObject().put("hr", hr(hr, { it.ts }, { it.bpm })).put("profile", profile(profile))
-        if (hrmax != null) args.put("hrmax", hrmax)
-        if (restingHR != null) args.put("restingHR", restingHR)
-        val answer = call("math.boutCalories", args) ?: return null
-        return answer.optDouble("active", 0.0) to answer.optDouble("total", 0.0)
+    /** `WorkoutWeeks` in the core: the four groups start at local midnights in [zone], as iOS labels them. */
+    fun workoutWeeks(startTs: List<Long>, nowSec: Long, zone: java.time.ZoneId): WorkoutWeeks? {
+        val answer = call("math.workoutWeeks", JSONObject().put("startTs", JSONArray(startTs)).put("now", nowSec)
+            .put("zone", zone.id)) ?: return null
+        val counts = answer.optJSONArray("counts") ?: return null
+        val recent = answer.optJSONArray("recent") ?: return null
+        return WorkoutWeeks((0 until counts.length()).map { counts.optDouble(it, 0.0) },
+                            (0 until recent.length()).mapTo(HashSet()) { recent.optLong(it) })
     }
 
     /** `ReadinessEngine.evaluate` in the core, carrying the core's wording for the card. */

@@ -18,9 +18,9 @@ enum LabReportImageTextExtractor {
 
         var errorDescription: String? {
             switch self {
-            case .unreadable: return "This image couldn't be opened on this device."
-            case .tooLarge: return "This image is too large to read locally."
-            case .noText: return "No readable text was found in this image."
+            case .unreadable: return String(localized: "This image couldn't be opened on this device.")
+            case .tooLarge: return String(localized: "This image is too large to read locally.")
+            case .noText: return String(localized: "No readable text was found in this image.")
             }
         }
     }

@@ -64,14 +64,20 @@ extension NativeWorkoutEngine {
     }
 
     /// The rest a just-completed set starts, or nil when none is due (a superset round still open, or a
-    /// rest of zero). A rest-pause segment rests `restPauseSeconds`; everything else the exercise's rest.
+    /// rest of zero). A rest-pause segment rests `restPauseSeconds`; everything else the exercise's rest. Between two
+    /// members of a superset the wearer's `rules` may ask for a short one, and a running circuit has its own clock.
     public static func restTimer(afterSet setIndex: Int, ofExercise exerciseIndex: Int, in draft: WorkoutDraft,
-                                 restPauseSeconds: Int, now: Int) -> WorkoutTimerState? {
+                                 restPauseSeconds: Int, rules: RestTimerRules = RestTimerRules(),
+                                 now: Int) -> WorkoutTimerState? {
         guard draft.exercises.indices.contains(exerciseIndex),
               draft.exercises[exerciseIndex].sets.indices.contains(setIndex) else { return nil }
         let exercise = draft.exercises[exerciseIndex]
         let set = exercise.sets[setIndex]
-        guard shouldRest(after: set, exerciseIndex: exerciseIndex, in: draft) else { return nil }
+        guard !isInRunningCircuit(exerciseIndex, in: draft) else { return nil }
+        guard shouldRest(after: set, exerciseIndex: exerciseIndex, in: draft) else {
+            return WorkoutTimerCoordinator.start(kind: .rest, seconds: rules.betweenSupersetMembersS,
+                                                 exerciseId: exercise.id, setId: set.id, now: now)
+        }
         let seconds = set.intensifier == .restPause ? restPauseSeconds : restSeconds(after: set, in: exercise)
         return WorkoutTimerCoordinator.start(kind: set.intensifier == .restPause ? .restPause : .rest,
                                              seconds: seconds, exerciseId: exercise.id, setId: set.id, now: now)

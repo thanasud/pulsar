@@ -94,8 +94,9 @@ struct TrainingExerciseLibraryView: View {
                 }
             }
 
+            let shown = filteredExercises
             Section("All exercises") {
-                if filteredExercises.isEmpty {
+                if shown.isEmpty {
                     VStack(spacing: 8) {
                         Image(systemName: "magnifyingglass")
                             .font(.title2)
@@ -111,7 +112,7 @@ struct TrainingExerciseLibraryView: View {
                     .padding(.vertical, 24)
                     .listRowBackground(Color.clear)
                 } else {
-                    ForEach(filteredExercises) { row($0) }
+                    ForEach(shown) { row($0) }
                 }
             }
         }
@@ -196,7 +197,8 @@ struct TrainingExerciseLibraryView: View {
         }
         .navigationDestination(isPresented: $showingMusclePicker) {
             ExerciseMusclePickerView(exercises: exercises, mode: mode, onPick: pickAction,
-                                     onOpen: { selected = $0 })
+                                     onOpen: { selected = $0 }, favorites: favorites,
+                                     onToggleFavorite: toggleFavorite)
         }
         .sheet(isPresented: $showingMediaManager) {
             NavigationStack { ExerciseMediaManagementView() }
@@ -268,7 +270,8 @@ struct TrainingExerciseLibraryView: View {
         return ExerciseLibraryRow(exercise: exercise, subtitle: subtitle,
                                   isFavorite: favorites.contains(exercise.id), mode: mode,
                                   onOpen: { selected = exercise },
-                                  onAction: pickAction.map { pick in { pick(exercise) } })
+                                  onAction: pickAction.map { pick in { pick(exercise) } },
+                                  onToggleFavorite: { toggleFavorite(exercise.id) })
     }
 
     private func filterChip(_ title: String, id: String) -> some View {
@@ -279,7 +282,8 @@ struct TrainingExerciseLibraryView: View {
         ExerciseLibraryRow(exercise: exercise, subtitle: ExerciseLibraryRow.metadata(exercise),
                            isFavorite: favorites.contains(exercise.id), mode: mode,
                            onOpen: { selected = exercise },
-                           onAction: pickAction.map { pick in { pick(exercise) } })
+                           onAction: pickAction.map { pick in { pick(exercise) } },
+                           onToggleFavorite: { toggleFavorite(exercise.id) })
     }
 
     /// The row's quick action: the mode's pick, or adding to a running workout while browsing.
@@ -309,29 +313,37 @@ struct TrainingExerciseLibraryView: View {
         TrainingLibraryPreparation.Info(exercise).matchesMuscle(muscleId)
     }
 
-    /// In the order of the shown names: the store sorts by the English title, which reads as no order once the names
+    /// With a search the best hit first, else in the order of the shown names: the store sorts by the English title, which reads as no order once the names
     /// are translated (`ExerciseTitles`).
     private var filteredExercises: [TrainingExercise] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matching = exercises.filter { exercise in
+        let listed = exercises.filter { exercise in
             let regionMatches = region == nil || bodyRegion(exercise) == region
             let muscleMatches = muscle.map { matchesMuscle(exercise, $0) } ?? true
             let measurementMatches = measurement == nil || exercise.mode == measurement
             let equipmentMatches = equipment == "all"
                 || (equipment == "available" && matchesAvailableEquipment(exercise))
                 || exercise.equipmentIds.map(TrainingDisplayNames.canonicalEquipment).contains(equipment)
-            let queryMatches = needle.isEmpty
-                || ExerciseNameText.matches(exercise, query: needle)
-                || (exercise.primaryMuscleId?.localizedCaseInsensitiveContains(needle) ?? false)
-                || TrainingDisplayNames.muscle(exercise.primaryMuscleId).localizedCaseInsensitiveContains(needle)
-                || exercise.equipmentIds.contains { TrainingDisplayNames.equipment($0).localizedCaseInsensitiveContains(needle) }
-                || exercise.secondaryMuscleIds.contains { $0.localizedCaseInsensitiveContains(needle) }
-                || exercise.equipmentIds.contains { $0.localizedCaseInsensitiveContains(needle) }
             let favoriteMatches = !favoritesOnly || favorites.contains(exercise.id)
-            return regionMatches && muscleMatches && measurementMatches && equipmentMatches && queryMatches
-                && favoriteMatches
+            return regionMatches && muscleMatches && measurementMatches && equipmentMatches && favoriteMatches
         }
-        return ExerciseTitles.sortedByShownTitle(matching)
+        guard !needle.isEmpty else { return ExerciseTitles.sortedByShownTitle(listed) }
+        // What the words ask for first, best hit first (abbreviations, any order, a slip of the finger), then what
+        // only matches by its muscle or equipment. A near miss gives way when something matches as typed.
+        let typed = listed.filter { matches($0, needle: needle) }
+        let ranked = ExerciseSearch.ranked(needle, in: listed, recent: Set(doneBefore.map(\.id)), limit: 200)
+        let typedIds = Set(typed.map(\.id)), rankedIds = Set(ranked.map(\.id))
+        let rest = ExerciseTitles.sortedByShownTitle(typed.filter { !rankedIds.contains($0.id) })
+        return !typed.isEmpty && rankedIds.isDisjoint(with: typedIds) ? rest + ranked : ranked + rest
+    }
+
+    private func matches(_ exercise: TrainingExercise, needle: String) -> Bool {
+        ExerciseNameText.matches(exercise, query: needle)
+            || (exercise.primaryMuscleId?.localizedCaseInsensitiveContains(needle) ?? false)
+            || TrainingDisplayNames.muscle(exercise.primaryMuscleId).localizedCaseInsensitiveContains(needle)
+            || exercise.equipmentIds.contains { TrainingDisplayNames.equipment($0).localizedCaseInsensitiveContains(needle) }
+            || exercise.secondaryMuscleIds.contains { $0.localizedCaseInsensitiveContains(needle) }
+            || exercise.equipmentIds.contains { $0.localizedCaseInsensitiveContains(needle) }
     }
 
     private var equipmentOptions: [String] {
@@ -351,7 +363,7 @@ struct TrainingExerciseLibraryView: View {
     }
 
     private var favoriteExercises: [TrainingExercise] {
-        exercises.filter { favorites.contains($0.id) }
+        ExerciseTitles.sortedByShownTitle(exercises.filter { favorites.contains($0.id) })
     }
 
     private func toggleFavorite(_ id: String) {
@@ -387,6 +399,8 @@ private struct TrainingExerciseDetailView: View {
     let onAddToWorkout: (() -> Void)?
     var actionTitle: String = String(localized: "Add to workout")
     let onToggleFavorite: () -> Void
+    /// Whoever asked how the exercise goes reads that before their records.
+    var instructionsFirst = false
     @ObservedObject private var media = ExerciseMediaStore.shared
     @State private var showingMediaManager = false
     @State private var chartRange: ChartRange = .quarter
@@ -464,12 +478,12 @@ private struct TrainingExerciseDetailView: View {
                 VStack(alignment: .leading, spacing: NoopMetrics.gap) {
                     SectionHeader("How to perform it", overline: "Instructions")
                     NoopCard {
-                        if exercise.instructions.isEmpty {
+                        if ExerciseInstructions.steps(exercise).isEmpty {
                             Text("Instructions are not available for this exercise yet. You can still use it for logging.")
                                 .font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
                         } else {
                             VStack(alignment: .leading, spacing: 12) {
-                                ForEach(Array(exercise.instructions.enumerated()), id: \.offset) { index, instruction in
+                                ForEach(Array(ExerciseInstructions.steps(exercise).enumerated()), id: \.offset) { index, instruction in
                                     HStack(alignment: .top, spacing: 10) {
                                         Text("\(index + 1)")
                                             .font(StrandFont.caption.weight(.bold))
@@ -530,6 +544,7 @@ private struct TrainingExerciseDetailView: View {
                 .foregroundStyle(isFavorite ? StrandPalette.metricAmber : StrandPalette.textSecondary)
                 .accessibilityLabel(Text("Favorite"))
             }
+            if instructionsFirst { forgeInstructions }
             if let best = records.bestEstimatedOneRepMaxKg {
                 HStack(alignment: .firstTextBaseline) {
                     Text(TrainingPreferences.formattedWeight(best, unit: weightUnit))
@@ -549,33 +564,7 @@ private struct TrainingExerciseDetailView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            ForgeSectionHeading("How to perform it").padding(.top, NoopMetrics.space2)
-            NoopCard {
-                VStack(alignment: .leading, spacing: NoopMetrics.space3) {
-                    if let item = ExerciseMediaRegistry.shared.media(for: exercise) {
-                        ExerciseMediaView(media: item, minHeight: 150, maxHeight: 280)
-                        Text(ExerciseMediaStore.Provider.displayCredit)
-                            .font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
-                    } else if exercise.mediaId != nil {
-                        ExerciseMediaDownloadCard(dismissible: false)
-                    }
-                    if exercise.instructions.isEmpty {
-                        Text("Instructions are not available for this exercise yet. You can still use it for logging.")
-                            .font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
-                    } else {
-                        ForEach(Array(exercise.instructions.enumerated()), id: \.offset) { index, instruction in
-                            HStack(alignment: .top, spacing: NoopMetrics.space2) {
-                                Text("\(index + 1)")
-                                    .font(StrandFont.caption.weight(.bold))
-                                    .foregroundStyle(StrandPalette.textSecondary)
-                                    .frame(width: 20, alignment: .leading)
-                                Text(instruction).font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary)
-                            }
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            if !instructionsFirst { forgeInstructions }
             NoopCard {
                 VStack(alignment: .leading, spacing: NoopMetrics.space1) {
                     ForgeFactRow(label: "Primary muscle", value: info.primary.isEmpty ? muscle(nil) : info.primary.map { muscle($0) }.joined(separator: ", "))
@@ -593,6 +582,37 @@ private struct TrainingExerciseDetailView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(NoopMetrics.screenPadding)
+    }
+
+    /// How the exercise is done: its pictures when they are loaded and the steps in words.
+    @ViewBuilder private var forgeInstructions: some View {
+        ForgeSectionHeading("How to perform it").padding(.top, NoopMetrics.space2)
+        NoopCard {
+            VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                if let item = ExerciseMediaRegistry.shared.media(for: exercise) {
+                    ExerciseMediaView(media: item, minHeight: 150, maxHeight: 280)
+                    Text(ExerciseMediaStore.Provider.displayCredit)
+                        .font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
+                } else if exercise.mediaId != nil {
+                    ExerciseMediaDownloadCard(dismissible: false)
+                }
+                if ExerciseInstructions.steps(exercise).isEmpty {
+                    Text("Instructions are not available for this exercise yet. You can still use it for logging.")
+                        .font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
+                } else {
+                    ForEach(Array(ExerciseInstructions.steps(exercise).enumerated()), id: \.offset) { index, instruction in
+                        HStack(alignment: .top, spacing: NoopMetrics.space2) {
+                            Text("\(index + 1)")
+                                .font(StrandFont.caption.weight(.bold))
+                                .foregroundStyle(StrandPalette.textSecondary)
+                                .frame(width: 20, alignment: .leading)
+                            Text(instruction).font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary)
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     /// The heaviest set of each recent session on a line, the sessions themselves under it.
@@ -1167,9 +1187,12 @@ struct TrainingExerciseDetailSheet: View {
     let performance: TrainingPerformanceHistory
     @AppStorage("training.favoriteExerciseIds") private var favoritePayload = ""
 
-    init(exercise: TrainingExercise, performance: TrainingPerformanceHistory) {
+    private let instructionsFirst: Bool
+
+    init(exercise: TrainingExercise, performance: TrainingPerformanceHistory, instructionsFirst: Bool = false) {
         self.exercise = exercise
         self.performance = performance
+        self.instructionsFirst = instructionsFirst
     }
 
     private var favorites: Set<String> { Set(favoritePayload.split(separator: "\n").map(String.init)) }
@@ -1186,7 +1209,8 @@ struct TrainingExerciseDetailSheet: View {
                     var values = favorites
                     if !values.insert(exercise.id).inserted { values.remove(exercise.id) }
                     favoritePayload = values.sorted().joined(separator: "\n")
-                })
+                },
+                instructionsFirst: instructionsFirst)
         }
     }
 }

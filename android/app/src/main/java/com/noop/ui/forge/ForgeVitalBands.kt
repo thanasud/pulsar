@@ -47,6 +47,35 @@ import kotlin.math.roundToLong
 /** The vitals the heart page bands, in the order the Health tab shows them (iOS `Snapshot.bandedKeys`). */
 private val BANDED_KEYS = listOf("hrv", "rhr", "spo2", "resp", "skin")
 
+/** The Health tab and the heart page use the same headline and exclude population comparisons from the count. */
+@Composable
+internal fun vitalRangeHeadline(vitals: List<Vital>): String {
+    val scored = vitals.filter { it.key in BANDED_KEYS && it.value != null && it.banding.band != VitalBands.Band.NO_DATA }
+    val personal = scored.filter { it.banding.basis == VitalBands.Basis.PERSONAL }
+    return when {
+        scored.isEmpty() -> stringResource(R.string.forge_health_no_readings)
+        personal.isEmpty() -> stringResource(R.string.forge_vb_no_usual)
+        else -> stringResource(R.string.forge_vb_counted, personal.count { it.banding.band == VitalBands.Band.IN_RANGE }, personal.size)
+    }
+}
+
+@Composable
+internal fun vitalRecencyText(v: Vital, includeLastNight: Boolean = false): String? {
+    if (v.value == null) return null
+    val day = v.readingDay?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
+    val today = com.noop.ui.logicalDayNow()
+    return when {
+        day.isBefore(today) -> {
+            val locale = Locale.getDefault()
+            val skeleton = if (day.year == today.year) "dMMM" else "ydMMM"
+            val date = day.format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton), locale))
+            stringResource(R.string.forge_vb_from, date)
+        }
+        includeLastNight && day == today -> stringResource(R.string.forge_last_night)
+        else -> null
+    }
+}
+
 /**
  * The heart page's vitals against the wearer's usual, as iOS's `ForgeVitalBandsSection`: the sentence over them, then
  * one band per vital with the night's value large, its distance from the usual and the dot on the band. The vitals are
@@ -64,12 +93,7 @@ internal fun ForgeVitalBandsSection(vitals: List<Vital>) {
             shown.mapNotNull { v -> resolveVitalBand(v)?.let { v.key to it } }.toMap()
         }
     }
-    val scored = shown.filter { it.banding.band != VitalBands.Band.NO_DATA }
-    val title = when {
-        scored.isEmpty() -> stringResource(R.string.forge_health_no_readings)
-        scored.none { it.banding.basis == VitalBands.Basis.PERSONAL } -> stringResource(R.string.forge_vb_no_usual)
-        else -> stringResource(R.string.forge_vb_counted, scored.count { it.banding.band == VitalBands.Band.IN_RANGE }, scored.size)
-    }
+    val title = vitalRangeHeadline(shown)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.padding(horizontal = ForgeMetrics.space1), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.forge_vb_title), style = Forge.type.subhead.copy(fontWeight = FontWeight.Medium),
@@ -117,16 +141,7 @@ internal fun VitalBandRow(v: Vital, band: CoreForgeDisplay.UsualBand?, isAlert: 
     val context = LocalContext.current
     val value = v.value ?: return
     val fahrenheit = v.key == "skin" && com.noop.ui.UnitPrefs.temperature(context) == TemperatureUnit.FAHRENHEIT
-    // Not last night: the night it is from, as iOS's `recencyLine`.
-    val recency = v.readingDay?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.let { day ->
-        val today = LocalDate.now()
-        when {
-            day.isBefore(today) -> stringResource(R.string.forge_vb_from,
-                day.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())))
-            isAlert && day == today -> stringResource(R.string.forge_last_night)
-            else -> null
-        }
-    }
+    val recency = vitalRecencyText(v, includeLastNight = isAlert)
     // One word, read before the number. The same inside the dot's colour reads, so the word and the dot cannot disagree.
     val verdict = band?.let { b ->
         when {
@@ -194,7 +209,7 @@ private fun deviationText(v: Vital, band: CoreForgeDisplay.UsualBand?, value: Do
 /** A value on a shaded band, as iOS's `ForgeUsualBandTrack`: the track, the band, the usual as a short upright mark and
  *  the value as a dot, green inside the band and orange outside it. */
 @Composable
-private fun UsualBandTrack(band: CoreForgeDisplay.UsualBand, usesAccent: Boolean) {
+internal fun UsualBandTrack(band: CoreForgeDisplay.UsualBand, usesAccent: Boolean) {
     val colors = Forge.colors
     val fill = colors.inset
     val ink = if (usesAccent) colors.textSecondary else colors.charge

@@ -263,10 +263,8 @@ class TodayMetricTilesTest {
         assertFalse(restStageLowConfidence(d))
     }
 
-    // MARK: lastScoredRecoveryDay — the #543 carry-over selector that keeps the WHOLE recovery side
-    // populated at the logical-day rollover (Charge ring + HRV / resting-HR / respiratory / SpO₂ tiles +
-    // Synthesis / Contributors / Readiness), instead of blanking to "No Data" while live HR ticks. This
-    // pins the GATE + SELECTION shared by all those read-outs. Mirrors the iOS TodayCarryOverTests.
+    // Rows for the vitals carries below. The Charge carry itself (#543, #547) is the core's `TodayCarry.lastScored`,
+    // pinned by StrandCore's TodaySnapshotTests and reached through `today.snapshot`.
 
     private fun recDay(
         day: String,
@@ -280,138 +278,6 @@ class TodayMetricTilesTest {
         avgHrv = hrv, restingHr = rhr, spo2Pct = spo2, respRateBpm = resp,
     )
 
-    @Test
-    fun lastScoredRecoveryDay_carriesTheFreshestScoredPriorDay_whenTodayUnscoredAndPastCalibration() {
-        val days = listOf(
-            recDay("2026-06-17", 60.0),
-            recDay("2026-06-18", 72.0),
-            recDay("2026-06-19", null), // today, not scored yet
-        )
-        val carried = lastScoredRecoveryDay(
-            days, selectedDayKey = "2026-06-19",
-            isToday = true, todayScored = false, isCalibrating = false,
-        )
-        assertEquals("2026-06-18", carried?.day)
-        assertEquals(72.0, carried?.recovery)
-    }
-
-    @Test
-    fun lastScoredRecoveryDay_nothingCarried_whenTodayIsAlreadyScored() {
-        val days = listOf(recDay("2026-06-18", 72.0), recDay("2026-06-19", 55.0))
-        assertNull(
-            lastScoredRecoveryDay(
-                days, selectedDayKey = "2026-06-19",
-                isToday = true, todayScored = true, isCalibrating = false,
-            ),
-        )
-    }
-
-    @Test
-    fun lastScoredRecoveryDay_nothingCarried_whileCalibrating() {
-        // Calibration owns its own "N of 4" Charge copy — the carry-over must stand down.
-        val days = listOf(recDay("2026-06-18", 72.0), recDay("2026-06-19", null))
-        assertNull(
-            lastScoredRecoveryDay(
-                days, selectedDayKey = "2026-06-19",
-                isToday = true, todayScored = false, isCalibrating = true,
-            ),
-        )
-    }
-
-    @Test
-    fun lastScoredRecoveryDay_nothingCarried_onANavigatedPastDay() {
-        // A navigated past day with no score is missing data, not a rollover — never carry.
-        val days = listOf(recDay("2026-06-17", 60.0), recDay("2026-06-18", 72.0))
-        assertNull(
-            lastScoredRecoveryDay(
-                days, selectedDayKey = "2026-06-18",
-                isToday = false, todayScored = false, isCalibrating = false,
-            ),
-        )
-    }
-
-    @Test
-    fun lastScoredRecoveryDay_excludesTodaysOwnKey_soItNeverEchoesToday() {
-        // Today carries vitals but no recovery — it must NOT be chosen (we'd echo today as "last night").
-        val days = listOf(
-            recDay("2026-06-18", 72.0),
-            recDay("2026-06-19", null, hrv = 40.0),
-        )
-        val carried = lastScoredRecoveryDay(
-            days, selectedDayKey = "2026-06-19",
-            isToday = true, todayScored = false, isCalibrating = false,
-        )
-        assertEquals("2026-06-18", carried?.day)
-    }
-
-    @Test
-    fun lastScoredRecoveryDay_null_whenNoPriorDayWasEverScored() {
-        // A genuinely-never-scored history carries nothing — the tiles honestly stay "No Data".
-        val days = listOf(recDay("2026-06-18", null), recDay("2026-06-19", null))
-        assertNull(
-            lastScoredRecoveryDay(
-                days, selectedDayKey = "2026-06-19",
-                isToday = true, todayScored = false, isCalibrating = false,
-            ),
-        )
-    }
-
-    @Test
-    fun lastScoredRecoveryDay_carriedRow_keepsItsOwnMissingMetricsAsNull_neverFabricated() {
-        // A metric the carried night genuinely lacks (e.g. a BLE-only night with no SpO₂) stays null on
-        // the carried row, so the SpO₂ tile still resolves to "No Data" rather than a fabricated number.
-        val days = listOf(
-            recDay("2026-06-18", 72.0, hrv = 55.0, rhr = 50, spo2 = null, resp = 14.2),
-            recDay("2026-06-19", null),
-        )
-        val carried = lastScoredRecoveryDay(
-            days, selectedDayKey = "2026-06-19",
-            isToday = true, todayScored = false, isCalibrating = false,
-        )
-        assertEquals(55.0, carried?.avgHrv)
-        assertEquals(50, carried?.restingHr)
-        assertNull(carried?.spo2Pct)
-        assertEquals(14.2, carried?.respRateBpm)
-    }
-
-    // MARK: #547 carry-over future-day guard — a stray FUTURE-dated row (a bad strap clock wrote a day
-    // past "today") must NEVER be picked as "last night"; that's exactly how #547's Today header read
-    // "12 Jul". Belt-and-suspenders alongside the ingest gate + heal.
-
-    @Test
-    fun lastScoredRecoveryDay_neverCarriesAFutureDatedRow_547() {
-        // A bad-clock row dated AFTER today sits at the end of the oldest→newest list; without the
-        // day <= today filter, lastOrNull would pick it and surface "Last night · <future date>".
-        val days = listOf(
-            recDay("2026-06-18", 72.0),     // the real freshest scored prior day
-            recDay("2026-07-12", 90.0),     // future-dated pollution (#547 "12 Jul")
-        )
-        val carried = lastScoredRecoveryDay(
-            days, selectedDayKey = "2026-06-19",
-            isToday = true, todayScored = false, isCalibrating = false,
-            today = "2026-06-19",
-        )
-        assertEquals("2026-06-18", carried?.day)   // the future row is skipped
-        assertEquals(72.0, carried?.recovery)
-    }
-
-    @Test
-    fun lastScoredRecoveryDay_carriesTodayBoundaryDay_inclusive_547() {
-        // A row dated exactly "today" (e.g. the local calendar day at a just-after-midnight rollover) is
-        // NOT future — the <= today bound keeps it eligible so a legitimate carry-over is not dropped.
-        val days = listOf(
-            recDay("2026-06-18", 60.0),
-            recDay("2026-06-19", 72.0),     // == today; eligible (it isn't the selected/unscored key)
-        )
-        val carried = lastScoredRecoveryDay(
-            days, selectedDayKey = "2026-06-20",   // today's still-null logical key
-            isToday = true, todayScored = false, isCalibrating = false,
-            today = "2026-06-19",
-        )
-        assertEquals("2026-06-19", carried?.day)
-        assertEquals(72.0, carried?.recovery)
-    }
-
     // MARK: lastVitalsRow — the recovery-INDEPENDENT vitals carry (#543 follow-up). HRV / resting-HR /
     // respiratory exist without a recovery score, so this selector must carry the freshest STRICTLY-PRIOR
     // night that has ANY of them, NOT the freshest recovery-SCORED night. This is what keeps the overnight
@@ -421,21 +287,13 @@ class TodayMetricTilesTest {
     @Test
     fun lastVitalsRow_keepsLastNightsOwnVitals_whenItsRecoveryWasNulled_documentsWholeRowBug() {
         // Post-update re-analysis nulled last night's RECOVERY but PRESERVED its real avgHrv/restingHr; an
-        // older day was recovery-scored. The recovery-gated whole-row carry (lastScoredRecoveryDay) selects
-        // that OLDER day, so a whole-row `carriedDay ?: day` read would discard last night's own 41 ms/61 bpm
+        // older day was recovery-scored. The recovery-gated whole-row carry (the core's `TodayCarry.lastScored`)
+        // selects that OLDER day, so a whole-row `carriedDay ?: day` read would discard last night's own 41 ms/61 bpm
         // — the tile-vs-card mismatch. The per-field read (today-first, else lastVitalsRow) keeps them.
         val days = listOf(
             recDay("2026-06-17", 65.0, hrv = 55.0, rhr = 50),   // older, recovery-scored
             recDay("2026-06-18", null, hrv = 41.0, rhr = 61),   // last night: recovery nulled, vitals intact
         )
-        // The whole-row carry documents the bug: it picks the OLDER scored day, not last night.
-        val scored = lastScoredRecoveryDay(
-            days, selectedDayKey = "2026-06-19",
-            isToday = true, todayScored = false, isCalibrating = false,
-            today = "2026-06-19",
-        )
-        assertEquals("2026-06-17", scored?.day)
-
         // The vitals carry keeps last night's OWN preserved values, so the per-field read is correct.
         val vitals = lastVitalsRow(days, todayKey = "2026-06-19")
         assertEquals("2026-06-18", vitals?.day)
@@ -451,19 +309,12 @@ class TodayMetricTilesTest {
     @Test
     fun lastVitalsRow_carriesVitals_evenWhenNoPriorNightWasEverRecoveryScored() {
         // Prior night has real vitals but its recovery is null, and today is empty. The recovery-gated
-        // selector carries NOTHING (nothing was scored), yet the vitals must still carry so the card doesn't
+        // carry would carry NOTHING (nothing was scored), yet the vitals must still carry so the card doesn't
         // blank while the tile shows a value.
         val days = listOf(
             recDay("2026-06-18", null, hrv = 44.0, rhr = 58),   // vitals present, recovery never scored
             recDay("2026-06-19", null),                          // today, empty
         )
-        val scored = lastScoredRecoveryDay(
-            days, selectedDayKey = "2026-06-19",
-            isToday = true, todayScored = false, isCalibrating = false,
-            today = "2026-06-19",
-        )
-        assertNull(scored)
-
         val vitals = lastVitalsRow(days, todayKey = "2026-06-19")
         assertEquals("2026-06-18", vitals?.day)
         assertEquals(44.0, vitals?.avgHrv)
@@ -472,7 +323,7 @@ class TodayMetricTilesTest {
 
     @Test
     fun lastVitalsRow_neverCarriesAFutureDatedRow() {
-        // Belt-and-suspenders (mirrors the #547 guard on lastScoredRecoveryDay): a bad-clock row dated far in
+        // Belt-and-suspenders (mirrors the #547 guard on the core's `TodayCarry.lastScored`): a bad-clock row dated far in
         // the future sits at the end of the oldest→newest list; the `day < todayKey` bound skips it so it can
         // never surface as "last night".
         val days = listOf(

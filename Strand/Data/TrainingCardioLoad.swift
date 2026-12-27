@@ -137,10 +137,22 @@ extension Repository {
             let sessions = await fused.sessions
             input = .init(sessions: sessions, resolution: await cardioLoads(for: sessions), strength: await strength)
         }
+        let momentsBefore = TrainingMoments.today(Repository.localDayKey(Date()))
         let snapshot = await TrainingGuidanceReader.read(reader: reader, days: days, options: options, precomputed: input)
         guard !Task.isCancelled else { return }
+<<<<<<< HEAD
         trainingGuidance = snapshot
         await MorningAdviceNotifier.postIfDue(snapshot, repo: self)
+=======
+        // After a data refresh (`precomputed`) an identical answer is not published again: that would redraw every
+        // observer of the repository. A new moment counts as a change, Momentum reads it with the guidance. After
+        // the wearer's own change it is always published, since a screen may show the setting itself.
+        if precomputed == nil || snapshot != trainingGuidance
+            || TrainingMoments.today(snapshot.today) != momentsBefore {
+            trainingGuidance = snapshot
+        }
+        await MorningAdviceNotifier.postIfDue(snapshot, store: store)
+>>>>>>> v13.2.0-dx
         // The walking and running plans' coming days in the one plan, held while the safety layer holds
         // progression and one step down in the light week after a break (`LadderPlanSync`).
         await LadderPlanSync.syncAll(store: store, today: snapshot.today,

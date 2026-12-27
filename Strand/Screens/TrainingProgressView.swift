@@ -379,8 +379,10 @@ struct TrainingProgressDetailView: View {
             }
             .chartYScale(domain: .automatic(includesZero: false, reversed: track.measure.lowerIsBetter))
             .frame(height: 200)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(text.measureTitle))
+            .spokenChart(text.measureTitle, .dated(points.map {
+                (date: Date(timeIntervalSince1970: TimeInterval($0.startTs)), value: text.display($0.value))
+            }), as: track.measure == .oneRepMaxKg ? .number(decimals: 1, unit: text.weightUnit.symbol)
+                 : .number(unit: track.measure == .minutes ? "min" : ""))
         }
     }
 

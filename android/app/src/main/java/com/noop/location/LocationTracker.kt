@@ -51,8 +51,8 @@ class TrackFilter(
 /**
  * The phone's barometer while a GPS workout runs: the latest height from the air pressure, or null on a
  * phone without one. Pressure gives a smooth height change but its absolute level moves with the weather,
- * so the first fix with a sea-level GPS height (Android 14+) anchors it; without one the standard
- * atmosphere stands, which keeps the climb right and the absolute level approximate. The twin of iOS
+ * so the first fix with a sea-level GPS height (Android 14+) anchors the whole route ([GpsSession.noteSeaLevel]);
+ * without one the standard atmosphere stands, which keeps the climb right and the absolute level approximate. The twin of iOS
  * `WorkoutAltimeter`, which uses Apple's own fusion of the two. No barometer means no height at all, never
  * a GPS-only guess.
  */
@@ -60,18 +60,16 @@ private class PressureAltimeter(context: Context) : SensorEventListener {
     private val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     private val sensor = manager?.getDefaultSensor(Sensor.TYPE_PRESSURE)
     @Volatile private var pressureAltitudeM: Double? = null
-    private var offsetM: Double? = null
 
     fun start() { sensor?.let { manager?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) } }
     fun stop() { runCatching { manager?.unregisterListener(this) } }
 
-    /** The height to store with [loc], anchoring the pressure scale on its first sea-level GPS height. */
-    fun altitudeFor(loc: Location): Double? {
+    /** The height to store with [loc], on the pressure's own scale. Sea level is reported beside it and moves the whole
+     *  route at its end: added from here on only, it showed as a climb of up to a few hundred metres that nobody walked. */
+    fun altitudeFor(loc: Location, onSeaLevel: (Double) -> Unit): Double? {
         val raw = pressureAltitudeM ?: return null
-        if (offsetM == null && Build.VERSION.SDK_INT >= 34 && loc.hasMslAltitude()) {
-            offsetM = loc.mslAltitudeMeters - raw
-        }
-        return raw + (offsetM ?: 0.0)
+        if (Build.VERSION.SDK_INT >= 34 && loc.hasMslAltitude()) onSeaLevel(loc.mslAltitudeMeters - raw)
+        return raw
     }
 
     override fun onSensorChanged(event: SensorEvent) {
@@ -97,7 +95,8 @@ class LocationTracker(private val context: Context) {
     // and suppressed fixes on a weak-signal run, contributing to the under-collected route (#324).
     // Each accepted fix carries its own time and, with a barometer, its height (see [PressureAltimeter]).
     fun stream(minIntervalMs: Long = 2000, minDistanceM: Float = 0f,
-               onMotion: ((GpsSession.Motion) -> Unit)? = null): Flow<RoutePoint> = callbackFlow {
+               onMotion: ((GpsSession.Motion) -> Unit)? = null,
+               onSeaLevel: (Double) -> Unit = {}): Flow<RoutePoint> = callbackFlow {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val filter = TrackFilter()
         val altimeter = PressureAltimeter(context).apply { start() }
@@ -110,7 +109,7 @@ class LocationTracker(private val context: Context) {
                                          moving = speed != null && speed - acc >= 0.8, tMs = loc.time))
             }
             filter.accept(RawFix(loc.latitude, loc.longitude, if (loc.hasAccuracy()) loc.accuracy else 0f, loc.time))
-                ?.let { trySend(RoutePoint(it.lat, it.lon, loc.time, altimeter.altitudeFor(loc))) }
+                ?.let { trySend(RoutePoint(it.lat, it.lon, loc.time, altimeter.altitudeFor(loc, onSeaLevel))) }
         }
         try {
             lm.requestLocationUpdates(

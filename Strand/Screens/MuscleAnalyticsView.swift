@@ -367,9 +367,9 @@ private struct MuscleMetricDetailView: View {
             if mode == .balance, let balance {
                 Section("Distribution") {
                     LabeledContent("Effective sets", value: balance.effectiveSets.formatted(.number.precision(.fractionLength(1))))
-                    LabeledContent("Recent share", value: balance.distributionShare.formatted(.percent.precision(.fractionLength(0))))
+                    LabeledContent("Recent share", value: UnitFormatter.percent(balance.distributionShare * 100))
                     if let usual = balance.usualShare {
-                        LabeledContent("Usual share", value: usual.formatted(.percent.precision(.fractionLength(0))))
+                        LabeledContent("Usual share", value: UnitFormatter.percent(usual * 100))
                     }
                 }
                 evidence(balance.evidence)
@@ -377,7 +377,7 @@ private struct MuscleMetricDetailView: View {
             if mode == .fatigue, let fatigue {
                 Section("Estimate") {
                     LabeledContent("Compared with a typical session",
-                                   value: fatigue.relativeToTypicalSession.formatted(.percent.precision(.fractionLength(0))))
+                                   value: UnitFormatter.percent(fatigue.relativeToTypicalSession * 100))
                     LabeledContent("Decay time", value: String(format: String(localized: "%1$.0f hours"), fatigue.tauSeconds / 3_600))
                     LabeledContent("Decay basis", value: fatigue.usesPersonalTau
                                    ? String(localized: "Personal feedback")

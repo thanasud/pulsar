@@ -41,12 +41,12 @@ final class HistoricalV24Tests: XCTestCase {
         XCTAssertEqual(p["spo2_red"]?.intValue, 18000)
         XCTAssertEqual(p["spo2_ir"]?.intValue, 17000)
         // Skin temp is the decidegree register at @76 (the synthetic generator wrote 100 there). @72, read as skin
-        // temp before, is unidentified: listed as `unknown_72` in `fields`, kept out of `parsed` like every
-        // "unknown"-category field.
+        // temp before, is a live count of the capacitive wear sensor: listed as `cap_counts_1` in `fields`, kept out
+        // of `parsed` like every "unknown"-category field.
         XCTAssertEqual(p["skin_temp_raw"]?.intValue, 100)
-        XCTAssertNil(p["unknown_72"])
+        XCTAssertNil(p["cap_counts_1"])
         XCTAssertNil(p["led_drive_1"])
-        let f72 = parseFrame(bytes(v24Hex), collectFields: true).fields.first { $0.name == "unknown_72" }
+        let f72 = parseFrame(bytes(v24Hex), collectFields: true).fields.first { $0.name == "cap_counts_1" }
         XCTAssertEqual(f72?.off, 72)
         XCTAssertEqual(f72?.value?.intValue, 900)
         XCTAssertEqual(p["resp_rate_raw"]?.intValue, 3000)
@@ -55,8 +55,12 @@ final class HistoricalV24Tests: XCTestCase {
         func field(_ off: Int) -> (String, Int?)? {
             fields.first { $0.off == off }.map { ($0.name, $0.value?.intValue) }
         }
+        // The capacitive wear sensor: status word, then two (reference, counts) pairs. None of it is light, a
+        // temperature or a wear verdict, so none of it reaches `parsed` under a new key.
+        XCTAssertEqual(field(17)?.0, "cap_status"); XCTAssertNil(p["cap_status"])
+        XCTAssertEqual(field(72)?.0, "cap_counts_1"); XCTAssertNil(p["cap_counts_1"])
         XCTAssertEqual(field(33)?.0, "unknown_33"); XCTAssertEqual(field(33)?.1, 1500)
-        XCTAssertEqual(field(74)?.0, "unknown_74"); XCTAssertEqual(field(74)?.1, 800)
+        XCTAssertEqual(field(74)?.0, "cap_counts_2"); XCTAssertEqual(field(74)?.1, 800)
         XCTAssertEqual(field(78)?.0, "unknown_78"); XCTAssertEqual(field(78)?.1, 100)
         XCTAssertEqual(field(82)?.0, "unknown_82"); XCTAssertEqual(field(82)?.1, 3000)
     }

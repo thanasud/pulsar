@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import com.noop.core.StudioText
 import com.noop.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
@@ -94,7 +95,40 @@ import com.noop.ble.WhoopModel
 private val LIVE_HERO_RADIUS: Dp = 26.dp
 
 @Composable
-fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
+fun LiveScreen(viewModel: AppViewModel, onManageDevices: (() -> Unit)? = null) {
+    // "Manage devices" opens the Devices manager over Live, as iOS presents it in a sheet. Every host passed
+    // nothing, so the row did nothing (DX23876/noop#126); a host may still route it elsewhere.
+    var devicesOpen by remember { mutableStateOf(false) }
+    // The training sensors and their test lie behind the Devices page, and "back" returns one page at a time.
+    var devicesPage by remember { mutableStateOf(com.noop.ui.forge.ForgeSettingsSub.Devices) }
+    if (devicesOpen) {
+        val back: () -> Unit = {
+            when (devicesPage) {
+                com.noop.ui.forge.ForgeSettingsSub.SensorTest -> devicesPage = com.noop.ui.forge.ForgeSettingsSub.TrainingSensors
+                com.noop.ui.forge.ForgeSettingsSub.TrainingSensors,
+                com.noop.ui.forge.ForgeSettingsSub.StrapHealth -> devicesPage = com.noop.ui.forge.ForgeSettingsSub.Devices
+                else -> devicesOpen = false
+            }
+        }
+        com.noop.ui.forge.ForgeOverlayPage(onDismiss = { devicesOpen = false }) {
+            com.noop.ui.forge.ForgeSceneBackdrop(com.noop.ui.forge.ForgeBackdrop.Sky) {
+                androidx.activity.compose.BackHandler { back() }
+                when (devicesPage) {
+                    com.noop.ui.forge.ForgeSettingsSub.TrainingSensors -> com.noop.ui.forge.TrainingSensorsPage(
+                        stringResource(devicesPage.titleRes), onBack = back,
+                        onTest = { devicesPage = com.noop.ui.forge.ForgeSettingsSub.SensorTest })
+                    com.noop.ui.forge.ForgeSettingsSub.SensorTest -> com.noop.ui.forge.SensorTestPage(
+                        stringResource(devicesPage.titleRes), onBack = back)
+                    com.noop.ui.forge.ForgeSettingsSub.StrapHealth -> com.noop.ui.forge.StrapHealthSettingsPage(
+                        viewModel, stringResource(devicesPage.titleRes), onBack = back, onDevices = back)
+                    else -> com.noop.ui.forge.DevicesSettingsPage(viewModel, onBack = back, title = stringResource(R.string.nav_devices),
+                        onStrapHealth = { devicesPage = com.noop.ui.forge.ForgeSettingsSub.StrapHealth },
+                        onTrainingSensors = { devicesPage = com.noop.ui.forge.ForgeSettingsSub.TrainingSensors })
+                }
+            }
+        }
+    }
+    val manageDevices: () -> Unit = onManageDevices ?: { devicesOpen = true }
     val live by viewModel.live.collectAsStateWithLifecycle()
     // #628: the Oura ring's live wear/charge state (null for WHOOP / before evidence). Preferred by the
     // "Worn" stat below, so removing the ring or putting it on the charger flips it instead of lingering.
@@ -127,6 +161,7 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
     // REQUESTS it (rather than silently doing nothing), then connects once allowed. Shared with
     // Settings → Re-scan via rememberRequestScan so no entry point can forget the gate (issue #1).
     val requestConnect = rememberRequestScan { viewModel.connect() }
+    val radio = rememberStrapRadio()
 
     // Keep the realtime HR stream on while this screen is visible (ref-counted in the ViewModel, so
     // navigating to Health Monitor — which also wants it — doesn't stop it). Refresh battery on bond.
@@ -218,7 +253,7 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
 
     LazyScreenScaffold(
         title = uiString(R.string.l10n_live_screen_live_body_console_54838e06),
-        subtitle = "Current physiology, strap trust, and session controls",
+        subtitle = uiString(R.string.l10n_live_screen_current_physiology_strap_trust_and_sessi),
         // LIQUID SKY BACKDROP (the pilot pattern — LiquidScreenSky.kt): the time-of-day liquid sky settles
         // behind the header + hero and the cards float over the flat canvas below. Reuses the shared
         // LiquidScreenSky() slot verbatim; when the day-cycle background is off, the scaffold paints the
@@ -233,7 +268,7 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
         // affordance that opens the Devices screen. Additive; the connect/disconnect controls below are
         // untouched. Mirrors the iOS Live screen's active-band header + Manage-devices link.
         item {
-        ActiveBandRow(name = activeDeviceName ?: "WHOOP", onManageDevices = onManageDevices)
+        ActiveBandRow(name = activeDeviceName ?: "WHOOP", onManageDevices = manageDevices)
         }
 
         // Console header — the pill + a connection-mode badge (+ a live SYNCING badge during a history
@@ -269,7 +304,12 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
             }
         }
 
-        // Why it's in this state and what to try (permission, strap busy, not found…).
+        // Bluetooth off, not allowed or missing, from the system itself: it goes away once that has changed.
+        if (activeIsWhoop && !live.connected && radio.isProblem) {
+            item { StrapRadioNotice(radio) }
+        }
+
+        // Why it's in this state and what to try (strap busy, not found…).
         live.statusNote?.let { note ->
             item {
             Text(
@@ -334,12 +374,12 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
                 )
             }
         } else {
-            val syncError = live.lastSyncError
+            val syncError = remember(live.lastSyncError) { live.lastSyncError?.text() }
             if (syncError != null) {
                 Text(
                     syncError,
                     style = NoopType.footnote,
-                    color = Palette.statusWarning,
+                    color = Palette.statusWarningForeground,
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
@@ -370,7 +410,7 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
 
         // Max HR + the top-zone entry threshold (read-only; manage coaching in Automations).
         item {
-        MaxHrZoneCard(hrMax = profile.hrMax, zone5Bpm = zone5Bpm, coachingOn = zoneCoaching)
+        MaxHrZoneCard(hrMax = profile.hrMax, zone5Bpm = zone5Bpm, coachingOn = zoneCoaching && rememberWristAlertsEnabled())
         }
 
         // (The Start-workout sheet + HRV-snapshot Dialog were hoisted to the body above — they're overlays
@@ -511,7 +551,7 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
                 val parts = listOfNotNull(
                     "$mins min",
                     row.distanceM?.let { liveDistance(it, unitSystem) },
-                    row.avgHr?.let { "$it avg bpm" },
+                    row.avgHr?.let { StudioText.t("%lld avg bpm", it) },
                     row.strain?.let { "strain ${UnitFormatter.effortDisplay(it, effortScale)}" },
                 )
                 Text(
@@ -788,7 +828,7 @@ private fun ActiveBandRow(name: String, onManageDevices: () -> Unit) {
             )
             Spacer(Modifier.size(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Overline("Active band")
+                Overline(uiString(R.string.l10n_live_screen_active_band))
                 Text(name, style = NoopType.headline, color = Palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // liquidPress: the "Manage devices" affordance settles inward on press (the iOS LiquidPressStyle
@@ -835,12 +875,12 @@ private fun ConsoleHeader(
             // Badges row — pill + connection-mode badge + a live SYNCING badge during an offload.
             val (label, tone) = when {
                 live.encryptedBond && live.backfilling -> "Bonded · syncing" to StrandTone.Accent
-                live.encryptedBond -> "Bonded" to StrandTone.Positive
-                live.bonded -> "Live HR (not fully paired)" to StrandTone.Warning
-                ringStreaming(live) -> "Streaming" to StrandTone.Positive   // #56: trusted non-WHOOP stream
-                live.connected -> "Connected" to StrandTone.Warning
-                live.scanning -> "Searching…" to StrandTone.Warning
-                else -> "Disconnected" to StrandTone.Critical
+                live.encryptedBond -> StudioText.t("Paired") to StrandTone.Positive
+                live.bonded -> StudioText.t("Live HR (not fully paired)") to StrandTone.Warning
+                ringStreaming(live) -> StudioText.t("Streaming") to StrandTone.Positive   // #56: trusted non-WHOOP stream
+                live.connected -> StudioText.t("Connected") to StrandTone.Warning
+                live.scanning -> StudioText.t("Searching…") to StrandTone.Warning
+                else -> StudioText.t("Disconnected") to StrandTone.Critical
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -862,7 +902,7 @@ private fun ConsoleHeader(
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
                 // Charging bolt next to the battery % when the strap reports it's charging (PR #568 reimpl).
                 HeaderStat(
-                    "Battery",
+                    StudioText.t("Battery"),
                     // The ACTIVE device's charge. A non-WHOOP active device never falls back to the
                     // strap's number: an em dash says "not reported", where the strap's charge under
                     // the ring's name is a confident lie, and was the reported bug (#2075).
@@ -870,8 +910,8 @@ private fun ConsoleHeader(
                         ?.let { "$it%" } ?: "—",
                     charging = live.charging == true,
                 )
-                HeaderStat("Worn", wornLabel(live, activeConnection, ouraWear))
-                HeaderStat("Last sync", lastSyncLabel(live))
+                HeaderStat(StudioText.t("Worn"), wornLabel(live, activeConnection, ouraWear))
+                HeaderStat(StudioText.t("Last sync"), lastSyncLabel(live))
             }
         }
     }
@@ -1087,7 +1127,7 @@ private fun connectionModeColor(live: LiveState, activeConnection: Boolean): Col
 }
 
 private fun lastSyncLabel(live: LiveState): String =
-    live.lastSyncAt?.let { relativeAgo(it) } ?: "Never"
+    live.lastSyncAt?.let { relativeAgo(it) } ?: StudioText.t("Never")
 
 // MARK: - Body console (focal HR ring + live physiology)
 
@@ -1143,7 +1183,7 @@ private fun HeartReadout(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Overline("Heart Rate")
+        Overline(uiString(R.string.l10n_health_screen_heart_rate_dde6e8f7))
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.6f)
@@ -1204,7 +1244,7 @@ private fun PhysiologyStack(live: LiveState, activeConnection: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
-                Overline("Live Physiology")
+                Overline(uiString(R.string.l10n_live_screen_live_physiology))
                 Text(connectionModeDetail(live, activeConnection), style = NoopType.headline, color = Palette.textPrimary)
             }
             if (rmssd != null) {
@@ -1221,12 +1261,12 @@ private fun PhysiologyStack(live: LiveState, activeConnection: Boolean) {
             // stream. Mirrors the macOS liveProofMetric(offline:).
             LiveProofMetric(
                 Modifier.weight(1f), "R-R",
-                if (activeConnection) (live.rr.lastOrNull()?.let { "$it ms" } ?: "—") else "Offline",
+                if (activeConnection) (live.rr.lastOrNull()?.let { "$it ms" } ?: "—") else StudioText.t("Offline"),
                 Palette.metricCyan, offline = !activeConnection,
             )
             LiveProofMetric(
-                Modifier.weight(1f), "Event",
-                if (activeConnection) (live.lastEvent ?: "—") else "Offline",
+                Modifier.weight(1f), StudioText.t("Event"),
+                if (activeConnection) (live.lastEvent ?: "—") else StudioText.t("Offline"),
                 Palette.statusWarning, offline = !activeConnection,
             )
         }
@@ -1315,7 +1355,8 @@ private fun SignalTrustRail(
     activeIsWhoop: Boolean,
     ouraBatteryPct: Int?,
 ) {
-    val tiles = signalTiles(live, bpm, activeConnection, activeIsWhoop, ouraBatteryPct)
+    val syncProblem = remember(live.lastSyncError) { live.lastSyncError?.text() }
+    val tiles = signalTiles(live, bpm, activeConnection, activeIsWhoop, ouraBatteryPct, syncProblem)
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         SectionHeader(title = uiString(R.string.l10n_live_screen_signal_trust_4a91fe00), overline = stringResource(R.string.forge_lv_trust_overline))
         // Two tiles per row (a LazyVerticalGrid can't live inside the scrolling ScreenScaffold —
@@ -1345,53 +1386,54 @@ private fun signalTiles(
     activeConnection: Boolean,
     activeIsWhoop: Boolean,
     ouraBatteryPct: Int?,
+    syncProblem: String?,
 ): List<SignalTile> = listOf(
     SignalTile(
-        "Heart rate",
-        bpm?.let { "$it bpm" } ?: "Missing",
-        if (activeConnection || ringStreaming(live)) "Streaming now" else "No active stream",
+        StudioText.t("Heart rate"),
+        bpm?.let { "$it bpm" } ?: StudioText.t("Missing"),
+        if (activeConnection || ringStreaming(live)) StudioText.t("Streaming now") else StudioText.t("No active stream"),
         if (bpm == null) Palette.textTertiary else Palette.accent,
     ),
     SignalTile(
         "R-R intervals",
-        if (live.rrRecent.isEmpty()) "Missing" else "${live.rrRecent.size} recent",
-        rollingRMSSD(live.rrRecent)?.let { "RMSSD ${it.roundToInt()} ms" } ?: "Needs interval frames",
+        if (live.rrRecent.isEmpty()) StudioText.t("Missing") else "${live.rrRecent.size} recent",
+        rollingRMSSD(live.rrRecent)?.let { "RMSSD ${it.roundToInt()} ms" } ?: StudioText.t("Needs interval frames"),
         if (live.rrRecent.isEmpty()) Palette.textTertiary else Palette.metricCyan,
     ),
     SignalTile(
-        "Connection",
+        StudioText.t("Connection"),
         when {
-            activeConnection && live.encryptedBond -> "Encrypted"
-            activeConnection -> "Partial"
-            ringStreaming(live) -> "Streaming"
-            live.connected -> "Connected"
-            else -> "Offline"
+            activeConnection && live.encryptedBond -> StudioText.t("Encrypted")
+            activeConnection -> StudioText.t("Partial")
+            ringStreaming(live) -> StudioText.t("Streaming")
+            live.connected -> StudioText.t("Connected")
+            else -> StudioText.t("Offline")
         },
         when {
-            activeConnection && live.encryptedBond -> "Controls unlocked"
-            ringStreaming(live) -> "Live stream, no WHOOP bond"
-            else -> "Standard HR is not a full bond"
+            activeConnection && live.encryptedBond -> StudioText.t("Controls unlocked")
+            ringStreaming(live) -> uiString(R.string.live_stream_no_bond)
+            else -> StudioText.t("Standard HR is not a full bond")
         },
         connectionModeColor(live, activeConnection),
     ),
     SignalTile(
-        "History sync",
+        StudioText.t("History sync"),
         if (live.backfilling) "${live.syncChunksThisSession} chunks" else lastSyncLabel(live),
         when {
-            live.lastSyncError != null -> live.lastSyncError
-            live.backfilling -> "Offload in progress"
-            live.lastSyncAt == null -> "No completed offload yet"
-            else -> "Last offload completed"
+            syncProblem != null -> syncProblem
+            live.backfilling -> uiString(R.string.live_history_syncing)
+            live.lastSyncAt == null -> StudioText.t("No completed offload yet")
+            else -> StudioText.t("Last offload completed")
         },
         if (live.backfilling) Palette.metricCyan else Palette.textSecondary,
     ),
     SignalTile(
-        "Battery",
+        StudioText.t("Battery"),
         LiveConsoleReadout.batteryPercent(activeIsWhoop, live.batteryPct, ouraBatteryPct)
-            ?.let { "$it%" } ?: "Unknown",
+            ?.let { "$it%" } ?: StudioText.t("Unknown"),
         // "by strap" only when a strap is what reported it (#2075).
-        if (live.charging == true) "Charging"
-        else if (activeIsWhoop) "Last reported by strap" else "Last reported by the ring",
+        if (live.charging == true) StudioText.t("Charging")
+        else if (activeIsWhoop) StudioText.t("Last reported by strap") else StudioText.t("Last reported by the ring"),
         batteryTint(
             LiveConsoleReadout.batteryPercent(activeIsWhoop, live.batteryPct, ouraBatteryPct)?.toDouble(),
         ),
@@ -1400,9 +1442,9 @@ private fun signalTiles(
     // WRIST_ON/OFF events, so while OFFLINE it would read a false-green "On wrist". Gate value + tint
     // on activeConnection (triage fix for PR#191, parity with the macOS Wear tile).
     SignalTile(
-        "Wear state",
-        if (activeConnection) (if (live.worn) "On wrist" else "Off wrist") else "Unknown",
-        if (activeConnection) (if (live.worn) "Eligible for live physiology" else "Wear the strap for scoring") else "Connect to read wear state",
+        StudioText.t("Wear state"),
+        if (activeConnection) (if (live.worn) "On wrist" else StudioText.t("Off wrist")) else StudioText.t("Unknown"),
+        if (activeConnection) (if (live.worn) StudioText.t("Eligible for live physiology") else StudioText.t("Wear the strap for scoring")) else StudioText.t("Connect to read wear state"),
         when {
             !activeConnection -> Palette.textTertiary
             live.worn -> Palette.accent
@@ -1425,19 +1467,19 @@ private fun SignalTrustTile(tile: SignalTile, modifier: Modifier = Modifier) {
 // MARK: - Pure helpers (shared by the body console + the trust rail)
 
 private fun signalTrustSummary(live: LiveState, activeConnection: Boolean): String = when {
-    activeConnection && live.encryptedBond -> "Encrypted stream - deep controls and history sync available."
-    activeConnection -> "Live heart rate is flowing; full strap controls need an encrypted bond."
-    live.connected -> "Connected, waiting for a streaming state."
+    activeConnection && live.encryptedBond -> uiString(R.string.live_encrypted_stream)
+    activeConnection -> StudioText.t("Live heart rate is flowing; full strap controls need an encrypted bond.")
+    live.connected -> StudioText.t("Connected, waiting for a streaming state.")
     // The actionable "Scan and connect…" CTA now lives in the above-the-fold OfflineConnectCallout,
     // so this ring caption stays a calm empty-state descriptor rather than a competing CTA.
-    else -> "Live heart rate appears here once a strap is connected."
+    else -> StudioText.t("Live heart rate appears here once a strap is connected.")
 }
 
 private fun connectionModeDetail(live: LiveState, activeConnection: Boolean): String = when {
-    activeConnection && live.encryptedBond -> "Full strap stream is active."
-    activeConnection || ringStreaming(live) -> "Heart rate stream is active."
-    live.connected -> "Radio connected, stream not yet trusted."
-    else -> "No live stream."
+    activeConnection && live.encryptedBond -> StudioText.t("Full strap stream is active.")
+    activeConnection || ringStreaming(live) -> StudioText.t("Heart rate stream is active.")
+    live.connected -> StudioText.t("Radio connected, stream not yet trusted.")
+    else -> StudioText.t("No live stream.")
 }
 
 /** A "feel" RMSSD over the recent R-R buffer — time-gap-unaware on purpose (a live indicator, not a
@@ -1481,8 +1523,8 @@ internal fun relativeAgoShown(epochSec: Long, nowSec: Long = System.currentTimeM
 internal fun relativeAgo(epochSec: Long, nowSec: Long = System.currentTimeMillis() / 1000L): String {
     val d = (nowSec - epochSec).coerceAtLeast(0)
     return when {
-        d < 60L -> "just now"
-        d < 3600L -> "${d / 60L} min ago"
+        d < 60L -> StudioText.t("just now")
+        d < 3600L -> StudioText.t("%lld min ago", d / 60L)
         d < 86_400L -> "${d / 3600L} h ago"
         else -> "${d / 86_400L} d ago"
     }

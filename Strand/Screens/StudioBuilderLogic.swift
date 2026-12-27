@@ -43,6 +43,43 @@ struct StudioBuilderReview: Equatable {
     var findings: [StudioFinding]
 }
 
+/// When a checked plan begins: with the next week, or at once with the rest of this one (`PlanStart`).
+enum StudioBegin: String {
+    case week, today
+}
+
+/// The choice under a checked plan, the same for the builder's review and for a draft.
+enum StudioBeginLogic {
+    typealias Validate = (StudioPlan) -> (plan: StudioPlan, findings: [StudioFinding])
+
+    static var title: String { String(localized: "When do you start?") }
+
+    /// The plan begun today, checked like every plan; nil when there is nothing to choose.
+    static func today(_ plan: StudioPlan, today: String, catalogue: [TrainingExercise], validate: Validate) -> StudioBuilderReview? {
+        let library = Dictionary(catalogue.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        guard let begun = PlanStart.today(plan, today: today, library: library) else { return nil }
+        let result = validate(begun)
+        return result.plan.sessions(on: today).isEmpty ? nil : StudioBuilderReview(plan: result.plan, findings: result.findings)
+    }
+
+    /// What the other button says: the day of the plan's first session.
+    static func laterLabel(_ plan: StudioPlan) -> String {
+        let day = plan.datedWeek(0).first { $0.session.intent != .rest }?.day ?? plan.startDay
+        return "\(StudioDateText.weekday(day)) \(StudioDateText.dayOfMonth(day))"
+    }
+
+    /// Under a plan that begins with the rest of this week.
+    static func line(_ plan: StudioPlan) -> String? {
+        guard PlanStart.hasStartWeek(plan), plan.totalWeeks > 1 else { return nil }
+        return String(localized: "You begin with the rest of this week. From \(StudioDateText.dayOfMonth(plan.weekStart(1))) the full weeks follow.")
+    }
+
+    /// The first week's days on the board; days gone by are left out.
+    static func days(_ plan: StudioPlan, today: String) -> [(day: String, sessions: [StudioSession])] {
+        StudioPlanLogic.days(plan, week: 0).filter { $0.day >= today }
+    }
+}
+
 /// Everything one open builder holds, and every rule it follows.
 struct StudioBuilderState {
     /// A proven system to start from: its goals, week and model fill the cards, and the path opens on the week.
@@ -51,6 +88,9 @@ struct StudioBuilderState {
     var quick = false
     /// "Plan it in the Studio" from an AgeLess lever without a plan (round-2 plan C.P2.3, S48).
     var fromAgeLess = false
+    /// "Plan a race" from the race page: the goal card opens with a race.
+    var fromRace = false
+    static let raceGoalId = "race"
     /// The wearer's week start, for the plan's first day.
     var weekStart: TrainingWeekStart = .monday
 
@@ -67,7 +107,12 @@ struct StudioBuilderState {
     /// Set once the wearer picks a way in the comparison; until then a new solve starts on the suggestion.
     var pickedByHand = false
     var comparing = false
-    var checked: StudioBuilderReview?
+    /// The checked plan by when it begins; `.today` only where that is a choice.
+    var reviews: [StudioBegin: StudioBuilderReview] = [:]
+    var begins = StudioBegin.week
+    /// The checked plan the review shows and "Start plan" takes up.
+    var checked: StudioBuilderReview? { reviews[begins] ?? reviews[.week] }
+    var offersToday: Bool { reviews[.week] != nil && reviews[.today] != nil }
     var periodization = StudioPeriodization.automatic
     var openEndedWeeks = 12
     /// Busy times from the device calendar, read only while the week card's switch is on.
@@ -79,16 +124,19 @@ struct StudioBuilderState {
     var quickDays = 3
     var quickMinutes = 45
     var quickPlace = PlanIntent.Place.gym
+    /// The weekdays of the plan this one goes on from, so the wearer keeps the days they got used to.
+    var quickWeekdays: [TrainingWeekday] = []
     /// The quick path has been left for the full cards.
     var adjusting = false
 
     /// Days of the device calendar read for a solve.
     static let calendarDays = 28
 
-    init(system: StudioSystem? = nil, quick: Bool = false, fromAgeLess: Bool = false, weekStart: TrainingWeekStart = .monday) {
+    init(system: StudioSystem? = nil, quick: Bool = false, fromAgeLess: Bool = false, fromRace: Bool = false, weekStart: TrainingWeekStart = .monday) {
         self.system = system
         self.quick = quick
         self.fromAgeLess = fromAgeLess
+        self.fromRace = fromRace
         self.weekStart = weekStart
     }
 
@@ -96,8 +144,21 @@ struct StudioBuilderState {
 
     /// What the builder takes over when it opens: the profile's experience, the coach goals' motivation tags as
     /// reasons (there is no second "why" store, C.P2.6), the AgeLess start, and a system's goals, week and model.
-    mutating func open(experience: TrainingExperience, motivationTags: Set<CoachGoal.MotivationTag>, today: String) {
+    mutating func open(experience: TrainingExperience, motivationTags: Set<CoachGoal.MotivationTag>, today: String,
+                       priorities: [OnboardingPackage] = [], after: StudioPlan? = nil) {
         setup.experience = experience
+        // Going on after the first four weeks: the same goal, days, time and place, all of it changeable. The setup comes
+        // along too, so the plan stays on the machines they know and leaves out what they swapped away.
+        if quick, let after, let steps = after.firstSteps {
+            setup = after.setup
+            setup.experience = experience
+            goals = steps.wish.goals
+            quickWeekdays = after.availability.days.filter { $0.minutes > 0 }.map(\.weekday)
+            setup.addsStrength = steps.wish == .both
+            quickDays = min(max(after.availability.days.count, Self.quickDayOptions[0]), Self.quickDayOptions.last!)
+            quickMinutes = Self.quickMinuteOptions.last { $0 <= steps.minutes } ?? Self.quickMinuteOptions[0]
+            quickPlace = steps.place
+        }
         if motives.isEmpty {
             let tags = motivationTags
             motives = StudioMotive.picked([tags.contains(.moreEnergy) || tags.contains(.lessExhausted) ? .energy : nil,
@@ -107,6 +168,9 @@ struct StudioBuilderState {
             goals = StudioGoalStack([StudioGoal(id: "health", kind: .health)])
             motives = StudioMotive.picked([.ageLess] + motives)
         }
+        if fromRace, goals.goals.isEmpty { goals = StudioGoalStack([StudioGoal(id: Self.raceGoalId, kind: .race)]) }
+        // The quick start opens on what the wearer said matters to them at setup, for them to keep or change.
+        if quick, system == nil, goals.goals.isEmpty { goals = Self.goals(from: priorities) }
         if let system, goals.goals.isEmpty {
             goals = system.goalStack(startDay: startDay(today: today))
             availability = system.availability
@@ -124,13 +188,32 @@ struct StudioBuilderState {
         }
     }
 
+    /// The goals the setup's priorities stand for, in their order. Sleep, stress and "just measure" name none.
+    static func goals(from priorities: [OnboardingPackage]) -> StudioGoalStack {
+        StudioGoalStack(priorities.compactMap { package -> StudioGoal? in
+            switch package {
+            case .strength: return StudioGoal(id: "strength", kind: .strength)
+            case .endurance: return StudioGoal(id: "endurance", kind: .endurance)
+            case .weightLoss: return StudioGoal(id: "weightLoss", kind: .weightLoss)
+            case .healthyAging: return StudioGoal(id: "health", kind: .health)
+            case .sleep, .stress, .justMeasure: return nil
+            }
+        })
+    }
+
     // MARK: Cards
 
     var isQuick: Bool { quick && !adjusting }
 
+    /// Where the wearer is, for the progress line. The quick path has two cards, the questions and the plan.
+    var progress: (step: Int, of: Int) {
+        isQuick ? (card == .review ? 2 : 1, 2) : (card.rawValue + 1, StudioBuilderCard.allCases.count)
+    }
+
     var title: String {
         switch card {
-        case .goals: return String(localized: "What do you train for?")
+        // The quick path asks for time and place first, then what for: its goals carry their own heading.
+        case .goals: return isQuick ? TrainingFlagshipText.firstPlanTitle : String(localized: "What do you train for?")
         case .why: return String(localized: "What should it bring you?")
         case .week: return String(localized: "Your week")
         case .body: return String(localized: "Where and how")
@@ -141,6 +224,12 @@ struct StudioBuilderState {
 
     /// The card's title stands above it, except over the review once its plan is there (the plan's photo leads).
     var showsTitle: Bool { card != .review || checked == nil }
+
+    /// Why Next is still grey when the reason may be out of sight: the strength question stands below the goal tiles.
+    var nextHint: String? {
+        card == .goals && !goals.isEmpty && StudioSetup.offersStrength(goals) && setup.addsStrength == nil
+            ? String(localized: "One question on this page is still open.") : nil
+    }
 
     func canAdvance(candidates: [StudioCandidate]) -> Bool {
         switch card {
@@ -156,7 +245,9 @@ struct StudioBuilderState {
     mutating func go(_ step: Int, profile: AthleteProfile) -> StudioBuilderWork {
         // The quick path goes from the goals straight to the plan, solved with the recommended way.
         if isQuick, card == .goals, step > 0 {
-            availability = .quick(days: quickDays, minutes: quickMinutes, profile: profile)
+            availability = .quick(days: quickDays, minutes: quickMinutes, profile: profile, keeping: quickWeekdays)
+            // A way of lifting carried over from another plan belongs to its place.
+            if setup.place != quickPlace { setup.strength = nil }
             setup.place = quickPlace
             card = .review
             return .solveAndReview
@@ -216,14 +307,64 @@ struct StudioBuilderState {
     /// every runner at the twenty-minute floor. Recorded runs always win (`StudioSetup.effectiveProfile`).
     func needsRunningStart(profile: AthleteProfile) -> Bool {
         StudioSetup.needsStatedRunning(profile)
-            && goals.goals.contains { $0.isEndurance && ($0.family ?? .running) == .running }
+            && goals.goals.contains { $0.families.contains(.running) }
+    }
+
+    /// The endurance sports the goals need, in the order of the goals: the week of each is asked for.
+    var weeklySports: [PlannedDay.Family] {
+        let asked: Set<PlannedDay.Family> = [.running, .cycling, .walking, .hiking, .swimming, .rowing]
+        return goals.goals.filter(\.isEndurance).flatMap(\.families).reduce(into: []) { out, f in
+            if asked.contains(f), !out.contains(f) { out.append(f) }
+        }
+    }
+
+    /// A sport's recorded minutes a week, nil without a session of it.
+    static func recordedWeek(_ family: PlannedDay.Family, profile: AthleteProfile) -> Int? {
+        profile.weeklyMinutes(family).flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    /// What a usual week of the sport shows: the wearer's own answer, else the recorded weeks, else what a system
+    /// presumes for running.
+    func weeklyAmount(_ family: PlannedDay.Family, profile: AthleteProfile) -> Int? {
+        setup.statedWeeklyMinutes?[family] ?? Self.recordedWeek(family, profile: profile)
+            ?? (family == .running ? setup.statedWeeklyRunMinutes : nil)
+    }
+
+    /// The amounts to pick from, always with the recorded and the shown one. "None yet" is offered only where nothing
+    /// is recorded.
+    func weeklyOptions(_ family: PlannedDay.Family, profile: AthleteProfile) -> [Int] {
+        let own = [Self.recordedWeek(family, profile: profile), weeklyAmount(family, profile: profile)].compactMap { $0 }
+        return Set(Self.weeklyMinuteOptions + own).sorted()
+    }
+
+    /// The wearer's answer for a sport's usual week. Picking the recorded amount, or none, takes their own back.
+    mutating func stateWeekly(_ family: PlannedDay.Family, _ minutes: Int?, profile: AthleteProfile, today: String) {
+        var stated = setup.statedWeeklyMinutes ?? [:]
+        stated[family] = minutes == Self.recordedWeek(family, profile: profile) ? nil : minutes
+        if family == .running, minutes == nil { setup.statedWeeklyRunMinutes = nil }
+        setup.statedWeeklyMinutes = stated.isEmpty ? nil : stated
+        setup.statedWeeklyOn = stated.isEmpty ? nil : today
+    }
+
+    /// The one line under "Your training in a usual week".
+    func weeklyCaption(profile: AthleteProfile) -> String {
+        weeklySports.contains { Self.recordedWeek($0, profile: profile) != nil }
+            ? String(localized: "Filled in from your last four weeks. Change an amount if sessions are missing here.")
+            : String(localized: "There are no sessions of yours here yet. Say where you stand and the plan starts there.")
     }
 
     /// A cycling goal: the wearer may state a critical power or FTP, so rides carry watts (round-2 plan E slice 1).
-    var ridesInPlan: Bool { goals.goals.contains { $0.isEndurance && $0.family == .cycling } }
+    var ridesInPlan: Bool { goals.goals.contains { $0.families.contains(.cycling) } }
 
     /// A swimming goal: the pool length and, optionally, a 400 m and 200 m test (round-2 plan E slice 2).
-    var swimsInPlan: Bool { goals.goals.contains { $0.isEndurance && $0.family == .swimming } }
+    var swimsInPlan: Bool { goals.goals.contains { $0.families.contains(.swimming) } }
+
+    /// The threshold swim pace the app read from the wearer's own pool sessions; it wins over a test typed here
+    /// (`StudioSetup.effectiveProfile`).
+    static func learnedSwimPace(_ profile: AthleteProfile) -> String? {
+        guard let css = profile.criticalSwimSpeed, css.value > 0 else { return nil }
+        return String(localized: "Your pool sessions show a threshold pace of \(StudioProfileText.swimPace(css)). The plan uses it.")
+    }
 
     /// The one offer of strength work when no goal asks for it (S23).
     var offersStrength: Bool { StudioSetup.offersStrength(goals) }
@@ -255,6 +396,60 @@ struct StudioBuilderState {
 
     mutating func spare(_ part: BodyCare.Part, _ on: Bool) {
         if on { setup.spare.insert(part) } else { setup.spare.remove(part) }
+    }
+
+    /// The wearer asks for an exercise by hand (`StudioSetup.wanted`): the solver keeps each one in its picks, so the
+    /// plan is built around it where it fits the week. Taking it back removes it again. Set before the plan is solved.
+    mutating func want(_ exerciseId: String, _ on: Bool) {
+        if on {
+            if !setup.wanted.contains(exerciseId) { setup.wanted.append(exerciseId) }
+        } else {
+            setup.wanted.removeAll { $0 == exerciseId }
+        }
+    }
+
+    /// A session of the first week saved from its sheet on the review card: the whole-plan swaps first, then the liked
+    /// exercises, then this week's edit, and the one validator judges the result like any other change.
+    mutating func saveReviewedSession(_ session: StudioSession, sessionId: String,
+                                      swaps: [(String, StudioSwapChoice)], likes: [String],
+                                      catalogue: [TrainingExercise], now: Int,
+                                      validate: (StudioPlan) -> (plan: StudioPlan, findings: [StudioFinding])) {
+        change(sessionId: sessionId, validate: validate) { plan, own, week, first in
+            // Beginning today can put the same session on another day: each plan keeps its own.
+            var edit = session
+            edit.weekday = own.weekday
+            edit.startMinute = own.startMinute
+            // A whole-plan swap once: a second one would find the new exercise and could rule that one out for good.
+            return StudioPlanLogic.edited(plan, session: edit, sessionId: sessionId, week: week, swaps: first ? swaps : [],
+                                          likes: likes, catalogue: catalogue, now: now)
+        }
+    }
+
+    /// A session of the first week taken out, leaving a rest day, judged like any other change.
+    mutating func removeReviewedSession(sessionId: String, now: Int,
+                                        validate: (StudioPlan) -> (plan: StudioPlan, findings: [StudioFinding])) {
+        change(sessionId: sessionId, validate: validate) { plan, _, week, _ in
+            plan.removing(sessionId: sessionId, inWeek: week, now: now)
+        }
+    }
+
+    /// One change on the review reaches the plan on screen and the one for the other start, so switching loses nothing.
+    /// The plan begun today holds the first full week as its second one, so a change made there reaches both; one made
+    /// on the short week stays off the full week behind it.
+    private mutating func change(sessionId: String, validate: (StudioPlan) -> (plan: StudioPlan, findings: [StudioFinding]),
+                                 _ edit: (_ plan: StudioPlan, _ own: StudioSession, _ week: Int, _ first: Bool) -> StudioPlan) {
+        for (begin, review) in reviews {
+            let both = begin == .today && begins == .week && PlanStart.hasStartWeek(review.plan)
+            var plan = review.plan, first = true
+            for week in both ? [0, 1] : [0] {
+                guard let own = plan.week(week).first(where: { $0.id == sessionId }) else { continue }
+                plan = edit(plan, own, week, first)
+                first = false
+            }
+            if first { continue }
+            let result = validate(plan)
+            reviews[begin] = StudioBuilderReview(plan: result.plan, findings: result.findings)
+        }
     }
 
     /// What the plan already respects from the safety layer, in one line.
@@ -343,11 +538,13 @@ struct StudioBuilderState {
     }
 
     /// The chosen way checked by the one validator.
-    mutating func review(_ candidates: [StudioCandidate],
+    mutating func review(_ candidates: [StudioCandidate], today: String, catalogue: [TrainingExercise],
                          validate: (StudioPlan) -> (plan: StudioPlan, findings: [StudioFinding])) {
         guard let plan = candidate(candidates)?.plan else { return }
         let result = validate(plan)
-        checked = StudioBuilderReview(plan: result.plan, findings: result.findings)
+        reviews = [.week: StudioBuilderReview(plan: result.plan, findings: result.findings)]
+        reviews[.today] = StudioBeginLogic.today(plan, today: today, catalogue: catalogue, validate: validate)
+        if reviews[.today] == nil { begins = .week }
     }
 
     /// What the validator adjusted, as the review card lists it (at most five).
@@ -375,12 +572,13 @@ struct StudioBuilderState {
     // MARK: Pickers
 
     static let longestRunOptions = [20, 30, 45, 60, 75, 90, 120]
-    static let weeklyRunOptions = [30, 60, 90, 120, 180, 240, 300]
+    static let weeklyMinuteOptions = [30, 60, 90, 120, 180, 240, 300, 360, 480, 600, 720]
     static let powerOptions = Array(stride(from: 100, through: 400, by: 10))
     static let swim400Options = Array(stride(from: 240, through: 720, by: 5))
     static let swim200Options = Array(stride(from: 110, through: 360, by: 5))
     static let quickDayOptions = Array(2...5)
-    static let quickMinuteOptions = [30, 45, 60]
+    /// Up to two hours, which a long run uses. A strength session ends with its sets, near fifty minutes, however long the day.
+    static let quickMinuteOptions = [30, 45, 60, 90, 120]
 }
 
 // MARK: - The cards' own rules
@@ -397,15 +595,18 @@ enum StudioGoalStackLogic {
     static func full(_ stack: StudioGoalStack) -> Bool { stack.goals.count >= StudioGoalStack.maxGoals }
 
     /// A tile tapped: a goal that cannot repeat toggles; one that can (a second race) is added. Returns the goal whose
-    /// details open (a sport tile already says the sport; its details stay a tap away in the stack).
+    /// details open (a sport tile already says the sport; its details stay a tap away in the stack). On the `quick`
+    /// path the lifts of a strength goal wait there too: the plan takes the main ones without a choice.
     @discardableResult
-    static func tap(_ tile: StudioGoal.Tile, stack: inout StudioGoalStack) -> StudioGoal? {
+    static func tap(_ tile: StudioGoal.Tile, stack: inout StudioGoalStack, quick: Bool = false) -> StudioGoal? {
         if count(tile, in: stack) > 0, tile.toggles, let existing = stack.goals.first(where: tile.matches) {
             stack.remove(id: existing.id)
             return nil
         }
-        let goal = StudioGoal(kind: tile.kind, family: tile.family)
+        let goal = StudioGoal(kind: tile.kind, family: tile.family,
+                              multisport: tile.isMultisport ? StudioMultisport(format: .triSprint) : nil)
         stack.add(goal)
+        if quick, tile.kind == .strength { return nil }
         return StudioGoalNeeds.details(tile.kind) && tile.family == nil ? goal : nil
     }
 
@@ -417,10 +618,48 @@ enum StudioGoalStackLogic {
 
 /// A goal's details (`StudioGoalDetailSheet`).
 enum StudioGoalDetailLogic {
+    /// The picker's distances with the race's own when a course or the race setup gave it another one.
+    static func distances(with goal: StudioGoal) -> [(String, Double)] {
+        let usual = distances(goal.family)
+        guard let own = goal.distanceM, !usual.contains(where: { $0.1 == own }) else { return usual }
+        return usual + [(RaceUnits.distance(own), own)]
+    }
+
     static var distances: [(String, Double)] {
         [("5 km", 5_000), ("10 km", 10_000), (String(localized: "Half marathon"), 21_097.5),
          (String(localized: "Marathon"), 42_195)]
     }
+    /// The distances of a race in one sport: a swim is measured in hundreds of metres.
+    static func distances(_ family: PlannedDay.Family?) -> [(String, Double)] {
+        guard family == .swimming else { return distances }
+        return swimDistances.map { (StudioUnitText.metricDistance($0, maxFraction: 1), $0) }
+    }
+    static let swimDistances: [Double] = [750, 1_500, 1_900, 3_000, 3_800, 5_000]
+
+    /// The race's sport chosen: a distance the new sport is not raced over gives way to its usual one.
+    static func setFamily(_ goal: inout StudioGoal, _ family: PlannedDay.Family) {
+        let swam = goal.family == .swimming
+        goal.family = family
+        if family != .swimming { goal.openWater = nil }
+        // Between running and cycling a distance stays, a course's own length included.
+        guard goal.kind == .race, swam != (family == .swimming), let d = goal.distanceM, !distances(family).contains(where: { $0.1 == d }) else { return }
+        goal.distanceM = family == .swimming ? 1_500 : 10_000
+    }
+
+    /// The format chosen; a weak side the new format has no leg for is dropped.
+    static func setFormat(_ goal: inout StudioGoal, _ format: StudioMultisport.Format) {
+        goal.multisport = StudioMultisport(format: format, weakLeg: goal.multisport?.weakLeg)
+        if !format.isTriathlon { goal.openWater = nil }
+    }
+
+    static func setWeakSide(_ goal: inout StudioGoal, _ family: PlannedDay.Family?) {
+        guard let format = goal.multisport?.format else { return }
+        goal.multisport = StudioMultisport(format: format, weakLeg: family)
+    }
+
+    /// Whether the goal's sheet offers swimming outside the pool.
+    static func offersOpenWater(_ goal: StudioGoal) -> Bool { goal.families.contains(.swimming) }
+
     static let raceFamilies: [PlannedDay.Family] = [.running, .cycling, .swimming]
     static let enduranceFamilies: [PlannedDay.Family] = [.running, .walking, .cycling, .swimming, .rowing, .hiking]
     /// The catalogue's main compound lifts, the ones a strength goal is measured on.
@@ -438,6 +677,7 @@ enum StudioGoalDetailLogic {
     /// The goal as its sheet opens: a race with a distance and a sport, a sport goal with a sport.
     static func opened(_ goal: StudioGoal) -> StudioGoal {
         var g = goal
+        guard g.multisport == nil else { return g }
         if g.kind == .race, g.distanceM == nil { g.distanceM = 10_000 }
         if g.kind == .race || g.kind == .endurance, g.family == nil { g.family = .running }
         if g.kind == .sport, g.sport == nil { g.sport = .football }
@@ -462,7 +702,10 @@ enum StudioGoalDetailLogic {
                           distanceM: g.distanceM, targetTimeS: g.targetTimeS, targetWeightKg: g.targetWeightKg,
                           lifts: g.lifts, regions: g.regions, sport: g.sport,
                           seasonStart: g.kind == .sport ? g.seasonStart : nil,
-                          seasonEnd: g.kind == .sport ? g.seasonEnd : nil)
+                          seasonEnd: g.kind == .sport ? g.seasonEnd : nil,
+                          multisport: g.multisport,
+                          openWater: offersOpenWater(g) && g.openWater == true ? true : nil,
+                          race: g.kind == .race ? g.race : nil)
     }
 
     static func setLift(_ goal: inout StudioGoal, _ id: String, _ on: Bool) {

@@ -39,12 +39,15 @@ class MaverickHapticBodyTest {
         assertEquals("1 buzz", 0, body(1)[11].toInt())
         assertEquals("2 buzzes", 1, body(2)[11].toInt())
         assertEquals("3 buzzes", 2, body(3)[11].toInt())
-        assertEquals("5 buzzes (BuzzPattern.Long)", 4, body(5)[11].toInt())
+        assertEquals("5 buzzes (Custom)", 4, body(5)[11].toInt())
     }
+
+    // The buzz count each family reads (4.0 repeats after the first pattern, 5/MG the total here) is the core's
+    // `StrapBuzz.presetPayload`, pinned in WhoopProtocol's `testStrapBuzzCountsWholePatternsOnBothFamilies`.
 
     @Test
     fun theFourBuzzPatternsAllDiffer() {
-        // The whole point of #926: Single/Double/Triple/Long must not collapse to one value.
+        // The whole point of #926: Single/Double/Triple/Custom(5) must not collapse to one value.
         val wire = listOf(1, 2, 3, 5).map { body(it)[11].toInt() }
         assertEquals(listOf(0, 1, 2, 4), wire)
         assertEquals("no two patterns share a wire value", 4, wire.toSet().size)

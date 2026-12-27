@@ -1,4 +1,5 @@
 import Foundation
+import StrandCore
 import Combine
 import CoreBluetooth
 import WhoopProtocol
@@ -145,7 +146,17 @@ public final class FTMSSource: NSObject, ObservableObject {
         peripheral = p
         p.delegate = self
         log("FTMS: connecting to \(id)")
+        holdsToo(id)
         central.connect(p, options: nil)
+    }
+
+    /// The trainer page frees a trainer that does not answer: this connection ends with its own.
+    private func holdsToo(_ id: UUID) {
+        TrainingSensorHub.shared.alsoHolding[id] = { [weak self] in
+            guard let self, self.peripheral?.identifier == id else { return }
+            self.log("FTMS: letting go of the trainer")
+            self.stop()
+        }
     }
 
     /// Tear down: cancel the connection and stop scanning. Idempotent.
@@ -203,6 +214,7 @@ extension FTMSSource: @preconcurrency CBCentralManagerDelegate {
                     peripheral = p
                     p.delegate = self
                     log("FTMS: connecting to \(id) - targeted (the radio was not up when it was asked for)")
+                    holdsToo(id)
                     central.connect(p, options: nil)
                 }
             case .scan:
@@ -267,7 +279,11 @@ extension FTMSSource: @preconcurrency CBCentralManagerDelegate {
         loggedFirstReading = false
         latest = nil
         batteryPct = nil
-        if feedsLive { live.connected = false }
+        if feedsLive {
+            live.connected = false
+            live.clearSensorMetrics()
+            SensorRecording.shared.disconnected(sensor: peripheral.identifier.uuidString, at: Date().timeIntervalSince1970)
+        }
         if self.peripheral?.identifier == peripheral.identifier { self.peripheral = nil }
     }
 }
@@ -337,5 +353,9 @@ extension FTMSSource: @preconcurrency CBPeripheralDelegate {
             log("FTMS: receiving \(reading.kind.displayName) data — first reading\(reading.heartRate.map { " HR \($0) bpm" } ?? "")")
         }
         ingest(reading)
+        // Power, cadence and speed for the running workout and its screens, once per device.
+        if feedsLive, !TrainingSensorHub.shared.listens(to: peripheral.identifier) {
+            TrainingSensorHub.shared.received(kind.characteristicUUID16, [UInt8](value), from: peripheral.identifier, by: live)
+        }
     }
 }

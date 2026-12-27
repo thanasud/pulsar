@@ -134,7 +134,7 @@ internal fun HealthConnectCategorySelector(
                 Text(
                     uiString(R.string.health_connect_routes_held_back),
                     style = NoopType.footnote,
-                    color = Palette.statusWarning,
+                    color = Palette.statusWarningForeground,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -144,7 +144,7 @@ internal fun HealthConnectCategorySelector(
             Text(
                 uiString(R.string.health_connect_nothing_selected),
                 style = NoopType.footnote,
-                color = Palette.statusWarning,
+                color = Palette.statusWarningForeground,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

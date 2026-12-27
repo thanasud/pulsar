@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wave 2, package W2-9: the Android side of the iOS work wave 1 left open. English only; the coordinator translates. -->
+<resources>
+    <!-- How the Health Connect import ended (iOS AppleHealthView importSummary). -->
+    <string name="w2_hc_import_done">Import done.</string>
+    <plurals name="w2_hc_import_done_days">
+        <item quantity="one">Import done. NOOP now has Health Connect data for %d day of that time.</item>
+        <item quantity="other">Import done. NOOP now has Health Connect data for %d days of that time.</item>
+    </plurals>
+    <!-- How old a widget's scores are (iOS ScoreFreshness, WidgetScoreAge). -->
+    <string name="w2_age_today">Today</string>
+    <string name="w2_age_yesterday">Yesterday</string>
+    <plurals name="w2_age_days_ago">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+    <string name="w2_age_just_now">just now</string>
+    <string name="w2_age_minutes">%dm ago</string>
+    <string name="w2_age_hours">%dh ago</string>
+    <string name="w2_age_days">%dd ago</string>
+    <string name="w2_scores_from">Scores from %s</string>
+    <!-- The launcher shortcuts (iOS LogWaterIntent, RateWorkoutIntent). -->
+    <string name="w2_shortcut_water">Log water</string>
+    <string name="w2_shortcut_water_long">Log 250 ml of water</string>
+    <string name="w2_shortcut_rate">Rate workout</string>
+    <string name="w2_shortcut_rate_long">Rate your last workout</string>
+    <string name="w2_shortcut_water_done">Logged %1$d ml of water. Today: %2$d ml.</string>
+    <string name="w2_shortcut_rate_none">No workout ended in the last day and a half.</string>
+    <string name="w2_shortcut_not_saved">Not saved. Open NOOP and try again.</string>
+    <!-- The Lab note under a value a Lab switch changes (iOS ForgeLabNote). %s is the switch's name. -->
+    <string name="w2_lab_note">From the Lab: %s</string>
+    <string name="w2_lab_note_hint">Open the Lab, where this can be switched off</string>
+    <!-- Still open from the last days (iOS MissedGoalsBlock). -->
+    <string name="w2_missed_title">Still open from the last days</string>
+    <string name="w2_missed_all">All (%d)</string>
+    <string name="w2_missed_yes">Yes</string>
+    <string name="w2_missed_no">No</string>
+    <!-- %s is the goal and the answer, for example "Meditate, Yes". -->
+    <string name="w2_missed_answered">Answered: %s</string>
+    <string name="w2_missed_not_saved">Not saved. Your answer is still open.</string>
+    <!-- The first nights on the home screen, before there is a Recovery: when it comes. -->
+    <plurals name="fw_in_nights">
+        <item quantity="one">in %1$d night</item>
+        <item quantity="other">in %1$d nights</item>
+    </plurals>
+    <!-- %1$s is the name of the score. -->
+    <plurals name="fw_score_in_nights">
+        <item quantity="one">%1$s in %2$d night</item>
+        <item quantity="other">%1$s in %2$d nights</item>
+    </plurals>
+    <!-- The Tonight widget: bedtime, the next alarm and the note to charge the strap. -->
+    <string name="fw_name_tonight">NOOP Tonight</string>
+    <string name="fw_desc_tonight">Bedtime for a full night, the next alarm and a note when the strap needs charging first.</string>
+    <string name="fw_tonight">Tonight</string>
+    <string name="fw_tonight_full">Bedtime for a full night</string>
+    <string name="fw_tonight_now">Time for bed</string>
+    <string name="fw_tonight_alarm">Alarm %1$s</string>
+    <string name="fw_tonight_charge">Charge the strap before bed</string>
+</resources>

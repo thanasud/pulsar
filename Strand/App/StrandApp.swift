@@ -50,12 +50,12 @@ struct StrandApp: App {
         GoalEventNotifier.registerCategory()
         ActivitySuggestionNotifier.registerCategories()
         JournalReminder.registerCategory()
-        // K5: tapping a scheduled morning-brief notification routes to Coach via the shared NavRouter.
+        // A tapped notification opens its page through the shared NavRouter.
         let router = NavRouter()
         _router = StateObject(wrappedValue: router)
-        NotificationPresenter.shared.onCoachBriefTapped = { [weak router] in router?.openCoach() }
-        NotificationPresenter.shared.onGoalTapped = { [weak router] in router?.openGoals() }
-        NotificationPresenter.shared.onJournalTapped = { [weak router] in router?.openJournal() }
+        NotificationPresenter.shared.onTapped = { [weak router] tap in
+            Task { @MainActor in router?.open(notification: tap) }
+        }
         JournalReminder.refresh()
     }
 
@@ -80,6 +80,7 @@ struct StrandApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(model)
+                .environmentObject(model.liveHR)
                 .environmentObject(model.ble)   // #334: Today pull-to-sync reads BLEManager (no HR churn)
                 .environmentObject(model.live)
                 .environmentObject(model.repo)
@@ -124,6 +125,8 @@ struct StrandApp: App {
                         // check-in is on and set to .afterWake; keeps the repeating trigger in step with
                         // the user's actual wake time rather than a clock time that drifts.
                         Task { await CoachCheckIn.refreshDynamicScheduleIfNeeded(repo: model.repo) }
+                        // The dial governs every notification (decision 3): plan the reminders again when it changed.
+                        Task { await VoiceGate.refresh() }
                         Task {
                             await PlanReconciliationCoordinator.reconcile(repo: model.repo)
                             await GoalTrackingStore.shared.refresh(repo: model.repo)
@@ -146,6 +149,7 @@ struct StrandApp: App {
         MenuBarExtra {
             MenuBarContent()
                 .environmentObject(model)
+                .environmentObject(model.liveHR)
                 .environmentObject(model.repo)
                 .dashboardPresentationScope(model: model)
                 .environmentObject(model.live)

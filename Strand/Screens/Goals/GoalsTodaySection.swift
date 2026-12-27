@@ -1,4 +1,5 @@
 import SwiftUI
+import StrandCore
 import StrandDesign
 import StrandAnalytics
 
@@ -19,8 +20,9 @@ struct GoalsTodaySection: View {
     /// True draws the "GOALS · All ›" head above the card (Liquid Today); false keeps it
     /// inside the card (classic, Trends, Overview).
     var headerOutside: Bool = false
-    /// True draws the card in the Forge look of the iOS Today board (owner 2026-12-07): its head inside, every goal
-    /// as a small glowing ring like the three above. The other Today styles keep the shapes.
+    /// True draws the card in the Forge look of the iOS Today board: its head inside, every goal in its own shape over
+    /// the full width with both ends named (review 2026-12-23), and the week, a new badge and the workout question as
+    /// one quiet line at the foot.
     var forge: Bool = false
 
     @EnvironmentObject private var repo: Repository
@@ -106,12 +108,12 @@ struct GoalsTodaySection: View {
         }
     }
 
-    /// The line between two rows: the card's hairline, and in the Forge look set in from the ring's edge.
+    /// The line between two rows: the card's hairline.
     @ViewBuilder
     private var rowSeparator: some View {
         #if os(iOS)
         if forge {
-            Rectangle().fill(ForgeColor.hairline).frame(height: 1).padding(.leading, 68)
+            Rectangle().fill(ForgeColor.separator).frame(height: 1).accessibilityHidden(true)
         } else {
             Divider().overlay(StrandPalette.hairline)
         }
@@ -137,7 +139,7 @@ struct GoalsTodaySection: View {
             TodayDailyGoalsBlock(occurrences: tracking.todayActions, onToggleManual: toggleDaily, forge: forge)
         }
         GoalNotifyOffer(occurrences: tracking.todayActions)
-        if let summary = spot.summary {
+        if let summary = spot.summary, !forge {
             NavigationLink(value: TabRoute.goals) {
                 HStack(spacing: 6) {
                     Text(summary).font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
@@ -159,7 +161,7 @@ struct GoalsTodaySection: View {
             }
             .buttonStyle(.plain)
         }
-        if let badge = tracking.motivation?.unseen.first {
+        if let badge = tracking.motivation?.unseen.first, !forge {
             NavigationLink(value: TabRoute.goals) {
                 HStack(spacing: 10) {
                     BadgeMedal(badge: badge, diameter: 30, showsCaption: false)
@@ -176,11 +178,58 @@ struct GoalsTodaySection: View {
         }
         // Daily goals NOOP could not see done, asked the next day (§17j); above the workout question (Q13).
         MissedGoalsBlock(limit: 3, forge: forge)
-        if let suggestion = tracking.pendingWorkoutAttributions.first {
+        if forge {
+            #if os(iOS)
+            forgeFoot(spot)
+            #endif
+        } else if let suggestion = tracking.pendingWorkoutAttributions.first {
             Button { sheet = .attribution(suggestion) } label: { attributionRow(suggestion) }
                 .buttonStyle(.plain)
         }
     }
+
+    #if os(iOS)
+    /// The week and the month, a new badge and the workout still to be placed, as quiet words at the foot of the card.
+    /// They share one line while they fit and stand under each other when they do not.
+    @ViewBuilder
+    private func forgeFoot(_ spot: GoalSpotlight) -> some View {
+        let badge = tracking.motivation?.unseen.first.map { String(localized: "New badge: \($0.title)") }
+        let said = [spot.summary, badge].compactMap { $0 }.joined(separator: " · ")
+        let suggestion = tracking.pendingWorkoutAttributions.first
+        if !said.isEmpty || suggestion != nil {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    footParts(said, suggestion)
+                    Spacer(minLength: 0)
+                }
+                .lineLimit(1)
+                VStack(alignment: .leading, spacing: 0) { footParts(said, suggestion) }
+            }
+            .font(ForgeFont.caption)
+            .foregroundStyle(ForgeColor.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private func footParts(_ said: String, _ suggestion: GoalWorkoutAttributionSuggestion?) -> some View {
+        if !said.isEmpty {
+            NavigationLink(value: TabRoute.goals) {
+                Text(verbatim: said).multilineTextAlignment(.leading)
+                    .frame(minHeight: 32).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        if let suggestion {
+            Button { sheet = .attribution(suggestion) } label: {
+                Text("Which goals did \(WorkoutSource.localizedDisplaySport(suggestion.workout.sport)) support?")
+                    .multilineTextAlignment(.leading)
+                    .frame(minHeight: 32).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("Review a suggested multi-goal link"))
+        }
+    }
+    #endif
 
     /// A weekly, monthly or long-term goal: its name and state, where it stands in its own terms
     /// ("642 km of 1,000 km", "207.3 kg, target 190 kg"), and under it the goal drawn in its shape.
@@ -193,10 +242,9 @@ struct GoalsTodaySection: View {
             NavigationLink(value: TabRoute.periodGoal(snapshot.id)) {
                 #if os(iOS)
                 if forge {
-                    ForgeGoalRingRow(icon: snapshot.goal.metric.icon, tint: snapshot.identityColor,
-                                     title: GoalFormat.shortName(snapshot.goal), style: snapshot.style,
-                                     value: GoalFormat.progress(snapshot), caption: caption,
-                                     fraction: snapshot.state == .achieved ? 1 : snapshot.result.fraction)
+                    ForgeGoalShapeRow(icon: snapshot.goal.metric.icon, tint: snapshot.identityColor, fill: snapshot.trackTint,
+                                      title: GoalFormat.shortName(snapshot.goal), style: snapshot.style,
+                                      shape: GoalTodayShape(snapshot), caption: caption)
                 } else {
                     periodShapeRow(snapshot, caption: caption)
                 }
@@ -220,10 +268,9 @@ struct GoalsTodaySection: View {
             Button { sheet = content == nil ? .journey(snapshot.id) : .page(snapshot.id) } label: {
                 #if os(iOS)
                 if forge {
-                    ForgeGoalRingRow(icon: icon, tint: tint, title: snapshot.displayTitle, style: style,
-                                     value: content?.heroValue ?? "",
-                                     caption: content?.heroCaption ?? snapshot.localizedNextAction,
-                                     fraction: snapshot.displayProgress)
+                    let shape = GoalTodayShape(snapshot)
+                    ForgeGoalShapeRow(icon: icon, tint: tint, fill: tint, title: snapshot.displayTitle, style: style,
+                                      shape: shape, caption: shape?.caption ?? (content == nil ? snapshot.localizedNextAction : nil))
                 } else {
                     longTermShapeRow(snapshot, content: content, style: style, tint: tint, icon: icon)
                 }

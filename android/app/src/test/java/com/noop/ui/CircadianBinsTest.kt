@@ -31,7 +31,7 @@ class CircadianBinsTest {
     @Test fun exactlyTwentyFourBucketsGivesTwentyFourBins() {
         val (bins, days) = circadianBinsFrom(series(0, 24), tzOffsetSeconds = 0)
         assertEquals(24, bins.size)
-        assertEquals((0..23).map { it.toDouble() }, bins.map { it.hour })
+        assertEquals((0..23).map { it + 0.5 }, bins.map { it.hour })
         assertEquals(1, days)
     }
 
@@ -56,10 +56,22 @@ class CircadianBinsTest {
         assertEquals(3, plus1.second)
     }
 
+    /** In +05:30 a UTC hour runs from half past to half past, so its middle is the full hour. */
+    @Test fun halfHourZonesPutTheMiddleOnTheFullHour() {
+        val (bins, _) = circadianBinsFrom(series(0, 24), tzOffsetSeconds = 19_800L)
+        assertEquals((0..23).map { it.toDouble() }, bins.map { it.hour }.sorted())
+    }
+
+    /** In +05:45 a UTC hour runs from quarter to to quarter to, so its middle is a quarter past. */
+    @Test fun quarterHourZonesPutTheMiddleOnTheQuarter() {
+        val (bins, _) = circadianBinsFrom(series(0, 24), tzOffsetSeconds = 20_700L)
+        assertEquals((0..23).map { it + 0.25 }, bins.map { it.hour }.sorted())
+    }
+
     /** A negative offset must not produce a negative hour — the double-modulo guards that. */
     @Test fun negativeOffsetWrapsRatherThanGoingNegative() {
         val (bins, _) = circadianBinsFrom(series(0, 48), tzOffsetSeconds = -5 * 3_600L)
-        assertTrue("hours stay in 0..23", bins.all { it.hour >= 0.0 && it.hour <= 23.0 })
+        assertTrue("hours stay in the day", bins.all { it.hour >= 0.0 && it.hour < 24.0 })
         assertEquals(24, bins.size)
     }
 
@@ -73,7 +85,7 @@ class CircadianBinsTest {
         }
         val (bins, days) = circadianBinsFrom(sparse, tzOffsetSeconds = 0)
         assertEquals(6, bins.size)
-        assertEquals((0..5).map { it.toDouble() }, bins.map { it.hour })
+        assertEquals((0..5).map { it + 0.5 }, bins.map { it.hour })
         assertEquals(5, days)
     }
 }

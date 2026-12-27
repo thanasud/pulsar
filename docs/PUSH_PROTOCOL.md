@@ -1,7 +1,9 @@
 # Self-hosted push protocol
 
 This document specifies the wire contract for NOOP's **Experimental**, default-off export to a
-user-owned HTTP(S) endpoint. Protocol version **1.0** covers the Android-first client. It is a
+user-owned HTTP(S) endpoint. Protocol version **1.0** covers the Android-first client; version **1.1**
+(2026-12-16) adds the `food` and `foodScore` streams and an optional agent inbox, all described in
+[AGENT_BRIDGE.md](AGENT_BRIDGE.md), and is spoken by Android and iOS. The streams are a
 one-way export protocol: the on-device database is authoritative, the receiver acknowledges writes
 and may advertise only which fixed v1 streams it accepts. NOOP never reads health data, commands,
 URLs, field names, or other configuration back from the receiver.
@@ -19,7 +21,7 @@ does not open the health database or send a batch.
 GET /the/user-configured-path HTTP/1.1
 Accept: application/json
 Authorization: Bearer <user-supplied-token>
-NOOP-Push-Accept-Version: 1.0
+NOOP-Push-Accept-Version: 1.1,1.0
 ```
 
 A successful capability response has these required members:
@@ -65,8 +67,10 @@ Content-Encoding: gzip
 ```
 
 - HTTPS endpoints may be public. Plain HTTP is accepted only when the URL uses a numeric loopback,
-  RFC 1918 private IPv4, IPv4/IPv6 link-local, or IPv6 ULA address. Cleartext hostnames (including
-  `.local`) and public cleartext destinations are rejected, eliminating a DNS-rebinding boundary. A
+  RFC 1918 private IPv4, IPv4/IPv6 link-local, or IPv6 ULA address, and since 1.1 a Tailscale address
+  (`100.64.0.0/10`; `fd7a:115c:a1e0::/48` is inside the ULA range). Cleartext hostnames (including
+  `.local` and MagicDNS names under `.ts.net`, owner 2026-12-16, [AGENT_BRIDGE.md](AGENT_BRIDGE.md)) and
+  public cleartext destinations are rejected, eliminating a DNS-rebinding boundary. A
   bearer token sent over allowed local HTTP is still visible locally, so HTTPS remains preferable.
 - The token and endpoint are supplied by the user. Neither identifies a NOOP account; no such account
   exists.
@@ -82,7 +86,8 @@ Content-Encoding: gzip
   the same endpoint, authorization, `batchId`, and byte-identical decoded NDJSON entity. Redirects,
   transient failures, and every other status never trigger this fallback.
 - A sender run also caps one mutable-window snapshot at **1,000 records / 2 MiB encoded record
-  data**. Larger local windows fail visibly before the first HTTP request instead of growing memory
+  data**; the `food` stream (1.1) at **14,000 records / 16 MiB** and **1,000 records per day**, a day over
+  it failing as `LOCAL_DAY_TOO_LARGE`. Larger local windows fail visibly before the first HTTP request instead of growing memory
   without bound or sending an incomplete authoritative replacement.
 - Before reading an append page (at most 5,001 queried rows) or mutable snapshot (at most 1,001
   queried rows), Android performs a length preflight over that exact ordered, limited selection in
@@ -326,6 +331,12 @@ are integers; metric and measurement fields are finite numbers. See [DATA_MODEL.
 and `android/app/src/main/java/com/noop/data/Entities.kt` for the local meanings and units. The wire
 registry, not automatic reflection over either database, determines what is sent.
 
+Protocol 1.1 adds two replace-window streams with the batch scope `deviceId: "food-log"`, specified in
+[AGENT_BRIDGE.md](AGENT_BRIDGE.md): `food` (key `day`, `id`; selector `day`), every food diary entry, and
+`foodScore` (key `day`; selector `day`; members `score`, `provisional`, `uncertain`, `placedShare`,
+`processedShare`, the two flags as booleans), the day's nutrition score as the Food page shows it. A
+receiver that selects 1.0 never receives either.
+
 Newer tables such as `ppgHrSample`, `stepSample`, `sleepStateSample`, `metricSeries`, raw waveform /
 IMU tables, and any future schema additions are not silently exported by v1. Adding a stream or an
 optional `data` member requires a documented registry update and protocol minor version.
@@ -406,6 +417,12 @@ It is not general negotiation: the receiver cannot add schemas, change delivery 
 endpoint, request diagnostics, set cadence, or otherwise control NOOP.
 
 ## Apple compatibility
+
+Since 1.1 the encoder, registry, cursors, acknowledgement checks and endpoint policy are one shared Swift
+package (`Packages/StrandPush`) used by both phones; Android keeps only WorkManager, OkHttp and its settings
+screen. The iPhone sends identity-encoded bodies (no `Content-Encoding`), which every receiver accepts, and
+pushes when the app opens, after a strap sync and when iOS grants a background refresh; iOS does not
+guarantee when or whether background refreshes run.
 
 The contract is platform-neutral. NOOP on iOS/macOS uses GRDB/SQLite with the same natural keys and
 logical v1 streams, but every implementation uses explicit registry projections rather than reflection

@@ -31,7 +31,10 @@ public enum CoreTrainingReports {
         public var days: Int, weekOffset: Int, minWeekOffset: Int
         public var monday: String, sunday: String, readingDay: String
 
-        init(days: Int, requestedOffset: Int, earliestDay: String?, now: Int) {
+        /// `requestedOffset` nil: the wearer has not chosen a week, the page opens on
+        /// `WeeklyDigestEngine.openingWeekOffset`.
+        init(days: Int, requestedOffset: Int?, sessionDays: [String], now: Int) {
+            let earliestDay = sessionDays.min()
             self.days = days
             let today = StoreReader.localDayKey(Date(timeIntervalSince1970: TimeInterval(now)))
             let thisMonday = WeeklyDigestEngine.mondayOfWeek(containing: today) ?? today
@@ -44,7 +47,8 @@ public enum CoreTrainingReports {
                 }
             }
             minWeekOffset = minimum
-            weekOffset = max(minimum, min(0, requestedOffset))
+            let wanted = requestedOffset ?? WeeklyDigestEngine.openingWeekOffset(sessionDays: sessionDays, today: today)
+            weekOffset = max(minimum, min(0, wanted))
             monday = WeeklyDigestEngine.addDays(thisMonday, weekOffset * 7)
             sunday = WeeklyDigestEngine.addDays(monday, 6)
             readingDay = today
@@ -231,7 +235,7 @@ public enum CoreTrainingReports {
     }
 
     /// Reads the same Strength inputs as `StrengthModel.load`, with one supplied clock per request.
-    public static func strength(reader: StoreReader, days: Int = 120, weekOffset: Int = 0,
+    public static func strength(reader: StoreReader, days: Int = 120, weekOffset: Int? = 0,
                                 exerciseId: String? = nil, firstWeekday: Int = 2,
                                 dismissedWorkouts: [String] = [], now: Int = Int(Date().timeIntervalSince1970)) async -> Strength {
         let days = historyDays(days)
@@ -254,8 +258,8 @@ public enum CoreTrainingReports {
                                                    observations: observations, now: now, historyDays: days,
                                                    offset: offset, firstWeekday: firstWeekday)
         var selection = Selection(days: days, requestedOffset: weekOffset,
-                                  earliestDay: (history.workouts.map { AnalyticsEngine.dayString($0.startTs, offsetSec: offset) }
-                                    + fusion.sessions.filter { $0.kind == .strength }.map { AnalyticsEngine.dayString($0.row.startTs, offsetSec: offset) }).min(),
+                                  sessionDays: history.workouts.map { AnalyticsEngine.dayString($0.startTs, offsetSec: offset) }
+                                    + fusion.sessions.filter { $0.kind == .strength }.map { AnalyticsEngine.dayString($0.row.startTs, offsetSec: offset) },
                                   now: now)
         let anchor = WeeklyDigestEngine.addDays(today, selection.weekOffset * 7)
         let laneStore = await TrainingLoadLanes.history(reader: reader, days: laneDays, now: now)
@@ -322,7 +326,7 @@ public enum CoreTrainingReports {
     /// Reads the same Cardio inputs as `CardioModel.load`, including all sport families and the
     /// wearer's supplied zone set. Measured zone minutes are never inferred from average heart rate.
     public static func cardio(reader: StoreReader, maxHR: Double, sex: String, days: Int = 120,
-                              weekOffset: Int = 0, sport: String? = nil, zoneSet: HRZoneSet? = nil,
+                              weekOffset: Int? = 0, sport: String? = nil, zoneSet: HRZoneSet? = nil,
                               dismissedWorkouts: [String] = [], manualVO2: (day: String, value: Double)? = nil,
                               now: Int = Int(Date().timeIntervalSince1970)) async -> Cardio {
         let days = historyDays(days)
@@ -348,7 +352,7 @@ public enum CoreTrainingReports {
         let laneSeries = TrainingLoadLanes.cardioSeries(sessions: laneFusion.sessions,
                                                         resolution: laneResolution, tzOffsetSeconds: offset,
                                                         history: laneStore)
-        var selection = Selection(days: days, requestedOffset: weekOffset, earliestDay: sessions.map(\.day).min(), now: now)
+        var selection = Selection(days: days, requestedOffset: weekOffset, sessionDays: sessions.map(\.day), now: now)
         selection.readingDay = TrainingLoadLanes.readingDay(monday: selection.monday, today: today,
             hasActivityToday: (laneSeries.activity.sessionsByDay[today] ?? 0) > 0)
         let anchor = WeeklyDigestEngine.addDays(today, selection.weekOffset * 7)

@@ -41,13 +41,6 @@ public struct ExerciseContentPage: Codable, Equatable, Sendable {
     }
 }
 
-public protocol ExerciseContentProvider: Sendable {
-    var id: String { get }
-    var mode: ExerciseProviderMode { get }
-    var rights: ExerciseContentRights { get }
-    func page(cursor: String?) async throws -> ExerciseContentPage
-}
-
 public enum ExerciseContentLimits {
     /// Evictable animation/video cache. Logged workouts only retain a small media identifier.
     public static let mediaCacheBytes = 200 * 1_024 * 1_024

@@ -21,10 +21,7 @@ enum LiquidRender {
     /// ryanbr replaced this with a flat progress ring in 6a5856cd ("Refine the iOS visual system and
     /// key screen layouts", #1068, 2026-08-09) and this fork inherited that in the sync days later.
     /// The liquid IS the reason the screen is called Liquid Today, so it comes back here. Only this
-    /// one function: `LiquidRender.tube` stayed on its post-#1068 solid rendering on purpose, and
-    /// `LiquidScoreGauge` (which that same commit introduced) still supplies the count-up number over
-    /// the top — the number is pinned white with a shadow, which is exactly what a moving surface
-    /// underneath needs.
+    /// one function: `LiquidRender.tube` stayed on its post-#1068 solid rendering on purpose.
     ///
     /// The physics did not have to be restored: `LiquidSim` in LiquidCore.swift has not changed since
     /// before the removal, so every field this reads (`level`, `a`, `av`, `ab`, `abv`, `drops`,
@@ -164,21 +161,6 @@ enum LiquidRender {
                                         center: CGPoint(x: -R * 0.27, y: -R * 0.5), startRadius: 0, endRadius: R * 0.55))
         // rim
         ctx.stroke(Path(ellipseIn: well), with: .color(tint.opacity(0.22)), lineWidth: 1.25)
-    }
-
-    /// Full-span track arc — geometry unchanged from the original vessel.
-    private static func fullArc(center: CGPoint, radius: CGFloat) -> Path {
-        var p = Path()
-        p.addArc(center: center, radius: radius, startAngle: .degrees(-90),
-                 endAngle: .degrees(270), clockwise: false)
-        return p
-    }
-
-    private static func partialArc(center: CGPoint, radius: CGFloat, level: Double) -> Path {
-        var p = Path()
-        p.addArc(center: center, radius: radius, startAngle: .degrees(-90),
-                 endAngle: .degrees(-90 + 360 * level), clockwise: false)
-        return p
     }
 
     /// Harsh semantic gradient — tight stops so dark/light bands read clearly on the arc.
@@ -873,69 +855,5 @@ struct FlowLayout: Layout {
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
-    }
-}
-
-// MARK: - LiquidScoreGauge — Home hero score instrument (shared)
-
-/// The liquid score gauge used on Today (`HeroScoreCell`): a `LiquidVessel` fill with a count-up centre
-/// read-out. Callers supply diameter/tint/scale; optional caption sits under the number (Sleep: "of 100").
-struct LiquidScoreGauge: View {
-    /// The former Home hero trio size (the hero now sizes its rings with `LiquidHeroRingLayout`).
-    private static let homeHeroDiameter: CGFloat = 96
-
-    let score: Double?
-    let tint: Color
-    let diameter: CGFloat
-    let animated: Bool
-    /// The scale `score` is expressed on (100 for Charge/Rest, 21 for WHOOP Effort, etc.).
-    var maxValue: Double = 100
-    var decimals: Int = 0
-    /// Optional caption under the number (nil = Home hero: number only).
-    var captionText: String? = nil
-    var numberColor: Color = StrandPalette.textPrimary
-    var captionColor: Color = StrandPalette.textTertiary
-    /// Forwarded to `LiquidVessel` so a gauge inside a link still splashes AND still navigates (#1995).
-    var tapPassesThrough: Bool = false
-
-    @State private var shown: Double = 0
-
-    private var frac: Double? { score.map { max(0, min(1, $0 / maxValue)) } }
-    private var centerFont: Font { StrandFont.rounded(diameter * 26 / Self.homeHeroDiameter) }
-    private var captionFont: Font { StrandFont.rounded(diameter * 0.085, weight: .medium) }
-
-    var body: some View {
-        ZStack {
-            LiquidVessel(value: frac, tint: tint, animated: animated,
-                         tapPassesThrough: tapPassesThrough)
-                .frame(width: diameter, height: diameter)
-            VStack(spacing: captionText == nil ? 0 : 1) {
-                Group {
-                    if score != nil {
-                        CountUpNumber(value: shown, font: centerFont, decimals: decimals)
-                    } else {
-                        Text("–").font(centerFont)
-                    }
-                }
-                if let captionText {
-                    Text(captionText)
-                        .font(captionFont)
-                        .foregroundStyle(captionColor)
-                }
-            }
-            .foregroundStyle(numberColor)
-            .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .allowsHitTesting(false)
-        }
-        .frame(width: diameter, height: diameter)
-        .onAppear { rollTo(score) }
-        .onChangeCompat(of: score) { rollTo($0) }
-    }
-
-    private func rollTo(_ v: Double?) {
-        guard let v else { shown = 0; return }
-        withAnimation(.easeOut(duration: 0.9)) { shown = v }
     }
 }

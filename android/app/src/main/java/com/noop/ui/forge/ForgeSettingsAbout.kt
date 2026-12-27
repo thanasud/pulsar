@@ -64,6 +64,7 @@ import androidx.compose.material.icons.rounded.Functions
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.SettingsInputAntenna
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.TouchApp
@@ -82,6 +83,7 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material3.AlertDialog
@@ -134,7 +136,6 @@ import com.noop.ble.PuffinExperiment
 import com.noop.core.CoreShadow
 import com.noop.push.SelfHostedPushScreen
 import com.noop.ui.AppViewModel
-import com.noop.ui.AutomationsScreen
 import com.noop.ui.CardAppearance
 import com.noop.ui.BackupSyncScreen
 import com.noop.ui.ClassicSettingsCard
@@ -185,25 +186,26 @@ private const val SUPPORT_URL = "https://ko-fi.com/dx23876"
 internal fun HelpSection(viewModel: AppViewModel, onOpen: (ForgeSettingsSub) -> Unit) {
     val context = LocalContext.current
     SettingsCard(title = stringResource(R.string.forge_settings_guides), blurb = null) {
-        TileLinkRow(Icons.Rounded.HelpOutline, ForgeTokens.Color.systemIndigo.resolve(),
+        TileLinkRow(Icons.Rounded.HelpOutline, MenuTopic.journal.color(),
                 stringResource(R.string.l10n_settings_screen_how_noop_works_3396b27a),
                 stringResource(R.string.l10n_settings_screen_sleep_sorting_scores_recording_and_where_832378b5)) {
             onOpen(ForgeSettingsSub.HowNoopWorks)
         }
         RowDivider()
-        TileLinkRow(Icons.Rounded.HelpOutline, ForgeTokens.Color.systemIndigo.resolve(),
+        // journal brown is the guide above; how the scores read is the coach's subject
+        TileLinkRow(Icons.Rounded.HelpOutline, MenuTopic.coach.color(),
                 stringResource(R.string.l10n_settings_screen_how_your_scores_work_21a0e2be),
                 stringResource(R.string.l10n_settings_screen_charge_effort_and_rest_and_how_d2c423a4)) {
             onOpen(ForgeSettingsSub.ScoringGuide)
         }
         RowDivider()
-        TileLinkRow(Icons.Rounded.ListAlt, ForgeTokens.Color.systemGray.resolve(),
+        TileLinkRow(Icons.Rounded.ListAlt, MenuTopic.device.color(),
                 stringResource(R.string.l10n_settings_screen_whoop_4_0_vs_5_0_2babb05a),
                 stringResource(R.string.l10n_settings_screen_what_each_strap_can_read_and_51e7d3fc)) {
             onOpen(ForgeSettingsSub.ModelComparison)
         }
         RowDivider()
-        TileLinkRow(Icons.Rounded.Info, ForgeTokens.Color.systemGray.resolve(), stringResource(R.string.nav_noop_limitations),
+        TileLinkRow(Icons.Rounded.Info, MenuTopic.neutral.color(), stringResource(R.string.nav_noop_limitations),
                     null) { onOpen(ForgeSettingsSub.Limitations) }
     }
     // iOS `testCentreCard`: one row into the Test Centre. Sharing the strap log stays here too (Android-only, A-08).
@@ -262,6 +264,20 @@ internal fun LabSection(viewModel: AppViewModel, onOpen: (ForgeSettingsSub) -> U
             strengthEffort = it
             viewModel.setEffortStrengthBonus(it)
         }
+    }
+    // Lab "Experimental devices" (decision 13, 2026-12-17), as on iOS: the add-device assistant offers the experimental
+    // brands only while this is on.
+    var experimentalDevices by remember { mutableStateOf(com.noop.ui.NoopPrefs.labExperimentalDevices(context)) }
+    SettingsCard(title = null, blurb = stringResource(R.string.f_lab_experimental_devices_detail)) {
+        ToggleRow(stringResource(R.string.f_lab_experimental_devices), null, experimentalDevices) {
+            experimentalDevices = it
+            com.noop.ui.NoopPrefs.setLabExperimentalDevices(context, it)
+        }
+    }
+    // Self-hosted push, from Data and backup (decision 13): a default-off export to a server the wearer owns.
+    SettingsCard(title = null, blurb = null) {
+        TileLinkRow(Icons.Rounded.Upload, MenuTopic.water.color(), stringResource(R.string.nav_self_hosted_push),
+                    stringResource(R.string.push_settings_row_detail)) { onOpen(ForgeSettingsSub.SelfHostedPush) }
     }
     // Lab "Blood oxygen on a WHOOP 4.0" (#2945), as on iOS: the 4.0's candidate, marked unconfirmed, never exported.
     var whoop4Spo2 by remember { mutableStateOf(com.noop.ui.NoopPrefs.whoop4Spo2Candidate(context)) }
@@ -351,19 +367,18 @@ internal fun AboutSection(onOpen: (ForgeSettingsSub) -> Unit) {
     var automatic by remember { mutableStateOf(UpdateWatch.isEnabled(context)) }
     val colors = Forge.colors
     fun open(url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    SettingsCard(title = null, blurb = stringResource(R.string.fsp6_about_blurb)) {
-        // iOS `aboutCard`: the name with the version pill, then What's new. The flavour names (a testing build is
-        // "NOOP Forge Staging") are too long to share one line with the button, which a Row squeezed to nothing.
+    // iOS `aboutCard` (unslop 2026-12-18): the page already says About, so the card has no head or blurb; What's new,
+    // the update check and the links are rows of one kind, each with a plain symbol in the secondary colour.
+    SettingsCard(title = null, blurb = null) {
+        // The name with the version pill. The flavour names (a testing build is "NOOP Forge Staging") can be long, so
+        // the name gives way before the pill.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ForgeMetrics.space2)) {
             Text(stringResource(R.string.app_name), style = Forge.type.title2, color = colors.text,
                  modifier = Modifier.weight(1f, fill = false))
             ForgeBadgePill(stringResource(R.string.fsp6_about_pill, BuildConfig.VERSION_NAME), ForgeBadgeTone.Neutral)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-            PillButton(Icons.Rounded.AutoAwesome, stringResource(R.string.l10n_settings_screen_what_s_new_4d8dc5fe)) {
-                onOpen(ForgeSettingsSub.WhatsNew)
-            }
-        }
+        // A testing build also says, in words, which day it is from (`BuildAgeLine`, 2026-12-19).
+        rememberTestingBuildAge()?.let { BuildAgeLine(it) }
         // Which build this is (#47): the commit and date of the testing build, to read back beside a strap log.
         BuildIdentity.stamp?.let { stamp ->
             androidx.compose.foundation.text.selection.SelectionContainer {
@@ -371,33 +386,42 @@ internal fun AboutSection(onOpen: (ForgeSettingsSub) -> Unit) {
             }
         }
         RowDivider()
-        TileLinkRow(Icons.Rounded.Description, ForgeTokens.Color.systemIndigo.resolve(),
-                    stringResource(R.string.forge_provider_acknowledgements), stringResource(R.string.fsp6_ack_detail)) {
+        // journal brown is the acknowledgements'; what the app newly does, in the coach's purple
+        GlyphLinkRow(Icons.Rounded.AutoAwesome, stringResource(R.string.l10n_settings_screen_what_s_new_4d8dc5fe), null,
+                     tint = MenuTopic.coach.color()) {
+            onOpen(ForgeSettingsSub.WhatsNew)
+        }
+        RowDivider()
+        GlyphLinkRow(Icons.Rounded.Description, stringResource(R.string.forge_provider_acknowledgements),
+                     stringResource(R.string.fsp6_ack_detail), tint = MenuTopic.journal.color()) {
             onOpen(ForgeSettingsSub.Acknowledgements)
         }
         RowDivider()
-        // Check for updates: a single, user-initiated read of GitHub's public releases API.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PillButton(Icons.Rounded.Sync,
-                       stringResource(if (checking) R.string.l10n_settings_screen_checking_820d6004
-                                      else R.string.l10n_settings_screen_check_for_updates_736b9062),
-                       enabled = !checking) {
-                checking = true; result = null
-                scope.launch { result = UpdateCheck.check(BuildConfig.VERSION_NAME); checking = false }
-            }
-            Spacer(Modifier.width(ForgeMetrics.space3))
-            Text(
-                when (val r = result) {
-                    is UpdateCheck.Result.UpToDate -> stringResource(R.string.l10n_settings_screen_you_re_on_the_latest_r_027a82be, r.version)
-                    UpdateCheck.Result.Failed -> stringResource(R.string.l10n_settings_screen_couldn_t_check_try_again_b3c885d9)
-                    else -> ""
-                },
-                style = Forge.type.footnote, modifier = Modifier.weight(1f),
-                color = if (result == UpdateCheck.Result.Failed) ForgeTokens.StrandPalette.statusWarningForeground.resolve()
-                        else colors.textSecondary,
-            )
+        // What was checked against a sleep lab and what was not (iOS: the row under Acknowledgements).
+        GlyphLinkRow(Icons.Rounded.Verified, stringResource(R.string.w2_accuracy_title),
+                     stringResource(R.string.w2_accuracy_settings_detail), tint = MenuTopic.sleep.color()) {
+            onOpen(ForgeSettingsSub.Accuracy)
         }
-        // #1659: the automatic half.
+        RowDivider()
+        // Check for updates: a single, user-initiated read of GitHub's public releases API. What the last check found
+        // is the row's second line, as on iOS.
+        GlyphLinkRow(
+            Icons.Rounded.Sync, stringResource(R.string.l10n_settings_screen_check_for_updates_736b9062),
+            when (val r = result) {
+                is UpdateCheck.Result.UpToDate -> stringResource(R.string.l10n_settings_screen_you_re_on_the_latest_r_027a82be, r.version)
+                UpdateCheck.Result.Failed -> stringResource(R.string.l10n_settings_screen_couldn_t_check_try_again_b3c885d9)
+                else -> if (checking) stringResource(R.string.l10n_settings_screen_checking_820d6004) else null
+            },
+            detailColor = if (result == UpdateCheck.Result.Failed) ForgeTokens.StrandPalette.statusWarningForeground.resolve()
+                          else null,
+            busy = checking, trailing = false, tint = MenuTopic.device.color(),
+        ) {
+            checking = true; result = null
+            scope.launch { result = UpdateCheck.check(BuildConfig.VERSION_NAME); checking = false }
+        }
+        RowDivider()
+        // #1659: the automatic half. Its line is the page's one word on what the check sends (the second paragraph
+        // that repeated it for the manual check is gone, as on iOS).
         ToggleRow(stringResource(R.string.l10n_settings_screen_check_automatically_7cd229d2),
                   stringResource(R.string.l10n_settings_screen_once_a_day_noop_asks_github_5683aad3), automatic) {
             automatic = it; UpdateWatch.setEnabled(context, it)
@@ -420,16 +444,15 @@ internal fun AboutSection(onOpen: (ForgeSettingsSub) -> Unit) {
                 }
             }
         }
-        Text(stringResource(R.string.fsp6_about_check_note), style = Forge.type.footnote, color = colors.textSecondary)
         RowDivider()
-        TileLinkRow(Icons.Rounded.Code, ForgeTokens.Color.systemGray.resolve(),
-                    stringResource(R.string.l10n_settings_screen_project_home_source_994627c1),
-                    stringResource(R.string.l10n_settings_screen_github_code_releases_issues_and_the_50b41e25),
-                    external = true) { open(SOURCE_URL) }
+        GlyphLinkRow(Icons.Rounded.Code, stringResource(R.string.l10n_settings_screen_project_home_source_994627c1),
+                     stringResource(R.string.l10n_settings_screen_github_code_releases_issues_and_the_50b41e25),
+                     external = true, tint = MenuHue.teal.color()) { open(SOURCE_URL) } // journal brown is taken; the code's integrations hue
         RowDivider()
         // Optional donation link (Ko-fi): a plain browser link, no request from the app (iOS `ProjectLinks.support`).
-        TileLinkRow(Icons.Rounded.LocalCafe, ForgeTokens.Color.systemGray.resolve(), stringResource(R.string.fsp6_about_support),
-                    stringResource(R.string.fsp6_about_support_detail), external = true) { open(SUPPORT_URL) }
+        GlyphLinkRow(Icons.Rounded.LocalCafe, stringResource(R.string.fsp6_about_support),
+                     stringResource(R.string.fsp6_about_support_detail), external = true,
+                     tint = MenuHue.orange.color()) { open(SUPPORT_URL) } // no topic; a free hue for the coffee
         Text(stringResource(R.string.fsp6_about_intro), style = Forge.type.subhead, color = colors.textSecondary)
         // The medical disclaimer, on the inset with a warning mark as iOS draws it.
         Row(Modifier.fillMaxWidth().background(colors.inset, RoundedCornerShape(10.dp)).padding(ForgeMetrics.space3),

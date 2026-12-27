@@ -6,6 +6,8 @@ enum SettingsSheet: String, Identifiable {
     case whatsNew
     case scoringGuide
     case acknowledgements
+    /// "How accurate is Forge?" (`AccuracyView`), beside the acknowledgements in About.
+    case accuracy
     case howNoopWorks
     case appleWatchSetup
     case heartRateZones

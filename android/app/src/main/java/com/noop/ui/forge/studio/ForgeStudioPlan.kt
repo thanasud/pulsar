@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noop.core.CoreDietPlan
+import com.noop.core.CoreRace
 import com.noop.core.CoreStudio
 import com.noop.core.CoreStudio.int
 import com.noop.core.CoreStudio.objects
@@ -90,7 +91,7 @@ private suspend fun planCall(context: android.content.Context, op: String, args:
     withContext(Dispatchers.IO) { CoreStudio.call(context, op, args) }
 
 /** The pages the plan's menu opens. */
-private enum class PlanPage { Audit, Forecast, Profile }
+private enum class PlanPage { Race, Audit, Forecast, Profile }
 
 /** A session opened from the board, with what its sheet needs from the plan. */
 private class Opened(val entry: JSONObject, val week: Int, val nutrition: String?, val routineId: String?)
@@ -129,6 +130,11 @@ fun StudioPlanView(plan: JSONObject, onClose: () -> Unit, onStartRoutine: ((JSON
     // The photo has scrolled under the bar: the bar takes its surface and the plan's name.
     var heroGone by remember { mutableStateOf(false) }
     var revision by remember { mutableStateOf(0) }
+    // What is still missing for the plan's race, null without a race with a target time.
+    var radar by remember { mutableStateOf<JSONObject?>(null) }
+    LaunchedEffect(shown.optString("id"), revision) {
+        radar = withContext(Dispatchers.IO) { com.noop.core.CoreSensors.radar(context, shown) }
+    }
 
     LaunchedEffect(shown, selected, revision) {
         val args = JSONObject().put("plan", shown)
@@ -137,6 +143,11 @@ fun StudioPlanView(plan: JSONObject, onClose: () -> Unit, onStartRoutine: ((JSON
             page = out
             if (selected == null) selected = out.optInt("selected")
         }
+    }
+    // Whether the plan has a race, for the menu's way to its page.
+    var hasRace by remember { mutableStateOf(false) }
+    LaunchedEffect(shown) {
+        hasRace = CoreRace.call(context, "line", JSONObject().put("plan", shown))?.optJSONObject("line") != null
     }
     LaunchedEffect(shown.optString("id")) {
         val diet = NoopPrefs.of(context).getString(CoreDietPlan.KEY, null)
@@ -162,6 +173,7 @@ fun StudioPlanView(plan: JSONObject, onClose: () -> Unit, onStartRoutine: ((JSON
                     heroGone = it.boundsInWindow().bottom < with(density) { 110.dp.toPx() }
                 })
                 Column(Modifier.padding(16.dp).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    RaceLineCard(shown) { shown = it }
                     val sel = selected ?: p.optInt("selected")
                     ForgeCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
                         StudioSeasonBand(weeks = p.optJSONArray("season").objects(), currentWeek = p.int("current"),
@@ -197,6 +209,8 @@ fun StudioPlanView(plan: JSONObject, onClose: () -> Unit, onStartRoutine: ((JSON
                             },
                             today = p.optString("today"))
                     }
+                    LearnedThresholdsView(shown.optJSONObject("setup"), offersOnly = true) { revision++ }
+                    radar?.let { TrainingRadarCard(it) }
                     p.optJSONObject("stepUp")?.let { step ->
                         BalanceStepUp(step.optString("level"),
                             onStepUp = { save("studio.plan.stepUp", JSONObject()) },
@@ -245,6 +259,7 @@ fun StudioPlanView(plan: JSONObject, onClose: () -> Unit, onStartRoutine: ((JSON
                     Icon(studioSymbol("ellipsis"), null, tint = if (heroGone) accent else studioOnPhoto)
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    if (hasRace) MenuRow(StudioText.t("Your race"), "flag.checkered") { menuOpen = false; sub = PlanPage.Race }
                     MenuRow(p?.optString("auditTitle") ?: "", "checklist") {
                         menuOpen = false
                         scope.launch {
@@ -305,7 +320,7 @@ fun StudioPlanView(plan: JSONObject, onClose: () -> Unit, onStartRoutine: ((JSON
                     .put("week", item.week).put("profile", page?.optJSONObject("profile") ?: JSONObject())
             },
             onStartStrength = item.routineId?.let { id -> onStartRoutine?.let { start -> { start(JSONObject().put("id", id)) } } },
-            setup = page?.optJSONObject("setup"),
+            setup = page?.optJSONObject("setup"), profile = page?.optJSONObject("profile"),
             onSwapWholePlan = { entry, choice ->
                 val parsed = runCatching { JSONObject(choice) }.getOrNull()
                 pendingSwaps += JSONObject().put("entryId", entry.optString("id"))
@@ -336,13 +351,15 @@ fun StudioPlanView(plan: JSONObject, onClose: () -> Unit, onStartRoutine: ((JSON
         ForgeOverlayPage(onDismiss = close) {
             androidx.activity.compose.BackHandler { close() }
             when (which) {
+                PlanPage.Race -> RacePageView(shown, null, onClose = close) { shown = it }
                 PlanPage.Audit -> audit?.let { a ->
                     StudioAuditView(plan = shown, audit = a.optJSONObject("audit") ?: JSONObject(),
                         experience = a.str("experience"), onClose = close)
                 }
                 PlanPage.Forecast -> StudioForecastPage(plan = shown, onClose = close)
                 PlanPage.Profile -> StudioAthleteProfileView(profile = page?.optJSONObject("profile") ?: JSONObject(),
-                    detailed = page?.optBoolean("detailed") == true, onClose = close)
+                    detailed = page?.optBoolean("detailed") == true, setup = shown.optJSONObject("setup"),
+                    onThreshold = { revision++ }, onClose = close)
             }
         }
     }

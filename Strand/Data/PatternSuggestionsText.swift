@@ -226,7 +226,7 @@ enum PatternSuggestionsText {
     /// page never reads the history.
     static func card(store: WhoopStore, name: (String) -> String, now: Date = Date()) async -> Words {
         let experiments = (try? await store.patternExperiments()) ?? []
-        let patterns = (try? await store.hiddenPatterns()) ?? []
+        let patterns = (try? await HiddenPatternsPass.trusted(store: store)) ?? []
         // The day the stored kept days are as of, so the day and the days kept on the card describe one moment.
         let asOf = await PatternSuggestions.progressDay(store: store) ?? StoreReader.localDayKey(now)
         var progress: [String: (day: Int, kept: Int, known: Int)] = [:]

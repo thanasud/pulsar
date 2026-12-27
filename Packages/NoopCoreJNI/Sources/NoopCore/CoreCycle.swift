@@ -67,7 +67,7 @@ public enum CoreCycle {
                              trackingOn: Bool = true, context: CycleContext = .none, now: Date = Date()) async -> Phase? {
         guard CycleAudience.applies(sex: sex, bodyFormulaSex: bodyFormulaSex, trackingOn: trackingOn, context: context)
         else { return nil }
-        let today = StoreReader.localDayKey(now)
+        let today = LogicalDay.key(now)
         let read = await CycleCurrentPhase.read(store: reader.store, days: await days(reader: reader, today: today),
                                                 today: today)
         guard var out = read.output.map(phase) else { return nil }
@@ -79,7 +79,7 @@ public enum CoreCycle {
 
     public static func read(reader: StoreReader, showFertile: Bool, learning: Bool, dismissedWorkouts: [String],
                             context: CycleContext = .none, now: Date = Date()) async -> Output {
-        let today = StoreReader.localDayKey(now)
+        let today = LogicalDay.key(now)
         let starts = await CycleTrackingStore.periodStarts(store: reader.store)
         let log = await CycleLog.read(store: reader.store, from: CycleSnapshot.add(-180, to: today) ?? today, to: today)
         let days = await days(reader: reader, today: today)

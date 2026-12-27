@@ -8,6 +8,8 @@ let package = Package(
     dependencies: [
         .package(path: "../WhoopProtocol"),
         .package(path: "../WhoopStore"),
+        // Pure value types (the measured series and pool lengths a FIT file carries); already in the tree via WhoopStore.
+        .package(path: "../StrandTraining"),
         // Supply-chain: pinned EXACT (not `from:`) so a clean resolve can't auto-pull a newer —
         // potentially compromised — upstream release. The exact versions MUST match the other
         // Packages/*/Package.swift and project.yml or SPM resolution fails. Bump deliberately.
@@ -16,14 +18,14 @@ let package = Package(
     ],
     targets: [
         .target(name: "StrandImport", dependencies: [
-            "WhoopProtocol", "WhoopStore",
+            "WhoopProtocol", "WhoopStore", "StrandTraining",
             .product(name: "ZIPFoundation", package: "ZIPFoundation"),
             // Read-only access to a *foreign* SQLite file (the Mi Fitness export);
             // never opens NOOP's own store. Already in the tree via WhoopStore.
             .product(name: "GRDB", package: "GRDB.swift"),
         ]),
         .testTarget(name: "StrandImportTests", dependencies: [
-            "StrandImport",
+            "StrandImport", "StrandTraining",
             .product(name: "GRDB", package: "GRDB.swift"),
         ], resources: [
             .copy("Resources"),

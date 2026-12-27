@@ -42,6 +42,11 @@ final class DataExitsTests: XCTestCase {
         XCTAssertEqual(DataExits.state(.updateCheck, DataExitInputs(updateCheck: true)), .automatic)
     }
 
+    func testWeatherRunsByItselfOnceAllowed() {
+        XCTAssertEqual(DataExits.state(.weather, DataExitInputs()), .off)
+        XCTAssertEqual(DataExits.state(.weather, DataExitInputs(weather: true)), .automatic)
+    }
+
     func testOrderFollowsTheCaseList() {
         let all = DataExits.all(DataExitInputs(healthWriteBack: true, shortcutsExport: false)).map(\.exit)
         XCTAssertEqual(all, DataExit.allCases)

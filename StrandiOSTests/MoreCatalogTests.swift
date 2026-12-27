@@ -23,12 +23,13 @@ final class MoreCatalogTests: XCTestCase {
 
     func testTheIndexStillCarriesEveryRowItShipped() {
         // The list as it stands after the 2026-10 reorganisation. The interval timer left it on 2026-12-12:
-        // intervals are picked when a workout starts.
+        // intervals are picked when a workout starts. The Health Monitor left it
+        // on 2026-12-17: its parts live on the Health tab.
         // A row leaving the index is a screen a person can no longer reach from the iPhone, which is exactly the #805/#811 regression that
         // dropped Alarms once already. A screen moving into Settings belongs in the keyword test below.
         let expected: Set<MoreDestination> = [
             .momentum, .insightsHub, .intelligence, .goalJourney, .insights, .explore, .compare, .fusedRecord,
-            .training, .body, .energyPlan, .health, .ageless, .rhythmAge, .labBook, .stress, .rhythm, .ecg,
+            .training, .body, .energyPlan, .ageless, .rhythmAge, .labBook, .stress, .rhythm, .ecg,
             .live, .breathe,
             .settings, .alarms,
             .workouts, .strength, .cardio, .trainingLoad, .miBand,

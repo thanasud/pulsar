@@ -72,6 +72,16 @@ final class CoreLongTermGoalsTests: XCTestCase {
         let freshPage = try XCTUnwrap(JSONSerialization.jsonObject(with: pageData) as? [String: Any])
         XCTAssertEqual(Set(pinnedPage.keys), Set(freshPage.keys))
 
+        // The coach's tip reads the same goal; without a connection there is no tip and the page shows no card.
+        let goalId = try XCTUnwrap(UUID(uuidString: id))
+        let tipBasis = try await CoreLongTermGoals.reading(reader: reader, settings: settings, id: goalId)
+        XCTAssertEqual(tipBasis?.goal.id, goalId)
+        XCTAssertEqual(tipBasis?.reading.dataPurposes, [.workouts])
+        CoreCoach.resetForTesting()
+        defer { CoreCoach.resetForTesting() }
+        let tip = await CoreCoach.run("coach.goalTip", args: ["goalId": id, "generate": true], reader: reader)
+        XCTAssertEqual(tip, "{}")
+
         let pin = await CoreLongTermGoals.change(store: store, id: id, action: "pin", reason: nil)
         XCTAssertTrue(pin.ok)
         let higher = page.raise[0].value

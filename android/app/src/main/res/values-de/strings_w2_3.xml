@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w23_fasting">Fasten</string>
+    <string name="w23_fasting_timer">Fasten-Timer</string>
+    <string name="w23_start">Starten</string>
+    <string name="w23_end_fast">Fasten beenden</string>
+    <string name="w23_start_fast">Fasten starten</string>
+    <string name="w23_keep_fasting">Weiter fasten</string>
+    <string name="w23_fasting_since">Fasten seit %1$s</string>
+    <string name="w23_left">Übrig</string>
+    <string name="w23_length_reached">Dauer erreicht</string>
+    <string name="w23_length">Dauer: %1$s</string>
+    <string name="w23_no_length">Keine feste Dauer</string>
+    <string name="w23_hours">%1$d Std.</string>
+    <string name="w23_fasted">%1$s gefastet</string>
+    <string name="w23_time_range">%1$s bis %2$s</string>
+    <string name="w23_delete">Löschen</string>
+    <string name="w23_deleted_fast">Gelöscht: Fasten über %1$s</string>
+    <string name="w23_not_deleted_fast">Nicht gelöscht. Dein Fasten ist noch da.</string>
+    <string name="w23_meal_question">Hat diese Mahlzeit dein Fasten beendet?</string>
+    <string name="w23_meal_question_body">Während dein Fasten läuft, wurde eine Mahlzeit eingetragen. Wenn du es beendest, zählt das Fasten bis zur Mahlzeit.</string>
+    <string name="w23_channel">Fasten-Timer</string>
+    <string name="w23_notif_until">Gewählte Dauer bis %1$s</string>
+    <string name="w23_tile_sync">Strap synchronisieren</string>
+    <string name="w23_tile_live_hr">Live-Herzfrequenz</string>
+    <string name="w23_tile_syncing">Synchronisiert</string>
+    <string name="w23_tile_not_connected">Strap nicht verbunden</string>
+</resources>

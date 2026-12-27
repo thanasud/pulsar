@@ -1,5 +1,11 @@
 package com.noop.ui.forge
 
+import androidx.compose.material.icons.rounded.HourglassEmpty
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import com.noop.core.ChartFigure
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -92,9 +98,11 @@ internal fun ForgeAgeLessPage(onBack: () -> Unit, onOpenRhythm: () -> Unit = {})
         loaded = true
     }
     SettingsColumn {
-        PageTitle(stringResource(R.string.forge_ageless_title), onBack)
+        PageTitle(stringResource(R.string.forge_ageless_title), onBack,
+                  picture = PagePicture(Icons.Rounded.HourglassEmpty, Icons.Rounded.Favorite, Forge.colors.charge))
         val weeks = output?.weeks.orEmpty()
         if (weeks.isEmpty()) {
+            ForgePagePhoto(R.drawable.age_less_intro_photo, height = 96.dp)
             AgelessCard {
                 Text(stringResource(R.string.forge_al_health_age), style = Forge.type.headline, color = Forge.colors.text)
                 Text(stringResource(if (loaded) R.string.forge_ageless_b_filling else R.string.forge_goals_loading),
@@ -397,11 +405,21 @@ private fun OverTimeCard(weeks: List<CoreAgeLess.Week>, shown: Int, onPick: (Int
     val ruler = colors.textSecondary
     val selected = colors.text
     val label = stringResource(R.string.forge_al_chart_label)
+    val picked = weekLabel(weeks[shown].day) + ", " + years(weeks[shown].age)
     AgelessCard {
         val pick: (Float, Float) -> Unit = { x, w ->
             onPick(if (weeks.size == 1) 0 else ((x / w) * (weeks.size - 1)).roundToInt().coerceIn(0, weeks.lastIndex))
         }
-        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(140.dp).semantics { contentDescription = label }
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(140.dp)
+                // The drag for a reader who cannot see where to touch: TalkBack's up and down step through the weeks.
+                .semantics {
+                    stateDescription = picked
+                    if (weeks.size > 1) {
+                        progressBarRangeInfo = ProgressBarRangeInfo(shown.toFloat(), 0f..weeks.lastIndex.toFloat(), (weeks.size - 2).coerceAtLeast(0))
+                        setProgress { onPick(it.roundToInt().coerceIn(0, weeks.lastIndex)); true }
+                    }
+                }
+                .spokenChart(label, weeks.map { it.age }, ChartFigure.Number(1))
                 .pointerInput(weeks.size) { detectTapGestures { pick(it.x, size.width.toFloat()) } }
                 .pointerInput(weeks.size) { detectDragGestures { change, _ -> pick(change.position.x, size.width.toFloat()) } }) {
             val pad = 8.dp.toPx()

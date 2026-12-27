@@ -27,6 +27,8 @@ public enum CoreLocalization {
 
     nonisolated(unsafe) private static var table: [String: Entry] = [:]
     nonisolated(unsafe) private static var tag: String?
+    nonisolated(unsafe) private static var hostRegion: String?
+    nonisolated(unsafe) private static var hostUses24Hour: Bool?
     private static let lock = NSLock()
 
     /// The language tag the host last named, or nil for English, which ships no table.
@@ -40,6 +42,37 @@ public enum CoreLocalization {
     public static var language: String? {
         lock.lock(); defer { lock.unlock() }
         return tag
+    }
+
+    /// The region whose decimal mark and date order the app shows ("DE", "US"), as the host's own screens use it; nil
+    /// where the host's language has none. Foundation cannot say it here (`CoreFormatLocale`).
+    static var region: String? {
+        lock.lock(); defer { lock.unlock() }
+        return hostRegion
+    }
+
+    /// The locale of the text the core writes: the host's language and script with the host's region. Without a region
+    /// it is the language alone, never Foundation's "001", which gives a German text English marks.
+    static var locale: Locale {
+        let parts = (language ?? "en").split(whereSeparator: { $0 == "-" || $0 == "_" }).map(String.init)
+        let script = parts.dropFirst().first { $0.count == 4 }
+        return Locale(identifier: ([parts.first ?? "en"] + [script, region].compactMap { $0 }).joined(separator: "_"))
+    }
+
+    /// Whether the app writes times with 24 hours: the wearer's choice, or the phone's own switch, both of which only
+    /// the host can read; nil until it said so.
+    static var uses24Hour: Bool? {
+        lock.lock(); defer { lock.unlock() }
+        return hostUses24Hour
+    }
+
+    /// The host's number, date and clock conventions, sent beside the language and again when one of them changes.
+    static func setConventions(region: String?, uses24Hour: Bool?) {
+        lock.lock()
+        hostRegion = region?.isEmpty == false ? region : nil
+        hostUses24Hour = uses24Hour
+        lock.unlock()
+        AppClock.invalidate()
     }
 
     /// Loads one language's table (`{"source key": "translation"}`, a text that varies by number as

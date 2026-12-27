@@ -27,10 +27,10 @@ enum DashboardRestScore {
     static func value(day: String, days: [DailyMetric],
                       importedSleep: [String: ImportedSleepFigures],
                       restTraits: RestTraitLookup) -> Double? {
-        if let imported = importedSleep[day]?.performancePct { return imported }
-        guard let daily = days.last(where: { $0.day == day }) else { return nil }
-        // The night's own stored need and regularity (AI-34), the ones the pass scored its Rest with.
-        return AnalyticsEngine.Rest.composite(daily: daily, inputs: restTraits.inputs(forDay: day))
+        // The imported figure, else the night's row with its own stored need and regularity (AI-34), the ones the
+        // pass scored its Rest with (`TodaySnapshot.restValue`).
+        TodaySnapshot.restValue(day: day, days: days, importedPct: importedSleep[day]?.performancePct,
+                                restTraits: restTraits)
     }
 
     /// Today's Rest as Today's ring draws it: `value` first, then the stored series while its last night is
@@ -38,23 +38,9 @@ enum DashboardRestScore {
     static func today(todayKey: String, displayDay: DailyMetric?, days: [DailyMetric],
                       importedSleep: [String: ImportedSleepFigures], restTraits: RestTraitLookup,
                       series: [(day: String, value: Double)]) -> Double? {
-        if let resolved = value(day: todayKey, days: days, importedSleep: importedSleep, restTraits: restTraits) {
-            return resolved
-        }
-        return TodayView.freshRestScore(
-            todayValue: displayDay.flatMap { row in series.last { $0.day == row.day }?.value },
-            lastDay: series.last?.day, lastValue: series.last?.value, isTodaySelected: true, todayKey: todayKey)
-    }
-
-    /// The same figure for the surfaces outside the app's pages (widgets, the watch), so a ring there can
-    /// never say something else than Today's.
-    @MainActor
-    static func today(repo: Repository, now: Date) async -> Double? {
-        let series = await repo.exploreSeries(key: "sleep_performance", source: Repository.whoopSource, days: 30)
-        let key = Repository.logicalDayKey(now)
-        return today(todayKey: key, displayDay: repo.today ?? repo.days.last(where: { $0.day == key }),
-                     days: repo.days, importedSleep: repo.importedSleep, restTraits: repo.restTraits,
-                     series: series)
+        TodaySnapshot.resolveRest(todayKey: todayKey, displayDay: displayDay, days: days,
+                                  importedPct: importedSleep[todayKey]?.performancePct, restTraits: restTraits,
+                                  series: series)
     }
 }
 
@@ -156,7 +142,7 @@ extension View {
 
 /// A tapped Effort readout keeps its day even when that day has no computed value.
 /// Analysis migration required: no. This gates presentation; scoring and persisted values are unchanged.
-struct DashboardEffortReadout: Hashable {
+struct DashboardEffortReadout: Hashable, Codable {
     let day: String
     let value: Double?
 

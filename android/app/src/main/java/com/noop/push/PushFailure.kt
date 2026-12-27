@@ -37,6 +37,8 @@ enum class PushFailureCode {
     ACK_INVALID,
     LOCAL_DATA,
     LOCAL_DATABASE,
+    INBOX_INVALID,
+    LOCAL_DAY_TOO_LARGE,
 }
 
 data class PushFailure(
@@ -49,40 +51,8 @@ data class PushFailure(
         httpStatus?.let { append(":http_").append(it) }
         receiverCode?.let { append(":receiver_").append(it) }
     }
-
-    val retryable: Boolean get() = when (code) {
-        PushFailureCode.DNS_LOOKUP,
-        PushFailureCode.TLS_HANDSHAKE,
-        PushFailureCode.NETWORK_TIMEOUT,
-        PushFailureCode.CONNECTION_REFUSED,
-        PushFailureCode.NETWORK_UNREACHABLE,
-        PushFailureCode.CONNECTION_RESET,
-        PushFailureCode.NETWORK_IO,
-        PushFailureCode.HTTP_TIMEOUT,
-        PushFailureCode.HTTP_RATE_LIMIT,
-        PushFailureCode.HTTP_SERVER,
-        PushFailureCode.LOCAL_DATABASE,
-        -> true
-        else -> false
-    }
-
-    companion object {
-        fun http(status: Int, receiverCode: String? = null): PushFailure = PushFailure(
-            code = when (status) {
-                401, 403 -> PushFailureCode.HTTP_AUTH
-                404 -> PushFailureCode.HTTP_NOT_FOUND
-                408 -> PushFailureCode.HTTP_TIMEOUT
-                413 -> PushFailureCode.HTTP_TOO_LARGE
-                415 -> PushFailureCode.HTTP_MEDIA_TYPE
-                400, 409, 422 -> PushFailureCode.HTTP_PROTOCOL_REJECTED
-                429 -> PushFailureCode.HTTP_RATE_LIMIT
-                in 500..599 -> PushFailureCode.HTTP_SERVER
-                else -> PushFailureCode.HTTP_CLIENT
-            },
-            httpStatus = status,
-            receiverCode = receiverCode,
-        )
-    }
+    // Which codes retry and how an HTTP status maps to a code are decided in the core (`PushFailure.swift`,
+    // `Packages/StrandPush`); Android only classifies its own transport exceptions below.
 }
 
 /** Carries only a stable category; the platform cause is never rendered or persisted. */
@@ -167,6 +137,8 @@ internal fun pushFailureMessage(context: Context, failure: PushFailure): String 
         PushFailureCode.ACK_INVALID -> context.getString(R.string.push_error_ack_invalid)
         PushFailureCode.LOCAL_DATA -> context.getString(R.string.push_error_local_data)
         PushFailureCode.LOCAL_DATABASE -> context.getString(R.string.push_error_local_database)
+        PushFailureCode.INBOX_INVALID -> context.getString(R.string.push_error_inbox_invalid)
+        PushFailureCode.LOCAL_DAY_TOO_LARGE -> context.getString(R.string.push_error_local_day_too_large)
     }
     return failure.receiverCode?.let { "$base ($it)" } ?: base
 }

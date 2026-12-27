@@ -74,6 +74,9 @@ struct GoalMeasureSpec: Codable, Equatable {
     /// Sum: the first day that counts. May lie before the goal was set ("1,000 km in 2026" set in
     /// October counts from January). Nil = the day the goal was set.
     var countFrom: Date?
+    /// Weight: the start day the wearer chose, `yyyy-MM-dd`, whose weigh-in is the goal's start. A day and not an
+    /// instant, because a stored midnight names the day before after a flight west. Nil = the day the goal was set.
+    var startDay: String?
     /// Maintain: the half-width of the band around the target.
     var band: Double?
     /// Consistency: how many recent weeks are judged for an open-ended goal.
@@ -85,12 +88,13 @@ struct GoalMeasureSpec: Codable, Equatable {
     /// Consistency: the weekly goal whose weeks this goal reads.
     var weeklyGoalId: UUID?
 
-    init(metric: LongTermMetric, sportFilter: [String] = [], countFrom: Date? = nil, band: Double? = nil,
-         adherenceWeeks: Int? = nil, adherenceTarget: Double? = nil, fixedEnd: Date? = nil,
+    init(metric: LongTermMetric, sportFilter: [String] = [], countFrom: Date? = nil, startDay: String? = nil,
+         band: Double? = nil, adherenceWeeks: Int? = nil, adherenceTarget: Double? = nil, fixedEnd: Date? = nil,
          weeklyGoalId: UUID? = nil) {
         self.metric = metric
         self.sportFilter = sportFilter
         self.countFrom = countFrom
+        self.startDay = startDay
         self.band = band
         self.adherenceWeeks = adherenceWeeks
         self.adherenceTarget = adherenceTarget
@@ -99,7 +103,7 @@ struct GoalMeasureSpec: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case metric, sportFilter, countFrom, band, adherenceWeeks, adherenceTarget, fixedEnd, weeklyGoalId
+        case metric, sportFilter, countFrom, startDay, band, adherenceWeeks, adherenceTarget, fixedEnd, weeklyGoalId
     }
 
     init(from decoder: Decoder) throws {
@@ -107,6 +111,7 @@ struct GoalMeasureSpec: Codable, Equatable {
         metric = try c.decode(LongTermMetric.self, forKey: .metric)
         sportFilter = try c.decodeIfPresent([String].self, forKey: .sportFilter) ?? []
         countFrom = try c.decodeIfPresent(Date.self, forKey: .countFrom)
+        startDay = try c.decodeIfPresent(String.self, forKey: .startDay)
         band = try c.decodeIfPresent(Double.self, forKey: .band)
         adherenceWeeks = try c.decodeIfPresent(Int.self, forKey: .adherenceWeeks)
         adherenceTarget = try c.decodeIfPresent(Double.self, forKey: .adherenceTarget)

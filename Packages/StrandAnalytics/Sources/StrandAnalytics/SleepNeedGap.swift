@@ -23,7 +23,8 @@ public enum SleepNeedGap: Equatable, Sendable {
         guard asleepMin.isFinite, needMin.isFinite, asleepMin > 0, needMin > 0 else { return nil }
         let diff = asleepMin - needMin
         if abs(diff) < toleranceMin { return .onNeed }
-        let minutes = Int(abs(diff).rounded())
+        // From the whole minutes the page writes both figures in: 7:15 against 7:57 is 42, never 41.
+        let minutes = abs(Int(asleepMin.rounded()) - Int(needMin.rounded()))
         return diff > 0 ? .more(minutes: minutes) : .short(minutes: minutes)
     }
 

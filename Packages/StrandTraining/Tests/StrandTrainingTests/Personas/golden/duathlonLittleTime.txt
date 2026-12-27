@@ -1,0 +1,168 @@
+# Persona duathlonLittleTime
+engine 5
+A sprint duathlon in ten weeks on three days.
+
+## primaryFirst: 144 min a week, 10 weeks
+phases build×5 peak×3 taper×1 race×1
+coverage tri 0.93
+week 1: 144 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running threshold 30' key Threshold run | warmup s(720), work s(720), cooldown s(360)
+  7 cycling easy 59' key Long ride | steady s(3540)
+  7 running easy 10' Run off the bike | steady s(600)
+week 2: 150 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running threshold 30' key Threshold run | warmup s(720), work s(720), cooldown s(360)
+  7 cycling easy 64' key Long ride | steady s(3813)
+  7 running easy 11' Run off the bike | steady s(646)
+week 3: 155 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running threshold 30' key Threshold run | warmup s(720), work s(720), cooldown s(360)
+  7 cycling easy 68' key Long ride | steady s(4108)
+  7 running easy 12' Run off the bike | steady s(696)
+week 4: 115 min
+  2 running easy 36' key Long run | steady s(2160)
+  4 running threshold 24' key Threshold run | warmup s(720), work s(576), cooldown s(360)
+  7 cycling easy 47' key Long ride | steady s(2832)
+  7 running easy 8' Run off the bike | steady s(480)
+week 5: 162 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running threshold 30' key Threshold run | warmup s(720), work s(720), cooldown s(360)
+  7 cycling easy 74' key Long ride | steady s(4425)
+  7 running easy 13' Run off the bike | steady s(750)
+week 6: 162 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running hard 30' key Intervals | warmup s(600), 3×(work s(180), recover s(120)), cooldown s(300)
+  7 cycling easy 74' key Long ride | warmup s(900), steady s(1680), 3×(work s(240), recover s(180)), cooldown s(600)
+  7 running easy 13' Run off the bike | steady s(420), steady s(360)
+week 7: 162 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running hard 30' key Intervals | warmup s(600), 3×(work s(180), recover s(120)), cooldown s(300)
+  7 cycling easy 74' key Long ride | warmup s(900), steady s(1680), 3×(work s(240), recover s(180)), cooldown s(600)
+  7 running easy 13' Run off the bike | steady s(420), steady s(360)
+week 8: 162 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running hard 30' key Intervals | warmup s(600), 3×(work s(180), recover s(120)), cooldown s(300)
+  7 cycling easy 74' key Long ride | warmup s(900), steady s(1680), 3×(work s(240), recover s(180)), cooldown s(600)
+  7 running easy 13' Run off the bike | steady s(420), steady s(360)
+week 9: 89 min
+  2 running easy 27' key Long run | steady s(1620)
+  4 running easy 18' Easy run | steady s(1080)
+  7 cycling easy 44' key Long ride | steady s(2640)
+week 10: 129 min
+  2 running easy 18' Easy run | steady s(1080)
+  4 running easy 12' Easy run | steady s(720)
+  7 running threshold 42' key Race run | warmup s(600), work meters(5000.0)
+  7 cycling threshold 42' key Race ride | work meters(20000.0)
+  7 running threshold 15' key Race run | work meters(2500.0), cooldown open
+content fa631cdfa49516c2
+
+## balanced: 139 min a week, 10 weeks
+phases build×5 peak×3 taper×1 race×1
+coverage tri 0.91
+week 1: 139 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running threshold 30' key Threshold run | warmup s(720), work s(720), cooldown s(360)
+  7 cycling easy 54' key Long ride | steady s(3240)
+  7 running easy 10' Run off the bike | steady s(600)
+week 2: 144 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running threshold 30' key Threshold run | warmup s(720), work s(720), cooldown s(360)
+  7 cycling easy 58' key Long ride | steady s(3499)
+  7 running easy 11' Run off the bike | steady s(648)
+week 3: 150 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running threshold 30' key Threshold run | warmup s(720), work s(720), cooldown s(360)
+  7 cycling easy 63' key Long ride | steady s(3779)
+  7 running easy 12' Run off the bike | steady s(700)
+week 4: 111 min
+  2 running easy 36' key Long run | steady s(2160)
+  4 running threshold 24' key Threshold run | warmup s(720), work s(576), cooldown s(360)
+  7 cycling easy 43' key Long ride | steady s(2592)
+  7 running easy 8' Run off the bike | steady s(480)
+week 5: 156 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running threshold 30' key Threshold run | warmup s(720), work s(720), cooldown s(360)
+  7 cycling easy 68' key Long ride | steady s(4081)
+  7 running easy 13' Run off the bike | steady s(756)
+week 6: 156 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running hard 30' key Intervals | warmup s(600), 3×(work s(180), recover s(120)), cooldown s(300)
+  7 cycling easy 68' key Long ride | warmup s(900), steady s(1320), 3×(work s(240), recover s(180)), cooldown s(600)
+  7 running easy 13' Run off the bike | steady s(420), steady s(360)
+week 7: 156 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running hard 30' key Intervals | warmup s(600), 3×(work s(180), recover s(120)), cooldown s(300)
+  7 cycling easy 68' key Long ride | warmup s(900), steady s(1320), 3×(work s(240), recover s(180)), cooldown s(600)
+  7 running easy 13' Run off the bike | steady s(420), steady s(360)
+week 8: 156 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running hard 30' key Intervals | warmup s(600), 3×(work s(180), recover s(120)), cooldown s(300)
+  7 cycling easy 68' key Long ride | warmup s(900), steady s(1320), 3×(work s(240), recover s(180)), cooldown s(600)
+  7 running easy 13' Run off the bike | steady s(420), steady s(360)
+week 9: 85 min
+  2 running easy 27' key Long run | steady s(1620)
+  4 running easy 18' Easy run | steady s(1080)
+  7 cycling easy 40' key Long ride | steady s(2400)
+week 10: 129 min
+  2 running easy 18' Easy run | steady s(1080)
+  4 running easy 12' Easy run | steady s(720)
+  7 running threshold 42' key Race run | warmup s(600), work meters(5000.0)
+  7 cycling threshold 42' key Race ride | work meters(20000.0)
+  7 running threshold 15' key Race run | work meters(2500.0), cooldown open
+content c87f1a239bdcf0a9
+
+## minimal: 135 min a week, 10 weeks
+phases build×5 peak×3 taper×1 race×1
+coverage tri 0.89
+week 1: 135 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running threshold 30' key Threshold run | warmup s(720), work s(720), cooldown s(360)
+  7 cycling easy 50' key Long ride | steady s(3000)
+  7 running easy 10' Run off the bike | steady s(600)
+week 2: 140 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running threshold 30' key Threshold run | warmup s(720), work s(720), cooldown s(360)
+  7 cycling easy 54' key Long ride | steady s(3240)
+  7 running easy 11' Run off the bike | steady s(648)
+week 3: 145 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running threshold 30' key Threshold run | warmup s(720), work s(720), cooldown s(360)
+  7 cycling easy 58' key Long ride | steady s(3499)
+  7 running easy 12' Run off the bike | steady s(700)
+week 4: 108 min
+  2 running easy 36' key Long run | steady s(2160)
+  4 running threshold 24' key Threshold run | warmup s(720), work s(576), cooldown s(360)
+  7 cycling easy 40' key Long ride | steady s(2400)
+  7 running easy 8' Run off the bike | steady s(480)
+week 5: 151 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running threshold 30' key Threshold run | warmup s(720), work s(720), cooldown s(360)
+  7 cycling easy 63' key Long ride | steady s(3779)
+  7 running easy 13' Run off the bike | steady s(756)
+week 6: 151 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running hard 30' key Intervals | warmup s(600), 3×(work s(180), recover s(120)), cooldown s(300)
+  7 cycling easy 63' key Long ride | warmup s(900), steady s(1020), 3×(work s(240), recover s(180)), cooldown s(600)
+  7 running easy 13' Run off the bike | steady s(420), steady s(360)
+week 7: 151 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running hard 30' key Intervals | warmup s(600), 3×(work s(180), recover s(120)), cooldown s(300)
+  7 cycling easy 63' key Long ride | warmup s(900), steady s(1020), 3×(work s(240), recover s(180)), cooldown s(600)
+  7 running easy 13' Run off the bike | steady s(420), steady s(360)
+week 8: 151 min
+  2 running easy 45' key Long run | steady s(2700)
+  4 running hard 30' key Intervals | warmup s(600), 3×(work s(180), recover s(120)), cooldown s(300)
+  7 cycling easy 63' key Long ride | warmup s(900), steady s(1020), 3×(work s(240), recover s(180)), cooldown s(600)
+  7 running easy 13' Run off the bike | steady s(420), steady s(360)
+week 9: 82 min
+  2 running easy 27' key Long run | steady s(1620)
+  4 running easy 18' Easy run | steady s(1080)
+  7 cycling easy 37' key Long ride | steady s(2220)
+week 10: 129 min
+  2 running easy 18' Easy run | steady s(1080)
+  4 running easy 12' Easy run | steady s(720)
+  7 running threshold 42' key Race run | warmup s(600), work meters(5000.0)
+  7 cycling threshold 42' key Race ride | work meters(20000.0)
+  7 running threshold 15' key Race run | work meters(2500.0), cooldown open
+content be69d6170c71e48f

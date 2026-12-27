@@ -207,7 +207,9 @@ struct CoachView: View {
             // separation (plus the soft scroll edge on iOS 26).
             header
             if coach.isConfigured {
+                NewModelNotice()
                 chatBody
+                    .task(id: coach.provider) { await coach.checkModelsIfDue() }
             } else {
                 notConnected
             }
@@ -1176,6 +1178,7 @@ struct CoachView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         evidenceChain(for: message)
                         memoryReceipt(for: message)
+                        writeReceipts(for: message)
 
                         if !isStreaming(message), coach.cutOffMessageIDs.contains(message.id) {
                             stoppedOrCutRow(title: "Cut off")
@@ -1271,6 +1274,46 @@ struct CoachView: View {
                                 .buttonStyle(.plain)
                                 .foregroundStyle(StrandPalette.textTertiary)
                                 .accessibilityLabel("Forget: \(fact.text)")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Write receipts: what this reply put into the wearer's data, and how to take it back
+
+    /// What a reply wrote (a weigh-in, a journal answer, a coffee, a lab value) or held back because of the wearer's
+    /// feedback, one line each with its one control (`CoachWriteReceipt`, forge rounds 2026-12-17). Undo removes
+    /// exactly that entry; on a held back suggestion "Not true" lifts the rule. A taken back line stays, saying so.
+    @ViewBuilder
+    private func writeReceipts(for message: ChatMessage) -> some View {
+        if !message.receipts.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(message.receipts) { receipt in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: receipt.kind == .heldBack ? "pause.circle" : "checkmark.circle")
+                            .font(StrandFont.caption)
+                            .foregroundStyle(StrandPalette.textTertiary)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(receipt.isClosed ? CoachReceiptText.undoneLine(receipt) : CoachReceiptText.line(receipt))
+                                .font(StrandFont.caption)
+                                .foregroundStyle(StrandPalette.textTertiary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if !receipt.isClosed {
+                                Button {
+                                    Task { await coach.actOnReceipt(receipt.id, in: message.id) }
+                                } label: {
+                                    Text(CoachReceiptText.actionTitle(receipt))
+                                        .font(StrandFont.caption.weight(.semibold))
+                                        .frame(minHeight: 32)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(StrandPalette.accent)
+                                .accessibilityLabel(Text("\(CoachReceiptText.actionTitle(receipt)): \(CoachReceiptText.line(receipt))"))
                             }
                         }
                     }
@@ -1832,7 +1875,7 @@ struct CoachView: View {
     private var composerLeadingAccessory: some View {
         Menu {
             if coach.acceptsChatPhotos {
-                Section {
+                Section(CoachSendingText.photo(coach.provider)) {
                     Button { showPhotoLibrary = true } label: { Label("Photo library", systemImage: "photo.on.rectangle") }
                     #if os(iOS)
                     Button { showCamera = true } label: { Label("Take a photo", systemImage: "camera") }
@@ -1879,6 +1922,29 @@ struct CoachView: View {
                 .padding(.top, NoopMetrics.space1)
         }
         #endif
+    }
+
+    /// What leaves the device with the next message, said while it is about to leave: a photo or a voice message
+    /// goes to the provider, dictation stays here (`CoachSendingText`). Visible, not only a VoiceOver hint.
+    @ViewBuilder
+    private var sendingNotice: some View {
+        if let line = sendingNoticeText {
+            Text(line)
+                .font(StrandFont.caption)
+                .foregroundStyle(StrandPalette.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+        }
+    }
+
+    private var sendingNoticeText: String? {
+        #if os(iOS)
+        if voiceInput.isRecording {
+            return voiceInput.mode == .voiceMessage ? CoachSendingText.voiceMessage(coach.provider) : CoachSendingText.dictation
+        }
+        #endif
+        return pendingPhoto != nil ? CoachSendingText.photo(coach.provider) : nil
     }
 
     #if os(iOS)
@@ -1966,6 +2032,7 @@ struct CoachView: View {
     private var composer: some View {
         VStack(spacing: 6) {
             composerChips
+            sendingNotice
             HStack(alignment: .bottom, spacing: 6) {
                 #if os(iOS)
                 if voiceInput.isRecording && voiceInput.mode == .voiceMessage {

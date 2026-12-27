@@ -1,6 +1,7 @@
 package com.noop.analytics
 
 import com.noop.data.HrSample
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -11,7 +12,8 @@ import java.io.File
 
 /**
  * Fork (DX23876), Android without Room (`docs/fork/android/CORE-ONLY-PLAN.md`): the Kotlin copies Android's screens
- * still run, checked against the Swift code iOS runs. `CoreParityOracleTests.swift` writes generated inputs with the
+ * still run, checked against the Swift code iOS runs (answers only the core gives are listed in [retiredAnswers]).
+ * `CoreParityOracleTests.swift` writes generated inputs with the
  * Swift answers to `core_parity/`; this runs the Kotlin copy over the same inputs. Every oracle on disk needs a
  * runner here, so a new one cannot be skipped.
  */
@@ -90,17 +92,10 @@ class CoreParityTest {
                                                d("rmssd"), d("rnorm"), d("steps"))
             obj("norm" to VitalityEngine.rmssdNorm(i.getDouble("age")),
                 "consistency" to VitalityEngine.sleepConsistency(doubles(i.getJSONArray("nightly"))),
-                "contributions" to VitalityEngine.contributions(inputs).map { obj("key" to it.key, "label" to it.label, "lnHazard" to it.lnHazard) },
-                "result" to VitalityEngine.compute(inputs)?.let {
-                    obj("vitality" to it.vitality, "bodyAge" to it.bodyAge, "deltaYears" to it.deltaYears, "bandYears" to it.bandYears)
-                })
+                "contributions" to VitalityEngine.contributions(inputs).map { obj("key" to it.key, "label" to it.label, "lnHazard" to it.lnHazard) })
         },
         "FitnessAgeEngine" to { i ->
-            val age = i.getDouble("age"); val sex = i.getString("sex"); val rhr = i.getDouble("rhr")
-            val pa = FitnessAgeEngine.physicalActivityIndexFromStrain(i.getInt("days"), i.getDouble("strain"))
-            obj("bmi" to FitnessAgeEngine.bmi(i.getDouble("weight"), i.getDouble("height")), "pa" to pa,
-                "vo2" to FitnessAgeEngine.estimateVO2max(age, sex, i.getDouble("waist"), rhr, pa),
-                "fitnessAge" to FitnessAgeEngine.fitnessAge(age, sex, rhr, pa),
+            obj("bmi" to FitnessAgeEngine.bmi(i.getDouble("weight"), i.getDouble("height")),
                 "nightsUntilReady" to FitnessAgeEngine.nightsUntilReady(i.getInt("rhrDays")))
         },
         "HRZones" to { i ->
@@ -168,11 +163,6 @@ class CoreParityTest {
                                          activityClass = if (r.isNull("cls")) null else r.getInt("cls"))
             })
         },
-        "HRVReadiness.evaluate" to { i ->
-            val raw = i.getJSONArray("hrv")
-            HRVReadiness.evaluate((0 until raw.length()).map { if (raw.isNull(it)) null else raw.getDouble(it) })
-                ?.let { obj("tier" to camel(it.tier.name), "baseline" to it.baseline7Ms, "low" to it.normalLowMs, "high" to it.normalHighMs) }
-        },
         "StepsEstimateEngine.estimate" to { i ->
             StepsEstimateEngine.estimate(i.getDouble("motion"),
                 StepsEstimateEngine.Calibration(coefficient = i.getDouble("coefficient"), sampleDays = 10, confidence = 0.5, manual = false))
@@ -236,13 +226,6 @@ class CoreParityTest {
                 else -> "dayRelative"
             }
             obj("aggregates" to aggregates.map { obj("hr" to it.hr, "rmssd" to it.rmssd) }, "mode" to mode)
-        },
-        "ActivityCostEngine.evaluate" to { i ->
-            val sp = i.getJSONObject("sports"); val rec = i.getJSONObject("recovery")
-            ActivityCostEngine.evaluate(sp.keys().asSequence().associateWith { strings(sp.getJSONArray(it)).toSet() },
-                                        rec.keys().asSequence().associateWith { rec.getDouble(it) }).map {
-                obj("sport" to it.sport, "delta" to it.delta, "next" to it.meanNextMorning, "base" to it.baselineMean)
-            }
         },
         "SleepEdits" to { i ->
             fun session(a: JSONArray) = com.noop.data.SleepSession(deviceId = "parity", startTs = a.getLong(0), endTs = a.getLong(1),
@@ -369,7 +352,85 @@ class CoreParityTest {
             // labels in suppressedBy carry the same facts, so the reasons are left out of the comparison.
             obj("score" to res.score, "level" to res.level.raw, "fired" to res.firedSignals, "suppressedBy" to res.suppressedBy)
         },
+        // The self-hosted push lives in the core (`PushParityOracleTests.swift`); Android must know every failure
+        // code and endpoint problem it can be handed, and send the core's bytes and headers unchanged.
+        "PushWire.failureCodes" to { i -> com.noop.push.PushFailureCode.valueOf(i.getString("code")).name },
+        "PushWire.endpointProblems" to { i -> com.noop.push.PushEndpointPolicy.Problem.valueOf(i.getString("problem")).name },
+        "PushWire.transport" to { i -> pushTransport(i) },
+        // The wrist alerts' rules live in the core (`CoreWristParityOracleTests.swift`); the JVM tests drive the timers
+        // and the listener with hand-written copies of them, which must give the core's answers.
+        "CoreWrist.decide" to { i -> obj("decision" to com.noop.notif.FakeWristDecider(wristFacts(i))) },
+        "CoreWrist.plan" to { i ->
+            val pattern = com.noop.notif.BuzzPattern(com.noop.notif.BuzzType.valueOf(i.getString("kind")),
+                i.getInt("loops"), i.getInt("delay"), i.getInt("timeout"), i.getBoolean("dismiss"))
+            val source = com.noop.notif.AlertSource.values().single { it.name.lowercase() == i.getString("source") }
+            val p = com.noop.notif.FakeRepeatRules.plan(pattern, source, i.getBoolean("fresh"))
+            obj("plan" to obj("pulses" to p.pulses, "repeats" to p.repeats, "intervalMs" to p.intervalMs,
+                              "timeoutMs" to p.timeoutMs, "stopsOnTap" to p.stopOnTap, "dismissesOnTap" to p.dismissOnTap),
+                "tap" to obj("stop" to p.stopOnTap, "dismiss" to p.dismissOnTap),
+                "remembersSilence" to p.remembersSilence)
+        },
+        "CoreWrist.step" to { i ->
+            when (val s = com.noop.notif.FakeRepeatRules.step(i.getLong("dueMs"), i.getLong("nowMs"),
+                                                              i.getLong("remainingMs"), i.getLong("intervalMs"),
+                                                              i.getBoolean("valid"))) {
+                is com.noop.core.CoreWrist.Step.Buzz -> obj("step" to "buzz", "nextDueMs" to s.nextDueMs)
+                com.noop.core.CoreWrist.Step.TimedOut -> obj("step" to "timedOut")
+                com.noop.core.CoreWrist.Step.Gone -> obj("step" to "gone")
+            }
+        },
     )
+
+    /** An oracle's `wrist.decide` arguments as the facts Kotlin hands the core (`CoreWrist.decide`). */
+    private fun wristFacts(i: JSONObject): com.noop.core.CoreWrist.Facts {
+        val post = i.optJSONObject("post")?.let {
+            com.noop.core.CoreWrist.Post(it.optBoolean("update"), it.optBoolean("groupSummary"), it.optBoolean("ongoing"),
+                                          it.optBoolean("onlyAlertOnce"))
+        }
+        return com.noop.core.CoreWrist.Facts(
+            master = i.optBoolean("master"), channelEnabled = i.optBoolean("channelEnabled"),
+            strapReady = i.optBoolean("strapReady"), worn = i.optBoolean("worn"),
+            onlyWhenWorn = i.optBoolean("onlyWhenWorn", true), quiet = i.optBoolean("quiet"),
+            cue = if (i.has("cue")) i.getString("cue") else null, test = i.optBoolean("test"),
+            hidden = i.optBoolean("hidden"), post = post,
+        )
+    }
+
+    /**
+     * Answers in an oracle that no Kotlin copy gives any more: the Kotlin scoring left Android (decisions 2026-12-17)
+     * and only the core computes these, so there is nothing on this side to compare. Each name must still be in its
+     * oracle, so a renamed or dropped answer shows up here instead of staying listed.
+     */
+    private val retiredAnswers: Map<String, Set<String>> = mapOf(
+        "VitalityEngine" to setOf("result"),
+        "FitnessAgeEngine" to setOf("pa", "vo2", "fitnessAge"),
+    )
+
+    /** Sends [i]'s batch through Android's transport and reports what the receiver would see, decompressed. */
+    private fun pushTransport(i: JSONObject): Any? {
+        val coreHeaders = i.getJSONObject("headers").let { h -> h.keys().asSequence().associateWith { h.getString(it) } }
+        var seen: okhttp3.Request? = null
+        var decoded = ByteArray(0)
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            seen = chain.request()
+            val wire = okio.Buffer().also { chain.request().body!!.writeTo(it) }
+            decoded = okio.GzipSource(wire).let { source -> okio.Buffer().also { it.writeAll(source) }.readByteArray() }
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200)
+                .message("ok").body(ByteArray(0).toResponseBody()).build()
+        }.build()
+        kotlinx.coroutines.runBlocking {
+            com.noop.push.PushHttpTransport(i.getString("token"), client).postBatch(
+                "https://receiver.example/push", coreHeaders, java.util.Base64.getDecoder().decode(i.getString("body")),
+            )
+        }
+        val request = seen ?: return null
+        val headers = (coreHeaders.keys + "Authorization").associateWith { request.header(it) }
+        return obj(
+            "body" to java.util.Base64.getEncoder().encodeToString(decoded),
+            "headers" to headers,
+            "contentEncoding" to request.header("Content-Encoding"),
+        )
+    }
 
     /** A JSON text as plain values, so key order and number spelling cannot differ between encoders. */
     private fun canonical(text: String): Any? = plain(if (text.trimStart().startsWith("[")) JSONArray(text) else JSONObject(text))
@@ -404,7 +465,13 @@ class CoreParityTest {
                     failures += "$name case $k threw ${thrown.javaClass.simpleName}: ${thrown.message}"
                     continue
                 }
-                val diff = differ(c.opt("output"), result.getOrNull(), "")
+                val retired = retiredAnswers[name].orEmpty()
+                val expected = c.opt("output")
+                if (retired.isNotEmpty() && expected is JSONObject) {
+                    retired.filterNot { expected.has(it) }.forEach { failures += "$name case $k: retired answer $it is not in the oracle" }
+                    retired.forEach { expected.remove(it) }
+                }
+                val diff = differ(expected, result.getOrNull(), "")
                 if (diff != null) failures += "$name case $k: $diff"
             }
         }

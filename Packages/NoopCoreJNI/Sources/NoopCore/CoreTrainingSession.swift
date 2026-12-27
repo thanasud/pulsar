@@ -61,11 +61,14 @@ public enum CoreTrainingSession {
         public var summary: Summary?, groups: [[Exercise]]
         public var heartRate: [HeartPoint], zoneMinutes: [Double]?, bucketSeconds: Int
         public var rating: Rating?
+        /// The one sentence the session ends on (`SessionTakeawayText`), nil when there is nothing to say.
+        public var takeaway: String?
     }
 
     struct Selection {
         var canonicalId: String?, row: WorkoutRow?, detailed: ResolvedStrengthSession?, kind: String
         var templates: [String: HevyExerciseTemplate]
+        var history: ResolvedStrengthHistory
         var start: Int { detailed?.startTs ?? row?.startTs ?? 0 }
         var end: Int { detailed?.endTs ?? row?.endTs ?? 0 }
         var duration: Double? { row?.durationS ?? detailed?.workout.durationS }
@@ -79,10 +82,14 @@ public enum CoreTrainingSession {
         let history = await StrengthHistoryReader.read(store: reader.store, days: days, now: now) { fusion }
         if let detail = history.sessions.first(where: { $0.id == id || $0.workout.id == id }) {
             let canonical = fusion.sessions.first { $0.id == detail.id }
-            return Selection(canonicalId: canonical?.id, row: detail.canonicalRow, detailed: detail, kind: "strength", templates: history.templates)
+            return Selection(canonicalId: canonical?.id, row: detail.canonicalRow, detailed: detail, kind: "strength", templates: history.templates, history: history)
         }
-        guard let session = fusion.sessions.first(where: { $0.id == id }) else { return nil }
-        return Selection(canonicalId: session.id, row: session.row, detailed: nil, kind: session.kind.rawValue, templates: history.templates)
+        // "start:<unix>" names a recording just saved here, whose session id only the fusion knows.
+        let startTs = id.hasPrefix("start:") ? Int(id.dropFirst("start:".count)) : nil
+        guard let session = fusion.sessions.first(where: { $0.id == id })
+                ?? startTs.flatMap({ start in fusion.sessions.filter { ($0.row.startTs...max($0.row.startTs, $0.row.endTs)).contains(start) }
+                    .min { abs($0.row.startTs - start) < abs($1.row.startTs - start) } }) else { return nil }
+        return Selection(canonicalId: session.id, row: session.row, detailed: nil, kind: session.kind.rawValue, templates: history.templates, history: history)
     }
 
     public static func read(reader: StoreReader, id: String, zoneSet: HRZoneSet,
@@ -93,6 +100,9 @@ public enum CoreTrainingSession {
         async let zones = WorkoutPhysiology.zoneMinutes(reader: reader, from: s.start, to: s.end, zoneSet: zoneSet, source: source)
         var groups: [[Exercise]] = []
         var summary: Summary?
+        // Only for a session that has just ended, as the iPhone shows it on the page after the workout.
+        let justEnded = now - s.end < 86_400
+        var takeaway: String?
         if let detailed = s.detailed {
             let from = StoreReader.localDayKey(Date(timeIntervalSince1970: TimeInterval(s.start - BodyweightTimeline.maximumGapDays * 86_400)))
             let to = StoreReader.localDayKey(Date(timeIntervalSince1970: TimeInterval(min(now + 86_400, s.end + BodyweightTimeline.maximumGapDays * 86_400))))
@@ -105,21 +115,33 @@ public enum CoreTrainingSession {
             var native: NativeWorkout?
             if detailed.workout.id.hasPrefix("noop-native:"),
                let uuid = UUID(uuidString: String(detailed.workout.id.dropFirst("noop-native:".count))) {
-                native = (try? await reader.store.nativeWorkouts(from: s.start, to: s.end))?.first { $0.id == uuid }
+                // The whole log is only read for the sentence after a workout.
+                let logged = (try? await reader.store.nativeWorkouts(from: justEnded ? 0 : s.start - 86_400, to: s.end)) ?? []
+                native = logged.first { $0.id == uuid }
+                if let native, justEnded {
+                    let exercises = (try? await reader.store.trainingExercises()) ?? []
+                    takeaway = SessionTakeawayText.strength(
+                        workout: native, exercises: Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }),
+                        history: TrainingPerformanceHistory(native: logged, resolved: s.history, exercises: exercises))
+                }
             }
             groups = detail.groups.map { blocks in blocks.map { block in
                 Exercise(block, native: native.flatMap { $0.exercises.indices.contains(block.index) ? $0.exercises[block.index] : nil })
             } }
         }
         let rating = await rating(reader: reader, selection: s)
+        let zoneList = await zones
+        if justEnded, s.detailed == nil, let seconds = s.duration {
+            takeaway = SessionTakeawayText.cardio(sport: s.title, seconds: seconds, zoneSeconds: (zoneList ?? []).map { $0 * 60 })
+        }
         return await Output(id: id, canonicalId: s.canonicalId, title: s.title,
             source: s.detailed?.workout.source.rawValue ?? source, kind: s.kind,
             startTs: s.start, endTs: s.end, durationS: s.duration,
             notes: s.detailed?.workout.notes ?? s.row?.notes, avgHr: s.row?.avgHr, maxHr: s.row?.maxHr,
             distanceM: s.row?.distanceM, energyKcal: s.row?.energyKcal,
             summary: summary, groups: groups, heartRate: buckets.map { HeartPoint(ts: $0.ts, bpm: $0.bpm) },
-            zoneMinutes: zones, bucketSeconds: WorkoutPhysiology.bucketSeconds(from: s.start, to: s.end),
-            rating: rating.map { Rating($0, durationS: s.duration) })
+            zoneMinutes: zoneList, bucketSeconds: WorkoutPhysiology.bucketSeconds(from: s.start, to: s.end),
+            rating: rating.map { Rating($0, durationS: s.duration) }, takeaway: takeaway)
     }
 
     private static func rating(reader: StoreReader, selection s: Selection) async -> SessionRPEEntry? {

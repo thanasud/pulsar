@@ -3,6 +3,7 @@ import Foundation
 import ActivityKit
 import Combine
 import UIKit
+import StrandCore
 
 /// Starts, updates, and ends the live-HR Live Activity on the Lock Screen and in the Dynamic Island: the heart rate
 /// while the strap measures it, the dash while it does not. It follows the strap from process start (`follow`).
@@ -55,9 +56,13 @@ final class LiveActivityController {
         // Refreshed once a change has landed, never from inside it (`LiveHRBannerInputs`). AppModel's median (`bpm`)
         // is an input in its own right: it moves on the R-R alone, and a clear that reached it that way refreshed
         // nothing, so the banner kept the last number until iOS's stale date drew the dash.
+        // The figure itself comes from the one live resolver (`LiveHeartRateHub`), which also carries an Apple
+        // Watch session's heart rate while one streams; the banner never asks the watch for a session itself, since
+        // it stays up for hours and a watch session runs only on demand.
         LiveHRBannerInputs.settled([model.live.$heartRate.map { _ in () }.eraseToAnyPublisher(),
                                     model.live.$connected.map { _ in () }.eraseToAnyPublisher(),
-                                    model.$bpm.map { _ in () }.eraseToAnyPublisher()])
+                                    model.liveHR.$bpm.map { _ in () }.eraseToAnyPublisher(),
+                                    model.liveHeartRate.$reading.map { _ in () }.eraseToAnyPublisher()])
             .sink { [weak self] in self?.refreshBanner() }
             .store(in: &cancellables)
         // The switch is the one way to be rid of the banner, so it acts at once — not at the next heart-rate tick,
@@ -88,17 +93,20 @@ final class LiveActivityController {
         refreshBanner(appActive: true)
     }
 
-    /// #911: recovery and effort come from the SAME shared `Repository.widgetAnchor` the widget and the watch use, so
-    /// the banner cannot name a different day at the rollover; memoized, because this runs on every heart-rate tick
-    /// (re-deriving it once scanned the whole history, #1051).
+    /// #911: Charge and Effort are Today's rings (`TodaySnapshot`, as the widget and the watch read them), so the
+    /// banner cannot name another day at the rollover, show yesterday's Effort as today's or carry a Charge from
+    /// before a recalibration; memoized, because this runs on every heart-rate tick (#1051).
     private func refreshBanner(appActive: Bool? = nil) {
         guard let model else { return }
-        let connected = model.live.connected
-        let day = model.repo.cachedWidgetAnchor()
-        update(bpm: connected ? (model.bpm ?? model.live.heartRate) : nil,
-               recovery: day?.recovery.map { Int($0.rounded()) }, connected: connected, standsAside: standsAside(),
+        // Only a live reading: the banner says "now", so an Apple Health figure with an age never stands in. A
+        // streaming watch session counts as a link the way a connected strap does.
+        let reading = model.liveHeartRate.live
+        let connected = model.live.connected || reading?.source == .watch
+        let rings = model.repo.cachedTodayRings()
+        update(bpm: connected ? reading?.bpm : nil,
+               recovery: rings.charge.map { Int($0.rounded()) }, connected: connected, standsAside: standsAside(),
                appActive: appActive ?? (UIApplication.shared.applicationState == .active),
-               effort: day?.strain.map { Int($0.rounded()) })
+               effort: rings.effort.map { Int($0.rounded()) })
     }
 
     /// Drive the activity from the latest live values (`LiveHRBannerLifecycle` decides start / push / end). Starts

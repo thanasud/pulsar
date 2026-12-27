@@ -80,13 +80,28 @@ public struct WidgetSnapshot: Codable, Equatable {
     /// so the widget cannot show yesterday's afternoon under today's date while waiting for the first
     /// scorable hour after midnight.
     public var stressDay: Int?
+    /// The day the rings describe (`yyyy-MM-dd`), the one the watch labels its recency by (`scoreDay`). Optional so
+    /// an older snapshot still decodes; without it no widget claims an age.
+    public var scoreDay: String?
+    /// The night a carried Charge comes from, when Charge is not today's own (Today's "Last night").
+    public var chargeDay: String?
+    /// The day Rest is read from when today has no row yet.
+    public var restDay: String?
+    /// While Charge is still learning its baseline, the nights it needs before the first one, so a widget says when
+    /// instead of an empty ring. Nil in every other state and in a snapshot written by an older build.
+    public var chargeNightsLeft: Int?
 
     public init(recovery: Int?, bpm: Int?, batteryPct: Int?, bonded: Bool, updated: Date,
                 effort: Int? = nil, rest: Int? = nil, hrv: Int? = nil, restingHr: Int? = nil,
                 effortDisplay: String? = nil, effortWhoop: Bool? = nil,
                 energy: WidgetEnergySnapshot? = nil,
                 hrSeries: [HrPoint]? = nil, stressSeries: [StressPoint]? = nil,
-                stressDay: Int? = nil) {
+                stressDay: Int? = nil, scoreDay: String? = nil, chargeDay: String? = nil, restDay: String? = nil,
+                chargeNightsLeft: Int? = nil) {
+        self.chargeNightsLeft = chargeNightsLeft
+        self.scoreDay = scoreDay
+        self.chargeDay = chargeDay
+        self.restDay = restDay
         self.recovery = recovery
         self.bpm = bpm
         self.batteryPct = batteryPct
@@ -276,13 +291,41 @@ public struct WidgetSnapshot: Codable, Equatable {
 
     /// What a widget may DRAW now: Effort belongs to one day (it rolls at 04:00, as Today's does), so a snapshot
     /// left from yesterday keeps its carried Charge and Rest but no longer states an Effort.
+    /// A snapshot older than the watch's staleness rule (`ScoreFreshness.isStale`, about a day and a half: the app has
+    /// not run) states no score at all; each widget names the age instead (`chargeAge`, `restAge`), as the watch does.
     public func forDisplay(now: Date = Date(), calendar: Calendar = .current) -> WidgetSnapshot {
-        func day(_ d: Date) -> Int { WidgetSnapshot.localDayNumber(d.addingTimeInterval(-4 * 3600), calendar: calendar) }
-        guard day(updated) != day(now) else { return self }
+        let stale = scoresStale(now: now)
+        guard stale || WidgetDay.key(updated, calendar: calendar) != WidgetDay.key(now, calendar: calendar) else { return self }
         var copy = self
         copy.effort = nil
         copy.effortDisplay = nil
+        // Counted for the day the app last looked: a night may have passed since.
+        copy.chargeNightsLeft = nil
+        if stale {
+            copy.recovery = nil
+            copy.rest = nil
+            copy.hrv = nil
+            copy.restingHr = nil
+        }
         return copy
+    }
+
+    /// When the scores were last brought up to date is older than the staleness rule.
+    public func scoresStale(now: Date = Date()) -> Bool { ScoreFreshness.isStale(asOf: updated, now: now) }
+
+    /// The age of the Charge shown, nil when it is today's: "Yesterday" for a carried night, a weekday or "5 days ago"
+    /// further back. The same words and the same rule as the watch (`ScoreFreshness`).
+    public func chargeAge(now: Date = Date()) -> String? { age(of: chargeDay ?? scoreDay, now: now) }
+
+    /// The age of the Rest shown, nil when it is today's.
+    public func restAge(now: Date = Date()) -> String? { age(of: restDay ?? scoreDay, now: now) }
+
+    /// The age of the rings together: the oldest of Charge and Rest that is not today's, nil when both are.
+    public func scoresAge(now: Date = Date()) -> String? { chargeAge(now: now) ?? restAge(now: now) }
+
+    /// One rule with Android's widgets (`widgets.scoreAge` reads the same `ScoreFreshness.ageKind`).
+    private func age(of day: String?, now: Date) -> String? {
+        ScoreFreshness.ageText(of: day, asOf: updated, now: now)
     }
 
     /// Persist this snapshot into the shared suite, folding the live bpm into the trace on the way.
@@ -352,6 +395,10 @@ public struct WidgetSnapshot: Codable, Equatable {
             // midnight still reaches WidgetKit even when the new day has no scored hour yet.
             || previous.stressSeries != next.stressSeries
             || previous.stressDay != next.stressDay
+            // The days the scores describe are rendered as their age, so a new day with the same figures publishes.
+            || previous.scoreDay != next.scoreDay || previous.chargeDay != next.chargeDay
+            || previous.restDay != next.restDay
+            || previous.chargeNightsLeft != next.chargeNightsLeft
     }
 
     static func ringsContentChanged(from previous: WidgetSnapshot?, to next: WidgetSnapshot) -> Bool {
@@ -359,6 +406,7 @@ public struct WidgetSnapshot: Codable, Equatable {
         return previous.recovery != next.recovery || previous.effort != next.effort
             || previous.rest != next.rest || previous.effortDisplay != next.effortDisplay
             || previous.effortWhoop != next.effortWhoop
+            || previous.chargeNightsLeft != next.chargeNightsLeft
     }
 
     static func energyContentChanged(from previous: WidgetSnapshot?, to next: WidgetSnapshot) -> Bool {
@@ -398,7 +446,8 @@ public struct WidgetSnapshot: Codable, Equatable {
         return gregorian
     }
 
-    /// A live-only update may reuse score fields only within the same local calendar day. At rollover,
+    /// A live-only update may reuse score fields only within the same local calendar day and the same app day, which
+    /// rolls at 04:00: a strap streaming all night otherwise kept yesterday's Effort past 04:00. At rollover,
     /// the full publisher must resolve `Repository.widgetAnchor` again so yesterday's Charge/Rest cannot
     /// be carried forward indefinitely by a stream of HR updates. Calendar is injectable for deterministic
     /// tests; production uses the user's current calendar and time zone.
@@ -406,5 +455,6 @@ public struct WidgetSnapshot: Codable, Equatable {
                                             calendar: Calendar = .current) -> Bool {
         guard let previous else { return true }
         return !calendar.isDate(previous.updated, inSameDayAs: now)
+            || WidgetDay.key(previous.updated, calendar: calendar) != WidgetDay.key(now, calendar: calendar)
     }
 }

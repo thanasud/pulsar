@@ -47,6 +47,13 @@ final class MomentumStore: ObservableObject {
         messages = messages.map(withAnswer)
     }
 
+    /// The same for an answer given away from the card (the morning sheet); nil takes the tapped one back, and the next
+    /// read of the feed asks again.
+    func answer(kind: MomentumKind, key: String, value: Int?) {
+        answers["\(kind.rawValue)|\(key)"] = value
+        messages = messages.map(withAnswer)
+    }
+
     private func withAnswer(_ m: MomentumMessage) -> MomentumMessage {
         guard let key = m.answerKey, let value = answers["\(m.kind.rawValue)|\(key)"], m.answered != value else { return m }
         return LivelyMomentsText.answering(m, value: value)

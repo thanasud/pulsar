@@ -49,6 +49,17 @@ final class CoreAnalysisMaintenanceTests: XCTestCase {
 
         let quiet = CoreAnalysisMaintenance.ProgressWire(later, now: t0.addingTimeInterval(55 + 130))
         XCTAssertTrue(quiet.stalled)
+        XCTAssertFalse(quiet.showsEstimate)
+        XCTAssertNil(quiet.eta)
+        XCTAssertTrue(early60.showsEstimate)
+        var history = later
+        history.totalDays = 30
+        XCTAssertTrue(history.showsEstimate(now: t0.addingTimeInterval(60)))
+        history.totalDays = 31
+        let long = CoreAnalysisMaintenance.ProgressWire(history, now: t0.addingTimeInterval(60))
+        XCTAssertFalse(long.showsEstimate)
+        XCTAssertNil(long.eta)
+        XCTAssertEqual(long.day, 7)
         XCTAssertEqual(quiet.fraction, 6.0 / 21.0, accuracy: 1e-9)
 
         let finishing = AnalysisProgress(stage: .finishing, completedDays: 21, totalDays: 21, startedAt: t0,
@@ -151,6 +162,22 @@ final class CoreAnalysisMaintenanceTests: XCTestCase {
         _ = await CoreAnalysis.refreshToday(store: store, deviceId: "my-whoop", profile: profile, settings: .standard)
         let after = try await AnalysisRecipe.storedVersion(store)
         XCTAssertEqual(after, before, "manual repairs are diagnostics and leave the recipe cursor alone")
+    }
+
+    /// The card on Today and Sleep: for a pass that scores several days anew, never for a sync's or a repair's.
+    func testOnlyALongOrdinaryPassIsAnnounced() {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        func announced(_ task: AnalysisMaintenanceState.Kind?, completed: Int, reused: Int, after: TimeInterval) -> Bool {
+            let p = AnalysisProgress(stage: .scanning, completedDays: completed, reusedDays: reused, totalDays: 21,
+                                     startedAt: t0, lastStepAt: t0)
+            return CoreAnalysisMaintenance.announces(.init(task: task, progress: p), now: t0.addingTimeInterval(after))
+        }
+        XCTAssertTrue(announced(.background, completed: 6, reused: 1, after: 40))
+        XCTAssertFalse(announced(.background, completed: 21, reused: 20, after: 40), "a sync scores a day or two")
+        XCTAssertFalse(announced(.background, completed: 6, reused: 0, after: 2), "over before anyone reads it")
+        XCTAssertFalse(announced(.recent, completed: 6, reused: 0, after: 40), "a repair shows itself on its page")
+        XCTAssertFalse(announced(nil, completed: 6, reused: 0, after: 40))
+        XCTAssertFalse(CoreAnalysisMaintenance.announces(.init(task: .background), now: t0))
     }
 
     func testStorageReportsTheDatabaseFileAndCleanUpTruncatesTheLog() async throws {

@@ -26,7 +26,9 @@ KOTLIN = ROOT / "android/app/src/main/java/com/noop/ui/forge/ForgeTokens.kt"
 SCOPE = re.compile(r"^(?:public\s+)?(?:enum|struct|extension|final class|class)\s+([A-Za-z_][A-Za-z0-9_]*)")
 STATIC = r"^\s+(?:public\s+)?static\s+let\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?::\s*[A-Za-z.]+\s*)?=\s*"
 HEX_COLOR = re.compile(STATIC + r'Color\(hex:\s*"#?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})"\)')
-PAIR_COLOR = re.compile(STATIC + r'(?:Color|Pair)\(light:\s*"#?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})",\s*'
+# A pair is `Color(light:dark:)`, `Pair(light:dark:)` or the bare `(light:dark:)` tuple the brand sleep ramps
+# (`StrandPalette.BrandSleepRamp`) are written as, so a test can read them back.
+PAIR_COLOR = re.compile(STATIC + r'(?:Color|Pair)?\(light:\s*"#?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})",\s*'
                                  r'dark:\s*"#?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})"\)')
 DIMENSION = re.compile(r"^\s+(?:public\s+)?static\s+let\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*CGFloat\s*=\s*(-?[0-9]+(?:\.[0-9]+)?)\b")
 FONT = re.compile(STATIC + r"(?:Font)?\.system\(size:\s*([0-9]+(?:\.[0-9]+)?)\s*,\s*weight:\s*\.([a-z]+)"

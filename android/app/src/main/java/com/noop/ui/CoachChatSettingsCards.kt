@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.noop.core.CoreCoach
+import com.noop.core.StudioText
+import com.noop.ui.forge.ForgePageLoading
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -33,15 +35,20 @@ import java.util.Locale
  * `CoachChatPrefs` in the core and every word comes from the iOS catalogue through `coach.chatPrefs`.
  */
 
-/** Reads the chat settings once and writes a change back, returning the state after. */
+/** Reads the chat settings once and writes a change back; the third says whether that read has come back. */
 @Composable
-private fun rememberChatPrefs(): Pair<CoreCoach.ChatPrefs?, (String, Any?) -> Unit> {
+private fun rememberChatPrefs(): Triple<CoreCoach.ChatPrefs?, (String, Any?) -> Unit, Boolean> {
     var prefs by remember { mutableStateOf<CoreCoach.ChatPrefs?>(null) }
+    var read by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { prefs = withContext(Dispatchers.IO) { CoreCoach.chatPrefs() } }
-    return prefs to { key, value ->
+    LaunchedEffect(Unit) {
+        prefs = withContext(Dispatchers.IO) { CoreCoach.chatPrefs() }
+        read = true
+    }
+    val set: (String, Any?) -> Unit = { key, value ->
         scope.launch { withContext(Dispatchers.IO) { CoreCoach.chatPrefs(mapOf(key to value)) }?.let { prefs = it } }
     }
+    return Triple(prefs, set, read)
 }
 
 @Composable
@@ -78,7 +85,9 @@ private fun MenuPicker(label: String, choices: List<Pair<String, String>>, selec
 internal fun CoachChatSettingsCardsAndroid(vm: CoachViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val (prefs, set) = rememberChatPrefs()
+    val (prefs, set, read) = rememberChatPrefs()
+    // The page holds only these cards, so it stood empty under its title until the coach had started.
+    if (prefs == null && !read) ForgePageLoading(cards = 3)
     val p = prefs ?: return
     var voices by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     LaunchedEffect(p.replyLanguage) {
@@ -178,18 +187,29 @@ internal object CoachPrefsKeys {
     const val SUGGESTIONS = "coach.chat.showSuggestions"
 }
 
-/** The hub's page names and lines, from the iOS catalogue. */
-@Composable
-internal fun rememberCoachPageWords(): Map<String, String> {
-    var words by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    LaunchedEffect(Unit) { words = withContext(Dispatchers.IO) { CoreCoach.chatPrefs()?.labels }.orEmpty() }
-    return words
-}
+/**
+ * The hub's page names and lines, from the iOS catalogue: the keys and texts of `ChatPrefs.words` in the core. Read
+ * through [StudioText], which answers at once; `coach.chatPrefs` waits for the coach to start, and for more than ten
+ * seconds after a cold start the hub's rows showed an icon and a chevron without a word.
+ */
+internal fun coachPageWords(): Map<String, String> = mapOf(
+    CW.personality to StudioText.t("Personality"),
+    CW.personalityDetail to StudioText.t("Who the coach is, how it talks, and your own instructions."),
+    CW.chat to StudioText.t("Chat"),
+    CW.chatDetail to StudioText.t("Reading aloud, suggestions and how long chats are kept."),
+    CW.contact to StudioText.t("When the coach gets in touch"),
+    CW.contactDetail to StudioText.t("Morning brief, check-ins and reminders."),
+    CW.memory to StudioText.t("Memory"),
+    CW.memoryDetail to StudioText.t("What the coach remembers."),
+    CW.privacy to StudioText.t("Data and privacy"),
+    CW.privacyDetail to StudioText.t("What the coach may read, voice messages and photos."),
+    CW.connection to StudioText.t("Provider and model"),
+    CW.connectionDetail to StudioText.t("API key, models, usage and a daily limit."),
+)
 
 /** A settings page's title in the iOS wording, or null where the page keeps its Android string. */
-@Composable
 internal fun coachSectionTitle(section: CoachSettingsSection): String? {
-    val words = rememberCoachPageWords()
+    val words = coachPageWords()
     return when (section) {
         CoachSettingsSection.Coaching -> words["personality"]
         CoachSettingsSection.Chat -> words["chat"]

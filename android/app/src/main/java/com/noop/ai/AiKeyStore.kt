@@ -128,25 +128,25 @@ object AiKeyStore {
         prefs(ctx).edit().putString(KEY_PROVIDER, provider.name).apply()
     }
 
-    /** Read the chosen provider, defaulting to OpenAI. */
+    /** Read the chosen provider, preferring ChatGPT for new accounts. */
     fun readProvider(ctx: Context): AiProvider =
-        AiProvider.fromName(prefs(ctx).getString(KEY_PROVIDER, null))
+        prefs(ctx).getString(KEY_PROVIDER, null)?.let { AiProvider.fromName(it) }
+            ?: if (read(ctx) == null) AiProvider.CHATGPT else AiProvider.OPENAI
 
     /**
      * Persist the chosen model id for [provider]. Any non-blank id is accepted (curated,
      * live-fetched, or a custom id the user typed) — the model list is no longer a fixed,
-     * shipped set. A blank id is ignored.
+     * shipped set. A blank id clears a retired selection.
      */
     fun saveModel(ctx: Context, provider: AiProvider, model: String) {
         val trimmed = model.trim()
-        if (trimmed.isEmpty()) return
-        prefs(ctx).edit().putString(modelKey(provider), trimmed).apply()
+        prefs(ctx).edit().putString(modelKey(provider), trimmed.ifEmpty { null }).apply()
     }
 
     /**
      * Read the chosen model id for [provider], defaulting to that provider's default model
      * when nothing valid is stored. A previously-saved custom or live model id is preserved
-     * even if it isn't in the curated [AiProvider.models] list.
+     * even if it isn't in the provider catalogue.
      */
     fun readModel(ctx: Context, provider: AiProvider): String =
         prefs(ctx).getString(modelKey(provider), null)?.takeIf { it.isNotBlank() }

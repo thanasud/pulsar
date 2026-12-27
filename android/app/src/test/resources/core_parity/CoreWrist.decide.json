@@ -1,0 +1,5701 @@
+{
+  "cases" : [
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notWorn"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "quiet"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "quiet"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notWorn"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "quiet"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "hidden"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "hidden"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "hidden"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "hidden"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "hidden"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "hidden"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "hidden"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "hidden"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "hidden"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "hidden"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "hidden"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "hidden"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "hidden"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : false,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "hidden"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "hidden"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : false,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "notReady"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : false,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "channelOff"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : false,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "off"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : true,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "hidden"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "haptics.breathing",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notWorn"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "haptics.breathing",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "haptics.breathing",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "haptics.breathing",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "haptics.breathing",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notWorn"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "haptics.breathing",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "haptics.breathing",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "haptics.breathing",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "haptics.targetZone",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notWorn"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "haptics.targetZone",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "haptics.targetZone",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "haptics.targetZone",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "haptics.targetZone",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notWorn"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "haptics.targetZone",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "haptics.targetZone",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "haptics.targetZone",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "noop_smart_alarm",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notWorn"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "noop_smart_alarm",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "noop_smart_alarm",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "noop_smart_alarm",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "noop_smart_alarm",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notWorn"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "noop_smart_alarm",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "noop_smart_alarm",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "noop_smart_alarm",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "com.example.chat:messages",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notWorn"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "com.example.chat:messages",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "com.example.chat:messages",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "com.example.chat:messages",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : false,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "com.example.chat:messages",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notWorn"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "com.example.chat:messages",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "com.example.chat:messages",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "quiet"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "cue" : "com.example.chat:messages",
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : false,
+          "onlyAlertOnce" : false,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notWorn"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : false,
+          "onlyAlertOnce" : false,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : false,
+          "onlyAlertOnce" : false,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "quiet"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : false,
+          "onlyAlertOnce" : false,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : false,
+          "onlyAlertOnce" : false,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notWorn"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : false,
+          "onlyAlertOnce" : false,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : false,
+          "onlyAlertOnce" : false,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "quiet"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : false,
+          "onlyAlertOnce" : false,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : false,
+          "onlyAlertOnce" : false,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : false,
+          "onlyAlertOnce" : false,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : false,
+          "onlyAlertOnce" : false,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : false,
+          "onlyAlertOnce" : false,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : false,
+          "onlyAlertOnce" : false,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : false,
+          "onlyAlertOnce" : false,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : false,
+          "onlyAlertOnce" : false,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : false,
+          "onlyAlertOnce" : false,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : true,
+          "onlyAlertOnce" : false,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notWorn"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : true,
+          "onlyAlertOnce" : false,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : true,
+          "onlyAlertOnce" : false,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "quiet"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : true,
+          "onlyAlertOnce" : false,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : true,
+          "onlyAlertOnce" : false,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : true,
+          "onlyAlertOnce" : false,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : true,
+          "onlyAlertOnce" : false,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : true,
+          "onlyAlertOnce" : false,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : true,
+          "onlyAlertOnce" : false,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : true,
+          "onlyAlertOnce" : false,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : true,
+          "onlyAlertOnce" : false,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : true,
+          "onlyAlertOnce" : false,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : true,
+          "onlyAlertOnce" : false,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : true,
+          "onlyAlertOnce" : false,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : true,
+          "onlyAlertOnce" : false,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : true,
+          "onlyAlertOnce" : false,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : false,
+          "onlyAlertOnce" : true,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notWorn"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : false,
+          "onlyAlertOnce" : true,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : false,
+          "onlyAlertOnce" : true,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "quiet"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : false,
+          "onlyAlertOnce" : true,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : false,
+          "onlyAlertOnce" : true,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : false,
+          "onlyAlertOnce" : true,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : false,
+          "onlyAlertOnce" : true,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : false,
+          "onlyAlertOnce" : true,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : false,
+          "onlyAlertOnce" : true,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : false,
+          "onlyAlertOnce" : true,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : false,
+          "onlyAlertOnce" : true,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : false,
+          "onlyAlertOnce" : true,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : false,
+          "onlyAlertOnce" : true,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : false,
+          "onlyAlertOnce" : true,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : false,
+          "onlyAlertOnce" : true,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : false,
+          "onlyAlertOnce" : true,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : true,
+          "onlyAlertOnce" : true,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "notWorn"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : true,
+          "onlyAlertOnce" : true,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : true,
+          "onlyAlertOnce" : true,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "quiet"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : true,
+          "onlyAlertOnce" : true,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : true,
+          "onlyAlertOnce" : true,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : true,
+          "onlyAlertOnce" : true,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : true,
+          "onlyAlertOnce" : true,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : false,
+          "ongoing" : true,
+          "onlyAlertOnce" : true,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : true,
+          "onlyAlertOnce" : true,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : true,
+          "onlyAlertOnce" : true,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : true,
+          "onlyAlertOnce" : true,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : true,
+          "onlyAlertOnce" : true,
+          "update" : false
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : true,
+          "onlyAlertOnce" : true,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : true,
+          "onlyAlertOnce" : true,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : false
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : true,
+          "onlyAlertOnce" : true,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : false,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "keep"
+      }
+    },
+    {
+      "input" : {
+        "channelEnabled" : true,
+        "hidden" : false,
+        "master" : true,
+        "onlyWhenWorn" : true,
+        "post" : {
+          "groupSummary" : true,
+          "ongoing" : true,
+          "onlyAlertOnce" : true,
+          "update" : true
+        },
+        "quiet" : true,
+        "strapReady" : true,
+        "test" : true,
+        "worn" : true
+      },
+      "output" : {
+        "decision" : "buzz"
+      }
+    }
+  ],
+  "function" : "CoreWrist.decide"
+}

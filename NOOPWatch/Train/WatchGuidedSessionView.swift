@@ -85,7 +85,8 @@ struct WatchGuidedSessionView: View {
                 .contentTransition(.numericText(countsDown: true))
                 .animation(.snappy, value: player.stepSeconds)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if let aim = WatchGuidedText.aim(step) {
+            // The pace line below says what to hold; while one is measured this line says how the plan stands.
+            if let aim = WatchGuidedText.standing(model.pacing) ?? WatchGuidedText.aim(step) {
                 Text(aim)
                     .font(ForgeWatchPalette.Font.label)
                     .foregroundStyle(ForgeWatchPalette.secondaryText)
@@ -94,11 +95,7 @@ struct WatchGuidedSessionView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let pace = WatchGuidedText.paceLine(step) {
-                Text(pace)
-                    .font(ForgeWatchPalette.Font.caption)
-                    .foregroundStyle(ForgeWatchPalette.tertiaryText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .watchDimmable(hides: true)
+                paceRow(pace)
             }
             pulse(step)
             if let next = player.next, next.startCue != .done {
@@ -113,6 +110,31 @@ struct WatchGuidedSessionView: View {
             controls
         }
         .accessibilityElement(children: .contain)
+    }
+
+    /// The pace now, coloured by where it sits in the step's range, then the range.
+    private func paceRow(_ target: String) -> some View {
+        let now = WatchGuidedText.paceNow(model.pacing)
+        let color: Color = {
+            switch model.pacing?.position {
+            case .above: return ForgeWatchPalette.caution
+            case .inside: return ForgeWatchPalette.positive
+            default: return ForgeWatchPalette.secondaryText
+            }
+        }()
+        return HStack(alignment: .firstTextBaseline, spacing: 4) {
+            if let now {
+                Text(now).font(ForgeWatchPalette.Font.label).foregroundStyle(color)
+            }
+            Text(target).font(ForgeWatchPalette.Font.caption).foregroundStyle(ForgeWatchPalette.tertiaryText)
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .watchDimmable(hides: true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(now.map { Text("Pace now \($0), aim for \(target)") } ?? Text(target))
     }
 
     /// The live pulse, coloured by where it sits against the step's band, and the band itself.

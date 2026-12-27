@@ -76,6 +76,10 @@ import com.noop.ui.forge.ForgeSegmented
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.mutableStateListOf
+import com.noop.ui.forge.ForgeExerciseLibrary
+import androidx.compose.foundation.layout.widthIn
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -91,7 +95,7 @@ import org.json.JSONObject
 
 
 /** Android's own settings the core's builder reads (iOS reads them from UserDefaults). */
-private fun hostArgs(context: android.content.Context, args: JSONObject): JSONObject {
+internal fun studioHostArgs(context: android.content.Context, args: JSONObject): JSONObject {
     val prefs = NoopPrefs.of(context)
     prefs.getString("training.weekStartsOn", null)?.let { args.put("weekStartsOn", it) }
     prefs.getString(CoreDietPlan.KEY, null)?.let { args.put("dietPlan", it) }
@@ -108,12 +112,13 @@ private fun busyJson(busy: Map<String, List<IntRange>>): JSONObject = JSONObject
 /**
  * iOS `StudioBuilderView`. [system] is a proven system's id to start from (its goals, week and model fill the cards
  * and the path opens on the week); [quick] the quick path (goals, time and place on one card, then the plan);
- * [fromAgeLess] opens the goal card with a health goal and the AgeLess reason picked. [onFinished] runs once the plan
+ * [fromAgeLess] opens the goal card with a health goal and the AgeLess reason picked, [fromRace] with a race;
+ * [afterFirst] opens the quick path on what the first four weeks were. [onFinished] runs once the plan
  * was started or kept as a draft; the caller closes the builder. [onClose] is Cancel.
  */
 @Composable
 fun StudioBuilderView(onFinished: () -> Unit, onClose: () -> Unit, system: String? = null, quick: Boolean = false,
-                      fromAgeLess: Boolean = false) {
+                      fromAgeLess: Boolean = false, fromRace: Boolean = false, afterFirst: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -121,8 +126,13 @@ fun StudioBuilderView(onFinished: () -> Unit, onClose: () -> Unit, system: Strin
     var working by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var editingGoal by remember { mutableStateOf<String?>(null) }
+    var racing by remember { mutableStateOf<String?>(null) }
     var editingFixed by remember { mutableStateOf(false) }
     var auditOpen by remember { mutableStateOf(false) }
+    // A session of the review's first week opened for editing, and what its sheet collects for the whole plan.
+    var reviewing by remember { mutableStateOf<JSONObject?>(null) }
+    val pendingSwaps = remember { mutableStateListOf<JSONObject>() }
+    var pickingWanted by remember { mutableStateOf(false) }
     var finished by remember { mutableStateOf(false) }
     val id = page?.optString("id")
     val currentId by rememberUpdatedState(id)
@@ -130,10 +140,13 @@ fun StudioBuilderView(onFinished: () -> Unit, onClose: () -> Unit, system: Strin
 
     LaunchedEffect(Unit) {
         page = withContext(Dispatchers.IO) {
-            val args = JSONObject().put("quick", quick).put("fromAgeLess", fromAgeLess)
+            val args = JSONObject().put("quick", quick).put("fromAgeLess", fromAgeLess).put("fromRace", fromRace)
+                .put("afterFirst", afterFirst)
             system?.let { args.put("system", it) }
-            CoreStudio.call(context, "studio.builder.open", hostArgs(context, args))
+            CoreStudio.call(context, "studio.builder.open", studioHostArgs(context, args))
         }
+        // The race's own questions open at once (`StudioBuilderState.raceGoalId`).
+        if (fromRace && page != null) editingGoal = "race"
     }
     // The core keeps the builder while it is open; leaving drops it, as the iPhone's sheet drops its state.
     DisposableEffect(Unit) {
@@ -151,7 +164,7 @@ fun StudioBuilderView(onFinished: () -> Unit, onClose: () -> Unit, system: Strin
         val open = id ?: return
         working = op
         scope.launch {
-            val answer = withContext(Dispatchers.IO) { CoreStudio.call(context, op, hostArgs(context, extra.put("id", open))) }
+            val answer = withContext(Dispatchers.IO) { CoreStudio.call(context, op, studioHostArgs(context, extra.put("id", open))) }
             working = null
             if (answer != null) {
                 if (answer.has("card")) page = answer
@@ -159,7 +172,11 @@ fun StudioBuilderView(onFinished: () -> Unit, onClose: () -> Unit, system: Strin
             }
         }
     }
-    fun set(field: String, value: Any?) = call("studio.builder.set", JSONObject().put("set", JSONObject().put(field, value ?: JSONObject.NULL)))
+    fun set(field: String, value: Any?) = call("studio.builder.set", JSONObject().put("set", JSONObject().put(field, value ?: JSONObject.NULL))) {
+        // A value the wearer enters goes before a learned one they accepted earlier.
+        val kind = when (field) { "criticalPower" -> "cyclingPower"; "swim400", "swim200" -> "swimSpeed"; else -> null }
+        if (kind != null && value != null) scope.launch(Dispatchers.IO) { com.noop.core.CoreSensors.clear(context, kind) }
+    }
 
     // Next reads the device calendar first while the week uses it, as the iPhone reads it inside its solve (S7).
     var pendingNext by remember { mutableStateOf(false) }
@@ -209,11 +226,13 @@ fun StudioBuilderView(onFinished: () -> Unit, onClose: () -> Unit, system: Strin
             Spacer(Modifier.weight(1f))
             if (card == "review") BarButton(StudioText.t("Save draft"), bold = true, enabled = !saving) { finish(activate = false) }
         }
-        val index = p?.optInt("cardIndex") ?: 0
-        val count = p?.optInt("cardCount", 6) ?: 6
-        LinearProgressIndicator(progress = { (index + 1f) / count }, color = builderAccent(), trackColor = studioFill(),
+        val step = p?.optInt("step", 1) ?: 1
+        val steps = p?.optInt("steps", 6) ?: 6
+        LinearProgressIndicator(progress = { step.toFloat() / steps }, color = builderAccent(), trackColor = studioFill(),
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                                    .semantics { contentDescription = StudioText.t("Step %lld of %lld", index + 1, count) })
+                                    .semantics { contentDescription = StudioText.t("Step %lld of %lld", step, steps) })
+        // What the answers so far add up to, in view on every card before the plan itself (G38).
+        p?.optJSONObject("preview")?.let { RacePreviewStrip(it) }
         Box(Modifier.weight(1f)) {
             if (p == null) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center), color = builderAccent())
@@ -244,16 +263,23 @@ fun StudioBuilderView(onFinished: () -> Unit, onClose: () -> Unit, system: Strin
                                                      onDay = { key, value -> set(key, value) },
                                                      onCalendar = { set("usesCalendar", it) },
                                                      onAddFixed = { editingFixed = true })
-                            "body" -> BodyCard(p.optJSONObject("body") ?: JSONObject(), set = ::set)
+                            "body" -> BodyCard(p.optJSONObject("body") ?: JSONObject(), set = ::set,
+                                               onAddWanted = { pickingWanted = true })
                             "strategy" -> StrategyCard(p.optJSONObject("strategy") ?: JSONObject(),
                                 onCompare = { set("comparing", it) },
                                 onPick = { call("studio.builder.pick", JSONObject().put("strategy", it)) })
                             "review" -> ReviewCard(p.optJSONObject("review") ?: JSONObject(), quick = p.optBoolean("isQuick"),
-                                                   onAdjust = { call("studio.builder.adjust") }, onAudit = { auditOpen = true })
+                                                   onAdjust = { call("studio.builder.adjust") }, onAudit = { auditOpen = true },
+                                                   onOpen = { reviewing = it }, onBegin = { set("begins", it) })
                         }
                     }
                 }
             }
+        }
+        // Why Next is still grey when the reason is out of sight.
+        p?.str("nextHint")?.let {
+            Text(it, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp), style = Forge.type.caption,
+                 color = Forge.colors.textSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
         Footer(card = card, canAdvance = p?.optBoolean("canAdvance") == true && working == null, saving = saving,
                onBack = ::back, onNext = ::next, onStart = { finish(activate = true) })
@@ -262,11 +288,48 @@ fun StudioBuilderView(onFinished: () -> Unit, onClose: () -> Unit, system: Strin
     val builder = id
     if (builder != null) editingGoal?.let { goal ->
         StudioGoalDetailSheet(builder, goal, onSaved = { answer -> if (answer.has("card")) page = answer },
-                              onClose = { editingGoal = null })
+                              onRaceSetup = { racing = it }, onClose = { editingGoal = null })
+    }
+    // The race's own questions, once its details are closed.
+    if (builder != null && editingGoal == null) racing?.let { goal ->
+        RaceSetupPage(JSONObject().put("builder", builder).put("goalId", goal), onClose = { racing = null },
+                      onSaved = { answer -> racing = null; if (answer.has("card")) page = answer })
     }
     if (editingFixed) p?.optJSONObject("week")?.let { week ->
         StudioFixedSessionsSheet(week, onAdd = { set("fixedAdd", it) }, onDelete = { set("fixedDelete", JSONArray().put(it)) },
                                  onDone = { editingFixed = false })
+    }
+    // A session of the first week opened from the review: its exercises can be changed, added or taken out before
+    // the plan starts, as on the plan's own page.
+    reviewing?.let { entry ->
+        val close = { reviewing = null; pendingSwaps.clear() }
+        val review = p?.optJSONObject("review")
+        StudioSessionSheet(session = entry.optJSONObject("session") ?: JSONObject(),
+            detailed = review?.optBoolean("detailed") == true,
+            onSave = { edited ->
+                call("studio.builder.sessionSave", JSONObject().put("sessionId", entry.optString("id")).put("session", edited)
+                    .put("swaps", JSONArray(pendingSwaps.toList())).put("likes", JSONArray()))
+            },
+            onRemove = { call("studio.builder.sessionRemove", JSONObject().put("sessionId", entry.optString("id"))) },
+            setup = review?.optJSONObject("setup"),
+            onSwapWholePlan = { exercise, choice ->
+                val parsed = runCatching { JSONObject(choice) }.getOrNull()
+                pendingSwaps += JSONObject().put("entryId", exercise.optString("id"))
+                    .put("exerciseId", parsed?.optString("exerciseId") ?: choice)
+                    .put("neverAgain", parsed?.optBoolean("neverAgain") ?: false)
+            },
+            onDismiss = close)
+    }
+    // The library, to choose an exercise the plan has to include.
+    if (pickingWanted) {
+        Dialog(onDismissRequest = { pickingWanted = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(Modifier.fillMaxSize().background(Forge.colors.canvas)) {
+                ForgeExerciseLibrary(onClose = { pickingWanted = false }, onPicked = { ids ->
+                    pickingWanted = false
+                    ids.firstOrNull()?.let { set("want", JSONObject().put("exercise", it).put("on", true)) }
+                })
+            }
+        }
     }
     if (auditOpen) p?.optJSONObject("review")?.let { review ->
         val plan = review.optJSONObject("plan")
@@ -293,13 +356,18 @@ private fun Solving() {
 @Composable
 private fun GoalsCard(goals: JSONObject, onTap: (Int) -> Unit, onMove: (Int, Int) -> Unit, onRemove: (String) -> Unit,
                       onDetails: (String) -> Unit, set: (String, Any?) -> Unit) {
+    // Time and place stand before the picture tiles: below them they were out of sight, with Next in view.
+    goals.optJSONObject("quick")?.let {
+        QuickTime(it, set)
+        BuilderSection(StudioText.t("What do you train for?"))
+    }
     Text(StudioText.t("Pick what matters, then drag to put the most important first. The first goal leads; the others are kept going."),
          style = Forge.type.body, color = Forge.colors.textSecondary)
     StudioGoalStackView(goals.optJSONObject("stack") ?: JSONObject(), onTap, onMove, onRemove, onDetails)
     goals.optJSONObject("strengthOffer")?.takeIf { it.optBoolean("shown") }?.let { offer ->
         // The one offer of strength work when no goal asks for it (S23): two answers, no default.
-        OfferCard("dumbbell.fill", studioTint(offer.str("tint")), StudioText.t("Two short strength sessions as well?"),
-                  listOf(StudioText.t("Twice a week keeps muscles and bones strong and helps your endurance too. Without it, the plan stays endurance only.")),
+        OfferCard("dumbbell.fill", studioTint(offer.str("tint")), StudioText.t("Add short strength sessions?"),
+                  listOf(StudioText.t("Strength work keeps muscles and bones strong and helps your endurance too. Without it, the plan stays endurance only.")),
                   null, offer.answer(), StudioText.t("Yes, add them"), StudioText.t("No, endurance only")) { set("addsStrength", it) }
     }
     goals.optJSONObject("balanceOffer")?.takeIf { it.optBoolean("shown") }?.let { offer ->
@@ -310,7 +378,6 @@ private fun GoalsCard(goals: JSONObject, onTap: (Int) -> Unit, onMove: (Int, Int
             set("addsBalance", it)
         }
     }
-    goals.optJSONObject("quick")?.let { QuickTime(it, set) }
 }
 
 private fun JSONObject.answer(): Boolean? = if (has("answer") && !isNull("answer")) optBoolean("answer") else null
@@ -361,7 +428,7 @@ private fun QuickTime(quick: JSONObject, set: (String, Any?) -> Unit) {
 // MARK: Place and body
 
 @Composable
-private fun BodyCard(body: JSONObject, set: (String, Any?) -> Unit) {
+private fun BodyCard(body: JSONObject, set: (String, Any?) -> Unit, onAddWanted: () -> Unit = {}) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BuilderSection(StudioText.t("Where you train"))
         PlaceTiles(body.optString("place")) { set("place", it) }
@@ -375,20 +442,26 @@ private fun BodyCard(body: JSONObject, set: (String, Any?) -> Unit) {
             BuilderCaption(StudioText.t("This system is made for more experience. The plan starts where you are and grows from there."))
         }
     }
-    body.optJSONObject("running")?.let { r ->
-        // A running goal with no recorded runs: where the wearer stands, so the plan does not start at the floor.
+    body.optJSONObject("usualWeek")?.let { w ->
+        // A usual week of each endurance sport in the goals, filled in from the recorded weeks; a running goal without
+        // recorded runs asks for the longest run too, so the plan does not start at the floor.
         BuilderCard {
-            BuilderSection(StudioText.t("Your running now"))
-            BuilderCaption(StudioText.t("There are no runs of yours here yet. Say where you stand and the plan starts there; recorded runs take over as soon as there are some."),
-                           Modifier.padding(top = 4.dp, bottom = 8.dp))
-            BuilderMenuRow(StudioText.t("Longest recent run"),
-                           listOf<Pair<Int?, String>>(null to StudioText.t("Not sure")) + ints(r.optJSONArray("longestOptions")).map { it to StudioText.t("%lld min", it) },
-                           r.optionalInt("longest"), { set("longestRun", it) })
-            BuilderDivider()
-            BuilderMenuRow(StudioText.t("Running in a usual week"),
-                           listOf<Pair<Int?, String>>(null to StudioText.t("None yet")) +
-                               r.optJSONArray("weeklyOptions").objects().map { it.optInt("minutes") to it.optString("label") },
-                           r.optionalInt("weekly"), { set("weeklyRun", it) })
+            BuilderSection(StudioText.t("Your training in a usual week"))
+            BuilderCaption(w.optString("caption"), Modifier.padding(top = 4.dp, bottom = 8.dp))
+            w.optJSONArray("sports").objects().forEachIndexed { i, sport ->
+                if (i > 0) BuilderDivider()
+                val none = if (sport.optBoolean("recorded")) emptyList() else listOf<Pair<Int?, String>>(null to StudioText.t("None yet"))
+                BuilderMenuRow(sport.optString("name"),
+                               none + sport.optJSONArray("options").objects().map { it.optInt("minutes") to it.optString("label") },
+                               sport.optionalInt("minutes"),
+                               { set("weeklyMinutes", JSONObject().put("family", sport.optString("family")).put("minutes", it ?: JSONObject.NULL)) })
+            }
+            body.optJSONObject("running")?.let { r ->
+                BuilderDivider()
+                BuilderMenuRow(StudioText.t("Longest recent run"),
+                               listOf<Pair<Int?, String>>(null to StudioText.t("Not sure")) + ints(r.optJSONArray("longestOptions")).map { it to StudioText.t("%lld min", it) },
+                               r.optionalInt("longest"), { set("longestRun", it) })
+            }
         }
     }
     body.optJSONObject("cycling")?.let { c ->
@@ -406,6 +479,13 @@ private fun BodyCard(body: JSONObject, set: (String, Any?) -> Unit) {
             BuilderSection(StudioText.t("Your swimming"))
             BuilderCaption(StudioText.t("Swim 400 m, rest, then 200 m, each as fast as you can hold evenly. With both times, swims show a pace per 100 m; without them, they show effort."),
                            Modifier.padding(top = 4.dp, bottom = 8.dp))
+            s.str("learned")?.let {
+                Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(studioSymbol("checkmark.circle.fill"), null, tint = Forge.colors.text, modifier = Modifier.size(18.dp))
+                    Text(it, style = Forge.type.caption, color = Forge.colors.text)
+                }
+            }
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(StudioText.t("Pool length"), Modifier.weight(1f), style = Forge.type.body, color = Forge.colors.text)
                 ForgeSegmented(listOf(StudioText.t("25 m"), StudioText.t("50 m")), if (s.optionalInt("pool") == 50) 1 else 0, Modifier.width(160.dp)) {
@@ -429,6 +509,10 @@ private fun BodyCard(body: JSONObject, set: (String, Any?) -> Unit) {
     body.optJSONObject("strength")?.let { s ->
         StudioStrengthPrefsCard(prefs = s.optJSONObject("prefs") ?: JSONObject(), onChange = { set("strength", it) },
                                 recommended = s.optJSONObject("recommended") ?: JSONObject(), detailed = s.optBoolean("detailed"))
+        // The exercises the wearer asks for by hand; the plan is built around each one where it fits the week.
+        StudioWantedExercisesCard(wanted = s.optJSONArray("wanted").objects(),
+                                  onRemove = { set("want", JSONObject().put("exercise", it).put("on", false)) },
+                                  onAdd = onAddWanted)
     }
     // What the plan already respects from the rest of the app; read only, changed where it is set.
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -541,7 +625,8 @@ private fun StrategyCard(s: JSONObject, onCompare: (Boolean) -> Unit, onPick: (S
 // MARK: Review
 
 @Composable
-private fun ReviewCard(r: JSONObject, quick: Boolean, onAdjust: () -> Unit, onAudit: () -> Unit) {
+private fun ReviewCard(r: JSONObject, quick: Boolean, onAdjust: () -> Unit, onAudit: () -> Unit,
+                       onOpen: (JSONObject) -> Unit, onBegin: (String) -> Unit) {
     val hero = r.optJSONObject("hero") ?: return
     // The reveal: the plan as it will stand on its own page, its photo, name and figures first.
     StudioPlanHero(hero, Modifier.clip(RoundedCornerShape(studioCardRadius)).semantics { heading() },
@@ -560,8 +645,13 @@ private fun ReviewCard(r: JSONObject, quick: Boolean, onAdjust: () -> Unit, onAu
             Text(StudioText.t("Adjust"), style = Forge.type.body.copy(fontWeight = FontWeight.SemiBold), color = builderAccent())
         }
     }
+    r.optJSONObject("begin")?.let { StudioBeginPicker(it, onBegin) }
     BuilderSection(StudioText.t("Your first week"))
-    StudioWeekBoard(r.optJSONArray("days").objects(), canMove = { _, _ -> false }, today = r.str("today"))
+    StudioWeekBoard(r.optJSONArray("days").objects(), canMove = { _, _ -> false }, onOpen = onOpen, today = r.str("today"))
+    if (r.optBoolean("hasStrength")) {
+        Text(StudioText.t("Tap a session to change its exercises before you start."),
+             style = Forge.type.caption, color = Forge.colors.textSecondary)
+    }
     val adjusted = r.optJSONArray("adjusted").let { a -> (0 until (a?.length() ?: 0)).map { a!!.optString(it) } }
     if (adjusted.isNotEmpty()) {
         BuilderCard {
@@ -575,6 +665,23 @@ private fun ReviewCard(r: JSONObject, quick: Boolean, onAdjust: () -> Unit, onAu
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(Icons.Rounded.Checklist, null, tint = builderAccent(), modifier = Modifier.size(18.dp))
         Text(StudioText.t("Check the whole plan"), style = Forge.type.body.copy(fontWeight = FontWeight.SemiBold), color = builderAccent())
+    }
+}
+
+/** "When do you start?" (iOS `StudioBeginPicker`): today with the rest of this week, or the plan's own first day. */
+@Composable
+internal fun StudioBeginPicker(begin: JSONObject, onBegin: (String) -> Unit) {
+    BuilderCard {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BuilderSection(begin.optString("title"))
+            val options = begin.optJSONArray("options").objects()
+            ForgeSegmented(options.map { it.optString("label") },
+                           options.indexOfFirst { it.optString("key") == begin.optString("chosen") }.coerceAtLeast(0),
+                           Modifier.fillMaxWidth().semantics { contentDescription = begin.optString("title") }) {
+                onBegin(options[it].optString("key"))
+            }
+            begin.str("line")?.let { Text(it, style = Forge.type.caption, color = Forge.colors.textSecondary) }
+        }
     }
 }
 
@@ -610,6 +717,37 @@ private fun Footer(card: String, canAdvance: Boolean, saving: Boolean, onBack: (
                     .clickable(enabled = canAdvance, role = Role.Button, onClick = onNext),
                 contentAlignment = Alignment.Center) {
                 Text(StudioText.t("Next"), style = headline, color = if (canAdvance) studioOnAccent() else Forge.colors.textSecondary)
+            }
+        }
+    }
+}
+
+/** The exercises the wearer asks for by hand (iOS `StudioWantedExercisesCard`). The plan is built around each one where
+ *  it fits the week; the coach picks the rest. */
+@Composable
+internal fun StudioWantedExercisesCard(wanted: List<JSONObject>, onRemove: (String) -> Unit, onAdd: () -> Unit) {
+    BuilderCard {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BuilderSection(StudioText.t("Your exercises"), Modifier.semantics { heading() })
+            Text(StudioText.t("The plan keeps these in your sessions where they fit your week. The coach picks the rest."),
+                 style = Forge.type.caption, color = Forge.colors.textSecondary)
+            for (exercise in wanted) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(exercise.optString("name"), style = Forge.type.body, color = Forge.colors.text,
+                         modifier = Modifier.weight(1f))
+                    Box(Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp)
+                            .clickable(role = Role.Button) { onRemove(exercise.optString("id")) }
+                            .semantics { contentDescription = StudioText.t("Remove %@", exercise.optString("name")) },
+                        contentAlignment = Alignment.Center) {
+                        Text("✕", style = Forge.type.headline, color = Forge.colors.textSecondary)
+                    }
+                }
+            }
+            Row(Modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onAdd),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(studioSymbol("plus.circle.fill"), null, tint = builderAccent(), modifier = Modifier.size(18.dp))
+                Text(StudioText.t("Add exercise"), style = Forge.type.body.copy(fontWeight = FontWeight.SemiBold),
+                     color = builderAccent())
             }
         }
     }

@@ -703,12 +703,6 @@ struct BodyView: View {
         return date.formatted(.dateTime.day().month(.abbreviated))
     }
 
-    private func signedText(_ value: Double) -> String {
-        let text = abs(value).formatted(.number.precision(.fractionLength(1)))
-        if abs(value) < 0.05 { return "—" }
-        return "\(value > 0 ? "L+" : "R+")\(text)"
-    }
-
     private func sourceLabel(_ source: String) -> String {
         switch source {
         case "dexa": return String(localized: "DEXA")

@@ -16,37 +16,6 @@ package com.noop.analytics
  * then works whatever id the tombstone was written under.
  */
 object DismissedSleepGuard {
-
-    /** True when `[sessionStart, sessionEnd)` time-overlaps ANY dismissed `(start, end)` window: the
-     *  engine's re-detection guard predicate. Overlap (not exact startTs) because a re-detected onset
-     *  drifts as more raw data arrives. Half-open `<` test, matching the Swift twin and the engine. */
-    fun isSuppressed(
-        sessionStart: Long,
-        sessionEnd: Long,
-        dismissedWindows: List<Pair<Long, Long>>,
-    ): Boolean {
-        // Half of the session inside one window, as the Swift twin (tester report, 2026-11-24): a real night
-        // that only starts inside a deleted false one is a different night.
-        val length = sessionEnd - sessionStart
-        if (length <= 0) return dismissedWindows.any { (start, end) -> sessionStart < end && start < sessionEnd }
-        return dismissedWindows.any { (start, end) ->
-            val overlap = minOf(sessionEnd, end) - maxOf(sessionStart, start)
-            overlap > 0 && overlap * 2 >= length
-        }
-    }
-
-    /** Drop every session in [sessions] that overlaps a dismissed window: the engine's `sleepKept`
-     *  filter, as a pure function so a JVM test can pin it. [windowOf] projects a session to its
-     *  `(start, end)` detected window. */
-    fun <T> keeping(
-        sessions: List<T>,
-        dismissedWindows: List<Pair<Long, Long>>,
-        windowOf: (T) -> Pair<Long, Long>,
-    ): List<T> = sessions.filterNot {
-        val (s, e) = windowOf(it)
-        isSuppressed(s, e, dismissedWindows)
-    }
-
     /** Whether deleting a night writes a suppression tombstone (#65). A DETECTED night is tombstoned so
      *  the recompute does not regenerate it. A user-created/edited (`userEdited`) night (a hand-corrected
      *  night or a manually-added nap) is deleted WITHOUT a tombstone: it is never re-detected, so

@@ -50,12 +50,4 @@ final class OpenRouterCachingTests: XCTestCase {
         XCTAssertEqual(a.count, b.count)
         XCTAssertEqual(a[0]["text"] as? String, b[0]["text"] as? String)
     }
-
-    /// OpenAI's own client must not pick up the override: it conforms to the same protocols and takes
-    /// the default.
-    func testTheOpenAIClientTakesThePlainDefault() {
-        let message = OpenAIClient().systemMessage(prompt, model: "anthropic/claude-sonnet-4.6")
-        XCTAssertEqual(message["content"] as? String, prompt,
-                       "the model id is OpenRouter's namespace; OpenAI never sends a breakpoint")
-    }
 }

@@ -137,7 +137,7 @@ extension AICoachEngine {
         lines.append("Recent days (newest first) — charge(0-100), effort(0-100), rest/sleep(h), "
                      + "deep/REM/light(h), eff(%), HRV(ms), RHR(bpm). A dash means NOT MEASURED, not zero:")
         if let newest = shown.last?.day, newest != StoreReader.localDayKey(Date()) {
-            lines.append("  No strap data since \(newest); nothing below describes the days after it.")
+            lines.append("  No \(HealthPlatformDevice.isHealthPlatform(repo.deviceId) ? "watch" : "strap") data since \(newest); nothing below describes the days after it.")
         }
         for d in recent {
             lines.append("  " + dayLine(d))
