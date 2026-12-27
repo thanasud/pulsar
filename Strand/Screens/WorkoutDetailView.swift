@@ -138,11 +138,8 @@ struct WorkoutDetailView: View {
                                              elevation: elevationSeries)
             }
             hrCurveCard
-<<<<<<< HEAD
-            partsCard
-=======
             WorkoutMeasuresView(card: measures)
->>>>>>> v13.2.0-dx
+            partsCard
             workoutExportCard
             zonesCard
             heartRateRecoveryCard
@@ -162,17 +159,13 @@ struct WorkoutDetailView: View {
                 }
             }
         }
-<<<<<<< HEAD
         .task(id: row) { await load() }
-=======
-        .task { await load() }
         .task { usualLine = await ActivityUsualLine.read(row: row, repo: repo) }
         .task { echo = await SessionEchoCardView.read(startTs: row.startTs, repo: repo) }
         .task {
             measures = await WorkoutMeasuresView.read(row: row, repo: repo, maxHeartRate: Double(profile.hrMax),
                                                       units: distanceUnitSystem)
         }
->>>>>>> v13.2.0-dx
     }
 
     // MARK: - Load
@@ -999,17 +992,13 @@ extension WorkoutDetailView {
                 }
             }
         }
-<<<<<<< HEAD
         .task(id: row) { await load() }
-=======
-        .task { await load() }
         .task { usualLine = await ActivityUsualLine.read(row: row, repo: repo) }
         .task { echo = await SessionEchoCardView.read(startTs: row.startTs, repo: repo) }
         .task {
             measures = await WorkoutMeasuresView.read(row: row, repo: repo, maxHeartRate: Double(profile.hrMax),
                                                       units: distanceUnitSystem)
         }
->>>>>>> v13.2.0-dx
     }
 
     /// "Sunday, 1 November · 18:36 to 20:03" in the reader's language.
