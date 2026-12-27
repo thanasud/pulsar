@@ -85,9 +85,12 @@ enum NightReachReport {
 
     /// The rule on stored nights, as if the alarm had been set to the moment the wearer woke.
     struct Past: Equatable {
-        var nights = 0, early = 0, light = 0
+        /// `staged` counts the early rings whose sleep stage is known.
+        var nights = 0, early = 0, staged = 0, light = 0
         var line: String {
-            String(localized: "The same rule would have woken you early on \(early) of \(nights) nights, \(light) of them in light sleep.")
+            let first = String(localized: "The same rule would have woken you early on \(early) of \(nights) nights.")
+            guard staged > 0 else { return first }
+            return first + " " + String(localized: "In light sleep: \(light) of the \(staged) with a known stage.")
         }
     }
 
@@ -114,6 +117,7 @@ enum NightReachReport {
             guard ring.hasHeartRate else { continue }
             past.nights += 1
             if ring.ts != nil { past.early += 1 }
+            if ring.stage != nil { past.staged += 1 }
             if ring.stage == "light" { past.light += 1 }
         }
         return (nights, past.nights > 0 ? past : nil)

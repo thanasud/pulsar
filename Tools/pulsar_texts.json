@@ -43681,10 +43681,6 @@
    "th": "คืนที่ผ่านมาซึ่งไม่ได้ทดสอบ",
    "new": true
   },
-  "The same rule would have woken you early on %lld of %lld nights, %lld of them in light sleep.": {
-   "th": "กฎเดียวกันจะปลุกคุณก่อนเวลา %lld จาก %lld คืน โดย %lld คืนเป็นช่วงหลับตื้น",
-   "new": true
-  },
   "Pulsar heard the strap in %lld of %lld minutes that night.": {
    "th": "คืนนั้น Pulsar ได้ยินสาย %lld จาก %lld นาที",
    "new": true
@@ -43759,6 +43755,14 @@
   },
   "Each time Pulsar sends your wake time it asks the strap what it stored, and this page shows the answer.": {
    "th": "แอปถามสายทุกครั้งว่าเก็บเวลาไว้ถูกไหม คำตอบอยู่ในหน้านี้",
+   "new": true
+  },
+  "The same rule would have woken you early on %lld of %lld nights.": {
+   "th": "กฎเดียวกันจะปลุกคุณก่อนเวลา %lld จาก %lld คืน",
+   "new": true
+  },
+  "In light sleep: %lld of the %lld with a known stage.": {
+   "th": "ตอนหลับตื้น %lld จาก %lld คืนที่รู้ระดับการหลับ",
    "new": true
   }
  },
