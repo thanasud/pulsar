@@ -206,6 +206,17 @@ final class TrainingGuidanceTests: XCTestCase {
                        "a lifted stop takes its advice with it, so it never points at a note that is gone")
     }
 
+    func testHeldAdviceReplacesWhenNightGrewAndReadyOnly() {
+        let morning = advise(.init(charge: 20, night: .scored))
+        let better = advise(.init(charge: 80, night: .scored))
+        XCTAssertEqual(MorningAdvice.held(better, given: morning, nightGrew: false).stance, .easy)
+        XCTAssertEqual(MorningAdvice.held(better, given: morning, nightGrew: true).stance, .steady)
+        let betterDone = advise(.init(charge: 80, night: .scored, trainedToday: true))
+        let heldDone = MorningAdvice.held(betterDone, given: morning, nightGrew: true)
+        XCTAssertEqual(heldDone.stance, .easy)
+        XCTAssertEqual(heldDone.state, .done)
+    }
+
     func testRisingStrengthKeepsItsVerdictInADeficit() {
         let r = GoalOutcome.strength(verdict: .status(.productive), band: .usual, focus: losing, changePercent: 6,
                                      weightChangePercentPerWeek: -0.8, recovery: .holding, today: today)

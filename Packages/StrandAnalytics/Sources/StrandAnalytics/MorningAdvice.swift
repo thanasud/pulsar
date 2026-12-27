@@ -190,9 +190,11 @@ public enum MorningAdvice {
     /// The day's advice as it stands once given (Q15): the first ready advice holds for the rest of the day, and
     /// later only its state moves to done. Two things may still replace it, because both are new facts about the
     /// body rather than a day that went on: a raised illness signal (rule 1), and last night arriving after an
-    /// advice that had to do without it.
-    public static func held(_ computed: MorningAdviceReading, given: MorningAdviceReading?) -> MorningAdviceReading {
+    /// advice that had to do without it. A night that grew significantly before noon replaces a ready advice too.
+    public static func held(_ computed: MorningAdviceReading, given: MorningAdviceReading?,
+                            nightGrew: Bool = false) -> MorningAdviceReading {
         guard let given, computed.state != .waitingForNight else { return computed }
+        if nightGrew && computed.state == .ready { return computed }
         if computed.reason == .illness && given.reason != .illness { return computed }
         if computed.reason == .safety && given.reason != .safety { return computed }
         // A stop that has been lifted (checked, or gone) takes its advice with it: the held "have it checked" would

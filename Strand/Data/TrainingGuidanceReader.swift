@@ -225,9 +225,19 @@ enum TrainingGuidanceReader {
             ateTooLittle: food.ateTooLittle, trainedToday: trainedToday,
             safetyStop: safety.stop, noPush: safety.noPush || comeback.lightWeek)
         // The first ready advice holds for the day (Q15).
-        let given = TrainingGuidanceAdviceStore.load(day: today, defaults: defaults)
-        let advice = MorningAdvice.held(MorningAdvice.resolve(input), given: given)
-        if advice.state != .waitingForNight { TrainingGuidanceAdviceStore.save(advice, day: today, defaults: defaults) }
+        let stored = TrainingGuidanceAdviceStore.loadRecord(day: today, defaults: defaults)
+        let given = stored?.advice
+        let hour = (now - Self.localMidnight(now, offset: offset)) / 3600
+        let nightGrew = hour < 12 && MorningWake.nightGrew(fromMinutes: stored?.sleptMinutes,
+                                                           toMinutes: todayRow?.totalSleepMin)
+        let computed = MorningAdvice.resolve(input)
+        let advice = MorningAdvice.held(computed, given: given, nightGrew: nightGrew)
+        if advice.state != .waitingForNight {
+            // Only change stored minutes when first stored or replaced for growth, so gradual growth accumulates.
+            let replacedForGrowth = given != nil && nightGrew && computed.state == .ready
+            let keptMinutes = (given == nil || replacedForGrowth) ? todayRow?.totalSleepMin : stored?.sleptMinutes
+            TrainingGuidanceAdviceStore.save(advice, day: today, sleptMinutes: keptMinutes, defaults: defaults)
+        }
         let spared = BodyCare.active(options.bodyCare, today: today)
         TrainingDayLimits.save(.init(day: today, hold: safety.noProgression, lightWeek: comeback.lightWeek,
                                      sparedMuscles: Array(Set(spared.flatMap(\.part.muscles))).sorted()),
@@ -687,18 +697,25 @@ enum TrainingGuidanceAdviceStore {
     private struct Stored: Codable {
         let day: String
         let advice: MorningAdviceReading
+        let sleptMinutes: Double?
     }
 
-    static func save(_ advice: MorningAdviceReading, day: String, defaults: UserDefaults = .standard) {
-        guard let data = try? JSONEncoder().encode(Stored(day: day, advice: advice)),
+    static func save(_ advice: MorningAdviceReading, day: String, sleptMinutes: Double? = nil,
+                     defaults: UserDefaults = .standard) {
+        guard let data = try? JSONEncoder().encode(Stored(day: day, advice: advice, sleptMinutes: sleptMinutes)),
               let text = String(data: data, encoding: .utf8) else { return }
         defaults.set(text, forKey: key)
     }
 
-    static func load(day: String, defaults: UserDefaults = .standard) -> MorningAdviceReading? {
+    static func loadRecord(day: String, defaults: UserDefaults = .standard)
+        -> (advice: MorningAdviceReading, sleptMinutes: Double?)? {
         guard let text = defaults.string(forKey: key), let data = text.data(using: .utf8),
               let stored = try? JSONDecoder().decode(Stored.self, from: data), stored.day == day else { return nil }
-        return stored.advice
+        return (stored.advice, stored.sleptMinutes)
+    }
+
+    static func load(day: String, defaults: UserDefaults = .standard) -> MorningAdviceReading? {
+        loadRecord(day: day, defaults: defaults)?.advice
     }
 
     /// Today's capped Effort band on the 0 to 21 scale, or nil before the advice was given.
