@@ -82,6 +82,8 @@ public enum BackupSettings {
         "dayCycle.mode": .string,
         "sleep.stagerMethod": .string,
         "sleep.stagingRecipe": .string,
+        "sleep.motionAwareWake": .bool,
+        "sleep.hrvWindow": .string,
         "today.hostedCards": .string,
         // User-authored workout templates and their selected plan; active capture stays in SQLite.
         "workout.guidance.plan": .string,
@@ -199,6 +201,8 @@ public enum BackupSettings {
         "dayCycle.mode": "noop.dayCycleMode",
         "sleep.stagerMethod": "noopSleepStagerMethod",
         "sleep.stagingRecipe": "noopSleepStagingRecipe",
+        "sleep.motionAwareWake": "noopMotionAwareWake",
+        "sleep.hrvWindow": "hrv.window",
         "today.hostedCards": "today.hostedCards",
         "workout.guidance.plan": "workout.guidance.plan",
         "workout.guidance.templates": "workout.guidance.templates",

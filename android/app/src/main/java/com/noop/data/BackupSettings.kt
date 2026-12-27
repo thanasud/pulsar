@@ -77,6 +77,8 @@ object BackupSettingsCodec {
         "dayCycle.mode" to Kind.STRING,
         "sleep.stagerMethod" to Kind.STRING,
         "sleep.stagingRecipe" to Kind.STRING,
+        "sleep.motionAwareWake" to Kind.BOOL,
+        "sleep.hrvWindow" to Kind.STRING,
         // The ONE layout pref carried (#today-hosted-cards): the Trends/Sleep cards the user chose to host
         // in Today, a JSON [String] of ids. Unlike section order, this is a deliberate composition the user
         // built and expects across a restore. Its POSITION (the addedCards slot in today.sectionOrder) is
@@ -278,6 +280,16 @@ object BackupSettingsBridge {
         if (noop.contains(FOOD_BLOCK_SKIP_PREVIEW)) {
             values[FOOD_BLOCK_SKIP_PREVIEW] = noop.getBoolean(FOOD_BLOCK_SKIP_PREVIEW, false)
         }
+        if (noop.contains(UnitPrefs.KEY_HRV_WINDOW)) {
+            noop.getString(UnitPrefs.KEY_HRV_WINDOW, null)?.let { values["sleep.hrvWindow"] = it }
+        }
+        val experimentPrefs = context.getSharedPreferences(com.noop.ble.PuffinExperiment.PREFS, Context.MODE_PRIVATE)
+        if (experimentPrefs.contains(com.noop.ble.PuffinExperiment.KEY_MOTION_AWARE_WAKE)) {
+            values["sleep.motionAwareWake"] = experimentPrefs.getBoolean(
+                com.noop.ble.PuffinExperiment.KEY_MOTION_AWARE_WAKE,
+                false,
+            )
+        }
         values["sleep.stagerMethod"] = com.noop.ble.PuffinExperiment.from(context).sleepStagerMethod
         values["sleep.stagingRecipe"] = com.noop.ble.PuffinExperiment.from(context).sleepStagingRecipe
         return BackupSettingsCodec.encode(values)
@@ -300,7 +312,16 @@ object BackupSettingsBridge {
             method = values["sleep.stagerMethod"] as? String,
             recipe = values["sleep.stagingRecipe"] as? String,
         )
+        (values["sleep.motionAwareWake"] as? Boolean)?.let { enabled ->
+            context.getSharedPreferences(com.noop.ble.PuffinExperiment.PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(com.noop.ble.PuffinExperiment.KEY_MOTION_AWARE_WAKE, enabled)
+                .commit()
+        }
         val editor = NoopPrefs.of(context).edit()
+        (values["sleep.hrvWindow"] as? String)?.let {
+            editor.putString(UnitPrefs.KEY_HRV_WINDOW, com.noop.ui.HrvWindow.fromRaw(it).raw)
+        }
         (values["units.system"] as? String)?.let { editor.putString(NoopPrefs.KEY_UNIT_SYSTEM, it) }
         (values["units.distance"] as? String)?.let { editor.putString(NoopPrefs.KEY_DISTANCE_UNIT_SYSTEM, it) }
         (values["units.temperature"] as? String)?.let { raw ->
