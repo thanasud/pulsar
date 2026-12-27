@@ -333,6 +333,7 @@ targets:
               CFBundleIconFiles: []
               UIPrerenderedIcon: false
         NSSupportsLiveActivities: true
+        NSAlarmKitUsageDescription: "Pulsar rings a loud alarm as a backup for your strap."
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UISupportedInterfaceOrientations~ipad:
