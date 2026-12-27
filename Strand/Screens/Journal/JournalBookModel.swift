@@ -240,7 +240,6 @@ final class JournalBookModel: ObservableObject {
         await load(repo: repo, day: day)
     }
 
-<<<<<<< HEAD
     // MARK: - Writes
 
     /// A write under way; its value says whether it was stored.
@@ -310,21 +309,7 @@ final class JournalBookModel: ObservableObject {
         let read = await loadDay()
         if !read, failed, queue.pending == 0, let stored, stored.page.day == page?.day { applyDay(stored) }
         if !applyingStacks.isEmpty { applyingStacks = [] }
-=======
-    /// Runs one write against the store, then re-reads the page. Answers whether the write went through.
-    @discardableResult
-    func write(_ body: (WhoopStore) async throws -> Void) async -> Bool {
-        guard let repo, let store = await repo.storeHandle() else { return false }
-        busy = true
-        let written: Bool
-        do { try await body(store); written = true } catch { written = false }
-        repo.journalWritten(day: day)
-        revision += 1
-        await loadDay()
-        busy = false
->>>>>>> v13.2.0-dx
         scheduleHistory()
-        return written
     }
 
     private func publishIntakes() {
@@ -390,7 +375,6 @@ final class JournalBookModel: ObservableObject {
         write { try await JournalBook.apply(stack: stack, store: $0, day: day, minuteOfDay: minute, now: now) }
     }
 
-<<<<<<< HEAD
     @discardableResult
     func save(_ stack: JournalStack) -> Save { write { try await $0.upsertJournalStack(stack) } }
     @discardableResult
@@ -403,7 +387,8 @@ final class JournalBookModel: ObservableObject {
     func setActive(_ id: String, _ on: Bool) -> Save {
         switched[id] = on
         return write { try await JournalBook.updateSetting(store: $0, id: id) { $0.active = on } }
-=======
+    }
+
     /// The intake leaves the page at once and is removed when the undo bar goes (decision 7, 2026-12-17). Undo shows
     /// it again as it was; a removal that fails shows it again and says so. The removal holds the repository and the
     /// day, not the model: the bar is written when the page goes away, often after the model is gone, and the entry
@@ -431,12 +416,6 @@ final class JournalBookModel: ObservableObject {
                        self.scheduleHistory()
                        return removed
                    })
-    }
-
-    func clear(_ id: String) async {
-        let day = day
-        await write { try await JournalBook.clear(store: $0, day: day, named: id) }
->>>>>>> v13.2.0-dx
     }
 
     @discardableResult

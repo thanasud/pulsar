@@ -17,30 +17,20 @@ struct ForgeSleepView: View {
 
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var router: NavRouter
-<<<<<<< HEAD
-    /// Handed on, never observed: the app model publishes the pulse every second, and each time redrew this page.
-    @Environment(\.dashboardAppModel) private var appModel
-=======
     /// Only handed on: watching it redrew this whole page with every heart rate.
     @UnobservedAppModel private var appModel: AppModel
->>>>>>> v13.2.0-dx
     @Environment(\.sleepPresentationStore) private var sceneSleepStore
     @Environment(\.scrollToTopSignal) private var scrollToTopSignal
     private var sleepStore: SleepPresentationStore { sceneSleepStore ?? repo.sleepPresentation }
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
 
-<<<<<<< HEAD
-    @State private var presentation: SleepPresentation?
-    /// The data `presentation` was read from, so a night further back is read again when it changes.
-    @State private var presentationRevision: SleepPresentationRevision?
-    @State private var model: SleepModel?
-=======
     /// The presentation this page read for the current revision. Until it lands the page draws the one the store
     /// already holds (`peekPresentation`), so a re-open shows the night on its first frame instead of a blank page.
     @State private var readPresentation: SleepPresentation?
+    /// The data `readPresentation` was read from, so a night further back is read again when it changes.
+    @State private var presentationRevision: SleepPresentationRevision?
     private var presentation: SleepPresentation? { readPresentation ?? sleepStore.peekPresentation(repo: repo) }
     private var model: SleepModel? { presentation?.model }
->>>>>>> v13.2.0-dx
     /// 0 = the latest night; 1 the one before, and so on (the arrows above the tiles).
     @State private var nightOffset = 0
     @State private var pickingNight = false
@@ -48,26 +38,16 @@ struct ForgeSleepView: View {
     /// top of it).
     @State private var pendingEdit: Int?
     @State private var shownNight: Night?
-<<<<<<< HEAD
     /// The offset of the night on screen; behind `nightOffset` while the next one is being read.
     @State private var shownOffset = 0
-    @State private var restByDay: [String: Double] = [:]
-=======
     /// Rest by wake day as the stored series gives it. A night it has not reached yet reads the figure memory
     /// already holds (`restValue`), so the head never waits on this read.
     @State private var restSeries: [(day: String, value: Double)] = []
->>>>>>> v13.2.0-dx
     @State private var historyRange: HistoryRange = .month
     @ObservedObject private var layoutStore = ForgePageLayoutStore.sleep
     @State private var historyMetric: SleepTrendMetric = .hours
     /// Regularity by wake day: seeded from memory on appear (`memoryConsistencyByDay`), then the 400-day series.
     @State private var consistencyByDay: [String: Double] = [:]
-<<<<<<< HEAD
-    @State private var loaded = false
-    /// How many of the sections under the head are drawn: none, nor the lanes, until the head is on screen, then one
-    /// after another.
-    @State private var sectionsDrawn = 0
-=======
     @State private var readDone = false
     /// The page has read its nights, or holds the ones it read before. A read over the store before its first refresh
     /// finds no nights, which is not yet "No night recorded".
@@ -78,7 +58,8 @@ struct ForgeSleepView: View {
     /// "After your correction: Rest 78 instead of 71" for the night that woke on `day`, said once after the corrected
     /// night was scored again (`SleepCorrectionEcho`; Android asks `sleep.correctionEcho`).
     @State private var correctionNote: CorrectionNote?
->>>>>>> v13.2.0-dx
+    /// How many of the arranged sections are on screen.
+    @State private var sectionsDrawn = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     struct CorrectionNote: Equatable {
@@ -110,32 +91,6 @@ struct ForgeSleepView: View {
                     ForgeLargeHeader(title: "Sleep", onProfile: onProfile) {
                         ForgeTabActions(tab: .sleep, page: .sleep, day: wakeKey)
                     }.id("forge-sleep-top")
-<<<<<<< HEAD
-                    LoadingFade(loaded: loaded) {
-                        nightLoadingOutline
-                    } content: {
-                        VStack(alignment: .leading, spacing: 14) {
-                            // The page as one story (owner, 2026-11-28): last night, the night in detail, tonight, the
-                            // weeks. The coach is the header's button; a second one under the tiles said the same.
-                            // It leads with the night in words (time asleep against the need, Rest beside it). While
-                            // last night is not in yet (syncing, being worked out, a failed sync, no sync yet, or no
-                            // night found, decided by the shared `SleepFreshness` as on Android and the classic page)
-                            // the head says so on its first line and keeps the night it has.
-                            if let model, let night {
-                                nightNavigator(night)
-                                Group {
-                                    ForgeSleepHead(night: night, overline: headOverline(night),
-                                                   rest: restValue(model), gap: ForgeNightNeed.gap(night, repo: repo),
-                                                   typicalAsleepMin: summaryFacts(night).typicalAsleepMin,
-                                                   latestWakeTs: model.night.session.endTs, showsStatus: loaded)
-                                    // The week right under the night, then the night itself in lanes with its pulse.
-                                    if let wakeKey {
-                                        ForgeSleepWeekStrip(wakeDay: wakeKey, days: repo.days,
-                                                            needMin: ForgeNightNeed.needMin(night, repo: repo))
-                                    }
-                                    if night.stages.total > 0, sectionsDrawn > 0 {
-                                        ForgeStageLanes(night: night).transition(.opacity)
-=======
                     VStack(alignment: .leading, spacing: 14) {
                         // The page as one story (owner, 2026-11-28): last night, the night in detail, tonight, the
                         // weeks. The coach is the header's button; a second one under the tiles said the same.
@@ -147,91 +102,55 @@ struct ForgeSleepView: View {
                             let now = Date()
                             let isLastNight = Repository.isLastNight(endTs: night.session.endTs, now: now)
                             nightNavigator(night, isLastNight: isLastNight, now: now)
-                            ForgeSleepHead(night: night,
-                                           overline: isLastNight ? String(localized: "Asleep last night") : String(localized: "Sleep duration"),
-                                           rest: restValue(), gap: ForgeNightNeed.gap(night, repo: repo),
-                                           typicalAsleepMin: summaryFacts(night).typicalAsleepMin,
-                                           typicalNights: summaryFacts(night).typicalAsleepNights,
-                                           latestWakeTs: model.night.session.endTs, showsStatus: loaded)
-                            // The week strip and the night in lanes are sections of their own below, arranged
-                            // like the others (owner, 2026-12-18).
-                            if let saved = editor.saved, saved.isMissing(from: night) {
-                                Text(saved.line).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondaryOnPicture)
-                                    .fixedSize(horizontal: false, vertical: true)
+                            Group {
+                                ForgeSleepHead(night: night,
+                                               overline: isLastNight ? String(localized: "Asleep last night") : String(localized: "Sleep duration"),
+                                               rest: restValue(), gap: ForgeNightNeed.gap(night, repo: repo),
+                                               typicalAsleepMin: summaryFacts(night).typicalAsleepMin,
+                                               typicalNights: summaryFacts(night).typicalAsleepNights,
+                                               latestWakeTs: model.night.session.endTs, showsStatus: loaded)
+                                // The week strip and the night in lanes are sections of their own below, arranged
+                                // like the others (owner, 2026-12-18).
+                                if let saved = editor.saved, saved.isMissing(from: night) {
+                                    Text(saved.line).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondaryOnPicture)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                if let note = correctionNote, note.day == wakeKey {
+                                    Text(note.line).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondaryOnPicture)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                if nightOffset == 0, let feltLine { feltCard(feltLine) }
                             }
-                            if let note = correctionNote, note.day == wakeKey {
-                                Text(note.line).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondaryOnPicture)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            if nightOffset == 0, let feltLine { feltCard(feltLine) }
+                            .opacity(waitsForNight ? ForgeOpacity.waiting : 1)
+                            .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: waitsForNight)
                         } else if loaded {
                             // Held until the page has read its nights, so it never flashes.
                             SleepFreshnessNote(latestWakeTs: model?.night.session.endTs) { words in
-                                HStack(alignment: .top, spacing: 12) {
-                                    Image(systemName: words.symbol).font(.headline).foregroundStyle(ForgeColor.accent)
-                                        .accessibilityHidden(true)
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(words.title).font(.headline).foregroundStyle(ForgeColor.text)
-                                        if let message = words.message {
-                                            Text(message).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
-                                                .fixedSize(horizontal: false, vertical: true)
-                                        }
->>>>>>> v13.2.0-dx
-                                    }
-                                }
-                                // Another night was asked for and is still being read.
-                                .opacity(waitsForNight ? ForgeOpacity.waiting : 1)
-                                .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: waitsForNight)
-                            } else {
-                                SleepFreshnessNote(latestWakeTs: model?.night.session.endTs) { words in
-                                    VStack(alignment: .leading, spacing: 12) {
-                                        HStack(alignment: .top, spacing: 12) {
-                                            Image(systemName: words.symbol).font(.headline).foregroundStyle(ForgeColor.accent)
-                                                .accessibilityHidden(true)
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                Text(words.title).font(.headline).foregroundStyle(ForgeColor.text)
-                                                if let message = words.message {
-                                                    Text(message).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
-                                                        .fixedSize(horizontal: false, vertical: true)
-                                                }
+                                VStack(alignment: .leading, spacing: 12) {
+                                    HStack(alignment: .top, spacing: 12) {
+                                        Image(systemName: words.symbol).font(.headline).foregroundStyle(ForgeColor.accent)
+                                            .accessibilityHidden(true)
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(words.title).font(.headline).foregroundStyle(ForgeColor.text)
+                                            if let message = words.message {
+                                                Text(message).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                                                    .fixedSize(horizontal: false, vertical: true)
                                             }
-                                            Spacer(minLength: 0)
                                         }
-                                        .accessibilityElement(children: .combine)
-                                        if words.status != .syncing, words.status != .calculating { StrapSyncButton() }
+                                        Spacer(minLength: 0)
                                     }
-                                    .forgeCard()
+                                    .accessibilityElement(children: .combine)
+                                    if words.status != .syncing, words.status != .calculating { StrapSyncButton() }
                                 }
-                                ForgeTabHero(overline: String(localized: "Last night"),
-                                             headline: String(localized: "No night recorded yet"))
-                                // A night the strap missed entirely is exactly when someone needs this, and
-                                // there is no night card below to hang it on.
-                                addSleepRow(endTs: Int(Date().timeIntervalSince1970))
+                                .forgeCard()
                             }
-<<<<<<< HEAD
-                            SleepUndoStrip(editor: editor)
-                            // The sections under the head in the wearer's order, arranged by holding one (package 9).
-                            if layoutStore.arranging {
-                                ForgeArrangeBoard(store: layoutStore, tint: ForgeColor.rest)
-                            } else {
-                                if sectionsDrawn > 0 { ForgeArrangeHint() }
-                                ForEach(layoutStore.layout.visible.prefix(sectionsDrawn), id: \.self) { section in
-                                    sleepSection(section).forgeArrangeHold(layoutStore)
-                                }
-                                if sectionsDrawn >= ArrangeablePage.sleep.sections.count { ForgeArrangeFoot(store: layoutStore) }
-                            }
-                            // Upkeep sits at the foot behind one quiet link, only while there is something to look after.
-                            if !repo.dismissedSleepManagementWindows().isEmpty {
-                                ForgeSleepPeriodsLink(appModel: appModel)
-                            }
-=======
                             ForgeTabHero(overline: String(localized: "Last night"),
                                          headline: String(localized: "No night recorded yet"))
                             // A night the strap missed entirely is exactly when someone needs this, and
                             // there is no night card below to hang it on.
                             addSleepRow(endTs: Int(Date().timeIntervalSince1970))
                         } else {
-                            ForgePageLoading(cards: 2)
+                            nightLoadingOutline
                         }
                         SleepUndoStrip(editor: editor)
                         // The sections under the head in the wearer's order, arranged by holding one (package 9).
@@ -249,17 +168,17 @@ struct ForgeSleepView: View {
                                     }
                                 }
                             }
-                            ForEach(layoutStore.layout.visible, id: \.self) { section in
+                            // One section after the other, so the page opens at once and none of them holds a scroll.
+                            ForEach(layoutStore.layout.visible.prefix(sectionsDrawn), id: \.self) { section in
                                 sleepSection(section).forgeArrangeHold(layoutStore)
-                                    .id(section)
+                                    .id(section).transition(.opacity)
                             }
-                            ForgeArrangeHint()
-                            ForgeArrangeFoot(store: layoutStore)
+                            if sectionsDrawn > 0 { ForgeArrangeHint() }
+                            if sectionsDrawn >= ArrangeablePage.sleep.sections.count { ForgeArrangeFoot(store: layoutStore) }
                         }
                         // Upkeep sits at the foot behind one quiet link, only while there is something to look after.
                         if !repo.dismissedSleepManagementWindows().isEmpty {
                             ForgeSleepPeriodsLink(appModel: appModel)
->>>>>>> v13.2.0-dx
                         }
                         ForgeSleepAllIn()
                     }
@@ -299,38 +218,16 @@ struct ForgeSleepView: View {
                 nightOffset = index
             }
         }
-<<<<<<< HEAD
-        // The whole page at once held the first opening on an empty page until the last chart was laid out.
-        .task(id: loaded) {
-            guard loaded else { return }
+        .onAppear {
+            // The history's regularity from memory, on the first frame; the series below tops it up.
+            if consistencyByDay.isEmpty { consistencyByDay = memoryConsistencyByDay }
+        }
+        .task(id: night != nil || loaded) {
+            guard night != nil || loaded else { return }
             while sectionsDrawn < ArrangeablePage.sleep.sections.count, !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(sectionsDrawn == 0 ? 250 : 60))
                 withAnimation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion)) { sectionsDrawn += 1 }
             }
-        }
-        .task(id: revision) {
-            let key = revision
-            let read = try? await sleepStore.presentation(repo: repo, revision: key)
-            // A read the next one has overtaken says nothing: marking the page loaded then showed "No night
-            // recorded yet" for a moment.
-            guard key == revision, !Task.isCancelled else { return }
-            if let read {
-                presentation = read
-                presentationRevision = key
-                model = read.model
-                // Nights can go (one deleted, two joined); the arrows never stand past the oldest.
-                nightOffset = min(nightOffset, max(read.groups.count - 1, 0))
-            }
-            // Before the first refresh there is nothing to say about the nights.
-            if key.loaded { loaded = true }
-            let series = await repo.exploreSeries(key: "sleep_performance", source: Repository.whoopSource, days: 400)
-            restByDay = Dictionary(series.map { ($0.day, $0.value) }, uniquingKeysWith: { _, last in last })
-            let consistency = await repo.exploreSeries(key: "sleep_consistency", source: Repository.whoopSource, days: 400)
-            consistencyByDay = Dictionary(consistency.map { ($0.day, $0.value) }, uniquingKeysWith: { _, last in last })
-=======
-        .onAppear {
-            // The history's regularity from memory, on the first frame; the series below tops it up.
-            if consistencyByDay.isEmpty { consistencyByDay = memoryConsistencyByDay }
         }
         .task(id: revision) {
             let key = revision
@@ -340,6 +237,8 @@ struct ForgeSleepView: View {
                                                   source: Repository.whoopSource, days: 400)
             if let p = try? await sleepStore.presentation(repo: repo, revision: key), key == revision {
                 readPresentation = p
+                presentationRevision = key
+                nightOffset = min(nightOffset, max(p.groups.count - 1, 0))
             }
             readDone = true
             let read = await series
@@ -355,7 +254,6 @@ struct ForgeSleepView: View {
             if let day = wakeKey, let line = await AnswerEchoText.takeCorrectionLine(reader: reader, day: day) {
                 correctionNote = CorrectionNote(day: day, line: line)
             }
->>>>>>> v13.2.0-dx
         }
         .task(id: NightRequest(offset: nightOffset, revision: presentationRevision)) {
             let offset = nightOffset
@@ -382,7 +280,6 @@ struct ForgeSleepView: View {
         }
     }
 
-<<<<<<< HEAD
     private struct NightRequest: Equatable {
         let offset: Int
         let revision: SleepPresentationRevision?
@@ -418,7 +315,8 @@ struct ForgeSleepView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Reading your sleep history"))
-=======
+    }
+
     // MARK: Figures in memory
 
     private static func byDay(_ series: [(day: String, value: Double)]) -> [String: Double] {
@@ -446,7 +344,6 @@ struct ForgeSleepView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .forgeCard()
         .accessibilityElement(children: .combine)
->>>>>>> v13.2.0-dx
     }
 
     // MARK: Night navigation
@@ -463,10 +360,7 @@ struct ForgeSleepView: View {
             Button { showNight(nightOffset + 1) } label: {
                 Image(systemName: "chevron.left").font(.system(.body, weight: .semibold))
                     .frame(width: 44, height: 44)
-<<<<<<< HEAD
                     .contentShape(Rectangle())
-=======
->>>>>>> v13.2.0-dx
             }
             .disabled(nightOffset >= (presentation?.groups.count ?? 0) - 1)
             .accessibilityLabel(Text("Previous night"))
@@ -503,10 +397,7 @@ struct ForgeSleepView: View {
             Button { showNight(nightOffset - 1) } label: {
                 Image(systemName: "chevron.right").font(.system(.body, weight: .semibold))
                     .frame(width: 44, height: 44)
-<<<<<<< HEAD
                     .contentShape(Rectangle())
-=======
->>>>>>> v13.2.0-dx
             }
             .disabled(nightOffset == 0)
             .accessibilityLabel(Text("Next night"))
@@ -529,11 +420,6 @@ struct ForgeSleepView: View {
 
     // MARK: Head
 
-<<<<<<< HEAD
-    /// Rest for the night on screen: its stored score, else the model's latest for last night.
-    private func restValue(_ m: SleepModel) -> Double? {
-        wakeKey.flatMap { restByDay[$0] } ?? (shownOffset == 0 ? m.performance.latest : nil)
-=======
     /// Use the same dated calculation as Today's ring. A series point can lag a correction,
     /// and a carried score for a different wake date belongs only on Today.
     private func restValue() -> Double? {
@@ -543,7 +429,6 @@ struct ForgeSleepView: View {
         return TodaySnapshot.restValue(day: day, days: repo.days,
                                        importedPct: repo.importedSleep[day]?.performancePct,
                                        restTraits: repo.restTraits) ?? restSeries.last(where: { $0.day == day })?.value
->>>>>>> v13.2.0-dx
     }
 
     /// The wake date of a historical night, including the year when browsing across New Year.
@@ -593,13 +478,8 @@ struct ForgeSleepView: View {
                     }
                 }
                 Rectangle().fill(ForgeColor.separator).frame(height: 0.5)
-<<<<<<< HEAD
                 ForgeComingNightAlarm { alarmText in
                     Text("Need **\(ForgeTodayView.hoursMinutes(need)) h** · alarm \(alarmText ?? String(localized: "Off"))")
-=======
-                NextAlarmStatement { alarm in
-                    Text("Need **\(ForgeTodayView.hoursMinutes(need)) h** · \(alarm)")
->>>>>>> v13.2.0-dx
                         .font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
                 }
             }
@@ -1015,12 +895,7 @@ struct ForgeSleepView: View {
                     .forgeCard(radius: ForgeRadius.card, padding: 16)
             }
             if let night {
-<<<<<<< HEAD
-                ForgeBodyClockCard(actualBedHour: SleepView.localClockHour(night.session.effectiveStartTs),
-                                   actualWakeHour: SleepView.localClockHour(night.session.endTs))
-=======
                 ForgeSleepBodyClock(night: night)
->>>>>>> v13.2.0-dx
                 ForgeSimilarNightsCard(day: Repository.localDayKey(Date(timeIntervalSince1970: TimeInterval(night.session.endTs))))
             }
             ForgeBedtimeRegularityCard()
@@ -1067,17 +942,10 @@ struct ForgeSleepView: View {
             }
             ForgeGroup {
                 NavigationLink(value: MoreDestination.alarms) {
-<<<<<<< HEAD
                     ForgeComingNightAlarm { alarmText in
                         ForgeRow(systemImage: "alarm.fill", tint: ForgeColor.rest, title: String(localized: "Alarm"),
                                  subtitle: alarmText.map { String(localized: "Strap buzzes at \($0)") } ?? String(localized: "Off"),
                                  plainMark: true)
-=======
-                    // The strap buzzes at the set time and looks for no light phase, so the row promises none.
-                    NextAlarmStatement { alarm in
-                        ForgeRow(systemImage: "alarm.fill", tint: ForgeColor.rest, title: String(localized: "Alarms"),
-                                 subtitle: alarm, plainMark: true)
->>>>>>> v13.2.0-dx
                     }
                 }
                 ForgeRowDivider(inset: 56)

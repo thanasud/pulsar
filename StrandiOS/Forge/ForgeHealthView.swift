@@ -26,14 +26,9 @@ struct ForgeHealthView: View {
     @AppStorage(UnitPrefs.skinTempDisplayKey) private var skinTempDisplayRaw = ""
     private var healthspanEnabled: Bool { HealthspanFeature.isEnabled }
     @State private var healthspan: HealthspanWeek?
-<<<<<<< HEAD
-    /// Whether the week above has been looked up, so "not yet" is never shown for "still reading".
-    @State private var healthspanRead = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-=======
     /// The AgeLess week has been read once: until then its card and tile load, they do not count "first nights".
     @State private var healthspanRead = false
->>>>>>> v13.2.0-dx
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var restByDay: [String: Double] = [:]
     /// The vitals every Forge screen shows, resolved once per refresh and day (`ForgeVitalsReadout`).
@@ -70,11 +65,7 @@ struct ForgeHealthView: View {
         let line = (r.value == nil && r.lastKnownText == nil) ? nil : vitals.snapshot.flatMap { s in
             ForgeVitalsReadout.recencyLine(s.recency(r.key), todayKey: s.todayKey, lastKnown: r.lastKnownText)
         }
-<<<<<<< HEAD
         return NavigationLink(value: TabRoute.metric(BodyVitalSigns.catalogKey(for: r.key))) {
-=======
-        return NavigationLink(value: TabRoute.metric(r.key)) {
->>>>>>> v13.2.0-dx
             // Three to a row leave no room for the state words; the hero above still names what is out.
             ForgeMetricTile(label: name, value: r.value.map(r.format), unit: r.unit,
                             // One colour for the page's lines (owner, 2026-12-18), not one per vital.
@@ -138,17 +129,12 @@ struct ForgeHealthView: View {
         .sheet(item: $tilePick) { pick in tilePicker(pick) }
         .task(id: repo.days.count) { await load() }
         .task(id: vitalsKey) { await vitals.resolve(repo: repo) }
-<<<<<<< HEAD
-        .task(id: "\(repo.refreshSeq)|\(healthspanEnabled)") {
+        .task(id: "\(repo.reloadKey(.series, .daily, .body, .profile))|\(healthspanEnabled)") {
             guard healthspanEnabled, let sex = HealthspanEngine.Sex(profileValue: profile.sex) else {
                 healthspan = nil
                 healthspanRead = true
                 return
             }
-=======
-        .task(id: "\(repo.reloadKey(.series, .daily, .body, .profile))|\(healthspanEnabled)") {
-            guard healthspanEnabled, let sex = HealthspanEngine.Sex(profileValue: profile.sex) else { healthspan = nil; healthspanRead = true; return }
->>>>>>> v13.2.0-dx
             let week = await HealthspanSnapshot.latestWeek(repo: repo, age: profile.exactAge, sex: sex)
             guard !Task.isCancelled else { return }
             healthspan = week
@@ -166,15 +152,11 @@ struct ForgeHealthView: View {
             // carry their own state, and the night itself lives on Sleep.
             VStack(alignment: .leading, spacing: 14) {
                 vitalsHead.forgeArrangeHold(layoutStore)
-<<<<<<< HEAD
                 if let off = scored.first(where: { $0.banding.band == .outOfRange }) {
                     offRangeCard(off).forgeArrangeHold(layoutStore).softCardTransition()
                 }
-=======
->>>>>>> v13.2.0-dx
                 ForgeLiveReadingsRow()
                 vitalTiles(readings, all: all)
-                ForgeSpo2LabNote()
                 // The daily body and mind measures on the tab itself (stress, weight, mood, breathing).
                 ForgeHealthEverydayTiles().padding(.top, 8)
             }
@@ -188,7 +170,6 @@ struct ForgeHealthView: View {
             // Trends), then the read-backs.
             VStack(alignment: .leading, spacing: 14) {
                 ForgeSectionTitle(title: "Long term")
-<<<<<<< HEAD
                 if healthspanEnabled {
                     // Its own read may take longer; until it is in, the card's place is kept, not its "first nights".
                     LoadingFade(loaded: healthspanRead) {
@@ -197,9 +178,6 @@ struct ForgeHealthView: View {
                         ForgeAgeLessHero(week: healthspan)
                     }
                 }
-=======
-                if healthspanEnabled { ForgeAgeLessHero(week: healthspan, loading: !healthspanRead) }
->>>>>>> v13.2.0-dx
                 weekInRings
                 // The weekly report and Daily rhythm are listed under "All in Health" below.
             }

@@ -67,15 +67,10 @@ struct RootTabView: View {
     private var showMorningJournal: Bool { moment != nil || editedWorkout != nil }
     /// A letter from the coach that opens by itself once (`CoachLetterMode.popup`), when no question window did.
     @State private var poppedLetter: AppMessage?
-<<<<<<< HEAD
     /// What to do once the sheets of this shell are closed (`closeSheets`).
     @State private var pendingAfterDismiss: (() -> Void)?
     /// The workout whose times are changed from the window that asked how hard it was.
     @State private var editedWorkout: ForgeWorkoutEditor.Target?
-=======
-    /// A capture start (`--demo-route yearletter`) opens the year letter once the shell is up (DEBUG only).
-    @State private var demoOpensYearLetter = false
->>>>>>> v13.2.0-dx
     @Environment(\.scenePhase) private var shellScenePhase
     /// Live Sessions (silent guardian). Owned by the SHELL now, not by Today: the entry moved off the Today
     /// dashboard into the quick-action menu, and the guardian wants the full screen, so it presents as a
@@ -159,27 +154,19 @@ struct RootTabView: View {
                 paths[4].append(ForgeYouRoute.settings)
                 _tabPaths = State(initialValue: paths)
                 _showAllFeatures = State(initialValue: true)
-<<<<<<< HEAD
             case "settings-strap", "settings-devices", "settings-scores", "settings-alerts", "settings-look", "settings-data", "settings-help", "allfeatures":
                 let sub: [String: ForgeSettingsRoute] = [
                     "settings-strap": .strap, "settings-devices": .devicesSources, "settings-scores": .scoringGuide,
                     "settings-alerts": .alerts, "settings-look": .look, "settings-data": .data, "settings-help": .help,
                     "allfeatures": .allFeatures,
                 ]
-=======
-            case "settings-strap", "settings-devices", "settings-scores":
-                let sub: [String: ForgeSettingsRoute] = ["settings-strap": .strap, "settings-devices": .devicesSources, "settings-scores": .scoringGuide]
->>>>>>> v13.2.0-dx
                 var paths = Array(repeating: NavigationPath(), count: Self.tabPathCount)
                 if let route = sub[args[i + 1].lowercased()] { paths[4].append(route) }
                 _tabPaths = State(initialValue: paths)
                 _showAllFeatures = State(initialValue: true)
             case "log": _quickAction = State(initialValue: .forgeLog)
             case "journal": _quickAction = State(initialValue: .journal)
-<<<<<<< HEAD
             case "journal-morning": break // This and the other windows open in `SelfOpeningWindows`.
-=======
-            case "journal-morning": _showMorningJournal = State(initialValue: true)
             // "What Forge learned" and "How accurate is Forge?" on the You sheet's stack.
             case "learned":
                 var paths = Array(repeating: NavigationPath(), count: Self.tabPathCount)
@@ -204,13 +191,10 @@ struct RootTabView: View {
                 if args[i + 1].lowercased() == "sub-sensortest" { paths[4].append(DemoCaptureRoute.sensorTest) }
                 _tabPaths = State(initialValue: paths)
                 _showAllFeatures = State(initialValue: true)
-            // The year letter in the coach letter view, built as Trends' "Your year" builds it (`.task` below).
-            case "yearletter": _demoOpensYearLetter = State(initialValue: true)
->>>>>>> v13.2.0-dx
             case let key where key.hasPrefix("sub-"):
                 // A Settings subpage by its name ("sub-storage"), opened over the page that links to it.
                 let subs: [String: (SettingsPage, SettingsSubpage)] = [
-                    "sub-backupsync": (.dataBackup, .backupSync), "sub-selfhostedpush": (.lab, .selfHostedPush), "sub-storage": (.dataBackup, .storage),
+                    "sub-backupsync": (.dataBackup, .backupSync), "sub-storage": (.dataBackup, .storage),
                     "sub-applehealth": (.dataBackup, .appleHealth), "sub-datasources": (.dataBackup, .dataSources),
                     "sub-equipment": (.training, .equipment), "sub-exercisemedia": (.training, .exerciseMedia),
                     "sub-heartratesharing": (.strap, .heartRateSharing), "sub-bodymeasurements": (.profile, .bodyMeasurements),
@@ -246,7 +230,7 @@ struct RootTabView: View {
                     "rhythm": (1, { $0.append(MoreDestination.rhythm) }), "rhythmage": (1, { $0.append(MoreDestination.rhythmAge) }), "applehealth": (0, { $0.append(MoreDestination.appleHealth) }),
                     "siri": (0, { $0.append(MoreDestination.siriShortcuts) }),
                     "powersaving": (0, { $0.append(MoreDestination.powerSaving) }), "journey": (2, { $0.append(MoreDestination.goalJourney) }), "energyplan": (1, { $0.append(MoreDestination.energyPlan) }),
-                    "fused": (1, { $0.append(MoreDestination.fusedRecord) }), "shortcutsexport": (0, { $0.append(MoreDestination.shortcutsExport) }), "selfhostedpush": (0, { $0.append(MoreDestination.selfHostedPush) }),
+                    "fused": (1, { $0.append(MoreDestination.fusedRecord) }), "shortcutsexport": (0, { $0.append(MoreDestination.shortcutsExport) }),
                     "hydration": (1, { $0.append(TabRoute.hydration) }), "weight": (1, { $0.append(TabRoute.weight) }), "energy": (1, { $0.append(TabRoute.energy) }), "stress": (1, { $0.append(TabRoute.stress) }),
                     "body": (1, { $0.append(MoreDestination.body) }), "ageless": (1, { $0.append(MoreDestination.ageless) }),
                     "labbook": (1, { $0.append(MoreDestination.labBook) }), "breathe": (1, { $0.append(MoreDestination.breathe) }), "explore": (1, { $0.append(MoreDestination.explore) }),
@@ -481,46 +465,11 @@ struct RootTabView: View {
         .sheet(isPresented: $showDevices, onDismiss: runPendingAfterDismiss) {
             devicesScreen
         }
-<<<<<<< HEAD
         .sheet(item: $moment, onDismiss: runPendingAfterDismiss) { momentSheet($0) }
         .sheet(item: $editedWorkout, onDismiss: runPendingAfterDismiss) { ForgeWorkoutEditor(target: $0) }
         .modifier(SelfOpeningWindows(moment: $moment, letter: $poppedLetter, isReady: homeScreenQuickActionsEnabled,
                                      isClear: { nothingPresented }, repo: model.repo))
         .fullScreenCover(item: $poppedLetter, onDismiss: runPendingAfterDismiss) { letter in
-=======
-        .sheet(isPresented: $showMorningJournal) {
-            JournalMorningSheet()
-                .environment(\.journalStyle, ForgeJournalView.style(opacity: 1))
-                .environmentObject(model.repo)
-                .environmentObject(coach)
-        }
-        .task(id: shellScenePhase) {
-            guard shellScenePhase == .active, quickAction == nil, !showMorningJournal else { return }
-            #if DEBUG
-            // A capture start (`--demo-tab`, `--demo-route`, `--demo-screen`) opens one page; the morning sheet would
-            // cover it. Android's capture never shows it either. `journal-morning` opens it on purpose.
-            let args = CommandLine.arguments
-            if demoOpensYearLetter {
-                demoOpensYearLetter = false
-                // On a fresh install the demo account may still be written when this runs; ask again for a while.
-                for _ in 0..<6 where poppedLetter == nil {
-                    if let letter = await YearLetterDelivery.onDemand(repo: model.repo) { poppedLetter = letter; break }
-                    try? await Task.sleep(nanoseconds: 2_000_000_000)
-                }
-                return
-            }
-            if ["--demo-tab", "--demo-route", "--demo-screen"].contains(where: args.contains) { return }
-            #endif
-            // Someone who tapped a notification wants its page; what opens by itself waits for the next time.
-            guard !router.openedByNotification() else { return }
-            if await JournalMorning.due(repo: model.repo) { showMorningJournal = true; return }
-            if poppedLetter == nil, let letter = UpdateStore.shared.popupLetter() {
-                UpdateStore.shared.markMessageRead(letter.id)
-                poppedLetter = letter
-            }
-        }
-        .fullScreenCover(item: $poppedLetter) { letter in
->>>>>>> v13.2.0-dx
             CoachLetterView(message: letter, onTalk: !coach.canChat ? nil : {
                 let current = UpdateStore.shared.messageInbox.messages.first { $0.id == letter.id } ?? letter
                 let content = CoachLetter(message: current, coachName: CoachIdentityStore.shared.identity.name)
@@ -587,12 +536,8 @@ struct RootTabView: View {
         // Activity detection: a notification tap or "Other kind…" opens the logging sheet from any tab.
         .activitySuggestionSheetHost(repo)
         .yesterdayCheckSheetHost()
-<<<<<<< HEAD
-=======
         // A tapped notification opens its page, also when the tap started the app.
         .modifier(NotificationTapHost(ready: homeScreenQuickActionsEnabled, open: openTapped))
-        // "Last night": the morning journal sheet, once per night on the first open after waking.
->>>>>>> v13.2.0-dx
         // Live Sessions: a full-screen cover (the guardian owns the display mid-session), presented from
         // the quick-action menu or a coach deep-link. Same helper the macOS Today row uses.
         .liveSessionCover(isPresented: $showLiveSession)
@@ -802,7 +747,6 @@ struct RootTabView: View {
         }
     }
 
-<<<<<<< HEAD
     /// You (All features). An open sheet closes first: iOS drops a sheet asked for while another is leaving.
     private func presentYou() {
         let other = quickAction != nil || showDevices || routedPillar != nil
@@ -876,20 +820,13 @@ struct RootTabView: View {
         .environment(\.journalStyle, ForgeJournalView.style(opacity: 1))
         .environmentObject(model.repo)
         .presentationBackground(ForgeColor.canvas)
-=======
+    }
+
     /// Opens the page a tapped notification leads to (`NotificationRoute`), from wherever the app was: what covers the
     /// tabs closes first, because iOS cannot put a second sheet over one that is still up.
     private func openTapped(_ tap: NotificationTap) {
-        let covered = showAllFeatures || showDevices || showMorningJournal || quickAction != nil || routedPillar != nil
-            || poppedLetter != nil || (showCoach && tap.page != .coach)
-        showAllFeatures = false
-        showDevices = false
-        showMorningJournal = false
-        quickAction = nil
-        routedPillar = nil
-        poppedLetter = nil
         if tap.page != .coach { showCoach = false }
-        DispatchQueue.main.asyncAfter(deadline: .now() + (covered ? 0.45 : 0)) { showTapped(tap) }
+        closeSheets { showTapped(tap) }
     }
 
     private func showTapped(_ tap: NotificationTap) {
@@ -932,7 +869,6 @@ struct RootTabView: View {
         case .jetLag: if forgeDesign { openTab(0, pushing: ForgeRoute.jetLag) } else { openTab(3) }
         case .reports:
             openMoreArea()
-            tabPaths[4].append(MoreDestination.settingsPage(.roadmap))
         }
     }
 
@@ -950,7 +886,6 @@ struct RootTabView: View {
     private func openInbox() {
         openTab(0)
         router.presentUpdatesInbox = true
->>>>>>> v13.2.0-dx
     }
 
     /// Mandatory launch gates defer an external action. Once the shell is available, an explicit Home
@@ -1217,16 +1152,11 @@ struct RootTabView: View {
         ForgeTodayView(
             coach: coach,
             model: model,
-<<<<<<< HEAD
             onProfile: { presentYou() },
-            onLog: { presentQuick(.forgeLog) },
-=======
-            onProfile: { showAllFeatures = true },
             onLog: {
                 NoopSignposts.plusSheetBegan()
-                withAnimation(Self.sheetEase) { quickAction = .forgeLog }
+                presentQuick(.forgeLog)
             },
->>>>>>> v13.2.0-dx
             onWorkout: {
                 if model.activeWorkout != nil { session.present() }
                 else { presentQuick(.workout) }
@@ -1247,12 +1177,8 @@ struct RootTabView: View {
     }
 
     private var forgeSleepRoot: some View {
-<<<<<<< HEAD
         ForgeSleepView(onProfile: { presentYou() })
-=======
-        ForgeSleepView(onProfile: { showAllFeatures = true })
             .safeAreaInset(edge: .bottom, spacing: 0) { AnalysisUpdateBanner() }
->>>>>>> v13.2.0-dx
     }
 
     private var forgeNutritionRoot: some View {
@@ -2135,24 +2061,14 @@ extension RootTabView {
             "profile": .profile, "devices": .devices, "training": .training, "momentum": .momentum,
             "insightshub": .insightsHub, "intelligence": .intelligence, "coach": .coach, "coachsettings": .coachSettings,
             "goaljourney": .goalJourney, "insights": .insights, "explore": .explore, "compare": .compare, "live": .live,
-<<<<<<< HEAD
-            "workouts": .workouts, "health": .health, "labbook": .labBook, "stress": .stress, "breathe": .breathe,
+            "workouts": .workouts, "labbook": .labBook, "stress": .stress, "breathe": .breathe,
             "rhythm": .rhythm, "strength": .strength, "cardio": .cardio,
             "trainingload": .trainingLoad, "body": .body, "energyplan": .energyPlan, "ageless": .ageless,
             "rhythmage": .rhythmAge, "fusedrecord": .fusedRecord, "applehealth": .appleHealth,
             "datasources": .dataSources, "backupsync": .backupSync, "shortcutsexport": .shortcutsExport,
+            "intervalsicu": .intervalsICU,
             "alarms": .alarms, "automations": .automations,
             "sirishortcuts": .siriShortcuts, "powersaving": .powerSaving,
-=======
-            "workouts": .workouts, "labbook": .labBook, "stress": .stress, "breathe": .breathe,
-            "rhythm": .rhythm, "ecg": .ecg, "strength": .strength, "cardio": .cardio,
-            "trainingload": .trainingLoad, "body": .body, "energyplan": .energyPlan, "ageless": .ageless,
-            "rhythmage": .rhythmAge, "fusedrecord": .fusedRecord, "applehealth": .appleHealth, "miband": .miBand,
-            "datasources": .dataSources, "backupsync": .backupSync, "shortcutsexport": .shortcutsExport, "selfhostedpush": .selfHostedPush,
-            "intervalsicu": .intervalsICU,
-            "nooplimitations": .noopLimitations, "alarms": .alarms, "automations": .automations,
-            "testcentre": .testCentre, "sirishortcuts": .siriShortcuts, "powersaving": .powerSaving,
->>>>>>> v13.2.0-dx
             "settings": .settings, "settingssearch": .settingsSearch("")]
         let tab: [String: TabRoute] = [
             "fulldaychart": .fullDayChart, "battery": .battery, "metricexplorer": .metricExplorer, "workouts": .workouts,

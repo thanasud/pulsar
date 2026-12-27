@@ -46,8 +46,7 @@ struct ForgeSleepDebtView: View {
 
     var body: some View {
         ScrollView {
-<<<<<<< HEAD
-            LoadingFade(loaded: napMinByDay != nil) {
+            LoadingFade(loaded: napMinByDay != nil && repo.loaded) {
                 PageLoading(what: "Loading your sleep history…", title: "Reading your sleep history", symbol: "moon.fill")
             } content: {
                 VStack(alignment: .leading, spacing: 14) {
@@ -65,24 +64,6 @@ struct ForgeSleepDebtView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 4)
                     }
-=======
-            VStack(alignment: .leading, spacing: 14) {
-                if let napMinByDay, repo.loaded {
-                    let summary = summary(napMinByDay: napMinByDay, today: Repository.localDayKey(Date()))
-                    headline(summary)
-                    Picker("Span", selection: $span) {
-                        ForEach(Span.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    chartCard(summary)
-                    figures(summary)
-                    Text("A short night adds to the debt and a longer one pays it back. Only your last 14 nights with sleep count, the recent ones most.")
-                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 4)
-                } else {
-                    ForgePageLoading(cards: 2)
->>>>>>> v13.2.0-dx
                 }
             }
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 32)

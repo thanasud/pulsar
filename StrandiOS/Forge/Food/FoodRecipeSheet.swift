@@ -42,9 +42,7 @@ struct FoodRecipeSheet: View {
             }
         }
         .presentationDetents([.medium])
-<<<<<<< HEAD
         .solidSheet()
-=======
         .onAppear(perform: suggestName)
     }
 
@@ -52,7 +50,6 @@ struct FoodRecipeSheet: View {
     private func suggestName() {
         guard name.isEmpty, let id = batch.entries.first?.recipeId, let dish = model.dishNames[id] else { return }
         name = dish
->>>>>>> v13.2.0-dx
     }
 
     private func cancel() { dismiss() }

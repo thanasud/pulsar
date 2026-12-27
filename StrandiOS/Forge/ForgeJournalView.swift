@@ -16,9 +16,7 @@ struct ForgeJournalView: View {
     @State private var dayKey = JournalBookModel.today
     @AppStorage(CardAppearancePrefs.opacityKey) private var opacityPercent = ForgeCardModifier.defaultGlassPercent
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-<<<<<<< HEAD
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-=======
     @EnvironmentObject private var router: NavRouter
     @EnvironmentObject private var repo: Repository
     /// What works per behaviour (`JournalWhatWorksText`, Forge rounds wave 2), read again when the journal changes.
@@ -32,7 +30,6 @@ struct ForgeJournalView: View {
     private var unwritten: Bool {
         model.week?.daysAnswered == 0 && model.page?.answered == 0 && model.effects.isEmpty
     }
->>>>>>> v13.2.0-dx
 
     /// Today's glass card and fill, so the journal's cards are Today's cards.
     static func style(opacity: Double) -> JournalStyle {
@@ -50,31 +47,23 @@ struct ForgeJournalView: View {
                         .clipShape(RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous))
                 }
                 JournalDayCard(model: model, dayOffset: $offset, dayAnchor: dayKey)
-<<<<<<< HEAD
+                // A closure link: the page also opens in the Log sheet's own stack, which knows no route values.
                 Group {
-                    NavigationLink { InsightsView(journal: model) } label: {
-                        JournalCard { whatWentTogether }
+                    NavigationLink { InsightsHubView() } label: {
+                        JournalCard {
+                            whatWentTogether
+                            whatWorksLines
+                        }
                     }
                     .buttonStyle(.plain)
                     JournalCard { JournalReminderRow() }
+                    InsightsView(hostJournal: model, hostRevision: model.revision)
+                        .padding(.top, 8)
                 }
                 // They follow the day, which decides where they stand.
                 .opacity(model.page == nil ? 0 : 1)
                 .allowsHitTesting(model.page != nil)
                 .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: model.page == nil)
-=======
-                // A closure link: the page also opens in the Log sheet's own stack, which knows no route values.
-                NavigationLink { InsightsHubView() } label: {
-                    JournalCard {
-                        whatWentTogether
-                        whatWorksLines
-                    }
-                }
-                .buttonStyle(.plain)
-                JournalCard { JournalReminderRow() }
-                InsightsView(hostJournal: model, hostRevision: model.revision)
-                    .padding(.top, 8)
->>>>>>> v13.2.0-dx
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
@@ -194,15 +183,10 @@ struct ForgeJournalView: View {
         .contentShape(Rectangle())
     }
 
-<<<<<<< HEAD
-    private var effectsLine: String {
-        guard model.historyLoaded else { return String(localized: "Looking at your answers…") }
-=======
     /// nil while the journal's history is still being read.
     private var effectsLine: String? {
         // The lines below say each entry's state and count; the header then only says where the tap leads.
         if !whatWorks.isEmpty { return String(localized: "What went together with your scores") }
->>>>>>> v13.2.0-dx
         let shown = Set(model.effects.filter(\.shown).map(\.behaviourId)).count
         if shown > 0 { return String(localized: "\(shown) entries went together with your days.") }
         if let next = model.progress.first {

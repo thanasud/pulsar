@@ -19,9 +19,6 @@ struct ForgeFoodView: View {
 
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var profile: ProfileStore
-<<<<<<< HEAD
-    @State private var model = ForgeFoodModel()
-=======
     @EnvironmentObject private var coach: AICoachEngine
     /// The tab's page keeps one model for the app's life (`ForgeFoodModel.tabModel`), so built again it draws the
     /// day it already read at once; a page pushed from elsewhere reads its own.
@@ -33,7 +30,6 @@ struct ForgeFoodView: View {
         self.onProfile = onProfile
         _model = State(initialValue: onProfile != nil ? ForgeFoodModel.tabModel : ForgeFoodModel())
     }
->>>>>>> v13.2.0-dx
     /// Set once the arrival sheet has been shown, so coming back from a subpage does not open it again.
     @State private var openedAdd = false
     @State private var scrolledPast = false
@@ -134,14 +130,11 @@ struct ForgeFoodView: View {
                         .transition(.fadeIn)
                     }
                 }
-<<<<<<< HEAD
                 .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: section)
-=======
                 // As the tab's root only: pushed from elsewhere the page is one day's food, not the tab.
                 if onProfile != nil {
                     ForgeAllInFooter(tab: .nutrition, groups: ForgeAllIn.groups(.nutrition, actions: [.foodData: openSettings]))
                 }
->>>>>>> v13.2.0-dx
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 32)
@@ -158,15 +151,11 @@ struct ForgeFoodView: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: underClock)
-<<<<<<< HEAD
-        .safeAreaInset(edge: .bottom, spacing: 0) { if section == .day { dayFoot } }
-=======
         // Under the add button's inset, so the bar stands above the button instead of over it.
         .forgeUndoBar(model.undo)
         // The button's height and its gap become the page's bottom inset, so the last rows (the favourites on a short
         // day) scroll clear of it and end a gap above it instead of under it (unslop round 2026-12-18).
-        .safeAreaInset(edge: .bottom, spacing: NoopMetrics.space3) { if section == .day { addButton } }
->>>>>>> v13.2.0-dx
+        .safeAreaInset(edge: .bottom, spacing: NoopMetrics.space3) { if section == .day { dayFoot } }
         // Leaving the tab ends on the day again; a pushed subpage comes back to the view it was opened from.
         .onDisappear { if subpage == nil { section = .day } }
         .forgeDetailBar(title: String(localized: "Nutrition"), showsTitle: scrolledPast)
@@ -205,23 +194,16 @@ struct ForgeFoodView: View {
         .background { KeptFoodClassifier(model: model, repo: repo) }
         .onChange(of: scenePhase) { _, phase in if phase == .active { followToday() } }
         .onChange(of: model.day) { Task { await model.reload(repo: repo) } }
-<<<<<<< HEAD
         .sheet(isPresented: $planning, onDismiss: celebrateNewBadge) { DietPlannerView(model: model).environmentObject(repo) }
         .sheet(isPresented: $showAdd, onDismiss: celebrateNewBadge) { FoodAddSheet(model: model).environmentObject(repo) }
-        .sheet(item: $addSlot, onDismiss: celebrateNewBadge) { FoodAddSheet(model: model, slot: $0).environmentObject(repo) }
-        .sheet(isPresented: $showSettings, onDismiss: settingsClosed) { FoodDataSettingsView(openSetup: askSetup) }
-=======
-        .sheet(isPresented: $planning) { DietPlannerView(model: model).environmentObject(repo) }
-        .sheet(isPresented: $showAdd) { FoodAddSheet(model: model).environmentObject(repo) }
         .sheet(item: $inboxBlock, onDismiss: openNextInboxSoon) {
             FoodBlockPreviewSheet(model: model, text: $0.text).environmentObject(repo)
         }
         .onChange(of: inboxRevision, initial: true) { _, _ in openNextInbox() }
-        .sheet(item: $addSlot) { FoodAddSheet(model: model, slot: $0).environmentObject(repo) }
+        .sheet(item: $addSlot, onDismiss: celebrateNewBadge) { FoodAddSheet(model: model, slot: $0).environmentObject(repo) }
         .sheet(isPresented: $showSettings, onDismiss: settingsClosed) {
             FoodDataSettingsView(openSetup: askSetup).environmentObject(repo)
         }
->>>>>>> v13.2.0-dx
         .sheet(isPresented: $showSetup, onDismiss: setupClosed) { FoodSetupSheet() }
         .sheet(item: $editing, onDismiss: celebrateNewBadge) { FoodEntrySheet(entry: $0, model: model).environmentObject(repo) }
         .sheet(item: $copying, onDismiss: celebrateNewBadge) { FoodCopySheet(batch: $0, model: model).environmentObject(repo) }
@@ -415,18 +397,21 @@ struct ForgeFoodView: View {
         .padding(.top, 8)
     }
 
-    /// The Add button with the line about what just happened above it.
+    /// The Add button with the short notice after copying a meal above it.
     private var dayFoot: some View {
         VStack(spacing: 8) {
-            if let notice = model.notice {
-                FoodNoticeLine(text: notice.text, undo: notice.canUndo ? {
-                    Task { await model.undoNotice(repo: repo) }
-                } : nil)
-                .transition(.opacity)
+            if let note = model.copyNotice {
+                Text(note)
+                    .font(ForgeFont.caption)
+                    .foregroundStyle(ForgeColor.text)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(ForgeColor.card))
+                    .transition(.opacity)
             }
             addButton
         }
-        .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: model.notice?.id)
+        .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: model.copyNotice)
     }
 
     /// Adding, fixed over the end of the Day view, so nothing has to be scrolled to first (owner, 2026-12-03).

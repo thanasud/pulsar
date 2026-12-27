@@ -383,11 +383,8 @@ struct SleepTrendChart: View {
                 .foregroundStyle(ForgeColor.text)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(ForgeColor.fill))
-<<<<<<< HEAD
                 .contentShape(Circle())
-=======
                 .tapArea(5)
->>>>>>> v13.2.0-dx
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label))

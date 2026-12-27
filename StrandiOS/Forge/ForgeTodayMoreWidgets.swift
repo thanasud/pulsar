@@ -66,57 +66,6 @@ struct ForgeTonightWidget: View {
     var compact: TileSize? = nil
 
     var body: some View {
-<<<<<<< HEAD
-        let bed = ForgeToday.plannedBedtime(now: Date())
-        let wake = Self.wake
-        if let compact {
-            return AnyView(ForgeComingNightAlarm { alarmText in
-                ForgeCardTile(
-                    symbol: "moon.stars.fill", label: String(localized: "Tonight"),
-                    value: bed.map { $0.formatted(Date.FormatStyle(date: .omitted, time: .shortened)
-                                                      .locale(AppLanguage.activeLocale)) },
-                    caption: compact == .medium ? String(localized: "Alarm \(alarmText ?? String(localized: "Off"))") : nil,
-                    tint: ForgeColor.rest, route: Optional<ForgeRoute>.none)
-            })
-        }
-        return AnyView(fullBody(bed: bed, wake: wake))
-    }
-
-    @ViewBuilder private func fullBody(bed: Date?, wake: Date) -> some View {
-        ForgeWidgetCard(title: String(localized: "Tonight"), symbol: "moon.stars.fill", tint: ForgeColor.rest,
-                        route: MoreDestination.alarms) {
-            if let bed {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(bed, format: .dateTime.hour().minute().locale(AppLanguage.activeLocale))
-                        .font(ForgeFont.figure(28)).foregroundStyle(ForgeColor.text)
-                    Text("in bed").font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
-                    Spacer(minLength: 0)
-                    HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(verbatim: ForgeTodayView.hoursMinutes(max(0, wake.timeIntervalSince(bed)) / 60))
-                        Text("h")
-                    }
-                    .font(.system(.subheadline, weight: .semibold).monospacedDigit()).foregroundStyle(ForgeColor.restInk)
-                }
-                // The night as one band from bedtime to the alarm.
-                HStack(spacing: 8) {
-                    Image(systemName: "moon.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(ForgeColor.rest)
-                    Capsule().fill(LinearGradient(colors: [ForgeColor.rest, ForgeColor.rest.opacity(0.45), ForgeColor.effort.opacity(0.7)],
-                                                  startPoint: .leading, endPoint: .trailing))
-                        .frame(height: 8)
-                        .shadow(color: ForgeColor.rest.opacity(ForgeGlow.opacity(scheme)), radius: ForgeGlow.radius - 1)
-                    Image(systemName: "sun.max.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(ForgeColor.effort)
-                }
-                .accessibilityHidden(true)
-                HStack {
-                    Text(verbatim: Self.countdown(to: bed)).font(ForgeFont.caption.weight(.semibold))
-                        .foregroundStyle(ForgeColor.restInk)
-                    Spacer(minLength: 8)
-                    ForgeComingNightAlarm { alarmText in
-                        Text("Alarm \(alarmText ?? String(localized: "Off"))")
-                            .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                    }
-                }
-=======
         NextAlarmMoment { fire, now in
             let bed = ForgeToday.plannedBedtime(now: now)
             if let compact {
@@ -128,7 +77,6 @@ struct ForgeTonightWidget: View {
                                   : fire != nil ? alarm : String(localized: "Set a wake time to plan the night."),
                               tint: ForgeColor.rest, route: nil, more: .alarms,
                               trailing: compact == .medium ? alarm : nil)
->>>>>>> v13.2.0-dx
             } else {
                 full(bed: bed, wake: ForgeToday.plannedWake(now: now), fire: fire, now: now)
             }

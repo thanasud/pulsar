@@ -343,13 +343,6 @@ struct FoodAddSheet: View {
         Task { await model.setFavourite(item, on: on, repo: repo); await search.loadLists(repo: repo) }
     }
 
-<<<<<<< HEAD
-    private func saveQuick(_ quick: FoodQuickEntry) async -> Bool {
-        var entry = quick
-        entry.meal = slot?.mark
-        quickStored = await model.quick(entry, repo: repo)
-        return quickStored
-=======
     /// The quick sheet stays open until the entry is stored; a failed save keeps its input there (decision 7).
     private func saveQuick(_ quick: FoodQuickEntry) async -> Bool {
         var entry = quick
@@ -358,7 +351,6 @@ struct FoodAddSheet: View {
         showQuick = false
         if cart.isEmpty { dismiss() }
         return true
->>>>>>> v13.2.0-dx
     }
 
     private func addCart() {

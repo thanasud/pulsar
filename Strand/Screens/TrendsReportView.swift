@@ -463,11 +463,7 @@ struct TrendsReportSheet: View {
     private func export(_ report: RangeReport) {
         guard !exporting else { return }
         exporting = true
-<<<<<<< HEAD
         let name = "Pulsar-trends-\(report.start)_to_\(report.end).pdf"
-        TrendsReportRenderer.exportPDF(page: page(for: report), suggestedName: name)
-=======
-        let name = "NOOP-trends-\(report.start)_to_\(report.end).pdf"
         Task { @MainActor in
             // Read again for the file: the choice may have changed a moment ago, and what is shared is what is chosen.
             let records = await readRecords()
@@ -478,7 +474,6 @@ struct TrendsReportSheet: View {
     @MainActor
     private func write(_ report: RangeReport, records: AppointmentReport.Content?, name: String) {
         TrendsReportRenderer.exportPDF(page: page(for: report, records: records), suggestedName: name)
->>>>>>> v13.2.0-dx
         exporting = false
         #if os(macOS)
         // macOS NSSavePanel is modal and has already returned by now, so closing the report sheet is fine.

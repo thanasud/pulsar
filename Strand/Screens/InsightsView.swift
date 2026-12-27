@@ -144,17 +144,6 @@ struct InsightsView: View {
 
     /// The journal page's state (journal plan 2026-12-07): the day it shows, the entries and the stored
     /// effects. Every rule behind it lives in the core.
-<<<<<<< HEAD
-    @StateObject private var journal: JournalBookModel
-    /// Opened from the journal, which already shows the day: the page starts with what went together.
-    private let fromJournal: Bool
-
-    /// `journal` is the journal page's loaded model when that page opens this one.
-    init(journal: JournalBookModel? = nil) {
-        _journal = StateObject(wrappedValue: journal ?? JournalBookModel())
-        fromJournal = journal != nil
-    }
-=======
     @StateObject private var ownJournal = JournalBookModel()
     /// Set when the page is part of the journal page (`ForgeJournalView`, navigation round 2026-12-17): the day card
     /// and the reminder are the host's, and this view adds the experiments, the effects, the activity costs, the
@@ -164,7 +153,6 @@ struct InsightsView: View {
     var hostRevision: Int = 0
     private var journal: JournalBookModel { hostJournal ?? ownJournal }
     private var embedded: Bool { hostJournal != nil }
->>>>>>> v13.2.0-dx
 
     // MARK: Loaded state
 
@@ -278,28 +266,6 @@ struct InsightsView: View {
                 whatMovesYouLink
                     .padding(.bottom, sectionGap)
             }
-<<<<<<< HEAD
-            if fromJournal {
-                if !loaded || !behaviours.isEmpty { effectsSection }
-            } else {
-                if NoopVisualStyle.skin == .forge {
-                    ForgeSectionHeading("Journal")
-                        .padding(.bottom, NoopMetrics.space2)
-                }
-                // Native logging, always reachable and deliberately OUTSIDE the `loaded` gate: the day card reads
-                // the one day it shows by itself (with the day check that used to be the separate mood card), so it
-                // is usable while the history read behind the sections below is still running.
-                JournalDayCard(model: journal, dayOffset: $journalDayOffset, dayAnchor: currentDayKey)
-                    .padding(.bottom, NoopMetrics.gap)
-                NoopCard { JournalReminderRow() }
-                    .padding(.bottom, sectionGap)
-                // Caffeine window (#526), log an intake + a rough on-device "still active" hint.
-                // Self-contained (owns its own UserDefaults-backed store); sits in the same
-                // "log today" block. Opt-in: shows nothing until the user logs an intake.
-                CaffeineLogCard(journalRevision: journal.revision)
-                    .padding(.bottom, sectionGap)
-            }
-=======
             if NoopVisualStyle.skin == .forge && !embedded {
                 ForgeSectionHeading("Journal")
                     .padding(.bottom, NoopMetrics.space2)
@@ -318,7 +284,6 @@ struct InsightsView: View {
             // "log today" block. Opt-in: shows nothing until the user logs an intake.
             CaffeineLogCard(journalRevision: journal.revision)
                 .padding(.bottom, sectionGap)
->>>>>>> v13.2.0-dx
             if !loaded {
                 ComingSoon.loading("Reading your journal and outcomes…", title: "Reading your journal")
             } else {
