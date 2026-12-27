@@ -51,6 +51,7 @@ protocol CoachDataReading: AnyObject {
 
     func hrSamples(from: Int, to: Int, limit: Int) async -> [HRSample]
     func rrIntervals(from: Int, to: Int, limit: Int) async -> [RRInterval]
+    func stepSamplesFromBusiestSource(from: Int, to: Int) async -> [StepSample]
     /// Today's hourly stress, resolved the way the Stress screen, Today and the widget resolve it (one lens,
     /// one motion gate, one reading): `StressDayCurve` on Apple, `CoreStress` on the core host. `.empty` when
     /// nothing can be scored.
@@ -145,6 +146,27 @@ extension CoachDataReading {
     }
     func saveJournalNumeric(day: String, question: String, value: Double) async {
         await saveJournalNumeric(day: day, question: question, value: value, notes: nil)
+    }
+
+    /// Whether the wearer is up after today's main night ended. Confirmation ("I'm up" or wake confirmed)
+    /// returns immediately without reading the store; no main night ending today counts as up.
+    func wearerIsUp(now: Date = Date(), defaults: UserDefaults = .standard) async -> Bool {
+        let today = LogicalDay.key(now)
+        if CoachBriefStamp.upConfirmed(today: today, defaults: defaults)
+            || CoachBriefStamp.wakeConfirmed(today: today, defaults: defaults) {
+            return true
+        }
+        let sessions = await allSleepSessions(days: 2)
+        let offset = TimeZone.current.secondsFromGMT()
+        let habitual = await habitualMidsleepSec()
+        let wakeTs = SleepNight.days(sessions)
+            .compactMap { SleepNight.main($0, offsetSec: offset, habitualMidsleepSec: habitual)?.wake }
+            .filter { LogicalDay.key(Date(timeIntervalSince1970: TimeInterval($0))) == today }
+            .max()
+        guard let wakeTs else { return true }
+        let nowTs = Int(now.timeIntervalSince1970)
+        let steps = await stepSamplesFromBusiestSource(from: wakeTs, to: nowTs)
+        return MorningWake.isUp(sleepEndTs: wakeTs, steps: steps, nowTs: nowTs, confirmed: false)
     }
 }
 

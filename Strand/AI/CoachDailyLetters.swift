@@ -278,7 +278,8 @@ extension AICoachEngine {
                                         nightScored: dailyNightScored,
                                         lastDay: defaults.string(forKey: CoachDailyLetters.Kind.morning.lastDayKey),
                                         today: today, eveningStart: eveningStart),
-           await unconfirmedWakeNeedingReview(now: now) == nil {
+           await unconfirmedWakeNeedingReview(now: now) == nil,
+           await repo.wearerIsUp(now: now, defaults: defaults) {
             // Stamped first, so a second check during the model call does not write it twice.
             defaults.set(today, forKey: CoachDailyLetters.Kind.morning.lastDayKey)
             let draft = await writeDailyLetter(.morning, now: now, previous: previous, defaults: defaults)

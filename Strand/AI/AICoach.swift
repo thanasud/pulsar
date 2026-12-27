@@ -3470,6 +3470,7 @@ final class AICoachEngine: ObservableObject {
         // scored on a truncated window, and a brief written now is confidently wrong. Staying silent
         // (and NOT stamping the day) means the brief happens for real once the data lands.
         if await unconfirmedWakeNeedingReview() != nil { return false }
+        guard await repo.wearerIsUp() else { return false }
         // Each day's brief lands in its OWN thread (#R8) so yesterday's can be archived out of the main
         // history list without disturbing the user's real chats. The gate above guarantees the active
         // thread is stale or empty here, so switching away from it is never disruptive.

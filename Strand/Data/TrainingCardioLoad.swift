@@ -140,7 +140,7 @@ extension Repository {
         let snapshot = await TrainingGuidanceReader.read(reader: reader, days: days, options: options, precomputed: input)
         guard !Task.isCancelled else { return }
         trainingGuidance = snapshot
-        MorningAdviceNotifier.postIfDue(snapshot)
+        await MorningAdviceNotifier.postIfDue(snapshot, repo: self)
         // The walking and running plans' coming days in the one plan, held while the safety layer holds
         // progression and one step down in the light week after a break (`LadderPlanSync`).
         await LadderPlanSync.syncAll(store: store, today: snapshot.today,
