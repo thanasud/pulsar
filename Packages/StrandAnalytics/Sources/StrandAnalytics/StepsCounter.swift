@@ -79,6 +79,15 @@ public enum StepsCounter {
         return slots
     }
 
+    /// Counted steps grouped by minute start timestamp (`ts / 60 * 60`). Zero-step minutes are omitted.
+    public static func stepsByMinute(_ samples: [StepSample], excluding windows: [Range<Int>] = []) -> [Int: Int] {
+        var out: [Int: Int] = [:]
+        forEachCountedDelta(samples.sorted { $0.ts < $1.ts }, excluding: windows) { ts, delta in
+            out[ts / 60 * 60, default: 0] += delta
+        }
+        return out
+    }
+
     /// Raw wrap-aware locomotion-tick total across `samples`. When any sample carries `activityClass`, each
     /// positive increment is attributed to the later sample and retained only for walk/run. When the whole
     /// window is legacy-unclassed, all valid increments retain the historical counter-only fallback. An
