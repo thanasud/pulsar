@@ -3166,8 +3166,11 @@ final class AppModel: ObservableObject {
             case .superseded:
                 break
             case .nothingScheduled(let reason):
-                await PhoneAlarm.cancelAll(keepRinging: true)
-                guard mine == self.loudAlarmGeneration else { return }
+                // After a failure what is set stays set: two rings are better than none.
+                if reason != .failed {
+                    await PhoneAlarm.cancelAll()
+                    guard mine == self.loudAlarmGeneration else { return }
+                }
                 Self.scheduleSmartAlarmBackupNotification(
                     minutes: minutes,
                     weekdays: weekdays,

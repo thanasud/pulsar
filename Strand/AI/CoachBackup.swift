@@ -215,14 +215,18 @@ enum CoachBackup {
     /// later `updatedAt` replaces the local chat. A message-less archived digest whose summary matches
     /// a restored chat's summary is replaced by that chat. Normal limits (50 chats and the wearer's
     /// keep-chats setting) apply to the merged list, sorted newest first.
+    ///
+    /// Returns the summaries of the payload's chats that are now on this device, which need no digest any
+    /// more, or nil when the merged list could not be written.
+    @discardableResult
     static func applyChats(_ data: Data,
                            defaults: UserDefaults = .standard,
-                           supportDirectory: URL? = applicationSupportDirectory()) {
-        guard let supportDirectory else { return }
+                           supportDirectory: URL? = applicationSupportDirectory()) -> Set<String>? {
+        guard let supportDirectory else { return nil }
         let incoming = decodeChats(from: data)
-        guard !incoming.isEmpty else { return }
+        guard !incoming.isEmpty else { return [] }
         guard let existing = loadConversations(supportDirectory: supportDirectory, moveUnreadable: true)
-        else { return }
+        else { return nil }
 
         var merged = existing
         var indexByID: [UUID: Int] = [:]
@@ -230,11 +234,7 @@ enum CoachBackup {
             indexByID[convo.id] = index
         }
 
-        var restoredSummaries: Set<String> = []
         for chat in incoming {
-            if !chat.messages.isEmpty, let summary = chat.summary, !summary.isEmpty {
-                restoredSummaries.insert(summary)
-            }
             if let idx = indexByID[chat.id] {
                 if chat.updatedAt > merged[idx].updatedAt {
                     merged[idx] = chat
@@ -245,17 +245,15 @@ enum CoachBackup {
             }
         }
 
-        if !restoredSummaries.isEmpty {
-            merged.removeAll { convo in
-                convo.archived && convo.messages.isEmpty
-                    && (convo.summary.map { restoredSummaries.contains($0) } ?? false)
-            }
-        }
-
         merged.sort { $0.updatedAt > $1.updatedAt }
         let keepDays = defaults.integer(forKey: CoachChatPrefs.keepDaysKey)
-        let limited = CoachConversationStore.applyCap(CoachConversationStore.retained(merged, keepDays: keepDays))
-        saveConversations(limited, previously: existing, supportDirectory: supportDirectory)
+        var kept = CoachConversationStore.applyCap(CoachConversationStore.retained(merged, keepDays: keepDays))
+        // Only a chat that stays takes the place of its digest.
+        let present = Set(kept.map(\.id))
+        let covered = Set(incoming.filter { present.contains($0.id) && !$0.messages.isEmpty }
+            .compactMap(\.summary)).subtracting([""])
+        kept.removeAll { $0.archived && $0.messages.isEmpty && ($0.summary.map(covered.contains) ?? false) }
+        return saveConversations(kept, previously: existing, supportDirectory: supportDirectory) ? covered : nil
     }
 
     private static func decodeChats(from data: Data) -> [CoachConversation] {
@@ -272,13 +270,6 @@ enum CoachBackup {
             decoded.append(chat)
         }
         return decoded
-    }
-
-    private static func chatSummaries(in data: Data) -> Set<String> {
-        Set(decodeChats(from: data).compactMap { chat in
-            guard let summary = chat.summary, !summary.isEmpty else { return nil }
-            return summary
-        })
     }
 
     // MARK: - Applied on the next launch, never into the running process
@@ -340,9 +331,10 @@ enum CoachBackup {
         var knownSummaries: Set<String> = []
 
         let chatsURL = supportDirectory.appendingPathComponent(stagedChatsFileName)
-        if let chatsData = try? Data(contentsOf: chatsURL) {
-            knownSummaries = chatSummaries(in: chatsData)
-            applyChats(chatsData, defaults: defaults, supportDirectory: supportDirectory)
+        // Chats that could not be written (a full disk) stay staged for the next launch.
+        if let chatsData = try? Data(contentsOf: chatsURL),
+           let covered = applyChats(chatsData, defaults: defaults, supportDirectory: supportDirectory) {
+            knownSummaries = covered
             try? FileManager.default.removeItem(at: chatsURL)
             applied = true
         }
@@ -382,7 +374,7 @@ enum CoachBackup {
         guard let conversations = loadConversations(supportDirectory: supportDirectory, moveUnreadable: false)
         else { return [] }
         return conversations.compactMap { convo in
-            guard let summary = convo.summary, !summary.isEmpty else { return nil }
+            guard !convo.isPrivate, let summary = convo.summary, !summary.isEmpty else { return nil }
             return [
                 "title": convo.title,
                 "summary": summary,
@@ -444,15 +436,16 @@ enum CoachBackup {
         }
     }
 
-    /// Write `coach-conversations.json` atomically, skipping the write when nothing changed.
+    /// Write `coach-conversations.json` atomically, skipping the write when nothing changed. False when it failed.
+    @discardableResult
     private static func saveConversations(_ conversations: [CoachConversation],
                                           previously: [CoachConversation],
-                                          supportDirectory: URL) {
-        guard conversations != previously else { return }
-        guard let data = try? JSONEncoder().encode(conversations) else { return }
+                                          supportDirectory: URL) -> Bool {
+        guard conversations != previously else { return true }
+        guard let data = try? JSONEncoder().encode(conversations) else { return false }
         try? FileManager.default.createDirectory(at: supportDirectory, withIntermediateDirectories: true)
         let url = supportDirectory.appendingPathComponent(conversationsFileName)
-        try? data.write(to: url, options: .atomic)
+        return (try? data.write(to: url, options: .atomic)) != nil
     }
 
     // MARK: - Where the files are, and how a value travels

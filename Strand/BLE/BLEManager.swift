@@ -3694,14 +3694,16 @@ public final class BLEManager: NSObject, ObservableObject {
     private func noteNightReach(heartRate: Bool) {
         let recorder = NightReachRecorder.shared
         let isNewMinute = recorder.note(heartRate: heartRate, battery: state.batteryPct)
+        let wants = nightTestWantsNow()
+        // The connect handshake and the keep-alive open the stream as well, so this looks at what is open, on every
+        // packet and also during a sync: a hold nobody wrote down would never be let go.
+        if wants, realtimeArmed, recorder.beginHold() {
+            log("Night test: heart rate stream held until the alarm")
+        }
         guard isNewMinute || recorder.holding, didBond, connectHandshakeDone, !backfilling else { return }
-        if nightTestWantsNow() {
+        if wants {
             guard isNewMinute else { return }
             reconcileRealtime()
-            if realtimeArmed, !recorder.holding {
-                recorder.beginHold()
-                log("Night test: heart rate stream held until the alarm")
-            }
             if let p = peripheral, let b = batteryCharacteristic, b.properties.contains(.read),
                BLEManager.shouldPollWhoop5Battery(lastReadAt: lastBatteryReadAt, charging: state.charging == true) {
                 p.readValue(for: b)

@@ -3,7 +3,8 @@ import XCTest
 
 @MainActor
 final class NightReachTests: XCTestCase {
-    private let alarm = 1_800_000_000
+    /// Far ahead, because a moved alarm is compared with the real clock.
+    private let alarm = 4_000_000_000
     private func at(_ secondsBefore: Int) -> Date { Date(timeIntervalSince1970: Double(alarm - secondsBefore)) }
 
     func testMinutesCountBackFromTheAlarm() {
@@ -51,7 +52,8 @@ final class NightReachTests: XCTestCase {
         XCTAssertFalse(recorder.note(heartRate: true, battery: 90, now: at(3_690)))
         XCTAssertNil(recorder.nights[0].heldFrom)
         XCTAssertTrue(recorder.note(heartRate: true, battery: 90, now: at(3_590)))
-        recorder.beginHold(now: at(3_590))
+        XCTAssertTrue(recorder.beginHold(now: at(3_590)))
+        XCTAssertFalse(recorder.beginHold(now: at(3_580)))
         XCTAssertTrue(recorder.note(heartRate: true, battery: 80, now: at(3_500)))
         XCTAssertTrue(recorder.note(heartRate: true, battery: 78, now: at(30)))
         let night = recorder.nights[0]
@@ -63,6 +65,17 @@ final class NightReachTests: XCTestCase {
         XCTAssertFalse(recorder.note(heartRate: true, battery: 78, now: at(-5)))
         XCTAssertFalse(recorder.wantsHeartRate(now: at(-5)))
         XCTAssertTrue(recorder.holding, "remembered until the stream was really let go")
+    }
+
+    func testAnAlarmMovedBeforeItRangStartsANewNight() {
+        let recorder = recorder()
+        XCTAssertTrue(recorder.note(heartRate: true, battery: 90, now: at(600)))
+        XCTAssertTrue(recorder.beginHold(now: at(600)))
+        recorder.alarmTs = alarm + 300
+        XCTAssertTrue(recorder.nights.isEmpty)
+        XCTAssertTrue(recorder.note(heartRate: true, battery: 90, now: at(590)))
+        XCTAssertTrue(recorder.beginHold(now: at(590)))
+        XCTAssertEqual(recorder.nights.map(\.heldFrom), [15])
     }
 
     func testSwitchedOffCountsNothing() {

@@ -7,26 +7,23 @@ import SwiftUI
 /// Weekday to minute of day for the loud phone alarm. Weekday 1 is Sunday and 7 is Saturday.
 /// PhoneAlarmPlan itself has no app types and no AlarmKit.
 enum PhoneAlarmPlan {
-    /// Each key is the weekday the alarm rings (1...7). Each value is the minute of that day (0..<1440).
+    struct Ring: Equatable, Sendable {
+        let weekday: Int
+        let minute: Int
+    }
+
+    /// The ring for each chosen weekday (1...7). `delay` moves it later, past midnight into the next weekday, which is
+    /// why the key stays the chosen day: Sunday 23:59 and Monday 07:00 both ring on a Monday.
     /// An empty `weekdays` set means all seven days. `minutes` outside 0..<1440 yields an empty plan.
-    /// A bad weekday or a bad override is ignored. `delay` moves the ring later. Past midnight, the weekday moves too.
-    static func slots(minutes: Int, weekdays: Set<Int>, overrides: [Int: Int], delay: Int) -> [Int: Int] {
-        guard (0..<1440).contains(minutes), delay >= 0 else { return [:] }
-        let valid = weekdays.filter { (1...7).contains($0) }
-        if !weekdays.isEmpty && valid.isEmpty { return [:] }
-        let cleanOverrides = overrides.filter { (1...7).contains($0.key) && (0..<1440).contains($0.value) }
-        let days = weekdays.isEmpty ? Array(1...7) : valid.sorted()
-        var plan: [Int: Int] = [:]
+    /// A bad weekday or a bad override is ignored.
+    static func slots(minutes: Int, weekdays: Set<Int>, overrides: [Int: Int], delay: Int) -> [Int: Ring] {
+        guard (0..<1440).contains(minutes), (0..<1440).contains(delay) else { return [:] }
+        let days = weekdays.isEmpty ? Set(1...7) : weekdays.filter { (1...7).contains($0) }
+        var plan: [Int: Ring] = [:]
         for day in days {
-            let base = cleanOverrides[day] ?? minutes
-            let (total, overflowed) = base.addingReportingOverflow(delay)
-            if overflowed { return [:] }
-            let dayShift = total / 1440
-            let minuteOfDay = total % 1440
-            let ringDay = ((day - 1 + dayShift) % 7) + 1
-            // One minute per weekday. Two source days can land on the same day after midnight. Keep the earlier ring.
-            if let existing = plan[ringDay], existing <= minuteOfDay { continue }
-            plan[ringDay] = minuteOfDay
+            let own = overrides[day].flatMap { (0..<1440).contains($0) ? $0 : nil }
+            let total = (own ?? minutes) + delay
+            plan[day] = Ring(weekday: (day - 1 + total / 1440) % 7 + 1, minute: total % 1440)
         }
         return plan
     }
@@ -69,7 +66,7 @@ enum PhoneAlarm {
     private static var tail: Task<Void, Never> = Task {}
 
     /// Schedules one weekly alert per slot. An empty map cancels ours.
-    static func apply(slots: [Int: Int]) async -> ApplyResult {
+    static func apply(slots: [Int: PhoneAlarmPlan.Ring]) async -> ApplyResult {
         generation += 1
         let mine = generation
         let previous = tail
@@ -82,18 +79,15 @@ enum PhoneAlarm {
         return await task.value
     }
 
-    /// Cancels the seven fixed ids. A cancel error for one id is ignored. `keepRinging` leaves one alone that is
-    /// waking the wearer right now, for a re-arm that failed rather than an alarm they switched off.
-    static func cancelAll(keepRinging: Bool = false) async {
+    /// Cancels the seven fixed ids. A cancel error for one id is ignored.
+    static func cancelAll() async {
         generation += 1
         let mine = generation
         let previous = tail
         let task = Task { @MainActor in
             await previous.value
             guard mine == generation else { return }
-            let ringing = keepRinging
-                ? Set(((try? AlarmManager.shared.alarms) ?? []).filter { $0.state == .alerting }.map(\.id)) : []
-            for id in PhoneAlarmID.byWeekday.values where !ringing.contains(id) {
+            for id in PhoneAlarmID.byWeekday.values {
                 cancel(id)
             }
         }
@@ -115,72 +109,31 @@ enum PhoneAlarm {
         AlarmManager.shared.authorizationState == .authorized
     }
 
-    private static func performApply(_ slots: [Int: Int], mine: Int) async -> ApplyResult {
-        guard mine == generation else { return .superseded }
-        let clean = slots.filter { (1...7).contains($0.key) && (0..<1440).contains($0.value) }
-        if !clean.isEmpty && !isAuthorized { return .nothingScheduled(.notAuthorized) }
-        let current: [Alarm]
-        do {
-            current = try AlarmManager.shared.alarms
-        } catch {
-            if clean.isEmpty {
-                for id in PhoneAlarmID.byWeekday.values { cancel(id) }
-                return .nothingScheduled(.empty)
-            }
-            return .nothingScheduled(.failed)
-        }
-        guard mine == generation else { return .superseded }
-        if clean.isEmpty {
-            for id in PhoneAlarmID.byWeekday.values where current.contains(where: { $0.id == id }) {
-                guard mine == generation else { return .superseded }
-                cancel(id)
-            }
-            return .nothingScheduled(.empty)
-        }
-
+    private static func performApply(_ slots: [Int: PhoneAlarmPlan.Ring], mine: Int) async -> ApplyResult {
+        guard !slots.isEmpty else { return .nothingScheduled(.empty) }
+        guard isAuthorized else { return .nothingScheduled(.notAuthorized) }
+        guard let current = try? AlarmManager.shared.alarms else { return .nothingScheduled(.failed) }
         var failed = false
         for day in 1...7 {
             guard mine == generation else { return .superseded }
             guard let id = PhoneAlarmID.byWeekday[day] else { continue }
             let existing = current.first { $0.id == id }
-            guard let minuteOfDay = clean[day] else {
-                if existing != nil { cancel(id) }
-                continue
-            }
-            let hour = minuteOfDay / 60
-            let minute = minuteOfDay % 60
+            // An unchanged alarm is left alone, also while it rings. Only a new time, set by hand, replaces one.
             if let existing {
-                // A ring in progress stays until its weekday leaves the plan.
-                if existing.state == .alerting { continue }
-                if scheduleMatches(existing, hour: hour, minute: minute, day: day) { continue }
-            }
-            switch lookup(id) {
-            case .found(let fresh) where fresh.state == .alerting:
-                continue
-            case .found(let fresh) where scheduleMatches(fresh, hour: hour, minute: minute, day: day):
-                continue
-            case .unavailable:
-                failed = true
-                continue
-            case .found:
+                if let ring = slots[day], scheduleMatches(existing, ring) { continue }
                 cancel(id)
-            case .absent:
-                break
             }
-            do {
-                try await schedule(id: id, hour: hour, minute: minute, day: day)
-            } catch {
-                failed = true
-            }
+            guard let ring = slots[day] else { continue }
+            do { try await schedule(id: id, ring) } catch { failed = true }
         }
         guard mine == generation else { return .superseded }
         return failed ? .nothingScheduled(.failed) : .scheduledAll
     }
 
-    private static func schedule(id: UUID, hour: Int, minute: Int, day: Int) async throws {
-        guard let weekday = localeWeekday(day) else { return }
+    private static func schedule(id: UUID, _ ring: PhoneAlarmPlan.Ring) async throws {
+        guard let weekday = localeWeekday(ring.weekday) else { return }
         let relative = Alarm.Schedule.Relative(
-            time: Alarm.Schedule.Relative.Time(hour: hour, minute: minute),
+            time: Alarm.Schedule.Relative.Time(hour: ring.minute / 60, minute: ring.minute % 60),
             repeats: .weekly([weekday]))
         let attributes = AlarmAttributes<PhoneAlarmMetadata>(
             presentation: AlarmPresentation(
@@ -192,29 +145,12 @@ enum PhoneAlarm {
         _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration)
     }
 
-    private static func scheduleMatches(_ alarm: Alarm, hour: Int, minute: Int, day: Int) -> Bool {
-        guard let weekday = localeWeekday(day) else { return false }
+    private static func scheduleMatches(_ alarm: Alarm, _ ring: PhoneAlarmPlan.Ring) -> Bool {
+        guard let weekday = localeWeekday(ring.weekday) else { return false }
         guard alarm.countdownDuration == nil, case .relative(let relative) = alarm.schedule else { return false }
-        guard relative.time.hour == hour, relative.time.minute == minute else { return false }
+        guard relative.time.hour * 60 + relative.time.minute == ring.minute else { return false }
         guard case .weekly(let days) = relative.repeats else { return false }
         return days == [weekday]
-    }
-
-    private enum Lookup {
-        case found(Alarm)
-        case absent
-        case unavailable
-    }
-
-    private static func lookup(_ id: UUID) -> Lookup {
-        let alarms: [Alarm]
-        do {
-            alarms = try AlarmManager.shared.alarms
-        } catch {
-            return .unavailable
-        }
-        if let alarm = alarms.first(where: { $0.id == id }) { return .found(alarm) }
-        return .absent
     }
 
     private static func cancel(_ id: UUID) {

@@ -110,7 +110,13 @@ final class NightReachRecorder {
     /// The next strap alarm as `applySmartAlarm` armed it, kept so a start by iOS in the middle of the night knows it.
     var alarmTs: Int? {
         get { defaults.object(forKey: Self.alarmKey) as? Int }
-        set { defaults.set(newValue, forKey: Self.alarmKey) }
+        set {
+            guard newValue != alarmTs else { return }
+            defaults.set(newValue, forKey: Self.alarmKey)
+            // An alarm that was moved before it rang leaves no half-counted night behind.
+            let now = Int(Date().timeIntervalSince1970)
+            nights.removeAll { $0.alarmTs > now && $0.alarmTs != newValue }
+        }
     }
 
     /// Whether the test holds the strap's stream open.
@@ -119,12 +125,15 @@ final class NightReachRecorder {
         set { defaults.set(newValue, forKey: Self.holdingKey) }
     }
 
-    func beginHold(now: Date = Date()) {
-        holding = true
+    /// Writes down that the stream is open for tonight's alarm. True the first time for each alarm.
+    func beginHold(now: Date = Date()) -> Bool {
         guard let alarmTs, let minute = NightReach.minute(of: now, before: alarmTs),
-              let index = nights.firstIndex(where: { $0.alarmTs == alarmTs }), nights[index].heldFrom == nil else { return }
+              let index = nights.firstIndex(where: { $0.alarmTs == alarmTs }), nights[index].heldFrom == nil
+        else { return false }
+        holding = true
         nights[index].heldFrom = minute
         save()
+        return true
     }
 
     func wantsHeartRate(now: Date = Date()) -> Bool {

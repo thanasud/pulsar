@@ -536,6 +536,27 @@ final class CoachBackupTests: XCTestCase {
         XCTAssertEqual(try readConversations(from: targetDir).map(\.id), [incoming.id])
     }
 
+    func testDigestStaysWhenItsChatIsTooOldToKeep() throws {
+        let summary = "Easy cycling helps knee recovery."
+        let targetDir = tmp.appendingPathComponent("old-chat", isDirectory: true)
+        try writeConversations([CoachConversation(title: "Digest", updatedAt: Date(), summary: summary, archived: true)],
+                               to: targetDir)
+        try writeConversations([CoachConversation(title: "Old chat", updatedAt: Date().addingTimeInterval(-400 * 86_400),
+                                                  messages: [ChatMessage(role: .user, text: "hi")], summary: summary)],
+                               to: tmp)
+        let payload = try XCTUnwrap(CoachBackup.chatsSnapshot(supportDirectory: tmp))
+        let defaults = try freshDefaults()
+        defaults.set(30, forKey: CoachChatPrefs.keepDaysKey)
+        XCTAssertEqual(CoachBackup.applyChats(payload, defaults: defaults, supportDirectory: targetDir), [])
+        XCTAssertEqual(try readConversations(from: targetDir).map(\.title), ["Digest"])
+    }
+
+    func testAPrivateChatLeavesNoDigest() throws {
+        try writeConversations([CoachConversation(title: "Secret", messages: [ChatMessage(role: .user, text: "hi")],
+                                                  summary: "Private matter.", isPrivate: true)], to: tmp)
+        XCTAssertTrue(CoachBackup.conversationDigests(supportDirectory: tmp).isEmpty)
+    }
+
     func testNormalRetentionAndCapLimitsApplyToRestoredChats() throws {
         let now = Date()
         var chats: [CoachConversation] = []
