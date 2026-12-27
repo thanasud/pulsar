@@ -2475,7 +2475,8 @@ struct ForgeTodayView: View {
         let allDays = repo.days
         let todayKey = rings.logicalKey
         let displayDay = rings.todayRow
-        var next = Snapshot()
+        // The day already on screen stays while the scores are read again.
+        var next = snapshot
         next.charge = rings.chargeDisplay
         let firstWeek = FirstWeekLine.line(days: allDays, todayKey: todayKey)
         next.firstWeek = firstWeek?.text
@@ -2487,6 +2488,7 @@ struct ForgeTodayView: View {
         // first read the stored row stands in, so the Effort ring does not wait on the slowest read (item 5).
         next.effortStored = snapshot.effortDay == todayKey ? snapshot.effortStored : rings.effort(live: nil)
         next.ringsReady = true
+        next.ownCharge = nil
         if case .scored(let pct) = rings.charge { next.ownCharge = pct }
         // Rest's night through the snapshot's one resolver (`restCarriedDay`), stamped like a carried Charge.
         next.restCaption = rings.restCarriedDay.map { CarriedRecovery.caption(priorDayKey: $0, todayKey: rings.anchorDay) }

@@ -18,6 +18,7 @@ struct SelfOpeningWindows: ViewModifier {
     let repo: Repository
 
     @Environment(\.scenePhase) private var phase
+    @EnvironmentObject private var router: NavRouter
     /// Used up by the first window, or by whatever else this opening of the app brought; back after the background.
     @State private var mayOpen = true
 
@@ -47,7 +48,8 @@ struct SelfOpeningWindows: ViewModifier {
         #endif
         try? await Task.sleep(nanoseconds: 800_000_000)
         guard !Task.isCancelled else { return }
-        guard isReady, isNothingOpen else { mayOpen = false; return }
+        // A tapped notification opens its own page; no window over it.
+        guard isReady, isNothingOpen, !router.openedByNotification() else { mayOpen = false; return }
         let moments = JournalMomentStore.shared
         let next = await moments.next(repo: repo, isBusy: { !isNothingOpen })
         // Interrupted, by a call or the notification centre: the app coming back starts over.

@@ -69,13 +69,14 @@ struct CoachStreamingText: View {
     private func buildText(from lines: [CoachReplyText.Line]) -> Text {
         let baseFont = Font.system(size: bodySize, weight: .regular)
         let boldFont = Font.system(size: bodySize, weight: .semibold)
-        var combined = Text("")
+        // Verbatim: an empty key is looked up in the whole text table every time the line is measured.
+        var combined = Text(verbatim: "")
         for (lineIdx, line) in lines.enumerated() {
             if lineIdx > 0 {
                 // An empty line is only as high as the finished reply's gap between paragraphs, so nothing moves
                 // when the last word is in.
                 let size: CGFloat = lines[lineIdx - 1].runs.isEmpty ? 4 : bodySize
-                combined = combined + Text("\n").font(.system(size: size))
+                combined = combined + Text(verbatim: "\n").font(.system(size: size))
             }
             for run in line.runs {
                 let font = (run.style == .bold || run.style == .heading) ? boldFont : baseFont

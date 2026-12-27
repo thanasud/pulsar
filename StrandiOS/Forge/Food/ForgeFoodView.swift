@@ -79,9 +79,8 @@ struct ForgeFoodView: View {
 
     var body: some View {
         ScrollView {
-            // Lazy: the page built every section at once, below the fold included, and its first opening was
-            // the longest hang left in the iPhone trace of 2026-12-19 (1.1 s).
-            LazyVStack(alignment: .leading, spacing: 16) {
+            // Not lazy: a lazy stack re-measured the day for ever after a scroll, and the app stood still.
+            VStack(alignment: .leading, spacing: 16) {
                 if let onProfile {
                     // No day beside the title: the day row right below already names it, and two readouts of one
                     // fact must not be able to disagree.

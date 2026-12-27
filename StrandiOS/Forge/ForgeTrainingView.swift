@@ -145,11 +145,12 @@ struct ForgeTrainingView: View {
                         case .history:
                             history.transition(.fadeIn)
                         }
-                        ForgeAllInFooter(tab: .training, groups: ForgeAllIn.groups(.training, actions: [.trainingSettings: { settingsOpen = true }]))
                     }
                     .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: page)
                     .padding(.horizontal, 16)
                     .offset(x: pageShift)
+                    ForgeAllInFooter(tab: .training, groups: ForgeAllIn.groups(.training, actions: [.trainingSettings: { settingsOpen = true }]))
+                        .padding(.horizontal, 16)
                 }
                 .padding(.top, 6)
                 .padding(.bottom, 32)
