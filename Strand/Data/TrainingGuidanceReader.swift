@@ -235,7 +235,8 @@ enum TrainingGuidanceReader {
         if advice.state != .waitingForNight {
             // Only change stored minutes when first stored or replaced for growth, so gradual growth accumulates.
             let replacedForGrowth = given != nil && nightGrew && computed.state == .ready
-            let keptMinutes = (given == nil || replacedForGrowth) ? todayRow?.totalSleepMin : stored?.sleptMinutes
+            let keptMinutes = replacedForGrowth ? todayRow?.totalSleepMin
+                                                : (stored?.sleptMinutes ?? todayRow?.totalSleepMin)
             TrainingGuidanceAdviceStore.save(advice, day: today, sleptMinutes: keptMinutes, defaults: defaults)
         }
         let spared = BodyCare.active(options.bodyCare, today: today)

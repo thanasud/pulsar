@@ -324,7 +324,9 @@ extension AICoachEngine {
            await repo.wearerIsUp(now: now, defaults: defaults) {
             // Stamped before the call so a failure never retries; lastDayKey and failure count stay untouched.
             defaults.set(today, forKey: CoachDailyLetters.morningRewrittenKey)
-            return await writeDailyLetter(.morning, now: now, previous: previous, defaults: defaults)
+            // The newest earlier letter is the one being replaced: "do not repeat it" must not apply to it.
+            return await writeDailyLetter(.morning, now: now, previous: Array(previous.dropFirst()), replacing: true,
+                                          defaults: defaults)
         }
         if CoachDailyLetters.isEnabled(.evening, defaults: defaults),
            CoachDailyLetters.eveningDue(now: now, start: eveningStart,
@@ -359,7 +361,7 @@ extension AICoachEngine {
     /// after-workout notes and the last letters; every paragraph checked against what it was written from. The
     /// morning letter also becomes the day's brief in the chat and the line on Today, the evening letter the evening
     /// recap, so the timeline and the letter say the same.
-    func writeDailyLetter(_ kind: CoachDailyLetters.Kind, now: Date, previous: [String],
+    func writeDailyLetter(_ kind: CoachDailyLetters.Kind, now: Date, previous: [String], replacing: Bool = false,
                           defaults: UserDefaults = .standard) async -> CoachDailyLetters.Draft? {
         let day = LogicalDay.key(now)
         let context = await buildFullContext()
@@ -397,7 +399,7 @@ extension AICoachEngine {
         let messageText = (kind == .morning ? String(localized: "Today's brief")
                                              : String(localized: "Evening recap")) + "\n\n" + text
         let message: ChatMessage
-        if kind == .morning,
+        if replacing,
            let convo = conversations.first(where: { $0.messages.contains {
                $0.role == .assistant && $0.origin == .brief && LogicalDay.key($0.date) == day
            }}),

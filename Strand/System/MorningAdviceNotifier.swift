@@ -18,7 +18,9 @@ enum MorningAdviceNotifier {
         let now = Date()
         let hour = Calendar.current.component(.hour, from: now)
         guard hour >= 5, hour < 12 else { return }
-        guard await repo.wearerIsUp(now: now, defaults: defaults) else { return }
+        // Asked again after the read: another refresh may have sent it meanwhile.
+        guard await repo.wearerIsUp(now: now, defaults: defaults),
+              defaults.string(forKey: TrainingGuidancePrefs.morningAdviceDayKey) != guidance.today else { return }
         // The day's one training budget and the night decide (`TrainingNotificationPolicy`). Only a sent advice or
         // one the budget or the mode ruled out is done for the day; one the sleep window, the wind-down or the
         // quiet hours held back is asked again on the next pass (`Decision.settles`).
