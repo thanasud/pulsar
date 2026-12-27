@@ -231,19 +231,12 @@ private struct DevicesContent: View {
             } else if model.whoopFoldOffered {
                 whoopFoldOffer
             }
-<<<<<<< HEAD
-            DeviceSyncStatusCard(hasStrap: activeDevices.contains { $0.status == .active && SourceCoordinator.isWhoop($0) })
-                // #1300 tier 2: compute the two-strap comparison off the giant body-modifier chain (attaching
-                // .task to the whole `body` tips the iOS type-check budget on this already-heavy view).
-                .task(id: activeDevices.count) { await loadStrapCompare() }
-=======
             // Records from before a strap was paired, whatever became of that strap since.
             OlderStrapRecordsCard(place: .devices)
             DeviceSyncStatusCard()
             SettingsSubGroup {
                 SettingsSubLink(title: "Strap Health", hint: Text("Last night, skin contact, clock and battery")) { StrapHealthView() }
             }
->>>>>>> v13.2.0-dx
             // UPPERCASE overline section header, matching the liquid Today. Counts the paired bands so the
             // multi-WHOOP reality reads at a glance.
             sectionHead(NoopVisualStyle.skin == .forge ? "Your bands" : "YOUR BANDS", trailing: activeDevices.count == 1
@@ -869,13 +862,8 @@ private struct DeviceSyncStatusCard: View {
 // MARK: - Device card pill state (pure, testable)
 
 /// The device card's state-pill label/tone/pulsing, as a priority-ordered pure decision (#221): archived
-<<<<<<< HEAD
-/// beats everything; on the active card, reconnecting > bond-refused > live > not connected; a non-active
-/// card is "Paired". The order mirrors the Kotlin `devicePillState` in DevicesScreen.kt (see
-=======
 /// beats everything; on the active card, reconnecting > bond-refused > live > strap without a link > plain
 /// active (`expectsLink` is false for an import or a watch, in use without one); a non-active card is "Paired". Mirrors the Kotlin `devicePillState` in DevicesScreen.kt exactly (see
->>>>>>> v13.2.0-dx
 /// `DevicePillStateTests` / the Kotlin `DevicePillStateTest`), so a future edit to either side can't
 /// silently reorder "Connected · not paired" vs "Active · Live" without a test catching it. The last word differs:
 /// here a device without a link says so, and only one that never has a link (`hasLink`, an Apple Watch) is "In use".
@@ -886,16 +874,6 @@ struct DevicePillState: Equatable {
     var showsDot: Bool = true
 
     static func resolve(isArchived: Bool, isActive: Bool, isReconnecting: Bool,
-<<<<<<< HEAD
-                         bondRefused: Bool, isLiveConnected: Bool, hasLink: Bool = true) -> DevicePillState {
-        if isArchived { return DevicePillState(label: "Removed", tone: .neutral, showsDot: false) }
-        guard isActive else { return DevicePillState(label: "Paired", tone: .neutral) }
-        if isReconnecting { return DevicePillState(label: "Reconnecting…", tone: .warning, pulsing: true) }
-        if bondRefused { return DevicePillState(label: "Connected · not paired", tone: .warning) }
-        if isLiveConnected { return DevicePillState(label: "Active · Live", tone: .positive, pulsing: true) }
-        return hasLink ? DevicePillState(label: "Not connected", tone: .neutral)
-            : DevicePillState(label: "In use", tone: .positive)
-=======
                          bondRefused: Bool, isLiveConnected: Bool,
                          expectsLink: Bool = false) -> DevicePillState {
         if isArchived { return DevicePillState(label: String(localized: "Removed"), tone: .neutral, showsDot: false) }
@@ -906,7 +884,6 @@ struct DevicePillState: Equatable {
         // A green "Active" on the strap in use read as "connected" while nothing came in (tester, 2026-12-24).
         if expectsLink { return DevicePillState(label: String(localized: "Not connected"), tone: .warning) }
         return DevicePillState(label: String(localized: "Active"), tone: .positive)
->>>>>>> v13.2.0-dx
     }
 }
 
@@ -1232,12 +1209,8 @@ private struct DeviceCard: View {
     private var pillState: DevicePillState {
         DevicePillState.resolve(isArchived: device.status == .archived, isActive: isActive,
                                  isReconnecting: isReconnecting, bondRefused: bondRefused,
-<<<<<<< HEAD
-                                 isLiveConnected: isLiveConnected, hasLink: device.sourceKind != .liveAppleWatch)
-=======
                                  isLiveConnected: isLiveConnected,
                                  expectsLink: SourceCoordinator.isWhoop(device))
->>>>>>> v13.2.0-dx
     }
 
     private var statePill: some View {

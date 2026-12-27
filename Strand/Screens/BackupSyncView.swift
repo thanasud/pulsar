@@ -247,22 +247,16 @@ struct BackupSyncView: View {
                 title: "Other files",
                 note: Text("Import replaces everything on \(Platform.deviceNounPhrase). The file is not encrypted.")
             ) {
-<<<<<<< HEAD
-                backupActionRow("Export…", .exporting, "Exporting…", systemImage: "square.and.arrow.up") { runExport() }
-                backupActionRow("Import…", .importing, "Importing…", systemImage: "square.and.arrow.down") { runImport() }
-                backupActionRow("Export CSV…", .exportingCSV, "Exporting…", systemImage: "tablecells") { runCsvExport() }
-=======
                 // Every action here is the water topic, so each but the first names a free hue: no colour twice.
-                backupActionRow("Export…", systemImage: "square.and.arrow.up") { runExport() }
-                backupActionRow("Import…", systemImage: "square.and.arrow.down", hue: .blue) { runImport() }
+                backupActionRow("Export…", .exporting, "Exporting…", systemImage: "square.and.arrow.up") { runExport() }
+                backupActionRow("Import…", .importing, "Importing…", systemImage: "square.and.arrow.down", hue: .blue) { runImport() }
                 // Everything as readable files, for keeping and reading rather than for moving (package E).
                 NavigationLink(destination: ExportEverythingView()) {
                     SettingsLinkLabel(icon: SettingsIcon("doc.zipper", hue: .indigo), title: Text("Export everything"),
                                       info: Text("Every kind of record as a file you can open, in one ZIP."))
                 }
                 .buttonStyle(.plain)
-                backupActionRow("Export CSV…", systemImage: "tablecells", hue: .green) { runCsvExport() }
->>>>>>> v13.2.0-dx
+                backupActionRow("Export CSV…", .exportingCSV, "Exporting…", systemImage: "tablecells", hue: .green) { runCsvExport() }
             }
             .disabled(busy)
         }
@@ -356,21 +350,15 @@ struct BackupSyncView: View {
     }
 
     /// One action row at the bottom, as Settings listed them before they moved here.
-<<<<<<< HEAD
     private func backupActionRow(_ title: LocalizedStringKey, _ kind: BusyAction, _ word: LocalizedStringKey,
-                                 systemImage: String, action: @escaping () -> Void) -> some View {
+                                 systemImage: String, hue: AppleInspiredColorRole? = nil,
+                                 action: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space1) {
             Button(action: action) {
-                SettingsLinkLabel(icon: SettingsIcon(systemImage), title: Text(busyAction == kind ? word : title))
+                SettingsLinkLabel(icon: SettingsIcon(systemImage, hue: hue), title: Text(busyAction == kind ? word : title))
             }
             .buttonStyle(.plain)
             if busyAction == kind { runningNote }
-=======
-    private func backupActionRow(_ title: LocalizedStringKey, systemImage: String, hue: AppleInspiredColorRole? = nil,
-                                 action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            SettingsLinkLabel(icon: SettingsIcon(systemImage, hue: hue), title: Text(title))
->>>>>>> v13.2.0-dx
         }
     }
 
@@ -744,11 +732,8 @@ struct BackupSyncView: View {
         pendingRestore = nil
         begin(.restoring(snap.name))
         Task {
-<<<<<<< HEAD
             defer { busyAction = nil }   // any exit, incl. cancellation — see chooseFolder
-=======
-            defer { busy = false }   // any exit, incl. cancellation — see chooseFolder
-            // The copy of what NOOP holds now, before anything is replaced (package E). Without it nothing runs
+            // The copy of what Pulsar holds now, before anything is replaced (package E). Without it nothing runs
             // unless the wearer says so.
             if withSafetyCopy,
                case .failed(let why) = await RestoreSafetyCopy.write(checkpoint: { await model.repo.checkpointForBackup() }) {
@@ -758,7 +743,6 @@ struct BackupSyncView: View {
             }
             // No copy for this restore: one an earlier attempt left must not become its undo.
             if !withSafetyCopy { RestoreSafetyCopy.dropUnused() }
->>>>>>> v13.2.0-dx
             // The restore is synchronous file I/O; run it off the main actor so the UI stays responsive
             // for a large store, then report on the main actor.
             let result = await Task.detached(priority: .userInitiated) {
@@ -842,14 +826,11 @@ struct BackupSyncView: View {
         }
     }
 
-<<<<<<< HEAD
-    private func runImport(allowOversize: Bool = false) {
-        begin(.importing)
-=======
     private func runImport(allowOversize: Bool = false, withSafetyCopy: Bool = true) {
-        busy = true
+        begin(.importing)
         lastImportOversize = allowOversize
         Task {
+            defer { busyAction = nil }
             let result = await DataBackup.runImport(
                 allowOversize: allowOversize,
                 safetyCheckpoint: withSafetyCopy ? { await model.repo.checkpointForBackup() } : nil)
@@ -859,10 +840,9 @@ struct BackupSyncView: View {
 
     /// Puts back the copy from before the last restore.
     private func runUndo() {
-        busy = true
->>>>>>> v13.2.0-dx
+        begin(.importing)
         Task {
-            defer { busy = false }
+            defer { busyAction = nil }
             let result = await Task.detached(priority: .userInitiated) { RestoreSafetyCopy.undo() }.value
             undoOffer = RestoreSafetyCopy.offer()
             switch result {
