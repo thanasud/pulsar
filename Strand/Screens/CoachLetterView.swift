@@ -16,13 +16,10 @@ struct CoachLetterView: View {
     @ObservedObject private var updates = UpdateStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var opened = false
-<<<<<<< HEAD
     @State private var answering = false
     @State private var answerFailed = false
-=======
     /// "Doesn't fit", as the conversation ledger holds it for this letter (forge rounds 2026-12-17, item 3).
     @State private var misfit = false
->>>>>>> v13.2.0-dx
 
     /// The letter as the inbox holds it now: the coach's words written after the page opened replace the app's.
     private var live: AppMessage { updates.messageInbox.messages.first { $0.id == message.id } ?? message }

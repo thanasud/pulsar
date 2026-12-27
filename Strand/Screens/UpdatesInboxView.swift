@@ -23,14 +23,11 @@ struct UpdatesInboxView: View {
     @State private var planChecks = PlanChecks()
     /// The letter open as a page (`CoachLetterView`), over the inbox.
     @State private var openLetter: AppMessage?
-<<<<<<< HEAD
     /// Waiting items are loaded before the inbox chooses empty or the list, so it does not open empty and then grow.
     @State private var inboxReady = false
-=======
     /// The year letter asked for here (`YearLetterDelivery.onDemand`): building, or too few days to write one.
     @State private var yearLetterLoading = false
     @State private var yearLetterMissing = false
->>>>>>> v13.2.0-dx
 
     private var unread: [UpdateItem] { updateStore.sortedItems.filter { !$0.read } }
     private var read: [UpdateItem] { updateStore.sortedItems.filter { $0.read } }
@@ -54,13 +51,8 @@ struct UpdatesInboxView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .noopSheetPresentation(largeFirst: true)
         #endif
-        // Today's backdrop, so lowering Card transparency reveals the same photo or day-cycle scene here
-        // as on Today, instead of a plain canvas that made the cards look as if the setting did nothing.
-<<<<<<< HEAD
+        // Plain canvas backdrop kept by Pulsar so letter text stays readable.
         .background(StrandPalette.surfaceBase.ignoresSafeArea())
-=======
-        .background { UpdatesInboxBackdrop() }
->>>>>>> v13.2.0-dx
         .onAppear { updateStore.pruneExpired() }
         #if os(iOS)
         .fullScreenCover(item: $openLetter) { letterPage($0) }
@@ -734,39 +726,6 @@ enum TodayCardDismissal {
     static func flagKey(_ cardID: String) -> String { "noop.todayCard.\(cardID).dismissed" }
 }
 
-<<<<<<< HEAD
-=======
-/// The inbox's page backdrop: the custom background photo when one is set, else the day-cycle scene
-/// when that switch is on, else the plain canvas. The same order Today uses.
-private struct UpdatesInboxBackdrop: View {
-    @AppStorage(SceneBackgroundPrefs.enabledKey) private var showDayCycleBackground = SceneBackgroundPrefs.defaultEnabled
-    @AppStorage(SkyBehindCardsPrefs.enabledKey) private var skyBehindCards = false
-    @ObservedObject private var backgroundStore = BackgroundImageStore.shared
-
-    var body: some View {
-        #if os(iOS)
-        // Letters are pages of small text: over the day-cycle mountains they could not be read (photo round
-        // 2026-12-22). The new design's own page ground, which still carries the wearer's photo when one is set.
-        if NoopVisualStyle.skin == .forge { ForgeSharedScreenBackground().ignoresSafeArea() } else { scene }
-        #else
-        scene
-        #endif
-    }
-
-    private var scene: some View {
-        ZStack(alignment: .top) {
-            StrandPalette.surfaceBase
-            if backgroundStore.isActive {
-                BackgroundImageBackdrop(veil: true)
-            } else if showDayCycleBackground {
-                SceneScreenBackground(height: skyBehindCards ? 1100 : 600)
-            }
-        }
-        .ignoresSafeArea()
-    }
-}
-
->>>>>>> v13.2.0-dx
 /// An inbox entry stores its words as written, in the language of that moment (an entry from before a translation
 /// existed, or from before the wearer switched language, kept its English). When the stored text is itself a
 /// catalogue key, it is shown in the current language; any other text, a coach's own words, stays as it is.

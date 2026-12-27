@@ -85,14 +85,9 @@ struct YourDataView: View {
             autoBackup: FolderBackup.autoEnabled,
             hevyConnected: HevyCredentials.isConnected,
             hevyAutoSync: HevySyncState.isEnabled,
-<<<<<<< HEAD
             projectSharing: false,
-            updateCheck: UpdateWatch.isEnabled)
-=======
-            projectSharing: ProjectSharing.standard.isOn,
             updateCheck: UpdateWatch.isEnabled,
             weather: weatherOn)
->>>>>>> v13.2.0-dx
         #if os(iOS)
         given.healthWriteBack = health.auth == .authorized
         given.shortcutsExport = UserDefaults.standard.bool(forKey: ShortcutHealthExport.enabledKey)
@@ -128,10 +123,6 @@ struct YourDataView: View {
             #endif
         case .hevy: link(label) { DataSourcesView() }
         case .updateCheck: link(label) { SettingsPageDestination(page: .about, belowDeclaringScreen: true) }
-<<<<<<< HEAD
-        // The exports by hand sit on the page this one was opened from.
-        case .manualExport, .projectSharing: label
-=======
         case .weather:
             #if os(iOS)
             link(label) { WeatherSettingsView() }
@@ -140,7 +131,7 @@ struct YourDataView: View {
             #endif
         // The readable export of everything; the backup file itself sits on the Backup page.
         case .manualExport: link(label) { ExportEverythingView() }
->>>>>>> v13.2.0-dx
+        case .projectSharing: label
         }
     }
 
