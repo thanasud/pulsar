@@ -17,7 +17,7 @@ final class HealthEnergySourceTests: XCTestCase {
             sourceName: "NOOP", bundleIdentifier: "com.noop", productType: nil,
             isCurrentApp: true), .noop)
         XCTAssertEqual(HealthKitBridge.energySourceKind(
-            sourceName: "Rhova", bundleIdentifier: "com.thanasud.rhova", productType: "iPhone17,1",
+            sourceName: "Rhova", bundleIdentifier: "com.rhova.app", productType: "iPhone17,1",
             isCurrentApp: false), .noop)
         XCTAssertEqual(HealthKitBridge.energySourceKind(
             sourceName: "Jane’s iPhone", bundleIdentifier: "com.apple.health",

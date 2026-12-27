@@ -30,7 +30,7 @@ if [ -f "$SECRETS" ]; then
   P="$(sed -n 's/^[[:space:]]*BUNDLE_ID_PREFIX[[:space:]]*=[[:space:]]*\([^[:space:]]*\).*/\1/p' "$SECRETS" | tail -1)"
   [ -n "$P" ] && PREFIX="$P"
 fi
-BUNDLE="$PREFIX.rhova"
+BUNDLE="$PREFIX.app"
 PACKAGE="io.github.dx23876.noop.debug"
 ACTIVITY="com.noop.ui.MainActivity"
 WAIT=6

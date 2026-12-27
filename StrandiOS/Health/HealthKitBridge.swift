@@ -3507,7 +3507,7 @@ final class HealthKitBridge: ObservableObject {
         if isCurrentApp { return .noop }
         let joined = [sourceName, bundleIdentifier, productType]
             .compactMap { $0?.lowercased() }.joined(separator: " ")
-        if joined.contains("noop") || joined.contains("com.thanasud.") { return .noop }
+        if joined.contains("noop") || joined.contains("com.thanasud.") || joined.contains("com.rhova.") { return .noop }
         if joined.contains("watch") { return .appleWatch }
         if joined.contains("iphone") || joined.contains("phone") { return .iPhone }
         return joined.isEmpty ? .unknown : .thirdParty

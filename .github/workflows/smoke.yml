@@ -19,7 +19,7 @@ jobs:
         config: [Release, Debug]
     env:
       CONFIG: ${{ matrix.config }}
-      APP_ID: com.thanasud.rhova
+      APP_ID: com.rhova.app
     steps:
       - uses: actions/checkout@v5
 
@@ -102,7 +102,7 @@ jobs:
             sleep "$t"; xcrun simctl io "$SIM" screenshot "$OUT/$CONFIG-$t.png"
           done
           xcrun simctl spawn "$SIM" log show --last 5m --style compact \
-            --predicate 'process == "NOOPWidgets" OR (process == "chronod" AND eventMessage CONTAINS "com.thanasud")' \
+            --predicate 'process == "NOOPWidgets" OR (process == "chronod" AND eventMessage CONTAINS "com.rhova")' \
             > "$OUT/$CONFIG-widgets.log" 2>&1 || true
           cp ~/Library/Logs/DiagnosticReports/{Rhova,NOOPWidgets}*.ips "$OUT/" 2>/dev/null || true
           ls -la "$OUT"

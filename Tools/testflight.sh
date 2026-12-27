@@ -25,7 +25,7 @@ case "$MODE" in
   *) echo "unknown mode: $MODE" >&2; exit 1 ;;
 esac
 
-"$(dirname "$0")/check_pulsar_ipa.sh" "$IPA" com.thanasud
+"$(dirname "$0")/check_pulsar_ipa.sh" "$IPA" com.rhova
 
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/pulsar-testflight.XXXXXX")
 trap 'rm -rf "$STAGE"' EXIT

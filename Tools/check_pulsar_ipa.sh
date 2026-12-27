@@ -5,7 +5,7 @@
 # Assets.car icons and image count, stripped symbol count, and size breakdown.
 #
 # Usage:
-#   Tools/check_pulsar_ipa.sh path/to/Rhova-13.1.2.ipa com.thanasud
+#   Tools/check_pulsar_ipa.sh path/to/Rhova-13.1.2.ipa com.rhova
 
 set -euo pipefail
 
@@ -44,7 +44,7 @@ plist_get() {
 
 APP_ID=$(plist_get "$APP/Info.plist" CFBundleIdentifier)
 WIDGET_ID=$(plist_get "$WIDGET/Info.plist" CFBundleIdentifier)
-EXPECTED_APP_ID="${PREFIX}.rhova"
+EXPECTED_APP_ID="${PREFIX}.app"
 
 [[ "$APP_ID" == "$EXPECTED_APP_ID" ]] || {
   echo "App CFBundleIdentifier '$APP_ID' != expected '$EXPECTED_APP_ID'" >&2

@@ -177,7 +177,7 @@ jobs:
 
       # After the uploads, so a file that fails the check can still be looked at. Nothing is published before it.
       - name: Check the IPA
-        run: Tools/check_pulsar_ipa.sh "$IPA" com.thanasud
+        run: Tools/check_pulsar_ipa.sh "$IPA" com.rhova
 
   publish:
     name: Publish the release

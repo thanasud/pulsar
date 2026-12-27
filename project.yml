@@ -42,7 +42,7 @@ settings:
     # at runtime via the AppGroupIdentifier Info.plist key (WidgetSnapshot.suiteName) so the value is
     # never hard-coded in Swift. Built from $(BUNDLE_ID_PREFIX) (see Config/BundleId.xcconfig) — set
     # BUNDLE_ID_PREFIX in a gitignored Config/BundleIdSecrets.xcconfig to build under your own Apple ID.
-    APP_GROUP_ID: group.$(BUNDLE_ID_PREFIX).rhova
+    APP_GROUP_ID: group.$(BUNDLE_ID_PREFIX).app
     # Build for both Apple Silicon and Intel so the release runs on every Mac.
     ARCHS: "$(ARCHS_STANDARD)"
   configs:
@@ -439,8 +439,8 @@ targets:
       base:
         # NOOP Forge fork: the prefix comes from $(BUNDLE_ID_PREFIX) (Config/BundleId.xcconfig), so set your
         # own in the gitignored Config/BundleIdSecrets.xcconfig to sign under a free Apple ID — no personal
-        # prefix is committed. Clean checkout falls back to com.noopapp → com.noopapp.rhova.
-        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).rhova
+        # prefix is committed. Clean checkout falls back to com.noopapp → com.noopapp.app.
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app
         # The bundle and executable are "NOOP Forge.app", matching the display name. They were "NOOP Staging",
         # a leftover of the staging identity, and Apple Health listed a Feather-signed install under that
         # name (ryanbr/noop#2514, fixed upstream by renaming). The module name stays NOOP_Staging so the
@@ -553,7 +553,7 @@ targets:
           - $(APP_GROUP_ID)
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).rhova.widgets
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app.widgets
         PRODUCT_NAME: NOOPWidgets
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -609,7 +609,7 @@ targets:
         # Pairs this watch app to the iPhone companion (must match NOOPiOS PRODUCT_BUNDLE_IDENTIFIER).
         # Built from the same $(BUNDLE_ID_PREFIX) rather than $(PRODUCT_BUNDLE_IDENTIFIER) because that
         # build setting would resolve to THIS target's own id, not NOOPiOS's.
-        WKCompanionAppBundleIdentifier: $(BUNDLE_ID_PREFIX).rhova
+        WKCompanionAppBundleIdentifier: $(BUNDLE_ID_PREFIX).app
         NSHealthShareUsageDescription: "NOOP reads your heart rate, energy and distance from the Watch sensors to show them live on your wrist during a workout. They stay on your devices."
         NSHealthUpdateUsageDescription: "NOOP saves the workouts you record on your Watch to Health, with heart rate, energy, distance and, outdoors, the route. They stay on your devices."
         NSLocationWhenInUseUsageDescription: "NOOP records the route of an outdoor workout, saved with the workout in Health. It stays on your devices."
@@ -638,7 +638,7 @@ targets:
         # HKLiveWorkoutBuilderDelegate on arm64_32. Keep the required iOS/macOS apps on `complete`, but
         # retain the previous mode for this embedded watch target until that compiler crash is fixed.
         SWIFT_STRICT_CONCURRENCY: minimal
-        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).rhova.watch
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app.watch
         # The bundle FILE is NOOPWatch.app so it doesn't collide with the iPhone app's NOOP.app when it is
         # embedded at NOOP.app/Watch/NOOPWatch.app. The user still sees "NOOP" on the wrist via the
         # CFBundleName / CFBundleDisplayName above.
@@ -702,7 +702,7 @@ targets:
           - $(APP_GROUP_ID)
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).rhova.watch.complications
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).app.watch.complications
         PRODUCT_NAME: NOOPWatchComplications
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "4"
