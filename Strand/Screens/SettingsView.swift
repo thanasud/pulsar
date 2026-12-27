@@ -127,7 +127,6 @@ struct SettingsPageContent: View, Equatable {
     @State var showOversizeRestoreConfirm = false
     @State var oversizeRestoreMessage = ""
 
-    @AppStorage(AppModel.ouraAllDayLiveHRKey) var ouraAllDayLiveHREnabled = false   // item 27
     /// One preference for leading identity icons and primary controls. Data visualisations, functional
     /// glyphs, warnings, and destructive actions retain their own semantic colours.
     @AppStorage(AppleInspiredColorsPrefs.enabledKey) var appleInspiredColors = AppleInspiredColorsPrefs.defaultEnabled
@@ -147,9 +146,6 @@ struct SettingsPageContent: View, Equatable {
     @AppStorage(PuffinExperiment.effortStrengthBonusKey) private var effortStrengthBonusEnabled = false
     /// The add-device assistant's experimental brands (decision 13).
     @AppStorage(PuffinExperiment.experimentalDevicesKey) private var experimentalDevicesEnabled = false
-    /// Lab: a WHOOP 4.0's unconfirmed blood oxygen on the tile (#2945). See
-    /// [PuffinExperiment.whoop4Spo2CandidateKey].
-    @AppStorage(PuffinExperiment.whoop4Spo2CandidateKey) private var whoop4Spo2CandidateEnabled = false
     /// [PuffinExperiment.watchParallelKey]: score the Apple Watch's own days beside the strap's.
     @AppStorage(PuffinExperiment.watchParallelKey) private var watchParallelEnabled = false
     /// [PuffinExperiment.watchEffortFillKey]: fill the gaps between a watch's readings for Effort.
@@ -265,10 +261,6 @@ struct SettingsPageContent: View, Equatable {
     @AppStorage(ActivitySuggestions.walksKey) var activityWalks = true
     @AppStorage(ActivitySuggestions.levelKey) var activityLevelRaw = ActivityCandidates.Level.balanced.rawValue
     @AppStorage(ActivitySuggestions.notificationsKey) var activityNotifications = true
-
-    /// "Journal reminder" (#627, default ON). When ON, Today shows the persistent journal widget
-    /// (last-7-days strip + tap-through). Mirrors the Android `NoopPrefs.KEY_JOURNAL_REMINDER_ENABLED`.
-    @AppStorage(PuffinExperiment.journalReminderKey) var journalReminderEnabled = true
 
     /// Opt-in "Keep screen on during a workout" (default OFF, #703). When ON, the live-workout view
     /// holds the screen awake while a manual recording is running so you can glance at your live HR
@@ -504,12 +496,6 @@ struct SettingsPageContent: View, Equatable {
             #else
             EmptyView()
             #endif
-        case .selfHostedPush:
-            #if os(iOS)
-            SelfHostedPushSettingsView()
-            #else
-            EmptyView()
-            #endif
         }
     }
 
@@ -613,25 +599,14 @@ struct SettingsPageContent: View, Equatable {
         case .backup: backupCard
         case .dataConnections: dataConnectionsCard
         case .guides: guidesCard
-        case .testCentre: testCentreCard
         case .diagnostics:
             rawSensorDiagnosticsCard
             #if os(iOS)
             deviceInfoCard
             #endif
-        case .lab:
-            labCard
-            if model.repo.activeDeviceIsOura { ouraAllDayLiveHRCard }
-        case .labWhoop5:
-            if showFiveMGControls {
-                FiveMGSettingsCard(model: model) { title, message in
-                    backupAlertTitle = title
-                    backupAlertMessage = message
-                    showBackupAlert = true
-                }
-            }
+        case .lab: labCard
         case .about: aboutCard
-        case .roadmap, .goals, .batteryRecording, .strapActions, .notifications, .coach, .siri:
+        case .goals, .batteryRecording, .strapActions, .notifications, .coach, .siri:
             EmptyView()
         }
     }
@@ -898,15 +873,6 @@ struct SettingsPageContent: View, Equatable {
                     }
                 labToggle(SettingsIcon("sensor.tag.radiowaves.forward"), "Experimental devices", isOn: $experimentalDevicesEnabled,
                           blurb: "Offers Oura, Amazfit and Zepp, Mi Band and Garmin when you add a device. Best effort and not checked on every model. A device you already added keeps working when this is off.")
-                // Blood oxygen is the heart topic, which VO₂max holds here; pink is its neighbour.
-                labToggle(SettingsIcon("drop.fill", hue: .pink), "Blood oxygen on a WHOOP 4.0", isOn: $whoop4Spo2CandidateEnabled,
-                          blurb: "Shows a blood oxygen value the 4.0 may measure during sleep, marked unconfirmed. It is checked against only a few readings so far. It never counts in a score and is never written to Apple Health.")
-                    .onChangeCompat(of: whoop4Spo2CandidateEnabled) { _ in
-                        Task {
-                            await model.intelligence.reanalyzeHistoryReusingUnchangedDays(triggerLabel: "whoop4-spo2")
-                            await model.repo.refresh()
-                        }
-                    }
                 #if os(iOS)
                 // A device row, but Experimental devices holds blue; cyan is free.
                 labToggle(SettingsIcon("applewatch", hue: .cyan), "Score the watch alongside", isOn: $watchParallelEnabled,
@@ -937,15 +903,6 @@ struct SettingsPageContent: View, Equatable {
                 FormRow(icon: SettingsIcon("bed.double.fill", hue: .purple), label: "Method") { sleepStagingRecipePicker }
                 sleepStagingRecipeExplanation
             }
-            #if os(iOS)
-            // Moved here from Data and backup (decision 13): a one-way export to the wearer's own server, unvalidated.
-            SettingsList {
-                SettingsNavRow(icon: (symbol: "arrow.up.forward.app.fill", id: "selfHostedPush"), topic: .water,
-                               title: "Self-hosted push",
-                               subtitle: "Your data to your own server, meal suggestions back",
-                               route: .selfHostedPush)
-            }
-            #endif
             #if os(iOS) && DEBUG
             SettingsList {
                 Button { showsTileBoard = true } label: {
@@ -1166,16 +1123,8 @@ struct SettingsPageContent: View, Equatable {
                 SettingsNavRow(
                     icon: (symbol: "applewatch", id: "appleHealth"),
                     title: "About Apple Watch data",
-                    subtitle: "Use NOOP with just an Apple Watch. What it's great at, and where it's lighter than a strap.",
+                    subtitle: "Use Pulsar with just an Apple Watch. What it's great at, and where it's lighter than a strap.",
                     route: .appleWatchData
-                )
-
-                // A device row, but "About Apple Watch data" holds blue on the Help page; cyan is free.
-                SettingsNavRow(
-                    icon: (symbol: "list.bullet.rectangle", id: "settings.about"), hue: .cyan,
-                    title: "What each strap can do",
-                    subtitle: "WHOOP 4.0 compared with 5.0 and MG.",
-                    route: .noopLimitations
                 )
             }
         }
@@ -1635,7 +1584,6 @@ struct StepsCalibrationSheet: View {
     /// "let it sync" is right; a 5/MG only streams motion once the experimental deep-data unlock is on, so
     /// the 4.0 advice is futile there and the empty state must say so instead.
     @AppStorage("selectedWhoopModel") private var selectedWhoopModelRaw = WhoopModel.whoop4.rawValue
-    @AppStorage(PuffinExperiment.deepDataKey) private var deepDataEnabled = false
     private var is5MG: Bool { selectedWhoopModelRaw == WhoopModel.whoop5mg.rawValue }
 
     /// The coefficient the slider's max anchors to — generous headroom over whatever the auto-fit found so
@@ -1770,13 +1718,10 @@ struct StepsCalibrationSheet: View {
 
     /// The "what to do" line — 5/MG points at the deep-data toggle (unless it's already on, then just sync).
     private var noMotionAction: String {
-        if is5MG && !deepDataEnabled {
-            return String(localized: "Open NOOP near the strap and let WHOOP 5/MG history finish syncing. The step estimate and calibration fill in once enough stored motion has arrived; the legacy R22 experiment is not required.")
-        }
         if is5MG {
-            return String(localized: "Deep data is on — open NOOP near your strap and let it sync its motion history (a full first-run sync can take a while). Once a day or two of motion lands, your step estimate and the calibration below fill in.")
+            return String(localized: "Open Pulsar near the strap and let WHOOP 5/MG history finish syncing. The step estimate and calibration fill in once enough stored motion has arrived.")
         }
-        return String(localized: "Open NOOP near your strap and let it catch up (a full history sync can take a while on first run). Once a day or two of motion lands, your step estimate and the calibration below will start to fill in.")
+        return String(localized: "Open Pulsar near your strap and let it catch up (a full history sync can take a while on first run). Once a day or two of motion lands, your step estimate and the calibration below will start to fill in.")
     }
 
     /// The current calibration read-out: coefficient, sample days, and a Low/Medium/High confidence —

@@ -81,7 +81,7 @@ extension SettingsPageContent {
                     presentedSheet = .acknowledgements
                 } label: {
                     AboutRowLabel(symbol: "doc.text.magnifyingglass", topic: .journal, title: Text("Acknowledgements"),
-                                  subtitle: Text("Third-party content NOOP uses under its own licence."))
+                                  subtitle: Text("Built on NOOP and NOOP Forge. Licences and credits."))
                 }
                 .buttonStyle(LiquidPressStyle())
                 .accessibilityLabel("Acknowledgements")
@@ -169,34 +169,13 @@ extension SettingsPageContent {
             }
 
             Group {
-                // Project home — NOOP's code, releases, issues and wiki live on GitHub.
-                Link(destination: ProjectLinks.repository) {
-                    // Documentation too, but Acknowledgements holds brown on this page; blue is free.
-                    AboutRowLabel(symbol: "chevron.left.forwardslash.chevron.right", hue: .blue, title: Text("Project home & source"),
-                                  subtitle: Text("GitHub: code, releases, issues and the wiki."), trailing: .external)
-                }
-                .accessibilityLabel("Project home and source code on GitHub")
-
-                // Optional donation link (Ko-fi). A plain browser link: no card, no prompt, no request.
-                Link(destination: ProjectLinks.support) {
-                    AboutRowLabel(symbol: "cup.and.saucer.fill", title: Text("Support the project"),
-                                  subtitle: Text("Optional: buy a coffee on Ko-fi. NOOP stays free either way."),
-                                  trailing: .external)
-                }
-                .accessibilityLabel("Support the project on Ko-fi")
-
-                Text("A standalone companion for your WHOOP. Everything stays on this device: your history, your live stream, your numbers. Nothing is uploaded. NOOP is an independent, experimental project, not the WHOOP app.")
-                    .font(StrandFont.subhead)
-                    .foregroundStyle(StrandPalette.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
                 // Medical disclaimer
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(StrandPalette.statusWarningForeground)
                         .font(.system(size: 13))
                         .accessibilityHidden(true)
-                    Text("NOOP is not a medical device. It is for informational and personal-insight purposes only and is not intended to diagnose, treat, cure or prevent any condition. Talk to a clinician for medical advice.")
+                    Text("Pulsar is not a medical device. It is for informational and personal-insight purposes only and is not intended to diagnose, treat, cure or prevent any condition. Talk to a clinician for medical advice.")
                         .font(StrandFont.footnote)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -209,16 +188,6 @@ extension SettingsPageContent {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .stroke(StrandPalette.statusWarning.opacity(0.25), lineWidth: 1)
                 )
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Built on").strandOverline()
-                    attribution(repo: "johnmiddleton12/my-whoop", note: String(localized: "WHOOP 4.0 protocol"))
-                    attribution(repo: "b-nnett/goose", note: String(localized: "WHOOP 5.0 protocol"))
-                    Text("Open-source BLE reverse-engineering work. Thank you.")
-                        .font(StrandFont.footnote)
-                        .foregroundStyle(StrandPalette.textSecondary)
-                        .padding(.top, 2)
-                }
             }
         }
     }
@@ -231,21 +200,6 @@ extension SettingsPageContent {
         case .failed: return Text("Couldn't check. Try again.")
         case .idle, .available: return nil
         }
-    }
-    func attribution(repo: String, note: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "chevron.right")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(StrandPalette.textTertiary)
-                .accessibilityHidden(true)
-            Text(repo)
-                .font(StrandFont.mono(12))
-                .foregroundStyle(StrandPalette.textPrimary)
-            Text("· \(note)")
-                .font(StrandFont.footnote)
-                .foregroundStyle(StrandPalette.textTertiary)
-        }
-        .accessibilityElement(children: .combine)
     }
 
     // MARK: - iOS reality & diagnostics (iOS-only)
@@ -341,12 +295,11 @@ extension SettingsPageContent {
     var iphoneForgeRows: some View {
         Button { presentedSheet = .diagnostics } label: {
             // A report of the device, not the heart: grey, as nothing else fits on the Help page.
-            SettingsLinkLabel(icon: SettingsIcon("stethoscope", topic: .neutral), title: Text("Diagnostics"),
-                              info: Text("Device, iOS build, Data Protection and sideload status, for bug reports."))
+            SettingsLinkLabel(icon: SettingsIcon("stethoscope", topic: .neutral), title: Text("Diagnostics"))
         }
         .buttonStyle(.plain)
         // A device row, but "About Apple Watch data" holds blue on the Help page; teal is free.
-        SettingsRowLabel(icon: SettingsIcon("iphone", hue: .teal), title: Text("Using NOOP on iPhone"),
+        SettingsRowLabel(icon: SettingsIcon("iphone", hue: .teal), title: Text("Using Pulsar on iPhone"),
                          info: Text(verbatim: iphoneExpectationParagraphs))
         if let days = IOSDiagnostics.capture().expiryDaysRemaining() {
             Text(expiryMessage(days))
