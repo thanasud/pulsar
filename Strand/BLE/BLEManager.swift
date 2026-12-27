@@ -2478,7 +2478,8 @@ public final class BLEManager: NSObject, ObservableObject {
     /// Start a manually stopped 5/MG raw-data session. Returns false when another capture is active.
     @discardableResult
     public func startGroundTruthRawCapture(sessionId: String) -> Bool {
-        guard !rawCaptureInFlight, state.connected, state.encryptedBond, ecgCaptureDeviceId == nil else { return false }
+        guard !rawCaptureInFlight, state.connected, state.encryptedBond, connectSettledSignaled,
+              cmdCharacteristic != nil, ecgCaptureDeviceId == nil else { return false }
         rawCaptureInFlight = true
         send(.startRawData, payload: [0x01], writeType: .withResponse)
         send(.toggleIMUMode,
@@ -2528,7 +2529,7 @@ public final class BLEManager: NSObject, ObservableObject {
               !rawCaptureInFlight, !UserDefaults.standard.bool(forKey: "enableRawCapture"),
               now.timeIntervalSince(rawCaptureStoppedAt) >= 3,
               now.timeIntervalSince(unexpectedImuStopAt) >= 30,
-              state.encryptedBond,
+              state.connected, state.encryptedBond, cmdCharacteristic != nil,
               Whoop5Ecg.r17FromFrame(frame) == nil else { return }
         unexpectedImuStopAt = now
         rawStopOverride = true
@@ -6945,6 +6946,7 @@ extension BLEManager: @preconcurrency CBCentralManagerDelegate {
         // The bond is re-proved per connection. Re-adoption no longer reads this flag (it listens on
         // `readoptionConfirmed`), so the ordering against the publish below is no longer load-bearing.
         state.encryptedBond = false   // re-proved per connection at the genuine-bond site (#69)
+        rawCaptureInFlight = false    // a link entered again without a teardown has no capture running yet
         state.wristEventThisLink = nil   // only a wrist event seen on this link may excuse an empty offload
         // Multi-WHOOP: publish the strap's stable BLE identity so the app can persist it onto the active
         // registry device (it observes this and calls registry.setPeripheralId). Additive observation

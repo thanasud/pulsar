@@ -19,6 +19,7 @@ final class LiftMotionRecorder {
     private var labels: LiftMotionLabels?
     private var activeId: String?
     private var firstStart = 0
+    private var resumedAt = 0
     private var captureLive = false
     private var armFailed = false
     private var saveFailed = false
@@ -31,7 +32,10 @@ final class LiftMotionRecorder {
         // `@Published` sends before the value lands, and the capture checks the values themselves: hop once.
         live.$encryptedBond
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] bonded in if !bonded { self?.captureLive = false } }
+            .sink { [weak self] bonded in
+                // A link can be entered again, and its bond proved again, without settling a second time.
+                if bonded { self?.onLink() } else { self?.captureLive = false }
+            }
             .store(in: &cancellables)
         // Bumped once per connect when the handshake is through, the first moment a command is safe.
         live.$connectSettled
@@ -58,47 +62,67 @@ final class LiftMotionRecorder {
 
     func preferencesChanged() { followSwitch() }
 
-    func finish(_ workout: NativeWorkout) {
-        guard let id = activeId else { return }
+    /// The wearer took a forgotten session up again: it counts as fresh from now.
+    func resumed() {
+        resumedAt = Int(Date().timeIntervalSince1970)
+        followSwitch()
+    }
+
+    /// `draft` names the recording also when nothing was armed since the last launch.
+    func finish(_ workout: NativeWorkout, draft: WorkoutDraft?) {
+        guard let id = activeId ?? draft.map({ Self.sessionId($0.id) }) else { return }
         stopCapture()
-        var labels = self.labels ?? LiftMotionLabels(sessionId: id, startedAtTs: firstStart)
-        if let draft = session?.draft {
+        guard var labels = self.labels ?? load(id) else { return }
+        if let draft {
             _ = labels.update(from: draft, titles: titles(draft), now: workout.endedAt)
         }
         labels.endedAtTs = workout.endedAt
         labels.batteryEnd = batteryPercent
         store.complete(id: id, toMs: Int64(workout.endedAt) * 1_000)
-        labels.coveredSeconds = store.coveredSeconds(id)
+        let covered = store.coveredSeconds(id)
+        guard covered > 0 else {
+            // The strap sent nothing, so there is no motion the labels could belong to.
+            self.labels = nil
+            erase(id)
+            return
+        }
+        labels.coveredSeconds = covered
         self.labels = labels
         save(labels)
     }
 
-    func discard() {
-        let id = activeId
+    func discard(_ draftId: UUID?) {
+        let id = activeId ?? draftId.map(Self.sessionId)
         stopCapture()
         clear()
-        guard let id else { return }
-        if !store.deleteFiles(id) { log("Lift motion: recording files were not deleted") }
-        store.remove(id: id)
-        removeLabels(id)
+        if let id { erase(id) }
     }
 
-    /// Open `lift-` windows left from a previous launch. A window with no labelled set is deleted.
+    /// Open `lift-` windows and label files left from a previous launch. One without a labelled set or without
+    /// motion is deleted.
     func closeStrays(keeping draftIds: Set<UUID>) {
         let keep = Set(draftIds.map(Self.sessionId))
-        for id in store.openWindowIds(prefix: "lift-") where !keep.contains(id) {
-            if var labels = load(id), !labels.sets.isEmpty {
+        let open = store.openWindowIds(prefix: "lift-")
+        for id in open where !keep.contains(id) {
+            let covered = store.coveredSeconds(id)
+            if var labels = load(id), !labels.sets.isEmpty, covered > 0 {
                 let end = labels.sets.map(\.completedAtTs).max() ?? labels.startedAtTs
                 store.complete(id: id, toMs: Int64(end) * 1_000)
                 labels.endedAtTs = end
-                labels.coveredSeconds = store.coveredSeconds(id)
+                labels.coveredSeconds = covered
                 save(labels)
             } else {
-                if !store.deleteFiles(id) { log("Lift motion: a leftover recording was not deleted") }
-                store.remove(id: id)
-                removeLabels(id)
+                erase(id)
             }
         }
+        let known = keep.union(open).union(store.finishedWindowIds(prefix: "lift-"))
+        for id in Self.labelledIds() where !known.contains(id) { removeLabels(id) }
+    }
+
+    private func erase(_ id: String) {
+        if !store.deleteFiles(id) { log("Lift motion: recording files were not deleted") }
+        store.remove(id: id)
+        removeLabels(id)
     }
 
     private func followSwitch() {
@@ -107,8 +131,10 @@ final class LiftMotionRecorder {
             stopCapture()
             return
         }
+        // Called on every change to a preference: once the capture runs, only the device id can matter.
+        if captureLive { return registerWindow() }
         enroll(session)
-        if !captureLive { openAndArm() }
+        openAndArm()
     }
 
     private func onLink() {
@@ -125,14 +151,18 @@ final class LiftMotionRecorder {
                 save(labels)
             }
         }
-        guard let session, wantsCapture(session), !captureLive else { return }
+        guard let session, wantsCapture(session) else { return }
+        if captureLive { return registerWindow() }
         enroll(session)
         openAndArm()
     }
 
+    /// A session nobody touched for hours stops costing strap battery.
     private func wantsCapture(_ session: NativeWorkoutSessionModel) -> Bool {
-        TrainingPreferences.recordMotionWhileLifting && ble.isWhoop5 && !session.isRetrospective
-            && !ActiveSessionController.isStale(session.draft, now: Int(Date().timeIntervalSince1970))
+        let now = Int(Date().timeIntervalSince1970)
+        return TrainingPreferences.recordMotionWhileLifting && ble.isWhoop5 && !session.isRetrospective
+            && (!ActiveSessionController.isStale(session.draft, now: now)
+                || now - resumedAt < ActiveSessionController.staleAfterSeconds)
     }
 
     private var batteryPercent: Int? { live.batteryPct.map { Int($0.rounded()) } }
@@ -158,7 +188,7 @@ final class LiftMotionRecorder {
 
     private func openAndArm() {
         guard let id = activeId, live.connected, live.encryptedBond else { return }
-        store.start(id: id, deviceId: ble.deviceId, fromMs: Int64(firstStart) * 1_000)
+        registerWindow()
         if ble.startGroundTruthRawCapture(sessionId: id) {
             captureLive = true
             armFailed = false
@@ -166,6 +196,13 @@ final class LiftMotionRecorder {
             armFailed = true
             log("Lift motion: capture did not start")
         }
+    }
+
+    /// The strap's id can be adopted while the capture runs, and a window under the old id drops every frame.
+    /// Nothing is written when it is already registered this way.
+    private func registerWindow() {
+        guard let id = activeId else { return }
+        store.start(id: id, deviceId: ble.deviceId, fromMs: Int64(firstStart) * 1_000)
     }
 
     private func stopCapture() {
@@ -180,6 +217,7 @@ final class LiftMotionRecorder {
         labels = nil
         activeId = nil
         firstStart = 0
+        resumedAt = 0
         armFailed = false
         saveFailed = false
     }
@@ -262,6 +300,12 @@ final class LiftMotionRecorder {
             store.remove(id: id)
             if let url = labelFileURL(id) { try? FileManager.default.removeItem(at: url) }
         }
+    }
+
+    private static func labelledIds() -> [String] {
+        guard let folder = labelFileURL("x")?.deletingLastPathComponent() else { return [] }
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "json" }.map { $0.deletingPathExtension().lastPathComponent }
     }
 
     static func labelFileURL(_ id: String) -> URL? {

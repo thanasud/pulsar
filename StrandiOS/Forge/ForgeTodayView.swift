@@ -360,7 +360,7 @@ struct ForgeTodayView: View {
 
     /// Re-read when the day list, today's stored row or the newest coach-initiated note moves, or a return is stale.
     private var reloadKey: String {
-        "\(repo.loaded)|\(foregroundReturns)|\(repo.days.count)|\(repo.today?.day ?? "")|\(repo.today?.strain ?? -1)|\(repo.today?.recovery ?? -1)|\(newestCoachNoteId)|\(coachFeatureEnabled)|\(repo.refreshSeq)|\(repo.hydrationSeq)|\(repo.sleepPresentationRevision)|\(repo.workoutAnnotationRevision)"
+        "\(repo.loaded)|\(foregroundReturns)|\(repo.days.count)|\(repo.today?.day ?? "")|\(repo.today?.strain ?? -1)|\(repo.today?.recovery ?? -1)|\(newestCoachNoteId)|\(coachFeatureEnabled)|\(repo.refreshSeq)|\(repo.hydrationSeq)|\(repo.sleepPresentationRevision)|\(repo.workoutAnnotationRevision)|\(coach.dailyNightScored)"
     }
 
     /// Which of the cards that come on their own stand at the top: the tour's step and the day's advice. Not the

@@ -428,7 +428,7 @@ final class ActiveSessionController: ObservableObject {
 
     /// Called by the logger once a strength workout is saved.
     func strengthFinished(_ workout: NativeWorkout) {
-        liftMotion.finish(workout)
+        liftMotion.finish(workout, draft: strength?.draft)
         if let draft = strength?.draft { retireLegacyRecording(for: draft) }
         strength = nil
         publishActivity()
@@ -450,7 +450,7 @@ final class ActiveSessionController: ObservableObject {
 
     /// Called by the logger once a strength workout is thrown away.
     func strengthDiscarded() {
-        liftMotion.discard()
+        liftMotion.discard(strength?.draft.id)
         if let draft = strength?.draft { retireLegacyRecording(for: draft) }
         strength = nil
         publishActivity()
@@ -542,6 +542,7 @@ final class ActiveSessionController: ObservableObject {
         switch choice {
         case .resume:
             strength = session
+            liftMotion.resumed()
             isPresented = true
         case .save:
             strength = session
@@ -553,8 +554,10 @@ final class ActiveSessionController: ObservableObject {
                 isPresented = true
             }
         case .discard:
-            if await session.discard() { strengthDiscarded() }
-            else { errorMessage = session.errorMessage }
+            if await session.discard() {
+                liftMotion.discard(draft.id)
+                strengthDiscarded()
+            } else { errorMessage = session.errorMessage }
         }
     }
 
