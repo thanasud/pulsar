@@ -440,6 +440,10 @@ struct RootTabView: View {
                 case .alarms: router.openAlarms()
                 case .metricHRV: router.openTodayDetail(.metric("hrv"))
                 case .goals: router.openGoals()
+                case .body:
+                    // The Body page: Health in the redesign, More otherwise. Same push the search uses.
+                    selectedTab = forgeDesign ? 1 : 4
+                    tabPaths[forgeDesign ? 1 : 4].append(MoreDestination.body)
                 case .momentum, .dataSources, .coachSettings, .backupSync, .settingsHelp: break
                 }
             }

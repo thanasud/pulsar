@@ -7,6 +7,9 @@ import WhoopStore
 final class HelpCatalogTests: XCTestCase {
     func testEveryTopicHasTextASectionAndMostATarget() {
         XCTAssertEqual(HelpTopic.allCases.count, 24)
+        // The scan topic and its target exist only outside the shared core. Android has no such button.
+        XCTAssertFalse(HelpTopic.allCases.contains { $0.rawValue == "bodyScan" })
+        XCTAssertNil(HelpTarget(rawValue: "body"))
         for topic in HelpTopic.allCases {
             XCTAssertFalse(topic.title.isEmpty, topic.rawValue)
             XCTAssertFalse(topic.body.isEmpty, topic.rawValue)

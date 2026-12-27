@@ -16,6 +16,10 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
     case strapWearCharge, packCharge, strapNotConnecting, whoopApp
     // Values
     case firstDays, bedtime, wakeAlarm, fixNight, hrvRestingHR
+    #if !NOOP_CORE
+    // Android has no scan button, so this topic stays out of the shared core.
+    case bodyScan
+    #endif
     // Training
     case startWorkout, importWorkouts
     // Goals and coach
@@ -43,6 +47,9 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
         case .editTiles, .arrangePages, .rings, .todayAdvice, .momentum, .bell, .status, .logEntry: return .today
         case .strapWearCharge, .packCharge, .strapNotConnecting, .whoopApp: return .strap
         case .firstDays, .bedtime, .wakeAlarm, .fixNight, .hrvRestingHR: return .values
+        #if !NOOP_CORE
+        case .bodyScan: return .values
+        #endif
         case .startWorkout, .importWorkouts: return .training
         case .setGoal, .coach: return .goalsCoach
         case .backup, .importHistory, .reportProblem: return .data
@@ -68,6 +75,9 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
         case .wakeAlarm: return String(localized: "Set the wake alarm")
         case .fixNight: return String(localized: "Correct a night")
         case .hrvRestingHR: return String(localized: "HRV and resting heart rate, simply put")
+        #if !NOOP_CORE
+        case .bodyScan: return String(localized: "Add a body scan")
+        #endif
         case .startWorkout: return String(localized: "Start and record a workout")
         case .importWorkouts: return String(localized: "Bring in workouts from Apple Health or Hevy")
         case .setGoal: return String(localized: "Set a goal")
@@ -115,6 +125,10 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
             return String(localized: "Open Sleep, pick the night and change when you went to bed or woke up. NOOP then scores that night again.")
         case .hrvRestingHR:
             return String(localized: "HRV is how much your heartbeat varies at rest; higher than your usual means you are well recovered. Resting heart rate is your lowest calm pulse at night; lower than usual is a good sign.")
+        #if !NOOP_CORE
+        case .bodyScan:
+            return String(localized: "The Body page has \"Import a scan\", which reads a PDF or photo on the phone, shows the values to check, then saves them.")
+        #endif
         case .startWorkout:
             return String(localized: "Tap the plus at the top of Today and choose Start workout. Your strap records heart rate and effort while you train.")
         case .importWorkouts:
@@ -152,6 +166,9 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
         case .wakeAlarm: return "alarm"
         case .fixNight: return "bed.double"
         case .hrvRestingHR: return "heart"
+        #if !NOOP_CORE
+        case .bodyScan: return "figure.stand"
+        #endif
         case .startWorkout: return "figure.run"
         case .importWorkouts: return "arrow.down.circle"
         case .setGoal: return "flag"
@@ -176,6 +193,9 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
         case .bedtime, .fixNight, .arrangePages: return .sleep
         case .wakeAlarm: return .alarms
         case .hrvRestingHR: return .metricHRV
+        #if !NOOP_CORE
+        case .bodyScan: return .body
+        #endif
         case .importWorkouts, .importHistory: return .dataSources
         case .setGoal: return .goals
         case .coach: return .coachSettings
@@ -189,6 +209,10 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
 enum HelpTarget: String, CaseIterable, Codable, Sendable {
     case today, todayEdit, momentum, updates, status, add
     case devices, sleep, alarms, metricHRV, dataSources, goals, coachSettings, backupSync, settingsHelp
+    #if !NOOP_CORE
+    /// The Body page. Absent from the shared core, like the scan topic.
+    case body
+    #endif
 }
 
 enum HelpCatalog {
