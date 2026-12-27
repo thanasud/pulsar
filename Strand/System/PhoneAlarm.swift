@@ -82,15 +82,18 @@ enum PhoneAlarm {
         return await task.value
     }
 
-    /// Cancels the seven fixed ids. A cancel error for one id is ignored.
-    static func cancelAll() async {
+    /// Cancels the seven fixed ids. A cancel error for one id is ignored. `keepRinging` leaves one alone that is
+    /// waking the wearer right now, for a re-arm that failed rather than an alarm they switched off.
+    static func cancelAll(keepRinging: Bool = false) async {
         generation += 1
         let mine = generation
         let previous = tail
         let task = Task { @MainActor in
             await previous.value
             guard mine == generation else { return }
-            for id in PhoneAlarmID.byWeekday.values {
+            let ringing = keepRinging
+                ? Set(((try? AlarmManager.shared.alarms) ?? []).filter { $0.state == .alerting }.map(\.id)) : []
+            for id in PhoneAlarmID.byWeekday.values where !ringing.contains(id) {
                 cancel(id)
             }
         }
@@ -159,7 +162,9 @@ enum PhoneAlarm {
             case .unavailable:
                 failed = true
                 continue
-            case .found(_), .absent:
+            case .found:
+                cancel(id)
+            case .absent:
                 break
             }
             do {

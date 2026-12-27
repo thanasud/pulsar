@@ -43736,6 +43736,26 @@
   "Live heart rate could not be turned on that night.": {
    "th": "คืนนั้นเปิดหัวใจสดไม่ได้",
    "new": true
+  },
+  "Wake up": {
+   "th": "ตื่นได้แล้ว",
+   "new": true
+  },
+  "Loud alarm on this iPhone": {
+   "th": "ปลุกเสียงดังบน iPhone เครื่องนี้",
+   "new": true
+  },
+  "Rings 2 minutes after the strap, even in silent mode or Focus. Stop it on the phone.": {
+   "th": "ดังหลังสาย 2 นาที แม้ปิดเสียงหรือเปิดโฟกัส กดหยุดที่โทรศัพท์",
+   "new": true
+  },
+  "Alarms are not allowed": {
+   "th": "ยังไม่ได้อนุญาตนาฬิกาปลุก",
+   "new": true
+  },
+  "Allow alarms for Pulsar in Settings. Until then you get the normal notification.": {
+   "th": "อนุญาตนาฬิกาปลุกให้ Pulsar ในการตั้งค่า ระหว่างนี้จะใช้การแจ้งเตือนแบบเดิม",
+   "new": true
   }
  },
  "StrandiOS/Resources/AppShortcuts.xcstrings": {

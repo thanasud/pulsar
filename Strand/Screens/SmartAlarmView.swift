@@ -79,6 +79,7 @@ struct SmartAlarmView: View {
                     wakeScheduleCard
                     ForgeSectionHeading("Evening")
                     windDownCard
+                    if !loudAlarmOnAndShown {
                     DisclosureGroup {
                         honestyCard
                     } label: {
@@ -87,6 +88,7 @@ struct SmartAlarmView: View {
                             .foregroundStyle(StrandPalette.textPrimary)
                     }
                     .tint(StrandPalette.textSecondary)
+                    }
                     #if os(iOS)
                     if behavior.smartAlarmEnabled && model.whoop5Detected && strapAlarmWillArm && !watchActive { nightTestRow }
                     #endif
@@ -111,9 +113,11 @@ struct SmartAlarmView: View {
         } message: {
             Text("Turn on notifications for NOOP in Settings to get your wind-down reminder.")
         }
-        .alert(String(localized: "Pulsar needs permission for alarms. Allow it in Settings."),
-               isPresented: $showAlarmPermissionAlert) {
+        .alert(String(localized: "Alarms are not allowed"), isPresented: $showAlarmPermissionAlert) {
             Button(String(localized: "Open Settings")) { NotificationAccess.openSettings() }
+            Button(String(localized: "Not now"), role: .cancel) {}
+        } message: {
+            Text("Allow alarms for Pulsar in Settings. Until then you get the normal notification.")
         }
     }
 
@@ -265,7 +269,7 @@ struct SmartAlarmView: View {
         return false
     }
 
-    /// The loud alarm is on and the switch is on screen. Hides one sentence in `honestyCard`.
+    /// The loud alarm is on and the switch is on screen. `honestyCard` says there is none, so it is left out then.
     private var loudAlarmOnAndShown: Bool { loudAlarmOffered && phoneLoud }
 
     private var loudAlarmSwitch: Binding<Bool> {
@@ -322,15 +326,6 @@ struct SmartAlarmView: View {
                 .accessibilityLabel("Loud alarm on this iPhone")
         }
         .frame(minHeight: 42)
-    }
-
-    /// The honesty paragraph. The sentence that the app cannot sound a loud alarm is omitted while that alarm is on.
-    private var strapHonestyBody: Text {
-        let lead = Text("The wake-alarm above buzzes your wrist from the strap's own firmware. ")
-        let cannot = Text("It can't sound a loud alarm. ")
-        let rest = Text("We also schedule a backup notification at your wake time, but a sideloaded app can't sound a guaranteed wake on this device (that needs a critical-alert permission this build doesn't have), so Focus or silent mode can still mute it. Keep your phone's built-in Clock alarm as your real backup. NOOP's phone-based smart wake (light-sleep detection) is available on the Android app.")
-        if loudAlarmOnAndShown { return lead + rest }
-        return lead + cannot + rest
     }
 
     /// Switching the alarm on is the wearer's yes to it, on a 5.0/MG too: a switch that read "on" and armed nothing
@@ -470,7 +465,7 @@ struct SmartAlarmView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, NoopMetrics.space2)
         } else if Self.forge {
-            strapHonestyBody
+            Text("The wake-alarm above buzzes your wrist from the strap's own firmware. It can't sound a loud alarm. We also schedule a backup notification at your wake time, but a sideloaded app can't sound a guaranteed wake on this device (that needs a critical-alert permission this build doesn't have), so Focus or silent mode can still mute it. Keep your phone's built-in Clock alarm as your real backup. NOOP's phone-based smart wake (light-sleep detection) is available on the Android app.")
                 .font(StrandFont.footnote)
                 .foregroundStyle(StrandPalette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -485,7 +480,7 @@ struct SmartAlarmView: View {
                     Text("The strap alarm is a silent buzz, not a sound")
                         .font(StrandFont.headline)
                         .foregroundStyle(StrandPalette.textPrimary)
-                    strapHonestyBody
+                    Text("The wake-alarm above buzzes your wrist from the strap's own firmware. It can't sound a loud alarm. We also schedule a backup notification at your wake time, but a sideloaded app can't sound a guaranteed wake on this device (that needs a critical-alert permission this build doesn't have), so Focus or silent mode can still mute it. Keep your phone's built-in Clock alarm as your real backup. NOOP's phone-based smart wake (light-sleep detection) is available on the Android app.")
                         .font(StrandFont.footnote)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

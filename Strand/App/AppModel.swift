@@ -3166,7 +3166,7 @@ final class AppModel: ObservableObject {
             case .superseded:
                 break
             case .nothingScheduled(let reason):
-                await PhoneAlarm.cancelAll()
+                await PhoneAlarm.cancelAll(keepRinging: true)
                 guard mine == self.loudAlarmGeneration else { return }
                 Self.scheduleSmartAlarmBackupNotification(
                     minutes: minutes,
