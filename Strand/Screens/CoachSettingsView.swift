@@ -10,7 +10,7 @@ import SemanticMemory
 /// Bindings are the same `AICoachEngine` properties the old inline cards used — only relocated, not
 /// rewired. Design-system tokens only, per `docs/CONTRIBUTING.md`.
 struct CoachSettingsView: View {
-    private enum ModelRefreshStatus: Equatable {
+    enum ModelRefreshStatus: Equatable {
         case idle, working
         case done(Int)
         case failed(String)
@@ -51,6 +51,8 @@ struct CoachSettingsView: View {
     @State var showForgetAllKeysConfirm = false
     /// Presents the "How Coach works" transparency page (#P6 6.2).
     @State var showCoachInfo = false
+    /// What the last "Refresh models" came to.
+    @State var modelRefresh = ModelRefreshStatus.idle
     @State var promptExpanded: Bool = false
     @State var promptDraft: String = ""
     @State var modelSearchTarget: CoachModelRole?
@@ -72,7 +74,7 @@ struct CoachSettingsView: View {
     @State var planReminderOn: Bool = PlanReminder.isEnabled
     @State var planReminderDenied: Bool = false
     /// Fine-grained purpose toggles are intentionally secondary to the three simple privacy modes.
-    @State var dataAccessExpertMode = false
+    @AppStorage(CoachDataAccessMode.expertChosenKey) var dataAccessExpertMode = false
     /// The Coach is an explicit opt-in feature. It starts off on a new installation, including when no
     /// provider/key has been configured yet; the settings remain reachable so setup is never a dead end.
     @AppStorage(CoachFeaturePrefs.enabledKey) var coachFeatureEnabled = false
@@ -166,7 +168,7 @@ struct CoachSettingsView: View {
         } content: {
             hub
         }
-        .onChangeCompat(of: coach.provider) { _ in keyDraft = "" }
+        .onChangeCompat(of: coach.provider) { _ in keyDraft = ""; modelRefresh = .idle }
         .onChangeCompat(of: coachFeatureEnabled) { enabled in
             // Existing chats, memory and all health data stay on device. Only future Coach surfaces
             // and automation stop; turning it back on restores the person's saved preferences.
