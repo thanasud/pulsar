@@ -63,6 +63,11 @@ enum CoachBackup {
         // Who the coach is and how it speaks.
         "coach.identity", "ai.persona", "ai.verbosity", "ai.allowEmoji", "ai.proactiveLevel", "coach.studioWeeklyReview",
         "ai.autoSummarize", "ai.systemPrompt",
+        // Chat and daily-letter preferences (never `autoReadAloud`, `sendAudio`, `voiceIdentifier`, or stamps).
+        CoachChatPrefs.replyLanguageKey, CoachChatPrefs.keepDaysKey,
+        CoachChatPrefs.dailyLimitKey, CoachChatPrefs.showSuggestionsKey,
+        CoachDailyLetters.lengthKey, CoachDailyLetters.Kind.morning.enabledKey,
+        CoachDailyLetters.Kind.evening.enabledKey, CoachDailyLetters.earliestKey,
         // What it is allowed to see. Safe to carry because the master switch is not carried.
         "ai.dataConsent", "ai.toolConsent", "ai.includeOnDeviceSignals",
         "coach.semanticMemory.enabled",
