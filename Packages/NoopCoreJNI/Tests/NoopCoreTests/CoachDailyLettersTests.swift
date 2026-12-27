@@ -127,4 +127,33 @@ final class CoachDailyLettersTests: XCTestCase {
         }
         XCTAssertTrue(AICoachEngine.isReadOnlyTool(.tonightSleep))
     }
+
+    func testMorningRewriteIsDueOnceBeforeNoonWhenNightGrew() {
+        let today = "2026-12-12"
+        // Not written yet today.
+        XCTAssertFalse(CoachDailyLetters.morningRewriteDue(now: at(9), lastDay: nil, rewrittenDay: nil, today: today,
+                                                           previousSleepMin: 300, currentSleepMin: 360, calendar: cal))
+        // Night grew less than 45 min.
+        XCTAssertFalse(CoachDailyLetters.morningRewriteDue(now: at(9), lastDay: today, rewrittenDay: nil, today: today,
+                                                           previousSleepMin: 300, currentSleepMin: 344, calendar: cal))
+        // Due at 11:59 when night grew by 45 min.
+        XCTAssertTrue(CoachDailyLetters.morningRewriteDue(now: at(11, 59), lastDay: today, rewrittenDay: nil, today: today,
+                                                          previousSleepMin: 300, currentSleepMin: 345, calendar: cal))
+        // Never from 12:00 onward.
+        XCTAssertFalse(CoachDailyLetters.morningRewriteDue(now: at(12, 0), lastDay: today, rewrittenDay: nil, today: today,
+                                                           previousSleepMin: 300, currentSleepMin: 360, calendar: cal))
+        // Only once per day.
+        XCTAssertFalse(CoachDailyLetters.morningRewriteDue(now: at(10), lastDay: today, rewrittenDay: today, today: today,
+                                                           previousSleepMin: 300, currentSleepMin: 360, calendar: cal))
+        // Previous or current sleep missing.
+        XCTAssertFalse(CoachDailyLetters.morningRewriteDue(now: at(9), lastDay: today, rewrittenDay: nil, today: today,
+                                                           previousSleepMin: nil, currentSleepMin: 360, calendar: cal))
+        // Stored day:minutes round trip.
+        let defaults = UserDefaults(suiteName: "CoachDailyLettersTests.sleptMin")!
+        defaults.removePersistentDomain(forName: "CoachDailyLettersTests.sleptMin")
+        CoachDailyLetters.storeMorningSleptMinutes(315.5, day: today, defaults: defaults)
+        XCTAssertEqual(defaults.string(forKey: CoachDailyLetters.morningSleptMinutesKey), "\(today):315.5")
+        XCTAssertEqual(CoachDailyLetters.storedMorningSleptMinutes(day: today, defaults: defaults), 315.5)
+        XCTAssertNil(CoachDailyLetters.storedMorningSleptMinutes(day: "2026-12-13", defaults: defaults))
+    }
 }
