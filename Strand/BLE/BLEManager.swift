@@ -3673,9 +3673,27 @@ public final class BLEManager: NSObject, ObservableObject {
         reconcileRealtime()
     }
 
-    /// Every input to the realtime want: a Live screen, Continuous HRV, the Live heart rate banner.
+    /// Every input to the realtime want: a Live screen, Continuous HRV, the Live heart rate banner, the night test.
     private func realtimeWantNow() -> Bool {
-        screenWantsRealtime || continuousCaptureWantsNow() || bannerWantsRealtime
+        screenWantsRealtime || continuousCaptureWantsNow() || bannerWantsRealtime || nightTestWantsNow()
+    }
+
+    /// The night test's last hour before the alarm (`NightReach`), off while the strap is low like Continuous HRV.
+    private func nightTestWantsNow() -> Bool {
+        guard NightReachRecorder.shared.wantsHeartRate() else { return false }
+        guard pauseCaptureBatteryPct > 0 else { return true }
+        let (pct, charging) = batteryPctAndCharging()
+        return !BLEManager.lowPowerThrottleActive(batteryPct: pct, charging: charging,
+                                                  thresholdPct: pauseCaptureBatteryPct)
+    }
+
+    /// Every packet goes past the night test. The first one of a minute looks at the hold again, because the
+    /// keep-alive timer stands still while iOS has the app suspended.
+    private func noteNightReach(heartRate: Bool) {
+        guard NightReachRecorder.shared.note(heartRate: heartRate, battery: state.batteryPct) else { return }
+        guard didBond, !backfilling, wantsRealtime != realtimeWantNow() else { return }
+        reconcileRealtime()
+        log("Night test: heart rate stream \(wantsRealtime ? "held for the last hour before the alarm" : "released")")
     }
 
     /// #477 (Settings): battery-% at/below which the offload cadence stretches while discharging (0 = off).
@@ -8699,6 +8717,7 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
         tickClock()
         inboundBytes += bytes.count
         if characteristic.uuid == BLEManager.cmdNotifyChar { cmdChannelFrames += 1 }
+        noteNightReach(heartRate: characteristic.uuid == BLEManager.heartRateChar && bytes.count > 1 && bytes[1] > 0)
 
         switch characteristic.uuid {
         case BLEManager.heartRateChar:

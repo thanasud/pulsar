@@ -3048,6 +3048,8 @@ final class AppModel: ObservableObject {
 
     func applySmartAlarm() {
         let overrides = WindDownNudge.perDayWakeOverrides
+        NightReachRecorder.shared.alarmTs = NextStrapAlarm.next(behavior, whoop5Detected: whoop5Detected, from: Date())
+            .map { Int($0.timeIntervalSince1970) }
         guard behavior.smartAlarmEnabled else {
             ble.disableStrapAlarm()
             Self.cancelSmartAlarmBackupNotification()

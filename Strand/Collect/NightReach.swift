@@ -1,0 +1,161 @@
+import Foundation
+import WhoopStore
+
+/// How far the app reaches the strap in the night before an alarm, and nothing more: it wakes nobody.
+///
+/// Waking in light sleep needs a live heart rate in the last half hour while the app sleeps in the background. iOS
+/// decides whether that arrives, so the wearer can measure it first (Alarm, "Night test"). Minutes are counted
+/// back from the alarm: minute 1 is the last one before it.
+struct NightReach: Codable, Equatable, Identifiable {
+    /// The last hour is when the heart rate stream is held open.
+    static let heldMinutes = 60
+    static let watchedMinutes = 8 * 60
+    /// The window in which a light-sleep alarm could ring early.
+    static let windowMinutes = 30
+    static let keptNights = 14
+
+    let alarmTs: Int
+    /// Minutes with any packet from the strap, and with a heart rate in one.
+    var packets: Set<Int> = []
+    var heartRates: Set<Int> = []
+    /// When the hold on the stream was first asked for, in minutes before the alarm.
+    var heldFrom: Int?
+    var batteryAtHold: Double?
+    var batteryAtEnd: Double?
+    /// How often the app was started in these hours: once more than once means iOS ended it.
+    var launches = 0
+
+    var id: Int { alarmTs }
+
+    /// Minutes before the alarm, or nil outside the watched hours.
+    static func minute(of now: Date, before alarmTs: Int) -> Int? {
+        let left = Double(alarmTs) - now.timeIntervalSince1970
+        guard left > 0, left <= Double(watchedMinutes * 60) else { return nil }
+        return Int((left / 60).rounded(.up))
+    }
+
+    static func holds(_ now: Date, before alarmTs: Int) -> Bool {
+        minute(of: now, before: alarmTs).map { $0 <= heldMinutes } ?? false
+    }
+
+    func reached(within minutes: Int) -> Int { heartRates.filter { $0 <= minutes }.count }
+
+    /// The longest run of minutes without a heart rate in the last `minutes` before the alarm.
+    func longestGap(within minutes: Int) -> Int {
+        var longest = 0, run = 0
+        for minute in 1...minutes {
+            run = heartRates.contains(minute) ? 0 : run + 1
+            longest = max(longest, run)
+        }
+        return longest
+    }
+
+    /// Strap battery used in the last hour, in points; nil while charging or without two readings.
+    var batteryUsed: Double? {
+        guard let batteryAtHold, let batteryAtEnd, batteryAtEnd <= batteryAtHold else { return nil }
+        return batteryAtHold - batteryAtEnd
+    }
+}
+
+/// When a light-sleep alarm would have rung, worked out afterwards from the stored heart rate. The rule is the one Android
+/// uses live (`SleepWindowWatcher`): a rise of 6 bpm over the lowest value of the night so far, on minute averages here.
+enum LightSleepRule {
+    static let riseBpm = 6.0
+    static let minReadings = 30
+    static let lowCeilingBpm = 90.0
+
+    /// `minutes` is the night's heart rate by the minute, oldest first. Only a minute of the window for which `reached` says
+    /// yes can wake anyone; the low is learned from all of them.
+    static func firstRise(in minutes: [(ts: Int, bpm: Double)], windowStart: Int, alarm: Int,
+                          reached: (Int) -> Bool = { _ in true }) -> Int? {
+        var low: Double?, readings = 0
+        for minute in minutes where minute.bpm > 0 && minute.ts < alarm {
+            readings += 1
+            if minute.bpm <= lowCeilingBpm { low = min(low ?? minute.bpm, minute.bpm) }
+            guard minute.ts >= windowStart, readings >= minReadings, let low, reached(minute.ts) else { continue }
+            if minute.bpm >= low + riseBpm { return minute.ts }
+        }
+        return nil
+    }
+}
+
+/// Fills tonight's `NightReach` from the strap's own packets. A suspended app has no timers, so everything hangs on
+/// `note`, which the Bluetooth callback calls.
+@MainActor
+final class NightReachRecorder {
+    static let shared = NightReachRecorder()
+    static let enabledKey = "alarm.nightTest"
+    private static let alarmKey = "alarm.nightTest.alarmTs"
+
+    private let defaults: UserDefaults
+    private let file: URL?
+    private(set) var nights: [NightReach]
+    private var countedLaunch: Int?
+    private var lastMinute: Int?
+    private let writes = DispatchQueue(label: "com.noop.night-reach", qos: .utility)
+
+    init(defaults: UserDefaults = .standard, file: URL? = NightReachRecorder.defaultFile) {
+        self.defaults = defaults
+        self.file = file
+        nights = file.flatMap { try? Data(contentsOf: $0) }
+            .flatMap { try? JSONDecoder().decode([NightReach].self, from: $0) } ?? []
+    }
+
+    nonisolated static var defaultFile: URL? {
+        CoachBackup.applicationSupportDirectory()?.appendingPathComponent("night-reach.json")
+    }
+
+    var isOn: Bool { defaults.bool(forKey: Self.enabledKey) }
+
+    /// The next strap alarm as `applySmartAlarm` armed it, kept so a start by iOS in the middle of the night knows it.
+    var alarmTs: Int? {
+        get { defaults.object(forKey: Self.alarmKey) as? Int }
+        set { defaults.set(newValue, forKey: Self.alarmKey) }
+    }
+
+    func wantsHeartRate(now: Date = Date()) -> Bool {
+        guard isOn, let alarmTs else { return false }
+        return NightReach.holds(now, before: alarmTs)
+    }
+
+    /// Counts one packet. True on the first one of a new minute, when the caller looks at the hold again.
+    func note(heartRate: Bool, battery: Double?, now: Date = Date()) -> Bool {
+        guard isOn, let alarmTs, let minute = NightReach.minute(of: now, before: alarmTs) else {
+            // One more look after the alarm, which is when the hold ends.
+            guard lastMinute != nil else { return false }
+            lastMinute = nil
+            save()
+            return true
+        }
+        let isNewMinute = lastMinute != minute
+        guard isNewMinute || heartRate else { return false }
+        var index = nights.firstIndex { $0.alarmTs == alarmTs }
+        if index == nil {
+            nights.append(NightReach(alarmTs: alarmTs))
+            nights = Array(nights.sorted { $0.alarmTs < $1.alarmTs }.suffix(NightReach.keptNights))
+            index = nights.firstIndex { $0.alarmTs == alarmTs }
+        }
+        guard let index else { return false }
+        var night = nights[index]
+        night.packets.insert(minute)
+        if heartRate { night.heartRates.insert(minute) }
+        if countedLaunch != alarmTs { countedLaunch = alarmTs; night.launches += 1 }
+        if minute <= NightReach.heldMinutes {
+            if night.heldFrom == nil { night.heldFrom = minute }
+            if let battery {
+                if night.batteryAtHold == nil { night.batteryAtHold = battery }
+                night.batteryAtEnd = battery
+            }
+        }
+        lastMinute = minute
+        guard night != nights[index] else { return isNewMinute }
+        nights[index] = night
+        if isNewMinute { save() }
+        return isNewMinute
+    }
+
+    private func save() {
+        guard let file, let data = try? JSONEncoder().encode(nights) else { return }
+        writes.async { try? data.write(to: file, options: .atomic) }
+    }
+}

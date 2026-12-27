@@ -84,6 +84,9 @@ struct SmartAlarmView: View {
                             .foregroundStyle(StrandPalette.textPrimary)
                     }
                     .tint(StrandPalette.textSecondary)
+                    #if os(iOS)
+                    if behavior.smartAlarmEnabled && strapAlarmWillArm && !watchActive { nightTestRow }
+                    #endif
                 } else {
                     wakeScheduleCard
                     strapAlarmCard
@@ -108,6 +111,27 @@ struct SmartAlarmView: View {
     // over a scenic Rest backdrop, so a glance gives the night's shape. It's about winding down to
     // sleep, so it reads in the Rest world (indigo) rather than the brand-green chrome below.
     private static var forge: Bool { NoopVisualStyle.skin == .forge }
+
+    private var nightTestRow: some View {
+        NavigationLink {
+            NightReachView()
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Night test").font(StrandFont.subhead.weight(.semibold))
+                        .foregroundStyle(StrandPalette.textPrimary)
+                    Text("Can your phone wake you in light sleep?").font(StrandFont.footnote)
+                        .foregroundStyle(StrandPalette.textSecondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(StrandPalette.textTertiary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
 
     private var windowHero: some View {
         ZStack {
