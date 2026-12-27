@@ -815,7 +815,9 @@ struct ForgeTodayView: View {
                 }
             }
         case .notice:
-            if let topic = entry.notice?.topic, entry.notice?.key != ForgeNotices.nightPendingKey {
+            if let topic = entry.notice?.topic,
+               entry.notice?.key != ForgeNotices.nightPendingKey,
+               entry.notice?.key != ForgeNotices.letterWaitsKey {
                 Button { ForgeNotices.add(topic, to: ForgeNotices.lessOftenKey) } label: {
                     Label("Less often", systemImage: "tortoise")
                 }
@@ -1006,6 +1008,9 @@ struct ForgeTodayView: View {
         case .sleep: onSleep()
         case .confirmWake:
             CoachBriefStamp.confirmWake(day: Repository.logicalDayKey(Date()))
+            Task { await load() }
+        case .confirmUp:
+            CoachBriefStamp.confirmUp(day: Repository.logicalDayKey(Date()))
             Task { await load() }
         }
     }
@@ -2359,8 +2364,12 @@ struct ForgeTodayView: View {
         let nightPending = await coach.unconfirmedWakeNeedingReview(now: now).map {
             UnsettledNightReadout.reading(wakeTs: $0, fetching: model?.live.backfilling ?? false)
         }
+        let letterWaits = nightPending == nil
+            ? await coach.morningLetterWaitsForWake(now: now, eveningStart: ForgeToday.eveningLetterStart(now: now))
+            : false
         input.notices = ForgeNotices.notices(momentum: momentum, nightPending: nightPending,
                                              coachNoteWaits: coachFeatureEnabled && CoachBriefStamp.lastBriefDay() != todayKey,
+                                             letterWaits: letterWaits,
                                              day: todayKey, now: now)
         // The evening report, once the evening has begun: two hours before the planned bedtime, from 19:00.
         let bedtime = ForgeToday.plannedBedtime(now: now)
@@ -2399,7 +2408,8 @@ struct ForgeTodayView: View {
         // Only a read that arrived counts: one cut short is made up for on the next return.
         lastRead.lastLoadAt = now
         lastRead.lastLoadDay = todayKey
-        lastRead.read = .init(input: input, context: momentumContext, nightPending: nightPending, allDays: allDays,
+        lastRead.read = .init(input: input, context: momentumContext, nightPending: nightPending,
+                              letterWaits: letterWaits, allDays: allDays,
                               todayKey: todayKey, now: now)
         let live = await LiveEffort.today(repo: repo, profile: profile)
         let effort = StrainScorer.effectiveEffort(live: live, stored: displayDay?.day == todayKey ? displayDay?.strain : nil)
@@ -2434,6 +2444,7 @@ struct ForgeTodayView: View {
             var input: ForgeTimeline.Input
             let context: MomentumBuilder.Context
             let nightPending: UnsettledNightReadout.Reading?
+            let letterWaits: Bool
             let allDays: [DailyMetric]
             let todayKey: String
             let now: Date
@@ -2452,6 +2463,7 @@ struct ForgeTodayView: View {
                                              lastKind: momentumLastKind, lastAt: momentumLastAt, retrospective: false)
         read.input.notices = ForgeNotices.notices(momentum: momentum, nightPending: read.nightPending,
                                                   coachNoteWaits: coachFeatureEnabled && CoachBriefStamp.lastBriefDay() != read.todayKey,
+                                                  letterWaits: read.letterWaits,
                                                   day: read.todayKey, now: read.now)
         lastRead.read = read
         let timeline = ForgeTimeline.build(read.input, now: read.now, days: Self.timelineDays,

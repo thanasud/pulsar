@@ -112,7 +112,7 @@ enum ForgeTimeline {
     struct Notice: Equatable {
         enum Tone: String { case positive, neutral, caution, critical }
         enum Action: Equatable {
-            case none, charge, plan, goals, sleep, confirmWake
+            case none, charge, plan, goals, sleep, confirmWake, confirmUp
 
             /// Whether running this action CHANGES something rather than opening a screen.
             ///
@@ -120,7 +120,7 @@ enum ForgeTimeline {
             /// shows a notice's headline and line but not its answers, and a tap on the card body ran the
             /// first action — so tapping "Still being scored" vouched for the detected wake time, which
             /// the card never said and the wearer never meant (2026-11-18).
-            var commits: Bool { self == .confirmWake }
+            var commits: Bool { self == .confirmWake || self == .confirmUp }
         }
         let key: String
         let date: Date

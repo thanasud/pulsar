@@ -69,6 +69,8 @@ enum ForgeNotices {
 
     /// The night is still on the strap: the wake time can move, and with it the Charge.
     static let nightPendingKey = "nightPending"
+    /// The night is scored, but the morning letter waits until the wearer is up and moving.
+    static let letterWaitsKey = "letterWaits"
 
     /// The admitted notices for `day`, placed at the moment each first appeared, and the log written back.
     ///
@@ -79,7 +81,7 @@ enum ForgeNotices {
     /// `coachNoteWaits` is true while the coach is on and today's morning note is held back for this night: the
     /// notice then says the note follows (`UnsettledNightReadout.coachNoteFollows`).
     static func notices(momentum: [MomentumMessage], nightPending: UnsettledNightReadout.Reading?,
-                        coachNoteWaits: Bool = false, day: String, now: Date,
+                        coachNoteWaits: Bool = false, letterWaits: Bool = false, day: String, now: Date,
                         defaults: UserDefaults = .standard) -> [ForgeTimeline.Notice] {
         var candidates: [TimelineFeed.Candidate] = []
         var byKey: [String: ForgeTimeline.Notice] = [:]
@@ -110,9 +112,17 @@ enum ForgeNotices {
                 detail: coachNoteWaits ? pending.line + " " + UnsettledNightReadout.coachNoteFollows : pending.line,
                 action: .confirmWake, actionTitle: String(localized: "Wake time is right"),
                 secondaryAction: .sleep, secondaryActionTitle: String(localized: "Fix it"))
+        } else if letterWaits {
+            candidates.append(.init(key: letterWaitsKey, topic: .device, severity: 2,
+                                    isEvent: true, repeats: true))
+            byKey[letterWaitsKey] = ForgeTimeline.Notice(
+                key: letterWaitsKey, date: now, topic: TimelineFeed.Topic.device.rawValue, tone: .neutral,
+                headline: String(localized: "Your morning letter is waiting"),
+                detail: String(localized: "It comes once you are up and moving."),
+                action: .confirmUp, actionTitle: String(localized: "I'm up"))
         }
         let muted = list(mutedKey, defaults), lessOften = list(lessOftenKey, defaults)
-        candidates.removeAll { muted.contains($0.topic.rawValue) && $0.key != nightPendingKey }
+        candidates.removeAll { muted.contains($0.topic.rawValue) && $0.key != nightPendingKey && $0.key != letterWaitsKey }
         let log = (defaults.data(forKey: logKey)).flatMap { try? JSONDecoder().decode([TimelineFeed.Shown].self, from: $0) } ?? []
         let result = TimelineFeed.admit(candidates, log: log, day: day, now: now) { topic in
             lessOften.contains(topic.rawValue) ? 2 * TimelineFeed.cooldownDays : TimelineFeed.cooldownDays
