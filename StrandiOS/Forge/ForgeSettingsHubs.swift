@@ -23,25 +23,22 @@ struct ForgeStrapSettingsView<DeviceRow: View>: View {
                 SettingsList {
                     link(.settingsPage(.strapActions), SettingsPage.strapActions.menuIcon, "Strap Actions",
                          subtitle: Text(SettingsPage.strapActions.subtitle))
-<<<<<<< HEAD
+                    link(.devices, SettingsIcon("sensor.tag.radiowaves.forward", topic: .device), "Devices",
+                         subtitle: Text("Strap, chest strap, ring, Apple Watch"))
                     NavigationLink(value: ForgeSettingsRoute.devicesSources) {
-                        ForgeHubRowLabel(icon: SettingsIcon("arrow.triangle.branch", tint: .teal),
+                        ForgeHubRowLabel(icon: SettingsIcon("square.and.arrow.down", hue: .mint),
                                          title: Text("Data sources"),
-                                         subtitle: Text("Devices, imports and where steps come from"))
+                                         subtitle: Text("Imports, Apple Health and where steps come from"))
                     }
                     .buttonStyle(.plain)
                     if watch.hasPairedWatch {
                         NavigationLink(value: ForgeSettingsRoute.appleWatch) {
-                            ForgeHubRowLabel(icon: SettingsIcon("applewatch", tint: .orange),
+                            ForgeHubRowLabel(icon: SettingsIcon("applewatch", topic: .device),
                                              title: Text("Apple Watch"),
                                              subtitle: Text("Start page, zones, splits, animations"))
                         }
                         .buttonStyle(.plain)
                     }
-=======
-                    link(.devices, SettingsIcon("sensor.tag.radiowaves.forward", topic: .device), "Devices",
-                         subtitle: Text("Strap, chest strap, ring, Apple Watch"))
->>>>>>> v13.2.0-dx
                 }
                 SettingsView(embedded: [.heartRateSharing])
             }
@@ -76,23 +73,12 @@ struct ForgeDevicesSourcesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-<<<<<<< HEAD
-                SettingsList {
-                    link(.devices, "sensor.tag.radiowaves.forward.fill", .blue, Text("Devices"))
-                }
-                SettingsListGroup(title: "Bring in history") {
-                    link(.dataSources, "square.and.arrow.down.fill", .indigo, Text("Imports"))
-                    link(.appleHealth, "heart.fill", .red, Text(verbatim: "Apple Health"))
-                    link(.fusedRecord, "square.stack.3d.up.fill", .purple, Text("Values by source"))
-=======
                 // Devices are one tap from Strap, their one home (navigation round 2026-12-17).
                 SettingsListGroup(title: "Bring in history") {
                     // Apple Health holds the water topic here, so the imports take indigo.
                     link(.dataSources, SettingsIcon("square.and.arrow.down.fill", hue: .indigo), Text("Imports"))
                     link(.appleHealth, SettingsIcon("heart.fill", topic: .water), Text(verbatim: "Apple Health"))
-                    link(.miBand, SettingsIcon("figure.walk.motion", topic: .device), Text(verbatim: "Mi Band"))
                     link(.fusedRecord, SettingsIcon("square.stack.3d.up.fill", topic: .coach), Text("Values by source"))
->>>>>>> v13.2.0-dx
                 }
                 wearablePicker
                 stepsSourcePicker
@@ -122,7 +108,7 @@ struct ForgeDevicesSourcesView: View {
         let found = HealthWearableSourceSettings.candidates().filter { $0.kind != .phone }
         if found.count > 1 {
             SettingsListGroup(title: "Wearable",
-                              info: Text("NOOP reads one wearable from Apple Health so two never mix. Automatic keeps the one that measured the most nights. A change reads that wearable's history again.")) {
+                              info: Text("Pulsar reads one wearable from Apple Health so two never mix. Automatic keeps the one that measured the most nights. A change reads that wearable's history again.")) {
                 Picker(selection: $wearableRaw) {
                     Text("Automatic").tag(HealthWearableSource.automatic)
                     ForEach(found, id: \.key) { source in Text(verbatim: source.name).tag(source.key) }
@@ -310,7 +296,7 @@ struct ForgeHowScoresView: View {
             }
         }
         .background(ForgeColor.canvas.ignoresSafeArea())
-        .navigationTitle(Text("How NOOP scores"))
+        .navigationTitle(Text("How Pulsar scores"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -719,6 +719,41 @@ extension CoachSettingsView {
         }
     }
 
+    /// What the last "Refresh models" came to, under each of the two buttons: both read the same list.
+    @ViewBuilder var modelRefreshRow: some View {
+        switch modelRefresh {
+        case .idle:
+            EmptyView()
+        case .working:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Reading the model list…").font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textSecondary)
+            }
+        case .done(let count):
+            Label("\(count) models found.", systemImage: "checkmark.circle.fill")
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.statusPositive.legibleText)
+        case .failed(let message):
+            Label(message, systemImage: "exclamationmark.triangle.fill")
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.statusCritical)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    func refreshModels() async {
+        let provider = coach.provider
+        modelRefresh = .working
+        let result = await coach.refreshModels()
+        // Another provider was picked meanwhile: this answer is not about it.
+        guard provider == coach.provider else { return }
+        switch result {
+        case .success(let count): modelRefresh = .done(count)
+        case .failure(let error): modelRefresh = .failed(error.errorDescription ?? "")
+        }
+    }
+
     var disconnectRow: some View {
         VStack(alignment: .trailing, spacing: 10) {
             HStack {

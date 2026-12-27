@@ -41,7 +41,6 @@ struct SmartAlarmView: View {
     // FrameRouter). ≥2 = the strap is persistently refusing the alarm (a corrupted clock/alarm register),
     // which the strapRejectedCard surfaces with reset guidance. @AppStorage so it updates live.
     @AppStorage("alarm.rejectStreak") private var alarmRejectStreak = 0
-<<<<<<< HEAD
     @AppStorage(PuffinExperiment.defaultsKey) private var whoop5AlarmAllowed = false
     @AppStorage("alarm.lastArmSentEpoch") private var alarmLastArmSentEpoch = 0
     @AppStorage("alarm.lastArmAt") private var alarmLastArmAt = 0.0
@@ -50,10 +49,6 @@ struct SmartAlarmView: View {
     @AppStorage("alarm.lastReportedAt") private var alarmLastReportedAt = 0.0
     @AppStorage("alarm.lastReportedNoneAt") private var alarmLastReportedNoneAt = 0.0
     @AppStorage("alarm.lastReportedDeviceId") private var alarmLastReportedDeviceId = ""
-=======
-    /// The 5.0/MG strap alarm's opt-in (Test Centre calls it "Protocol probes"). The alarm is all it switches on.
-    @AppStorage(PuffinExperiment.defaultsKey) private var whoop5AlarmAllowed = false
->>>>>>> v13.2.0-dx
     /// Calendar weekday numbers laid out Monday-first (Mon…Sun → 2,3,4,5,6,7,1), matching AutomationsView.
     private nonisolated static let weekdayOrder = [2, 3, 4, 5, 6, 7, 1]
 
@@ -446,17 +441,16 @@ struct SmartAlarmView: View {
                     // was truth-synced once a real 4.0 wake was confirmed (PR #535: official-app wire
                     // capture + on-device buzz by the capture author); 5/MG remains experimental, so this
                     // gated branch keeps its backup-alarm wording.
-<<<<<<< HEAD
-                    if model.whoop5Detected && !whoop5AlarmAllowed {
-                        Text("Your strap will not buzz yet. On a WHOOP 5.0 or MG the strap alarm is still being tested, so it has to be switched on once. Keep a second alarm for anything you cannot miss.")
-=======
                     if watchActive {
-                        Text("The alarm rings on your Apple Watch at your wake time. Open the NOOP app on your watch once so it can take the alarm, and keep a backup alarm for anything you cannot miss.")
->>>>>>> v13.2.0-dx
+                        Text("The alarm rings on your Apple Watch at your wake time. Open the Pulsar app on your watch once so it can take the alarm, and keep a backup alarm for anything you cannot miss.")
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
-<<<<<<< HEAD
+                    } else if model.whoop5Detected && !whoop5AlarmAllowed {
+                        Text("Your strap will not buzz yet. On a WHOOP 5.0 or MG the strap alarm is still being tested, so it has to be switched on once. Keep a second alarm for anything you cannot miss.")
+                            .font(StrandFont.footnote)
+                            .foregroundStyle(StrandPalette.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Button {
                             whoop5AlarmAllowed = true
                             rearmStrapAlarmIfOn()
@@ -464,11 +458,6 @@ struct SmartAlarmView: View {
                             Text("Switch on the strap alarm")
                         }
                         .buttonStyle(NoopButtonStyle(.primary, fullWidth: true))
-=======
-                    } else if strapNeedsSwitchingOn {
-                        // Said once, at the top of the page (`strapNotSwitchedOnCard`).
-                        EmptyView()
->>>>>>> v13.2.0-dx
                     } else if model.whoop5Detected {
                         // 5/MG with Protocol probes ON: the rev-4 command arms the strap. One wake was
                         // captured on an MG (#864) and one reported on a 5.0 without a log (#2464);

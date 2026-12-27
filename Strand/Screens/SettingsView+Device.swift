@@ -59,18 +59,6 @@ extension SettingsPageContent {
 
         rowDivider
         SettingsSubLink(title: "Strap Health", hint: Text("Last night, skin contact, clock and battery")) { StrapHealthView() }
-        rowDivider
-        // Analysis migration required: no. Diagnostics live in one dedicated place while every
-        // existing copy/export action remains available in Test Centre.
-        SettingsNavRow(
-            icon: (symbol: "stethoscope", id: "testCentre"),
-            // The strap's log and readouts, written down: the journal topic, so it does not take the heart's red
-            // from Continuous HRV on the same Strap page.
-            topic: .journal,
-            title: "Connection diagnostics",
-            subtitle: "Strap log, connection readouts and exports",
-            route: .testCentre
-        )
         if live.activeIsWhoop {
             rowDivider
             StrapRestartRow(linked: live.connected && live.bonded, isWhoop4: model.ble.isWhoop4) { model.rebootStrap() }
@@ -229,23 +217,6 @@ extension SettingsPageContent {
         showBackupAlert = true
     }
 
-    // MARK: - Test Centre (the diagnostic home, #507/#509)
-
-    /// A nav row into the Test Centre, the single home for the diagnostic, log and test controls (spec
-    /// section 7). The strap log, recalibrate, scheduled export and experimental toggles also live there
-    /// on the same bindings, so this is a faster door to the full set without growing this screen.
-    var testCentreCard: some View {
-        SettingsSection(
-            icon: "testtube.2",
-            title: "Test Centre",
-            blurb: NoopVisualStyle.skin == .forge
-                ? "Turn on a test for the thing that's wrong, wear the strap, then tap “Report a bug with my log”. Your strap log, recalibrate, scheduled export and experimental probes all live here too."
-                : "Turn on a test for the thing that's wrong, wear the strap, then tap Report. Your strap log, recalibrate, scheduled export and experimental probes all live here too."
-        ) {
-            SettingsNavRow(title: "Open Test Centre", route: .testCentre)
-        }
-    }
-
     // MARK: - Backup & restore
 
     // MARK: - Experimental (WHOOP 5 / MG)
@@ -283,30 +254,6 @@ extension SettingsPageContent {
             .labelsHidden()
             .pickerStyle(.menu)
             .appleInspiredTint("settings.controls")
-        }
-    }
-
-    /// Item 27: keep the Oura ring in daytime-HR mode while the screen is off during the DAY. The ring
-    /// produces daytime heart rate (and the beats behind windowed rMSSD) only while a client holds that
-    /// mode, so the screen-keyed suspend that protects the night suite also empties a pocketed-phone day.
-    /// ON stands the hold down only for the learned night band; OFF is today's behaviour. Oura-only.
-    var ouraAllDayLiveHRCard: some View {
-        SettingsSection(
-            icon: "waveform.path.ecg",
-            title: "Experimental · Oura ring all-day heart rate",
-            blurb: "Oura ring only. Keeps your ring measuring heart rate through the day, standing it down only for your night. A WHOOP strap is not affected."
-        ) {
-            SettingsRowStack(spacing: NoopMetrics.rowSpacing) {
-                Toggle(isOn: $ouraAllDayLiveHREnabled) {
-                    Text("Oura ring: all-day heart rate & HRV")
-                        .font(SettingsRowFont.value)
-                        .foregroundStyle(StrandPalette.textPrimary)
-                }
-                .toggleStyle(.switch)
-                .tint(StrandPalette.accent)
-                Text("Your Oura ring only measures daytime heart rate while NOOP keeps it in that mode, and NOOP stops asking whenever the screen has been off for five minutes — which protects the ring's own sleep tracking at night, but also leaves a pocketed phone's day blank on the Heart Rate and HRV charts. On, NOOP keeps asking through the day and stops only for your usual night, learned from your sleep history (an hour before your typical bedtime to an hour after your usual wake), so the night is unchanged. Costs ring battery: the ring runs its own optical sensor all day. Until enough nights are learned it behaves as if off. Off by default.")
-                    .settingsCaption()
-            }
         }
     }
 

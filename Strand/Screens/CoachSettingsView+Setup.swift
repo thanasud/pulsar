@@ -288,10 +288,11 @@ extension CoachSettingsView {
                 .foregroundStyle(StrandPalette.accent)
                 // Custom is deliberately keyless for local servers (Ollama, LM Studio) — a base URL is
                 // enough to list models there.
-                .disabled(coach.checkingModels || (!coach.hasKey && coach.provider != .custom))
+                .disabled(coach.checkingModels || (!coach.hasKey && coach.provider != .custom) || modelRefresh == .working)
                 .help("Fetch the available models from \(coach.provider.displayName) using your saved key")
                 .accessibilityLabel("Refresh models from provider")
             }
+            modelRefreshRow
 
             if coach.provider.supportsDiscovery && coach.isConfigured {
                 catalogueControls

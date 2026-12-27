@@ -328,22 +328,13 @@ struct AutomationsView: View {
                           help: "",
                           isOn: $breathingHaptic)
                 rowDivider
-<<<<<<< HEAD
-                ToggleRow(symbol: "timer", label: String(localized: "Interval timer"),
-                          help: "",
-                          isOn: $intervalsHaptic)
-                rowDivider
-                ToggleRow(symbol: "waveform", label: String(localized: "Live Session cues"),
-                          help: "",
-=======
                 // Training, which "Workout start & end" holds in the card; yellow is free.
                 ToggleRow(symbol: "timer", hue: .yellow, label: String(localized: "Interval timer"),
-                          help: String(localized: "Buzz on each interval change."),
+                          help: "",
                           isOn: $intervalsHaptic)
                 rowDivider
                 ToggleRow(symbol: "waveform", topic: .heart, label: String(localized: "Live Session cues"),
-                          help: String(localized: "Coaching buzzes during a live workout session."),
->>>>>>> v13.2.0-dx
+                          help: "",
                           isOn: $liveSessionHaptic)
                 rowDivider
                 ToggleRow(symbol: "figure.run", label: String(localized: "Workout start & end"),
@@ -431,14 +422,9 @@ struct AutomationsView: View {
                  active: wearActive) {
             SettingsRowStack {
                 #if os(macOS)
-<<<<<<< HEAD
-                ToggleRow(symbol: "lock.iphone", label: String(localized: "Lock the Mac when I take the strap off"),
-                          help: "",
-=======
                 // A device row, but the double-tap holds blue on the page; cyan is free.
                 ToggleRow(symbol: "lock.iphone", hue: .cyan, label: String(localized: "Lock the Mac when I take the strap off"),
-                          help: String(localized: "Fires the moment the strap leaves your wrist."),
->>>>>>> v13.2.0-dx
+                          help: "",
                           isOn: $behavior.autoLockOnWristOff)
                 rowDivider
                 #endif
@@ -715,18 +701,13 @@ struct AutomationsView: View {
                     stepperRow(label: String(localized: "Buzz strength"), help: "",
                                value: $inactivity.buzzLoops, suffix: "×", range: 1...4, step: 1)
                     rowDivider
-<<<<<<< HEAD
-                    ToggleRow(symbol: "clock.fill", label: String(localized: "Only during active hours"),
-                              help: "",
-=======
                     ToggleRow(symbol: "hand.tap.fill", label: String(localized: "Buzz until tapped"),
                               help: String(localized: "Repeats the buzz until you double-tap the strap, for half a minute at most."),
                               isOn: $inactivity.buzzUntilTapped)
                     rowDivider
                     // A device row, but "Buzz until tapped" holds blue in the card; cyan is free.
                     ToggleRow(symbol: "clock.fill", hue: .cyan, label: String(localized: "Only during active hours"),
-                              help: String(localized: "Only nudge during your active hours."),
->>>>>>> v13.2.0-dx
+                              help: "",
                               isOn: $inactivity.activeHoursEnabled)
                     if inactivity.activeHoursEnabled {
                         rowDivider
@@ -768,11 +749,7 @@ struct AutomationsView: View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label).font(StrandFont.body).foregroundStyle(StrandPalette.textPrimary)
-<<<<<<< HEAD
-                if !help.isEmpty {
-=======
-                if let help {
->>>>>>> v13.2.0-dx
+                if let help, !help.isEmpty {
                     Text(help).font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -966,13 +943,7 @@ struct AutomationsView: View {
                  blurb: String(localized: "A once-a-day nudge when your Effort reaches the low end of today's optimal strain range, worked out from your recovery."),
                  active: behavior.strainTargetNudge) {
             ToggleRow(symbol: "flag.checkered", label: String(localized: "Notify when optimal strain is reached"),
-<<<<<<< HEAD
                       help: "",
-=======
-                      help: repo.activeDeviceIsAppleWatch
-                        ? String(localized: "Posts once your watch's data reaches NOOP and NOOP scores the day, not the exact second you cross it. At most once per day.")
-                        : String(localized: "Posts after your strap syncs and NOOP scores the day — not the exact second you cross it. At most once per day."),
->>>>>>> v13.2.0-dx
                       isOn: $behavior.strainTargetNudge)
                 .onChangeCompat(of: behavior.strainTargetNudge) { on in
                     // The repo.$days sink only fires on data changes, so if today's target is
@@ -1188,11 +1159,7 @@ private struct ToggleRow: View {
     var body: some View {
         if NoopVisualStyle.skin == .forge {
             Toggle(isOn: $isOn) {
-<<<<<<< HEAD
-                SettingsRowLabel(icon: SettingsIcon(symbol), title: Text(label), info: help.isEmpty ? nil : Text(help))
-=======
-                SettingsRowLabel(icon: SettingsIcon(symbol, topic: topic, hue: hue), title: Text(label), info: Text(help))
->>>>>>> v13.2.0-dx
+                SettingsRowLabel(icon: SettingsIcon(symbol, topic: topic, hue: hue), title: Text(label), info: help.isEmpty ? nil : Text(help))
             }
             .toggleStyle(.switch)
             .tint(StrandPalette.chargeColor)

@@ -228,8 +228,7 @@ extension SettingsPageContent {
                 // picker would appear to do nothing until the app restarted.
                 .onChangeCompat(of: clockFormatRaw) { _ in AppClock.invalidate() }
                 rowDivider
-                SettingsChoiceRow(icon: SettingsIcon("calendar", hue: .mint), title: "Week start",
-                                  info: Text("Used by training, the weekly review, Trends and the goal calendar."), options: [
+                SettingsChoiceRow(icon: SettingsIcon("calendar", hue: .mint), title: "Week start", options: [
                     (TrainingWeekStart.monday.rawValue, Text("Monday")),
                     (TrainingWeekStart.sunday.rawValue, Text("Sunday"))],
                                   selection: $trainingWeekStartRaw) {
@@ -430,14 +429,12 @@ extension SettingsPageContent {
     /// The new design's Style: the menus together on one card, then the coloured-icons switch as its own group
     /// with what it does as the footer under it.
     var designGroups: some View {
-        SettingsListGroup(title: "Style",
-                          info: Text("Light, dark or your system setting, plus accent, rings and icons.")) {
+        SettingsListGroup(title: "Style") {
             designMenuRows
             #if os(iOS)
             designTabRows
             #endif
             SettingsToggleRow(icon: SettingsIcon("heart.square.fill", hue: .red), title: "Coloured icons",
-                              info: Text("Colours the icons in Settings, More, Coach and Goals like Apple Health. Charts and warnings keep their colours. Off keeps blue controls."),
                               isOn: $appleInspiredColors)
         }
     }
