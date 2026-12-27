@@ -277,7 +277,7 @@ struct SmartAlarmView: View {
             if on { turnLoudAlarmOn() }
             else {
                 phoneLoud = false
-                model.applySmartAlarm()
+                rearmStrapAlarmIfOn()
             }
         })
     }
@@ -288,7 +288,7 @@ struct SmartAlarmView: View {
             Task { @MainActor in
                 if await PhoneAlarm.requestPermission() {
                     phoneLoud = true
-                    model.applySmartAlarm()
+                    rearmStrapAlarmIfOn()
                 } else {
                     phoneLoud = false
                     showAlarmPermissionAlert = true
@@ -303,7 +303,7 @@ struct SmartAlarmView: View {
         #if os(iOS) && canImport(AlarmKit) && !targetEnvironment(macCatalyst)
         if #available(iOS 26.1, *) {
             guard phoneLoud, !PhoneAlarm.isAuthorized else { return }
-            model.applySmartAlarm()
+            rearmStrapAlarmIfOn()
             showAlarmPermissionAlert = true
         }
         #endif

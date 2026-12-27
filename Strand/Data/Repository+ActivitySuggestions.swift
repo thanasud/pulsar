@@ -16,8 +16,8 @@ extension Repository {
         let candidates = (try? await store.activityCandidates(deviceId: deviceId, from: from, to: now + 1)) ?? []
         guard !candidates.isEmpty else { return [] }
         let answers = (try? await store.activitySuggestionAnswers(from: from, to: now + 1)) ?? []
-        // Only their times and source are read (`ActivitySuggestions.resolve`), so no heart rate is reconciled.
-        let workouts = await workoutRows(days: ActivitySuggestions.listDays + 2, reconcileHrCap: 0)
+        // The parts, not the folded workout: its span would count a stretch the wearer took out as logged.
+        let workouts = await rawWorkoutRows(days: ActivitySuggestions.listDays + 2)
         let dataThrough = await ActivitySuggestions.dataThrough(store: store, deviceId: deviceId)
         let sessions = (try? await store.loggedSessionSpans(from: from, to: now + 1)) ?? []
         // The wearer's own sessions of the last half year teach which kind a span most likely is (`ActivityLikeBefore`).
@@ -46,7 +46,7 @@ extension Repository {
                 .map { ActivitySuggestions.row($0, deviceId: deviceId) }
         }
         let answers = (try? await store.activitySuggestionAnswers(from: dayStart, to: dayEnd)) ?? []
-        let workouts = await workoutRows(days: max(2, Int(Date().timeIntervalSince(day) / 86_400) + 2), reconcileHrCap: 0)
+        let workouts = await rawWorkoutRows(days: max(2, Int(Date().timeIntervalSince(day) / 86_400) + 2))
         let sessions = (try? await store.loggedSessionSpans(from: dayStart, to: dayEnd)) ?? []
         // The same history as the inbox, so both name a span's kind alike (review B9).
         let history = ActivityLikeBefore.trusted(await confirmedSuggestionRows(days: ActivityLikeBefore.historyDays),

@@ -79,7 +79,10 @@ final class ActivitySuggestionCenterTests: XCTestCase {
 
     /// Three matches with rests of 17 and 21 minutes, all of them hours ago.
     private func evening(_ store: WhoopStore) async throws -> (repo: Repository, starts: [Int]) {
-        let start = Int(Date().timeIntervalSince1970) - 6 * 3_600
+        // The day of activity suggestions begins at 04:00, so an evening made up around that hour would be two.
+        func day(_ ts: Int) -> Date { Calendar.current.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(ts - 4 * 3_600))) }
+        var start = Int(Date().timeIntervalSince1970) - 6 * 3_600
+        if day(start) != day(start + 79 * 60) { start -= 3 * 3_600 }
         let spans = [(start, 19), (start + 36 * 60, 22), (start + 79 * 60, 20)]
         try await store.replaceActivityCandidates(deviceId: deviceId, from: start - 86_400, to: start + 86_400, rows: spans.map {
             ActivityCandidateRow(deviceId: deviceId, track: "heartRate", startTs: $0.0, endTs: $0.0 + $0.1 * 60,
@@ -93,18 +96,11 @@ final class ActivitySuggestionCenterTests: XCTestCase {
         return (repo, spans.map(\.0))
     }
 
-    /// The day of activity suggestions begins at 04:00; an evening made up around that hour is two.
-    private func skipAroundFour(_ starts: [Int]) throws {
-        let days = Set([starts[0], starts[2]].map { Calendar.current.startOfDay(for: Date(timeIntervalSince1970: TimeInterval($0 - 4 * 3_600))) })
-        try XCTSkipIf(days.count > 1, "the made-up evening crosses 04:00")
-    }
-
     func testAnEveningIsSavedLinkedAndUndoneAsOne() async throws {
         try await withDetection {
             let store = try await WhoopStore.inMemory()
             let (repo, starts) = try await evening(store)
             defer { withExtendedLifetime(repo) {} }
-            try skipAroundFour(starts)
             let group = try XCTUnwrap(center.toAsk.first)
             XCTAssertEqual(center.toAsk.count, 1)
             XCTAssertEqual(group.members.map(\.start), starts)
@@ -140,7 +136,6 @@ final class ActivitySuggestionCenterTests: XCTestCase {
             let store = try await WhoopStore.inMemory()
             let (repo, starts) = try await evening(store)
             defer { withExtendedLifetime(repo) {} }
-            try skipAroundFour(starts)
             let group = try XCTUnwrap(center.toAsk.first)
             var parts = ActivitySuggestionCenter.prefill(group, sport: "Soccer")
             parts.remove(at: 1)

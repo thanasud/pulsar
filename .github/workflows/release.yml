@@ -9,26 +9,30 @@ on:
         default: "13.3.0"
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
 
 concurrency:
   group: release-ios
   cancel-in-progress: false
 
+# The checks and the build run side by side; nothing is published unless both succeed.
 jobs:
-  release:
-    name: Build and release unsigned Pulsar IPA
+  check:
+    name: Check
+    uses: ./.github/workflows/check.yml
+
+  build:
+    name: Build unsigned Pulsar IPA
     runs-on: macos-26
     timeout-minutes: 150
+    outputs:
+      build: ${{ steps.meta.outputs.build }}
 
     steps:
       - name: Checkout the release commit
         uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 0
 
       - name: Validate release metadata
         id: meta
@@ -52,11 +56,8 @@ jobs:
           }
 
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
-          echo "TAG=v${VERSION}" >> "$GITHUB_ENV"
-          echo "NOTES=$NOTES" >> "$GITHUB_ENV"
           echo "IPA=Pulsar-${VERSION}.ipa" >> "$GITHUB_ENV"
-          echo "SUMS=Pulsar-${VERSION}.sha256" >> "$GITHUB_ENV"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
 
       - name: Select Xcode
         run: |
@@ -164,7 +165,7 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Pulsar-iOS-${{ env.VERSION }}
+          name: Pulsar-iOS-${{ inputs.version }}
           path: ${{ env.IPA }}
           retention-days: 30
 
@@ -172,21 +173,48 @@ jobs:
       - name: Check the IPA
         run: Tools/check_pulsar_ipa.sh "$IPA" com.thanasud
 
+  publish:
+    name: Publish the release
+    needs: [check, build]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ inputs.version }}
+      BUILD: ${{ needs.build.outputs.build }}
+      TAG: v${{ inputs.version }}
+      NOTES: docs/fork/releases/v${{ inputs.version }}.md
+      IPA: Pulsar-${{ inputs.version }}.ipa
+      SUMS: Pulsar-${{ inputs.version }}.sha256
+
+    steps:
+      - name: Checkout the release commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Fetch the built IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: Pulsar-iOS-${{ inputs.version }}
+
       - name: Checksums
-        if: github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           shasum -a 256 "$IPA" > "$SUMS"
           cat "$SUMS"
 
       - name: Attest build provenance
-        if: github.ref == 'refs/heads/main'
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-path: ${{ env.IPA }}
 
       - name: Create or update release
-        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -206,12 +234,11 @@ jobs:
           [ "$LATEST" = "$TAG" ] || { echo "::error::releases/latest is $LATEST, expected $TAG"; exit 1; }
 
       - name: Publish to the AltStore and SideStore source
-        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          SIZE=$(stat -f%z "$IPA")
+          SIZE=$(stat -c%s "$IPA")
           DATE=$(date -u +%Y-%m-%d)
           URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${IPA}"
           DESCRIPTION="Pulsar ${VERSION}. See the release notes for what changed."
