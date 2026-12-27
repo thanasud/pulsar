@@ -33,9 +33,9 @@ enum AppChangelog {
             title: "Smooth pages and readable coach answers",
             date: "December 2026",
             items: [
+                "**The morning letter waits for you.** It comes once you walk around, or when you tap “I'm up”. A trip to the toilet or opening the app does not count.",
                 "**Coach answers read well.** Headings, bold words and lists show properly while the coach writes, and a long answer stays at its first line.",
                 "**Lighter pages.** Typing in the chat, Today and Sleep do less work, so they answer faster.",
-                "**Nap stages.** The Sleep page shows the stages of a nap when there is enough data.",
                 "**Strength logging.** Typed weights land on the right set, and the keyboard makes room for the rest timer.",
                 "**Food with Undo.** A new meal goes straight onto the day, and a deleted one can come back.",
             ]

@@ -1,9 +1,0 @@
-{
-  "Motion": "การเคลื่อนไหว",
-  "Record motion while lifting": "บันทึกการเคลื่อนไหวตอนเล่นเวท",
-  "Saves the strap's motion with each ticked set, so Pulsar can learn your exercises. Uses more strap battery.": "เก็บการเคลื่อนไหวจากสายรัดคู่กับเซ็ตที่ติ๊ก เพื่อให้ Pulsar เรียนรู้ท่าของคุณ ใช้แบตสายรัดมากขึ้น",
-  "Share recordings": "แชร์ไฟล์ที่บันทึก",
-  "%lld recordings, %@": "%lld ไฟล์ %@",
-  "Delete recordings": "ลบไฟล์ที่บันทึก",
-  "Delete all motion recordings?": "ลบไฟล์การเคลื่อนไหวทั้งหมดไหม"
-}

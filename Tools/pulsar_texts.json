@@ -36700,6 +36700,54 @@
   "%@ logged %@ kcal of food for this day. Once you log meals here, they count instead.": {
    "th": "%@ บันทึกอาหาร %@ กิโลแคลอรีสำหรับวันนี้ พอบันทึกมื้อที่นี่ จะนับมื้อนั้นแทน",
    "new": true
+  },
+  "Your morning letter is waiting": {
+   "th": "จดหมายตอนเช้ารออยู่",
+   "new": true
+  },
+  "It comes once you are up and moving.": {
+   "th": "โค้ชจะส่งเมื่อคุณลุกและเริ่มเดินแล้ว",
+   "new": true
+  },
+  "I'm up": {
+   "th": "ตื่นแล้ว",
+   "new": true
+  },
+  "Alarm": {
+   "th": "นาฬิกาปลุก",
+   "new": true
+  },
+  "Strap buzzes at %@": {
+   "th": "สายรัดสั่นตอน %@",
+   "new": true
+  },
+  "Record motion while lifting": {
+   "th": "บันทึกการเคลื่อนไหวตอนเล่นเวท",
+   "new": true
+  },
+  "Saves the strap's motion with each ticked set, so Pulsar can learn your exercises. Uses more strap battery.": {
+   "th": "เก็บการเคลื่อนไหวจากสายรัดคู่กับเซ็ตที่ติ๊ก เพื่อให้ Pulsar เรียนรู้ท่าของคุณ ใช้แบตสายรัดมากขึ้น",
+   "new": true
+  },
+  "Share recordings": {
+   "th": "แชร์ไฟล์ที่บันทึก",
+   "new": true
+  },
+  "%lld recordings, %@": {
+   "th": "%lld ไฟล์ %@",
+   "new": true
+  },
+  "Delete recordings": {
+   "th": "ลบไฟล์ที่บันทึก",
+   "new": true
+  },
+  "Delete all motion recordings?": {
+   "th": "ลบไฟล์การเคลื่อนไหวทั้งหมดไหม",
+   "new": true
+  },
+  "**The morning letter waits for you.** It comes once you walk around, or when you tap “I'm up”. A trip to the toilet or opening the app does not count.": {
+   "th": "**จดหมายตอนเช้ารอคุณตื่น** จะมาเมื่อคุณเริ่มเดิน หรือเมื่อแตะ “ตื่นแล้ว” การลุกไปห้องน้ำหรือเปิดแอปไม่นับ",
+   "new": true
   }
  },
  "StrandiOS/Resources/AppShortcuts.xcstrings": {
