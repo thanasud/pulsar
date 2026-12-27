@@ -334,12 +334,8 @@ struct ForgeWorkoutEditor: View {
             let first = replacing.isEmpty ? nil : parts.min { $0.startTs < $1.startTs }
             Task {
                 await repo.refresh()
-<<<<<<< HEAD
                 if let first { onSaved(first) }
-                await intelligence.analyzeRecent(allowDayReuse: false)
-=======
-                await intelligence.analyzeRecent(editedWorkouts: [row] + (replacing.map { [$0] } ?? []))
->>>>>>> v13.2.0-dx
+                await intelligence.analyzeRecent(editedWorkouts: parts + replacing)
                 await repo.refresh()
                 if let first { onSaved(first) }
             }
@@ -393,12 +389,6 @@ struct ForgeWorkoutDetailHost: View {
                 Text("This workout is no longer stored.")
                     .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-<<<<<<< HEAD
-=======
-            } else {
-                ForgePageLoading(cards: 3).padding(16)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
->>>>>>> v13.2.0-dx
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
