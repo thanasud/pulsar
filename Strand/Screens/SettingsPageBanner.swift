@@ -94,7 +94,6 @@ extension SettingsPage {
         case .calculations: return SettingsIcon(icon, hue: .indigo)
         case .help: return SettingsIcon(icon, topic: .journal)
         // The project page is documentation too, but Help holds brown; green is free.
-        case .roadmap: return SettingsIcon(icon, hue: .green)
         // Every hue is taken by here: the lab keeps the coach's purple; the Coach row sits three groups up.
         case .lab: return SettingsIcon(icon, topic: .coach)
         // About goes grey, as iOS draws General: Help holds brown in the same group.

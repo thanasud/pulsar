@@ -481,7 +481,7 @@ struct RootView: View {
         case .workouts: selection = .workouts
         case .activeWorkout: session.present()
         case .cycle: selection = .health
-        case .reports: selection = .roadmap
+        case .reports: selection = .today
         }
     }
 

@@ -1623,21 +1623,13 @@ enum MoreDestination: Hashable, Codable {
     case profile, devices, training
     case momentum
     case insightsHub, intelligence, coach, coachSettings, goalJourney, insights, explore, compare
-<<<<<<< HEAD
-    case live, workouts, health, labBook, stress, breathe, rhythm, strength, cardio, trainingLoad
+    case live, workouts, labBook, stress, breathe, rhythm, strength, cardio, trainingLoad
     case body, energyPlan
     case ageless, rhythmAge
     case fusedRecord, appleHealth, dataSources, backupSync, shortcutsExport
-    case alarms, automations, siriShortcuts, powerSaving, settings
-=======
-    case live, workouts, labBook, stress, breathe, rhythm, ecg, strength, cardio, trainingLoad
-    case body, energyPlan
-    case ageless, rhythmAge
-    case fusedRecord, appleHealth, miBand, dataSources, backupSync, shortcutsExport, selfHostedPush, noopLimitations
     /// The intervals.icu page (Data sources › intervals.icu).
     case intervalsICU
-    case alarms, automations, testCentre, siriShortcuts, powerSaving, settings
->>>>>>> v13.2.0-dx
+    case alarms, automations, siriShortcuts, powerSaving, settings
     /// How it works, the guide page (`ForgeHelpView`).
     case howItWorks
     /// Settings opened from a search hit, carrying the query so the screen lands already filtered to
@@ -1685,14 +1677,9 @@ enum MoreDestination: Hashable, Codable {
         case .fusedRecord:     FusedRecordHost()
         case .appleHealth:     AppleHealthView()
         case .dataSources:     DataSourcesView()
-<<<<<<< HEAD
-=======
         case .intervalsICU:    IntervalsICUView()
-        case .noopLimitations: NoopLimitationsView()
->>>>>>> v13.2.0-dx
         case .backupSync:      BackupSyncView()
         case .shortcutsExport: ShortcutExportSettingsView()
-        case .selfHostedPush:  SelfHostedPushSettingsView()
         case .alarms:          SmartAlarmView()
         case .automations:     AutomationsView()
         case .siriShortcuts:   SiriShortcutsSettingsView()
@@ -1701,21 +1688,18 @@ enum MoreDestination: Hashable, Codable {
         case .settings:        SettingsView()
         case .howItWorks:      ForgeHelpView()
         case .settingsSearch(let query): SettingsView(searchSeed: query)
-<<<<<<< HEAD
-        case .settingsPage(let page): SettingsPageDestination(page: page)
-        case .metric(let key):
-            if let metric = MetricCatalog.all.first(where: { $0.key == key }) {
-                MetricDetailView(metric: metric)
-            } else {
-                HealthView()
-=======
         case .settingsPage(let page):
             // The strap's settings, battery and recording are one page, whichever way search reaches them.
             if page == .strap || page == .batteryRecording {
                 ForgeStrapSettingsView { EmptyView() }
             } else {
                 SettingsPageDestination(page: page)
->>>>>>> v13.2.0-dx
+            }
+        case .metric(let key):
+            if let metric = MetricCatalog.all.first(where: { $0.key == key }) {
+                MetricDetailView(metric: metric)
+            } else {
+                HealthView()
             }
         }
     }

@@ -2855,11 +2855,11 @@ extension WhoopStore {
         // (for example, several football matches in one evening with rests between them). Kept in its own table
         // instead of `trainingSessionLink` because cross-source pairing and other writers overwrite that table.
         // No existing row changes. Analysis migration required: no.
-        // Registered last on purpose: phones on Pulsar 13.1.4 to 13.1.6 already ran it under this name, before
-        // Forge's v122 to v133. GRDB goes by name, so they run the others now and a new install runs all of them.
-        migrator.registerMigration("v122-workout-parts") { db in
+        // Phones on Pulsar 13.1.4 to 13.1.6 made this table as "v122-workout-parts", a number Forge took for another
+        // step; there it finds the table and leaves it alone.
+        migrator.registerMigration("v134-workout-parts") { db in
             try db.execute(sql: """
-                CREATE TABLE workoutPart (
+                CREATE TABLE IF NOT EXISTS workoutPart (
                   deviceId TEXT NOT NULL,
                   startTs INTEGER NOT NULL,
                   sport TEXT NOT NULL,
@@ -2868,7 +2868,7 @@ extension WhoopStore {
                 )
                 """)
             try db.execute(sql: """
-                CREATE INDEX idx_workoutPart_groupId ON workoutPart (groupId)
+                CREATE INDEX IF NOT EXISTS idx_workoutPart_groupId ON workoutPart (groupId)
                 """)
         }
         return migrator

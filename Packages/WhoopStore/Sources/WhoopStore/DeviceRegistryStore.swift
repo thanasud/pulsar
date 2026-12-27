@@ -239,7 +239,7 @@ public struct DeviceRegistryStore: Sendable {
         "workoutHeartRateFill",
         // v121: the phases of an interval workout; keyed like `workout`, so they go with it.
         "workoutLap",
-        // v122: multi-part workout group links; keyed like `workout`, so they go with it.
+        // v134: multi-part workout group links; keyed like `workout`, so they go with it.
         "workoutPart",
         // v130: what sensors measured during a workout and the lengths of a pool swim; keyed like `workout`, so they go
         // with it.

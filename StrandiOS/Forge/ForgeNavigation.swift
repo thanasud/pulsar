@@ -148,7 +148,7 @@ extension AppPages.ID {
         case .trainingStudio: return "wand.and.stars"
         case .race: return "flag.checkered"
         case .weekPlan, .weeklyReport: return "calendar"
-        case .routines, .whatNoopReads: return "list.bullet.rectangle"
+        case .routines: return "list.bullet.rectangle"
         case .goals: return "flag"
         case .workouts, .intervalsICU: return "figure.run"
         case .strength: return "dumbbell"
@@ -166,7 +166,7 @@ extension AppPages.ID {
         case .vitals: return "heart"
         case .live: return "waveform.path.ecg"
         case .heartDay: return "chart.xyaxis.line"
-        case .ecg, .appleHealth: return "heart.text.square"
+        case .appleHealth: return "heart.text.square"
         case .heartRhythm: return "waveform.path"
         case .weight: return "scalemass"
         case .body: return "figure.stand"
@@ -188,9 +188,6 @@ extension AppPages.ID {
         case .powerSaving: return "battery.25percent"
         case .backup: return "externaldrive"
         case .automations: return "bolt"
-        case .selfHostedPush: return "arrow.up.forward.app"
-        case .testCentre: return "stethoscope"
-        case .miBand: return "figure.walk.motion"
         case .siri: return "mic"
         }
     }
@@ -220,7 +217,6 @@ extension AppPages.ID {
         case .vitals: return .forge(.vitalBands)
         case .live: return .more(.live)
         case .heartDay: return .tab(.fullDayChart)
-        case .ecg: return .more(.ecg)
         case .heartRhythm: return .more(.rhythm)
         case .weight: return .tab(.weight)
         case .body: return .more(.body)
@@ -248,11 +244,7 @@ extension AppPages.ID {
         case .backup: return .more(.backupSync)
         case .automations: return .more(.automations)
         case .intervalsICU: return .more(.intervalsICU)
-        case .selfHostedPush: return .more(.selfHostedPush)
-        case .testCentre: return .more(.testCentre)
-        case .whatNoopReads: return .more(.noopLimitations)
         case .appleHealth: return .more(.appleHealth)
-        case .miBand: return .more(.miBand)
         case .siri: return .more(.siriShortcuts)
         case .arrangeToday, .trainingSettings, .foodData, .addSleep: return nil
         }
@@ -366,17 +358,6 @@ struct ForgeLabNote: View {
 struct ForgeEffortLabNote: View {
     @AppStorage(PuffinExperiment.effortStrengthBonusKey) private var on = false
     var body: some View { if on { ForgeLabNote(feature: String(localized: "Strength in Effort")) } }
-}
-
-/// The vitals' note while a WHOOP 4.0's blood oxygen comes from the Lab switch, and only on a 4.0, the one strap
-/// the switch acts on.
-struct ForgeSpo2LabNote: View {
-    @AppStorage(PuffinExperiment.whoop4Spo2CandidateKey) private var on = false
-    var body: some View {
-        if on, WhoopModel.persisted.deviceFamily == .whoop4 {
-            ForgeLabNote(feature: String(localized: "Blood oxygen on a WHOOP 4.0"))
-        }
-    }
 }
 
 /// Training's note while the training-based VO₂max is on.

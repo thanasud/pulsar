@@ -93,7 +93,7 @@ final class AppointmentReportTests: XCTestCase {
     }
 
     func testAnAmountInTwoUnitsIsLeftOut() {
-        let entry = JournalBook.entries(settings: [], recentlyAnswered: [], languageTag: "en")
+        let entry = JournalBook.entries(settings: [], languageTag: "en")
             .first { $0.category == JournalBehaviourCategory.medication.rawValue }!
         let days = [JournalObservation(day: "2026-11-01", behaviourId: entry.id, answer: true, amount: 1, unit: "tablets", provenance: .wearer),
                     JournalObservation(day: "2026-11-02", behaviourId: entry.id, answer: true, amount: 200, unit: "mg", provenance: .wearer)]

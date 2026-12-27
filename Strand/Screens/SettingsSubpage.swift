@@ -6,13 +6,9 @@ enum SettingsSubpage: Hashable {
     case bodyMeasurements
     case exerciseMedia
     case equipment
-<<<<<<< HEAD
-=======
     case warmupSteps
     case restRules
     case ownedWeights
-    case testCentre
->>>>>>> v13.2.0-dx
     case dashboard(String)
     case backupSync
     case appleWatchData
@@ -24,10 +20,4 @@ enum SettingsSubpage: Hashable {
     case dataSources
     /// iOS only (the Shortcuts drop file is an iPhone sideload path).
     case shortcutsExport
-<<<<<<< HEAD
-=======
-    /// iOS only: the self-hosted push and agent inbox (`docs/AGENT_BRIDGE.md`); macOS has no push.
-    case selfHostedPush
-    case noopLimitations
->>>>>>> v13.2.0-dx
 }

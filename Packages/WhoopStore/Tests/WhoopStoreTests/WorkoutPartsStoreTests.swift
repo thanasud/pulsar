@@ -65,7 +65,8 @@ final class WorkoutPartsStoreTests: XCTestCase {
             try db.execute(sql: "INSERT INTO grdb_migrations (identifier) VALUES ('v122-workout-parts')")
             try db.execute(sql: "INSERT INTO workoutPart VALUES ('my-whoop', 1000, 'soccer', 'g1')")
         }
-        XCTAssertFalse(try queue.read { try WhoopStore.makeMigrator().hasCompletedMigrations($0) })
+        let done = try await queue.read { try WhoopStore.makeMigrator().hasCompletedMigrations($0) }
+        XCTAssertFalse(done)
         try WhoopStore.makeMigrator().migrate(queue)
         try await queue.read { db in
             XCTAssertTrue(try WhoopStore.makeMigrator().hasCompletedMigrations(db))

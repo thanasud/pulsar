@@ -19,11 +19,11 @@ enum AppPages {
         // Sleep
         case alarms, addSleep, jetLag
         // Health
-        case vitals, live, heartDay, ecg, heartRhythm, weight, body, healthRecords, cycle, stress, mood, breathe
+        case vitals, live, heartDay, heartRhythm, weight, body, healthRecords, cycle, stress, mood, breathe
         case ageless, trends, weeklyReport, dailyRhythm, whatWorks, allMetrics, compare
         // In no tab's list: found by the search, and from the pages they belong to
         case food, journal, coach, scoringModel, valuesBySource, devices, dataSources, strap, powerSaving, backup, automations
-        case intervalsICU, selfHostedPush, testCentre, whatNoopReads, appleHealth, miBand, siri
+        case intervalsICU, appleHealth, siri
 
         /// An action of its tab (arranging it, a settings sheet) with no page the search could open.
         var isAction: Bool { [.arrangeToday, .trainingSettings, .foodData, .addSleep].contains(self) }
@@ -102,7 +102,6 @@ enum AppPages {
         case .vitals: return String(localized: "Your vitals")
         case .live: return String(localized: "Live readings")
         case .heartDay: return String(localized: "Heart rate")
-        case .ecg: return String(localized: "ECG")
         case .heartRhythm: return String(localized: "Heart rhythm")
         case .weight: return String(localized: "Weight")
         case .body: return String(localized: "Body")
@@ -130,11 +129,7 @@ enum AppPages {
         case .backup: return String(localized: "Backup")
         case .automations: return String(localized: "Automations")
         case .intervalsICU: return "intervals.icu"
-        case .selfHostedPush: return String(localized: "Self-hosted push")
-        case .testCentre: return "Test Centre"
-        case .whatNoopReads: return String(localized: "What NOOP reads")
         case .appleHealth: return "Apple Health"
-        case .miBand: return "Mi Band"
         case .siri: return String(localized: "Siri and Shortcuts")
         }
     }
@@ -148,14 +143,13 @@ enum AppPages {
             return String(localized: "Training")
         case .energyDay, .energyPlan, .water, .foodData, .food: return String(localized: "Nutrition")
         case .alarms, .addSleep, .jetLag: return String(localized: "Sleep")
-        case .vitals, .live, .heartDay, .ecg, .heartRhythm, .weight, .body, .healthRecords, .cycle, .stress, .mood, .breathe,
+        case .vitals, .live, .heartDay, .heartRhythm, .weight, .body, .healthRecords, .cycle, .stress, .mood, .breathe,
              .ageless, .trends, .weeklyReport, .whatWorks, .allMetrics, .compare, .coach:
             return String(localized: "Health")
-        case .journal, .scoringModel, .valuesBySource, .dataSources, .strap, .backup, .automations, .intervalsICU, .testCentre,
-             .whatNoopReads, .appleHealth, .miBand, .siri:
+        case .journal, .scoringModel, .valuesBySource, .dataSources, .strap, .backup, .automations, .intervalsICU, .appleHealth, .siri:
             return String(localized: "Profile")
         case .devices, .powerSaving: return String(localized: "Strap")
-        case .dailyRhythm, .selfHostedPush: return String(localized: "Lab")
+        case .dailyRhythm: return String(localized: "Lab")
         }
     }
 
@@ -186,7 +180,6 @@ enum AppPages {
         case .vitals: return ["heart and vitals", "usual range", "hrv", "resting heart rate", "blood oxygen", "skin temperature"]
         case .live: return ["live heart rate", "live", "zones", "bpm", "now"]
         case .heartDay: return ["the whole day", "day chart", "timeline"]
-        case .ecg: return ["ekg", "electrocardiogram", "rhythm", "heart", "atrial fibrillation", "WHOOP MG"]
         case .heartRhythm: return ["beat rhythm", "beat-to-beat", "irregular", "beta", "R-R", "regularity", "experimental"]
         case .weight: return ["weigh-in", "kg", "lb", "scale", "forecast"]
         case .body: return ["photos", "waist", "measurements", "blood pressure", "body fat", "composition", "tape", "circumference", "weight", "scale"]
@@ -215,11 +208,7 @@ enum AppPages {
         case .backup: return ["restore", "export", "icloud"]
         case .automations: return ["shortcuts", "rules"]
         case .intervalsICU: return ["intervals", "icu", "wellness", "upload", "training plan", "activities", "sync"]
-        case .selfHostedPush: return ["push", "server", "agent", "tailscale", "inbox", "export"]
-        case .testCentre: return ["bug", "log", "diagnostics"]
-        case .whatNoopReads: return ["limitations", "4.0", "5.0", "mg"]
         case .appleHealth: return ["health app", "sync", "import"]
-        case .miBand: return ["xiaomi", "zepp"]
         case .siri: return ["voice", "shortcut"]
         case .arrangeToday, .trainingSettings, .foodData, .addSleep: return []
         }
@@ -282,7 +271,6 @@ enum AppPages {
                 Row(id: .vitals, subtitle: String(localized: "Each vital against your usual"), topic: .heart),
                 Row(id: .live, subtitle: String(localized: "Heart rate as it happens"), topic: .heart, hue: .orange),
                 Row(id: .heartDay, subtitle: String(localized: "The whole day, beat by beat"), topic: .heart, hue: .yellow),
-                Row(id: .ecg, subtitle: String(localized: "Saved readings"), topic: .heart, hue: .cyan),
                 Row(id: .heartRhythm, subtitle: String(localized: "Beat to beat, experimental"), topic: .heart, hue: .indigo),
             ]), Group(title: String(localized: "Body"), rows: [
                 Row(id: .weight, subtitle: String(localized: "Weigh-ins and trend"), topic: .body),

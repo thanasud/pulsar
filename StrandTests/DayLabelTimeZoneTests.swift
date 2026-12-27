@@ -61,18 +61,4 @@ final class DayLabelTimeZoneTests: XCTestCase {
         }
     }
 
-    func testXiaomiBandLabels() throws {
-        try inEachZone { zone in
-            let date = try XCTUnwrap(XiaomiBandView.dayParser.date(from: "2026-08-25"))
-            assertNames25(XiaomiBandView.spanFormatter.string(from: date), zone)
-            assertNames25(XiaomiBandView.asOfFormatter.string(from: date), zone)
-        }
-    }
-
-    func testRoadmapDate() {
-        XCTAssertEqual(RoadmapDates.style.timeZone, Self.utc)
-        inEachZone { assertNames25(RoadmapDates.text("2026-08-25"), $0) }
-        XCTAssertNil(RoadmapDates.text(nil))
-        XCTAssertNil(RoadmapDates.text("soon"))
-    }
 }
