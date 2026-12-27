@@ -180,18 +180,31 @@ enum CoachBackup {
                       defaults: UserDefaults = .standard,
                       supportDirectory: URL? = applicationSupportDirectory(),
                       extraKnownSummaries: Set<String> = []) {
+        guard let payload = decodePayload(data) else { return }
+        applyDefaults(from: payload, to: defaults)
+        applyFilesAndDigests(from: payload, supportDirectory: supportDirectory,
+                             extraKnownSummaries: extraKnownSummaries)
+    }
+
+    private static func decodePayload(_ data: Data) -> [String: Any]? {
         guard let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              (payload["v"] as? Int) == version else { return }
+              (payload["v"] as? Int) == version else { return nil }
+        return payload
+    }
 
-        if let values = payload["defaults"] as? [String: Any] {
-            // Driven by `carriedKeys`, never by the payload's own key list, so a hand-edited file
-            // cannot write a key this does not carry.
-            for key in carriedKeys {
-                guard let raw = values[key], let decoded = decodeValue(raw) else { continue }
-                defaults.set(decoded, forKey: key)
-            }
+    private static func applyDefaults(from payload: [String: Any], to defaults: UserDefaults) {
+        guard let values = payload["defaults"] as? [String: Any] else { return }
+        // Driven by `carriedKeys`, never by the payload's own key list, so a hand-edited file
+        // cannot write a key this does not carry.
+        for key in carriedKeys {
+            guard let raw = values[key], let decoded = decodeValue(raw) else { continue }
+            defaults.set(decoded, forKey: key)
         }
+    }
 
+    private static func applyFilesAndDigests(from payload: [String: Any],
+                                             supportDirectory: URL?,
+                                             extraKnownSummaries: Set<String>) {
         // Created up front: a restore may land on an install whose Application Support folder does not
         // exist yet, and both the files and the thread digests write into it.
         if let supportDirectory {
@@ -321,14 +334,23 @@ enum CoachBackup {
     }
 
     /// Apply any staged payloads, then remove each one. Called once at launch, before the coach
-    /// stores are built. Chats are applied BEFORE `coach.json`, so a digest whose summary is already
-    /// in the local chats or in the same chats payload is skipped. Returns whether anything was applied.
+    /// stores are built. `coach.json`'s `defaults` are applied BEFORE chats so `applyChats` prunes
+    /// with the restored `coach.chat.keepDays`; files and thread digests are applied AFTER chats so a
+    /// digest whose summary is already in the local chats or in the same chats payload is skipped.
+    /// Returns whether anything was applied.
     @discardableResult
     static func applyStagedRestoreIfPresent(defaults: UserDefaults = .standard,
                                             supportDirectory: URL? = applicationSupportDirectory()) -> Bool {
         guard let supportDirectory else { return false }
         var applied = false
         var knownSummaries: Set<String> = []
+
+        let url = supportDirectory.appendingPathComponent(stagedFileName)
+        let coachData = try? Data(contentsOf: url)
+        let coachPayload = coachData.flatMap(decodePayload)
+        if let coachPayload {
+            applyDefaults(from: coachPayload, to: defaults)
+        }
 
         let chatsURL = supportDirectory.appendingPathComponent(stagedChatsFileName)
         // Chats that could not be written (a full disk) stay staged for the next launch.
@@ -339,10 +361,11 @@ enum CoachBackup {
             applied = true
         }
 
-        let url = supportDirectory.appendingPathComponent(stagedFileName)
-        if let data = try? Data(contentsOf: url) {
-            apply(data, defaults: defaults, supportDirectory: supportDirectory,
-                  extraKnownSummaries: knownSummaries)
+        if coachData != nil {
+            if let coachPayload {
+                applyFilesAndDigests(from: coachPayload, supportDirectory: supportDirectory,
+                                     extraKnownSummaries: knownSummaries)
+            }
             try? FileManager.default.removeItem(at: url)
             applied = true
         }

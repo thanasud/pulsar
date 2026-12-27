@@ -596,4 +596,33 @@ final class CoachBackupTests: XCTestCase {
         XCTAssertTrue(restored.contains { $0.id == oldPinned.id }, "pinned chat survives keepDays and cap")
         XCTAssertFalse(restored.contains { $0.id == oldUnpinned.id }, "old unpinned chat is dropped by keepDays")
     }
+
+    /// B0: `applyStagedRestoreIfPresent` applies `coach.json`'s `defaults` before `applyChats`, so a
+    /// payload carrying a longer `keepDays` than the target device retains its old chats.
+    func testStagedDefaultsApplyBeforeChatsSoLongerKeepDaysKeepsOldChats() throws {
+        let oldChat = CoachConversation(
+            title: "Old chat",
+            updatedAt: Date().addingTimeInterval(-100 * 86_400),
+            messages: [ChatMessage(role: .user, text: "keep me")]
+        )
+        try writeConversations([oldChat], to: tmp)
+        let chatsPayload = try XCTUnwrap(CoachBackup.chatsSnapshot(supportDirectory: tmp))
+        let coachPayload = try JSONSerialization.data(withJSONObject: [
+            "v": CoachBackup.version,
+            "defaults": [
+                CoachChatPrefs.keepDaysKey: ["kind": "int", "value": 365]
+            ]
+        ])
+
+        let targetDir = tmp.appendingPathComponent("staged-keep-days", isDirectory: true)
+        CoachBackup.stage(coachPayload, supportDirectory: targetDir)
+        CoachBackup.stageChats(chatsPayload, supportDirectory: targetDir)
+
+        let target = try freshDefaults()
+        target.set(30, forKey: CoachChatPrefs.keepDaysKey)
+        XCTAssertTrue(CoachBackup.applyStagedRestoreIfPresent(defaults: target, supportDirectory: targetDir))
+
+        XCTAssertEqual(target.integer(forKey: CoachChatPrefs.keepDaysKey), 365)
+        XCTAssertEqual(try readConversations(from: targetDir).map(\.id), [oldChat.id])
+    }
 }
