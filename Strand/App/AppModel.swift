@@ -2745,13 +2745,13 @@ final class AppModel: ObservableObject {
     }
     #endif
 
+    /// Loud iPhone alarm (`alarm.phoneLoud`). Missing means off. Read here; the alarm screen writes it later.
+    static let alarmPhoneLoudKey = "alarm.phoneLoud"
+
     /// Stable identifier base for the smart-alarm BACKUP wake notification(s). The every-day case uses
     /// this id directly; the per-weekday case fans out to "<base>-d<weekday>" so a re-arm replaces by id
     /// and never stacks. Kept separate from "smart-alarm-wake" (the strap-confirmed mirror) so the two
     /// never collide.
-    /// Loud iPhone alarm (`alarm.phoneLoud`). Missing means off. Read here; the alarm screen writes it later.
-    static let alarmPhoneLoudKey = "alarm.phoneLoud"
-
     private static let smartAlarmBackupId = "smart-alarm-wake-backup"
     private static var smartAlarmBackupIds: [String] {
         [smartAlarmBackupId] + (1...7).map { "\(smartAlarmBackupId)-d\($0)" }
