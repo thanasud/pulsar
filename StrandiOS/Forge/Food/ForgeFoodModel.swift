@@ -12,14 +12,10 @@ import WhoopStore
 @MainActor
 @Observable
 final class ForgeFoodModel {
-<<<<<<< HEAD
-    var day: String = Repository.localDayKey(.now)
-    /// The short line above Add: a deletion (with Undo), a copied day, or the usual meal. Gone after 5 s.
-    private(set) var notice: FoodActionNotice?
-    private var noticeTask: Task<Void, Never>?
-=======
     var day: String = Repository.logicalDayKey(.now)
->>>>>>> v13.2.0-dx
+    /// Short line after copying a meal or day, gone after 5 s. Deletions use `undo` (`ForgeUndoQueue`).
+    private(set) var copyNotice: String?
+    @ObservationIgnored private var copyNoticeTask: Task<Void, Never>?
     private(set) var summary: FoodLog.DaySummary?
     /// The goal without a diet plan: the energy plan's, or the wearer's own fixed one.
     /// The energy plan's own goal, before the fixed goal and the diet plan are laid over it
@@ -389,17 +385,6 @@ final class ForgeFoodModel {
     func load(repo: Repository, profile: UserProfile) async {
         guard let store = await repo.storeHandle() else { return }
         // The day first, so the page fills before the catalogue and the energy plan have loaded.
-<<<<<<< HEAD
-        summary = await FoodLog.day(store: store, day)
-        if !catalogReady {
-            do { try await FoodCatalog.shared.prepareBundled(); catalogReady = true } catch { catalogFailed = true }
-        }
-        // What stands beside the day's meals, before the plan's long reads. Not the whole `reload`: without a goal it
-        // would hand the widget and the morning advice an empty one.
-        dayComplete = ((try? await store.foodCompleteDays(from: day, to: day)) ?? []).contains(day)
-        await findHabit(store: store)
-        await loadFavourites(store: store)
-=======
         show(await FoodLog.day(store: store, day))
         // What needs no goal fills beside the energy plan: the meal pictures, the habit, the favourites, the week
         // strip. The bundled catalogue and the fixed goal are read at the same time; none waits for another.
@@ -407,7 +392,6 @@ final class ForgeFoodModel {
         async let dayParts: Void = loadDayParts(store: store)
         async let catalog: Void = prepareCatalog()
         async let fixedRead = CalorieGoal.read(store: store, adopting: adopting)
->>>>>>> v13.2.0-dx
         await energy.load(repo: repo, profile: profile)
         let planned = FoodTargets.calories(measuredMeanKcal: energy.burn.measuredMeanKcal,
                                            allDaysMeanKcal: energy.burn.allDaysMeanKcal,
@@ -844,13 +828,6 @@ final class ForgeFoodModel {
         return kept
     }
 
-<<<<<<< HEAD
-    func delete(_ entries: [FoodLogEntry], repo: Repository) async {
-        guard let store = await repo.storeHandle() else { return }
-        // The photo stays until the line is gone or replaced, so Undo can show it again.
-        let removed = await FoodLog.delete(store: store, ids: entries.map(\.id), photos: nil)
-        await FoodHealthSync.removed(removed)
-=======
     /// Deletes entries. An entry of a pot portion takes its whole portion with it, which goes back to the pot (N1):
     /// a portion is one dish, logged and removed as one. Answers whether anything was removed.
     @discardableResult
@@ -862,6 +839,7 @@ final class ForgeFoodModel {
         guard let store = await repo.storeHandle() else { return false }
         let removed = await FoodPot.delete(store: store, ids: Array(ids))
         await FoodHealthSync.removed(removed)
+        await releasePhotos(removed.compactMap(\.photoId), store: store)
         await deleted(ids, store: store)
         return !removed.isEmpty
     }
@@ -870,14 +848,9 @@ final class ForgeFoodModel {
     private func deleted(_ ids: Set<String>, store: WhoopStore) async {
         hiddenIds.subtract(ids)
         await loadPots(store: store)
->>>>>>> v13.2.0-dx
         await reload(store: store)
-        postNotice(String(localized: "Deleted"), undo: removed, photoIds: removed.compactMap(\.photoId), store: store)
     }
 
-<<<<<<< HEAD
-    func copy(_ entries: [FoodLogEntry], toDays days: [String], repo: Repository, note: String? = nil) async {
-=======
     // MARK: Deleting with the undo bar (decision 7, 2026-12-17)
 
     /// The page's undo bar, hosted by `ForgeFoodView`; the entry sheet hands its delete to it as well.
@@ -894,6 +867,7 @@ final class ForgeFoodModel {
 
     /// Hides `entries` at once and writes their delete when the undo bar goes; Undo shows them again as they were,
     /// Health record included, since nothing was removed. A pot portion goes whole, as `FoodPot.delete` takes it.
+    /// Meal photos are dropped only here, once undo has expired.
     func deleteWithUndo(_ entries: [FoodLogEntry], repo: Repository) {
         guard !entries.isEmpty else { return }
         let ids = FoodLog.removalIds(entries.map(\.id), in: storedSummary?.entries ?? entries)
@@ -911,6 +885,7 @@ final class ForgeFoodModel {
                        guard let store = await repo.storeHandle() else { return false }
                        let removed = await FoodPot.delete(store: store, ids: Array(ids))
                        await FoodHealthSync.removed(removed)
+                       await self?.releasePhotos(removed.compactMap(\.photoId), store: store)
                        await self?.deleted(ids, store: store)
                        return !removed.isEmpty
                    })
@@ -938,34 +913,24 @@ final class ForgeFoodModel {
         return String(localized: "\(entries.count) foods")
     }
 
-    func copy(_ entries: [FoodLogEntry], toDays days: [String], repo: Repository) async {
->>>>>>> v13.2.0-dx
+    func copy(_ entries: [FoodLogEntry], toDays days: [String], repo: Repository, note: String? = nil) async {
         guard let store = await repo.storeHandle() else { return }
         let copies = FoodLog.copies(of: entries, toDays: days)
         guard await FoodLog.save(store: store, copies) else { return }
         await FoodHealthSync.wrote(copies, store: store)
         await reload(store: store)
         savedRevision += 1
-        postNotice(note ?? Self.copiedNote(days), store: store)
+        postCopyNotice(note ?? Self.copiedNote(days))
     }
 
-    func undoNotice(repo: Repository) async {
-        guard let shown = notice, let store = await repo.storeHandle(), notice?.id == shown.id else { return }
-        noticeTask?.cancel()
-        notice = nil
-        let entries = shown.undoEntries
-        let restored = entries.map { entry -> FoodLogEntry in
-            var copy = entry
-            copy.healthId = nil
-            return copy
+    private func postCopyNotice(_ text: String) {
+        copyNotice = text
+        copyNoticeTask?.cancel()
+        copyNoticeTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard !Task.isCancelled, let self, self.copyNotice == text else { return }
+            self.copyNotice = nil
         }
-        guard await FoodLog.save(store: store, restored) else {
-            // Not saved: the line comes back, so Undo can be tried again.
-            postNotice(shown.text, undo: shown.undoEntries, photoIds: shown.photoIds, store: store)
-            return
-        }
-        await FoodHealthSync.wrote(restored, store: store)
-        await reload(store: store)
     }
 
     func makeRecipe(name: String, from entries: [FoodLogEntry], servings: Double, repo: Repository) async -> Bool {
@@ -1027,22 +992,6 @@ final class ForgeFoodModel {
             FoodCartLine(item: food.item, grams: food.grams, portionLabel: line.portionLabel, photoId: line.photoId)
         }
         return await log(logged, at: at, meal: meal, repo: repo, coach: nil)
-    }
-
-    private func postNotice(_ text: String, undo: [FoodLogEntry]? = nil, photoIds: [String] = [], store: WhoopStore) {
-        // Two foods of one plate share its photo: the line now shown may still need it for its own Undo.
-        let previous = Array(Set(notice?.photoIds ?? []).subtracting(photoIds))
-        let id = UUID()
-        notice = FoodActionNotice(id: id, text: text, canUndo: undo != nil, undoEntries: undo ?? [], photoIds: photoIds)
-        noticeTask?.cancel()
-        if !previous.isEmpty { Task { await releasePhotos(previous, store: store) } }
-        noticeTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
-            guard !Task.isCancelled, let self, self.notice?.id == id else { return }
-            let photos = self.notice?.photoIds ?? []
-            self.notice = nil
-            await self.releasePhotos(photos, store: store)
-        }
     }
 
     /// Drops a meal photo once nothing logged still names it.
