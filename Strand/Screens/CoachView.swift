@@ -236,6 +236,16 @@ struct CoachView: View {
                     voiceStatusLine
                     composer
                 }
+                // The transcript fades out under the floating field instead of showing around it.
+                .background {
+                    LinearGradient(stops: [.init(color: StrandPalette.surfaceBase.opacity(0), location: 0),
+                                           .init(color: StrandPalette.surfaceBase.opacity(0.92), location: 0.45),
+                                           .init(color: StrandPalette.surfaceBase, location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .padding(.top, -24)
+                        .ignoresSafeArea(edges: .bottom)
+                        .allowsHitTesting(false)
+                }
             }
         }
         .sheet(item: $activeSheet) { which in
