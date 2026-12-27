@@ -88,13 +88,9 @@ struct ForgeLoadCalendar: View {
         .task(id: "\(repo.refreshSeq)|\(offset)") { await load() }
     }
 
-<<<<<<< HEAD
-    static func weekInterval(_ week: TrainingWeek) -> String? {
-=======
     private static let intervalFormatter = DateIntervalFormatter()
 
-    private static func weekInterval(_ week: TrainingWeek) -> String? {
->>>>>>> v13.2.0-dx
+    static func weekInterval(_ week: TrainingWeek) -> String? {
         guard let lastDay = week.days.last?.day,
               let start = TrainingFlagshipText.dayDate(week.start),
               let end = TrainingFlagshipText.dayDate(lastDay) else { return nil }

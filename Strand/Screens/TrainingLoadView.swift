@@ -16,13 +16,10 @@ struct TrainingLoadView: View {
     @State private var adviceBounce = 0
     @State private var confirmRecompute = false
     @State private var settingsOpen = false
-<<<<<<< HEAD
     @State private var selectedWeek: TrainingWeek?
-=======
     /// "With your rating from yesterday" under the session load, only when that rating fed it (wave 3,
     /// `AnswerEchoText.trainingLoadNote`; Android asks `learned.answerNote`).
     @State private var answerNote: String?
->>>>>>> v13.2.0-dx
     @AppStorage(TrainingGuidancePrefs.labInstrumentsKey) private var labInstruments = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
