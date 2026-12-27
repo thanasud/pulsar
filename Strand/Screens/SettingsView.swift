@@ -318,6 +318,7 @@ struct SettingsPageContent: View, Equatable {
     @State var vo2maxFormulaHint = false
 
     /// User-initiated GitHub release check behind the About "Check for updates" button.
+    @StateObject var logBuilder = LogBuilder()
     @StateObject var updateChecker = UpdateChecker()
     /// #1659. Default comes from `UpdateAvailability.defaultEnabled` so the toggle and the launch check
     /// cannot disagree about what "unset" means.
