@@ -175,10 +175,14 @@ enum DataBackup {
     }
 
     private static func writeVerifiedBackupZip(dbURL: URL, to dest: URL, settingsJSON: Data?,
-                                               coachJSON: Data? = CoachBackup.snapshot()) throws {
+                                               coachJSON: Data? = CoachBackup.snapshot(),
+                                               coachChatsJSON: Data? = CoachBackup.chatsSnapshot()) throws {
+        var extraJSON: [String: Data] = [:]
+        if let coachJSON { extraJSON[CoachBackup.entryName] = coachJSON }
+        if let coachChatsJSON { extraJSON[CoachBackup.chatsEntryName] = coachChatsJSON }
         try BackupArchive.writeVerified(dbURL: dbURL, to: dest, settingsJSON: settingsJSON,
                                         manifestJSON: currentManifestJSON(),
-                                        extraJSON: coachJSON.map { [CoachBackup.entryName: $0] } ?? [:],
+                                        extraJSON: extraJSON,
                                         scratchRoot: NoopScratch.directory())
     }
 
@@ -198,9 +202,13 @@ enum DataBackup {
     }
 
     private static func writeBackupZip(dbURL: URL, to dest: URL, settingsJSON: Data?, manifestJSON: Data,
-                                       coachJSON: Data? = nil) throws {
+                                       coachJSON: Data? = nil,
+                                       coachChatsJSON: Data? = nil) throws {
+        var extraJSON: [String: Data] = [:]
+        if let coachJSON { extraJSON[CoachBackup.entryName] = coachJSON }
+        if let coachChatsJSON { extraJSON[CoachBackup.chatsEntryName] = coachChatsJSON }
         try BackupArchive.writeZip(dbURL: dbURL, to: dest, settingsJSON: settingsJSON, manifestJSON: manifestJSON,
-                                   extraJSON: coachJSON.map { [CoachBackup.entryName: $0] } ?? [:],
+                                   extraJSON: extraJSON,
                                    scratchRoot: NoopScratch.directory())
     }
 
@@ -269,13 +277,15 @@ enum DataBackup {
     /// through `writeBackup(checkpoint:to:)`.
     static func writeBackupForTesting(databaseAt dbURL: URL, to dest: URL,
                                       settings: [String: Any]? = nil,
-                                      coachJSON: Data? = nil) throws {
+                                      coachJSON: Data? = nil,
+                                      coachChatsJSON: Data? = nil) throws {
         let fm = FileManager.default
         if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
         try writeBackupZip(dbURL: dbURL, to: dest,
                            settingsJSON: settings.flatMap { BackupSettings.encode($0) },
                            manifestJSON: currentManifestJSON(),
-                           coachJSON: coachJSON)
+                           coachJSON: coachJSON,
+                           coachChatsJSON: coachChatsJSON)
     }
 
     // MARK: - Import
@@ -361,13 +371,15 @@ enum DataBackup {
         // (`CoachBackup`). Nil means the archive carried none, which clears an earlier staged payload
         // rather than letting it land on top of the database this restore just put in place.
         var coachPayload: Data?
+        var coachChatsPayload: Data?
         let outcome = BackupArchive.restore(
             from: pickedSource, toDatabaseAt: dbPath, scratchRoot: NoopScratch.directory(),
             allowOversize: allowOversize,
             didReplaceDatabase: { if LiveStoreReplacement.isLiveStore(dbPath) { LiveStoreReplacement.markReplaced() } },
-            wantedExtraEntries: [CoachBackup.entryName],
+            wantedExtraEntries: [CoachBackup.entryName, CoachBackup.chatsEntryName],
             applyExtraEntry: { name, data in
                 if name == CoachBackup.entryName { coachPayload = data }
+                else if name == CoachBackup.chatsEntryName { coachChatsPayload = data }
             },
             applySettings: { applyRestoredSettings($0, to: settingsDefaults) })
         switch outcome {
@@ -375,6 +387,7 @@ enum DataBackup {
             // Only once the swap has landed, on the same terms as the settings entry: a failed or
             // rolled-back restore leaves both the database and the coach as they were.
             CoachBackup.stage(coachPayload, supportDirectory: coachSupportDirectory)
+            CoachBackup.stageChats(coachChatsPayload, supportDirectory: coachSupportDirectory)
             // #57 debug: record when a restore swapped the DB, so the export can correlate a restore with a
             // later write stall (a restore not followed by a relaunch is the #57 failure).
             UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "backup.lastRestoreAt")
