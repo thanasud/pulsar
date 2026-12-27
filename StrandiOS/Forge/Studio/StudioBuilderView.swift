@@ -40,12 +40,10 @@ struct StudioBuilderView: View {
     @State private var racing: StudioGoal?
     @State private var nextRace: StudioGoal?
     @State private var saving = false
-<<<<<<< HEAD
     @State private var saveFailed = false
     /// Runs of `solve()` under way, from before the calendar is read: a count, as going back and on again starts a
     /// second one while the first still waits.
     @State private var preparing = 0
-=======
     /// A session of the review's first week opened for editing, and the changes its sheet collects for the whole plan.
     @State private var reviewing: ReviewedSession?
     @State private var pendingSwaps: [(String, StudioSwapChoice)] = []
@@ -55,7 +53,6 @@ struct StudioBuilderView: View {
         let session: StudioSession
         var id: String { session.id }
     }
->>>>>>> v13.2.0-dx
 
     private var card: StudioBuilderCard { b.card }
     private var goals: StudioGoalStack { b.goals }
@@ -92,14 +89,11 @@ struct StudioBuilderView: View {
                 .id(card)
                 .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
                                                                   removal: .opacity))
-<<<<<<< HEAD
-                if saveFailed, card == .review { SaveFailedNote().padding(.horizontal, 16).padding(.top, 8) }
-=======
                 if let hint = b.nextHint {
                     Text(hint).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                         .frame(maxWidth: .infinity).padding(.horizontal, 16).padding(.top, 10)
                 }
->>>>>>> v13.2.0-dx
+                if saveFailed, card == .review { SaveFailedNote().padding(.horizontal, 16).padding(.top, 8) }
                 footer
             }
             .background(ForgeColor.canvas.ignoresSafeArea())

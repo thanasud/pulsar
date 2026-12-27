@@ -23,11 +23,7 @@ struct ForgeTrainingFlagship: View {
     var onAsk: ((String) -> Void)? = nil
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var profileStore: ProfileStore
-<<<<<<< HEAD
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var walk: TrainingLadderState?
-    @State private var run: TrainingLadderState?
-=======
     /// The walking and running plans as the last read in this run found them (`ForgeLastValues`), so the section
     /// built again draws its cards at once; read again behind them.
     @State private var walk: TrainingLadderState? = ForgeLastValues.value(ForgeTrainingFlagship.ladderKey(.walk))
@@ -35,7 +31,6 @@ struct ForgeTrainingFlagship: View {
     /// Every kind of plan has been read once: before that the section must not read as "no plan" or offer to plan the
     /// day over a plan it has not found yet.
     @State private var plansRead = false
->>>>>>> v13.2.0-dx
     @State private var setup: LadderPlan.Kind?
     @State private var editingLadder: LadderPlan.Kind?
     @State private var choosingPlan = false
@@ -124,31 +119,7 @@ struct ForgeTrainingFlagship: View {
                                  advice: guidance?.advice)
                     .softCardTransition()
             }
-<<<<<<< HEAD
-            ForEach(studio.drafts) { draft in
-                NavigationLink {
-                    StudioDraftReview(studio: studio, plan: draft, limits: limits, onAsk: onAsk)
-                } label: {
-                    HStack(spacing: 12) {
-                        ForgeSymbolTile(symbol: draft.origin == .coach || draft.origin == .imported ? "sparkles" : "doc.text",
-                                        tint: ForgeColor.tabTint(.training), size: 32)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(StudioPlanText.title(draft)).font(.system(.callout, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                            Text(StudioOriginText.line(draft.origin)).font(ForgeFont.caption)
-                                .foregroundStyle(ForgeColor.secondary)
-                        }
-                        Spacer(minLength: 8)
-                        Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold))
-                            .foregroundStyle(ForgeColor.tertiary).accessibilityHidden(true)
-                    }
-                    .padding(.horizontal, 16).frame(minHeight: 56)
-                    .background(ForgeCardSurface(radius: ForgeRadius.card))
-                }
-                .buttonStyle(LiquidPressStyle())
-            }
-=======
             StudioDraftRows(studio: studio, limits: limits, onAsk: onAsk)
->>>>>>> v13.2.0-dx
             if hasStrength {
                 ForgeStrengthPlanCard(program: strengthProgram, todayRoutines: todayRoutines, next: nextStrength,
                                       muscles: (todayRoutines.first ?? nextStrength?.routine).map {
@@ -162,23 +133,17 @@ struct ForgeTrainingFlagship: View {
                 }
                 .softCardTransition()
             }
+            StrengthOffersCard(model: round)
             if let walk {
                 ForgePlanTodayCard(state: walk, onSettings: { editingLadder = .walk }) { reload() }.softCardTransition()
             }
             if let run {
                 ForgePlanTodayCard(state: run, onSettings: { editingLadder = .run }) { reload() }.softCardTransition()
             }
-<<<<<<< HEAD
-            newPlanButton
-=======
-            StrengthOffersCard(model: round)
-            if let walk { ForgePlanTodayCard(state: walk, onSettings: { editingLadder = .walk }) { reload() } }
-            if let run { ForgePlanTodayCard(state: run, onSettings: { editingLadder = .run }) { reload() } }
             if !(plansRead && hub.loaded), studio.active == nil, walk == nil, run == nil, !hasStrength {
                 ForgeLinesLoading(lines: 3).forgeCard(radius: ForgeRadius.card, padding: 16)
             }
             if noPlanYet { firstPlanCard } else { newPlanButton }
->>>>>>> v13.2.0-dx
             // Asking the coach for today belongs to every kind of training, so it sits under the plans, and only
             // while no plan has a session left today (design check 2026-12-02: it sat inside the strength card).
             if let onAsk, plansRead, hub.loaded, !anythingToday {
@@ -188,13 +153,9 @@ struct ForgeTrainingFlagship: View {
             }
             if guidance?.offerDetailedMode == true { ForgeModeOfferLine() }
         }
-<<<<<<< HEAD
         .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: plansShown)
-        .task(id: "\(repo.refreshSeq)|\(guidance?.today ?? "")|\(guidance?.safety.noProgression ?? false)") { await load() }
-=======
         // A strength session moves the plan's rows without a refresh of the repository, so the key counts them too.
         .task(id: "\(repo.reloadKeyWithCaches(.strength, .workouts))|\(guidance?.today ?? "")|\(guidance?.safety.noProgression ?? false)") { await load() }
->>>>>>> v13.2.0-dx
         .sheet(item: $setup) { kind in
             TrainingLadderSetupSheet(kind: kind) { reload() }
         }
@@ -575,43 +536,16 @@ struct ForgeLadderPlanPage: View {
 
     var body: some View {
         ScrollView {
-            LoadingFade(loaded: state != nil) {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text(TrainingFlagshipText.planName(kind))
-                        .font(ForgeFont.largeTitle)
-                        .foregroundStyle(ForgeColor.text)
-                    RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
-                        .fill(ForgeColor.card)
-                        .frame(height: 116)
-                    RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
-                        .fill(ForgeColor.card)
-                        .frame(height: 200)
-                    RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
-                        .fill(ForgeColor.card)
-                        .frame(height: 96)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("Loading your sessions…"))
-            } content: {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let state {
-                        header(state)
-                        days(state)
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(TrainingFlagshipText.howItGrowsTitle).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
-                            Text(state.plan.tier == .ambitious ? TrainingFlagshipText.howItGrowsRace
-                                                               : TrainingFlagshipText.howItGrows).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .forgeCard(radius: ForgeRadius.card, padding: 16)
-                        Button(TrainingFlagshipText.endPlan, role: .destructive) { confirmEnd = true }
-                            .font(.system(.body, weight: .semibold))
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .padding(.top, 8)
+            VStack(alignment: .leading, spacing: 16) {
+                if let state {
+                    header(state)
+                    days(state)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(TrainingFlagshipText.howItGrowsTitle).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
+                        Text(state.plan.tier == .ambitious ? TrainingFlagshipText.howItGrowsRace
+                                                           : TrainingFlagshipText.howItGrows).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-<<<<<<< HEAD
-=======
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .forgeCard(radius: ForgeRadius.card, padding: 16)
                     Button(TrainingFlagshipText.endPlan, role: .destructive) { confirmEnd = true }
@@ -620,7 +554,6 @@ struct ForgeLadderPlanPage: View {
                         .padding(.top, 8)
                 } else {
                     ForgePageLoading(cards: 3)
->>>>>>> v13.2.0-dx
                 }
             }
             .padding(16)
@@ -1101,15 +1034,9 @@ struct ForgeWhatWorksCard: View {
     /// False while the strength history is still being read: the card keeps what it shows until it is there.
     var historyReady = true
     @EnvironmentObject private var repo: Repository
-<<<<<<< HEAD
-    @State private var findings: [WhatWorks.Finding] = []
-=======
     /// The findings as the last read in this run found them (`ForgeLastValues`), kept while the next read runs.
     @State private var findings: [WhatWorks.Finding] = ForgeLastValues.value(ForgeLastValues.dayKey("training.whatWorks")) ?? []
-    @State private var explaining = false
->>>>>>> v13.2.0-dx
     @State private var expanded = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -1254,30 +1181,6 @@ struct ForgeWhatWorksCard: View {
     private func load() async {
         let today = Repository.localDayKey(Date())
         let days = repo.days.map { WhatWorksFeed.Day(day: $0.day, recovery: $0.recovery, sleepMinutes: $0.totalSleepMin) }
-<<<<<<< HEAD
-        let journal = await repo.journalEntries(days: 365).filter(\.answeredYes)
-            .map { (day: $0.day, question: $0.question, notes: $0.notes) }
-        let offset = TimeZone.current.secondsFromGMT()
-        let workouts = await repo.workoutRows(days: 365)
-        var entries: [FoodLogEntry] = []
-        if let store = await repo.storeHandle() {
-            let from = WeeklyDigestEngine.addDays(today, -365)
-            entries = (try? await store.foodLogEntries(from: from, to: today)) ?? []
-        }
-        // Everything above is a read. The work grows with exercises times sessions, so it runs off the main actor.
-        let history = history, food = entries
-        let found = await Task.detached(priority: .userInitiated) {
-            let ids = Set(history.workouts.flatMap { $0.exercises.compactMap(\.templateId) })
-            let lifts = ids.map { StrengthSession.exerciseHistory(templateId: $0, workouts: history.workouts,
-                                                                  templates: history.templates, tzOffsetSeconds: offset) }
-            return WhatWorksFeed.displayOrder(WhatWorksFeed.findings(
-                days: days, journal: journal, lifts: lifts,
-                cardio: CardioSession.sessions(workouts, tzOffsetSeconds: offset),
-                carbs: FoodCarbIntake.intakes(food), tzOffsetSeconds: offset, today: today))
-        }.value
-        guard !Task.isCancelled, found != findings else { return }
-        withAnimation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion)) { findings = found }
-=======
         // The journal, the workouts and the food log are read side by side; none depends on another.
         let repo = repo
         async let journalRead = repo.journalEntries(days: 365)
@@ -1303,7 +1206,6 @@ struct ForgeWhatWorksCard: View {
         guard let store = await repo.storeHandle() else { return [] }
         let from = WeeklyDigestEngine.addDays(today, -365)
         return FoodCarbIntake.intakes((try? await store.foodLogEntries(from: from, to: today)) ?? [])
->>>>>>> v13.2.0-dx
     }
 }
 

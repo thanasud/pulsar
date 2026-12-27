@@ -25,18 +25,6 @@ struct ForgeStrengthView: View {
             VStack(alignment: .leading, spacing: 16) {
                 ForgeDetailHeader(overline: nil, title: String(localized: "Strength"),
                                   scrolledPast: $scrolledPast, picture: PagePicture(symbol: "dumbbell.fill", accent: "flame.fill", tint: ForgeColor.trainingData))
-<<<<<<< HEAD
-                LoadingFade(loaded: hub.loaded && model.loaded) {
-                    PageLoading(what: "Loading your sessions…", title: "Reading your sessions", symbol: "dumbbell.fill")
-                } content: {
-                    VStack(alignment: .leading, spacing: 16) {
-                        nextUp
-                        volume
-                        recent
-                        library
-                    }
-                }
-=======
                 nextUp
                 StrengthOffersCard(model: round)
                 if let week = round.cards?.week, !week.rows.isEmpty { StrengthWeekCard(week: week) }
@@ -47,24 +35,16 @@ struct ForgeStrengthView: View {
                     ForgePageLoading(cards: 2)
                 }
                 library
->>>>>>> v13.2.0-dx
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 32)
         }
         .background(ForgeBackground(tab: .training))
         .forgeDetailBar(title: String(localized: "Strength"), showsTitle: scrolledPast)
-<<<<<<< HEAD
-        .task(id: repo.refreshSeq) {
-            async let planner: Void = hub.load(repo: repo, session: session, weekStartsOn: weekStart)
-            async let sessions: Void = model.load(repo: repo)
-            _ = await (planner, sessions)
-=======
         .task(id: repo.reloadKey(.strength, .workouts, .soreness, .body, .profile, .daily)) {
             await hub.load(repo: repo, session: session, weekStartsOn: weekStart)
             await round.load(repo: repo)
             await model.load(repo: repo)
->>>>>>> v13.2.0-dx
         }
     }
 
