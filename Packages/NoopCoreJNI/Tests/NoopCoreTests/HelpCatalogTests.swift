@@ -7,6 +7,9 @@ import WhoopStore
 final class HelpCatalogTests: XCTestCase {
     func testEveryTopicHasTextASectionAndMostATarget() {
         XCTAssertEqual(HelpTopic.allCases.count, 24)
+        // The scan topic and its target exist only outside the shared core. Android has no such button.
+        XCTAssertFalse(HelpTopic.allCases.contains { $0.rawValue == "bodyScan" })
+        XCTAssertNil(HelpTarget(rawValue: "body"))
         for topic in HelpTopic.allCases {
             XCTAssertFalse(topic.title.isEmpty, topic.rawValue)
             XCTAssertFalse(topic.body.isEmpty, topic.rawValue)
@@ -46,6 +49,24 @@ final class HelpCatalogTests: XCTestCase {
 
     func testTheCoachClauseListsEveryTopicId() {
         for topic in HelpTopic.allCases { XCTAssertTrue(HelpCatalog.coachClause.contains("- \(topic.rawValue):")) }
+    }
+
+    /// The PAGES block is built from AppPages, stays under 2,500 characters, and does not promise a page
+    /// that is an action, off by default, or (in the shared core) Apple Health or Siri.
+    func testThePagesBlockNamesVisiblePagesAndStaysUnderTheCap() {
+        let block = HelpCatalog.pagesBlock
+        XCTAssertLessThan(block.count, 2_500)
+        XCTAssertTrue(HelpCatalog.coachClause.contains(block))
+        XCTAssertTrue(block.hasPrefix(String(localized: "PAGES")))
+        let switches = AppPages.Switches()
+        // This test links the shared core, which leaves Apple Health and Siri out of the block.
+        for id in AppPages.ID.allCases where !id.isAction && switches.shows(id) && id != .appleHealth && id != .siri {
+            XCTAssertTrue(block.contains(AppPages.title(id)), id.rawValue)
+        }
+        for id in AppPages.ID.allCases where id.isAction || !switches.shows(id) || id == .appleHealth || id == .siri {
+            XCTAssertFalse(block.contains(AppPages.title(id)), id.rawValue)
+        }
+        XCTAssertEqual(block.split(separator: "\n").count, AppPages.Tab.allCases.count + 2)
     }
 
     // MARK: - The first-week line

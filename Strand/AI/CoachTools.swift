@@ -147,8 +147,9 @@ enum CoachTool: String, CaseIterable {
                 + "filters locally; omit query only for a genuinely broad inventory. Then use "
                 + "get_metric_history for the one relevant analysis."
         case .bodyMetrics:
-            return "Get the user's dated body measurements (weight, body fat, waist) with the source and "
-                + "age of each reading, plus the three independent daily-energy estimates and their "
+            return "Get the user's dated body measurements (weight, body fat, waist, lean mass, skeletal muscle, "
+                + "visceral fat level) with the source and age of each reading, plus the three independent "
+                + "daily-energy estimates and their "
                 + "provenance. The three are never averaged: report the spread and say which routes "
                 + "were available, rather than quoting one figure as the user's maintenance calories."
         case .biometricSummary:

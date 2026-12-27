@@ -403,6 +403,12 @@ struct RootView: View {
             }
             if dest != nil { router.requestedDestination = nil }
         }
+        // "Show me" for a help topic. Only Body is mapped here; the other targets still have no Mac page.
+        .onChangeCompat(of: router.requestedHelpTarget) { target in
+            guard target == .body else { return }
+            router.requestedHelpTarget = nil
+            selection = .body
+        }
         .modifier(NotificationTapHost(open: openTapped))
         // "Ask coach" tapped on a metric card (#P11): select the Coach pane. CoachView then consumes the
         // engine's pending card context on appear (or via the same notification if it's already up) and

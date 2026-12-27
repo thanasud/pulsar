@@ -602,12 +602,20 @@ struct CoachSettingsView: View {
         subpageScaffold {
             proactiveBar
             dailyLettersBar
+            #if os(macOS)
+            // iPhone no longer offers this row. The Mac still does.
             morningSuggestionBar
-            #if os(iOS)
-            // The morning letter took the scheduled brief's place; the old row stays for a wearer who turned it off.
-            if !morningLetterOn { morningBriefBar }
             #endif
+            #if os(iOS)
+            // Hidden while the morning letter is expected: its switch is on and proactive messages are not off.
+            // The same rule hides the old brief.
+            if !CoachDailyLetters.isExpected(.morning) {
+                morningBriefBar
+                checkInBar
+            }
+            #else
             checkInBar
+            #endif
             planReminderBar
         }
         .navigationTitle("When the coach gets in touch")
