@@ -22,7 +22,7 @@ struct WarmupStepsSettingsView: View {
                 Text("“Add warm-up sets” in a workout follows these steps. An exercise can have its own in its routine.")
             }
             if steps != WarmupSteps.standard {
-                Section { Button("Back to Forge's steps") { steps = WarmupSteps.standard } }
+                Section { Button("Back to the standard steps") { steps = WarmupSteps.standard } }
             }
         }
         .forgeListBackground()

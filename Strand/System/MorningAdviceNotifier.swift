@@ -13,15 +13,9 @@ enum MorningAdviceNotifier {
     static let identifier = "noop.morningAdvice"
 
     /// Posts today's advice when it is ready and has not gone out today. The text is the one Today shows.
-<<<<<<< HEAD
     static func postIfDue(_ guidance: TrainingGuidanceReader.Snapshot, repo: any CoachDataReading,
-                          defaults: UserDefaults = .standard) async {
-        guard defaults.bool(forKey: TrainingGuidancePrefs.morningAdviceKey), !CoachBriefScheduler.isEnabled,
-=======
-    static func postIfDue(_ guidance: TrainingGuidanceReader.Snapshot, store: WhoopStore,
-                          defaults: UserDefaults = .standard) async {
+                          store: WhoopStore, defaults: UserDefaults = .standard) async {
         guard defaults.bool(forKey: TrainingGuidancePrefs.morningAdviceKey), VoiceGate.morningOwner(over: .morningAdvice) == nil,
->>>>>>> v13.2.0-dx
               guidance.advice.state == .ready,
               defaults.string(forKey: TrainingGuidancePrefs.morningAdviceDayKey) != guidance.today else { return }
         let now = Date()
@@ -52,14 +46,8 @@ enum MorningAdviceNotifier {
         content.title = TrainingGuidanceText.headline(guidance.advice)
         content.body = TrainingGuidanceText.reason(guidance.advice)
         content.userInfo = [TrainingNotificationGate.userInfoKey: id]
-<<<<<<< HEAD
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: identifier, content: content,
-                                                                     trigger: nil),
-                                               withCompletionHandler: nil)
-=======
         VoiceGate.dress(content, .morningAdvice)
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: identifier, content: content,
                                                                                trigger: nil))
->>>>>>> v13.2.0-dx
     }
 }

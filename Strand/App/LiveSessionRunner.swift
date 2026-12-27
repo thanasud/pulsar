@@ -263,13 +263,8 @@ final class LiveSessionRunner: ObservableObject {
                     }
                     guard !Task.isCancelled else { return }
                     let loops = pulse.isLong ? 2 : 1
-<<<<<<< HEAD
-                    ble?.send(.runHapticsPattern, payload: [2, UInt8(clamping: loops), 0, 0, 0])
-                    delayMs = pulse.spacingMs(on: family)
-=======
                     ble?.buzz(pulses: loops)
-                    delayMs = pulse.durationMs + pulse.gapMs
->>>>>>> v13.2.0-dx
+                    delayMs = pulse.spacingMs(on: family)
                 }
             }
             offsetMs = pulses.reduce(0) { $0 + $1.spacingMs(on: family) }

@@ -1396,13 +1396,8 @@ private struct CalmModeView: View {
                     .foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("It buzzes on every second beat, so each buzz stays clear.")
-<<<<<<< HEAD
-                    .font(StrandFont.footnote)
-                    .foregroundStyle(StrandPalette.textTertiary)
-=======
                     .font(StrandFont.subhead)
                     .foregroundStyle(StrandPalette.textSecondary)
->>>>>>> v13.2.0-dx
                     .fixedSize(horizontal: false, vertical: true)
                 Text("A relaxation rhythm, not cardiac control. It never paces below a safe rate and you can stop anytime. If your heart rate doesn't settle, we'll say so plainly.")
                     .font(StrandFont.footnote)

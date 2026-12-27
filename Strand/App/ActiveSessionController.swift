@@ -437,13 +437,9 @@ final class ActiveSessionController: ObservableObject {
 
     /// Called by the logger once a strength workout is saved.
     func strengthFinished(_ workout: NativeWorkout) {
-<<<<<<< HEAD
         liftMotion.finish(workout, draft: strength?.draft)
-        if let draft = strength?.draft { retireLegacyRecording(for: draft) }
-=======
         let ended = strength?.draft
         if let ended { retireLegacyRecording(for: ended) }
->>>>>>> v13.2.0-dx
         strength = nil
         publishActivity()
         isPresented = false
@@ -462,18 +458,12 @@ final class ActiveSessionController: ObservableObject {
         routinesRevision += 1
     }
 
-<<<<<<< HEAD
-    /// Called by the logger once a strength workout is thrown away.
-    func strengthDiscarded() {
-        liftMotion.discard(strength?.draft.id)
-        if let draft = strength?.draft { retireLegacyRecording(for: draft) }
-=======
     /// Called by the logger once a strength workout is thrown away. `draft` names it when it was never reopened
     /// (a forgotten session found at launch).
     func strengthDiscarded(_ draft: WorkoutDraft? = nil) {
         let ended = strength?.draft ?? draft
+        liftMotion.discard(ended?.id)
         if let ended { retireLegacyRecording(for: ended) }
->>>>>>> v13.2.0-dx
         strength = nil
         publishActivity()
         isPresented = false
@@ -594,15 +584,8 @@ final class ActiveSessionController: ObservableObject {
                 isPresented = true
             }
         case .discard:
-<<<<<<< HEAD
-            if await session.discard() {
-                liftMotion.discard(draft.id)
-                strengthDiscarded()
-            } else { errorMessage = session.errorMessage }
-=======
             if await session.discard() { strengthDiscarded(draft) }
             else { errorMessage = session.errorMessage }
->>>>>>> v13.2.0-dx
         }
     }
 

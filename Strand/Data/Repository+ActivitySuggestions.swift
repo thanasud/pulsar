@@ -16,12 +16,8 @@ extension Repository {
         let candidates = (try? await store.activityCandidates(deviceId: deviceId, from: from, to: now + 1)) ?? []
         guard !candidates.isEmpty else { return [] }
         let answers = (try? await store.activitySuggestionAnswers(from: from, to: now + 1)) ?? []
-<<<<<<< HEAD
-        let workouts = await rawWorkoutRows(days: ActivitySuggestions.listDays + 2)
-=======
         // Only their times and source are read (`ActivitySuggestions.resolve`), so no heart rate is reconciled.
         let workouts = await workoutRows(days: ActivitySuggestions.listDays + 2, reconcileHrCap: 0)
->>>>>>> v13.2.0-dx
         let dataThrough = await ActivitySuggestions.dataThrough(store: store, deviceId: deviceId)
         let sessions = (try? await store.loggedSessionSpans(from: from, to: now + 1)) ?? []
         // The wearer's own sessions of the last half year teach which kind a span most likely is (`ActivityLikeBefore`).
@@ -50,11 +46,7 @@ extension Repository {
                 .map { ActivitySuggestions.row($0, deviceId: deviceId) }
         }
         let answers = (try? await store.activitySuggestionAnswers(from: dayStart, to: dayEnd)) ?? []
-<<<<<<< HEAD
-        let workouts = await rawWorkoutRows(days: max(2, Int(Date().timeIntervalSince(day) / 86_400) + 2))
-=======
         let workouts = await workoutRows(days: max(2, Int(Date().timeIntervalSince(day) / 86_400) + 2), reconcileHrCap: 0)
->>>>>>> v13.2.0-dx
         let sessions = (try? await store.loggedSessionSpans(from: dayStart, to: dayEnd)) ?? []
         // The same history as the inbox, so both name a span's kind alike (review B9).
         let history = ActivityLikeBefore.trusted(await confirmedSuggestionRows(days: ActivityLikeBefore.historyDays),
@@ -99,10 +91,6 @@ extension Repository {
         _ = try? await store.recordActivitySuggestionAnswer(answer)
     }
 
-<<<<<<< HEAD
-    /// Undo: deletes the workout the answer saved, with all its parts, and the answers of every stretch in it. A
-    /// session the wearer logged by hand over the suggestion was not saved by it and stays.
-=======
     /// Writes the confirmed session under `detected-confirmed` (never "manual") and the answer pointing at it.
     func confirmActivitySuggestion(row: WorkoutRow, answer: ActivitySuggestionAnswer) async {
         let confirmed = WorkoutRow(startTs: row.startTs, endTs: row.endTs, sport: row.sport,
@@ -119,8 +107,8 @@ extension Repository {
         IntervalsICUAutoRunner.afterWorkoutSaved(repo: self)
     }
 
-    /// Undo: deletes the answer and the confirmed session it saved, if it saved one.
->>>>>>> v13.2.0-dx
+    /// Undo: deletes the workout the answer saved, with all its parts, and the answers of every stretch in it. A
+    /// session the wearer logged by hand over the suggestion was not saved by it and stays.
     func undoActivitySuggestion(_ s: ActivitySuggestions.Suggestion) async {
         guard let store = await storeHandle() else { return }
         let track: ActivitySuggestionAnswer.Track = s.track == .walk ? .walk : .heartRate

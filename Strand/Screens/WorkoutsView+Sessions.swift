@@ -101,11 +101,14 @@ extension WorkoutsView {
 
             Button(role: .destructive) {
                 // Several sessions ask first; one goes straight to the undo bar (decision 7, 2026-12-17).
-                if UndoDelete.needsConfirmation(.workout, count: chosen.count) {
-                    confirmingBulkDelete = chosen
-                } else {
-                    selectionMode = false; selected.removeAll()
-                    deleteWithUndo(chosen)
+                // A row that is several matches asks before that.
+                WorkoutRemoval.run(chosen, repo: repo, ask: { removal = $0 }) {
+                    if UndoDelete.needsConfirmation(.workout, count: chosen.count) {
+                        confirmingBulkDelete = chosen
+                    } else {
+                        selectionMode = false; selected.removeAll()
+                        deleteWithUndo(chosen)
+                    }
                 }
             } label: {
                 Label(String(localized: "Delete (\(chosen.count))"), systemImage: "trash")
@@ -227,7 +230,7 @@ extension WorkoutsView {
     }
 
     func sessionRow(_ row: WorkoutRow) -> some View {
-        let selectable = WorkoutMerge.isMergeable(row)
+        let selectable = WorkoutMerge.isSelectable(row)
         let isSelected = selected.contains(selectionKey(row))
         // Same liquid press treatment as the compact row: the PRIMARY tap runs through a Button so the row
         // settles inward on press, and the inline ••• Menu still captures its own taps. The fixed-width
@@ -325,7 +328,7 @@ extension WorkoutsView {
     /// badge + the existing ••• actions menu. In selection mode a leading checkmark (mergeable rows) or a
     /// lock glyph (imported, read-only) replaces the tap-to-detail gesture.
     func compactSessionRow(_ row: WorkoutRow) -> some View {
-        let selectable = WorkoutMerge.isMergeable(row)
+        let selectable = WorkoutMerge.isSelectable(row)
         let isSelected = selected.contains(selectionKey(row))
         // The row's PRIMARY tap runs through a Button so it earns the liquid settle-inward press
         // (LiquidPressStyle) like every other tappable liquid surface. The trailing ••• Menu is layered as

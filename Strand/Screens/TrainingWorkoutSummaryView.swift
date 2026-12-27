@@ -1,6 +1,7 @@
 import SwiftUI
 import StrandDesign
 import StrandAnalytics
+import StrandCore
 import StrandTraining
 import WhoopStore
 import UniformTypeIdentifiers

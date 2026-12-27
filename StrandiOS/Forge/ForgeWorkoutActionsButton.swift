@@ -96,22 +96,19 @@ struct ForgeWorkoutMenuItems: View {
     }
 
     private func delete() {
-<<<<<<< HEAD
+        if let deleteWithUndo {
+            WorkoutRemoval.run([row], repo: repo, ask: ask) { deleteWithUndo(row) }
+            return
+        }
         WorkoutRemoval.run([row], repo: repo, ask: ask, remove: deleteNow)
     }
 
     private func deleteNow() {
-        RouteStore.remove(startTs: row.startTs, sport: row.sport)
-        Task {
-            await repo.deleteWorkout(row)
-            await repo.refresh()
-            removed()
-=======
-        if let deleteWithUndo { deleteWithUndo(row); return }
         Task {
             // The row first, its GPS route only once the row is gone: a failed delete keeps its route.
             if await repo.deleteWorkout(row) { RouteStore.remove(startTs: row.startTs, sport: row.sport) }
->>>>>>> v13.2.0-dx
+            await repo.refresh()
+            removed()
             // A workout mutation is invisible to the per-day fingerprint, so the day is re-derived by saying so.
             await intelligence.analyzeRecent(editedWorkouts: [row])
             await repo.refresh()

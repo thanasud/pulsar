@@ -45,23 +45,12 @@ enum StudioReminderScheduler {
         let notes = StudioReminders.plan(rows: rows, plan: plan, profile: profile, today: today, days: window,
                                          nowMinute: (c.hour ?? 0) * 60 + (c.minute ?? 0))
         for note in notes {
-<<<<<<< HEAD
             guard let day = WeightSeries.date(forDay: note.day) else { continue }
-            let content = UNMutableNotificationContent()
-            content.title = title(note)
-            content.body = body(note)
-            content.sound = .default
             // Read back through the device's own calendar: a trigger reads its year in it, so 2026 never rang on a
             // Buddhist-calendar iPhone.
             var when = Calendar.current.dateComponents([.year, .month, .day], from: day)
             when.hour = note.minute / 60
             when.minute = note.minute % 60
-            try? await center.add(UNNotificationRequest(
-=======
-            let parts = DayKeyNumbers.of(note.day)
-            guard parts.count == 3 else { continue }
-            let when = DateComponents(year: parts[0], month: parts[1], day: parts[2],
-                                      hour: note.minute / 60, minute: note.minute % 60)
             // The dial, a pause running then and the planned sessions' own switch (decision 3, `VoiceGate`).
             if let fire = Calendar.current.date(from: when), !VoiceGate.mayPlan(.trainingPlan, at: fire) { continue }
             let content = UNMutableNotificationContent()
@@ -69,7 +58,6 @@ enum StudioReminderScheduler {
             content.body = body(note)
             VoiceGate.dress(content, .trainingPlan, id: "plan.\(note.id)", planned: true)
             await add(UNNotificationRequest(
->>>>>>> v13.2.0-dx
                 identifier: note.id, content: content,
                 trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
         }

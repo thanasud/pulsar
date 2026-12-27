@@ -56,33 +56,17 @@ final class TrainingHubModel: ObservableObject {
               weekStartsOn: TrainingWeekStart = .monday, force: Bool = false) async {
         if !force, loaded, session?.hasLiveSession == true { return }
         await repo.prepareNativeTraining()
-<<<<<<< HEAD
         async let exerciseRead = repo.nativeTrainingExercises()
         async let planRead = repo.nativeTrainingPlan(weekStartsOn: weekStartsOn)
         async let programRead = repo.nativeTrainingPrograms()
         async let workoutRead = repo.nativeWorkouts()
+        async let feedbackRead = repo.muscleFeedback()
         async let trackerRead = repo.nativeTrainingTrackers()
         async let resolvedRead = repo.resolvedStrengthHistory(days: ResolvedStrengthHistory.allHistoryDays)
         let exercises = await exerciseRead, plan = await planRead, programs = await programRead
         let workouts = await workoutRead, trackers = await trackerRead, resolved = await resolvedRead
+        let feedback = await feedbackRead
         var skipped = skippedToday
-=======
-        async let exercises = repo.nativeTrainingExercises()
-        async let plan = repo.nativeTrainingPlan(weekStartsOn: weekStartsOn)
-        async let programs = repo.nativeTrainingPrograms()
-        async let workouts = repo.nativeWorkouts()
-        async let feedback = repo.muscleFeedback()
-        async let trackers = repo.nativeTrainingTrackers()
-        async let resolved = repo.resolvedStrengthHistory(days: ResolvedStrengthHistory.allHistoryDays)
-        self.exercises = await exercises
-        self.plan = await plan
-        self.programs = await programs
-        self.workouts = await workouts
-        self.muscleFeedback = await feedback
-        self.trackers = await trackers
-        self.resolvedHistory = await resolved
-        refreshPerformanceHistory()
->>>>>>> v13.2.0-dx
         if let store = await repo.storeHandle() {
             skipped = await PlanSkipping.skipped(store: store, day: Repository.localDayKey(Date()))
         }
@@ -99,6 +83,7 @@ final class TrainingHubModel: ObservableObject {
         self.programs = programs
         self.workouts = workouts
         self.trackers = trackers
+        muscleFeedback = feedback
         resolvedHistory = resolved
         performanceHistory = performance
         skippedToday = skipped
