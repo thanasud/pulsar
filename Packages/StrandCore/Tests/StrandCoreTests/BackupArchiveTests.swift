@@ -658,4 +658,74 @@ final class BackupArchiveTests: XCTestCase {
         XCTAssertEqual(BackupArchive.backupOrigin(of: ["android_metadata", "sqlite_sequence"]), .android)
         XCTAssertEqual(BackupArchive.backupOrigin(of: []), .unknown)
     }
+
+    func testAnOversizedExtraEntryIsSkippedAndTheDatabaseStillRestores() async throws {
+        let source = try await store(at: "source-extra-big.sqlite", day: "2026-10-10")
+        let live = try await store(at: "live-extra-big.sqlite", day: "2026-09-01")
+        let backup = dir.appendingPathComponent("extra-big.noopbak")
+        let oversized = Data(repeating: 0x41, count: Int(BackupArchive.maxExtraEntryBytes) + 1)
+        let small = Data("{\"v\":1}".utf8)
+        try BackupArchive.writeVerified(dbURL: source, to: backup, settingsJSON: nil,
+                                        manifestJSON: BackupArchive.manifestJSON(appVersion: "1", appBuild: "1",
+                                                                                 platform: "test"),
+                                        extraJSON: ["big.json": oversized, "small.json": small],
+                                        scratchRoot: dir)
+
+        var applied: [String: Data] = [:]
+        let outcome = BackupArchive.restore(from: backup, toDatabaseAt: live.path, scratchRoot: dir,
+                                            wantedExtraEntries: ["big.json", "small.json"],
+                                            applyExtraEntry: { name, data in applied[name] = data },
+                                            applySettings: { _ in })
+        guard case .imported = outcome else { return XCTFail("expected imported, got \(outcome)") }
+        XCTAssertNil(applied["big.json"], "oversized extra entry must be skipped")
+        XCTAssertEqual(applied["small.json"], small, "other extra entries still arrive")
+        let restored = try await WhoopStore(path: live.path)
+        let days = try await restored.dailyMetrics(deviceId: "my-whoop", from: "2026-01-01", to: "2026-12-31")
+        XCTAssertEqual(days.map(\.day), ["2026-10-10"])
+    }
+
+    func testADamagedExtraEntryIsSkippedAndTheDatabaseStillRestores() async throws {
+        let source = try await store(at: "source-extra-bad.sqlite", day: "2026-10-11")
+        let live = try await store(at: "live-extra-bad.sqlite", day: "2026-09-01")
+        let backup = dir.appendingPathComponent("extra-bad.noopbak")
+        let marker = Data("MARKER_EXTRA_PAYLOAD_FOR_CORRUPTION_TEST".utf8)
+        try BackupArchive.writeZip(dbURL: source, to: backup, settingsJSON: nil,
+                                   manifestJSON: BackupArchive.manifestJSON(appVersion: "1", appBuild: "1",
+                                                                            platform: "test"),
+                                   extraJSON: ["bad.json": marker],
+                                   scratchRoot: dir)
+
+        // Flip a byte inside bad.json's local entry payload so CRC32 fails on extraction.
+        var bytes = try Data(contentsOf: backup)
+        let nameData = Data("bad.json".utf8)
+        let localSig = Data([0x50, 0x4B, 0x03, 0x04])
+        var cursor = bytes.startIndex
+        var payloadOffset: Int?
+        while let sigRange = bytes.range(of: localSig, in: cursor..<bytes.endIndex) {
+            let headerStart = sigRange.lowerBound
+            let nameStart = headerStart + 30
+            guard nameStart + nameData.count <= bytes.endIndex else { break }
+            let extraLen = Int(bytes[headerStart + 28]) | (Int(bytes[headerStart + 29]) << 8)
+            let nameLen = Int(bytes[headerStart + 26]) | (Int(bytes[headerStart + 27]) << 8)
+            if nameLen == nameData.count, bytes[nameStart..<(nameStart + nameLen)] == nameData {
+                payloadOffset = nameStart + nameLen + extraLen
+                break
+            }
+            cursor = sigRange.upperBound
+        }
+        let offset = try XCTUnwrap(payloadOffset, "bad.json local header not found")
+        bytes[offset] ^= 0xFF
+        try bytes.write(to: backup)
+
+        var applied: [String: Data] = [:]
+        let outcome = BackupArchive.restore(from: backup, toDatabaseAt: live.path, scratchRoot: dir,
+                                            wantedExtraEntries: ["bad.json"],
+                                            applyExtraEntry: { name, data in applied[name] = data },
+                                            applySettings: { _ in })
+        guard case .imported = outcome else { return XCTFail("expected imported, got \(outcome)") }
+        XCTAssertNil(applied["bad.json"], "damaged extra entry must be skipped")
+        let restored = try await WhoopStore(path: live.path)
+        let days = try await restored.dailyMetrics(deviceId: "my-whoop", from: "2026-01-01", to: "2026-12-31")
+        XCTAssertEqual(days.map(\.day), ["2026-10-11"])
+    }
 }
