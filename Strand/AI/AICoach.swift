@@ -1316,7 +1316,8 @@ final class AICoachEngine: ObservableObject {
 
         // Restore saved conversations (migrating a legacy single transcript on first run) so history
         // survives a relaunch. Start on the most-recent one, or a fresh empty conversation.
-        var restored = CoachConversationStore.load()
+        // A chat nothing was said in is not one to come back to: it would hide today's talk behind a blank page.
+        var restored = CoachConversationStore.load().filter { !$0.messages.isEmpty }
         restored.sort { $0.updatedAt > $1.updatedAt }
         if restored.isEmpty { restored = [CoachConversation()] }
         self.conversations = restored
