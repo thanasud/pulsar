@@ -3287,15 +3287,11 @@ final class AppModel: ObservableObject {
         }
         lastDoubleTapAt = now
         // A running "until tapped" alert takes the tap (PR #124): it stops, and nothing else runs.
-        if ble.tapStopsWristRepeat() {
-            live.append(log: Self.stamped("Double-tap → stopped the repeating wrist alert"))
-            return
-        }
-        // A ringing loud iPhone alarm takes the tap next: stop it without cancelling the weekly slot.
-        if stopRingingLoudPhoneAlarm() {
-            live.append(log: Self.stamped("Double-tap → stopped the ringing loud phone alarm"))
-            return
-        }
+        // So does a ringing loud iPhone alarm: one tap ends both, and next week's alarm stays set.
+        let wristStopped = ble.tapStopsWristRepeat(), phoneStopped = stopRingingLoudPhoneAlarm()
+        if phoneStopped { live.append(log: Self.stamped("Double-tap → stopped the ringing loud phone alarm")) }
+        if wristStopped { live.append(log: Self.stamped("Double-tap → stopped the repeating wrist alert")) }
+        if wristStopped || phoneStopped { return }
         if let override = strapDoubleTapOverride {
             live.append(log: Self.stamped("Double-tap → strength session: next set"))
             override()
