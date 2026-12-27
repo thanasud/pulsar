@@ -1,4 +1,5 @@
 import Foundation
+import StrandCore
 
 /// The coach's own state inside a `.noopbak`, as an optional entry of its own beside `settings.json`.
 ///
@@ -23,10 +24,11 @@ import Foundation
 /// base URL and auth header (a local URL can name a home network), the selected model and the role
 /// models (provider-specific, and a restore may land on another provider), every `last…Day` scheduling
 /// stamp and the usage counters (about this install's clock, not the person), the settings page's own
-/// section layout, the derived semantic index (rebuildable), the chat messages themselves (the thread
-/// DIGESTS travel, the transcripts do not), and the master switch `coach.featureEnabled`: a restore
+/// section layout, the derived semantic index (rebuildable), and the master switch `coach.featureEnabled`: a restore
 /// must never switch on a coach the wearer has not switched on, which is also what makes carrying the
-/// consents below safe, since nothing can be sent while the coach is off.
+/// consents below safe, since nothing can be sent while the coach is off. Full coach chats travel in
+/// their own optional entry (`coach-chats.json`), separate from `coach.json`, which still carries only
+/// the thread digests.
 ///
 /// **It carries no key the goals bundle already carries.** `GoalBackupBundle` puts the goals system
 /// into `settings.json` under one whitelisted key. A value that travelled in both places could come
@@ -37,8 +39,20 @@ enum CoachBackup {
     /// Canonical entry name inside the `.noopbak` ZIP.
     static let entryName = "coach.json"
 
+    /// Canonical entry name for full coach chats inside the `.noopbak` ZIP, separate from `coach.json`.
+    static let chatsEntryName = "coach-chats.json"
+
     /// Payload version. Absent or unknown means the payload is ignored rather than guessed at.
     static let version = 1
+
+    /// Payload version for `coach-chats.json`.
+    static let chatsVersion = 1
+
+    /// Default byte limit for the encoded `coach-chats.json` payload (6 MB, capped by the archive limit).
+    static let defaultMaxChatsBytes = min(6_291_456, Int(BackupArchive.maxExtraEntryBytes))
+
+    /// Conversation store file name inside Application Support.
+    static let conversationsFileName = "coach-conversations.json"
 
     // MARK: - The allowlist
 
@@ -57,9 +71,9 @@ enum CoachBackup {
         "coach.goalSetupProposals.v1", "coach.planGoalAttribution.v2"
     ]
 
-    /// Application Support files carried verbatim, by file name. The live transcript
-    /// (`coach-transcript.json`) and the conversation file are deliberately not among them: the
-    /// conversations travel as digests below.
+    /// Application Support files carried verbatim, by file name. The legacy single transcript
+    /// (`coach-transcript.json`) is not carried; `coach.json` carries thread digests, and full chats
+    /// travel separately in `coach-chats.json`.
     static let carriedFiles: [String] = ["coach-plans.json"]
 
     // MARK: - Snapshot
@@ -100,6 +114,62 @@ enum CoachBackup {
         return try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
     }
 
+    /// This device's coach chats as the `coach-chats.json` payload, or nil when nothing is left.
+    /// Private chats and chats without messages are dropped. Attachment references (`photoFile` and
+    /// `voiceFile`) are stripped from every message because their files do not travel. Pinned chats
+    /// go before unpinned ones, newest first within each group. A chat that does not fit within
+    /// `maxBytes` (capped by `BackupArchive.maxExtraEntryBytes`) is skipped so smaller ones after it
+    /// can still fit.
+    static func chatsSnapshot(supportDirectory: URL? = applicationSupportDirectory(),
+                              maxBytes: Int = defaultMaxChatsBytes) -> Data? {
+        guard let conversations = loadConversations(supportDirectory: supportDirectory, moveUnreadable: false)
+        else { return nil }
+        let eligible = conversations
+            .filter { !$0.isPrivate && !$0.messages.isEmpty }
+            .sorted {
+                if $0.pinned != $1.pinned { return $0.pinned && !$1.pinned }
+                return $0.updatedAt > $1.updatedAt
+            }
+        guard !eligible.isEmpty else { return nil }
+
+        let limit = min(maxBytes, Int(BackupArchive.maxExtraEntryBytes))
+        let prefix = Data("{\"v\":\(chatsVersion),\"chats\":[".utf8)
+        let suffix = Data("]}".utf8)
+        guard prefix.count + suffix.count <= limit else { return nil }
+
+        let encoder = JSONEncoder()
+        var items: [Data] = []
+        var totalBytes = prefix.count + suffix.count
+
+        for chat in eligible {
+            guard let encoded = try? encoder.encode(chat),
+                  let rawObject = try? JSONSerialization.jsonObject(with: encoded),
+                  var object = rawObject as? [String: Any] else { continue }
+            if var messages = object["messages"] as? [[String: Any]] {
+                for index in messages.indices {
+                    messages[index].removeValue(forKey: "photoFile")
+                    messages[index].removeValue(forKey: "voiceFile")
+                }
+                object["messages"] = messages
+            }
+            guard let sanitized = try? JSONSerialization.data(withJSONObject: object) else { continue }
+            let added = (items.isEmpty ? 0 : 1) + sanitized.count
+            guard totalBytes + added <= limit else { continue }
+            items.append(sanitized)
+            totalBytes += added
+        }
+
+        guard !items.isEmpty else { return nil }
+        var out = Data(capacity: totalBytes)
+        out.append(prefix)
+        for (index, item) in items.enumerated() {
+            if index > 0 { out.append(0x2C) }
+            out.append(item)
+        }
+        out.append(suffix)
+        return out
+    }
+
     // MARK: - Apply
 
     /// Write a decoded payload into this device. Best-effort throughout: an unreadable or
@@ -108,7 +178,8 @@ enum CoachBackup {
     /// the coach alone instead of wiping it.
     static func apply(_ data: Data,
                       defaults: UserDefaults = .standard,
-                      supportDirectory: URL? = applicationSupportDirectory()) {
+                      supportDirectory: URL? = applicationSupportDirectory(),
+                      extraKnownSummaries: Set<String> = []) {
         guard let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               (payload["v"] as? Int) == version else { return }
 
@@ -135,8 +206,79 @@ enum CoachBackup {
         }
 
         if let digests = payload["threadDigests"] as? [[String: Any]] {
-            restoreDigests(digests, supportDirectory: supportDirectory)
+            restoreDigests(digests, supportDirectory: supportDirectory, knownSummaries: extraKnownSummaries)
         }
+    }
+
+    /// Merge a `coach-chats.json` payload into this device's conversations. Decodes chat by chat so
+    /// a damaged entry is skipped while valid chats still restore. For a known id only a strictly
+    /// later `updatedAt` replaces the local chat. A message-less archived digest whose summary matches
+    /// a restored chat's summary is replaced by that chat. Normal limits (50 chats and the wearer's
+    /// keep-chats setting) apply to the merged list, sorted newest first.
+    static func applyChats(_ data: Data,
+                           defaults: UserDefaults = .standard,
+                           supportDirectory: URL? = applicationSupportDirectory()) {
+        guard let supportDirectory else { return }
+        let incoming = decodeChats(from: data)
+        guard !incoming.isEmpty else { return }
+        guard let existing = loadConversations(supportDirectory: supportDirectory, moveUnreadable: true)
+        else { return }
+
+        var merged = existing
+        var indexByID: [UUID: Int] = [:]
+        for (index, convo) in merged.enumerated() {
+            indexByID[convo.id] = index
+        }
+
+        var restoredSummaries: Set<String> = []
+        for chat in incoming {
+            if !chat.messages.isEmpty, let summary = chat.summary, !summary.isEmpty {
+                restoredSummaries.insert(summary)
+            }
+            if let idx = indexByID[chat.id] {
+                if chat.updatedAt > merged[idx].updatedAt {
+                    merged[idx] = chat
+                }
+            } else {
+                indexByID[chat.id] = merged.count
+                merged.append(chat)
+            }
+        }
+
+        if !restoredSummaries.isEmpty {
+            merged.removeAll { convo in
+                convo.archived && convo.messages.isEmpty
+                    && (convo.summary.map { restoredSummaries.contains($0) } ?? false)
+            }
+        }
+
+        merged.sort { $0.updatedAt > $1.updatedAt }
+        let keepDays = defaults.integer(forKey: CoachChatPrefs.keepDaysKey)
+        let limited = CoachConversationStore.applyCap(CoachConversationStore.retained(merged, keepDays: keepDays))
+        saveConversations(limited, previously: existing, supportDirectory: supportDirectory)
+    }
+
+    private static func decodeChats(from data: Data) -> [CoachConversation] {
+        guard let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              (payload["v"] as? Int) == chatsVersion,
+              let rawChats = payload["chats"] as? [Any] else { return [] }
+        let decoder = JSONDecoder()
+        var decoded: [CoachConversation] = []
+        for element in rawChats {
+            guard JSONSerialization.isValidJSONObject(element),
+                  let elementData = try? JSONSerialization.data(withJSONObject: element),
+                  let chat = try? decoder.decode(CoachConversation.self, from: elementData),
+                  !chat.isPrivate else { continue }
+            decoded.append(chat)
+        }
+        return decoded
+    }
+
+    private static func chatSummaries(in data: Data) -> Set<String> {
+        Set(decodeChats(from: data).compactMap { chat in
+            guard let summary = chat.summary, !summary.isEmpty else { return nil }
+            return summary
+        })
     }
 
     // MARK: - Applied on the next launch, never into the running process
@@ -155,6 +297,9 @@ enum CoachBackup {
     /// The staged payload's file name, beside the coach's other files.
     static let stagedFileName = "coach-restore-pending.json"
 
+    /// The staged chats payload's file name, beside the coach's other files.
+    static let stagedChatsFileName = "coach-chats-restore-pending.json"
+
     /// Stage `data` for the next launch, or clear a staged payload when `data` is nil or unusable.
     ///
     /// The last restore wins. Restoring a backup WITHOUT a coach entry clears an earlier pending
@@ -171,20 +316,45 @@ enum CoachBackup {
         try? data.write(to: url, options: .atomic)
     }
 
-    /// Apply a staged payload, then remove it. Called once at launch, before the coach stores are built.
-    ///
-    /// Apply first, delete second: if the process dies in between, the next launch applies it again,
-    /// which is harmless, because every step of `apply` is an overwrite and the digests are
-    /// deduplicated. Returns whether anything was applied.
+    /// Stage a `coach-chats.json` payload for the next launch, or clear a staged one when nil or
+    /// unusable. Independent from `stage(_:supportDirectory:)`.
+    static func stageChats(_ data: Data?, supportDirectory: URL?) {
+        guard let supportDirectory else { return }
+        let url = supportDirectory.appendingPathComponent(stagedChatsFileName)
+        guard let data, isChatsApplicable(data) else {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
+        try? FileManager.default.createDirectory(at: supportDirectory, withIntermediateDirectories: true)
+        try? data.write(to: url, options: .atomic)
+    }
+
+    /// Apply any staged payloads, then remove each one. Called once at launch, before the coach
+    /// stores are built. Chats are applied BEFORE `coach.json`, so a digest whose summary is already
+    /// in the local chats or in the same chats payload is skipped. Returns whether anything was applied.
     @discardableResult
     static func applyStagedRestoreIfPresent(defaults: UserDefaults = .standard,
                                             supportDirectory: URL? = applicationSupportDirectory()) -> Bool {
         guard let supportDirectory else { return false }
+        var applied = false
+        var knownSummaries: Set<String> = []
+
+        let chatsURL = supportDirectory.appendingPathComponent(stagedChatsFileName)
+        if let chatsData = try? Data(contentsOf: chatsURL) {
+            knownSummaries = chatSummaries(in: chatsData)
+            applyChats(chatsData, defaults: defaults, supportDirectory: supportDirectory)
+            try? FileManager.default.removeItem(at: chatsURL)
+            applied = true
+        }
+
         let url = supportDirectory.appendingPathComponent(stagedFileName)
-        guard let data = try? Data(contentsOf: url) else { return false }
-        apply(data, defaults: defaults, supportDirectory: supportDirectory)
-        try? FileManager.default.removeItem(at: url)
-        return true
+        if let data = try? Data(contentsOf: url) {
+            apply(data, defaults: defaults, supportDirectory: supportDirectory,
+                  extraKnownSummaries: knownSummaries)
+            try? FileManager.default.removeItem(at: url)
+            applied = true
+        }
+        return applied
     }
 
     /// Whether `data` is a payload this build knows how to apply.
@@ -193,20 +363,23 @@ enum CoachBackup {
         return (payload["v"] as? Int) == version
     }
 
+    /// Whether `data` is a `coach-chats.json` payload this build knows how to apply.
+    static func isChatsApplicable(_ data: Data) -> Bool {
+        guard let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return false }
+        return (payload["v"] as? Int) == chatsVersion
+    }
+
     // MARK: - Thread digests
 
-    /// One past conversation distilled: its title, the summary the maintainer wrote, and when it was
-    /// last touched. The MESSAGES are deliberately not carried. A backup that quoted every chat
-    /// verbatim would be a different object from one that carries what the coach learned.
+    /// One past conversation distilled for `coach.json`: its title, the summary the maintainer wrote,
+    /// and when it was last touched. Full chat messages travel separately in `coach-chats.json`.
     ///
     /// Restored as archived conversations with no messages, which is what makes them work: the
     /// cross-conversation digest feeds on `summary` and picks them up, `threadsIndex` filters on a
     /// non-empty message list and leaves them out, and the history screen keeps them in its own
     /// Archived section instead of showing a list of rows with nothing in them.
     static func conversationDigests(supportDirectory: URL?) -> [[String: Any]] {
-        guard let supportDirectory,
-              let data = try? Data(contentsOf: supportDirectory.appendingPathComponent("coach-conversations.json")),
-              let conversations = try? JSONDecoder().decode([CoachConversation].self, from: data)
+        guard let conversations = loadConversations(supportDirectory: supportDirectory, moveUnreadable: false)
         else { return [] }
         return conversations.compactMap { convo in
             guard let summary = convo.summary, !summary.isEmpty else { return nil }
@@ -219,28 +392,67 @@ enum CoachBackup {
     }
 
     /// Merge restored digests into whatever conversations this device already has, newest first. A
-    /// digest whose summary is already present is skipped, so restoring the same backup twice does not
-    /// double the list.
-    static func restoreDigests(_ digests: [[String: Any]], supportDirectory: URL?) {
+    /// digest whose summary is already present in local chats, in `knownSummaries`, or earlier in the
+    /// same digest list is skipped, so restoring the same backup twice does not double the list.
+    static func restoreDigests(_ digests: [[String: Any]],
+                               supportDirectory: URL?,
+                               knownSummaries: Set<String> = []) {
         guard let supportDirectory else { return }
-        let url = supportDirectory.appendingPathComponent("coach-conversations.json")
-        var existing: [CoachConversation] = (try? Data(contentsOf: url))
-            .flatMap { try? JSONDecoder().decode([CoachConversation].self, from: $0) } ?? []
-        let known = Set(existing.compactMap(\.summary))
+        guard let existing = loadConversations(supportDirectory: supportDirectory, moveUnreadable: true)
+        else { return }
+        var updated = existing
+        var known = Set(existing.compactMap(\.summary)).union(knownSummaries)
 
         for digest in digests {
             guard let summary = digest["summary"] as? String, !summary.isEmpty,
                   !known.contains(summary) else { continue }
+            known.insert(summary)
             var restored = CoachConversation(title: digest["title"] as? String ?? "", archived: true)
             restored.summary = summary
             if let stamp = digest["updatedAt"] as? Double {
                 restored.updatedAt = Date(timeIntervalSince1970: stamp)
             }
-            existing.append(restored)
+            updated.append(restored)
         }
-        existing.sort { $0.updatedAt > $1.updatedAt }
-        guard let data = try? JSONEncoder().encode(existing) else { return }
-        try? data.write(to: url)
+        updated.sort { $0.updatedAt > $1.updatedAt }
+        saveConversations(updated, previously: existing, supportDirectory: supportDirectory)
+    }
+
+    // MARK: - Conversation file helper
+
+    /// Load `coach-conversations.json`. Returns `[]` when the file does not exist yet. When an
+    /// existing file cannot be decoded, read-only callers get `nil`; write callers move it aside to
+    /// `coach-conversations.unreadable-<unix time>.json` and return `[]`, or return `nil` without
+    /// changing anything if the move fails.
+    private static func loadConversations(supportDirectory: URL?,
+                                          moveUnreadable: Bool) -> [CoachConversation]? {
+        guard let supportDirectory else { return nil }
+        let url = supportDirectory.appendingPathComponent(conversationsFileName)
+        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        if let data = try? Data(contentsOf: url),
+           let conversations = try? JSONDecoder().decode([CoachConversation].self, from: data) {
+            return conversations
+        }
+        guard moveUnreadable else { return nil }
+        let stamp = Int(Date().timeIntervalSince1970)
+        let aside = supportDirectory.appendingPathComponent("coach-conversations.unreadable-\(stamp).json")
+        do {
+            try FileManager.default.moveItem(at: url, to: aside)
+            return []
+        } catch {
+            return nil
+        }
+    }
+
+    /// Write `coach-conversations.json` atomically, skipping the write when nothing changed.
+    private static func saveConversations(_ conversations: [CoachConversation],
+                                          previously: [CoachConversation],
+                                          supportDirectory: URL) {
+        guard conversations != previously else { return }
+        guard let data = try? JSONEncoder().encode(conversations) else { return }
+        try? FileManager.default.createDirectory(at: supportDirectory, withIntermediateDirectories: true)
+        let url = supportDirectory.appendingPathComponent(conversationsFileName)
+        try? data.write(to: url, options: .atomic)
     }
 
     // MARK: - Where the files are, and how a value travels
