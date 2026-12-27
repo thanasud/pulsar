@@ -1355,13 +1355,7 @@ final class AppModel: ObservableObject {
         let started = Date()
         let validatedTarget = targetZone.flatMap { (1...5).contains($0) ? $0 : nil }
         activeWorkout = ActiveWorkout(start: started, sport: resolved, targetZone: validatedTarget)
-<<<<<<< HEAD
-=======
         workoutHeartRateLock.reset()
-        // Raw-motion donation, if the wearer ticked THIS sport. The expectation is only a hint for
-        // spreading the windows; a session that ends early simply stops where it is.
-        RawDonationRecorder.shared.begin(sport: resolved, expected: Self.donationExpectedSeconds)
->>>>>>> v13.2.0-dx
         workoutWarning = nil
         WorkoutWarningNotifier.clear()
         workoutAutomaticallyPaused = false
@@ -1631,44 +1625,9 @@ final class AppModel: ObservableObject {
     }
 
 
-<<<<<<< HEAD
-=======
-    /// A workout's assumed length when the donation windows are laid out. Not a limit and not a
-    /// promise: a longer session keeps the plan it started with, a shorter one stops early.
-    static let donationExpectedSeconds: TimeInterval = 2700
-
-    /// The donation recorder reaches the strap and the stored IMU through these, so the recorder itself
-    /// stays free of BLE and of this model.
-    private func wireRawDonationRecorder() {
-        let recorder = RawDonationRecorder.shared
-        recorder.startCapture = { [weak self] id in self?.ble.startGroundTruthRawCapture(sessionId: id) ?? false }
-        recorder.stopCapture = { [weak self] in await self?.ble.stopGroundTruthRawCapture() }
-        recorder.strapFamily = { [weak self] in
-            // The decoded firmware LAYOUT, which is what the app actually knows; it is not the
-            // version string the strap would print, and the field name says so.
-            (family: self?.ble.isWhoop5 == true ? "whoop5" : "whoop4",
-             firmware: self?.live.strapRange?.firmwareLayout.map(String.init))
-        }
-        recorder.collectPayload = { id, from, to in
-            // The recording's own files, nothing else: the same segments the collector exports.
-            let segments = ImuSessionFileStore.shared.exportSegments(id, from: Int(from.timeIntervalSince1970),
-                                                                     to: Int(to.timeIntervalSince1970))
-            var payload = Data()
-            for segment in segments { payload.append(segment.data) }
-            return payload
-        }
-    }
-
-    /// One tick of the donation windows. Stops at once when the strap is gone rather than waiting.
-    private func advanceRawDonation(at date: Date) {
-        guard let workout = activeWorkout, !workout.isPaused else { return }
-        RawDonationRecorder.shared.tick(elapsed: workout.elapsed(at: date), strapConnected: live.bonded)
-    }
-
     /// The packets of the running workout's sensors, so they survive a crash like the workout itself.
     static let sensorJournal = URL.applicationSupportDirectory.appending(path: "ActiveSession/sensors.txt")
 
->>>>>>> v13.2.0-dx
     func endWorkout() {
         guard let w = activeWorkout else { return }
         let wasGps = activeWorkoutIsGps
@@ -3599,7 +3558,6 @@ final class AppModel: ObservableObject {
         TrainingGuidancePrefs.illnessRaised = result.level == .raised
         // The amber banner payload reflects the raised / already-unwell levels only (the calmer levels
         // surface in the Health hub's Heads-Up card, never as a scary banner).
-<<<<<<< HEAD
         let alert: HealthAlert? = switch result.level {
         case .raised: HealthAlert(message: result.message ?? .raised, firedSignals: result.firedSignals)
         case .alreadyUnwell: HealthAlert(message: result.message ?? .alreadyUnwell, firedSignals: result.firedSignals)
@@ -3608,17 +3566,6 @@ final class AppModel: ObservableObject {
         // The banner stands over the page's content, so what is under it moves aside instead of jumping.
         if alert != healthAlert {
             withAnimation(NoopMotion.gated(NoopMotion.card, reduced: LiquidMotion.quietNow)) { healthAlert = alert }
-=======
-        switch result.level {
-        case .raised:
-            setIfChanged(\.healthAlert, HealthAlert(message: result.message ?? .raised,
-                                                    firedSignals: result.firedSignals))
-        case .alreadyUnwell:
-            setIfChanged(\.healthAlert, HealthAlert(message: result.message ?? .alreadyUnwell,
-                                                    firedSignals: result.firedSignals))
-        case .quiet, .mild, .suppressed:
-            setIfChanged(\.healthAlert, nil)
->>>>>>> v13.2.0-dx
         }
         // Every evaluation is reported, raised or clear: the notifier keeps the clear-to-raised edge in
         // persisted state, so a cold start (healthAlert starts nil) can no longer fake a transition.
@@ -4037,11 +3984,7 @@ final class AppModel: ObservableObject {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 guard let store = await repo.storeHandle() else {
-<<<<<<< HEAD
-                    finishImport(.whoop, summary: String(localized: "Couldn't open the local store."), failed: true)
-=======
                     failImport(.whoop, ImportFailure(problem: .storeUnavailable, technical: "store not open"))
->>>>>>> v13.2.0-dx
                     return
                 }
                 let local = try await Self.materializeForImport(url)
@@ -4055,16 +3998,9 @@ final class AppModel: ObservableObject {
                 } catch { throw ImportFailure(error, file: local.url) }
                 try? await store.checkpointWAL()   // reclaim the WAL a bulk import grew (#590)
                 await repo.refresh()
-<<<<<<< HEAD
-                let span = Self.importSpan(from: summary.earliest, to: summary.latest)
-                finishImport(.whoop, summary: String(localized: "Imported \(summary.recordCount) records") + span)
-            } catch {
-                finishImport(.whoop, summary: importFailure(error, of: .whoop), failed: true)
-=======
                 finishImport(.whoop, summary: ImportProblemText.done(summary))
             } catch {
                 failImport(.whoop, ImportFailure(error))
->>>>>>> v13.2.0-dx
             }
         }
     }
@@ -4078,11 +4014,7 @@ final class AppModel: ObservableObject {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 guard let store = await repo.storeHandle() else {
-<<<<<<< HEAD
-                    finishImport(.xiaomi, summary: String(localized: "Couldn't open the local store."), failed: true)
-=======
                     failImport(.xiaomi, ImportFailure(problem: .storeUnavailable, technical: "store not open"))
->>>>>>> v13.2.0-dx
                     return
                 }
                 let local = try await Self.materializeForImport(url)
@@ -4095,18 +4027,9 @@ final class AppModel: ObservableObject {
                 } catch { throw ImportFailure(error, file: local.url) }
                 try? await store.checkpointWAL()   // reclaim the WAL a bulk import grew (#590)
                 await repo.refresh()
-<<<<<<< HEAD
-                let span = Self.importSpan(from: summary.earliest, to: summary.latest)
-                let days = summary.countsByCategory["days"] ?? 0
-                let sleeps = summary.countsByCategory["sleepSessions"] ?? 0
-                finishImport(.xiaomi, summary: String(localized: "Imported \(days) days · \(sleeps) sleeps") + span)
-            } catch {
-                finishImport(.xiaomi, summary: importFailure(error, of: .xiaomi), failed: true)
-=======
                 finishImport(.xiaomi, summary: ImportProblemText.done(summary))
             } catch {
                 failImport(.xiaomi, ImportFailure(error))
->>>>>>> v13.2.0-dx
             }
         }
     }
@@ -4121,11 +4044,7 @@ final class AppModel: ObservableObject {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 guard let store = await repo.storeHandle() else {
-<<<<<<< HEAD
-                    finishImport(.appleHealth, summary: String(localized: "Couldn't open the local store."), failed: true)
-=======
                     failImport(.appleHealth, ImportFailure(problem: .storeUnavailable, technical: "store not open"))
->>>>>>> v13.2.0-dx
                     return
                 }
                 let local = try await Self.materializeForImport(url)
@@ -4146,15 +4065,9 @@ final class AppModel: ObservableObject {
                 // the next visit re-reads the freshly imported data. (refresh() alone is insufficient here.)
                 repo.appleHealthCache = nil
                 repo.appleHealthLoadedSeq = -1
-<<<<<<< HEAD
-                finishImport(.appleHealth, summary: String(localized: "Imported \(summary.recordCount) records"))
-            } catch {
-                finishImport(.appleHealth, summary: importFailure(error, of: .appleHealth), failed: true)
-=======
                 finishImport(.appleHealth, summary: ImportProblemText.done(summary))
             } catch {
                 failImport(.appleHealth, ImportFailure(error))
->>>>>>> v13.2.0-dx
             }
         }
     }
@@ -4257,11 +4170,7 @@ final class AppModel: ObservableObject {
         beginImport(.appleHealth)
         Task {
             guard let store = await repo.storeHandle() else {
-<<<<<<< HEAD
-                finishImport(.appleHealth, summary: String(localized: "Couldn't open the local store."), failed: true)
-=======
                 failImport(.appleHealth, ImportFailure(problem: .storeUnavailable, technical: "store not open"))
->>>>>>> v13.2.0-dx
                 return
             }
             let outcome = await ShortcutHealthImport.ingest(prepared: pending, into: store)
@@ -4279,16 +4188,9 @@ final class AppModel: ObservableObject {
             // next visit re-reads. (Same reasoning as the file-import path above.)
             repo.appleHealthCache = nil
             repo.appleHealthLoadedSeq = -1
-<<<<<<< HEAD
-            let w = workouts > 0 ? " · " + String(localized: "\(workouts) workouts") : ""
-            finishImport(.appleHealth, summary: String(localized: "Imported \(days) days") + w)
-        case .nothingToImport:
-            finishImport(.appleHealth, summary: String(localized: "Nothing new to import."))
-=======
             finishImport(.appleHealth, summary: String(localized: "Entries imported: \(days + workouts)"))
         case .nothingToImport:
             finishImport(.appleHealth, summary: String(localized: "Nothing new"))
->>>>>>> v13.2.0-dx
         case .rejected(let reason):
             // The link itself is judged before anything is stored; past that, the cause is not the Shortcut.
             failImport(.appleHealth, ImportFailure(problem: linkRead ? .unknown : .wrongFile, technical: reason),
@@ -4313,24 +4215,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-<<<<<<< HEAD
-    /// " · Jan 2024-Dec 2026" in the app's language, or nothing without dates.
-    private static func importSpan(from: Date?, to: Date?) -> String {
-        guard let from, let to else { return "" }
-        let f = DateFormatter()
-        f.locale = AppClock.formattingLocale
-        f.setLocalizedDateFormatFromTemplate("MMMyyyy")
-        return " · \(f.string(from: from))-\(f.string(from: to))"
-    }
-
-    /// One plain sentence with the next step for the card; the kind of error goes to the log, without a file name.
-    private func importFailure(_ error: Error, of source: DataSourceImportKind) -> String {
-        let raw = error as NSError
-        live.append(log: "Import failed (\(source)): \(raw.domain) \(raw.code)", domain: .dataImport)
-        return error is ImportError
-            ? String(localized: "This file is not an export Pulsar can read. Choose the export again.")
-            : String(localized: "The file could not be imported. Try again.")
-=======
     /// A picker that could not hand the file over.
     func failImport(_ kind: DataSourceImportKind, error: Error) { failImport(kind, ImportFailure(error)) }
 
@@ -4346,7 +4230,6 @@ final class AppModel: ObservableObject {
         live.append(log: "[\(Self.logTimeFormatter.string(from: Date()))] Import \(named.rawValue) failed: "
             + "\(failure.problem.rawValue) (\(failure.technical))")
         finishImport(kind, summary: ImportProblemText.message(failure.problem, source ?? named), failed: true)
->>>>>>> v13.2.0-dx
     }
 
     /// Stores the completed import summary (and typed failure flag) on the matching source card.

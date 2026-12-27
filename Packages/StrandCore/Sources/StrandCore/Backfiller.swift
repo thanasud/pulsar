@@ -582,41 +582,6 @@ public final class Backfiller {
         return "Backfill: this sync banked nothing and the strap's newest stored record is about \(ageDays) day(s) old. If you have worn it since then, it has stopped saving history to its flash. NOOP already re-sends the clock on every connect, so charging alone may not be enough: charge to 100% and reconnect, then use Restart strap in Devices, and if that does not help forget and re-pair. If the official WHOOP app is also missing these days, the strap is the cause and not NOOP."
     }
 
-<<<<<<< HEAD
-
-    /// #1683: the same honesty as `staleRecordLine`, for the message the user actually READS.
-    ///
-    /// The standing banner says "fully charge it to 100%, then reconnect, and it should start banking
-    /// again". It omits the one fact that makes the situation legible - how long the strap has been
-    /// silent - and it PROMISES a recovery that has already failed every session for weeks, because NOOP
-    /// re-sends SET_CLOCK on every connect and the charge advice has therefore been retried all along. A
-    /// banner that keeps promising something that keeps not happening teaches people to distrust the app
-    /// rather than their strap.
-    ///
-    /// Byte-identical to the Android twin. Not localized, matching the sibling `lastSyncError` copy on
-    /// both platforms; localizing that surface is its own change. No em-dash (project rule).
-    public nonisolated static func staleRecordBanner(newestUnix: Int, wallNowUnix: Int) -> String {
-        let ageDays = max(0, wallNowUnix - newestUnix) / 86_400
-        return "Synced, but your strap handed over no stored history, and its newest saved record is about \(ageDays) day(s) old. If you have been wearing it since then, it has stopped saving to flash. Charge it to 100% and reconnect; Pulsar already re-sets its clock every connect, so if that does not help, try Restart strap in Devices, then forget and re-pair. If the official WHOOP app is missing these days too, the strap is the cause and not Pulsar."
-    }
-
-    /// #1754: the banner for an empty offload whose flash cursor is VALID and ADVANCING — the strap is
-    /// writing pages but banking no sensor records, so the clock/charge advice does not apply. The
-    /// cause points at the sensor front-end or power state, not the RTC. Byte-identical to the Android
-    /// twin (`Backfiller.noSensorRecordsBanner`). Not localized, matching the sibling `lastSyncError`
-    /// copy on both platforms; localizing that surface is its own change. No em-dash (project rule).
-    public nonisolated static let noSensorRecordsBanner =
-        "Synced, but your strap handed over no sensor records - only its diagnostic output. The strap's flash cursor is valid and advancing, so this is not a clock problem; it points at the sensor front-end or power state. If this persists across reconnects, please share a strap log so the cause can be identified."
-
-    /// #1754: the banner for an empty offload whose flash cursor is the 0xFFFFFFFF sentinel — the strap
-    /// has no banked history at all, the clock/charge advice IS correct. Kept as a constant so the two
-    /// banners stay side by side and the caller's branch reads as a choice between two named states.
-    /// Byte-identical to the Android twin (`Backfiller.noFlashCursorBanner`).
-    public nonisolated static let noFlashCursorBanner =
-        "Synced, but your strap had no stored history to hand over - only its diagnostic output. This usually means its clock has lost sync, so it isn't saving data to flash. Fully charge it to 100%, then reconnect, and it should start banking again."
-
-=======
->>>>>>> v13.2.0-dx
     /// Commit one HISTORY_END chunk: (persist decoded → enqueueRaw when present) → setCursor → ackTrim.
     /// Early-returns on any throw to preserve the safe-trim invariant.
     ///
@@ -861,12 +826,8 @@ public final class Backfiller {
                 case .unmapped:
                     log?("Historical records use firmware layout v\(v), which Pulsar doesn't decode yet: those records carry no heart rate or motion, so any night made only of them can't be staged from the strap. A strap emitting a mix of layouts still stages the nights it can. Please report this (issue #1992).")
                 case .decodesWithoutNamedSignal:
-<<<<<<< HEAD
-                    log?("Historical records use firmware layout v\(v). Pulsar decodes it, but these records carry no per-second heart rate and no motion (they hold raw sensor channels nothing scores yet), so any night made only of them can't be staged from the strap. A strap emitting a mix of layouts still stages the nights it can. Please report this (issue #1992).")
-=======
                     // On a 4.0 this is v25, known to hold optical windows only, so there is nothing to report.
-                    log?("Historical records use firmware layout v\(v). NOOP decodes it, but these records carry no per-second heart rate and no motion (they hold raw sensor channels nothing scores yet), so any night made only of them can't be staged from the strap. A strap emitting a mix of layouts still stages the nights it can.\(family == .whoop4 ? "" : " Please report this (issue #1992).")")  // i18n: ignore strap log
->>>>>>> v13.2.0-dx
+                    log?("Historical records use firmware layout v\(v). Pulsar decodes it, but these records carry no per-second heart rate and no motion (they hold raw sensor channels nothing scores yet), so any night made only of them can't be staged from the strap. A strap emitting a mix of layouts still stages the nights it can.\(family == .whoop4 ? "" : " Please report this (issue #1992).")")  // i18n: ignore strap log
                 case .decodesIntoItsOwnStream:
                     // No "please report this". The layout decodes, its payload is stored whole, and
                     // nothing is scored from it on purpose, so there is no defect to report and the

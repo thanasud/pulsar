@@ -34,6 +34,7 @@ extension WhoopStore {
     /// Side tables deleted alongside a `workout` row (matches `deleteWorkouts`).
     static let workoutChildTables = [
         "workoutElevation", "workoutHeartRateFill", "workoutEnergySource", "workoutLap", "workoutPart",
+        "sessionSeries", "sessionPoolLength",
     ]
 
     /// Returns the group id for each linked workout key in `keys`.

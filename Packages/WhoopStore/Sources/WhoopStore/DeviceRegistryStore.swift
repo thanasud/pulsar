@@ -239,14 +239,11 @@ public struct DeviceRegistryStore: Sendable {
         "workoutHeartRateFill",
         // v121: the phases of an interval workout; keyed like `workout`, so they go with it.
         "workoutLap",
-<<<<<<< HEAD
         // v122: multi-part workout group links; keyed like `workout`, so they go with it.
         "workoutPart",
-=======
         // v130: what sensors measured during a workout and the lengths of a pool swim; keyed like `workout`, so they go
         // with it.
         "sessionSeries", "sessionPoolLength",
->>>>>>> v13.2.0-dx
         // Added: device-keyed tables introduced by later migrations that the list previously missed, so a
         // "delete all of this device's data" left raw captures (rawBatch), user-entered lab/blood markers
         // (labMarker), banked band sleep-state (sleepStateSample) and live coaching sessions

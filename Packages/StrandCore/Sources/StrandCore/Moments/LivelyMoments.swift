@@ -54,7 +54,6 @@ public enum LivelyMoments {
         public let yesterdayAnswer: Int?
     }
 
-<<<<<<< HEAD
     /// Part of the day for greeting labels: morning before 12:00, afternoon before 17:00, evening from 17:00.
     public enum DayPart: Equatable, Sendable {
         case morning, afternoon, evening
@@ -67,13 +66,9 @@ public enum LivelyMoments {
         return .evening
     }
 
-    /// The morning moment, or nil. `previousAsleep` are the asleep minutes of the nights before this one.
-    public static func morning(latest: Night?, previousAsleep: [Double], answer: Int?, yesterdayAnswer: Int?,
-=======
     /// The morning moment, or nil. `usualAsleep` is the wearer's usual night as the Sleep page states it
     /// (`NightSummaryFacts.typicalAsleepMin`), nil while there are too few nights to know one.
     public static func morning(latest: Night?, usualAsleep: Double?, answer: Int?, yesterdayAnswer: Int?,
->>>>>>> v13.2.0-dx
                                now: Date, calendar: Calendar = .current) -> Morning? {
         guard let night = latest, night.asleepMinutes > 0 else { return nil }
         guard calendar.component(.hour, from: now) < morningCutoffHour else { return nil }
@@ -293,11 +288,11 @@ public enum LivelyMoments {
         return nil
     }
 
-<<<<<<< HEAD
     /// Whether the wearer has already rated this night through any sleep-rating path.
     public static func isSleepAnswered(store: WhoopStore, day: String, wakeDay: String) async -> Bool {
         await sleepAnswer(store: store, day: day, wakeDay: wakeDay) != nil
-=======
+    }
+
     // MARK: - How you felt against the measured night
 
     /// What the morning answers add up to (plan "lebendig", 2026-12-17): the morning talk promised that over the weeks
@@ -352,7 +347,6 @@ public enum LivelyMoments {
                                           computed: await reader.unionComputedDailyMetrics(from: from, to: to))
         let asleep = Dictionary(days.compactMap { d in d.totalSleepMin.map { (d.day, $0) } }, uniquingKeysWith: { a, _ in a })
         return feltSleep(answers: answers, asleepByWakeDay: asleep)
->>>>>>> v13.2.0-dx
     }
 
     // MARK: - Answering

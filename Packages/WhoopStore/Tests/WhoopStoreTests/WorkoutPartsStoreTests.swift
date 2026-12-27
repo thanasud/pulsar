@@ -50,6 +50,31 @@ final class WorkoutPartsStoreTests: XCTestCase {
         }
     }
 
+    /// A phone on Pulsar 13.1.4 to 13.1.6 ran our table before Forge's v122 to v133 existed.
+    func testAStoreThatAlreadyHasThePartsTableStillGetsForgesLaterMigrations() async throws {
+        let queue = try DatabaseQueue()
+        try WhoopStore.makeMigrator().migrate(queue, upTo: "v121-interval-templates-and-laps")
+        try await queue.write { db in
+            try db.execute(sql: """
+                CREATE TABLE workoutPart (
+                  deviceId TEXT NOT NULL, startTs INTEGER NOT NULL, sport TEXT NOT NULL, groupId TEXT NOT NULL,
+                  PRIMARY KEY (deviceId, startTs, sport)
+                )
+                """)
+            try db.execute(sql: "CREATE INDEX idx_workoutPart_groupId ON workoutPart (groupId)")
+            try db.execute(sql: "INSERT INTO grdb_migrations (identifier) VALUES ('v122-workout-parts')")
+            try db.execute(sql: "INSERT INTO workoutPart VALUES ('my-whoop', 1000, 'soccer', 'g1')")
+        }
+        XCTAssertFalse(try queue.read { try WhoopStore.makeMigrator().hasCompletedMigrations($0) })
+        try WhoopStore.makeMigrator().migrate(queue)
+        try await queue.read { db in
+            XCTAssertTrue(try WhoopStore.makeMigrator().hasCompletedMigrations(db))
+            XCTAssertTrue(try db.tableExists("coreSetting"))
+            XCTAssertTrue(try db.tableExists("sessionSeries"))
+            XCTAssertEqual(try String.fetchOne(db, sql: "SELECT groupId FROM workoutPart"), "g1")
+        }
+    }
+
     func testDeviceScopedTablesIncludesWorkoutPart() {
         XCTAssertTrue(DeviceRegistryStore.deviceScopedTables.contains("workoutPart"))
     }

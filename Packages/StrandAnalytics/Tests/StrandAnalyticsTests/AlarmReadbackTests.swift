@@ -162,7 +162,6 @@ final class AlarmReadbackTests: XCTestCase {
                                              sentDeviceId: "whoop-a", reportedDeviceId: "whoop-a"), .mismatch)
     }
 
-<<<<<<< HEAD
     // MARK: - Stored status (WHOOP 5/MG Alarms screen)
 
     func testStored_missingOrNonPositiveSentEpoch_isNotSent() {
@@ -277,7 +276,7 @@ final class AlarmReadbackTests: XCTestCase {
                                  noneAt: nil, reportedDeviceId: "w5"),
             .other(epoch: sent + 121))
     }
-=======
+
     /// The strap rings, the next day's time goes out at once and is refused: nothing is cleared while it may still buzz.
     func testARepeatStaysBackWhileTheStrapMayStillBeRinging() {
         let rang = 1_798_059_600
@@ -304,5 +303,4 @@ final class AlarmReadbackTests: XCTestCase {
             XCTAssertFalse(AlarmReadback.shouldRepeatArm(other, sentEpoch: seven, now: now, repeats: 0))
         }
     }
->>>>>>> v13.2.0-dx
 }

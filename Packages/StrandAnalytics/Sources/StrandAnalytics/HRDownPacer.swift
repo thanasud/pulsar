@@ -20,13 +20,9 @@ import Foundation
 
 public enum HRDownPacer {
 
-<<<<<<< HEAD
-    /// How many target beats separate two wrist buzzes, so each buzz stays clear.
-=======
     /// The strap plays about one buzz a second and drops or bunches faster ones (counted on an MG, #132), while the
     /// target is mostly above 60. So one buzz stands for two beats, through the whole session: a switch to every beat
     /// near the end would feel faster just when the heart slows down.
->>>>>>> v13.2.0-dx
     public static let beatsPerPulse = 2
 
     // MARK: - Config
@@ -71,13 +67,8 @@ public enum HRDownPacer {
 
     // MARK: - Step output
 
-<<<<<<< HEAD
-    /// The next step the metronome should take: either fire a pulse spaced by `intervalMs` per target beat
-    /// (the controller buzzes every `beatsPerPulse` beats), or `stop` with a reason. When `stop`, `intervalMs` is nil. `targetBpm` is the tempo
-=======
     /// The next step the metronome should take: either a beat of `intervalMs` (one light buzz every
     /// `beatsPerPulse` of them), or `stop` with a reason. When `stop`, `intervalMs` is nil. `targetBpm` is the tempo
->>>>>>> v13.2.0-dx
     /// the controller settled on this step (for the live "78 → settling" UI / logs).
     public struct Step: Equatable, Sendable {
         /// One target beat in ms (60000 / targetBpm), or nil when stopping.

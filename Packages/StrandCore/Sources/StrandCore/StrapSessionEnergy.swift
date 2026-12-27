@@ -18,8 +18,11 @@ public enum StrapSessionEnergy {
     /// priced under the previous inclusion rules, which is the exact disagreement this exists to remove. `maxDays`
     /// bounds the bucket reads for a long list: rows arrive newest first, so it is the oldest sessions that keep
     /// their fallback. `activeFactor` is the active Apple Watch reference's multiplier, 1 without one.
+    /// `partWindows` holds, by `key(_:)`, the played parts of a session made of several: the rests between them are
+    /// not charged to it.
     public static func kcal(for rows: [WorkoutRow], store: WhoopStore, deviceId: String, activeFactor: Double,
-                            maxDays: Int = 120) async -> [String: Double] {
+                            maxDays: Int = 120,
+                            partWindows: [String: [(start: Int, end: Int)]] = [:]) async -> [String: Double] {
         let candidates = rows.filter { row in
             row.endTs > row.startTs && !(row.energyKcal.map { $0.isFinite && $0 > 0 } ?? false)
         }
@@ -51,10 +54,11 @@ public enum StrapSessionEnergy {
                 }
                 buckets += bucketsByDay[day] ?? []
             }
-            if let kcal = WorkoutEnergyEstimate.strapWindowKcal(
-                buckets: buckets, startTs: row.startTs, endTs: row.endTs, activeFactor: activeFactor) {
-                result[key(row)] = kcal
+            let priced = (partWindows[key(row)] ?? [(row.startTs, row.endTs)]).compactMap {
+                WorkoutEnergyEstimate.strapWindowKcal(buckets: buckets, startTs: $0.start, endTs: $0.end,
+                                                      activeFactor: activeFactor)
             }
+            if !priced.isEmpty { result[key(row)] = priced.reduce(0, +) }
         }
         return result
     }

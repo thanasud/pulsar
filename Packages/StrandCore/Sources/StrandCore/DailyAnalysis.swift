@@ -4720,13 +4720,7 @@ public final class DailyAnalysis {
         markPostLoopPhase("athlete-model")
 
         results = out
-<<<<<<< HEAD
-        note = out.isEmpty
-            ? "No scored nights yet. Wear the strap with Pulsar connected overnight and the engine will score your charge, effort and rest itself, no WHOOP cloud required."
-            : nil
-=======
         note = out.isEmpty ? messages(.noScoredNights) : nil
->>>>>>> v13.2.0-dx
 
         // Reload the dashboard caches so the freshly computed scores show up immediately. A heal-only
         // pass (#899 dedup deleted stale session rows but no daily changed) must refresh too, so the

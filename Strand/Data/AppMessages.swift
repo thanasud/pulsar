@@ -360,17 +360,11 @@ struct AppMessageInbox: Codable, Equatable, Sendable {
     /// The unread letter to open by itself now: only in `.popup` mode and only a letter at most two days old.
     func nextLetter(mode: CoachLetterMode, now: Int) -> AppMessage? {
         guard mode == .popup else { return nil }
-<<<<<<< HEAD
-        return messages.first { m in
-            m.kind.isLetter && !m.isRead && m.poppedAt == nil && m.dismissedAt == nil && m.expiresAt > now
-=======
         // The morning letter never opens over the page (plan "lebendig", 2026-12-17): the morning has one voice, the
         // morning talk card, which carries the letter for whoever wants to read it.
-        guard let i = messages.indices.first(where: {
-            let m = messages[$0]
+        return messages.first { m in
             // The year letter waits in the inbox: the ledger let it speak there, not over the page.
-            return m.kind.isLetter && m.kind != .morningLetter && m.kind != .yearLetter && !m.isRead && m.poppedAt == nil && m.dismissedAt == nil && m.expiresAt > now
->>>>>>> v13.2.0-dx
+            m.kind.isLetter && m.kind != .morningLetter && m.kind != .yearLetter && !m.isRead && m.poppedAt == nil && m.dismissedAt == nil && m.expiresAt > now
                 && m.createdAt >= now - 2 * 86_400 && Self.letterIsSettled(m, now: now)
         }
     }

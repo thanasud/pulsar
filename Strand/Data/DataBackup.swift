@@ -77,16 +77,8 @@ enum DataBackup {
             return .failure(said("noData", restoring: false))
         }
 
-<<<<<<< HEAD
-        guard await checkpoint() else { return .failure(String(localized: "Couldn't open the local store.")) }
+        guard await checkpoint() else { return .failure(said("checkpoint", restoring: false)) }
         if let shortage = await Task.detached(operation: { spaceShortage(dbPath: dbPath) }).value { return .failure(shortage) }
-=======
-        // Flush the WAL so the single .sqlite carries everything. Required for ZIP (no sidecar
-        // fallback in a single-file archive).
-        guard await checkpoint() else {
-            return .failure(said("checkpoint", restoring: false))
-        }
->>>>>>> v13.2.0-dx
 
         #if os(macOS)
         let panel = NSSavePanel()
@@ -258,16 +250,8 @@ enum DataBackup {
         guard FileManager.default.fileExists(atPath: dbPath) else {
             return .failure(said("noData", restoring: false))
         }
-<<<<<<< HEAD
-        guard await checkpoint() else { return .failure(String(localized: "Couldn't open the local store.")) }
+        guard await checkpoint() else { return .failure(said("checkpoint", restoring: false)) }
         if let shortage = spaceShortage(dbPath: dbPath) { return .failure(shortage) }
-=======
-        // Flush the WAL into the single file (same requirement as the interactive export: a single-file
-        // ZIP has no sidecar fallback, so committed pages still in the WAL would otherwise be absent).
-        guard await checkpoint() else {
-            return .failure(said("checkpoint", restoring: false))
-        }
->>>>>>> v13.2.0-dx
         do {
             let fm = FileManager.default
             if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }

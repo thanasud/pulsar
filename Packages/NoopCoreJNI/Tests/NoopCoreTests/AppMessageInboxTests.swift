@@ -170,7 +170,6 @@ final class AppMessageInboxTests: XCTestCase {
         XCTAssertNil(inbox.popupLetter(mode: .popup, now: now + 20), "only once")
     }
 
-<<<<<<< HEAD
     func testALetterThatNeverCameOnScreenIsOfferedAgain() {
         var inbox = AppMessageInbox()
         weekLetter(&inbox, at: now)
@@ -179,14 +178,14 @@ final class AppMessageInboxTests: XCTestCase {
         XCTAssertEqual(inbox.nextLetter(mode: .popup, now: now + 20)?.id, "week-recap:2026-12-07")
         inbox.markPopped("week-recap:2026-12-07", now: now + 20)
         XCTAssertNil(inbox.nextLetter(mode: .popup, now: now + 30))
-=======
+    }
+
     func testTheMorningLetterNeverOpensOverThePage() {
         // Plan "lebendig" 2026-12-17: the morning has one voice, the morning talk card, which carries the letter.
         var inbox = AppMessageInbox()
         _ = inbox.upsert(kind: .morningLetter, id: "morning-letter:2026-12-17", title: "Good morning", body: "b", now: now)
         inbox.setLetter("morning-letter:2026-12-17", text: "A calm night.")
         XCTAssertNil(inbox.popupLetter(mode: .popup, now: now + AppMessageInbox.letterWritingGrace + 10))
->>>>>>> v13.2.0-dx
     }
 
     func testAWeekLetterWithoutTheCoachsWordsOpensOnceTheCoachHadItsTime() {

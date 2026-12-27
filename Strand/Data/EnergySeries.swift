@@ -441,49 +441,17 @@ extension Repository {
         guard rows.contains(where: { !($0.energyKcal.map { $0.isFinite && $0 > 0 } ?? false) }),
               let store = await storeHandle() else { return [:] }
         let calibration = await energyCalibrationState(store: store)
-<<<<<<< HEAD
-        let activeFactor = calibration.status == .active ? (calibration.factor ?? 1) : 1
-
-        let partLinks = (try? await store.workoutParts(from: earliest, to: latest)) ?? [:]
-        var bucketsByDay: [String: [WorkoutEnergyEstimate.StrapBucket]] = [:]
-        var result: [String: Double] = [:]
-        for row in candidates {
-            let days = Array(Set([dayKey(row.startTs), dayKey(row.endTs - 1)])).sorted()
-            guard days.allSatisfy(current.contains) else { continue }
-            var buckets: [WorkoutEnergyEstimate.StrapBucket] = []
-            for day in days {
-                if bucketsByDay[day] == nil {
-                    guard bucketsByDay.count < maxDays else { break }
-                    let stored = (try? await store.whoopEnergyBuckets(deviceId: deviceId, day: day)) ?? []
-                    bucketsByDay[day] = stored.map {
-                        WorkoutEnergyEstimate.StrapBucket(
-                            start: $0.bucketStart, durationSeconds: $0.durationSeconds,
-                            basalKcal: $0.basalKcal, activeKcal: $0.activeKcal,
-                            context: EnergyContext(rawValue: $0.context))
-                    }
-                }
-                buckets += bucketsByDay[day] ?? []
-            }
-            let parts = WorkoutParts.groupId(for: row, in: partLinks) == nil ? [row] : await workoutParts(of: row)
-            var totalKcal = 0.0
-            var pricedAny = false
-            for part in parts where part.endTs > part.startTs {
-                if let kcal = WorkoutEnergyEstimate.strapWindowKcal(
-                    buckets: buckets, startTs: part.startTs, endTs: part.endTs, activeFactor: activeFactor) {
-                    totalKcal += kcal
-                    pricedAny = true
-                }
-            }
-            if pricedAny {
-                result[WorkoutEnergyDisplay.key(row)] = totalKcal
+        var partWindows: [String: [(start: Int, end: Int)]] = [:]
+        if let first = rows.map(\.startTs).min(), let last = rows.map(\.endTs).max(),
+           let links = try? await store.workoutParts(from: first, to: last), !links.isEmpty {
+            for row in rows where WorkoutParts.groupId(for: row, in: links) != nil {
+                partWindows[StrapSessionEnergy.key(row)] = await workoutParts(of: row)
+                    .filter { $0.endTs > $0.startTs }.map { ($0.startTs, $0.endTs) }
             }
         }
-        return result
-=======
         return await StrapSessionEnergy.kcal(for: rows, store: store, deviceId: deviceId,
                                              activeFactor: calibration.status == .active ? (calibration.factor ?? 1) : 1,
-                                             maxDays: maxDays)
->>>>>>> v13.2.0-dx
+                                             maxDays: maxDays, partWindows: partWindows)
     }
 
     /// The median rate curve over the `windowDays` days BEFORE `day`, or nil when too few of them

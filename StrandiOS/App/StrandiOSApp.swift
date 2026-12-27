@@ -62,15 +62,12 @@ struct StrandiOSApp: App {
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.hundred.rawValue
 
     init() {
-<<<<<<< HEAD
-        // Before any locale read: English in a Buddhist region gets Gregorian. Thai keeps its year.
-        AppLanguage.applyProcessLocale()
-=======
         // Cold start to Today's first values, for Instruments' Points of Interest (`NoopSignposts`, W2-7).
         NoopSignposts.launchBegan()
         // "Delete everything" (package E) erases here, before anything below opens a file or reads a setting.
         FullErase.runPendingIfPresent()
->>>>>>> v13.2.0-dx
+        // Before any locale read: English in a Buddhist region gets Gregorian. Thai keeps its year.
+        AppLanguage.applyProcessLocale()
         // The scores' translated names, when the wearer chose them, before anything reads a string (`ScoreNaming`).
         ScoreNamesBundle.installIfChosen()
         #if os(iOS)
@@ -325,18 +322,14 @@ struct StrandiOSApp: App {
             })
         ForgeConnectedRefresh.shared.strap = (
             isReady: { model.live.connected && model.live.bonded },
-<<<<<<< HEAD
-            ask: { model.ble.syncNow() },
-            note: { StrapRefreshNote.resolve(hasStrap: model.ble.strapLinkFacts.hasStrap, ready: model.live.connected,
-                                             syncing: model.live.backfilling) })
-=======
             isPaired: {
                 guard let registry = model.deviceRegistry,
                       let active = registry.devices.first(where: { $0.id == registry.activeDeviceId }) else { return false }
                 return SourceIdentity.isWhoop(active) && active.peripheralId?.isEmpty == false
             },
-            ask: { model.ble.syncNow() })
->>>>>>> v13.2.0-dx
+            ask: { model.ble.syncNow() },
+            note: { StrapRefreshNote.resolve(hasStrap: model.ble.strapLinkFacts.hasStrap, ready: model.live.connected,
+                                             syncing: model.live.backfilling) })
         // One line per pull, always on, so the next report does not need an evening of guessing: it was
         // the Android log that made the same feature provable there within seconds.
         ForgeConnectedRefresh.shared.log = { line in model.live.append(log: line, domain: nil) }

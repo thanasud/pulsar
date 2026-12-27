@@ -731060,15 +731060,6 @@
     },
     "An Effort of %@ to %@ fits today." : {
       "localizations" : {
-<<<<<<< HEAD
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A Strain of %@ to %@ fits today."
-          }
-        },
-=======
->>>>>>> v13.2.0-dx
         "de" : {
           "stringUnit" : {
             "state" : "translated",

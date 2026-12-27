@@ -218,7 +218,6 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(morning.rest, 95)
     }
 
-<<<<<<< HEAD
     func testMaskedGroupNameHidesTeamIDSuffixAndForeignGroups() {
         let configured = "group.com.thanasud.noop.staging"
         XCTAssertEqual(WidgetSnapshot.maskedGroupName(configured, configuredGroup: configured), configured)
@@ -296,7 +295,7 @@ final class WidgetSnapshotTests: XCTestCase {
                 + "published 2023-11-14T22:13:20Z, last read 2023-11-14T22:15:20Z (no data)"
         )
         XCTAssertFalse(line.contains("TEAM999"))
-=======
+
     /// The first nights: the count travels with the snapshot, a snapshot from before the field still decodes, a changed
     /// count reaches the widgets, and it is not claimed once the app's day has rolled.
     func testTheNightsUntilTheFirstChargeTravelWithTheSnapshot() throws {
@@ -345,6 +344,5 @@ final class WidgetSnapshotTests: XCTestCase {
         // An older snapshot without its day claims no age while it is fresh.
         let old = WidgetSnapshot(recovery: 70, bpm: nil, batteryPct: nil, bonded: true, updated: now)
         XCTAssertNil(old.chargeAge(now: now))
->>>>>>> v13.2.0-dx
     }
 }

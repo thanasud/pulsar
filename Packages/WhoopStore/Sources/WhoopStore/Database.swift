@@ -2623,26 +2623,6 @@ extension WhoopStore {
                 )
                 """)
         }
-<<<<<<< HEAD
-        // Workout parts (fork, 2026-12-25): links separate `workout` rows that belong to one multi-part session
-        // (for example, several football matches in one evening with rests between them). Kept in its own table
-        // instead of `trainingSessionLink` because cross-source pairing and other writers overwrite that table.
-        // No existing row changes. Analysis migration required: no.
-        migrator.registerMigration("v122-workout-parts") { db in
-            try db.execute(sql: """
-                CREATE TABLE workoutPart (
-                  deviceId TEXT NOT NULL,
-                  startTs INTEGER NOT NULL,
-                  sport TEXT NOT NULL,
-                  groupId TEXT NOT NULL,
-                  PRIMARY KEY (deviceId, startTs, sport)
-                )
-                """)
-            try db.execute(sql: """
-                CREATE INDEX idx_workoutPart_groupId ON workoutPart (groupId)
-                """)
-        }
-=======
 
         // Pots (fork, 2026-12-16, plan "Topf aus Zutaten"): a recipe keeps how many of its portions are left, so a
         // meal-prep pot counts down as its portions are logged, and every ingredient entry of one logged portion
@@ -2870,7 +2850,27 @@ extension WhoopStore {
         migrator.registerMigration("v133-spo2-pct-durable") { db in
             try Spo2PctArchive.migrate(db)
         }
->>>>>>> v13.2.0-dx
+
+        // Workout parts (fork, 2026-12-25): links separate `workout` rows that belong to one multi-part session
+        // (for example, several football matches in one evening with rests between them). Kept in its own table
+        // instead of `trainingSessionLink` because cross-source pairing and other writers overwrite that table.
+        // No existing row changes. Analysis migration required: no.
+        // Registered last on purpose: phones on Pulsar 13.1.4 to 13.1.6 already ran it under this name, before
+        // Forge's v122 to v133. GRDB goes by name, so they run the others now and a new install runs all of them.
+        migrator.registerMigration("v122-workout-parts") { db in
+            try db.execute(sql: """
+                CREATE TABLE workoutPart (
+                  deviceId TEXT NOT NULL,
+                  startTs INTEGER NOT NULL,
+                  sport TEXT NOT NULL,
+                  groupId TEXT NOT NULL,
+                  PRIMARY KEY (deviceId, startTs, sport)
+                )
+                """)
+            try db.execute(sql: """
+                CREATE INDEX idx_workoutPart_groupId ON workoutPart (groupId)
+                """)
+        }
         return migrator
     }
 }

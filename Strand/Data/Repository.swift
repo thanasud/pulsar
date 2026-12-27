@@ -3540,34 +3540,7 @@ final class Repository: ObservableObject {
     /// values in memory), so skipping it costs only the displayed-vs-stored HR distinction it exists for.
     func workoutRows(days: Int = 4000, reconcileHrCap: Int? = nil) async -> [WorkoutRow] {
         guard let store = await ensureStore() else { return [] }
-<<<<<<< HEAD
-        let now = Int(Date().timeIntervalSince1970)
-        let lo = now - days * 86_400
-        let hi = now + 86_400
-        let (others, parts) = WorkoutParts.separated(await rawWorkoutRows(from: lo, to: hi),
-                                                     links: (try? await store.workoutParts(from: lo, to: hi)) ?? [:])
-        // Linked parts always stay; a copy of one from another source goes before the general de-duplication.
-        let filtered = parts.isEmpty ? others : others.filter { row in !parts.contains { WorkoutParts.isTwin(row, of: $0.row) } }
-        // #687: collapse the SAME activity tracked live under the strap AND imported from Health Connect /
-        // Apple Health into one richer entry , they sit under different sources so without this they show
-        // as two sessions. Dedup runs on the dismissed-filtered set, before the final newest-first sort.
-        let deduped: [WorkoutRow]
-        if TestCentre.active(.workouts), workoutsLog != nil {
-            let (kept, trace) = WorkoutSource.dedupCrossSourceTrace(filtered)
-            for line in trace { emitWorkouts(line) }
-            deduped = kept
-        } else {
-            deduped = WorkoutSource.dedupCrossSource(filtered)
-        }
-        // The heart rate NOOP filled into Apple Health rows goes on AFTER the twins are resolved (a filled
-        // value must not make an imported row the richer twin) and BEFORE the display reconcile, which then
-        // only reaches rows neither source nor fill could describe.
-        let visible = await overlayWorkoutFills((deduped + parts.map(\.row)).sorted { $0.startTs > $1.startTs }, store: store)
-        let partLinks = Dictionary(parts.map { (WorkoutKey(deviceId: deviceId, startTs: $0.row.startTs, sport: $0.row.sport), $0.groupId) },
-                                   uniquingKeysWith: { first, _ in first })
-=======
-        let visible = await visibleWorkoutRows(days: days, store: store)
->>>>>>> v13.2.0-dx
+        let (visible, partLinks) = await visibleWorkoutRows(days: days, store: store)
         let out: [WorkoutRow]
         if let reconcileHrCap {
             out = await reconcileWorkoutHrWithTrace(visible, store: store, cap: reconcileHrCap, partLinks: partLinks)
@@ -3751,6 +3724,10 @@ final class Repository: ObservableObject {
         }
 
         do {
+            // What sensors measured (v130) follows the workout to its new start before the old row goes.
+            if let first = newGroupKeys.first {
+                try await store.carrySessionMeasures(from: oldKeys.flatMap { $0 }, to: first)
+            }
             try await store.replaceWorkoutParts(
                 upserts: upserts,
                 groupId: groupId,
@@ -3786,14 +3763,22 @@ final class Repository: ObservableObject {
     /// the other workouts are not reconciled for them, which costs one heart-rate query each.
     func confirmedSuggestionRows(days: Int) async -> [WorkoutRow] {
         guard let store = await ensureStore() else { return [] }
-        let visible = await visibleWorkoutRows(days: days, store: store)
-        return await reconcileWorkoutHrWithTrace(visible, store: store, only: .confirmed)
+        let (visible, partLinks) = await visibleWorkoutRows(days: days, store: store)
+        let rows = await reconcileWorkoutHrWithTrace(visible, store: store, partLinks: partLinks, only: .confirmed)
+        return (partLinks.isEmpty ? rows : WorkoutParts.fold(rows: rows, links: partLinks))
             .filter { WorkoutSource.classify($0.source) == .confirmed }
     }
 
     /// The list `workoutRows` shows, newest first, before its display-only heart-rate reconcile.
-    private func visibleWorkoutRows(days: Int, store: WhoopStore) async -> [WorkoutRow] {
-        let filtered = await rawWorkoutRows(days: days)
+    /// The parts of one workout stay apart here; `partLinks` says which belong together, for `WorkoutParts.fold`.
+    private func visibleWorkoutRows(days: Int, store: WhoopStore) async -> (rows: [WorkoutRow], partLinks: [WorkoutKey: String]) {
+        let now = Int(Date().timeIntervalSince1970)
+        let lo = now - days * 86_400, hi = now + 86_400
+        let (others, parts) = WorkoutParts.separated(await rawWorkoutRows(from: lo, to: hi),
+                                                     links: (try? await store.workoutParts(from: lo, to: hi)) ?? [:])
+        // Linked parts always stay; a copy of one from another source goes before the general de-duplication.
+        let filtered = parts.isEmpty ? others : others.filter { row in !parts.contains { WorkoutParts.isTwin(row, of: $0.row) } }
+        let partRows = parts.map(\.row)
         // #687: collapse the SAME activity tracked live under the strap AND imported from Health Connect /
         // Apple Health into one richer entry , they sit under different sources so without this they show
         // as two sessions. Dedup runs on the dismissed-filtered set, before the final newest-first sort.
@@ -3802,16 +3787,18 @@ final class Repository: ObservableObject {
         if TestCentre.active(.workouts), workoutsLog != nil {
             let (kept, trace) = WorkoutSource.dedupCrossSourceTrace(filtered)
             for line in trace { emitWorkouts(line) }
-            ordered = kept.sorted { $0.startTs > $1.startTs }
+            ordered = (kept + partRows).sorted { $0.startTs > $1.startTs }
         } else {
             ordered = await Task.detached(priority: .utility) {
-                WorkoutSource.dedupCrossSource(filtered).sorted { $0.startTs > $1.startTs }
+                (WorkoutSource.dedupCrossSource(filtered) + partRows).sorted { $0.startTs > $1.startTs }
             }.value
         }
         // The heart rate NOOP filled into Apple Health rows goes on AFTER the twins are resolved (a filled
         // value must not make an imported row the richer twin) and BEFORE the display reconcile, which then
         // only reaches rows neither source nor fill could describe.
-        return await overlayWorkoutFills(ordered, store: store)
+        let partLinks = Dictionary(parts.map { (WorkoutKey(deviceId: deviceId, startTs: $0.row.startTs, sport: $0.row.sport), $0.groupId) },
+                                   uniquingKeysWith: { first, _ in first })
+        return (await overlayWorkoutFills(ordered, store: store), partLinks)
     }
 
     /// Source-preserving workout rows for the training-session fusion layer. Natural-key duplicates and
@@ -3935,11 +3922,8 @@ final class Repository: ObservableObject {
     /// == zones == effort by construction. Kotlin twin: `WhoopRepository.fillWorkoutHrFromStrap`.
     private func reconcileWorkoutHrWithTrace(_ rows: [WorkoutRow], store: WhoopStore,
                                              minSamples: Int = 60, cap: Int = 300,
-<<<<<<< HEAD
-                                             partLinks: [WorkoutKey: String] = [:]) async -> [WorkoutRow] {
-=======
+                                             partLinks: [WorkoutKey: String] = [:],
                                              only wanted: WorkoutSource? = nil) async -> [WorkoutRow] {
->>>>>>> v13.2.0-dx
         // `cap == 0` means "this caller never displays Avg/Max HR" — return the stored rows untouched and
         // issue no queries at all. Used by the launch-path callers that only need duration / sport / keys
         // (see `workoutRows(days:reconcileHrCap:)`); it is the difference between 578 HR-window queries at
@@ -3974,28 +3958,20 @@ final class Repository: ObservableObject {
             let needsStrainFill = strapNative && row.strain == nil && strainProfile != nil
             guard row.endTs > row.startTs,
                   strapNative || row.avgHr == nil || needsStrainFill else { continue }
-<<<<<<< HEAD
-            // R10: `reconcileHrCap` counts a linked group as one and always finishes all of its parts.
+            // A linked group counts as one against the budget and always finishes all of its parts.
             if !partLinks.isEmpty, let groupId = WorkoutParts.groupId(for: row, in: partLinks) {
-                if chargedGroups.contains(groupId) {
-                    eligibleIndices.append(i)
-                    continue
+                if !chargedGroups.contains(groupId) {
+                    guard budget > 0 else { continue }
+                    budget -= 1
+                    chargedGroups.insert(groupId)
                 }
-                guard budget > 0 else { continue }
-                budget -= 1
-                chargedGroups.insert(groupId)
-                eligibleIndices.append(i)
             } else {
                 guard budget > 0 else { continue }
                 budget -= 1
-                eligibleIndices.append(i)
             }
-=======
-            budget -= 1
             // A row the caller will not read still spends the budget, so the ones it reads are exactly those
             // the full pass would have reconciled.
             if wanted == nil || cls == wanted { eligibleIndices.append(i) }
->>>>>>> v13.2.0-dx
         }
         // Phase 2 , read each eligible window with BOUNDED concurrency (chunks of `readChunk`) and reduce it
         // OFF the main actor, then return only PLAIN Ints (index, avg, peak) from the child tasks. Keeping the
@@ -4309,11 +4285,15 @@ final class Repository: ObservableObject {
     /// Delete ONE workout by natural key. A detected row carries its computed owner in `source` and also
     /// gets a durable dismissal marker; everything else the screen can delete (manual) lives under the
     /// active strap id.
-<<<<<<< HEAD
-    func deleteWorkout(_ row: WorkoutRow) async {
+    ///
+    /// Answers whether the row was deleted, so a caller removes what hangs on it (its GPS route) only after it is
+    /// gone, and an undo bar can say when it was not.
+    @discardableResult
+    func deleteWorkout(_ row: WorkoutRow) async -> Bool {
+        defer { Task { await GoalTrackingStore.shared.refresh(repo: self) } }
         let parts = await workoutParts(of: row)
         if parts.count > 1 {
-            guard let store = await ensureStore() else { return }
+            guard let store = await ensureStore() else { return false }
             let links = (try? await store.workoutParts(from: row.startTs - 60, to: row.endTs + 60)) ?? [:]
             if let groupId = WorkoutParts.groupId(for: row, in: links) {
                 let sessionId = WhoopStore.workoutPartsSessionId(groupId: groupId)
@@ -4323,7 +4303,7 @@ final class Repository: ObservableObject {
                 for part in parts where WorkoutSource.classify(part.source) == .detected {
                     await dismissDetected(part)
                 }
-                _ = try? await store.deleteWorkoutPartGroup(groupId)
+                let removed = (try? await store.deleteWorkoutPartGroup(groupId)) != nil
                 // Copies under another strap would otherwise come back (#2278).
                 for id in Self.deletableWorkoutNamespaces(rawIds: rawPhysiologyReadIds(store: store)) {
                     for part in parts {
@@ -4332,30 +4312,12 @@ final class Repository: ObservableObject {
                     }
                 }
                 scheduleEnergyRefresh(coveringStart: parts[0].startTs)
-                Task { await GoalTrackingStore.shared.refresh(repo: self) }
-                return
+                return removed
             }
         }
-        if WorkoutSource.classify(row.source) == .detected {
-            await dismissDetected(row)
-            Task { await GoalTrackingStore.shared.refresh(repo: self) }
-            return
-        }
-        defer {
-            scheduleEnergyRefresh(coveringStart: row.startTs)
-            Task { await GoalTrackingStore.shared.refresh(repo: self) }
-        }
-        guard let store = await ensureStore() else { return }
-=======
-    ///
-    /// Answers whether the row was deleted, so a caller removes what hangs on it (its GPS route) only after it is
-    /// gone, and an undo bar can say when it was not.
-    @discardableResult
-    func deleteWorkout(_ row: WorkoutRow) async -> Bool {
         if WorkoutSource.classify(row.source) == .detected { return await dismissDetected(row) }
         defer { scheduleEnergyRefresh(coveringStart: row.startTs) }
         guard let store = await ensureStore() else { return false }
->>>>>>> v13.2.0-dx
         if row.source.hasPrefix("native-training") {
             return await deleteNativeWorkoutRow(row, store: store)
         }
@@ -4519,18 +4481,15 @@ final class Repository: ObservableObject {
                     try await store.upsertWorkoutElevations([elevation])
                 }
             }
-<<<<<<< HEAD
             try await store.replaceWorkoutParts(
                 upserts: [WorkoutPartWrite(deviceId: deviceId, row: merged, clearHeartRateFill: true)],
                 groupId: links.values.first ?? "", groupKeys: [], removeLinkKeys: rowKeys.flatMap { $0 }, deleteWorkouts: [])
             await moveRating(of: rows, keys: rowKeys, links: links, toSessionId: nil, toStartTs: merged.startTs, store: store)
-=======
             // What sensors measured in the parts becomes the merged session's (v130), before the parts go.
             let namespaces = Self.deletableWorkoutNamespaces(rawIds: rawPhysiologyReadIds(store: store))
             try await store.carrySessionMeasures(
                 from: rows.flatMap { r in namespaces.map { WorkoutKey(deviceId: $0, startTs: r.startTs, sport: r.sport) } },
                 to: WorkoutKey(deviceId: deviceId, startTs: merged.startTs, sport: merged.sport))
->>>>>>> v13.2.0-dx
         }
         catch { return }
         scheduleEnergyRefresh(coveringStart: min(merged.startTs, rows.map(\.startTs).min() ?? merged.startTs))
@@ -4561,22 +4520,15 @@ final class Repository: ObservableObject {
     /// #64: bulk-delete the selected sessions, routing per class exactly like the single-row path
     /// (detected → durable dismiss, manual → delete). Imported rows are never selectable, so never reach
     /// here. The caller reloads afterwards.
-<<<<<<< HEAD
-    func bulkDeleteWorkouts(_ rows: [WorkoutRow]) async {
-        var expanded: [WorkoutRow] = []
-        for row in rows {
-            expanded += await workoutParts(of: row)
-        }
-        for r in expanded {
-=======
     ///
     /// A deleted session's GPS route goes only after its row is gone, so a row that failed keeps its route.
     /// Answers the rows that were not deleted, empty when all went.
     @discardableResult
     func bulkDeleteWorkouts(_ rows: [WorkoutRow]) async -> [WorkoutRow] {
+        var expanded: [WorkoutRow] = []
+        for row in rows { expanded += await workoutParts(of: row) }
         var kept: [WorkoutRow] = []
-        for r in rows {
->>>>>>> v13.2.0-dx
+        for r in expanded {
             switch WorkoutSource.classify(r.source) {
             case .detected:
                 if !(await dismissDetected(r)) { kept.append(r) }

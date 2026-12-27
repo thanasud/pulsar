@@ -74,11 +74,11 @@ final class LivelyMomentsTests: XCTestCase {
 
     func testMorningCardDoesNotShowFrom1800() {
         let night = LivelyMoments.Night(end: at(12, 7), asleepMinutes: 420)
-        XCTAssertNotNil(LivelyMoments.morning(latest: night, previousAsleep: [], answer: nil, yesterdayAnswer: nil,
+        XCTAssertNotNil(LivelyMoments.morning(latest: night, usualAsleep: nil, answer: nil, yesterdayAnswer: nil,
                                               now: at(12, 17, 59), calendar: calendar))
-        XCTAssertNil(LivelyMoments.morning(latest: night, previousAsleep: [], answer: nil, yesterdayAnswer: nil,
+        XCTAssertNil(LivelyMoments.morning(latest: night, usualAsleep: nil, answer: nil, yesterdayAnswer: nil,
                                            now: at(12, 18, 0), calendar: calendar))
-        XCTAssertNil(LivelyMoments.morning(latest: night, previousAsleep: [], answer: nil, yesterdayAnswer: nil,
+        XCTAssertNil(LivelyMoments.morning(latest: night, usualAsleep: nil, answer: nil, yesterdayAnswer: nil,
                                            now: at(12, 20, 30), calendar: calendar))
     }
 

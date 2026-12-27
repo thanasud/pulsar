@@ -1159,9 +1159,7 @@ public final class BLEManager: NSObject, ObservableObject {
     /// strap disarmed — without making every connect emit a DISABLE_ALARM for the majority who never
     /// armed one. Cleared once a disarm actually reaches the strap.
     private(set) var disarmPending = false
-<<<<<<< HEAD
     private var hapticClockGeneration = 0
-=======
     /// The WHOOP 4.0 arm this link last sent and how often it was sent again. nil once disarmed or unlinked;
     /// every new arm replaces it, so a repeat that is still waiting never writes an outdated time.
     private struct SentArm: Equatable { let id = UUID(); let epoch: UInt32; var repeats = 0 }
@@ -1169,7 +1167,6 @@ public final class BLEManager: NSObject, ObservableObject {
     /// Between a repeat's DISABLE and its SET the strap holds no alarm, so nothing but a newer arm, a disarm or a
     /// lost link may stop the SET.
     private var alarmClearedForRepeat = false
->>>>>>> v13.2.0-dx
     private var cmdNotifyCharacteristic: CBCharacteristic?
     private var eventNotifyCharacteristic: CBCharacteristic?
     private var dataNotifyCharacteristic: CBCharacteristic?
@@ -6651,12 +6648,8 @@ public final class BLEManager: NSObject, ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(offsetMs)) { [weak self] in
                 // The preset buzz (`buzz(pulses:)`): send() remaps it to the 5/MG maverick notify buzz; on a
                 // WHOOP 4.0 it's the native runHapticsPattern. Same call the inactivity nudge uses.
-<<<<<<< HEAD
                 guard let self, self.hapticClockGeneration == generation else { return }
-                self.send(.runHapticsPattern, payload: [2, UInt8(clamping: loops), 0, 0, 0])
-=======
-                self?.buzz(pulses: loops)
->>>>>>> v13.2.0-dx
+                self.buzz(pulses: loops)
             }
             offsetMs += pulse.spacingMs(on: family)
         }
@@ -6819,19 +6812,9 @@ extension BLEManager: @preconcurrency CBCentralManagerDelegate {
     /// path and the #391 settle-deadline escalation can never drift apart.
     private func showBluetoothRegrantBanner() {
         // #295: an unsigned/ad-hoc build's code identity changes on every release, so a Bluetooth
-<<<<<<< HEAD
-        // toggle that already reads "on" from a PRIOR build's grant may not carry over — the
-        // message needs to tell the user to re-toggle it, not just check that it's on.
-        #if os(macOS)
-        state.lastSyncError = "Pulsar isn't allowed to use Bluetooth. Open System Settings → Privacy & Security → Bluetooth — if Pulsar is already listed there, toggle it off and back on (a new Pulsar build needs a fresh grant), then quit and reopen Pulsar."
-        #else
-        state.lastSyncError = "Pulsar isn't allowed to use Bluetooth. Open iPhone Settings → Pulsar → Bluetooth — if it's already on, toggle it off and back on, then quit and reopen Pulsar."
-        #endif
-=======
         // toggle that already reads "on" from a PRIOR build's grant may not carry over: the
         // message (`StrapRadioText`) tells the user to re-toggle it, not just check that it's on.
         showRadioState(.notAllowed)
->>>>>>> v13.2.0-dx
         log("Bluetooth permission not granted (unauthorized) — cannot scan or connect")
     }
 
@@ -8029,11 +8012,7 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
                     // counting silently; recordRefusal() below stays false (latched), so no epitaph spam.
                     log("WHOOP 5/MG: bond still refused during a paused-state probe (streak \(bondRefusalStreak)) - the give-up stays latched")
                 } else if bondRefusalStreak >= 2 {
-<<<<<<< HEAD
-                    state.pairingHint = "Pulsar can see your strap but it's refusing to pair - it's likely still bonded to the official WHOOP app, or your phone is holding an old pairing. To fix it: (1) fully close the WHOOP app, (2) on a 5.0/MG, tap the band repeatedly until the LEDs flash blue (pairing mode), (3) if your strap is listed under iPhone Settings → Bluetooth, tap it and choose Forget This Device, then reconnect in Pulsar."
-=======
                     state.pairingHint = String(localized: "Your strap refuses to pair. Close the WHOOP app, remove the strap from your phone's Bluetooth settings, tap it until it flashes blue, then connect again.")
->>>>>>> v13.2.0-dx
                     log("WHOOP 5/MG: bond refused \(bondRefusalStreak)× with no successful bond — the strap is refusing the encrypted link (WHOOP app holds it, or a stale iOS pairing). Surfacing pairing-mode + forget-device guidance (#78).")
                 } else {
                     log("WHOOP 5/MG: bond write refused (insufficient) — retrying once; will surface pairing-mode guidance if it persists (#78).")
