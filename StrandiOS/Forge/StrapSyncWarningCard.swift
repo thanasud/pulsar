@@ -2,28 +2,6 @@ import SwiftUI
 import StrandDesign
 import StrandCore
 
-/// Reads the warning every minute and whenever the link changes. It stands behind a view that is always there: a task
-/// on the card itself never ran, because a card with nothing to show is no view that could carry one.
-struct StrapSyncWarningWatch: View {
-    @Binding var warning: StrapSyncWarning?
-    @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var repo: Repository
-    @EnvironmentObject private var live: LiveState
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Color.clear.task(id: live.connected) {
-            while !Task.isCancelled {
-                let next = await repo.strapSyncWarning(facts: model.ble.strapLinkFacts)
-                if next != warning {
-                    withAnimation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion)) { warning = next }
-                }
-                try? await Task.sleep(for: .seconds(60))
-            }
-        }
-    }
-}
-
 /// Today's warning when the strap's data stops arriving (`StrapSyncHealth`, shared with Android).
 ///
 /// 2026-12-09: a WHOOP MG sent only live heart rate for two days after its handshake was switched off, and the
