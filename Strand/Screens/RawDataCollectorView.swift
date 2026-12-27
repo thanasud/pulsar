@@ -288,7 +288,7 @@ struct RawDataCollectorView: View {
     }
 
     private func stop() async {
-        await model.ble.stopGroundTruthRawCapture()
+        model.ble.stopGroundTruthRawCapture()
         store.stop()
         await refreshImuCoverage()
     }
