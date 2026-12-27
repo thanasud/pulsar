@@ -2745,6 +2745,9 @@ final class AppModel: ObservableObject {
     }
     #endif
 
+    /// Loud iPhone alarm (`alarm.phoneLoud`). Missing means off. Read here; the alarm screen writes it later.
+    static let alarmPhoneLoudKey = "alarm.phoneLoud"
+
     /// Stable identifier base for the smart-alarm BACKUP wake notification(s). The every-day case uses
     /// this id directly; the per-weekday case fans out to "<base>-d<weekday>" so a re-arm replaces by id
     /// and never stacks. Kept separate from "smart-alarm-wake" (the strap-confirmed mirror) so the two
@@ -2760,6 +2763,9 @@ final class AppModel: ObservableObject {
     /// the app before its first frame. One serial queue keeps a disarm and a re-arm in the order asked.
     private static let smartAlarmNotificationQueue = DispatchQueue(label: "noop.smartAlarm.notifications",
                                                                   qos: .utility)
+    /// Touched only on `smartAlarmNotificationQueue`. A newer schedule or cancel makes an older
+    /// permission callback skip adding its notification.
+    private static var smartAlarmBackupGeneration = 0
     #endif
 
     /// Schedule a BEST-EFFORT repeating daily backup wake notification for the smart alarm (#4 + #6).
@@ -2795,6 +2801,8 @@ final class AppModel: ObservableObject {
         let ids = smartAlarmBackupIds
         let baseId = smartAlarmBackupId
         smartAlarmNotificationQueue.async {
+            smartAlarmBackupGeneration += 1
+            let mine = smartAlarmBackupGeneration
             let center = UNUserNotificationCenter.current()
             // Always clear BOTH the single and the per-day ids so switching modes (or editing the weekday set)
             // never leaves an orphaned trigger or double-fires.
@@ -2857,19 +2865,26 @@ final class AppModel: ObservableObject {
             }
 
             center.getNotificationSettings { settings in
-                switch settings.authorizationStatus {
-                case .authorized:
-                    addRequests()
-                case .notDetermined:
-                    // The user just enabled the alarm but was never asked for notification permission (nothing
-                    // else prompted — wrist alerts, which used to, may be off). Ask now, then schedule on grant
-                    // so the FIRST night is covered rather than only after some later re-arm.
-                    center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
-                        if granted { addRequests() }
-                        else { log?("Smart alarm: backup notification NOT scheduled (notification permission denied)") }
+                smartAlarmNotificationQueue.async {
+                    // A newer schedule, or a cancel after the loud alarm took over, owns the backup now.
+                    guard mine == smartAlarmBackupGeneration else { return }
+                    switch settings.authorizationStatus {
+                    case .authorized:
+                        addRequests()
+                    case .notDetermined:
+                        // The user just enabled the alarm but was never asked for notification permission (nothing
+                        // else prompted — wrist alerts, which used to, may be off). Ask now, then schedule on grant
+                        // so the FIRST night is covered rather than only after some later re-arm.
+                        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+                            smartAlarmNotificationQueue.async {
+                                guard mine == smartAlarmBackupGeneration else { return }
+                                if granted { addRequests() }
+                                else { log?("Smart alarm: backup notification NOT scheduled (notification permission denied)") }
+                            }
+                        }
+                    default:
+                        log?("Smart alarm: backup notification NOT scheduled (notifications not authorized)")
                     }
-                default:
-                    log?("Smart alarm: backup notification NOT scheduled (notifications not authorized)")
                 }
             }
         }
@@ -2881,6 +2896,7 @@ final class AppModel: ObservableObject {
         #if os(iOS)
         let ids = smartAlarmBackupIds
         smartAlarmNotificationQueue.async {
+            smartAlarmBackupGeneration += 1
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
         }
         #endif
@@ -3053,6 +3069,7 @@ final class AppModel: ObservableObject {
         guard behavior.smartAlarmEnabled else {
             ble.disableStrapAlarm()
             Self.cancelSmartAlarmBackupNotification()
+            disarmLoudPhoneAlarm()
             return
         }
         // One resolver for the arm and every screen that states it (`NextStrapAlarm`). `willArm` stays true here:
@@ -3066,24 +3083,115 @@ final class AppModel: ObservableObject {
             // alarm" is on and the phone has none: disarm rather than arm a time the user never asked for.
             ble.disableStrapAlarm()
             Self.cancelSmartAlarmBackupNotification()
+            disarmLoudPhoneAlarm()
             return
         }
         ble.armStrapAlarm(at: next)
         // Following the phone alarm, the phone itself rings at that time; a backup notification would ring twice.
         if resolved.source == .phone {
             Self.cancelSmartAlarmBackupNotification()
+            disarmLoudPhoneAlarm()
             return
         }
+        let minutes = behavior.smartAlarmMinutes
+        let weekdays = behavior.smartAlarmWeekdays
+        #if os(iOS) && canImport(AlarmKit) && !targetEnvironment(macCatalyst)
+        if #available(iOS 26.1, *), alarmPhoneLoud, !repo.activeDeviceIsAppleWatch {
+            armLoudPhoneAlarm(minutes: minutes, weekdays: weekdays, overrides: overrides)
+            return
+        }
+        #endif
         // Replace (remove + re-add by stable identifier) on every re-arm so the backup never stacks.
         // The log sink hops to the main actor because the auth check completes off-main and LiveState is
         // @MainActor - the same Task hop the importTraceSink uses.
-        Self.scheduleSmartAlarmBackupNotification(minutes: behavior.smartAlarmMinutes,
-                                                  weekdays: behavior.smartAlarmWeekdays,
+        Self.scheduleSmartAlarmBackupNotification(minutes: minutes,
+                                                  weekdays: weekdays,
                                                   overrides: overrides,
                                                   log: { [weak self] line in
                                                       Task { @MainActor in self?.live.append(log: line) }
                                                   })
+        disarmLoudPhoneAlarm()
     }
+
+    /// `alarm.phoneLoud`. False on macOS and before iOS 26.1, so those builds keep today's backup notification.
+    private var alarmPhoneLoud: Bool {
+        #if os(iOS) && canImport(AlarmKit) && !targetEnvironment(macCatalyst)
+        if #available(iOS 26.1, *) {
+            return UserDefaults.standard.object(forKey: Self.alarmPhoneLoudKey) as? Bool ?? false
+        }
+        #endif
+        return false
+    }
+
+    /// Drops our AlarmKit slots. No-op where AlarmKit is not available. Does not ask for permission.
+    private func disarmLoudPhoneAlarm() {
+        #if os(iOS) && canImport(AlarmKit) && !targetEnvironment(macCatalyst)
+        if #available(iOS 26.1, *) {
+            enqueueLoudPhoneAlarm { [weak self] mine in
+                guard let self, mine == self.loudAlarmGeneration else { return }
+                await PhoneAlarm.cancelAll()
+            }
+        }
+        #endif
+    }
+
+    #if os(iOS) && canImport(AlarmKit) && !targetEnvironment(macCatalyst)
+    private var loudAlarmGeneration = 0
+    private var loudAlarmTail: Task<Void, Never> = Task {}
+
+    /// One chain for the loud alarm and the backup notification that follows its result.
+    /// A request that a newer `applySmartAlarm` has superseded does nothing after it waits.
+    private func enqueueLoudPhoneAlarm(_ body: @escaping @MainActor (Int) async -> Void) {
+        loudAlarmGeneration += 1
+        let mine = loudAlarmGeneration
+        let previous = loudAlarmTail
+        let task = Task { @MainActor in
+            await previous.value
+            guard mine == self.loudAlarmGeneration else { return }
+            await body(mine)
+        }
+        loudAlarmTail = Task { _ = await task.value }
+    }
+
+    @available(iOS 26.1, *)
+    private func armLoudPhoneAlarm(minutes: Int, weekdays: Set<Int>, overrides: [Int: Int]) {
+        let slots = PhoneAlarmPlan.slots(minutes: minutes, weekdays: weekdays, overrides: overrides, delay: 2)
+        enqueueLoudPhoneAlarm { [weak self] mine in
+            guard let self else { return }
+            let result = await PhoneAlarm.apply(slots: slots)
+            guard mine == self.loudAlarmGeneration else { return }
+            switch result {
+            case .scheduledAll:
+                Self.cancelSmartAlarmBackupNotification()
+            case .superseded:
+                break
+            case .nothingScheduled(let reason):
+                await PhoneAlarm.cancelAll()
+                guard mine == self.loudAlarmGeneration else { return }
+                Self.scheduleSmartAlarmBackupNotification(
+                    minutes: minutes,
+                    weekdays: weekdays,
+                    overrides: overrides,
+                    log: { [weak self] line in
+                        Task { @MainActor in self?.live.append(log: line) }
+                    })
+                self.live.append(log: Self.loudAlarmFallbackLine(reason))
+            }
+        }
+    }
+
+    @available(iOS 26.1, *)
+    private static func loudAlarmFallbackLine(_ reason: PhoneAlarm.ApplyResult.Reason) -> String {
+        switch reason {
+        case .notAuthorized:
+            return "Smart alarm: loud alarm NOT scheduled (alarm permission not authorized)"
+        case .empty:
+            return "Smart alarm: loud alarm NOT scheduled (empty plan)"
+        case .failed:
+            return "Smart alarm: loud alarm NOT scheduled (scheduling failed)"
+        }
+    }
+    #endif
 
     /// Compute the next fire date for the smart alarm, honouring the weekday selection.
     /// - `minutes`: target wake time, minutes since local midnight.

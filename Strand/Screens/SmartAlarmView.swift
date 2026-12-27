@@ -30,6 +30,9 @@ struct SmartAlarmView: View {
     /// Shown when the user flips the nudge on but notifications are denied at the OS level — the reminder
     /// can never fire, so we revert the switch and point them to Settings instead of failing silently.
     @State private var showNotifDeniedAlert = false
+    /// Loud AlarmKit backup. Same defaults key `applySmartAlarm` reads. Missing is off.
+    @AppStorage(AppModel.alarmPhoneLoudKey) private var phoneLoud = false
+    @State private var showAlarmPermissionAlert = false
     // One wake schedule for the whole screen: the base time is `behavior.smartAlarmMinutes` (mirrored into
     // `WindDownNudge`), and these per-day overrides (PR#554) are read by both the strap alarm (#1864) and the
     // reminder. `perDayOn` reflects whether ANY override is set; `overrides` mirrors the store so the
@@ -98,12 +101,19 @@ struct SmartAlarmView: View {
             }
         }
         .pagePicture("alarm.fill", accent: "moon.fill", tint: StrandPalette.restColor)
-        .onAppear(perform: unifyWakeTimesOnce)
+        .onAppear {
+            unifyWakeTimesOnce()
+            loudAlarmPermissionOnAppear()
+        }
         .alert(String(localized: "Notifications are off"), isPresented: $showNotifDeniedAlert) {
             Button(String(localized: "Open Settings")) { NotificationAccess.openSettings() }
             Button(String(localized: "Not now"), role: .cancel) {}
         } message: {
             Text("Turn on notifications for NOOP in Settings to get your wind-down reminder.")
+        }
+        .alert(String(localized: "Pulsar needs permission for alarms. Allow it in Settings."),
+               isPresented: $showAlarmPermissionAlert) {
+            Button(String(localized: "Open Settings")) { NotificationAccess.openSettings() }
         }
     }
 
@@ -245,6 +255,84 @@ struct SmartAlarmView: View {
         behavior.smartAlarmEnabled && model.whoop5Detected && !whoop5AlarmAllowed && !watchActive
     }
 
+    /// Strap alarm on, not following the phone's alarm, and not an Apple Watch. iOS 26.1 with AlarmKit only.
+    private var loudAlarmOffered: Bool {
+        #if os(iOS) && canImport(AlarmKit) && !targetEnvironment(macCatalyst)
+        if #available(iOS 26.1, *) {
+            return behavior.smartAlarmEnabled && !behavior.smartAlarmFollowsPhone && !watchActive
+        }
+        #endif
+        return false
+    }
+
+    /// The loud alarm is on and the switch is on screen. Hides one sentence in `honestyCard`.
+    private var loudAlarmOnAndShown: Bool { loudAlarmOffered && phoneLoud }
+
+    private var loudAlarmSwitch: Binding<Bool> {
+        Binding(get: { phoneLoud }, set: { on in
+            if on { turnLoudAlarmOn() }
+            else {
+                phoneLoud = false
+                model.applySmartAlarm()
+            }
+        })
+    }
+
+    private func turnLoudAlarmOn() {
+        #if os(iOS) && canImport(AlarmKit) && !targetEnvironment(macCatalyst)
+        if #available(iOS 26.1, *) {
+            Task { @MainActor in
+                if await PhoneAlarm.requestPermission() {
+                    phoneLoud = true
+                    model.applySmartAlarm()
+                } else {
+                    phoneLoud = false
+                    showAlarmPermissionAlert = true
+                }
+            }
+        }
+        #endif
+    }
+
+    /// Permission taken away later: bring the backup notification back, and leave the switch on.
+    private func loudAlarmPermissionOnAppear() {
+        #if os(iOS) && canImport(AlarmKit) && !targetEnvironment(macCatalyst)
+        if #available(iOS 26.1, *) {
+            guard phoneLoud, !PhoneAlarm.isAuthorized else { return }
+            model.applySmartAlarm()
+            showAlarmPermissionAlert = true
+        }
+        #endif
+    }
+
+    private var loudPhoneAlarmRow: some View {
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Loud alarm on this iPhone")
+                    .font(StrandFont.body)
+                    .foregroundStyle(StrandPalette.textPrimary)
+                Text("Rings 2 minutes after the strap, even in silent mode or Focus. Stop it on the phone.")
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            Toggle("", isOn: loudAlarmSwitch)
+                .labelsHidden().toggleStyle(.switch).appleInspiredTint("alarms")
+                .accessibilityLabel("Loud alarm on this iPhone")
+        }
+        .frame(minHeight: 42)
+    }
+
+    /// The honesty paragraph. The sentence that the app cannot sound a loud alarm is omitted while that alarm is on.
+    private var strapHonestyBody: Text {
+        let lead = Text("The wake-alarm above buzzes your wrist from the strap's own firmware. ")
+        let cannot = Text("It can't sound a loud alarm. ")
+        let rest = Text("We also schedule a backup notification at your wake time, but a sideloaded app can't sound a guaranteed wake on this device (that needs a critical-alert permission this build doesn't have), so Focus or silent mode can still mute it. Keep your phone's built-in Clock alarm as your real backup. NOOP's phone-based smart wake (light-sleep detection) is available on the Android app.")
+        if loudAlarmOnAndShown { return lead + rest }
+        return lead + cannot + rest
+    }
+
     /// Switching the alarm on is the wearer's yes to it, on a 5.0/MG too: a switch that read "on" and armed nothing
     /// let them sleep through. What is not certain yet about it is said under the switch.
     private var strapAlarmSwitch: Binding<Bool> {
@@ -382,7 +470,7 @@ struct SmartAlarmView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, NoopMetrics.space2)
         } else if Self.forge {
-            Text("The wake-alarm above buzzes your wrist from the strap's own firmware. It can't sound a loud alarm. We also schedule a backup notification at your wake time, but a sideloaded app can't sound a guaranteed wake on this device (that needs a critical-alert permission this build doesn't have), so Focus or silent mode can still mute it. Keep your phone's built-in Clock alarm as your real backup. NOOP's phone-based smart wake (light-sleep detection) is available on the Android app.")
+            strapHonestyBody
                 .font(StrandFont.footnote)
                 .foregroundStyle(StrandPalette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -397,7 +485,7 @@ struct SmartAlarmView: View {
                     Text("The strap alarm is a silent buzz, not a sound")
                         .font(StrandFont.headline)
                         .foregroundStyle(StrandPalette.textPrimary)
-                    Text("The wake-alarm above buzzes your wrist from the strap's own firmware. It can't sound a loud alarm. We also schedule a backup notification at your wake time, but a sideloaded app can't sound a guaranteed wake on this device (that needs a critical-alert permission this build doesn't have), so Focus or silent mode can still mute it. Keep your phone's built-in Clock alarm as your real backup. NOOP's phone-based smart wake (light-sleep detection) is available on the Android app.")
+                    strapHonestyBody
                         .font(StrandFont.footnote)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -445,6 +533,11 @@ struct SmartAlarmView: View {
                         .accessibilityLabel(watchActive ? "Wake me with my Apple Watch" : "Wake me with a strap buzz")
                 }
                 .frame(minHeight: 42)
+
+                if loudAlarmOffered {
+                    Divider().overlay(StrandPalette.hairline)
+                    loudPhoneAlarmRow
+                }
 
                 // The time itself lives in the wake-time card above, shared with the reminder. This card
                 // only decides WHETHER and on which days the strap buzzes at it.
