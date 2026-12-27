@@ -40,7 +40,7 @@ final class TodaySnapshotTests: XCTestCase {
 
     /// Until 04:00 the series end on the evening's day, unless the new day's night is already banked.
     func testTheAnchorDateIsTheDayTodayIsAbout() {
-        let calendar = Calendar.current
+        let calendar = Calendar.current.gregorianForDayKeys
         func at(_ day: Int, _ hour: Int) -> Date {
             calendar.date(from: DateComponents(year: 2026, month: 6, day: day, hour: hour))!
         }
