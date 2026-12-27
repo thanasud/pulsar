@@ -61,7 +61,7 @@ struct LabReportReviewView: View {
                 HStack(spacing: 10) {
                     Button("Cancel") { dismiss() }
                         .buttonStyle(.noopSecondary)
-                    Button(saving ? "Saving…" : "Save \(selected.count) reading\(selected.count == 1 ? "" : "s")") {
+                    Button(saving ? "Saving…" : selected.count == 1 ? "Save 1 reading" : "Save \(selected.count) readings") {
                         saving = true
                         Task {
                             await onSave(reportDate, selected)

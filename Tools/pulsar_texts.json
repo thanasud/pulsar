@@ -23811,9 +23811,6 @@
   "Save": {
    "th": "บันทึก"
   },
-  "Save %lld reading%@": {
-   "th": "บันทึก %1$lld ค่า%2$@"
-  },
   "Save & Continue": {
    "th": "บันทึกและไปต่อ"
   },
@@ -43824,6 +43821,14 @@
   "What would you like to know?": {
    "new": true,
    "th": "อยากรู้เรื่องอะไร"
+  },
+  "Save 1 reading": {
+   "new": true,
+   "th": "บันทึก 1 ค่า"
+  },
+  "Save %lld readings": {
+   "new": true,
+   "th": "บันทึก %lld ค่า"
   }
  },
  "StrandiOS/Resources/AppShortcuts.xcstrings": {

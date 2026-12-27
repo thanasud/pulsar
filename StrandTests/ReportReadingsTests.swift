@@ -77,4 +77,24 @@ final class ReportReadingsTests: XCTestCase {
         XCTAssertEqual(weightMarkers.first?.value, 154.0)
         XCTAssertEqual(weightMarkers.first?.unit, "lb")
     }
+
+    /// A scan from an earlier day moves the profile's weight, which then asks for today's weigh-in. Nobody stood on a
+    /// scale today, so none is written; a weight typed into the profile still is one.
+    func testAnEarlierWeighInAddsNoneForToday() async throws {
+        let (repo, store) = try await setUpRepo()
+        let day = Repository.localDayKey(Date().addingTimeInterval(-3 * 86_400))
+        _ = await repo.saveReportReadings([
+            LabReportTextCandidate(markerKey: WhoopStore.bodyWeightMetricKey, category: .bodyMeasurement, value: 70.0, unit: "kg"),
+        ], day: day)
+
+        let followed = await repo.setTodayWeight(kg: 70.0)
+        XCTAssertFalse(followed)
+        let afterScan = try await store.bodyWeights(deviceId: WhoopStore.noopWeightSourceId)
+        XCTAssertEqual(afterScan.map(\.day), [day])
+
+        let typed = await repo.setTodayWeight(kg: 71.0)
+        XCTAssertTrue(typed)
+        let afterEdit = try await store.bodyWeights(deviceId: WhoopStore.noopWeightSourceId)
+        XCTAssertEqual(afterEdit.count, 2)
+    }
 }

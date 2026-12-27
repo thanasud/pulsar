@@ -128,10 +128,14 @@ extension Repository {
     /// sets the profile scalar FROM this series, which fires the same observer that calls this, and
     /// without the guard the two would write to each other forever.
     ///
+    /// The same for any newest weigh-in, whatever its day: a scan from last week or an older Apple Health reading moves
+    /// the profile too, and that is no weigh-in of today.
+    ///
     /// - Returns: true when something was actually written.
     @discardableResult
     func setTodayWeight(kg: Double, source: WeightSource = .manual) async -> Bool {
         guard kg > 10, let store = await storeHandle() else { return false }
+        if let latest = await latestWeightKg(), abs(latest - kg) <= 0.005 { return false }
         let today = Self.localDayKey(Date())
         let mine = (try? await store.bodyWeights(deviceId: WhoopStore.noopWeightSourceId,
                                                  from: today, to: today)) ?? []
