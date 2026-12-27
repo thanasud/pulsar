@@ -38,15 +38,12 @@ struct ForgeLogSheet: View {
     /// The journal's one-tap sets ("Morning": creatine, magnesium): one tap enters all of them for today, now.
     @State private var stacks: [JournalStack] = []
     @State private var appliedStack: String?
-<<<<<<< HEAD
     @State private var stackFailed = false
     /// What is happening to the picked photo, or why nothing came of it.
     @State private var photoNote: LocalizedStringKey?
-=======
     /// The one fast the core stores, so the entry reads "Start fast" or "End fast".
     @ObservedObject private var fasting = ForgeFastingModel.shared
     @AppStorage(AppleInspiredColorsPrefs.enabledKey) private var colouredIcons = AppleInspiredColorsPrefs.defaultEnabled
->>>>>>> v13.2.0-dx
 
     private struct Item: Identifiable {
         /// Stable across languages: the title is translated, this is what the sheet remembers.

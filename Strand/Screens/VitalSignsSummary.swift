@@ -79,17 +79,7 @@ struct BodyVitalReading: Identifiable {
     /// Which yardstick judged the value: your own baseline vs the typical adult range. String(localized:)
     /// — StatTile's caption is a plain String rendered via Text(String), which never consults the catalog.
     var stateText: String {
-<<<<<<< HEAD
         BodyVitalSigns.stateText(for: key, banding: banding)
-=======
-        switch (banding.band, banding.basis) {
-        case (.noData, _):               return String(localized: "No data")
-        case (.inRange, .personal):      return String(localized: "In your range")
-        case (.outOfRange, .personal):   return String(localized: "Off baseline")
-        case (.inRange, .population):    return String(localized: "Typical range")
-        case (.outOfRange, .population): return String(localized: "Outside range")
-        }
->>>>>>> v13.2.0-dx
     }
 
     /// Short provenance word for the caption. The local-cache fallback stays unnamed (previews/tests),
@@ -475,31 +465,6 @@ enum BodyVitalSigns {
                 sparkline: spo2IsCandidate ? trail(spo2CandidatePoints) : trail(spo2Points)
             ),
             BodyVitalReading(
-<<<<<<< HEAD
-                key: "spo2raw",
-                label: String(localized: "Raw SpO₂"),
-                unit: "ADC",
-                value: spo2rawRow?.value,
-                format: { String(format: "%.0f", $0) },
-                // Unbanded on purpose: this is the WHOOP 4.0 raw PPG ADC mean, device/placement-dependent
-                // with no clinical range — NOT a calibrated blood-oxygen %. Banding over the full u16 span
-                // just keeps the tile cyan (never "off range") while `stateText` labels it uncalibrated, so
-                // we never fabricate an in-range / out-of-range clinical judgment on raw sensor data. (#93)
-                banding: Self.vitalBanding(
-                    for: "spo2raw",
-                    value: spo2rawRow?.value,
-                    day: spo2rawRow?.day,
-                    series: []
-                ) ?? VitalBands.Result(band: .noData, basis: .population, nights: 0),
-                metricColor: StrandPalette.metricCyan,
-                day: spo2rawRow?.day,
-                source: spo2rawRow?.source,
-                missingCaption: String(localized: "No raw SpO₂ decode for the night"),
-                sparkline: trail(spo2rawPoints)
-            ),
-            BodyVitalReading(
-=======
->>>>>>> v13.2.0-dx
                 key: "rhr",
                 label: String(localized: "Resting HR"),
                 unit: "bpm",

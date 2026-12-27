@@ -36,15 +36,10 @@ final class ForgeConnectedRefresh: ObservableObject {
 
     var health: Hook?
     var hevy: Hook?
-<<<<<<< HEAD
-    /// The strap is asked and not awaited: an offload runs for minutes behind its own progress. `note` is what a pull
-    /// says about it beside the verdict on the others.
-    var strap: (isReady: @MainActor () -> Bool, ask: @MainActor () -> Void, note: @MainActor () -> StrapRefreshNote?)?
-=======
     /// The strap is asked and not awaited: an offload runs for minutes behind its own progress.
-    /// `isPaired` tells a strap that is only out of reach from having none at all.
-    var strap: (isReady: @MainActor () -> Bool, isPaired: @MainActor () -> Bool, ask: @MainActor () -> Void)?
->>>>>>> v13.2.0-dx
+    /// `isPaired` tells a strap that is only out of reach from having none at all. `note` is what a pull
+    /// says about it beside the verdict on the others.
+    var strap: (isReady: @MainActor () -> Bool, isPaired: @MainActor () -> Bool, ask: @MainActor () -> Void, note: @MainActor () -> StrapRefreshNote?)?
 
     /// One line per pull for the strap log, always on. A pull is a handful of taps a day, so the line
     /// costs nothing, and its absence is what turned one wrong source check into an evening of guessing
@@ -107,16 +102,12 @@ final class ForgeConnectedRefresh: ObservableObject {
             log?("Pull: connected \(names(connected).isEmpty ? "none" : names(connected)) — asked none")
             // Said, not swallowed: a pull that cannot reach anything is the one case where silence
             // reads exactly like a broken gesture.
-<<<<<<< HEAD
             if let strapLine { setLine(strapLine) }
-            else if connected.isEmpty { setLine(String(localized: "No source is connected.")) }
-=======
-            if connected.isEmpty {
+            else if connected.isEmpty {
                 setLine(strap?.isPaired() == true
                     ? String(localized: "Your strap isn't connected yet. It syncs as soon as it is.")
                     : String(localized: "No source is connected."))
             }
->>>>>>> v13.2.0-dx
             return
         }
         for source in askable { lastAsked[source] = now }
