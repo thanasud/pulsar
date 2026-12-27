@@ -51,6 +51,7 @@ final class ActiveSessionController: ObservableObject {
         didSet {
             if oldValue !== strength { publishActivity(); updateStrapClaim() }
             GoalEventNotifier.workoutInProgress = strength != nil
+            liftMotion.attach(strength)
         }
     }
     /// Whether the full-screen session is showing. False with a session running means minimized.
@@ -94,9 +95,20 @@ final class ActiveSessionController: ObservableObject {
     /// Whether this controller holds the strap's double-tap right now, so it only ever hands back a claim
     /// it made.
     private var strapClaimed = false
+    private let liftMotion: LiftMotionRecorder
 
     init(app: AppModel) {
         self.app = app
+        liftMotion = LiftMotionRecorder(ble: app.ble, live: app.live) { [weak app] line in
+            guard let app else { return }
+            app.live.append(log: AppModel.stamped(line))
+        }
+        liftMotion.titles = { [weak self] in
+            guard let self else { return [:] }
+            var titles: [String: String] = [:]
+            for exercise in self.context.exercises { titles[exercise.id] = ExerciseTitles.title(exercise) }
+            return titles
+        }
         app.strengthWorkoutWatchCommandHandler = { [weak self] command in
             guard let self, self.handledWatchOperations.insert(command.operationId).inserted else { return }
             self.strength?.handleWatchCommand(command)
@@ -161,6 +173,7 @@ final class ActiveSessionController: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.updateStrapClaim()
+                self?.liftMotion.preferencesChanged()
                 if self?.hasLiveSession == true { self?.publishActivity() }
             }
             .store(in: &cancellables)
@@ -411,6 +424,7 @@ final class ActiveSessionController: ObservableObject {
 
     /// Called by the logger once a strength workout is saved.
     func strengthFinished(_ workout: NativeWorkout) {
+        liftMotion.finish(workout)
         if let draft = strength?.draft { retireLegacyRecording(for: draft) }
         strength = nil
         publishActivity()
@@ -432,6 +446,7 @@ final class ActiveSessionController: ObservableObject {
 
     /// Called by the logger once a strength workout is thrown away.
     func strengthDiscarded() {
+        liftMotion.discard()
         if let draft = strength?.draft { retireLegacyRecording(for: draft) }
         strength = nil
         publishActivity()
@@ -467,7 +482,10 @@ final class ActiveSessionController: ObservableObject {
     func restoreIfNeeded(now: Int = Int(Date().timeIntervalSince1970)) async {
         guard strength == nil, !restoring else { return }
         restoring = true
-        defer { restoring = false }
+        defer {
+            restoring = false
+            liftMotion.closeStrays(keeping: Set([strength?.draft.id, staleDraft?.id].compactMap { $0 }))
+        }
         guard let draft = await repo.nativeWorkoutDraft() else { return }
         // The logger names exercises and shows last time from the context; restoring before it is loaded
         // showed raw ids until something else happened to load it.
