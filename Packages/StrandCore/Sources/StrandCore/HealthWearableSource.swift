@@ -142,7 +142,7 @@ public enum HealthWearableSource {
     }
 
     private static func dayKey(_ date: Date, _ calendar: Calendar) -> Int {
-        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        let c = calendar.gregorianForDayKeys.dateComponents([.year, .month, .day], from: date)
         return (c.year ?? 0) * 10_000 + (c.month ?? 0) * 100 + (c.day ?? 0)
     }
 }

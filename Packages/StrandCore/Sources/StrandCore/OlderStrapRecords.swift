@@ -90,7 +90,7 @@ public enum OlderStrapRecords {
             let start = calendar.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(span.bucket)))
             guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { continue }
             let from = Int(start.timeIntervalSince1970), to = Int(calendar.startOfDay(for: end).timeIntervalSince1970)
-            let parts = calendar.dateComponents([.year, .month, .day], from: start)
+            let parts = calendar.gregorianForDayKeys.dateComponents([.year, .month, .day], from: start)
             let key = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
             let isPairingDay = pairedAt < to
             out.append(Day(from: from, to: to, askTo: isPairingDay ? pairedAt : to, askKey: isPairingDay ? nil : key))

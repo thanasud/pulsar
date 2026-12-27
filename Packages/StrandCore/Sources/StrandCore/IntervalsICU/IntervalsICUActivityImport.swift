@@ -131,7 +131,7 @@ public enum IntervalsICUActivityImport {
 
     /// `yyyy-MM-dd` in the calendar's time zone, Gregorian digits whatever the calendar.
     static func dayKey(_ date: Date, calendar: Calendar) -> String {
-        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        let c = calendar.gregorianForDayKeys.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 1970, c.month ?? 1, c.day ?? 1)
     }
 
@@ -221,7 +221,7 @@ public enum IntervalsICUActivityImport {
         guard let day = activity.localDay else { return current }
         let parts = day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3,
-              let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else {
+              let date = calendar.gregorianForDayKeys.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else {
             return current
         }
         return current.map { min($0, date) } ?? date

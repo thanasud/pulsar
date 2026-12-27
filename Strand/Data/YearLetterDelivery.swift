@@ -12,7 +12,7 @@ enum YearLetterDelivery {
     /// The goals closed as reached in this year and the one before, from the stored goals, read here on the main
     /// actor so the core's read gets plain values.
     private static func goalTable(now: Date = Date()) -> [Int: YearReview.Goals] {
-        let year = Calendar.current.component(.year, from: now)
+        let year = Calendar.current.gregorianForDayKeys.component(.year, from: now)
         let goals = CoachGoalStore.shared.goals
         return [year: YearLetterText.goals(goals, year: year), year - 1: YearLetterText.goals(goals, year: year - 1)]
     }

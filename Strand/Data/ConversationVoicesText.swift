@@ -1,5 +1,6 @@
 import Foundation
 import StrandCore
+import WhoopStore
 
 /// The words of the voices page "How much should Forge say?" (`ConversationVoices`, plan "lebendig"): each voice's
 /// name and what it says, its switch, when it last spoke and how long a pause runs. Shared with Android through
@@ -134,6 +135,6 @@ enum ConversationVoicesText {
     private static func dayDate(_ key: String) -> Date? {
         let parts = key.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
-        return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+        return Calendar.current.gregorianForDayKeys.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
     }
 }

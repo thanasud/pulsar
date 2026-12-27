@@ -10,7 +10,7 @@ final class DemoExtrasSeedTests: XCTestCase {
     private let now: Date = {
         var parts = DateComponents()
         (parts.year, parts.month, parts.day, parts.hour) = (2026, 12, 9, 15)
-        return Calendar.current.date(from: parts)!
+        return Calendar.current.gregorianForDayKeys.date(from: parts)!
     }()
 
     /// Ninety demo mornings and a run every third evening, as the shared account has them.

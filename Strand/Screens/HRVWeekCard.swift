@@ -1,6 +1,7 @@
 import SwiftUI
 import StrandAnalytics
 import StrandDesign
+import WhoopStore
 
 /// The week's HRV on the HRV page (issue 143): one line saying where the week's average sits against the wearer's
 /// usual, and a small chart of that average over four weeks with the usual range behind it. The range has its own
@@ -93,7 +94,7 @@ struct HRVWeekCard: View {
             if let before, epoch - before > 1 { segment += 1 }
             before = epoch
             let parts = point.day.split(separator: "-").compactMap { Int($0) }
-            guard parts.count == 3, let date = Calendar.current.date(
+            guard parts.count == 3, let date = Calendar.current.gregorianForDayKeys.date(
                 from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return nil }
             return TrendPoint(date: date, value: point.ms, segment: String(segment))
         }

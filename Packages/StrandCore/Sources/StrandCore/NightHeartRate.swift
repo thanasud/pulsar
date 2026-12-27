@@ -124,7 +124,7 @@ public enum NightHeartRate {
 
     /// A local calendar day key ("yyyy-MM-dd") for a unix time.
     static func dayKey(_ ts: Int, calendar: Calendar) -> String {
-        let c = calendar.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: TimeInterval(ts)))
+        let c = calendar.gregorianForDayKeys.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: TimeInterval(ts)))
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 

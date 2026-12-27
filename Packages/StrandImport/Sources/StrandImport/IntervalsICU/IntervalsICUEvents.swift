@@ -1,4 +1,5 @@
 import Foundation
+import WhoopStore
 
 /// One planned workout on the wearer's intervals.icu calendar, as `GET /api/v1/athlete/{id}/events.json` returns it
 /// (direction 4 of `docs/fork/intervals-icu/PLAN.md`, read-only). Only the fields Forge reads are kept; `workout_doc`
@@ -76,7 +77,7 @@ public enum IntervalsICUEvents {
 
     /// The local day key (`yyyy-MM-dd`) of a moment in the given calendar.
     public static func dayKey(_ date: Date, calendar: Calendar = .current) -> String {
-        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        let c = calendar.gregorianForDayKeys.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 

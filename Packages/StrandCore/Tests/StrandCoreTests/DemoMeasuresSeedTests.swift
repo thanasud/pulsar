@@ -10,7 +10,7 @@ final class DemoMeasuresSeedTests: XCTestCase {
     func testEveryMeasureCardHasSomethingToSay() async throws {
         var parts = DateComponents()
         (parts.year, parts.month, parts.day, parts.hour) = (2026, 12, 9, 15)
-        let now = try XCTUnwrap(Calendar.current.date(from: parts)), nowTs = Int(now.timeIntervalSince1970)
+        let now = try XCTUnwrap(Calendar.current.gregorianForDayKeys.date(from: parts)), nowTs = Int(now.timeIntervalSince1970)
         let store = try await WhoopStore.inMemory()
         let run = WorkoutRow(startTs: nowTs - 5 * 86_400, endTs: nowTs - 5 * 86_400 + 2_400, sport: "Running",
                              source: "my-whoop", durationS: 2_400, energyKcal: 420, avgHr: 146, maxHr: 166, strain: 50,

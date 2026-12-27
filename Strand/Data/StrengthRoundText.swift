@@ -400,7 +400,7 @@ enum StrengthRoundText {
     /// A stored day as "Fri 2 Jan" in the reader's language.
     static func dayText(_ day: String) -> String {
         let parts = day.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3, let date = Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+        guard parts.count == 3, let date = Calendar.current.gregorianForDayKeys.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
         else { return day }
         return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(AppLanguage.activeLocale))
     }

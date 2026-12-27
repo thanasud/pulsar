@@ -1,5 +1,6 @@
 import Foundation
 import StrandAnalytics
+import WhoopStore
 
 // YearLetterText.swift: the words of the year letter (wave 2, package W2-4), written once for both phones from the
 // figures `YearReview` builds. Shared with the core (`NoopCoreJNI/Sources/NoopCore/Shared`), so Android's inbox and
@@ -107,6 +108,7 @@ enum YearLetterText {
 
     /// The goals closed as reached in `year` and the waypoints first passed in it, from the stored goals.
     static func goals(_ goals: [CoachGoal], year: Int, calendar: Calendar = .current) -> YearReview.Goals {
+        let calendar = calendar.gregorianForDayKeys
         func inYear(_ date: Date?) -> Bool { date.map { calendar.component(.year, from: $0) == year } ?? false }
         let achieved = goals.filter { $0.closure?.kind == .achieved && inYear($0.closure?.date) }.count
         let waypoints = goals.flatMap(\.milestones).filter { inYear($0.achievedAt) }.count

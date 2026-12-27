@@ -4,7 +4,7 @@ import WhoopStore
 
 final class QuickLogTests: XCTestCase {
     /// 7 December 2026, 08:12 local time.
-    private let morning = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 8, minute: 12))!
+    private let morning = Calendar.current.gregorianForDayKeys.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 8, minute: 12))!
     private let day = "2026-12-07"
 
     private func reader(_ store: WhoopStore) -> StoreReader {
@@ -95,7 +95,7 @@ final class QuickLogTests: XCTestCase {
 
     func testAnEntryAfterMidnightBelongsToTheEveningBefore() async throws {
         let store = try await WhoopStore.inMemory()
-        let late = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 1, minute: 30))!
+        let late = Calendar.current.gregorianForDayKeys.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 1, minute: 30))!
         let r = try await QuickLog.log(store: store, id: "pain_relief", token: "A", at: late)
         XCTAssertEqual(r.day, day)
         XCTAssertEqual(QuickLog.turn(after: late), Int(late.timeIntervalSince1970) + 9_000)

@@ -6,7 +6,7 @@ import WhoopStore
 /// is pinned in `NoopCoreTests.CoreCycleTests`, beside the read it goes through.
 final class LogicalDayTests: XCTestCase {
     private func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
-        Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour, minute: minute))!
+        Calendar.current.gregorianForDayKeys.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour, minute: minute))!
     }
 
     func testTheDayRollsAt4AM() {

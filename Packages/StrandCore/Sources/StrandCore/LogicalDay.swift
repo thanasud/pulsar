@@ -56,6 +56,7 @@ public enum LogicalDay {
                               rolloverHour: Int = rolloverHour) -> Date? {
         let parts = DayKeyNumbers.of(day)
         guard parts.count == 3 else { return nil }
+        let calendar = calendar.gregorianForDayKeys
         let clock = calendar.dateComponents([.hour, .minute, .second], from: time)
         let hour = clock.hour ?? 12
         guard let base = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])),
