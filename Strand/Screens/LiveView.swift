@@ -151,7 +151,7 @@ struct LiveView: View {
                 } else if needsConnection {
                     WearableConnectionStateCard(
                         title: "No live connection",
-                        detail: "Choose a wearable in Devices to start the live stream. Connection logs and protocol details are available in Test Centre.",
+                        detail: "Choose a wearable in Devices to start the live stream.",
                         actionTitle: "Manage devices",
                         action: { router.openDevices() }
                     )
@@ -268,7 +268,7 @@ struct LiveView: View {
             } else if needsConnection {
                 WearableConnectionStateCard(
                     title: "No live connection",
-                    detail: "Choose a wearable in Devices to start the live stream. Connection logs and protocol details are available in Test Centre.",
+                    detail: "Choose a wearable in Devices to start the live stream.",
                     actionTitle: "Manage devices",
                     action: { router.openDevices() }
                 )

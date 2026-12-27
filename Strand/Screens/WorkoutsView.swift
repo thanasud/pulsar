@@ -187,7 +187,7 @@ struct WorkoutsView: View {
     /// The add/edit sheet target: `.some(nil)` = add a new workout, `.some(row)` = edit `row`,
     /// `nil` = sheet closed. Wrapped in Identifiable so `.sheet(item:)` can drive presentation.
     @State private var sheet: WorkoutSheetTarget?
-    @State private var removal: WorkoutRemoval?
+    @State var removal: WorkoutRemoval?
 
     /// The read-only detail screen target — a tapped session. Drives a `.sheet(item:)` separate from
     /// the add/edit sheet so a primary tap (detail) and the ••• menu (edit) never collide. (#410)
@@ -419,7 +419,7 @@ struct WorkoutsView: View {
                     // because the analysis pass itself deletes and re-inserts DETECTED workouts in the window
                     // it just scored — marking there would have every pass invalidate its own output. So the
                     // days this edit touches have to be re-derived by naming it, not by the fingerprint noticing.
-                    await intelligence.analyzeRecent(editedWorkouts: [row] + (replacing.map { [$0] } ?? []))
+                    await intelligence.analyzeRecent(editedWorkouts: parts + replacing)
                     await reload()
                     // Post-log note (#439): if this sport now has a solid/building recovery-cost
                     // entry, surface its personal-pattern sentence as a transient caption.
@@ -624,10 +624,14 @@ struct WorkoutsView: View {
     }
 
     func dismiss(_ row: WorkoutRow) {
-        Task { await repo.dismissDetected(row); await reload() }
+        WorkoutRemoval.run([row], repo: repo, ask: { removal = $0 }) {
+            Task { await repo.deleteWorkout(row); await reload() }
+        }
     }
 
-    func delete(_ row: WorkoutRow) { deleteWithUndo([row]) }
+    func delete(_ row: WorkoutRow) {
+        WorkoutRemoval.run([row], repo: repo, ask: { removal = $0 }) { deleteWithUndo([row]) }
+    }
 
     /// One session or several leave the list at once and are deleted when the undo bar goes (decision 7,
     /// 2026-12-17). Undo shows them as they were, since nothing was written; a delete that fails brings back
@@ -1694,11 +1698,16 @@ struct WorkoutsView: View {
         end > start ? "\(timeLabel(start))-\(timeLabel(end))" : timeLabel(start)
     }
 
+    /// Time in one zone, to the nearest minute. Only a whole session is at least one minute long.
+    private func zoneTimeLabel(_ minutes: Double) -> String {
+        let whole = Int(minutes.rounded())
+        return whole > 0 ? durationLabel(minutes * 60) : String(localized: "\(whole)m")
+    }
     func durationLabel(_ s: Double?) -> String {
         guard let s, s > 0 else { return "–" }
-        let total = Int(s.rounded())
-        let h = total / 3600
-        let m = (total % 3600) / 60
+        let totalMinutes = WorkoutDuration.displayedMinutes(seconds: s)
+        let h = totalMinutes / 60
+        let m = totalMinutes % 60
         if h > 0 { return String(localized: "\(h)h \(m)m") }
         return String(localized: "\(m)m")
     }
