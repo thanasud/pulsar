@@ -107,7 +107,10 @@ enum NightReachReport {
         // Only a real night: a nap has no alarm to ring before.
         for session in sessions.suffix(20) where session.endTs - session.effectiveStartTs >= 3 * 3_600
             && !tested.contains(where: { abs($0 - session.endTs) < 6 * 3_600 }) {
-            let ring = await earlyRing(alarm: session.endTs, sessions: [session], repo: repo) { _ in true }
+            let ring = await earlyRing(alarm: session.endTs, sessions: [session], repo: repo) {
+                // What a phone that got everything would have known: the held hour, not the whole night.
+                $0 >= session.endTs - NightReach.heldMinutes * 60
+            }
             guard ring.hasHeartRate else { continue }
             past.nights += 1
             if ring.ts != nil { past.early += 1 }
@@ -121,13 +124,13 @@ enum NightReachReport {
     private static func earlyRing(alarm: Int, sessions: [CachedSleepSession], repo: Repository,
                                   reached: (Int) -> Bool) async -> Ring {
         let window = alarm - NightReach.windowMinutes * 60
-        let asleepSince = sessions.first { $0.effectiveStartTs <= window && $0.endTs > window }
-        let from = asleepSince?.effectiveStartTs ?? alarm - NightReach.watchedMinutes * 60
+        let asleep = sessions.first { $0.effectiveStartTs <= window && $0.endTs > window }
+        let from = alarm - NightReach.watchedMinutes * 60
         let minutes = await repo.hrBuckets(from: from, to: alarm, bucketSeconds: 60).map { (ts: $0.ts, bpm: $0.bpm) }
         guard minutes.contains(where: { $0.ts >= window }) else { return Ring() }
         guard let ts = LightSleepRule.firstRise(in: minutes, windowStart: window, alarm: alarm, reached: reached)
         else { return Ring(hasHeartRate: true) }
-        let stage = asleepSince.flatMap { session in
+        let stage = asleep.flatMap { session in
             SleepNight.segments(session.stagesJSON, sessionStart: session.effectiveStartTs)?.intervals
                 .first { Double(ts - session.effectiveStartTs) >= $0.start && Double(ts - session.effectiveStartTs) < $0.end }?
                 .stage
@@ -141,8 +144,10 @@ enum NightReachReport {
     }
 
     static func lines(_ night: NightReach, _ ring: Ring) -> [String] {
-        let held = NightReach.heldMinutes
-        var out = [String(localized: "Heart rate arrived in \(night.reached(within: held)) of the last \(held) minutes. Longest gap: \(night.longestGap(within: held)) min."),
+        let held = NightReach.heldMinutes, window = NightReach.windowMinutes
+        var out = [night.heldFrom.map { String(localized: "Live heart rate was on for the last \($0) minutes.") }
+                       ?? String(localized: "Live heart rate could not be turned on that night."),
+                   String(localized: "Heart rate arrived in \(night.reached(within: held)) of the last \(held) minutes and \(night.reached(within: window)) of the last \(window). Longest gap: \(night.longestGap(within: held)) min."),
                    String(localized: "Pulsar heard the strap in \(night.packets.count) of \(NightReach.watchedMinutes) minutes that night.")]
         if let used = night.batteryUsed {
             out.append(String(localized: "Strap battery in the last hour: \(Int(used.rounded()))% used."))

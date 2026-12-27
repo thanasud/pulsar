@@ -1,5 +1,4 @@
 import Foundation
-import WhoopStore
 
 /// How far the app reaches the strap in the night before an alarm, and nothing more: it wakes nobody.
 ///
@@ -18,7 +17,7 @@ struct NightReach: Codable, Equatable, Identifiable {
     /// Minutes with any packet from the strap, and with a heart rate in one.
     var packets: Set<Int> = []
     var heartRates: Set<Int> = []
-    /// When the hold on the stream was first asked for, in minutes before the alarm.
+    /// When the stream was first held open, in minutes before the alarm; nil when it never was.
     var heldFrom: Int?
     var batteryAtHold: Double?
     var batteryAtEnd: Double?
@@ -64,15 +63,15 @@ enum LightSleepRule {
     static let minReadings = 30
     static let lowCeilingBpm = 90.0
 
-    /// `minutes` is the night's heart rate by the minute, oldest first. Only a minute of the window for which `reached` says
-    /// yes can wake anyone; the low is learned from all of them.
+    /// `minutes` is the night's heart rate by the minute, oldest first. Only a minute for which `reached` says yes counts,
+    /// for the low as well: a live alarm would not have known the others.
     static func firstRise(in minutes: [(ts: Int, bpm: Double)], windowStart: Int, alarm: Int,
                           reached: (Int) -> Bool = { _ in true }) -> Int? {
         var low: Double?, readings = 0
-        for minute in minutes where minute.bpm > 0 && minute.ts < alarm {
+        for minute in minutes where minute.bpm > 0 && minute.ts < alarm && reached(minute.ts) {
             readings += 1
             if minute.bpm <= lowCeilingBpm { low = min(low ?? minute.bpm, minute.bpm) }
-            guard minute.ts >= windowStart, readings >= minReadings, let low, reached(minute.ts) else { continue }
+            guard minute.ts >= windowStart, readings >= minReadings, let low else { continue }
             if minute.bpm >= low + riseBpm { return minute.ts }
         }
         return nil
@@ -86,6 +85,7 @@ final class NightReachRecorder {
     static let shared = NightReachRecorder()
     static let enabledKey = "alarm.nightTest"
     private static let alarmKey = "alarm.nightTest.alarmTs"
+    private static let holdingKey = "alarm.nightTest.holding"
 
     private let defaults: UserDefaults
     private let file: URL?
@@ -113,19 +113,29 @@ final class NightReachRecorder {
         set { defaults.set(newValue, forKey: Self.alarmKey) }
     }
 
+    /// Whether the test holds the strap's stream open.
+    var holding: Bool {
+        get { defaults.bool(forKey: Self.holdingKey) }
+        set { defaults.set(newValue, forKey: Self.holdingKey) }
+    }
+
+    func beginHold(now: Date = Date()) {
+        holding = true
+        guard let alarmTs, let minute = NightReach.minute(of: now, before: alarmTs),
+              let index = nights.firstIndex(where: { $0.alarmTs == alarmTs }), nights[index].heldFrom == nil else { return }
+        nights[index].heldFrom = minute
+        save()
+    }
+
     func wantsHeartRate(now: Date = Date()) -> Bool {
         guard isOn, let alarmTs else { return false }
         return NightReach.holds(now, before: alarmTs)
     }
 
-    /// Counts one packet. True on the first one of a new minute, when the caller looks at the hold again.
+    /// Counts one packet. True on the first one of a new minute.
     func note(heartRate: Bool, battery: Double?, now: Date = Date()) -> Bool {
         guard isOn, let alarmTs, let minute = NightReach.minute(of: now, before: alarmTs) else {
-            // One more look after the alarm, which is when the hold ends.
-            guard lastMinute != nil else { return false }
-            lastMinute = nil
-            save()
-            return true
+            return false
         }
         let isNewMinute = lastMinute != minute
         guard isNewMinute || heartRate else { return false }
@@ -140,22 +150,21 @@ final class NightReachRecorder {
         night.packets.insert(minute)
         if heartRate { night.heartRates.insert(minute) }
         if countedLaunch != alarmTs { countedLaunch = alarmTs; night.launches += 1 }
-        if minute <= NightReach.heldMinutes {
-            if night.heldFrom == nil { night.heldFrom = minute }
-            if let battery {
-                if night.batteryAtHold == nil { night.batteryAtHold = battery }
-                night.batteryAtEnd = battery
-            }
+        // The first reading after the hold began may be an old one, so it starts one minute in.
+        if let heldFrom = night.heldFrom, minute < heldFrom, let battery {
+            if night.batteryAtHold == nil { night.batteryAtHold = battery }
+            night.batteryAtEnd = battery
         }
         lastMinute = minute
-        guard night != nights[index] else { return isNewMinute }
-        nights[index] = night
-        if isNewMinute { save() }
+        if night != nights[index] {
+            nights[index] = night
+            save()
+        }
         return isNewMinute
     }
 
     private func save() {
-        guard let file, let data = try? JSONEncoder().encode(nights) else { return }
-        writes.async { try? data.write(to: file, options: .atomic) }
+        guard let file else { return }
+        writes.async { [nights] in try? JSONEncoder().encode(nights).write(to: file, options: .atomic) }
     }
 }

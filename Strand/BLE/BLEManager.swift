@@ -3679,21 +3679,40 @@ public final class BLEManager: NSObject, ObservableObject {
     }
 
     /// The night test's last hour before the alarm (`NightReach`), off while the strap is low like Continuous HRV.
+    /// WHOOP 5/MG only: there the want is one light toggle, on a 4.0 it would also start the heavy R10/R11 burst.
     private func nightTestWantsNow() -> Bool {
-        guard NightReachRecorder.shared.wantsHeartRate() else { return false }
+        guard selectedModel.deviceFamily == .whoop5, NightReachRecorder.shared.wantsHeartRate() else { return false }
         guard pauseCaptureBatteryPct > 0 else { return true }
         let (pct, charging) = batteryPctAndCharging()
         return !BLEManager.lowPowerThrottleActive(batteryPct: pct, charging: charging,
                                                   thresholdPct: pauseCaptureBatteryPct)
     }
 
-    /// Every packet goes past the night test. The first one of a minute looks at the hold again, because the
-    /// keep-alive timer stands still while iOS has the app suspended.
+    /// Every packet goes past the night test, because the keep-alive timer stands still while iOS has the app
+    /// suspended. The hold is remembered across a restart of the app: the strap keeps streaming through one, and a
+    /// fresh `realtimeArmed` would not know there is something to let go.
     private func noteNightReach(heartRate: Bool) {
-        guard NightReachRecorder.shared.note(heartRate: heartRate, battery: state.batteryPct) else { return }
-        guard didBond, !backfilling, wantsRealtime != realtimeWantNow() else { return }
-        reconcileRealtime()
-        log("Night test: heart rate stream \(wantsRealtime ? "held for the last hour before the alarm" : "released")")
+        let recorder = NightReachRecorder.shared
+        let isNewMinute = recorder.note(heartRate: heartRate, battery: state.batteryPct)
+        guard isNewMinute || recorder.holding, didBond, connectHandshakeDone, !backfilling else { return }
+        if nightTestWantsNow() {
+            guard isNewMinute else { return }
+            reconcileRealtime()
+            if realtimeArmed, !recorder.holding {
+                recorder.beginHold()
+                log("Night test: heart rate stream held until the alarm")
+            }
+            if let p = peripheral, let b = batteryCharacteristic, b.properties.contains(.read),
+               BLEManager.shouldPollWhoop5Battery(lastReadAt: lastBatteryReadAt, charging: state.charging == true) {
+                p.readValue(for: b)
+                lastBatteryReadAt = Date()
+            }
+        } else if recorder.holding {
+            recorder.holding = false
+            if !realtimeWantNow() { realtimeArmed = true }
+            reconcileRealtime()
+            log("Night test: heart rate stream released")
+        }
     }
 
     /// #477 (Settings): battery-% at/below which the offload cadence stretches while discharging (0 = off).
@@ -6788,6 +6807,7 @@ public final class BLEManager: NSObject, ObservableObject {
         // Live console every second.
         if readable {
             state.noteReadableHeartRate()
+            noteNightReach(heartRate: true)
             if state.heartRate != m.hr { state.heartRate = m.hr }
         }
         // Record it continuously — independent of the realtime stream or the open screen.
@@ -8717,7 +8737,7 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
         tickClock()
         inboundBytes += bytes.count
         if characteristic.uuid == BLEManager.cmdNotifyChar { cmdChannelFrames += 1 }
-        noteNightReach(heartRate: characteristic.uuid == BLEManager.heartRateChar && bytes.count > 1 && bytes[1] > 0)
+        noteNightReach(heartRate: false)
 
         switch characteristic.uuid {
         case BLEManager.heartRateChar:

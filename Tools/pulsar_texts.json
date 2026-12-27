@@ -43685,10 +43685,6 @@
    "th": "กฎเดียวกันจะปลุกคุณก่อนเวลา %lld จาก %lld คืน โดย %lld คืนเป็นช่วงหลับตื้น",
    "new": true
   },
-  "Heart rate arrived in %lld of the last %lld minutes. Longest gap: %lld min.": {
-   "th": "หัวใจมาถึง %lld จาก %lld นาทีสุดท้าย ช่วงที่ขาดนานสุด %lld นาที",
-   "new": true
-  },
   "Pulsar heard the strap in %lld of %lld minutes that night.": {
    "th": "คืนนั้น Pulsar ได้ยินสาย %lld จาก %lld นาที",
    "new": true
@@ -43727,6 +43723,18 @@
   },
   "The night is not synced yet.": {
    "th": "ข้อมูลคืนนี้ยังไม่ซิงก์",
+   "new": true
+  },
+  "Heart rate arrived in %lld of the last %lld minutes and %lld of the last %lld. Longest gap: %lld min.": {
+   "th": "หัวใจมาถึง %lld จาก %lld นาทีสุดท้าย และ %lld จาก %lld นาทีสุดท้าย ช่วงที่ขาดนานสุด %lld นาที",
+   "new": true
+  },
+  "Live heart rate was on for the last %lld minutes.": {
+   "th": "หัวใจสดเปิดอยู่ใน %lld นาทีสุดท้าย",
+   "new": true
+  },
+  "Live heart rate could not be turned on that night.": {
+   "th": "คืนนั้นเปิดหัวใจสดไม่ได้",
    "new": true
   }
  },

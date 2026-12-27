@@ -85,7 +85,7 @@ struct SmartAlarmView: View {
                     }
                     .tint(StrandPalette.textSecondary)
                     #if os(iOS)
-                    if behavior.smartAlarmEnabled && strapAlarmWillArm && !watchActive { nightTestRow }
+                    if behavior.smartAlarmEnabled && model.whoop5Detected && strapAlarmWillArm && !watchActive { nightTestRow }
                     #endif
                 } else {
                     wakeScheduleCard

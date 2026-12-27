@@ -45,23 +45,24 @@ final class NightReachTests: XCTestCase {
         return recorder
     }
 
-    func testRecorderCountsAndAsksForTheHoldOncePerMinute() {
+    func testRecorderCountsMinutesAndTheHold() {
         let recorder = recorder()
-        XCTAssertTrue(recorder.note(heartRate: false, battery: 80, now: at(3_700)))
-        XCTAssertFalse(recorder.note(heartRate: true, battery: 80, now: at(3_690)))
+        XCTAssertTrue(recorder.note(heartRate: false, battery: 90, now: at(3_700)))
+        XCTAssertFalse(recorder.note(heartRate: true, battery: 90, now: at(3_690)))
         XCTAssertNil(recorder.nights[0].heldFrom)
-        XCTAssertTrue(recorder.note(heartRate: true, battery: 80, now: at(3_590)))
+        XCTAssertTrue(recorder.note(heartRate: true, battery: 90, now: at(3_590)))
+        recorder.beginHold(now: at(3_590))
+        XCTAssertTrue(recorder.note(heartRate: true, battery: 80, now: at(3_500)))
         XCTAssertTrue(recorder.note(heartRate: true, battery: 78, now: at(30)))
         let night = recorder.nights[0]
-        XCTAssertEqual(night.packets, [62, 60, 1])
-        XCTAssertEqual(night.heartRates, [62, 60, 1])
+        XCTAssertEqual(night.packets, [62, 60, 59, 1])
+        XCTAssertEqual(night.heartRates, [62, 60, 59, 1])
         XCTAssertEqual(night.heldFrom, 60)
-        XCTAssertEqual(night.batteryUsed, 2)
+        XCTAssertEqual(night.batteryUsed, 2, "the reading from before the hold does not count")
         XCTAssertEqual(night.launches, 1)
-        // The alarm rang: one more look, so the hold is let go, then nothing.
-        XCTAssertTrue(recorder.note(heartRate: true, battery: 78, now: at(-5)))
-        XCTAssertFalse(recorder.note(heartRate: true, battery: 78, now: at(-6)))
+        XCTAssertFalse(recorder.note(heartRate: true, battery: 78, now: at(-5)))
         XCTAssertFalse(recorder.wantsHeartRate(now: at(-5)))
+        XCTAssertTrue(recorder.holding, "remembered until the stream was really let go")
     }
 
     func testSwitchedOffCountsNothing() {
@@ -86,6 +87,7 @@ final class NightReachTests: XCTestCase {
         XCTAssertEqual(rise([120] + [Double](repeating: 48, count: 40) + [55]), 41, "a spike is not the low")
         XCTAssertNil(rise([Double](repeating: 110, count: 40)), "awake throughout: no low")
         XCTAssertEqual(rise(calm + [58, 58, 58], window: 42), 42, "not before the window")
-        XCTAssertEqual(rise(calm + [58, 58, 58], reached: { $0 == 42 }), 42, "only in a minute that was reached")
+        XCTAssertEqual(rise(calm + [58, 58, 58], reached: { $0 < 40 || $0 == 42 }), 42, "only in a minute that was reached")
+        XCTAssertNil(rise(calm + [58, 58, 58], reached: { $0 >= 40 }), "a low that never arrived is not known")
     }
 }
