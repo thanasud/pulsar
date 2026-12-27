@@ -613,28 +613,8 @@ public final class FrameRouter {
                     state.charging = true
                 } else if ev.hasPrefix("BATTERY_PACK_REMOVED") {
                     state.charging = false
-                    // A detached pack must not leave its last charge sitting on the device card.
-                    state.packSocPct = nil
                 }
-                // The 5/MG pack's own charge. The strap volunteers the full pack record in uncatalogued
-                // event 109 every couple of minutes while a pack is attached, so this adds no command,
-                // send-allowlist entry, polling, or other wire traffic. Match the event BYTE rather than
-                // its rendered "0x6D(109)" label: adding a schema name later must not break the route.
-                //
-                // `BatteryPackInfo.displayable` is the one shared safety gate for both transports:
-                // present, carrying a charge, and inside 0...100. A moved offset therefore yields no
-                // reading rather than a confident wrong one. Unlike Android's history path, this router is
-                // live-only, so a replayed offload event cannot move live state.
-                if family == .whoop5, frame.count > 10,
-                   Int(frame[10]) == BatteryPackInfo.packInfoEvent,
-                   let info = BatteryPackInfo.decodeEventFrame(frame) {
-                    if info.displayable, let soc = info.socPct {
-                        // SoC only: pack presence does not prove that current is flowing (#1935).
-                        state.packSocPct = soc
-                    } else if !info.present {
-                        state.packSocPct = nil
-                    }
-                }
+                applyPackEvent(ev, frame: frame, timestamp: parsed.parsed["event_timestamp"]?.intValue ?? 0)
                 // The other physical inputs the strap exposes — live only, as above. The double-tap
                 // was handled before the sync kick.
                 if ev.hasPrefix("WRIST_ON") {
@@ -1030,6 +1010,9 @@ public final class FrameRouter {
         guard parsed.typeName == "EVENT", let ev = parsed.parsed["event"]?.stringValue else { return }
         guard let ts = parsed.parsed["event_timestamp"]?.intValue, ts > 0 else { return }   // fail closed
         let age = now - ts
+        if abs(age) <= FrameRouter.packReplayWindowSeconds, ts >= lastPackEventTimestamp {
+            applyPackEvent(ev, frame: frame, timestamp: ts)
+        }
         guard abs(age) <= FrameRouter.liveGestureWindowSeconds else {
             // A recent double-tap reaching us through a sync gets a line, so a tap reported as "did not
             // register" can be checked: a live dispatch leaves "Double-tap → …" at that moment, and a
@@ -1048,6 +1031,36 @@ public final class FrameRouter {
         } else if ev.hasPrefix("WRIST_OFF") {
             handleWrist(on: false, duringSync: true)
         }
+    }
+
+    /// How old a pack event from a sync may be and still set the pack's charge. A WHOOP 5.0 reports the pack when it
+    /// goes on, two minutes later, and then only every ten minutes (a log of 28 Dec 2026), so an app that connects
+    /// just after a report gets that report from the sync and waits up to ten minutes for the next one.
+    static let packReplayWindowSeconds = 720
+
+    /// Strap time of the newest pack event applied. A sync repeats events already seen live, and an older charge
+    /// must not come back after the pack was taken off.
+    private var lastPackEventTimestamp = 0
+
+    /// The 5/MG pack's own charge, from the live route or from a sync. The strap volunteers the pack record in
+    /// uncatalogued event 109, so this adds no command, polling or other wire traffic. The event BYTE is matched, not
+    /// its rendered "0x6D(109)" label: adding a schema name later must not break the route.
+    /// `BatteryPackInfo.displayable` is the safety gate: present, carrying a charge, and inside 0...100.
+    private func applyPackEvent(_ ev: String, frame: [UInt8], timestamp: Int) {
+        if ev.hasPrefix("BATTERY_PACK_REMOVED") {
+            // A detached pack must not leave its last charge sitting on the device card.
+            state.packSocPct = nil
+        } else if family == .whoop5, frame.count > 10,
+                  Int(frame[10]) == BatteryPackInfo.packInfoEvent,
+                  let info = BatteryPackInfo.decodeEventFrame(frame) {
+            if info.displayable, let soc = info.socPct {
+                // SoC only: pack presence does not prove that current is flowing (#1935).
+                state.packSocPct = soc
+            } else if !info.present {
+                state.packSocPct = nil
+            }
+        } else { return }
+        lastPackEventTimestamp = max(lastPackEventTimestamp, timestamp)
     }
 
     /// A live WRIST_ON / WRIST_OFF, from either route. Each one leaves a line, always on: whether a strap sends them

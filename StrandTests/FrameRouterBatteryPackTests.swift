@@ -17,8 +17,9 @@ final class FrameRouterBatteryPackTests: XCTestCase {
     }
 
     /// WHOOP 5/MG EVENT: type @8, event @10, unix timestamp @12, opaque event payload @16.
-    private func eventFrame(_ event: UInt8, payload: [UInt8] = []) -> [UInt8] {
-        var inner: [UInt8] = [48, 1, event, 0, 0, 0, 0, 0] + payload
+    private func eventFrame(_ event: UInt8, payload: [UInt8] = [], at ts: Int = 0) -> [UInt8] {
+        let time = (0..<4).map { UInt8((ts >> ($0 * 8)) & 0xFF) }
+        var inner: [UInt8] = [48, 1, event, 0] + time + payload
         let pad = (4 - inner.count % 4) % 4
         if pad > 0 { inner += [UInt8](repeating: 0, count: pad) }
 
@@ -81,5 +82,40 @@ final class FrameRouterBatteryPackTests: XCTestCase {
         XCTAssertNotNil(live.packSocPct)
         live.clearBiometrics()          // the disconnect path's live-state teardown
         XCTAssertNil(live.packSocPct)
+    }
+
+    /// The strap reports the pack only every ten minutes, so a report from just before the app connected has to
+    /// come out of the sync.
+    func testRecentPackReportFromASyncSetsTheCharge() {
+        let now = 1_798_393_437
+        let live = LiveState()
+        let pack = UInt8(BatteryPackInfo.packInfoEvent)
+        let r = router(live)
+
+        r.dispatchLiveGestureIfFresh(frame: eventFrame(pack, payload: bytes(packEvent569), at: now - 3_600), now: now)
+        XCTAssertNil(live.packSocPct, "an hour-old report says nothing about now")
+
+        r.dispatchLiveGestureIfFresh(frame: eventFrame(pack, payload: bytes(packEvent569), at: now - 70), now: now)
+        XCTAssertEqual(live.packSocPct ?? -1, 56.9, accuracy: 1e-9)
+        XCTAssertNil(live.charging)
+    }
+
+    func testAReportFromASyncCannotBringBackARemovedPack() {
+        let now = 1_798_393_437
+        let live = LiveState()
+        let pack = UInt8(BatteryPackInfo.packInfoEvent)
+        let r = router(live)
+
+        r.handle(frame: eventFrame(22, at: now - 30)) // BATTERY_PACK_REMOVED, live
+        r.dispatchLiveGestureIfFresh(frame: eventFrame(pack, payload: bytes(packEvent569), at: now - 300), now: now)
+        XCTAssertNil(live.packSocPct)
+
+        // Both only through a sync, in order: the removal wins.
+        let other = LiveState()
+        let r2 = router(other)
+        r2.dispatchLiveGestureIfFresh(frame: eventFrame(pack, payload: bytes(packEvent569), at: now - 300), now: now)
+        XCTAssertNotNil(other.packSocPct)
+        r2.dispatchLiveGestureIfFresh(frame: eventFrame(22, at: now - 200), now: now)
+        XCTAssertNil(other.packSocPct)
     }
 }

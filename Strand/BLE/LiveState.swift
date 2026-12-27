@@ -144,7 +144,7 @@ public final class LiveState: ObservableObject {
     /// The attached WHOOP 5/MG battery pack's own charge, in percent with tenths precision.
     ///
     /// This is separate from [batteryPct], which is the STRAP's charge. The strap volunteers the pack
-    /// record in pushed event 109 every couple of minutes while a pack is attached; no command or polling
+    /// record in pushed event 109 when a pack goes on and then every ten minutes; no command or polling
     /// is needed. nil until that event lands, and cleared on BATTERY_PACK_REMOVED or disconnect so a stale
     /// pack reading can never outlive the accessory or link. A WHOOP 4.0 has no pack fuel-gauge reading;
     /// its command-98 voltage remains in [batteryMv], which is a different quantity.
