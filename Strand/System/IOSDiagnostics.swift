@@ -86,6 +86,17 @@ struct IOSDiagnostics {
     /// macOS: whether the App Sandbox is in effect (the AI-Coach network-entitlement gate). nil off macOS.
     var macSandboxed: Bool? = nil
 
+    /// True for an install from TestFlight or the App Store, which leave a receipt; a sideloaded build and the
+    /// simulator have none. Such a build is updated by TestFlight, so the GitHub update check stays out of it.
+    static let isStoreInstall: Bool = {
+        #if os(iOS)
+        guard let url = Bundle.main.appStoreReceiptURL else { return false }
+        return FileManager.default.fileExists(atPath: url.path)
+        #else
+        return false
+        #endif
+    }()
+
     // MARK: Derived
 
     /// Whole days until the sideload certificate / provisioning profile expires (negative if already

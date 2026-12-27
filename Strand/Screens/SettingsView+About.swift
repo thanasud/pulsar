@@ -96,75 +96,78 @@ extension SettingsPageContent {
                 }
                 .buttonStyle(LiquidPressStyle())
 
-                // Check for updates — a single, user-initiated read of GitHub's public releases API.
-                // No background polling, no auto-update; sends nothing about you, just reads the version.
-                Button {
-                    // Compare the ACTUAL installed bundle version against GitHub's latest, not the
-                    // hand-maintained AppChangelog.currentVersion (which drifts stale and told v7
-                    // users they were behind, #697-adjacent). Mirrors Android's BuildConfig check.
-                    updateChecker.check(currentVersion: bundleVersionString)
-                } label: {
-                    AboutRowLabel(symbol: "arrow.triangle.2.circlepath", title: Text("Check for updates"),
-                                  subtitle: updateCheckStatus,
-                                  subtitleColor: updateChecker.state == .failed
-                                      ? StrandPalette.statusWarningForeground : StrandPalette.textSecondary,
-                                  trailing: updateChecker.state == .checking ? .progress : .empty)
-                }
-                .buttonStyle(LiquidPressStyle())
-                .disabled(updateChecker.state == .checking)
-
-                // #1659: the automatic half. iOS cannot auto-update a sideloaded build at all — no API
-                // lets an app install or re-sign an .ipa — so noticing and saying so is the whole of
-                // what is possible. ON by default, because a sideloaded app has no store to tell the
-                // user anything and a setting nobody finds is the feature not existing; switching it
-                // off here stops the request entirely. See UpdateAvailability.defaultEnabled.
-                // Its line is the page's one word on what the check sends: the second paragraph that
-                // repeated it for the manual check is gone (unslop 2026-12-18).
-                Toggle(isOn: $autoCheckUpdates) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Check automatically")
-                            .font(SettingsRowFont.value)
-                            .foregroundStyle(StrandPalette.textPrimary)
-                        Text("Once a day, NOOP asks GitHub for the latest version number and puts a note in your Inbox if there's a newer one. Nothing about you is sent, and it never installs anything.")
-                            .font(StrandFont.footnote)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                // A TestFlight install is updated by TestFlight, so the GitHub check has no place there.
+                if !IOSDiagnostics.isStoreInstall {
+                    // Check for updates — a single, user-initiated read of GitHub's public releases API.
+                    // No background polling, no auto-update; sends nothing about you, just reads the version.
+                    Button {
+                        // Compare the ACTUAL installed bundle version against GitHub's latest, not the
+                        // hand-maintained AppChangelog.currentVersion (which drifts stale and told v7
+                        // users they were behind, #697-adjacent). Mirrors Android's BuildConfig check.
+                        updateChecker.check(currentVersion: bundleVersionString)
+                    } label: {
+                        AboutRowLabel(symbol: "arrow.triangle.2.circlepath", title: Text("Check for updates"),
+                                      subtitle: updateCheckStatus,
+                                      subtitleColor: updateChecker.state == .failed
+                                          ? StrandPalette.statusWarningForeground : StrandPalette.textSecondary,
+                                      trailing: updateChecker.state == .checking ? .progress : .empty)
                     }
-                }
-                .tint(StrandPalette.accent)
+                    .buttonStyle(LiquidPressStyle())
+                    .disabled(updateChecker.state == .checking)
 
-                // Update available: show what's new, with a download straight to the release.
-                if case .available(let v, let url, let notes) = updateChecker.state {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("Version \(v) is available")
+                    // #1659: the automatic half. iOS cannot auto-update a sideloaded build at all — no API
+                    // lets an app install or re-sign an .ipa — so noticing and saying so is the whole of
+                    // what is possible. ON by default, because a sideloaded app has no store to tell the
+                    // user anything and a setting nobody finds is the feature not existing; switching it
+                    // off here stops the request entirely. See UpdateAvailability.defaultEnabled.
+                    // Its line is the page's one word on what the check sends: the second paragraph that
+                    // repeated it for the manual check is gone (unslop 2026-12-18).
+                    Toggle(isOn: $autoCheckUpdates) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Check automatically")
                                 .font(SettingsRowFont.value)
                                 .foregroundStyle(StrandPalette.textPrimary)
-                            Spacer()
-                            UpdateDownloadButton(url: url)
-                        }
-                        if !notes.isEmpty {
-                            ScrollView {
-                                Text(notes)
-                                    .font(StrandFont.footnote)
-                                    .foregroundStyle(StrandPalette.textSecondary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            #if os(iOS)
-                            // #697/#horizontal-swipe parity, see ScreenScaffold.
-                            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-                            #endif
-                            .frame(maxHeight: 150)
+                            Text("Once a day, NOOP asks GitHub for the latest version number and puts a note in your Inbox if there's a newer one. Nothing about you is sent, and it never installs anything.")
+                                .font(StrandFont.footnote)
+                                .foregroundStyle(StrandPalette.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(StrandPalette.surfaceInset,
-                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(StrandPalette.accent.opacity(0.3), lineWidth: 1)
-                    )
+                    .tint(StrandPalette.accent)
+
+                    // Update available: show what's new, with a download straight to the release.
+                    if case .available(let v, let url, let notes) = updateChecker.state {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Version \(v) is available")
+                                    .font(SettingsRowFont.value)
+                                    .foregroundStyle(StrandPalette.textPrimary)
+                                Spacer()
+                                UpdateDownloadButton(url: url)
+                            }
+                            if !notes.isEmpty {
+                                ScrollView {
+                                    Text(notes)
+                                        .font(StrandFont.footnote)
+                                        .foregroundStyle(StrandPalette.textSecondary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                #if os(iOS)
+                                // #697/#horizontal-swipe parity, see ScreenScaffold.
+                                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                                #endif
+                                .frame(maxHeight: 150)
+                            }
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(StrandPalette.surfaceInset,
+                                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(StrandPalette.accent.opacity(0.3), lineWidth: 1)
+                        )
+                    }
                 }
             }
 
@@ -279,12 +282,14 @@ extension SettingsPageContent {
     }
 
     var iphoneExpectationTexts: [String] {
-        [
+        let texts = [
             String(localized: "This is a sideloaded build, installed outside the App Store. It needs re-signing periodically: roughly every 7 days on a free Apple ID, about a year on a paid developer account."),
             String(localized: "After your iPhone reboots, unlock it once. Until you do, iOS keeps NOOP's files locked (Data Protection), so new history can't be written or synced."),
             String(localized: "Background Bluetooth has OS limits: iOS may pause NOOP when it's not in the foreground, so keep it open while syncing a fresh strap."),
             String(localized: "On a beta version of iOS, things can break that work on the release build."),
         ]
+        // The first line is about signing again, which a TestFlight install never needs.
+        return IOSDiagnostics.isStoreInstall ? Array(texts.dropFirst()) : texts
     }
 
     var iphoneExpectationParagraphs: String { iphoneExpectationTexts.joined(separator: "\n\n") }

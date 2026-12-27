@@ -646,14 +646,16 @@ private struct ExpectationsStep: View {
                 #if os(iOS)
                 // The iPhone-only reality: this is a sideloaded build, so set the re-sign + unlock
                 // expectation up front rather than letting it surprise people later (#222 / cert expiry).
-                expectationRow(
-                    icon: "iphone.gen3",
-                    title: String(localized: "Installed outside the App Store"),
-                    body: String(localized: "On iPhone this is a sideloaded build. Re-sign it about every 7 days on a free Apple ID (longer on a paid account). After your phone reboots, unlock it once so NOOP can read and sync its data.")
-                )
-                .opacity(shown ? 1 : 0)
-                .offset(y: shown ? 0 : 8)
-                .animation(StrandMotion.gentle.delay(Double(AppChangelog.expectations.count) * 0.08), value: shown)
+                if !IOSDiagnostics.isStoreInstall {
+                    expectationRow(
+                        icon: "iphone.gen3",
+                        title: String(localized: "Installed outside the App Store"),
+                        body: String(localized: "On iPhone this is a sideloaded build. Re-sign it about every 7 days on a free Apple ID (longer on a paid account). After your phone reboots, unlock it once so NOOP can read and sync its data.")
+                    )
+                    .opacity(shown ? 1 : 0)
+                    .offset(y: shown ? 0 : 8)
+                    .animation(StrandMotion.gentle.delay(Double(AppChangelog.expectations.count) * 0.08), value: shown)
+                }
                 #endif
             }
         }

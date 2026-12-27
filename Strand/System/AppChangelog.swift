@@ -7,7 +7,7 @@ enum AppChangelog {
 
     /// Bump this when you add a release below. The "What's New" sheet shows automatically when the
     /// stored last-seen version is behind this. (Decoupled from the bundle version on purpose.)
-    static let currentVersion = "13.3.0"
+    static let currentVersion = "13.3.1"
 
     struct Release: Identifiable {
         let version: String
@@ -28,6 +28,14 @@ enum AppChangelog {
 
     /// Newest first.
     static let releases: [Release] = [
+        Release(
+            version: "13.3.1",
+            title: "Updates through TestFlight",
+            date: "December 2026",
+            items: [
+                "**TestFlight.** Pulsar can now be installed and updated through Apple's TestFlight app.",
+            ]
+        ),
         Release(
             version: "13.3.0",
             title: "A loud alarm and a night test",

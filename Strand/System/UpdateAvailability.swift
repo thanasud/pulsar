@@ -140,7 +140,8 @@ enum UpdateWatch {
     @MainActor private static var inFlight = false
 
     static var isEnabled: Bool {
-        UserDefaults.standard.object(forKey: Keys.enabled) as? Bool ?? UpdateAvailability.defaultEnabled
+        guard !IOSDiagnostics.isStoreInstall else { return false }
+        return UserDefaults.standard.object(forKey: Keys.enabled) as? Bool ?? UpdateAvailability.defaultEnabled
     }
 
     /// Run a check if one is due, and post to the inbox if the result is worth saying.
