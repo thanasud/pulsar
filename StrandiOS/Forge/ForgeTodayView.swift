@@ -58,7 +58,6 @@ struct ForgeTodayView: View {
     /// Today's last full read from memory when the page is built again (a tab switch, the shell rebuilt), so it draws
     /// at once instead of after the reads; empty on a cold start and on a new day (`ForgeTodayMemory`).
     @State private var snapshot = ForgeTodayMemory.snapshot(day: Repository.logicalDayKey(Date())) ?? Snapshot()
-    @State private var strapWarning: StrapSyncWarning?
     /// What the last full read gathered, so the coach's Momentum words can be laid over it without reading again.
     /// Shared with the next build of the page, as the snapshot is.
     @State private var lastRead = ForgeTodayMemory.lastRead
@@ -253,13 +252,12 @@ struct ForgeTodayView: View {
                             }
                         }
                             .id("forge-today-top")
-                            .background { StrapSyncWarningWatch(warning: $strapWarning) }
                         VStack(alignment: .leading, spacing: 14) {
                             // The illness hint as an observation with the signals that moved and "Doesn't fit"
                             // (Forge round 2026-12-17, item 10), in place of the shared banner's diagnosis words.
                             ForgeIllnessHintCard()
                             // Says it where the wearer looks when the strap sends only live heart rate (2026-12-09).
-                            if let strapWarning { StrapSyncWarningCard(warning: strapWarning) }
+                            StrapSyncWarningCard()
                             // Records from before the strap was paired: Keep or Delete, until it is answered.
                             OlderStrapRecordsCard(place: .today)
                             // A trip's plan while the phone's zone moved, through the conversation ledger (wave 2).

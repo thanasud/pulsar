@@ -58,6 +58,8 @@ struct ForgeSleepView: View {
     /// "After your correction: Rest 78 instead of 71" for the night that woke on `day`, said once after the corrected
     /// night was scored again (`SleepCorrectionEcho`; Android asks `sleep.correctionEcho`).
     @State private var correctionNote: CorrectionNote?
+    /// How many of the arranged sections are on screen.
+    @State private var sectionsDrawn = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     struct CorrectionNote: Equatable {
@@ -166,12 +168,13 @@ struct ForgeSleepView: View {
                                     }
                                 }
                             }
-                            ForEach(layoutStore.layout.visible, id: \.self) { section in
+                            // One section after the other, so the page opens at once and none of them holds a scroll.
+                            ForEach(layoutStore.layout.visible.prefix(sectionsDrawn), id: \.self) { section in
                                 sleepSection(section).forgeArrangeHold(layoutStore)
-                                    .id(section)
+                                    .id(section).transition(.opacity)
                             }
-                            ForgeArrangeHint()
-                            ForgeArrangeFoot(store: layoutStore)
+                            if sectionsDrawn > 0 { ForgeArrangeHint() }
+                            if sectionsDrawn >= ArrangeablePage.sleep.sections.count { ForgeArrangeFoot(store: layoutStore) }
                         }
                         // Upkeep sits at the foot behind one quiet link, only while there is something to look after.
                         if !repo.dismissedSleepManagementWindows().isEmpty {
@@ -218,6 +221,13 @@ struct ForgeSleepView: View {
         .onAppear {
             // The history's regularity from memory, on the first frame; the series below tops it up.
             if consistencyByDay.isEmpty { consistencyByDay = memoryConsistencyByDay }
+        }
+        .task(id: night != nil || loaded) {
+            guard night != nil || loaded else { return }
+            while sectionsDrawn < ArrangeablePage.sleep.sections.count, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(sectionsDrawn == 0 ? 250 : 60))
+                withAnimation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion)) { sectionsDrawn += 1 }
+            }
         }
         .task(id: revision) {
             let key = revision
