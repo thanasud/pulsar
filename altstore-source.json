@@ -20,6 +20,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "13.1.6",
+          "buildVersion": "341",
+          "date": "2026-12-27",
+          "localizedDescription": "Pulsar 13.1.6. See the release notes for what changed.",
+          "downloadURL": "https://github.com/thanasud/pulsar/releases/download/v13.1.6/Pulsar-13.1.6.ipa",
+          "size": 59904177,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "13.1.5",
           "buildVersion": "340",
           "date": "2026-12-26",
@@ -68,12 +77,12 @@
           "NSHealthUpdateUsageDescription": "Pulsar writes the metrics it computes from your strap back into Apple Health, on-device and only when you allow it."
         }
       },
-      "version": "13.1.5",
-      "buildVersion": "340",
-      "versionDate": "2026-12-26",
-      "versionDescription": "Pulsar 13.1.5. See the release notes for what changed.",
-      "downloadURL": "https://github.com/thanasud/pulsar/releases/download/v13.1.5/Pulsar-13.1.5.ipa",
-      "size": 59702608,
+      "version": "13.1.6",
+      "buildVersion": "341",
+      "versionDate": "2026-12-27",
+      "versionDescription": "Pulsar 13.1.6. See the release notes for what changed.",
+      "downloadURL": "https://github.com/thanasud/pulsar/releases/download/v13.1.6/Pulsar-13.1.6.ipa",
+      "size": 59904177,
       "minOSVersion": "26.0"
     }
   ]
