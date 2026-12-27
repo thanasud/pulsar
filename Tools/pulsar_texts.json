@@ -43670,7 +43670,7 @@
    "new": true
   },
   "In the last hour before your strap alarm, Pulsar keeps the live heart rate on and counts how much of it arrives. Your alarm does not change. The strap uses a little more battery.": {
-   "th": "ในชั่วโมงสุดท้ายก่อนสายปลุก Pulsar จะเปิดหัวใจสดค้างไว้และนับว่าข้อมูลมาถึงแค่ไหน เวลาปลุกไม่เปลี่ยน สายใช้แบตเพิ่มเล็กน้อย",
+   "th": "ชั่วโมงสุดท้ายก่อนสายปลุก Pulsar จะเปิดชีพจรสดค้างไว้ แล้วนับว่าข้อมูลมาถึงแค่ไหน เวลาปลุกไม่เปลี่ยน สายใช้แบตเพิ่มเล็กน้อย",
    "new": true
   },
   "No nights yet. Leave Pulsar running in the background and look here in the morning.": {
@@ -43726,15 +43726,15 @@
    "new": true
   },
   "Heart rate arrived in %lld of the last %lld minutes and %lld of the last %lld. Longest gap: %lld min.": {
-   "th": "หัวใจมาถึง %lld จาก %lld นาทีสุดท้าย และ %lld จาก %lld นาทีสุดท้าย ช่วงที่ขาดนานสุด %lld นาที",
+   "th": "ชีพจรมาถึง %lld จาก %lld นาทีสุดท้าย และ %lld จาก %lld นาทีสุดท้าย ช่วงที่ขาดนานสุด %lld นาที",
    "new": true
   },
   "Live heart rate was on for the last %lld minutes.": {
-   "th": "หัวใจสดเปิดอยู่ใน %lld นาทีสุดท้าย",
+   "th": "เปิดชีพจรสดไว้ %lld นาทีสุดท้าย",
    "new": true
   },
   "Live heart rate could not be turned on that night.": {
-   "th": "คืนนั้นเปิดหัวใจสดไม่ได้",
+   "th": "คืนนั้นเปิดชีพจรสดไม่ได้",
    "new": true
   },
   "Wake up": {
@@ -43755,6 +43755,10 @@
   },
   "Allow alarms for Pulsar in Settings. Until then you get the normal notification.": {
    "th": "อนุญาตนาฬิกาปลุกให้ Pulsar ในการตั้งค่า ระหว่างนี้จะใช้การแจ้งเตือนแบบเดิม",
+   "new": true
+  },
+  "Each time Pulsar sends your wake time it asks the strap what it stored, and this page shows the answer.": {
+   "th": "แอปถามสายทุกครั้งว่าเก็บเวลาไว้ถูกไหม คำตอบอยู่ในหน้านี้",
    "new": true
   }
  },
