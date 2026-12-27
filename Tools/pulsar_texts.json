@@ -43788,6 +43788,42 @@
   "Open Devices while the battery pack sits on the strap. Its charge stands beside the strap's own, and appears a few minutes after the pack is attached.": {
    "new": true,
    "th": "เปิด Devices ตอนที่แบตเตอรี่แพ็กเสียบอยู่กับสาย แบตของแพ็กจะอยู่ข้างแบตของสาย และขึ้นหลังเสียบไม่กี่นาที"
+  },
+  "Add a body scan": {
+   "new": true,
+   "th": "เพิ่มผลสแกนร่างกาย"
+  },
+  "Alarms are not part of a backup. Set yours again.": {
+   "new": true,
+   "th": "ไฟล์สำรองไม่มีนาฬิกาปลุก ให้ตั้งปลุกใหม่อีกครั้ง"
+  },
+  "Close and reopen NOOP first. A backup was just restored.": {
+   "new": true,
+   "th": "เพิ่งกู้คืนข้อมูลสำรอง ปิดแล้วเปิด Rhova ใหม่ก่อน"
+  },
+  "Continue the last chat": {
+   "new": true,
+   "th": "คุยต่อจากแชตล่าสุด"
+  },
+  "Import a scan": {
+   "new": true,
+   "th": "นำเข้าผลสแกน"
+  },
+  "Letters are only written while proactive messages are on.": {
+   "new": true,
+   "th": "โค้ชเขียนจดหมายเฉพาะตอนที่เปิด \"ข้อความที่โค้ชส่งเอง\" ไว้"
+  },
+  "PAGES": {
+   "new": true,
+   "th": "PAGES"
+  },
+  "The Body page has \"Import a scan\", which reads a PDF or photo on the phone, shows the values to check, then saves them.": {
+   "new": true,
+   "th": "หน้าร่างกายมีปุ่ม \"นำเข้าผลสแกน\" อ่านไฟล์ PDF หรือรูปในเครื่อง ให้ตรวจค่าก่อน แล้วจึงบันทึก"
+  },
+  "What would you like to know?": {
+   "new": true,
+   "th": "อยากรู้เรื่องอะไร"
   }
  },
  "StrandiOS/Resources/AppShortcuts.xcstrings": {
