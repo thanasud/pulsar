@@ -487,7 +487,7 @@ private struct WelcomeRestore: View {
             Button { finish(); AppRestart.now() } label: { AppRestart.buttonTitle }
             Button("Later", role: .cancel) { finish() }
         } message: {
-            AppRestart.explanation
+            Text("\(AppRestart.explanation)\n\n\(Text(verbatim: DataBackup.alarmsNotInBackupMessage))")
         }
         .alert(String(localized: "Backup problem"), isPresented: Binding(
             get: { problem != nil }, set: { if !$0 { problem = nil } }

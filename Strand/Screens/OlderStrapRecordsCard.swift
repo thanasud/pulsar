@@ -21,6 +21,10 @@ final class OlderStrapRecordsModel: ObservableObject {
 
     /// Read the state, and carry on what an earlier start left unfinished.
     func refresh(app: AppModel) async {
+        guard !LiveStoreReplacement.happened else {
+            notice = OlderStrapRecordsText.restartFirst
+            return
+        }
         guard working == nil, let store = await app.repo.storeHandle() else { return }
         await read(store)
         guard carryingOn == nil else { return }
@@ -35,6 +39,10 @@ final class OlderStrapRecordsModel: ObservableObject {
     }
 
     func keep(_ pairingId: Int64, app: AppModel) async {
+        guard !LiveStoreReplacement.happened else {
+            notice = OlderStrapRecordsText.restartFirst
+            return
+        }
         guard working == nil, let store = await app.repo.storeHandle() else { return }
         working = pairingId
         notice = nil
@@ -57,6 +65,7 @@ final class OlderStrapRecordsModel: ObservableObject {
             // Stopped from outside, not failed: `refresh` carries on.
         } catch {
             stopped.insert(pairingId)
+            app.live.append(log: "Older strap records keep failed: \(error.localizedDescription)")
             notice = OlderStrapRecordsText.keepFailed
         }
         await read(store)
@@ -65,6 +74,10 @@ final class OlderStrapRecordsModel: ObservableObject {
     }
 
     func delete(_ pairingId: Int64, app: AppModel) async {
+        guard !LiveStoreReplacement.happened else {
+            notice = OlderStrapRecordsText.restartFirst
+            return
+        }
         guard working == nil, let store = await app.repo.storeHandle() else { return }
         working = pairingId
         notice = nil
@@ -148,7 +161,12 @@ struct OlderStrapRecordsCard: View {
                     Spacer(minLength: 0)
                     if busy { ProgressView().controlSize(.small) }
                 }
-                if words.keep != nil || words.delete != nil {
+                if LiveStoreReplacement.happened {
+                    Text(verbatim: OlderStrapRecordsText.restartFirst)
+                        .font(StrandFont.subhead)
+                        .foregroundStyle(StrandPalette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if words.keep != nil || words.delete != nil {
                     // The same weight for both: neither answer is suggested.
                     HStack(spacing: NoopMetrics.space2) {
                         if let keep = words.keep {

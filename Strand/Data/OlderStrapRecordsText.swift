@@ -89,6 +89,9 @@ enum OlderStrapRecordsText {
         String(localized: "Not all days could be added. Nothing is lost. NOOP tries again the next time you open it.")
     }
     static var deleteFailed: String { String(localized: "The records could not be deleted. Please try again.") }
+    static var restartFirst: String {
+        String(localized: "Close and reopen NOOP first. A backup was just restored.")
+    }
 
     private static func span(_ status: OlderStrapRecords.Status) -> String {
         let first = date(status.firstTs), last = date(status.lastTs)

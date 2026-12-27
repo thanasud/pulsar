@@ -3135,6 +3135,17 @@ final class AppModel: ObservableObject {
         #endif
     }
 
+    /// Stops a ringing loud iPhone alarm synchronously, returning whether one was stopped.
+    /// Skipped when the loud alarm is off and outside iOS 26.1 AlarmKit builds.
+    private func stopRingingLoudPhoneAlarm() -> Bool {
+        #if os(iOS) && canImport(AlarmKit) && !targetEnvironment(macCatalyst)
+        if #available(iOS 26.1, *), alarmPhoneLoud {
+            return PhoneAlarm.stopRinging()
+        }
+        #endif
+        return false
+    }
+
     #if os(iOS) && canImport(AlarmKit) && !targetEnvironment(macCatalyst)
     private var loudAlarmGeneration = 0
     private var loudAlarmTail: Task<Void, Never> = Task {}
@@ -3278,6 +3289,11 @@ final class AppModel: ObservableObject {
         // A running "until tapped" alert takes the tap (PR #124): it stops, and nothing else runs.
         if ble.tapStopsWristRepeat() {
             live.append(log: Self.stamped("Double-tap → stopped the repeating wrist alert"))
+            return
+        }
+        // A ringing loud iPhone alarm takes the tap next: stop it without cancelling the weekly slot.
+        if stopRingingLoudPhoneAlarm() {
+            live.append(log: Self.stamped("Double-tap → stopped the ringing loud phone alarm"))
             return
         }
         if let override = strapDoubleTapOverride {

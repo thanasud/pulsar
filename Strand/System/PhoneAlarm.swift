@@ -109,6 +109,25 @@ enum PhoneAlarm {
         AlarmManager.shared.authorizationState == .authorized
     }
 
+    /// Stops any of our seven weekly alarms that is currently ringing (`.alerting`). Never cancels
+    /// an alarm, never touches one that is not alerting, and does not wait for `tail`.
+    @discardableResult
+    static func stopRinging() -> Bool {
+        guard isAuthorized else { return false }
+        guard let current = try? AlarmManager.shared.alarms else { return false }
+        let ours = Set(PhoneAlarmID.byWeekday.values)
+        var stopped = false
+        for alarm in current where ours.contains(alarm.id) && alarm.state == .alerting {
+            do {
+                try AlarmManager.shared.stop(id: alarm.id)
+                stopped = true
+            } catch {
+                // One id failing to stop does not stop the others.
+            }
+        }
+        return stopped
+    }
+
     private static func performApply(_ slots: [Int: PhoneAlarmPlan.Ring], mine: Int) async -> ApplyResult {
         guard !slots.isEmpty else { return .nothingScheduled(.empty) }
         guard isAuthorized else { return .nothingScheduled(.notAuthorized) }

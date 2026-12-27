@@ -143,6 +143,34 @@ final class BackupSettingsTests: XCTestCase {
         XCTAssertEqual(destination.string(forKey: "noopSleepStagingRecipe"), "trained")
     }
 
+    func testMotionAwareWakeAndHrvWindowSurviveBackupRestore() throws {
+        let source = try freshDefaults()
+        source.set(true, forKey: "noopMotionAwareWake")
+        source.set("deep", forKey: "hrv.window")
+        let encoded = try XCTUnwrap(BackupSettings.encode(BackupSettings.snapshot(from: source)))
+        let json = try XCTUnwrap(String(data: encoded, encoding: .utf8))
+        XCTAssertTrue(json.contains(#""sleep.motionAwareWake":true"#), "switch travels as JSON boolean: \(json)")
+
+        let destination = try freshDefaults()
+        BackupSettings.apply(BackupSettings.decode(encoded), to: destination)
+        XCTAssertEqual(destination.object(forKey: "noopMotionAwareWake") as? Bool, true)
+        XCTAssertEqual(destination.string(forKey: "hrv.window"), "deep")
+
+        // Unset keys are omitted and a number never becomes a switch.
+        let unset = try freshDefaults()
+        let unsetSnap = BackupSettings.snapshot(from: unset)
+        XCTAssertNil(unsetSnap["sleep.motionAwareWake"])
+        XCTAssertNil(unsetSnap["sleep.hrvWindow"])
+
+        let crafted = Data(#"{"sleep.motionAwareWake": 1, "sleep.hrvWindow": "deep"}"#.utf8)
+        let decoded = BackupSettings.decode(crafted)
+        XCTAssertNil(decoded["sleep.motionAwareWake"])
+        XCTAssertEqual(decoded["sleep.hrvWindow"] as? String, "deep")
+
+        let off = BackupSettings.decode(Data(#"{"sleep.motionAwareWake": false}"#.utf8))
+        XCTAssertEqual(off["sleep.motionAwareWake"] as? Bool, false)
+    }
+
     func testSnapshotOmitsUnsetKeysAndMapsHrMaxOverride() throws {
         let defaults = try freshDefaults()
         defaults.set(29, forKey: "profile.age")

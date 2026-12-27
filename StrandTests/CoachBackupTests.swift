@@ -94,10 +94,57 @@ final class CoachBackupTests: XCTestCase {
         let forbidden = ["ai.customBaseURL", "ai.customAuthHeader", "ai.customConnected",
                          "ai.keyProvider", "ai.model", "ai.provider", "ai.memoryModel", "ai.cardModel",
                          "ai.deepModel", "ai.lastBriefDay", "ai.lastCheckInDay", "ai.usage.dayTotal",
-                         "ai.openRouterModelPrices", "coach.settings.entry"]
+                         "ai.openRouterModelPrices", "coach.settings.entry",
+                         CoachChatPrefs.autoReadAloudKey,
+                         "coach.chat.sendAudio", "coach.chat.voiceIdentifier",
+                         CoachDailyLetters.Kind.morning.lastDayKey,
+                         CoachDailyLetters.Kind.evening.lastDayKey,
+                         CoachDailyLetters.morningRewrittenKey,
+                         CoachDailyLetters.morningSleptMinutesKey]
         for key in forbidden {
             XCTAssertFalse(CoachBackup.carriedKeys.contains(key), "\(key) must not travel")
         }
+    }
+
+    func testChatAndLetterPreferencesRoundTripAndStampsStayOut() throws {
+        let source = try freshDefaults()
+        source.set("th", forKey: CoachChatPrefs.replyLanguageKey)
+        source.set(90, forKey: CoachChatPrefs.keepDaysKey)
+        source.set(25, forKey: CoachChatPrefs.dailyLimitKey)
+        source.set(false, forKey: CoachChatPrefs.showSuggestionsKey)
+        source.set("short", forKey: CoachDailyLetters.lengthKey)
+        source.set(false, forKey: CoachDailyLetters.Kind.morning.enabledKey)
+        source.set(true, forKey: CoachDailyLetters.Kind.evening.enabledKey)
+        source.set(450, forKey: CoachDailyLetters.earliestKey)
+        // Must not travel.
+        source.set(true, forKey: CoachChatPrefs.autoReadAloudKey)
+        source.set(true, forKey: "coach.chat.sendAudio")
+        source.set("com.apple.voice.compact.en-US.Samantha", forKey: "coach.chat.voiceIdentifier")
+        source.set("2026-12-27", forKey: CoachDailyLetters.Kind.morning.lastDayKey)
+        source.set("2026-12-27", forKey: CoachDailyLetters.Kind.evening.lastDayKey)
+        source.set("2026-12-27", forKey: CoachDailyLetters.morningRewrittenKey)
+        source.set("2026-12-27:420", forKey: CoachDailyLetters.morningSleptMinutesKey)
+
+        let payload = try XCTUnwrap(CoachBackup.snapshot(defaults: source, supportDirectory: tmp))
+        let target = try freshDefaults()
+        CoachBackup.apply(payload, defaults: target, supportDirectory: tmp)
+
+        XCTAssertEqual(target.string(forKey: CoachChatPrefs.replyLanguageKey), "th")
+        XCTAssertEqual(target.object(forKey: CoachChatPrefs.keepDaysKey) as? Int, 90)
+        XCTAssertEqual(target.object(forKey: CoachChatPrefs.dailyLimitKey) as? Int, 25)
+        XCTAssertEqual(target.object(forKey: CoachChatPrefs.showSuggestionsKey) as? Bool, false)
+        XCTAssertEqual(target.string(forKey: CoachDailyLetters.lengthKey), "short")
+        XCTAssertEqual(target.object(forKey: CoachDailyLetters.Kind.morning.enabledKey) as? Bool, false)
+        XCTAssertEqual(target.object(forKey: CoachDailyLetters.Kind.evening.enabledKey) as? Bool, true)
+        XCTAssertEqual(target.object(forKey: CoachDailyLetters.earliestKey) as? Int, 450)
+
+        XCTAssertNil(target.object(forKey: CoachChatPrefs.autoReadAloudKey))
+        XCTAssertNil(target.object(forKey: "coach.chat.sendAudio"))
+        XCTAssertNil(target.object(forKey: "coach.chat.voiceIdentifier"))
+        XCTAssertNil(target.object(forKey: CoachDailyLetters.Kind.morning.lastDayKey))
+        XCTAssertNil(target.object(forKey: CoachDailyLetters.Kind.evening.lastDayKey))
+        XCTAssertNil(target.object(forKey: CoachDailyLetters.morningRewrittenKey))
+        XCTAssertNil(target.object(forKey: CoachDailyLetters.morningSleptMinutesKey))
     }
 
     func testAnUnknownVersionAppliesNothing() throws {
@@ -595,5 +642,34 @@ final class CoachBackupTests: XCTestCase {
         XCTAssertEqual(restored.count, CoachConversationStore.maxConversations)
         XCTAssertTrue(restored.contains { $0.id == oldPinned.id }, "pinned chat survives keepDays and cap")
         XCTAssertFalse(restored.contains { $0.id == oldUnpinned.id }, "old unpinned chat is dropped by keepDays")
+    }
+
+    /// B0: `applyStagedRestoreIfPresent` applies `coach.json`'s `defaults` before `applyChats`, so a
+    /// payload carrying a longer `keepDays` than the target device retains its old chats.
+    func testStagedDefaultsApplyBeforeChatsSoLongerKeepDaysKeepsOldChats() throws {
+        let oldChat = CoachConversation(
+            title: "Old chat",
+            updatedAt: Date().addingTimeInterval(-100 * 86_400),
+            messages: [ChatMessage(role: .user, text: "keep me")]
+        )
+        try writeConversations([oldChat], to: tmp)
+        let chatsPayload = try XCTUnwrap(CoachBackup.chatsSnapshot(supportDirectory: tmp))
+        let coachPayload = try JSONSerialization.data(withJSONObject: [
+            "v": CoachBackup.version,
+            "defaults": [
+                CoachChatPrefs.keepDaysKey: ["kind": "int", "value": 365]
+            ]
+        ])
+
+        let targetDir = tmp.appendingPathComponent("staged-keep-days", isDirectory: true)
+        CoachBackup.stage(coachPayload, supportDirectory: targetDir)
+        CoachBackup.stageChats(chatsPayload, supportDirectory: targetDir)
+
+        let target = try freshDefaults()
+        target.set(30, forKey: CoachChatPrefs.keepDaysKey)
+        XCTAssertTrue(CoachBackup.applyStagedRestoreIfPresent(defaults: target, supportDirectory: targetDir))
+
+        XCTAssertEqual(target.integer(forKey: CoachChatPrefs.keepDaysKey), 365)
+        XCTAssertEqual(try readConversations(from: targetDir).map(\.id), [oldChat.id])
     }
 }
