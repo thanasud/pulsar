@@ -58,6 +58,7 @@ struct BackupSyncView: View {
     /// After a restore: the database changed under the running app, which has to start again.
     @State private var showRestart = false
     @State private var restartTitle = ""
+    @State private var restartAfterRestore = false
 
     private enum SafetyStop: Equatable {
         case folder(FolderBackup.Snapshot)
@@ -147,7 +148,11 @@ struct BackupSyncView: View {
             Button { AppRestart.now() } label: { AppRestart.buttonTitle }
             Button("Later", role: .cancel) {}
         } message: {
-            AppRestart.explanation
+            if restartAfterRestore {
+                Text("\(AppRestart.explanation)\n\n\(Text(verbatim: DataBackup.alarmsNotInBackupMessage))")
+            } else {
+                AppRestart.explanation
+            }
         }
         .alert("Undo the restore?", isPresented: $confirmUndo) {
             Button("Undo restore", role: .destructive) { runUndo() }
@@ -760,6 +765,7 @@ struct BackupSyncView: View {
                     reloadList()
                     undoOffer = RestoreSafetyCopy.offer()
                     restartTitle = String(localized: "Restored")
+                    restartAfterRestore = true
                     showRestart = true
                     return
                 case .failure(let m):
@@ -854,6 +860,7 @@ struct BackupSyncView: View {
             switch result {
             case .imported:
                 restartTitle = String(localized: "Restore undone")
+                restartAfterRestore = false
                 showRestart = true
             case .failure(let message):
                 alertTitle = String(localized: "Restore problem")
@@ -908,6 +915,7 @@ struct BackupSyncView: View {
         case .imported:
             undoOffer = RestoreSafetyCopy.offer()
             restartTitle = String(localized: "Backup imported")
+            restartAfterRestore = true
             showRestart = true
             return
         case .failure(let message):

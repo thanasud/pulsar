@@ -35,6 +35,11 @@ enum DataBackup {
     /// `.deflate`d and the count is of bytes landing on disk. (#1807)
     static let maxBackupSQLiteBytes = BackupArchive.maxSQLiteBytes
 
+    /// Shown after a restore (never after an undo), so the wearer knows to set alarms again.
+    static var alarmsNotInBackupMessage: String {
+        String(localized: "Alarms are not part of a backup. Set yours again.")
+    }
+
     // MARK: - Result
 
     enum BackupResult {
