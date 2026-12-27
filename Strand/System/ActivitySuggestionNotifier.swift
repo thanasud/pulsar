@@ -4,16 +4,11 @@ import StrandAnalytics
 import StrandCore
 
 /// The lock-screen side of activity detection (fork decision 2026-10-31): one local notification per
-<<<<<<< HEAD
-/// suggestion (an evening of several stretches is one), inside the day's one training budget and held through the wind-down and the night
-/// (`TrainingNotificationPolicy`, phase 3), paused for a week after `pauseAfterUnanswered` went unanswered. Its
-/// buttons answer exactly as the Today prompt does, through `ActivitySuggestionCenter`.
-=======
-/// suggestion, held through the wind-down and the night (`TrainingNotificationPolicy`, phase 3) and let through by
+/// suggestion (an evening of several stretches is one), held through the wind-down and the night
+/// (`TrainingNotificationPolicy`, phase 3) and let through by
 /// the conversation ledger (decision 3, `VoiceGate`): the dial, the voice's switch, and its rest after three put away
 /// unanswered take the place of the day count and the week's pause this notifier kept by itself. Its buttons answer
 /// exactly as the Today prompt does, through `ActivitySuggestionCenter`.
->>>>>>> v13.2.0-dx
 /// A Live Activity is not used: without a push server one can only be started with the app in front.
 enum ActivitySuggestionNotifier {
     static let categoryPrefix = "noop.activity."
@@ -44,24 +39,9 @@ enum ActivitySuggestionNotifier {
 
     /// One category per kind, so the save button can name the kind; added to the registered ones.
     static func registerCategories() {
-<<<<<<< HEAD
         let ours = Set(ActivityDetectionScore.Kind.allCases.map {
             category(categoryPrefix + $0.rawValue, saveTitle: saveTitle($0), offersOther: $0 != .walk)
         })
-=======
-        let notTraining = UNNotificationAction(identifier: notTrainingAction, title: String(localized: "Not training"),
-                                               options: [])
-        let other = UNNotificationAction(identifier: otherAction, title: String(localized: "Other kind…"),
-                                         options: [.foreground])
-        var ours: Set<UNNotificationCategory> = []
-        for kind in ActivityDetectionScore.Kind.allCases {
-            let save = UNNotificationAction(identifier: saveAction, title: saveTitle(kind), options: [])
-            let actions = kind == .walk ? [save, notTraining] : [save, other, notTraining]
-            // Swiping it away reaches the app, so the ledger hears it was put away (`handle`).
-            ours.insert(UNNotificationCategory(identifier: categoryPrefix + kind.rawValue, actions: actions,
-                                               intentIdentifiers: [], options: [.customDismissAction]))
-        }
->>>>>>> v13.2.0-dx
         let ids = Set(ours.map(\.identifier))
         let center = UNUserNotificationCenter.current()
         center.getNotificationCategories { existing in
@@ -75,8 +55,9 @@ enum ActivitySuggestionNotifier {
                                          options: [.foreground])
         let notTraining = UNNotificationAction(identifier: notTrainingAction, title: String(localized: "Not training"),
                                                options: [])
+        // Swiping it away reaches the app, so the ledger hears it was put away (`handle`).
         return UNNotificationCategory(identifier: identifier, actions: offersOther ? [save, other, notTraining] : [save, notTraining],
-                                      intentIdentifiers: [], options: [])
+                                      intentIdentifiers: [], options: [.customDismissAction])
     }
 
     static func saveTitle(_ kind: ActivityDetectionScore.Kind) -> String {
@@ -201,25 +182,22 @@ enum ActivitySuggestionNotifier {
         content.categoryIdentifier = categoryPrefix + s.likelyKind.rawValue
         content.userInfo = [idKey: s.id, TrainingNotificationGate.userInfoKey: s.id]
         content.threadIdentifier = "noop.activity"
-<<<<<<< HEAD
-        let request = UNNotificationRequest(identifier: identifier(s.id), content: content, trigger: trigger)
-        let center = UNUserNotificationCenter.current()
-        guard let sport = s.usualSport else {
-            center.add(request)
+        if let sport = s.usualSport {
+            // Its save button names the sport it saves, so it needs a category of its own.
+            content.categoryIdentifier = categoryPrefix + "sport." + sport
+            let named = category(content.categoryIdentifier, saveTitle: saveTitle(sport: ActivitySuggestionCenter.likelySportName(s)))
+            VoiceGate.dress(content, .activitySuggestion, id: entryId(s.id))
+            let request = UNNotificationRequest(identifier: identifier(s.id), content: content, trigger: trigger)
+            let center = UNUserNotificationCenter.current()
+            center.getNotificationCategories { existing in
+                center.setNotificationCategories(existing.filter { $0.identifier != named.identifier }.union([named]))
+                NotificationQueue.add(request)
+            }
             return
         }
-        // Its save button names the sport it saves, so it needs a category of its own.
-        content.categoryIdentifier = categoryPrefix + "sport." + sport
-        let named = category(content.categoryIdentifier, saveTitle: saveTitle(sport: ActivitySuggestionCenter.likelySportName(s)))
-        center.getNotificationCategories { existing in
-            center.setNotificationCategories(existing.filter { $0.identifier != named.identifier }.union([named]))
-            center.add(request)
-        }
-=======
         VoiceGate.dress(content, .activitySuggestion, id: entryId(s.id))
         NotificationQueue.add(
             UNNotificationRequest(identifier: identifier(s.id), content: content, trigger: trigger))
->>>>>>> v13.2.0-dx
     }
 
     /// A button or a tap on one of these notifications. Saving and "Not training" answer in place; a tap and
