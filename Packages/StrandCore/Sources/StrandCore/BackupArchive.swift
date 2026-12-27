@@ -37,7 +37,7 @@ public enum BackupArchive {
     /// the decompressed stream like every cap here. Larger than `settings.json`, which is a short
     /// whitelist, because such an entry carries a feature's own state (the coach's remembered facts,
     /// goals and plans); small enough that a zip bomb dressed as one cannot expand into anything.
-    static let maxExtraEntryBytes: Int64 = 8_388_608
+    public static let maxExtraEntryBytes: Int64 = 8_388_608
 
     /// The smallest a real database entry can be: SQLite's own file header is exactly this long, so
     /// anything shorter cannot be a database whatever else it looks like.
@@ -862,13 +862,17 @@ public enum BackupArchive {
         for entry in archive where entry.type == .file {
             let name = (entry.path as NSString).lastPathComponent
             let limit: Int64
+            let isExtraEntry: Bool
             switch name {
             case entryName:
                 limit = allowOversize ? Int64.max : maxSQLiteBytes
+                isExtraEntry = false
             case BackupSettings.entryName:
                 limit = maxSettingsBytes
+                isExtraEntry = false
             case let name where wantedExtraEntries.contains(name):
                 limit = maxExtraEntryBytes
+                isExtraEntry = true
             default:
                 continue
             }
@@ -878,16 +882,23 @@ public enum BackupArchive {
             let handle = try FileHandle(forWritingTo: out)
             defer { try? handle.close() }
             var written: Int64 = 0
-            _ = try archive.extract(entry) { data in
-                let next = written + Int64(data.count)
-                guard next <= limit else {
-                    try? handle.close()
-                    try? FileManager.default.removeItem(at: out)
-                    throw BackupArchiveError.entryTooLarge(name)
+            do {
+                _ = try archive.extract(entry) { data in
+                    let next = written + Int64(data.count)
+                    guard next <= limit else {
+                        try? handle.close()
+                        try? FileManager.default.removeItem(at: out)
+                        throw BackupArchiveError.entryTooLarge(name)
+                    }
+                    try handle.write(contentsOf: data)
+                    if name == entryName { hasher.update(data: data) }
+                    written = next
                 }
-                try handle.write(contentsOf: data)
-                if name == entryName { hasher.update(data: data) }
-                written = next
+            } catch {
+                try? handle.close()
+                try? FileManager.default.removeItem(at: out)
+                if isExtraEntry { continue }
+                throw error
             }
             if name == entryName { hashedDatabase = true }
         }

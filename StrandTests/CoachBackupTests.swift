@@ -184,4 +184,395 @@ final class CoachBackupTests: XCTestCase {
         XCTAssertTrue(restored[0].archived, "a digest belongs in the archived section, not in the list")
         XCTAssertEqual(restored[0].summary, "Prefers easy cycling when the knee hurts.")
     }
+
+    // MARK: - Full coach chats
+
+    private func writeConversations(_ conversations: [CoachConversation], to dir: URL) throws {
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let data = try JSONEncoder().encode(conversations)
+        try data.write(to: dir.appendingPathComponent(CoachBackup.conversationsFileName), options: .atomic)
+    }
+
+    private func readConversations(from dir: URL) throws -> [CoachConversation] {
+        let data = try Data(contentsOf: dir.appendingPathComponent(CoachBackup.conversationsFileName))
+        return try JSONDecoder().decode([CoachConversation].self, from: data)
+    }
+
+    func testChatsRoundTripWithMessagesAndStripsAttachmentRefs() throws {
+        let now = Date(timeIntervalSince1970: 1_760_000_000)
+        var chat = CoachConversation(
+            title: "Tempo run",
+            createdAt: now.addingTimeInterval(-600),
+            updatedAt: now,
+            messages: [
+                ChatMessage(role: .user, text: "Check this photo", photoFile: "img-1.jpg", voiceFile: "v-1.m4a"),
+                ChatMessage(role: .assistant, text: "Looks relaxed.")
+            ],
+            summary: "Tempo run form check.",
+            pinned: true
+        )
+        chat.archived = false
+        try writeConversations([chat], to: tmp)
+
+        let payload = try XCTUnwrap(CoachBackup.chatsSnapshot(supportDirectory: tmp))
+        let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: payload) as? [String: Any])
+        XCTAssertEqual(json["v"] as? Int, CoachBackup.chatsVersion)
+        let rawChats = try XCTUnwrap(json["chats"] as? [[String: Any]])
+        XCTAssertEqual(rawChats.count, 1)
+        let rawMessages = try XCTUnwrap(rawChats[0]["messages"] as? [[String: Any]])
+        XCTAssertNil(rawMessages[0]["photoFile"])
+        XCTAssertNil(rawMessages[0]["voiceFile"])
+        XCTAssertEqual(rawMessages[0]["text"] as? String, "Check this photo")
+
+        let targetDir = tmp.appendingPathComponent("chats-roundtrip", isDirectory: true)
+        CoachBackup.applyChats(payload, defaults: try freshDefaults(), supportDirectory: targetDir)
+        let restored = try readConversations(from: targetDir)
+        XCTAssertEqual(restored.count, 1)
+        XCTAssertEqual(restored[0].id, chat.id)
+        XCTAssertEqual(restored[0].title, "Tempo run")
+        XCTAssertEqual(restored[0].summary, "Tempo run form check.")
+        XCTAssertTrue(restored[0].pinned)
+        XCTAssertEqual(restored[0].messages.map(\.text), ["Check this photo", "Looks relaxed."])
+        XCTAssertNil(restored[0].messages[0].photoFile)
+        XCTAssertNil(restored[0].messages[0].voiceFile)
+    }
+
+    func testPrivateAndEmptyChatsNeverTravel() throws {
+        let privateChat = CoachConversation(
+            title: "Secret",
+            messages: [ChatMessage(role: .user, text: "do not back up")],
+            isPrivate: true
+        )
+        let emptyChat = CoachConversation(title: "Empty")
+        try writeConversations([privateChat, emptyChat], to: tmp)
+        XCTAssertNil(CoachBackup.chatsSnapshot(supportDirectory: tmp))
+
+        let normalChat = CoachConversation(
+            title: "Public",
+            messages: [ChatMessage(role: .user, text: "keep me")]
+        )
+        try writeConversations([privateChat, emptyChat, normalChat], to: tmp)
+        let payload = try XCTUnwrap(CoachBackup.chatsSnapshot(supportDirectory: tmp))
+        let targetDir = tmp.appendingPathComponent("public-only", isDirectory: true)
+        CoachBackup.applyChats(payload, defaults: try freshDefaults(), supportDirectory: targetDir)
+        let restored = try readConversations(from: targetDir)
+        XCTAssertEqual(restored.map(\.id), [normalChat.id])
+    }
+
+    func testChatsSizeLimitKeepsPinnedAndNewestAndSkipsOversizedChat() throws {
+        let base = Date(timeIntervalSince1970: 1_760_000_000)
+        let pinnedOld = CoachConversation(
+            title: "Pinned",
+            createdAt: base.addingTimeInterval(-10_000),
+            updatedAt: base.addingTimeInterval(-9_000),
+            messages: [ChatMessage(role: .user, text: "short pinned")],
+            pinned: true
+        )
+        let hugeNew = CoachConversation(
+            title: "Huge",
+            createdAt: base,
+            updatedAt: base,
+            messages: [ChatMessage(role: .user, text: String(repeating: "x", count: 4_000))]
+        )
+        let smallOlder = CoachConversation(
+            title: "Small",
+            createdAt: base.addingTimeInterval(-500),
+            updatedAt: base.addingTimeInterval(-400),
+            messages: [ChatMessage(role: .user, text: "short newer")]
+        )
+        try writeConversations([smallOlder, hugeNew, pinnedOld], to: tmp)
+
+        let payload = try XCTUnwrap(CoachBackup.chatsSnapshot(supportDirectory: tmp, maxBytes: 1_500))
+        XCTAssertLessThanOrEqual(payload.count, 1_500)
+        let targetDir = tmp.appendingPathComponent("size-limit", isDirectory: true)
+        CoachBackup.applyChats(payload, defaults: try freshDefaults(), supportDirectory: targetDir)
+        let restored = try readConversations(from: targetDir)
+        XCTAssertEqual(Set(restored.map(\.id)), Set([pinnedOld.id, smallOlder.id]),
+                       "pinned and smaller chat fit while the oversized chat is skipped")
+
+        XCTAssertNil(CoachBackup.chatsSnapshot(supportDirectory: tmp, maxBytes: 10))
+    }
+
+    func testRestoringSameChatsTwiceAddsNothing() throws {
+        let chat = CoachConversation(
+            title: "Sleep",
+            updatedAt: Date(timeIntervalSince1970: 1_760_000_000),
+            messages: [ChatMessage(role: .user, text: "How was my sleep?")]
+        )
+        try writeConversations([chat], to: tmp)
+        let payload = try XCTUnwrap(CoachBackup.chatsSnapshot(supportDirectory: tmp))
+
+        let targetDir = tmp.appendingPathComponent("twice", isDirectory: true)
+        let defaults = try freshDefaults()
+        CoachBackup.applyChats(payload, defaults: defaults, supportDirectory: targetDir)
+        CoachBackup.applyChats(payload, defaults: defaults, supportDirectory: targetDir)
+
+        let restored = try readConversations(from: targetDir)
+        XCTAssertEqual(restored.count, 1)
+        XCTAssertEqual(restored[0].id, chat.id)
+    }
+
+    func testNewerLocalChatWinsAndOnlyStrictlyLaterReplaces() throws {
+        let id = UUID()
+        let base = Date(timeIntervalSince1970: 1_760_000_000)
+        let local = CoachConversation(
+            id: id,
+            title: "Local newer",
+            createdAt: base,
+            updatedAt: base.addingTimeInterval(100),
+            messages: [ChatMessage(role: .user, text: "local message")]
+        )
+        let targetDir = tmp.appendingPathComponent("merge-newer", isDirectory: true)
+        try writeConversations([local], to: targetDir)
+
+        let olderBackup = CoachConversation(
+            id: id,
+            title: "Backup older",
+            createdAt: base,
+            updatedAt: base,
+            messages: [ChatMessage(role: .user, text: "older backup")]
+        )
+        try writeConversations([olderBackup], to: tmp)
+        let olderPayload = try XCTUnwrap(CoachBackup.chatsSnapshot(supportDirectory: tmp))
+        let defaults = try freshDefaults()
+        CoachBackup.applyChats(olderPayload, defaults: defaults, supportDirectory: targetDir)
+        XCTAssertEqual(try readConversations(from: targetDir)[0].title, "Local newer")
+
+        let equalBackup = CoachConversation(
+            id: id,
+            title: "Backup equal",
+            createdAt: base,
+            updatedAt: base.addingTimeInterval(100),
+            messages: [ChatMessage(role: .user, text: "equal backup")]
+        )
+        try writeConversations([equalBackup], to: tmp)
+        let equalPayload = try XCTUnwrap(CoachBackup.chatsSnapshot(supportDirectory: tmp))
+        CoachBackup.applyChats(equalPayload, defaults: defaults, supportDirectory: targetDir)
+        XCTAssertEqual(try readConversations(from: targetDir)[0].title, "Local newer")
+
+        let newerBackup = CoachConversation(
+            id: id,
+            title: "Backup newer",
+            createdAt: base,
+            updatedAt: base.addingTimeInterval(200),
+            messages: [ChatMessage(role: .user, text: "newer backup")]
+        )
+        try writeConversations([newerBackup], to: tmp)
+        let newerPayload = try XCTUnwrap(CoachBackup.chatsSnapshot(supportDirectory: tmp))
+        CoachBackup.applyChats(newerPayload, defaults: defaults, supportDirectory: targetDir)
+        XCTAssertEqual(try readConversations(from: targetDir)[0].title, "Backup newer")
+    }
+
+    func testDuplicateChatIDsInPayloadKeepLaterTimestamp() throws {
+        let id = UUID()
+        let base = Date(timeIntervalSince1970: 1_760_000_000)
+        let earlier = CoachConversation(
+            id: id,
+            title: "Earlier",
+            createdAt: base,
+            updatedAt: base,
+            messages: [ChatMessage(role: .user, text: "first")]
+        )
+        let later = CoachConversation(
+            id: id,
+            title: "Later",
+            createdAt: base,
+            updatedAt: base.addingTimeInterval(60),
+            messages: [ChatMessage(role: .user, text: "second")]
+        )
+        let rawEarlier = try JSONSerialization.jsonObject(with: JSONEncoder().encode(earlier))
+        let rawLater = try JSONSerialization.jsonObject(with: JSONEncoder().encode(later))
+        let payload = try JSONSerialization.data(withJSONObject: [
+            "v": CoachBackup.chatsVersion,
+            "chats": [rawEarlier, rawLater]
+        ])
+
+        let targetDir = tmp.appendingPathComponent("dup-ids", isDirectory: true)
+        CoachBackup.applyChats(payload, defaults: try freshDefaults(), supportDirectory: targetDir)
+        let restored = try readConversations(from: targetDir)
+        XCTAssertEqual(restored.count, 1)
+        XCTAssertEqual(restored[0].title, "Later")
+    }
+
+    func testDamagedChatInPayloadIsSkippedAndValidChatsRestore() throws {
+        let valid = CoachConversation(
+            title: "Valid",
+            updatedAt: Date(timeIntervalSince1970: 1_760_000_000),
+            messages: [ChatMessage(role: .user, text: "still here")]
+        )
+        let rawValid = try JSONSerialization.jsonObject(with: JSONEncoder().encode(valid))
+        let payload = try JSONSerialization.data(withJSONObject: [
+            "v": CoachBackup.chatsVersion,
+            "chats": [["title": "broken"], "not-an-object", rawValid]
+        ])
+
+        let targetDir = tmp.appendingPathComponent("damaged-entry", isDirectory: true)
+        CoachBackup.applyChats(payload, defaults: try freshDefaults(), supportDirectory: targetDir)
+        let restored = try readConversations(from: targetDir)
+        XCTAssertEqual(restored.map(\.id), [valid.id])
+    }
+
+    func testBackupWithoutChatsEntryLeavesExistingChatsAloneAndClearsPendingStage() throws {
+        let existing = CoachConversation(
+            title: "Local",
+            updatedAt: Date(timeIntervalSince1970: 1_760_000_000),
+            messages: [ChatMessage(role: .user, text: "keep local")]
+        )
+        let targetDir = tmp.appendingPathComponent("old-backup", isDirectory: true)
+        try writeConversations([existing], to: targetDir)
+
+        let source = try freshDefaults()
+        source.set("Smith", forKey: "coach.identity")
+        let coachPayload = try XCTUnwrap(CoachBackup.snapshot(defaults: source, supportDirectory: tmp))
+        try writeConversations([
+            CoachConversation(title: "Pending", messages: [ChatMessage(role: .user, text: "pending")])
+        ], to: tmp)
+        let chatsPayload = try XCTUnwrap(CoachBackup.chatsSnapshot(supportDirectory: tmp))
+
+        CoachBackup.stage(coachPayload, supportDirectory: targetDir)
+        CoachBackup.stageChats(chatsPayload, supportDirectory: targetDir)
+        // Newer restore without coach-chats.json clears only the pending chats file.
+        CoachBackup.stageChats(nil, supportDirectory: targetDir)
+
+        let target = try freshDefaults()
+        XCTAssertTrue(CoachBackup.applyStagedRestoreIfPresent(defaults: target, supportDirectory: targetDir))
+        XCTAssertEqual(target.string(forKey: "coach.identity"), "Smith")
+        XCTAssertEqual(try readConversations(from: targetDir).map(\.id), [existing.id])
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: targetDir.appendingPathComponent(CoachBackup.stagedChatsFileName).path))
+    }
+
+    func testMessageLessArchivedDigestIsReplacedByRestoredChatWithSameSummary() throws {
+        let digest = CoachConversation(
+            title: "Old digest",
+            updatedAt: Date(timeIntervalSince1970: 1_759_000_000),
+            summary: "Easy cycling helps knee recovery.",
+            archived: true
+        )
+        let targetDir = tmp.appendingPathComponent("replace-digest", isDirectory: true)
+        try writeConversations([digest], to: targetDir)
+
+        let fullChat = CoachConversation(
+            title: "Full chat",
+            updatedAt: Date(timeIntervalSince1970: 1_760_000_000),
+            messages: [ChatMessage(role: .user, text: "My knee feels better after cycling.")],
+            summary: "Easy cycling helps knee recovery."
+        )
+        try writeConversations([fullChat], to: tmp)
+        let payload = try XCTUnwrap(CoachBackup.chatsSnapshot(supportDirectory: tmp))
+        CoachBackup.applyChats(payload, defaults: try freshDefaults(), supportDirectory: targetDir)
+
+        let restored = try readConversations(from: targetDir)
+        XCTAssertEqual(restored.count, 1)
+        XCTAssertEqual(restored[0].id, fullChat.id)
+        XCTAssertEqual(restored[0].messages.count, 1)
+    }
+
+    func testDigestIsSkippedWhenSummaryIsInLocalOrSamePayloadAndDigestsDoNotRepeat() throws {
+        let sharedID = UUID()
+        let base = Date(timeIntervalSince1970: 1_760_000_000)
+        let targetDir = tmp.appendingPathComponent("digest-skip", isDirectory: true)
+        let localNewer = CoachConversation(
+            id: sharedID,
+            title: "Local newer",
+            createdAt: base,
+            updatedAt: base.addingTimeInterval(500),
+            messages: [ChatMessage(role: .user, text: "local newer turn")],
+            summary: nil
+        )
+        try writeConversations([localNewer], to: targetDir)
+
+        let payloadChat = CoachConversation(
+            id: sharedID,
+            title: "Payload chat",
+            createdAt: base,
+            updatedAt: base,
+            messages: [ChatMessage(role: .user, text: "payload turn")],
+            summary: "Shared summary from payload"
+        )
+        try writeConversations([payloadChat], to: tmp)
+        let chatsPayload = try XCTUnwrap(CoachBackup.chatsSnapshot(supportDirectory: tmp))
+        let coachPayload = try JSONSerialization.data(withJSONObject: [
+            "v": CoachBackup.version,
+            "threadDigests": [
+                ["title": "Dup 1", "summary": "Shared summary from payload", "updatedAt": base.timeIntervalSince1970],
+                ["title": "Fresh A", "summary": "Fresh summary", "updatedAt": base.timeIntervalSince1970],
+                ["title": "Fresh B", "summary": "Fresh summary", "updatedAt": base.timeIntervalSince1970]
+            ]
+        ])
+
+        CoachBackup.stageChats(chatsPayload, supportDirectory: targetDir)
+        CoachBackup.stage(coachPayload, supportDirectory: targetDir)
+        XCTAssertTrue(CoachBackup.applyStagedRestoreIfPresent(defaults: try freshDefaults(),
+                                                              supportDirectory: targetDir))
+
+        let result = try readConversations(from: targetDir)
+        XCTAssertEqual(result.count, 2, "local chat plus one copy of the fresh digest only")
+        XCTAssertTrue(result.contains { $0.id == sharedID && $0.title == "Local newer" })
+        XCTAssertEqual(result.filter { $0.summary == "Fresh summary" }.count, 1)
+        XCTAssertFalse(result.contains { $0.summary == "Shared summary from payload" })
+    }
+
+    func testUnreadableConversationsFileIsMovedAsideNotWiped() throws {
+        let targetDir = tmp.appendingPathComponent("unreadable", isDirectory: true)
+        try FileManager.default.createDirectory(at: targetDir, withIntermediateDirectories: true)
+        let badBytes = Data("{not valid json".utf8)
+        try badBytes.write(to: targetDir.appendingPathComponent(CoachBackup.conversationsFileName))
+
+        let incoming = CoachConversation(
+            title: "Restored",
+            updatedAt: Date(timeIntervalSince1970: 1_760_000_000),
+            messages: [ChatMessage(role: .user, text: "hello")]
+        )
+        try writeConversations([incoming], to: tmp)
+        let payload = try XCTUnwrap(CoachBackup.chatsSnapshot(supportDirectory: tmp))
+        CoachBackup.applyChats(payload, defaults: try freshDefaults(), supportDirectory: targetDir)
+
+        let files = try FileManager.default.contentsOfDirectory(atPath: targetDir.path)
+        let aside = try XCTUnwrap(files.first {
+            $0.hasPrefix("coach-conversations.unreadable-") && $0.hasSuffix(".json")
+        })
+        XCTAssertEqual(try Data(contentsOf: targetDir.appendingPathComponent(aside)), badBytes)
+        XCTAssertEqual(try readConversations(from: targetDir).map(\.id), [incoming.id])
+    }
+
+    func testNormalRetentionAndCapLimitsApplyToRestoredChats() throws {
+        let now = Date()
+        var chats: [CoachConversation] = []
+        for idx in 0..<(CoachConversationStore.maxConversations + 5) {
+            chats.append(CoachConversation(
+                title: "Chat \(idx)",
+                createdAt: now.addingTimeInterval(-Double(idx) * 60),
+                updatedAt: now.addingTimeInterval(-Double(idx) * 60),
+                messages: [ChatMessage(role: .user, text: "msg \(idx)")]
+            ))
+        }
+        let oldPinned = CoachConversation(
+            title: "Old pinned",
+            createdAt: now.addingTimeInterval(-400 * 86_400),
+            updatedAt: now.addingTimeInterval(-400 * 86_400),
+            messages: [ChatMessage(role: .user, text: "pin me")],
+            pinned: true
+        )
+        let oldUnpinned = CoachConversation(
+            title: "Old unpinned",
+            createdAt: now.addingTimeInterval(-400 * 86_400),
+            updatedAt: now.addingTimeInterval(-400 * 86_400),
+            messages: [ChatMessage(role: .user, text: "drop me")]
+        )
+        chats.append(oldPinned)
+        chats.append(oldUnpinned)
+        try writeConversations(chats, to: tmp)
+
+        let payload = try XCTUnwrap(CoachBackup.chatsSnapshot(supportDirectory: tmp))
+        let defaults = try freshDefaults()
+        defaults.set(30, forKey: CoachChatPrefs.keepDaysKey)
+        let targetDir = tmp.appendingPathComponent("limits", isDirectory: true)
+        CoachBackup.applyChats(payload, defaults: defaults, supportDirectory: targetDir)
+
+        let restored = try readConversations(from: targetDir)
+        XCTAssertEqual(restored.count, CoachConversationStore.maxConversations)
+        XCTAssertTrue(restored.contains { $0.id == oldPinned.id }, "pinned chat survives keepDays and cap")
+        XCTAssertFalse(restored.contains { $0.id == oldUnpinned.id }, "old unpinned chat is dropped by keepDays")
+    }
 }
