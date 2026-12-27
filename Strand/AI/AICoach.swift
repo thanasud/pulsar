@@ -1947,22 +1947,6 @@ final class AICoachEngine: ObservableObject {
         openRouterToolCapableModels = capable
     }
 
-<<<<<<< HEAD
-    /// Best-effort: GET the chosen provider's models endpoint with the saved key and merge the
-    /// returned ids into `availableModels`. Never crashes; returns its result for the Settings button
-    /// instead of touching the chat's `errorText`. Requires a saved key.
-    @discardableResult
-    func refreshModels() async -> Result<Int, AICoachError> {
-        guard let key = resolvedKey else {
-            return .failure(.noKey)
-        }
-
-        // Snapshot the provider BEFORE the await. The Picker isn't disabled during a refresh, so the
-        // user can switch providers mid-flight (#873). We fetch this provider's ids, then re-check on
-        // resume that it's still the live one, and merge against THIS same snapshot, so the guard and
-        // the merge always use one consistent provider, never a stale/mixed list for the wrong one.
-        let capturedProvider = provider
-=======
     @Published private var currentCatalogue = CoachCatalogue()
     private(set) var catalogue: CoachCatalogue {
         get { currentCatalogue }
@@ -2020,21 +2004,24 @@ final class AICoachEngine: ObservableObject {
 
     enum ModelRefresh { case manual, daily, signIn }
 
-    func refreshModels(_ reason: ModelRefresh = .manual) async {
+    @discardableResult
+    func refreshModels(_ reason: ModelRefresh = .manual) async -> Result<Int, AICoachError> {
         let silent = reason == .daily
         guard let key = resolvedKey else {
-            if !silent { setError(AICoachError.noKey) }
-            return
+            if reason == .signIn { setError(AICoachError.noKey) }
+            return .failure(.noKey)
         }
         if !silent { clearError() }
+        // Snapshot the provider before the await so a mid-flight switch never mixes model lists.
+        let capturedProvider = provider
         let request = UUID()
         catalogueRequest = request
         defer { if catalogueRequest == request { catalogueRequest = nil } }
->>>>>>> v13.2.0-dx
 
         do {
             let listing = try await fetchCatalogue(key: key)
-            guard catalogueRequest == request, !silent || (checkDaily && isConfigured) else { return }
+            guard provider == capturedProvider, catalogueRequest == request,
+                  !silent || (checkDaily && isConfigured) else { return .success(0) }
             guard catalogue.update(listing.ids, recommended: listing.recommended) else { throw AICoachError.decode }
             let blank = model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             if (reason == .signIn && !catalogue.models.contains(model)) ||
@@ -2047,43 +2034,12 @@ final class AICoachEngine: ObservableObject {
                 let prices = Self.modelPrices(from: details)
                 if !prices.isEmpty { openRouterModelPrices = prices }
             }
-<<<<<<< HEAD
-            #endif
-
-            // The user switched providers while we were awaiting, so these ids belong to the old one.
-            // Drop them rather than write a list for a provider that's no longer selected.
-            guard provider == capturedProvider else { return .success(0) }
-            if let toolCapable { openRouterToolCapableModels = toolCapable }
-            if let prices, !prices.isEmpty { openRouterModelPrices = prices }
-
-            guard !ids.isEmpty else {
-                return .failure(.decode)
-            }
-
-            // Merge: keep the captured provider's built-in options on top, append any newly-discovered
-            // ids (sorted), and preserve a current custom selection if it isn't otherwise present.
-            //
-            // "Current selection" only counts when there IS one. The Custom provider's defaultModel is
-            // empty by design (the user picks from the server's own list), so `model` is legitimately ""
-            // right up until they choose — and inserting that emptiness would make it a selectable entry
-            // AND the list's first, which `connectCustom()` then adopts as its default. The request
-            // would go out with `"model": ""` and come back a 400 that looks like the user's fault.
-            let builtin = capturedProvider.modelOptions
-            let discovered = Set(ids).subtracting(builtin).sorted()
-            var merged = builtin + discovered
-            let current = model.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !current.isEmpty && !merged.contains(model) { merged.insert(model, at: 0) }
-            availableModels = merged
-            return .success(ids.count)
+            return .success(listing.ids.count)
         } catch {
-            // A switch mid-flight makes any error moot for the old provider, so don't surface it.
             guard provider == capturedProvider else { return .success(0) }
             let coachError = (error as? AICoachError) ?? coachTransportError(error)
+            if reason == .signIn, catalogueRequest == request { setError(coachError) }
             return .failure(coachError)
-=======
-        } catch {
-            if !silent, catalogueRequest == request { setError(error) }
->>>>>>> v13.2.0-dx
         }
     }
 
@@ -2249,14 +2205,7 @@ final class AICoachEngine: ObservableObject {
         // A memory write belongs to the reply that made it. Anything left over from a turn that errored
         // out before its message was built must not be attributed to this one.
         memoryWrites = []
-<<<<<<< HEAD
-=======
         pendingReceipts = []
-        sending = true
-        // Only while this turn is the live one. A superseded turn running its own cleanup here is what
-        // turned the spinner off under the question that had replaced it.
-        defer { if isLiveTurn(turn) { sending = false } }
->>>>>>> v13.2.0-dx
 
         // Before deciding whether tools are live: on OpenRouter that answer is per-model and we may not
         // know it yet. Silent no-op for every other provider, and after the first successful probe.
@@ -3873,15 +3822,10 @@ final class AICoachEngine: ObservableObject {
         guard isConfigured, dataConsent, !sending else { return }
         guard let key = resolvedKey else { return }
         memoryWrites = []
-<<<<<<< HEAD
+        pendingReceipts = []
         let turn = beginTurn(asked: false)
         var outcome: CoachTurnOutcome = .completed
         defer { endTurn(turn, outcome: outcome) }
-=======
-        pendingReceipts = []
-        sending = true
-        defer { sending = false }
->>>>>>> v13.2.0-dx
 
         await ensureOpenRouterCapabilities()
 
@@ -4362,15 +4306,10 @@ final class AICoachEngine: ObservableObject {
         guard context.isAllowed(by: toolConsent) else { return }
         clearError()
         memoryWrites = []
-<<<<<<< HEAD
+        pendingReceipts = []
         let turn = beginTurn(asked: true)
         var outcome: CoachTurnOutcome = .completed
         defer { endTurn(turn, outcome: outcome) }
-=======
-        pendingReceipts = []
-        sending = true
-        defer { sending = false }
->>>>>>> v13.2.0-dx
 
         let system = Self.cardAnalysisSystem(persona: persona)
         let user = Self.cardAnalysisUserTurn(for: context)
