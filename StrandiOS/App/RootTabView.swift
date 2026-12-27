@@ -437,6 +437,7 @@ struct RootTabView: View {
                 case .add: presentQuick(.forgeLog)
                 case .devices: showDevices = true
                 case .sleep: router.requestedDestination = .sleep
+                case .alarms: router.openAlarms()
                 case .metricHRV: router.openTodayDetail(.metric("hrv"))
                 case .goals: router.openGoals()
                 case .momentum, .dataSources, .coachSettings, .backupSync, .settingsHelp: break

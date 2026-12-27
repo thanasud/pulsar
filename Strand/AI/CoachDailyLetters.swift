@@ -276,7 +276,7 @@ extension AICoachEngine {
         let need = repo.restTraits.currentNeedMin(days: repo.days.map(\.day))
         var wake = CoachTonightSleep.wakeTomorrow
         if wake == nil, let provider = CoachTonightSleep.wakeMinutes,
-           let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) {
+           let tomorrow = calendar.date(byAdding: .day, value: 1, to: LogicalDay.date(now, calendar: calendar)) {
             wake = provider(calendar.component(.weekday, from: tomorrow))
         }
         return CoachTonightSleep.line(needMin: need, wake: wake)

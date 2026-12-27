@@ -13,9 +13,9 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
     // Today
     case editTiles, arrangePages, rings, todayAdvice, momentum, bell, status, logEntry
     // Strap
-    case strapWearCharge, strapNotConnecting, whoopApp
+    case strapWearCharge, packCharge, strapNotConnecting, whoopApp
     // Values
-    case firstDays, fixNight, hrvRestingHR
+    case firstDays, bedtime, wakeAlarm, fixNight, hrvRestingHR
     // Training
     case startWorkout, importWorkouts
     // Goals and coach
@@ -41,8 +41,8 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
     var section: Section {
         switch self {
         case .editTiles, .arrangePages, .rings, .todayAdvice, .momentum, .bell, .status, .logEntry: return .today
-        case .strapWearCharge, .strapNotConnecting, .whoopApp: return .strap
-        case .firstDays, .fixNight, .hrvRestingHR: return .values
+        case .strapWearCharge, .packCharge, .strapNotConnecting, .whoopApp: return .strap
+        case .firstDays, .bedtime, .wakeAlarm, .fixNight, .hrvRestingHR: return .values
         case .startWorkout, .importWorkouts: return .training
         case .setGoal, .coach: return .goalsCoach
         case .backup, .importHistory, .reportProblem: return .data
@@ -60,9 +60,12 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
         case .status: return String(localized: "Sick, injured or taking a break")
         case .logEntry: return String(localized: "Add an entry")
         case .strapWearCharge: return String(localized: "Wear, charge and sync your strap")
+        case .packCharge: return String(localized: "See the battery pack's charge")
         case .strapNotConnecting: return String(localized: "When your strap does not connect")
         case .whoopApp: return String(localized: "Why not the official WHOOP app")
         case .firstDays: return String(localized: "Why the first days are not exact yet")
+        case .bedtime: return String(localized: "When to go to bed tonight")
+        case .wakeAlarm: return String(localized: "Set the wake alarm")
         case .fixNight: return String(localized: "Correct a night")
         case .hrvRestingHR: return String(localized: "HRV and resting heart rate, simply put")
         case .startWorkout: return String(localized: "Start and record a workout")
@@ -96,12 +99,18 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
             return String(localized: "Tap the plus at the top of Today and choose Add entry for weight, food, water, a nap or anything else you want to note.")
         case .strapWearCharge:
             return String(localized: "Wear the strap snug above the wrist bone, day and night. Charge it once it runs low, ideally in the morning. Keep NOOP nearby so it can collect what the strap stored.")
+        case .packCharge:
+            return String(localized: "Open Devices while the battery pack sits on the strap. Its charge stands beside the strap's own, and appears a few minutes after the pack is attached.")
         case .strapNotConnecting:
             return String(localized: "Make sure Bluetooth is on and the strap has charge, then open Devices and tap Connect. If no other app is holding the strap, it usually connects within a minute.")
         case .whoopApp:
             return String(localized: "Keep your strap away from the official WHOOP app. It can install new firmware that locks the strap for NOOP. That cannot be undone.")
         case .firstDays:
             return String(localized: "NOOP learns your usual values from your own nights. After four nights Charge has a first baseline, after two weeks it is fully settled.")
+        case .bedtime:
+            return String(localized: "Open the Sleep tab and scroll to Tonight: Bedtime is the time to be in bed for a full night. The Tonight tile on Today shows it too. It counts back from the wake time set in Alarms. The Sleep ring only explains last night.")
+        case .wakeAlarm:
+            return String(localized: "Open the Sleep tab and tap the Tonight card to reach Alarms. The strap buzzes at the time you set; it does not look for light sleep. Night test there checks whether your phone could do that.")
         case .fixNight:
             return String(localized: "Open Sleep, pick the night and change when you went to bed or woke up. NOOP then scores that night again.")
         case .hrvRestingHR:
@@ -135,9 +144,12 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
         case .status: return "cross.case"
         case .logEntry: return "square.and.pencil"
         case .strapWearCharge: return "battery.75percent"
+        case .packCharge: return "battery.100percent.bolt"
         case .strapNotConnecting: return "antenna.radiowaves.left.and.right"
         case .whoopApp: return "exclamationmark.shield"
         case .firstDays: return "calendar"
+        case .bedtime: return "moon.stars"
+        case .wakeAlarm: return "alarm"
         case .fixNight: return "bed.double"
         case .hrvRestingHR: return "heart"
         case .startWorkout: return "figure.run"
@@ -159,9 +171,10 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
         case .bell: return .updates
         case .status: return .status
         case .logEntry, .startWorkout: return .add
-        case .strapWearCharge, .strapNotConnecting: return .devices
+        case .strapWearCharge, .packCharge, .strapNotConnecting: return .devices
         case .whoopApp: return nil
-        case .fixNight, .arrangePages: return .sleep
+        case .bedtime, .fixNight, .arrangePages: return .sleep
+        case .wakeAlarm: return .alarms
         case .hrvRestingHR: return .metricHRV
         case .importWorkouts, .importHistory: return .dataSources
         case .setGoal: return .goals
@@ -175,7 +188,7 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
 /// A place in the app, named the same on both platforms. Each app maps it to its own navigation.
 enum HelpTarget: String, CaseIterable, Codable, Sendable {
     case today, todayEdit, momentum, updates, status, add
-    case devices, sleep, metricHRV, dataSources, goals, coachSettings, backupSync, settingsHelp
+    case devices, sleep, alarms, metricHRV, dataSources, goals, coachSettings, backupSync, settingsHelp
 }
 
 enum HelpCatalog {

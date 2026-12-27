@@ -43764,6 +43764,30 @@
   "In light sleep: %lld of the %lld with a known stage.": {
    "th": "ตอนหลับตื้น %lld จาก %lld คืนที่รู้ระดับการหลับ",
    "new": true
+  },
+  "See the battery pack's charge": {
+   "new": true,
+   "th": "ดูแบตของแบตเตอรี่แพ็ก"
+  },
+  "When to go to bed tonight": {
+   "new": true,
+   "th": "คืนนี้ควรเข้านอนกี่โมง"
+  },
+  "Set the wake alarm": {
+   "new": true,
+   "th": "ตั้งปลุก"
+  },
+  "Open the Sleep tab and scroll to Tonight: Bedtime is the time to be in bed for a full night. The Tonight tile on Today shows it too. It counts back from the wake time set in Alarms. The Sleep ring only explains last night.": {
+   "new": true,
+   "th": "เปิดแท็บ Sleep แล้วเลื่อนไปที่ Tonight ช่อง Bedtime คือเวลาที่ควรเข้านอนเพื่อให้นอนพอ ไทล์ Tonight ในหน้า Today ก็บอก คิดย้อนจากเวลาตื่นที่ตั้งใน Alarms ส่วนวงแหวน Sleep อธิบายแค่คืนที่ผ่านมา"
+  },
+  "Open the Sleep tab and tap the Tonight card to reach Alarms. The strap buzzes at the time you set; it does not look for light sleep. Night test there checks whether your phone could do that.": {
+   "new": true,
+   "th": "เปิดแท็บ Sleep แล้วแตะการ์ด Tonight เพื่อไปหน้า Alarms สายจะสั่นตามเวลาที่ตั้ง ไม่ได้รอช่วงหลับตื้น Night test ในหน้านั้นใช้ตรวจว่าโทรศัพท์จะทำแบบนั้นได้ไหม"
+  },
+  "Open Devices while the battery pack sits on the strap. Its charge stands beside the strap's own, and appears a few minutes after the pack is attached.": {
+   "new": true,
+   "th": "เปิด Devices ตอนที่แบตเตอรี่แพ็กเสียบอยู่กับสาย แบตของแพ็กจะอยู่ข้างแบตของสาย และขึ้นหลังเสียบไม่กี่นาที"
   }
  },
  "StrandiOS/Resources/AppShortcuts.xcstrings": {
