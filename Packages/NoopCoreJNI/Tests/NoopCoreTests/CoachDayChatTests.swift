@@ -75,6 +75,7 @@ final class CoachDayChatTests: XCTestCase {
         let quoted = message(.user, "You slept well.", at: at(12, 9))
         let chats = [chat(quoted), chat(letter)]
         XCTAssertEqual(CoachDayChat.holding("You slept well.", in: chats), letter.id)
+        XCTAssertEqual(CoachDayChat.holding("You slept\n\nwell.", in: chats), letter.id, "other line breaks")
         XCTAssertNil(CoachDayChat.holding("Another letter.", in: chats))
         XCTAssertNil(CoachDayChat.holding("", in: chats))
     }

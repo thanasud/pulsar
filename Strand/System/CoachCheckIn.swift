@@ -285,7 +285,7 @@ enum CoachCheckIn {
     /// anything (enabled AND in `.afterWake`). Safe to call on every foreground: it's one bounded read
     /// and a reschedule, and a no-op in fixed mode or when the check-in is off.
     /// Whether the coach's morning letter is on and so holds the morning push.
-    static var lettersHoldTheMorning: Bool { CoachDailyLetters.isEnabled(.morning) }
+    static var lettersHoldTheMorning: Bool { CoachDailyLetters.isExpected(.morning) }
 
     static func refreshDynamicScheduleIfNeeded(repo: Repository) async {
         // A check-in scheduled before the letters were switched on stops at the next foreground.

@@ -381,6 +381,7 @@ extension AICoachEngine {
             setPlainError(limitText)
             return
         }
+        retireStaleConversationIfNeeded()
         clearError()
         let file = existingFile ?? CoachChatAttachments.save(jpeg, ext: "jpg")
         let userMessage = ChatMessage(role: .user, text: shownQuestion, photoFile: file)

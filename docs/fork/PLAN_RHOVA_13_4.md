@@ -92,3 +92,35 @@ Done when: `verify.sh <wt> test NoopCoreJNI HelpCatalog` (or the package that ho
 ## Part D. Together (Claude)
 Thai texts, release note 13.4.0 (with the battery pack's charge, `01d332970`), version numbers, a look at the flaky
 `SleepPresentationStoreTests` case, the whole check, a walk through in the simulator.
+
+## Revisions after the review (these override the steps)
+Review by gemini-4-neon-xhigh, 22 findings, 2026-12-28.
+- Accepted, Part A (Claude): letters are matched without regard to line breaks; a letter waits until a running answer is
+  finished before it is put in the chat; an empty private chat is never reused for a letter, a brief or a new chat; the
+  rewrite path skips private chats; no second brief while a letter is being written; the chat's day is checked when the
+  chat opens and before a photo, a check-in or a card question; reminders that a letter replaces come back when proactive
+  messages are off (`CoachCheckIn`, `CoachBriefScheduler`, `WindDownNudge`); the retired Kotlin check of the old iOS text goes.
+- Rejected: `noteSources` shared by background turns (older than this plan, own task); the plan's worry about `init`
+  (nothing is retired in `init`).
+- **B0 (new, first):** `applyStagedRestoreIfPresent` applies the settings of `coach.json` (its `defaults`) BEFORE
+  `applyChats`, because `applyChats` prunes with `coach.chat.keepDays`; files and thread digests still go in after the
+  chats with the known summaries. Test: a payload with a longer `keepDays` than the device keeps its old chats.
+- **B1:** without `coach.chat.autoReadAloud` (a restored device must not start speaking private answers aloud); add it to
+  the forbidden list in `CoachBackupTests`.
+- **B2:** also wire both keys into `BackupSettingsBridge.snapshotJson` and `apply` in the Kotlin file and add them to its
+  round-trip test. Android is not built on this Mac unless `android/gradlew` works offline; say which it was.
+- **B3:** `refresh(app:)` returns early while `LiveStoreReplacement.happened` is true, so the ticker neither keeps nor
+  scores; the card then shows the notice instead of its buttons, so nobody types DELETE for nothing.
+- **B4:** `BackupSyncView` shows the sentence after a restore only (not after an undo, not in `AppRestart.explanation`
+  itself). The onboarding's "Backup restored" page (`Strand/Onboarding/OnboardingWizard.swift`, now allowed) shows it too.
+- **B5:** `stopRinging()` is synchronous and `@discardableResult -> Bool`: `guard isAuthorized`, read `alarms`, `stop(id:)`
+  per id in its own do/catch. It does not wait for `tail`. Skip it when the loud alarm is off.
+- **C1:** the hide rule is iOS only and reads "the morning letter is on and proactive messages are not off"; the same rule
+  decides `morningBriefBar`. On the Mac nothing changes.
+- **C2, C3:** the topic `bodyScan` exists only outside the shared core (`#if !NOOP_CORE`), since Android has no such
+  button; the count in `HelpCatalogTests` stays. In the empty state the measure button and the scan button both show. The
+  classic layout gets the scan button below its header. Open `LabBookView` by a push (`NavigationLink`/destination), and
+  present its importer only after it has appeared, once. The Body page reloads when it comes back.
+- **C4:** 2,500 characters is the cap for the new PAGES block alone, tested in `HelpCatalogTests`. Leave out actions
+  (`isAction`), pages off by default, and `.appleHealth`/`.siri` under `#if NOOP_CORE`. `Tab` gets a localized title that
+  reuses strings that already exist ("Today", "Training", "Nutrition", "Sleep", "Health").

@@ -215,7 +215,10 @@ struct CoachView: View {
             }
         }
         .background(chatBackground)
-        .onAppear { draft.restore() }
+        .onAppear {
+            draft.restore()
+            if !coach.sending { coach.retireStaleConversationIfNeeded() }
+        }
         .onDisappear { draft.save() }
         .sheet(item: $passageSource) { message in
             CoachPassagePicker(text: HelpCatalog.split(message.text).text) { passage in

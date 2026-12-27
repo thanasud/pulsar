@@ -80,6 +80,12 @@ enum CoachDailyLetters {
         defaults.object(forKey: kind.enabledKey) as? Bool ?? true
     }
 
+    /// Whether a letter comes at all: its switch is on and the coach may speak unasked.
+    static func isExpected(_ kind: Kind, defaults: UserDefaults = .standard) -> Bool {
+        isEnabled(kind, defaults: defaults)
+            && defaults.string(forKey: ProactiveLevel.storageKey) != ProactiveLevel.off.rawValue
+    }
+
     static func earliestMinutes(defaults: UserDefaults = .standard) -> Int {
         let v = defaults.object(forKey: earliestKey) as? Int ?? defaultEarliestMinutes
         return min(max(v, 0), 24 * 60 - 1)
@@ -418,7 +424,7 @@ extension AICoachEngine {
                                              : String(localized: "Evening recap")) + "\n\n" + text
         let message: ChatMessage
         if replacing,
-           let convo = conversations.first(where: { $0.messages.contains {
+           let convo = conversations.first(where: { !$0.isPrivate && $0.messages.contains {
                $0.role == .assistant && $0.origin == .brief && LogicalDay.key($0.date) == day
            }}),
            let mIdx = convo.messages.lastIndex(where: {
@@ -428,6 +434,11 @@ extension AICoachEngine {
             message = ChatMessage(id: old.id, role: .assistant, text: messageText, date: old.date, origin: .brief)
             updateConversation(convo.id) { $0.messages[mIdx] = message }
         } else {
+            // The wearer may have asked something meanwhile: the letter comes after that answer, not into it.
+            while sending, let running = sendTask {
+                await running.value
+                if sendTask == running { break }
+            }
             message = ChatMessage(role: .assistant, text: messageText, origin: kind == .morning ? .brief : .evening)
             appendLetter(message, now: now)
         }
@@ -495,9 +506,12 @@ enum CoachDayChat {
 
     /// The message a daily letter was written into the chat as.
     static func holding(_ letter: String, in chats: [CoachConversation]) -> UUID? {
-        guard !letter.isEmpty else { return nil }
+        // Compared without spaces and line breaks: the page and the chat break the paragraphs differently.
+        func plain(_ s: String) -> String { s.filter { !$0.isWhitespace } }
+        let wanted = plain(letter)
+        guard !wanted.isEmpty else { return nil }
         for chat in chats where !chat.isPrivate {
-            if let message = chat.messages.last(where: { isLetter($0) && $0.text.contains(letter) }) { return message.id }
+            if let message = chat.messages.last(where: { isLetter($0) && plain($0.text).contains(wanted) }) { return message.id }
         }
         return nil
     }

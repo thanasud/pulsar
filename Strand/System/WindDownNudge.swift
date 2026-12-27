@@ -255,7 +255,7 @@ enum WindDownNudge {
 
     /// Whether the coach's evening letter takes the reminder's place: the coach is on and so is its evening letter.
     static var lettersReplaceNudge: Bool {
-        CoachFeaturePrefs.isEnabled && CoachDailyLetters.isEnabled(.evening)
+        CoachFeaturePrefs.isEnabled && CoachDailyLetters.isExpected(.evening)
     }
 
     /// Schedules again after the coach or its evening letter was switched, so the reminder comes back or goes.

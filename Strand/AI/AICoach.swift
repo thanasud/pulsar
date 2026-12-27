@@ -1360,7 +1360,7 @@ final class AICoachEngine: ObservableObject {
     /// Start a new conversation and switch to it. If the active one is already empty, reuse it rather
     /// than piling up blank threads.
     func newConversation() {
-        if let cur = activeConversation, cur.messages.isEmpty {
+        if let cur = activeConversation, cur.messages.isEmpty, !cur.isPrivate {
             stopReplyBeforeLeavingConversation()
             chartsByMessage = [:]
             cardsByMessage = [:]
@@ -3482,7 +3482,10 @@ final class AICoachEngine: ObservableObject {
         let stale = CoachBriefStamp.isStale(today: today)
         if !stale, let last = messages.last, LogicalDay.key(last.date) == today { return false }
         // The morning letter is the day's one morning text: opening the chat before it is written adds no second one.
-        if !stale, morningLetterIsToCome(today: today) { return false }
+        // A corrected night asks for a new one, but not while a letter is being written.
+        if Self.forgeNotesRunning ? CoachDailyLetters.isExpected(.morning) : !stale && morningLetterIsToCome(today: today) {
+            return false
+        }
         CoachBriefStamp.clearStale()
 
         // Don't plan a day on a night that hasn't settled. When the strap has not finished offloading,
@@ -3526,8 +3529,9 @@ final class AICoachEngine: ObservableObject {
     /// empty — otherwise the brief would append onto the user's last chat and could never be archived
     /// on its own. Mirrors `newConversation`'s summarise-on-leave and empty-reuse rules.
     private func startBriefThread() {
-        if let cur = activeConversation, cur.messages.isEmpty { return }
+        if let cur = activeConversation, cur.messages.isEmpty, !cur.isPrivate { return }
         if let leaving = activeConversationID { maybeSummarize(leaving) }
+        dropPrivateConversation(leaving: activeConversationID)
         let fresh = CoachConversation(title: String(localized: "Today's brief"))
         conversations.insert(fresh, at: 0)
         activeConversationID = fresh.id
@@ -3808,6 +3812,7 @@ final class AICoachEngine: ObservableObject {
         guard CoachFeaturePrefs.isEnabled else { return }
         let today = LogicalDay.key(Date())
         guard UserDefaults.standard.string(forKey: Self.lastCheckInDayKey) != today else { return }
+        if !sending { retireStaleConversationIfNeeded() }
         // The new design has one morning note, and it asks about yesterday itself; a check-in on top of it
         // would be a second morning message.
         if Self.writesTimelineNotes {
@@ -4323,6 +4328,7 @@ final class AICoachEngine: ObservableObject {
     func runCardAnalysisIfNeeded() async {
         guard let context = pendingCardContext else { return }
         guard !sending else { return }
+        retireStaleConversationIfNeeded()
         pendingCardContext = nil
         guard isConfigured, dataConsent else { return }
         // The card buttons hide themselves when a purpose is off; this catches a stale tap and any
@@ -5783,6 +5789,7 @@ final class AICoachEngine: ObservableObject {
     /// chat. The photo is saved once on device so Retry can send it again.
     func sendPhoto(_ pngBase64: String, question: String) async {
         guard CoachFeaturePrefs.isEnabled, acceptsPhotos, !sending, let key = resolvedKey else { return }
+        retireStaleConversationIfNeeded()
         clearError()
         let savedFile = Data(base64Encoded: pngBase64).flatMap { CoachChatAttachments.save($0, ext: "png") }
         let userMessage = ChatMessage(role: .user,

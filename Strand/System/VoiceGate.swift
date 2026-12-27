@@ -88,7 +88,7 @@ enum VoiceGate {
     @MainActor
     static func morningOwner(over voice: NotificationVoice, at date: Date = Date()) -> NotificationVoice? {
         var on: Set<NotificationVoice> = [voice]
-        if CoachFeaturePrefs.isEnabled, CoachDailyLetters.isEnabled(.morning) { on.insert(.morningLetter) }
+        if CoachFeaturePrefs.isEnabled, CoachDailyLetters.isExpected(.morning) { on.insert(.morningLetter) }
         if CoachBriefScheduler.isEnabled { on.insert(.coachBrief) }
         if CoachCheckIn.isEnabled { on.insert(.coachCheckIn) }
         if UserDefaults.standard.bool(forKey: TrainingGuidancePrefs.morningAdviceKey) { on.insert(.morningAdvice) }

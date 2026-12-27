@@ -96,7 +96,7 @@ enum CoachBriefScheduler {
 
     /// The morning letter (2026-12-12) took this brief's place: while it is on, the brief's time is the letter's
     /// earliest time and no separate brief is written.
-    static var replacedByLetter: Bool { CoachDailyLetters.isEnabled(.morning) }
+    static var replacedByLetter: Bool { CoachDailyLetters.isExpected(.morning) }
 
     /// Time-of-day to generate, minutes since local midnight. Clamped to a valid minute. Default 07:00.
     static var timeMinutes: Int {

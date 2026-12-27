@@ -76,17 +76,4 @@ class CoachStaleTranscriptSurfaceTest {
             vm.contains("conversationDay = LocalDate.now().toEpochDay()"),
         )
     }
-
-    /** The Apple half of the check above; excluded with the retired parity checks (app/build.gradle.kts). */
-    @Test
-    fun `the ios scheduled brief dates the transcript it creates`() {
-        val engine = body(
-            source("Strand/AI/AICoach.swift"),
-            "func surfaceScheduledBrief(",
-        )
-        assertTrue(
-            "surfaceScheduledBrief must set conversationDay",
-            engine.contains("conversationDay = Self.localEpochDay()"),
-        )
-    }
 }
