@@ -70,6 +70,31 @@ final class CoachDayChatTests: XCTestCase {
         XCTAssertEqual(CoachDayChat.forLetter([visible, morning], active: visible.id, now: at(13, 21)), nil)
     }
 
+    func testALetterLeavesAnArchivedChatAlone() {
+        let stored = chat(message(.assistant, at: at(12, 8), origin: .brief), archived: true)
+        XCTAssertNil(CoachDayChat.forLetter([stored], active: nil, now: at(12, 21)))
+    }
+
+    func testAStartShowsTheNewestChatWithSomethingInIt() {
+        let talk = chat(message(.user, at: at(11, 9)))
+        let stored = chat(message(.user, at: at(12, 9)), archived: true)
+        let start = CoachDayChat.atStart([talk, chat(updated: at(12, 10)), stored])
+        XCTAssertEqual(start.chats.map(\.id), [stored.id, talk.id])
+        XCTAssertEqual(start.active, talk.id)
+    }
+
+    /// A backup brings older talks back as archived chats with a summary and no messages; the coach's memory of them
+    /// went with the blank ones once.
+    func testAStartKeepsTheSummariesABackupBroughtBack() {
+        var digest = chat(updated: at(10, 9), archived: true)
+        digest.summary = "Talked about sleep."
+        let start = CoachDayChat.atStart([digest])
+        XCTAssertTrue(start.chats.contains { $0.id == digest.id })
+        XCTAssertEqual(start.chats.count, 2)
+        XCTAssertNotEqual(start.active, digest.id)
+        XCTAssertEqual(CoachDayChat.atStart([]).chats.count, 1)
+    }
+
     func testALetterIsFoundInTheChatThatHoldsIt() {
         let letter = message(.assistant, "Today's brief\n\nYou slept well.", at: at(12, 8), origin: .brief)
         let quoted = message(.user, "You slept well.", at: at(12, 9))

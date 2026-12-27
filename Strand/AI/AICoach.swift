@@ -1316,12 +1316,9 @@ final class AICoachEngine: ObservableObject {
 
         // Restore saved conversations (migrating a legacy single transcript on first run) so history
         // survives a relaunch. Start on the most-recent one, or a fresh empty conversation.
-        // A chat nothing was said in is not one to come back to: it would hide today's talk behind a blank page.
-        var restored = CoachConversationStore.load().filter { !$0.messages.isEmpty }
-        restored.sort { $0.updatedAt > $1.updatedAt }
-        if restored.isEmpty { restored = [CoachConversation()] }
-        self.conversations = restored
-        self.activeConversationID = restored.first?.id
+        let restored = CoachDayChat.atStart(CoachConversationStore.load())
+        self.conversations = restored.chats
+        self.activeConversationID = restored.active
 
         // Rebuild the in-memory chart artifacts for the active conversation from their snapshots.
         rebuildChartsForActive()
@@ -2113,6 +2110,8 @@ final class AICoachEngine: ObservableObject {
     /// message, with no network call — called once when the app opens via a tap on that notification.
     /// No-op if a conversation already exists, so it never duplicates into an active chat.
     func surfaceScheduledBrief(_ text: String) {
+        // A private chat is removed when the wearer leaves it, and the brief would go with it.
+        if messages.isEmpty, activeConversation?.isPrivate == true { newConversation() }
         guard messages.isEmpty else { return }
         appendMessage(ChatMessage(role: .assistant, text: "Today's brief\n\n" + text))
     }
@@ -3474,14 +3473,19 @@ final class AICoachEngine: ObservableObject {
     /// get their own.
     @discardableResult
     func startBriefIfNeeded() async -> Bool {
-        guard CoachFeaturePrefs.isEnabled else { return false }
+        // A brief that cannot be written opens no chat, and one never takes the place of a private chat.
+        guard CoachFeaturePrefs.isEnabled, isConfigured, dataConsent, activeConversation?.isPrivate != true else {
+            return false
+        }
         let today = LogicalDay.key(Date())
         guard CoachBriefStamp.lastBriefDay() != today else { return false }
         // A hand-corrected night invalidates the brief that was built on the old numbers. That re-run
         // has to get PAST the "this thread already has today's messages" gate below — the messages it
         // is replacing are exactly what would block it.
         let stale = CoachBriefStamp.isStale(today: today)
-        if !stale, let last = messages.last, LogicalDay.key(last.date) == today { return false }
+        // An older chat the wearer opened today counts as today's too.
+        if !stale, let last = messages.last?.date,
+           LogicalDay.key(max(last, conversationTouchedAt ?? last)) == today { return false }
         // The morning letter is the day's one morning text: opening the chat before it is written adds no second one.
         // A corrected night asks for a new one, but not while a letter is being written.
         if Self.forgeNotesRunning ? CoachDailyLetters.isExpected(.morning) : !stale && morningLetterIsToCome(today: today) {

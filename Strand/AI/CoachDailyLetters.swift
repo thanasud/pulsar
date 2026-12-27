@@ -435,10 +435,8 @@ extension AICoachEngine {
             updateConversation(convo.id) { $0.messages[mIdx] = message }
         } else {
             // The wearer may have asked something meanwhile: the letter comes after that answer, not into it.
-            while sending, let running = sendTask {
-                await running.value
-                if sendTask == running { break }
-            }
+            // Watched rather than awaited: a card's read is not a `sendTask`. Three minutes at most.
+            for _ in 0..<600 where sending { try? await Task.sleep(nanoseconds: 300_000_000) }
             message = ChatMessage(role: .assistant, text: messageText, origin: kind == .morning ? .brief : .evening)
             appendLetter(message, now: now)
         }
@@ -492,12 +490,25 @@ enum CoachDayChat {
         return LogicalDay.key(latest) < LogicalDay.key(now) && now.timeIntervalSince(latest) > stillTalking
     }
 
+    /// The chats a start of the app keeps, newest first, and the one it shows. A chat nothing was said in would hide
+    /// today's talk behind a blank page, so it goes; one with a summary is an older talk a backup brought back, and
+    /// stays. What is archived is never the one shown.
+    static func atStart(_ saved: [CoachConversation]) -> (chats: [CoachConversation], active: UUID) {
+        var chats = saved.filter { !$0.messages.isEmpty || $0.summary?.isEmpty == false }
+            .sorted { $0.updatedAt > $1.updatedAt }
+        if let shown = chats.first(where: { !$0.archived && !$0.messages.isEmpty }) { return (chats, shown.id) }
+        let fresh = CoachConversation()
+        chats.insert(fresh, at: 0)
+        return (chats, fresh.id)
+    }
+
     /// The chat a daily letter belongs to: the one that holds today's other letter, else the visible one when it is empty
     /// or from today. Never a private chat, never an older one; nil asks for a new chat.
     static func forLetter(_ chats: [CoachConversation], active: UUID?, now: Date) -> UUID? {
         let today = LogicalDay.key(now)
         if let held = chats.first(where: { chat in
-            !chat.isPrivate && chat.messages.contains { isLetter($0) && LogicalDay.key($0.date) == today }
+            !chat.isPrivate && !chat.archived
+                && chat.messages.contains { isLetter($0) && LogicalDay.key($0.date) == today }
         }) { return held.id }
         guard let chat = chats.first(where: { $0.id == active }), !chat.isPrivate,
               chat.messages.last.map({ LogicalDay.key($0.date) == today }) ?? true else { return nil }
