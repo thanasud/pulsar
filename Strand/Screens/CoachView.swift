@@ -461,14 +461,16 @@ struct CoachView: View {
     /// The chat's title: a named conversation wins, else the coach's own name.
     private var headerTitle: String {
         coach.activeConversation?.title.isEmpty == false
-            ? Self.shownTitle(coach.activeConversation!.title)
+            ? Self.shownTitle(coach.activeConversation!)
             : identityStore.identity.name
     }
 
     /// A conversation's title as shown. The engine stores the English placeholder "New chat" for a chat nobody
-    /// named yet; shown as stored it read English in every other language.
-    static func shownTitle(_ stored: String) -> String {
-        stored.isEmpty || stored == "New chat" ? String(localized: "New chat") : stored
+    /// named yet; shown as stored it read English in every other language. A chat with only the coach's letters in it is
+    /// not a new one.
+    static func shownTitle(_ chat: CoachConversation) -> String {
+        guard chat.title.isEmpty || chat.title == "New chat" else { return chat.title }
+        return chat.messages.isEmpty ? String(localized: "New chat") : String(localized: "Daily letters")
     }
 
     private var isPrivateChat: Bool { coach.activeConversation?.isPrivate == true }
@@ -567,7 +569,7 @@ struct CoachView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .accessibilityLabel(coach.activeConversation?.title.isEmpty == false
-                                 ? Self.shownTitle(coach.activeConversation!.title)
+                                 ? Self.shownTitle(coach.activeConversation!)
                                  : String(localized: "\(identityStore.identity.name), your coach"))
             .accessibilityHint(Text("Coach settings"))
 

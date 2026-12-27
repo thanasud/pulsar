@@ -43829,6 +43829,10 @@
   "Save %lld readings": {
    "new": true,
    "th": "บันทึก %lld ค่า"
+  },
+  "Daily letters": {
+   "new": true,
+   "th": "จดหมายประจำวัน"
   }
  },
  "StrandiOS/Resources/AppShortcuts.xcstrings": {
