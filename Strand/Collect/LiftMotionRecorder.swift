@@ -221,4 +221,53 @@ final class LiftMotionRecorder {
     private func log(_ line: String) { logLine(line) }
 
     private static func sessionId(_ draftId: UUID) -> String { "lift-\(draftId.uuidString)" }
+
+    /// Closed `lift-` windows only. An open capture and any raw-data session stay out.
+    static func finishedRecordingIds() -> [String] {
+        ImuSessionFileStore.shared.finishedWindowIds(prefix: "lift-")
+    }
+
+    static func finishedByteCount() -> Int64 {
+        let store = ImuSessionFileStore.shared
+        var bytes: Int64 = 0
+        for id in store.finishedWindowIds(prefix: "lift-") {
+            bytes += store.byteSize(id)
+            if let url = labelFileURL(id),
+               let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize {
+                bytes += Int64(size)
+            }
+        }
+        return bytes
+    }
+
+    /// Zip paths `<id>/<file>` for labels and `.imus` of finished recordings. The caller reads the bytes.
+    static func finishedFiles() -> [(name: String, url: URL)] {
+        let store = ImuSessionFileStore.shared
+        var files: [(String, URL)] = []
+        for id in store.finishedWindowIds(prefix: "lift-") {
+            if let label = labelFileURL(id), FileManager.default.fileExists(atPath: label.path) {
+                files.append(("\(id)/\(label.lastPathComponent)", label))
+            }
+            for url in store.fileURLs(id) {
+                files.append(("\(id)/\(url.lastPathComponent)", url))
+            }
+        }
+        return files
+    }
+
+    static func deleteFinishedRecordings() {
+        let store = ImuSessionFileStore.shared
+        for id in store.finishedWindowIds(prefix: "lift-") {
+            guard store.deleteFiles(id) else { continue }
+            store.remove(id: id)
+            if let url = labelFileURL(id) { try? FileManager.default.removeItem(at: url) }
+        }
+    }
+
+    static func labelFileURL(_ id: String) -> URL? {
+        guard let base = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                       appropriateFor: nil, create: false) else { return nil }
+        return base.appendingPathComponent("OpenWhoop/LiftLabels", isDirectory: true)
+            .appendingPathComponent("\(id).json")
+    }
 }

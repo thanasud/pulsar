@@ -117,6 +117,10 @@ final class ImuSessionFileStore {
         windows().filter { $0.to == nil && $0.id.hasPrefix(prefix) }.map(\.id)
     }
 
+    func finishedWindowIds(prefix: String) -> [String] {
+        windows().filter { $0.to != nil && $0.id.hasPrefix(prefix) }.map(\.id)
+    }
+
     func exportSegments(_ id: String, from: Int, to: Int) -> [ExportSegment] {
         flushSession(id)
         let records = Dictionary(grouping: readRecords(id, from: from, to: to, includePending: false), by: \.ts)

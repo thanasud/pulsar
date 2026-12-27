@@ -1543,6 +1543,124 @@ private struct SettingsPageContent: View, Equatable {
             .accessibilityHint("Stops the screen dimming while a workout is recording")
     }
 
+    /// Share and delete see finished `lift-` recordings only. The bytes are read off the main actor.
+    private struct TrainingMotionSettings: View {
+        var grouped: Bool
+        @AppStorage(TrainingPreferences.recordMotionKey) private var recordMotion = false
+        @State private var count = 0
+        @State private var sizeText = ""
+        @State private var confirmDelete = false
+
+        var body: some View {
+            Group {
+                if grouped {
+                    SettingsListGroup(title: "Motion",
+                                      info: Text("Saves the strap's motion with each ticked set, so Pulsar can learn your exercises. Uses more strap battery.")) {
+                        recordToggle
+                        if count > 0 {
+                            shareButton
+                            deleteButton
+                        }
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        header
+                        recordToggle
+                        Text("Saves the strap's motion with each ticked set, so Pulsar can learn your exercises. Uses more strap battery.")
+                            .settingsCaption()
+                        if count > 0 {
+                            hairline
+                            shareButton
+                            hairline
+                            deleteButton
+                        }
+                    }
+                }
+            }
+            .onAppear(perform: reload)
+            .confirmationDialog("Delete all motion recordings?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete recordings", role: .destructive) {
+                    LiftMotionRecorder.deleteFinishedRecordings()
+                    reload()
+                }
+                Button("Cancel", role: .cancel) {}
+            }
+        }
+
+        private var header: some View {
+            Text("Motion")
+                .font(StrandFont.overline)
+                .tracking(StrandFont.overlineTracking)
+                .foregroundStyle(StrandPalette.textTertiary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, NoopMetrics.space2)
+                .padding(.bottom, NoopMetrics.space1)
+                .accessibilityAddTraits(.isHeader)
+        }
+
+        private var recordToggle: some View {
+            Toggle(isOn: $recordMotion) { label("Record motion while lifting", "waveform") }
+        }
+
+        private var shareButton: some View {
+            Button(action: share) {
+                HStack {
+                    label("Share recordings", "square.and.arrow.up")
+                    Spacer(minLength: 8)
+                    Text(countLine)
+                        .font(SettingsRowFont.value)
+                        .foregroundStyle(StrandPalette.textSecondary)
+                }
+            }
+            .buttonStyle(.plain)
+        }
+
+        private var deleteButton: some View {
+            Button { confirmDelete = true } label: { label("Delete recordings", "trash") }
+                .buttonStyle(.plain)
+        }
+
+        private var countLine: String {
+            String(format: String(localized: "%lld recordings, %@"), locale: AppLanguage.activeLocale,
+                   Int64(count), sizeText)
+        }
+
+        @ViewBuilder private func label(_ title: LocalizedStringKey, _ symbol: String) -> some View {
+            if grouped {
+                SettingsRowLabel(icon: SettingsIcon(symbol), title: Text(title))
+            } else {
+                Label(title, systemImage: symbol)
+            }
+        }
+
+        private var hairline: some View {
+            Rectangle()
+                .fill(StrandPalette.hairline.opacity(0.38))
+                .frame(height: 0.5)
+                .padding(.vertical, NoopMetrics.space1)
+        }
+
+        private func reload() {
+            count = LiftMotionRecorder.finishedRecordingIds().count
+            sizeText = ByteCountFormatter.string(fromByteCount: LiftMotionRecorder.finishedByteCount(), countStyle: .file)
+        }
+
+        private func share() {
+            let files = LiftMotionRecorder.finishedFiles()
+            Task {
+                let entries: [FileExport.BundleEntry] = await Task.detached(priority: .userInitiated) {
+                    files.compactMap { file in
+                        guard let data = try? Data(contentsOf: file.url) else { return nil }
+                        return FileExport.BundleEntry(name: file.name, data: data)
+                    }
+                }.value
+                guard !entries.isEmpty else { return }
+                await FileExport.exportBundle(entries: entries,
+                                              suggestedName: FileExport.timestampedName("lift-motion", ext: "zip"))
+            }
+        }
+    }
+
     /// The new design's training page: each sub-group keeps its header, and every explained setting is its own
     /// card with its explanation as the footer under it. Settings without an explanation share one card.
     private var trainingGroups: some View {
@@ -1607,6 +1725,7 @@ private struct SettingsPageContent: View, Equatable {
                                title: "Available equipment",
                                route: .equipment)
             }
+            TrainingMotionSettings(grouped: true)
             Text("Body weight, distance and temperature units are under Language & Units.")
                 .settingsCaption()
                 .padding(.horizontal, 6)
@@ -1689,6 +1808,8 @@ private struct SettingsPageContent: View, Equatable {
                 trainingKeepScreenOnToggle
                 Text("Keeps the display awake only while a workout is recording. This uses more battery and leaves the unlocked screen visible.")
                     .settingsCaption()
+                rowDivider
+                TrainingMotionSettings(grouped: false)
                 rowDivider
                 Text("Body weight, distance and temperature units are under Language & Units.")
                     .settingsCaption()

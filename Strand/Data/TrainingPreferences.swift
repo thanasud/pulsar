@@ -36,6 +36,8 @@ enum TrainingPreferences {
     static let hapticsKey = "training.timerHaptics"
     static let timerFeedbackKey = "training.timerFeedback"
     static let strapDoubleTapKey = "training.strapDoubleTapLogsSet"
+    /// Same key `LiftMotionRecorder` reads. Absent means off.
+    static let recordMotionKey = "training.recordMotionWhileLifting"
     /// Set once the strap double-tap tip in a running session is dismissed or a set is logged from the strap.
     static let strapTapTipDoneKey = "training.strapTapTipDone"
     static let weekStartKey = "training.weekStartsOn"
@@ -83,6 +85,9 @@ enum TrainingPreferences {
     /// the gesture back to the configured double-tap action for the whole session.
     static var strapDoubleTapLogsSet: Bool {
         UserDefaults.standard.object(forKey: strapDoubleTapKey) as? Bool ?? true
+    }
+    static var recordMotionWhileLifting: Bool {
+        UserDefaults.standard.bool(forKey: recordMotionKey)
     }
     static var weekStart: TrainingWeekStart {
         TrainingWeekStart(rawValue: UserDefaults.standard.string(forKey: weekStartKey) ?? "") ?? .monday
