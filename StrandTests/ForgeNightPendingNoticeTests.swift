@@ -1,4 +1,5 @@
 import XCTest
+import StrandAnalytics
 @testable import Strand
 
 /// The Today notice for a night that is still being scored: its words come from the one resolver both
