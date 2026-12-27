@@ -29,7 +29,20 @@ enum AppPages {
         var isAction: Bool { [.arrangeToday, .trainingSettings, .foodData, .addSleep].contains(self) }
     }
 
-    enum Tab: String, CaseIterable { case today, training, nutrition, sleep, health }
+    enum Tab: String, CaseIterable {
+        case today, training, nutrition, sleep, health
+
+        /// The tab bar's own name.
+        var title: String {
+            switch self {
+            case .today: return String(localized: "Today")
+            case .training: return String(localized: "Training")
+            case .nutrition: return String(localized: "Nutrition")
+            case .sleep: return String(localized: "Sleep")
+            case .health: return String(localized: "Health")
+            }
+        }
+    }
 
     /// The topic whose colour a row's symbol takes, and a free hue where its group already shows that colour. The names
     /// are `MenuTopic`'s and `AppleInspiredColorRole`'s (`MenuHue` on Android).

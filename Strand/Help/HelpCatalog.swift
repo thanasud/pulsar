@@ -248,9 +248,30 @@ enum HelpCatalog {
         from this guide in one or two sentences and never describe a screen or button that is not in it. If \
         one topic fits, end the reply with a line holding only [[show:TOPIC]] with that topic's id, so the app \
         can offer a button that leads there. Use at most one such line and only for questions about the app, \
-        never for health advice.
+        never for health advice. PAGES names every page. You may cite a page from that list.
         \(list)
+        \(pagesBlock)
         """
+    }
+
+    /// Page names for the coach, one line per tab, from `AppPages`. Actions and pages off by default are
+    /// left out. Apple Health and Siri are left out of the shared core. This block alone stays under
+    /// 2,500 characters.
+    static var pagesBlock: String {
+        let switches = AppPages.Switches()
+        var lines = [String(localized: "PAGES")]
+        var inATab = Set<AppPages.ID>()
+        for tab in AppPages.Tab.allCases {
+            let ids = AppPages.list(tab, switches).flatMap(\.rows).map(\.id).filter { !$0.isAction }
+            inATab.formUnion(ids)
+            lines.append("\(tab.title): \(ids.map { AppPages.title($0) }.joined(separator: ", "))")
+        }
+        var search = AppPages.searchable(switches).filter { !inATab.contains($0) }
+        #if NOOP_CORE
+        search.removeAll { $0 == .appleHealth || $0 == .siri }
+        #endif
+        lines.append("\(String(localized: "Search")): \(search.map { AppPages.title($0) }.joined(separator: ", "))")
+        return lines.joined(separator: "\n")
     }
 
     /// Splits a coach reply into the text to show and the topic its marker names. The marker is removed even
