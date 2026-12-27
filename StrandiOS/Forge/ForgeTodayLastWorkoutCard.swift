@@ -37,7 +37,7 @@ struct ForgeLastWorkoutCard: View {
                         .font(ForgeFont.rowLabel).foregroundStyle(ForgeColor.text)
                         .lineLimit(2).multilineTextAlignment(.leading)
                 }
-                Text(verbatim: LiquidTodayView.workoutDayText(start) + " "
+                Text(verbatim: WorkoutDayText.text(start) + " "
                      + start.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale)))
                     .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
             }

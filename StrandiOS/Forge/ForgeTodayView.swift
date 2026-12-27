@@ -174,7 +174,7 @@ struct ForgeTodayView: View {
         /// The one line under the rings (`TodayStateLine`): what state today is in, or nil on an ordinary day.
         var stateLine: String?
         /// The rings hold figures to draw: read in this visit, or the last known ones from the cache while the first
-        /// read runs (Forge round 2026-12-17, item 5). `loaded` still says the whole page was read.
+        /// read runs (Forge round 2026-12-17, item 5). `timelineLoaded` still says the whole page was read.
         var ringsReady = false
         /// Today's own Charge, nil when the ring carries, calibrates or is empty: the one an Effort target is read from.
         var ownCharge: Double?
@@ -193,7 +193,7 @@ struct ForgeTodayView: View {
         let guidance = repo.trainingGuidance
         let todayKey = Repository.logicalDayKey(Date())
         let input = ProtoTodayInput(rings: AnyView(hero), charge: chargeScore, effort: effortScore,
-                                    rest: snapshot.loaded ? snapshot.rest : nil, loaded: snapshot.loaded,
+                                    rest: snapshot.scoresLoaded ? snapshot.rest : nil, loaded: snapshot.scoresLoaded,
                                     adviceTitle: guidance.map { TrainingGuidanceText.headline($0.advice) },
                                     adviceReason: guidance.map { TrainingGuidanceText.reason($0.advice) },
                                     add: AnyView(addMenu), onProfile: onProfile, onCoach: onCoach,
@@ -232,12 +232,6 @@ struct ForgeTodayView: View {
                                          subtitle: Repository.logicalDay(Date()).formatted(
                                              .dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(AppLanguage.activeLocale)),
                                          showsStatus: true,
-                                         onDate: {
-                                             withAnimation(.snappy) { dayOpen = true }
-                                             withAnimation(NoopMotion.gated(StrandMotion.gentle, reduced: reduceMotion)) {
-                                                 proxy.scrollTo("forge-today-timeline", anchor: .top)
-                                             }
-                                         },
                                          onProfile: onProfile) {
                             // Bell, add, coach, then the profile (owner 2026-11-28).
                             if ForgeProto.today {
@@ -303,7 +297,7 @@ struct ForgeTodayView: View {
                             // a frame holds them together and parts them from a photo behind.
                             if ForgeProto.today {
                                 // Design prototype: the verdict in words, then the rings free on the picture.
-                                ForgeProtoVerdict(charge: chargeScore, loaded: snapshot.loaded)
+                                ForgeProtoVerdict(charge: chargeScore, loaded: snapshot.scoresLoaded)
                                     .padding(.top, 8)
                                 VStack(spacing: 8) {
                                     hero.scaleEffect(1.06).padding(.vertical, 10)
@@ -410,13 +404,13 @@ struct ForgeTodayView: View {
             // A kept read of another strap is never shown: the page starts over as on a cold start.
             if !ForgeTodayMemory.matches(deviceId: repo.deviceId) {
                 ForgeTodayMemory.forget()
-                if snapshot.loaded || snapshot.ringsReady { snapshot = Snapshot() }
+                if snapshot.scoresLoaded || snapshot.ringsReady { snapshot = Snapshot() }
             }
             // The last known rings at once on a cold start, while the first read runs (item 5).
             if !snapshot.ringsReady, let cached = ForgeTodayRingsCache.load(day: Repository.logicalDayKey(Date())) {
                 snapshot = cached
             }
-            if let wait = ForgeTodayReload.wait(before: .dataChanged, loaded: snapshot.loaded) {
+            if let wait = ForgeTodayReload.wait(before: .dataChanged, loaded: snapshot.scoresLoaded) {
                 try? await Task.sleep(for: wait)
                 guard !Task.isCancelled else { return }
             }
@@ -2786,7 +2780,7 @@ struct ForgeTodayView: View {
 
     /// Reads the line again on the strap clock's tick, over the last full read's rings.
     private func refreshStateLine() async {
-        guard snapshot.loaded, let inputs = lastStateInputs.value else { return }
+        guard snapshot.scoresLoaded, let inputs = lastStateInputs.value else { return }
         let line = await stateLine(inputs)
         if line != snapshot.stateLine {
             snapshot.stateLine = line

@@ -209,6 +209,31 @@ struct ForgeHealthView: View {
         .padding(.horizontal, NoopMetrics.space1)
     }
 
+    /// The first vital outside the range, using the same comparison as the Heart page.
+    private func offRangeCard(_ r: BodyVitalReading) -> some View {
+        let snapshot = vitals.snapshot
+        let recency = snapshot?.recency(r.key)
+        let date = snapshot.flatMap {
+            ForgeVitalsReadout.recencyLine($0.recency(r.key), todayKey: $0.todayKey)
+        }
+        return VStack(alignment: .leading, spacing: 10) {
+            ForgeVitalBandRow(reading: r, band: snapshot?.bands[r.key],
+                              recencyLine: date ?? (recency == .lastNight ? String(localized: "Last night") : nil),
+                              isAlert: true)
+            if coachFeatureEnabled {
+                FlowRows(spacing: 8) {
+                    ForgeChip(title: String(localized: "What's causing it?")) {
+                        onAsk(String(localized: "My \(r.label) was outside my usual range last night. What could be causing it?"))
+                    }
+                    ForgeChip(title: String(localized: "Should I rest?")) {
+                        onAsk(String(localized: "My \(r.label) was outside my usual range last night. Should I rest or train lighter today?"))
+                    }
+                }
+            }
+        }
+        .forgeCard(radius: ForgeRadius.card, padding: 16)
+    }
+
     /// The last seven days' Charge, Effort and Rest as small stacked rings under the name of the page they open:
     /// the week is the near end of Trends, so the card is its door rather than a second list row beside it.
     private var weekInRings: some View {

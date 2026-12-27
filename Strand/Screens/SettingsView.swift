@@ -1204,6 +1204,19 @@ struct SettingsPageContent: View, Equatable {
     var rowDivider: some View { SettingsRowDivider() }
 }
 
+/// The hairline between two rows of a Settings card. The new design's card draws its own lines between rows,
+/// so this draws nothing there.
+struct SettingsRowDivider: View {
+    var body: some View {
+        if NoopVisualStyle.skin != .forge {
+            Rectangle()
+                .fill(StrandPalette.hairline.opacity(0.38))
+                .frame(height: 0.5)
+                .padding(.vertical, 4)
+        }
+    }
+}
+
 // MARK: - Page routing
 
 /// Opens a Settings page. Most pages are cards inside `SettingsView`; six are complete screens of their

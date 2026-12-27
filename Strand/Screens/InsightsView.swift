@@ -298,7 +298,7 @@ struct InsightsView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.bottom, sectionGap)
-                } else if !fromJournal {
+                } else {
                     effectsSection
                 }
                 activityCostSection

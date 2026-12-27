@@ -1188,16 +1188,22 @@ struct ForgeWhatWorksCard: View {
         async let foodRead: [WhatWorksFeed.CarbIntake] = Self.carbs(repo: repo, today: today)
         let ids = Set(history.workouts.flatMap { $0.exercises.compactMap(\.templateId) })
         let offset = TimeZone.current.secondsFromGMT()
-        let lifts = ids.map { StrengthSession.exerciseHistory(templateId: $0, workouts: history.workouts,
-                                                              templates: history.templates, tzOffsetSeconds: offset) }
-        let journal = await journalRead.filter(\.answeredYes)
-            .map { (day: $0.day, question: $0.question, notes: $0.notes) }
-        let cardio = CardioSession.sessions(await workoutsRead, tzOffsetSeconds: offset)
+        let entries = await journalRead
+        let workouts = await workoutsRead
         let carbs = await foodRead
+        // A year of workouts against the journal: worked out away from the page, so the tab keeps scrolling.
+        let history = history
+        let found = await Task.detached(priority: .userInitiated) {
+            let lifts = ids.map { StrengthSession.exerciseHistory(templateId: $0, workouts: history.workouts,
+                                                                  templates: history.templates, tzOffsetSeconds: offset) }
+            let journal = entries.filter(\.answeredYes).map { (day: $0.day, question: $0.question, notes: $0.notes) }
+            return WhatWorksFeed.displayOrder(WhatWorksFeed.findings(
+                days: days, journal: journal, lifts: lifts,
+                cardio: CardioSession.sessions(workouts, tzOffsetSeconds: offset),
+                carbs: carbs, tzOffsetSeconds: offset, today: today))
+        }.value
         guard !Task.isCancelled else { return }
-        findings = WhatWorksFeed.displayOrder(WhatWorksFeed.findings(days: days, journal: journal, lifts: lifts,
-                                                                      cardio: cardio, carbs: carbs,
-                                                                      tzOffsetSeconds: offset, today: today))
+        findings = found
         ForgeLastValues.keep(findings, ForgeLastValues.dayKey("training.whatWorks"))
     }
 

@@ -832,14 +832,7 @@ struct JournalCatalogSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         JournalOverline(text: rows[0].categoryName, symbol: JournalTint.symbol(category),
                                         hue: JournalTint.menuRole(category))
-                        NoopCard(padding: 12) {
-                            VStack(spacing: 0) {
-                                ForEach(Array(rows.enumerated()), id: \.element.id) { index, entry in
-                                    if index > 0 { Divider().overlay(StrandPalette.hairline) }
-                                    catalogRow(entry)
-                                }
-                            }
-                        }
+                        rowCard(rows)
                     }
                 }
             }

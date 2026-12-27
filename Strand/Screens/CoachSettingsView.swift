@@ -1058,7 +1058,7 @@ struct CoachSettingsView: View {
     }
 
     /// The level the pickers show, on both sides of the key.
-    private var shownAccessMode: CoachDataAccessMode {
+    var shownAccessMode: CoachDataAccessMode {
         CoachDataAccessMode.shown(for: coach.toolConsent.enabled, expertChosen: dataAccessExpertMode)
     }
 

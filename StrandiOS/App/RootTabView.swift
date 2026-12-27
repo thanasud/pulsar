@@ -158,7 +158,6 @@ struct RootTabView: View {
                 let sub: [String: ForgeSettingsRoute] = [
                     "settings-strap": .strap, "settings-devices": .devicesSources, "settings-scores": .scoringGuide,
                     "settings-alerts": .alerts, "settings-look": .look, "settings-data": .data, "settings-help": .help,
-                    "allfeatures": .allFeatures,
                 ]
                 var paths = Array(repeating: NavigationPath(), count: Self.tabPathCount)
                 if let route = sub[args[i + 1].lowercased()] { paths[4].append(route) }
@@ -325,135 +324,9 @@ struct RootTabView: View {
     /// route keeps its index) and only changes what tag 1 shows (Health instead of Trends) and its place.
     private var tabOrder: [Int] { forgeDesign ? [0, 2, Self.forgeNutritionTag, 3, 1] : [0, 1, 2, 3, 4] }
 
+    // The page in two halves: as one expression the compiler could not type-check it.
     var body: some View {
-        // The platform tab bar drives navigation. NOOP drew its own floating bar for one reason — a
-        // native TabView can't host a centre item that overflows the bar, and the signature gold FAB
-        // sat there. That FAB has since moved to the top-right of each screen's header, which left a
-        // custom bar doing exactly what the native one does, minus the system's safe-area handling,
-        // Dynamic Type and (on iOS 26) Liquid Glass. Reverting to native also stops this shell
-        // diverging from upstream, which is where the duplicated-bar merge damage came from.
-        //
-        // The ZStack stays for the draggable CoachFloatingButton below, which still floats over
-        // every tab.
-        // What the Forge cards kept in memory belongs to the strap it was read for (`ForgeLastValues`).
-        let _ = ForgeLastValues.follow(repo)
-        ZStack(alignment: .bottom) {
-            Group {
-                if forgeDesign {
-                    forgeTabView
-                        .onReceive(sessionCoverChanges) { sessionCovers = $0 }
-                } else {
-                    TabView(selection: nativeTabSelection) {
-                        tab(TodayView().safeAreaInset(edge: .bottom, spacing: 0) { AnalysisUpdateBanner() }, "Today", "square.grid.2x2", path: $tabPaths[0], scrollSignal: scrollTop[0]).environment(\.dashboardIsActive, selectedTab == 0).tag(0)
-                        tab(TrendsView(), "Trends", "chart.line.uptrend.xyaxis", path: $tabPaths[1], scrollSignal: scrollTop[1]).environment(\.dashboardIsActive, selectedTab == 1).tag(1)
-                        tab(TrainingHubView(), "Training", "dumbbell.fill", path: $tabPaths[2], scrollSignal: scrollTop[2]).environment(\.dashboardIsActive, selectedTab == 2).tag(2)
-                        tab(SleepView(), "Sleep", "bed.double", path: $tabPaths[3], scrollSignal: scrollTop[3]).environment(\.dashboardIsActive, selectedTab == 3).tag(3)
-                        moreTab(path: $tabPaths[4], scrollSignal: scrollTop[4]).environment(\.dashboardIsActive, selectedTab == 4).tag(4)
-                    }
-                }
-            }
-            // Overview Dashboard mockup fidelity (2026-08-31): the active tab reads green, not the
-            // configurable Accent colour. `.tint()` colours the whole bar uniformly — there is no native
-            // per-tab-item override — so this is deliberately a global change across all four tabs.
-            // The redesign tints with its own accent (copper in light, gold in dark).
-            .tint(forgeDesign ? ForgeColor.tabTint(forgeOpenTab) : StrandPalette.chargeColor)
-            // Shared cards rest on their fill alone under the redesign, as its own cards do.
-            .environment(\.noopQuietCardRims, forgeDesign)
-            // #1841: the same "Hide bar when scrolling" preference the macOS settings screen exposes.
-            // Here the system owns the behaviour — iOS 26's tab bar MINIMISES to a pill on scroll down
-            // rather than sliding away entirely, so this is the platform's read of the same intent.
-            .noopTabBarAutoHide(bottomBarAutoHide)
-            // Swipe left/right anywhere to move between tabs (2026-07-02), but ONLY while the current
-            // tab is at its root. Attaching this ancestor drag gesture unconditionally defeated the
-            // edge-restriction of a pushed NavigationStack screen's native interactive-pop gesture —
-            // any More-tab subscreen (Settings, Devices, …) became draggable/rubber-banding from
-            // anywhere, not just the left edge (#519). Disabling the recognizer once a push is active,
-            // rather than just gating the onEnded action, is what stops the interference: the action
-            // never runs early enough, because the recognizer competes during recognition.
-            //
-            // The mask does that WITHOUT changing view identity. #519 attached the gesture through a
-            // conditional ViewModifier, which put the two states in separate _ConditionalContent
-            // branches — and since this condition toggles on every push and pop, each navigation
-            // rebuilt the whole TabView subtree and could reset @State inside the tab roots (scroll
-            // offsets, chart ranges, expanded sections). `including:` keeps one view type in both
-            // states, so nothing is torn down.
-            //
-            // The mask MUST be `.subviews`, not `.none`. `.subviews` means "enable the subview
-            // hierarchy's gestures, disable the added one" — exactly this requirement. `.none` disables
-            // the subview hierarchy TOO, which on a pushed screen would take out scrolling, taps and the
-            // interactive-pop itself: far worse than the bug being fixed.
-            .simultaneousGesture(
-                tabSwipeGesture,
-                including: tabSwipeEnabled && selectedTab != 0 && tabPaths.indices.contains(selectedTab) && tabPaths[selectedTab].isEmpty ? .all : .subviews
-            )
-            // The minimized running workout, above the tab bar on every tab.
-            .activeSessionMiniBar()
-
-            // Draggable floating Coach button — an alternative entry to the Today banner, honouring the
-            // user's Coach-entry preference. Floats over every tab; a tap opens the chat. The redesign has
-            // the coach in every main page's header instead (`ForgeCoachButton`), so it is not shown there.
-            if coachFeatureEnabled, coachUIEnabled, coachFloatingButtonEnabled, !forgeDesign {
-                CoachFloatingButton(isPresented: $showCoach)
-            }
-        }
-        .coachCover(isPresented: $showCoach, coach: coach, halfSheet: forgeDesign)
-        // Tab and page survive a restart (navigation round 2026-12-17). A launch that names its own tab or page (the
-        // screenshot harness) keeps it.
-        .onAppear {
-            guard !shellRestored else { return }
-            shellRestored = true
-            let args = CommandLine.arguments
-            guard forgeDesign, !args.contains("--demo-tab"), !args.contains("--demo-route") else { return }
-            if [0, 1, 2, 3, Self.forgeNutritionTag].contains(storedTab) { selectedTab = storedTab }
-            tabPaths = ForgeShellMemory.decode(storedPaths, into: tabPaths)
-        }
-        .onChange(of: selectedTab) { _, tab in if shellRestored, tab != 4 { storedTab = tab } }
-        .onChange(of: tabPaths) { _, paths in if shellRestored { storedPaths = ForgeShellMemory.encode(paths) } }
-        .environment(\.forgeOpenCoach, pageCoachOpener)
-        // The plus in every tab's header (decision 11) opens the same Add entry sheet as Today's.
-        .environment(\.forgeOpenLog, ForgeLogOpener {
-            NoopSignposts.plusSheetBegan()
-            withAnimation(Self.sheetEase) { quickAction = .forgeLog }
-        })
-        .confirmationDialog("Let the coach use your data for this?",
-                            isPresented: Binding(get: { pendingAsk != nil }, set: { if !$0 { pendingAsk = nil } }),
-                            titleVisibility: .visible) {
-            Button("Allow and ask") { sendPendingAsk(withData: true) }
-            Button("Ask without my data") { sendPendingAsk(withData: false) }
-            Button("Cancel", role: .cancel) { pendingAsk = nil }
-        } message: {
-            Text("Data sharing is off, so the coach only sees your question. Allowing it sends a short summary of your relevant metrics to your provider when you ask. You can turn it off again in Coach settings.")
-        }
-        .activeSessionPresentation()
-        .task { await session.restoreIfNeeded() }
-        // A quick-action sheet (Live, Start workout) may still be up when a session asks to present.
-        // iOS cannot stack the session's cover or dialog on top of it, so close the sheet first and
-        // re-issue the request once it has gone.
-        .onReceive(session.$isPresented.removeDuplicates()) { presented in
-            guard presented, quickAction != nil || moment != nil else { return }
-            session.isPresented = false
-            closeSheets { session.present() }
-        }
-        .onReceive(session.$isChoosingStrengthStart.removeDuplicates()) { choosing in
-            guard choosing, quickAction != nil || moment != nil else { return }
-            session.isChoosingStrengthStart = false
-            closeSheets { session.isChoosingStrengthStart = true }
-        }
-        .onReceive(session.$pendingStart.map { $0 != nil }.removeDuplicates()) { pending in
-            guard pending, quickAction != nil || moment != nil, let request = session.pendingStart else { return }
-            session.pendingStart = nil
-            closeSheets { session.pendingStart = request }
-        }
-        .task(id: shellScenePhase) {
-            // Backup & Sync: the daily catch-up, on every return to the foreground and never in the background,
-            // where iOS stops a whole-store ZIP halfway (`FolderBackup.catchUpIfDue`). Detached + utility priority
-            // so it never blocks the screen; gated on the auto toggle (default OFF). (Must-fix #4.)
-            guard shellScenePhase == .active else { return }
-            let backupRepo = repo
-            Task.detached(priority: .utility) {
-                await FolderBackup.catchUpIfDue(checkpoint: { await backupRepo.checkpointForBackup() })
-            }
-        }
+        shell
         // Quick-action sheet presents with the calm easing (~0.42s) per the README sheet spec —
         // the easing is applied where `quickAction` is set (see `presentQuickAction`), keeping the
         // animation scoped to the sheet rather than the whole shell.
@@ -470,13 +343,7 @@ struct RootTabView: View {
         .modifier(SelfOpeningWindows(moment: $moment, letter: $poppedLetter, isReady: homeScreenQuickActionsEnabled,
                                      isClear: { nothingPresented }, repo: model.repo))
         .fullScreenCover(item: $poppedLetter, onDismiss: runPendingAfterDismiss) { letter in
-            CoachLetterView(message: letter, onTalk: !coach.canChat ? nil : {
-                let current = UpdateStore.shared.messageInbox.messages.first { $0.id == letter.id } ?? letter
-                let content = CoachLetter(message: current, coachName: CoachIdentityStore.shared.identity.name)
-                coach.openLetter(title: content.title, text: content.paragraphs.joined(separator: "\n\n"))
-                closeSheets { router.requestedDestination = .coach }
-            }, onClose: { poppedLetter = nil })
-            .onAppear { UpdateStore.shared.markLetterShown(letter.id) }
+            letterCover(letter)
         }
         // The redesign's "You" page (journal, goals, records, tools, then Settings), opened from the profile
         // button; its stack is the old More stack, so every deep link into Settings still lands.
@@ -693,8 +560,9 @@ struct RootTabView: View {
                 }
                 router.requestedDestination = nil
             case .journalYesterday:
-                showMorningJournal = true
+                router.pendingJournalDayOffset = 1
                 router.requestedDestination = nil
+                closeSheets { routedPillar = .journalYesterday }
             case .healthTab:
                 // The vitals widget: the Health tab at its root under the new design, else the vitals on Today.
                 withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.24)) { selectedTab = forgeDesign ? 1 : 0 }
@@ -744,6 +612,137 @@ struct RootTabView: View {
         }
         .onChange(of: homeScreenQuickActionsEnabled) { _, _ in
             presentPendingHomeScreenQuickActionIfPossible()
+        }
+    }
+
+    @ViewBuilder private var shell: some View {
+        // The platform tab bar drives navigation. NOOP drew its own floating bar for one reason — a
+        // native TabView can't host a centre item that overflows the bar, and the signature gold FAB
+        // sat there. That FAB has since moved to the top-right of each screen's header, which left a
+        // custom bar doing exactly what the native one does, minus the system's safe-area handling,
+        // Dynamic Type and (on iOS 26) Liquid Glass. Reverting to native also stops this shell
+        // diverging from upstream, which is where the duplicated-bar merge damage came from.
+        //
+        // The ZStack stays for the draggable CoachFloatingButton below, which still floats over
+        // every tab.
+        // What the Forge cards kept in memory belongs to the strap it was read for (`ForgeLastValues`).
+        let _ = ForgeLastValues.follow(repo)
+        ZStack(alignment: .bottom) {
+            Group {
+                if forgeDesign {
+                    forgeTabView
+                        .onReceive(sessionCoverChanges) { sessionCovers = $0 }
+                } else {
+                    TabView(selection: nativeTabSelection) {
+                        tab(TodayView().safeAreaInset(edge: .bottom, spacing: 0) { AnalysisUpdateBanner() }, "Today", "square.grid.2x2", path: $tabPaths[0], scrollSignal: scrollTop[0]).environment(\.dashboardIsActive, selectedTab == 0).tag(0)
+                        tab(TrendsView(), "Trends", "chart.line.uptrend.xyaxis", path: $tabPaths[1], scrollSignal: scrollTop[1]).environment(\.dashboardIsActive, selectedTab == 1).tag(1)
+                        tab(TrainingHubView(), "Training", "dumbbell.fill", path: $tabPaths[2], scrollSignal: scrollTop[2]).environment(\.dashboardIsActive, selectedTab == 2).tag(2)
+                        tab(SleepView(), "Sleep", "bed.double", path: $tabPaths[3], scrollSignal: scrollTop[3]).environment(\.dashboardIsActive, selectedTab == 3).tag(3)
+                        moreTab(path: $tabPaths[4], scrollSignal: scrollTop[4]).environment(\.dashboardIsActive, selectedTab == 4).tag(4)
+                    }
+                }
+            }
+            // Overview Dashboard mockup fidelity (2026-08-31): the active tab reads green, not the
+            // configurable Accent colour. `.tint()` colours the whole bar uniformly — there is no native
+            // per-tab-item override — so this is deliberately a global change across all four tabs.
+            // The redesign tints with its own accent (copper in light, gold in dark).
+            .tint(forgeDesign ? ForgeColor.tabTint(forgeOpenTab) : StrandPalette.chargeColor)
+            // Shared cards rest on their fill alone under the redesign, as its own cards do.
+            .environment(\.noopQuietCardRims, forgeDesign)
+            // #1841: the same "Hide bar when scrolling" preference the macOS settings screen exposes.
+            // Here the system owns the behaviour — iOS 26's tab bar MINIMISES to a pill on scroll down
+            // rather than sliding away entirely, so this is the platform's read of the same intent.
+            .noopTabBarAutoHide(bottomBarAutoHide)
+            // Swipe left/right anywhere to move between tabs (2026-07-02), but ONLY while the current
+            // tab is at its root. Attaching this ancestor drag gesture unconditionally defeated the
+            // edge-restriction of a pushed NavigationStack screen's native interactive-pop gesture —
+            // any More-tab subscreen (Settings, Devices, …) became draggable/rubber-banding from
+            // anywhere, not just the left edge (#519). Disabling the recognizer once a push is active,
+            // rather than just gating the onEnded action, is what stops the interference: the action
+            // never runs early enough, because the recognizer competes during recognition.
+            //
+            // The mask does that WITHOUT changing view identity. #519 attached the gesture through a
+            // conditional ViewModifier, which put the two states in separate _ConditionalContent
+            // branches — and since this condition toggles on every push and pop, each navigation
+            // rebuilt the whole TabView subtree and could reset @State inside the tab roots (scroll
+            // offsets, chart ranges, expanded sections). `including:` keeps one view type in both
+            // states, so nothing is torn down.
+            //
+            // The mask MUST be `.subviews`, not `.none`. `.subviews` means "enable the subview
+            // hierarchy's gestures, disable the added one" — exactly this requirement. `.none` disables
+            // the subview hierarchy TOO, which on a pushed screen would take out scrolling, taps and the
+            // interactive-pop itself: far worse than the bug being fixed.
+            .simultaneousGesture(
+                tabSwipeGesture,
+                including: tabSwipeEnabled && selectedTab != 0 && tabPaths.indices.contains(selectedTab) && tabPaths[selectedTab].isEmpty ? .all : .subviews
+            )
+            // The minimized running workout, above the tab bar on every tab.
+            .activeSessionMiniBar()
+
+            // Draggable floating Coach button — an alternative entry to the Today banner, honouring the
+            // user's Coach-entry preference. Floats over every tab; a tap opens the chat. The redesign has
+            // the coach in every main page's header instead (`ForgeCoachButton`), so it is not shown there.
+            if coachFeatureEnabled, coachUIEnabled, coachFloatingButtonEnabled, !forgeDesign {
+                CoachFloatingButton(isPresented: $showCoach)
+            }
+        }
+        .coachCover(isPresented: $showCoach, coach: coach, halfSheet: forgeDesign)
+        // Tab and page survive a restart (navigation round 2026-12-17). A launch that names its own tab or page (the
+        // screenshot harness) keeps it.
+        .onAppear {
+            guard !shellRestored else { return }
+            shellRestored = true
+            let args = CommandLine.arguments
+            guard forgeDesign, !args.contains("--demo-tab"), !args.contains("--demo-route") else { return }
+            if [0, 1, 2, 3, Self.forgeNutritionTag].contains(storedTab) { selectedTab = storedTab }
+            tabPaths = ForgeShellMemory.decode(storedPaths, into: tabPaths)
+        }
+        .onChange(of: selectedTab) { _, tab in if shellRestored, tab != 4 { storedTab = tab } }
+        .onChange(of: tabPaths) { _, paths in if shellRestored { storedPaths = ForgeShellMemory.encode(paths) } }
+        .environment(\.forgeOpenCoach, pageCoachOpener)
+        // The plus in every tab's header (decision 11) opens the same Add entry sheet as Today's.
+        .environment(\.forgeOpenLog, ForgeLogOpener {
+            NoopSignposts.plusSheetBegan()
+            withAnimation(Self.sheetEase) { quickAction = .forgeLog }
+        })
+        .confirmationDialog("Let the coach use your data for this?",
+                            isPresented: Binding(get: { pendingAsk != nil }, set: { if !$0 { pendingAsk = nil } }),
+                            titleVisibility: .visible) {
+            Button("Allow and ask") { sendPendingAsk(withData: true) }
+            Button("Ask without my data") { sendPendingAsk(withData: false) }
+            Button("Cancel", role: .cancel) { pendingAsk = nil }
+        } message: {
+            Text("Data sharing is off, so the coach only sees your question. Allowing it sends a short summary of your relevant metrics to your provider when you ask. You can turn it off again in Coach settings.")
+        }
+        .activeSessionPresentation()
+        .task { await session.restoreIfNeeded() }
+        // A quick-action sheet (Live, Start workout) may still be up when a session asks to present.
+        // iOS cannot stack the session's cover or dialog on top of it, so close the sheet first and
+        // re-issue the request once it has gone.
+        .onReceive(session.$isPresented.removeDuplicates()) { presented in
+            guard presented, quickAction != nil || moment != nil else { return }
+            session.isPresented = false
+            closeSheets { session.present() }
+        }
+        .onReceive(session.$isChoosingStrengthStart.removeDuplicates()) { choosing in
+            guard choosing, quickAction != nil || moment != nil else { return }
+            session.isChoosingStrengthStart = false
+            closeSheets { session.isChoosingStrengthStart = true }
+        }
+        .onReceive(session.$pendingStart.map { $0 != nil }.removeDuplicates()) { pending in
+            guard pending, quickAction != nil || moment != nil, let request = session.pendingStart else { return }
+            session.pendingStart = nil
+            closeSheets { session.pendingStart = request }
+        }
+        .task(id: shellScenePhase) {
+            // Backup & Sync: the daily catch-up, on every return to the foreground and never in the background,
+            // where iOS stops a whole-store ZIP halfway (`FolderBackup.catchUpIfDue`). Detached + utility priority
+            // so it never blocks the screen; gated on the auto toggle (default OFF). (Must-fix #4.)
+            guard shellScenePhase == .active else { return }
+            let backupRepo = repo
+            Task.detached(priority: .utility) {
+                await FolderBackup.catchUpIfDue(checkpoint: { await backupRepo.checkpointForBackup() })
+            }
         }
     }
 
@@ -805,6 +804,16 @@ struct RootTabView: View {
             || router.requestedHelpTarget != nil || router.quickActionsRequested
             || ActivitySuggestionCenter.shared.openRequest != nil || model.pendingShortcutHealthImport != nil
         return !sheets && !workout && !asked
+    }
+
+    private func letterCover(_ letter: AppMessage) -> some View {
+        CoachLetterView(message: letter, onTalk: !coach.canChat ? nil : {
+            let current = UpdateStore.shared.messageInbox.messages.first { $0.id == letter.id } ?? letter
+            let content = CoachLetter(message: current, coachName: CoachIdentityStore.shared.identity.name)
+            coach.openLetter(title: content.title, text: content.paragraphs.joined(separator: "\n\n"))
+            closeSheets { router.requestedDestination = .coach }
+        }, onClose: { poppedLetter = nil })
+        .onAppear { UpdateStore.shared.markLetterShown(letter.id) }
     }
 
     private func momentSheet(_ window: JournalMomentWindow) -> some View {
@@ -973,7 +982,7 @@ struct RootTabView: View {
                 case .howItWorks: ForgeHelpView()
                 // The morning talk's ways on open as the letter cover and the journal sheet (handled above);
                 // exhaustive fallbacks.
-                case .morningLetter: LiquidTodayView()
+                case .morningLetter: EmptyView()
                 case .journalYesterday: if NoopVisualStyle.skin == .forge { ForgeJournalView() } else { InsightsView() }
                 }
             }

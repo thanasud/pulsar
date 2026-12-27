@@ -2163,7 +2163,7 @@ struct ForgeLastWorkoutWidget: View {
 
     private static func when(_ row: WorkoutRow) -> String {
         let start = Date(timeIntervalSince1970: TimeInterval(row.startTs))
-        return LiquidTodayView.workoutDayText(start) + " "
+        return WorkoutDayText.text(start) + " "
             + start.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale))
     }
 }

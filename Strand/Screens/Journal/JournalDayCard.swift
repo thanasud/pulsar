@@ -72,7 +72,10 @@ struct JournalDayCard: View {
     @ViewBuilder private func content(_ page: JournalBook.DayPage) -> some View {
         JournalCard { dayCheck(page) }
         if !model.stacks.isEmpty { JournalCard { stackRow } }
-        ForEach(page.groups, id: \.category) { group in groupSection(group, page: page) }
+        ForEach(page.groups, id: \.category) { group in
+            let rows = group.rows.filter { !askedElsewhere.contains($0.id) }
+            if !rows.isEmpty { groupSection(group, rows: rows, page: page) }
+        }
         if !page.mostlySame.isEmpty { mostlySame(page) }
         actions(page)
         footer

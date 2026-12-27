@@ -669,6 +669,18 @@ final class Repository: ObservableObject {
         return await storeReader(store).gravitySamplesUnion(from: from, to: to, limit: limit)
     }
 
+    /// Step-counter samples for `[from, to]` from the one raw WHOOP namespace that holds the most of them, active
+    /// strap first on a tie. Two straps' counters are never merged: each is its own running total.
+    func stepSamplesFromBusiestSource(from: Int, to: Int) async -> [StepSample] {
+        guard let store = await storeHandle() else { return [] }
+        var best: [StepSample] = []
+        for id in storeReader(store).rawPhysiologyReadIds {
+            let rows = (try? await store.stepSamples(deviceId: id, from: from, to: to, limit: Int.max)) ?? []
+            if rows.count > best.count { best = rows }
+        }
+        return best
+    }
+
     /// Gravity lists merged by timestamp, active strap first (`StoreReader`).
     nonisolated static func mergeGravityByTs(_ lists: [[GravitySample]]) -> [GravitySample] {
         StoreReader.mergeGravityByTs(lists)

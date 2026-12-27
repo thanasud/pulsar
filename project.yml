@@ -88,10 +88,6 @@ packages:
     path: Packages/StrandCore
   StrandTraining:
     path: Packages/StrandTraining
-  # The self-hosted push and its agent inbox, shared with Android (docs/AGENT_BRIDGE.md). iPhone only on the
-  # Apple side; the Mac has no push.
-  StrandPush:
-    path: Packages/StrandPush
   # The iPhone <-> Apple Watch contract (bundle, writes, acks, outbox, training pack). Foundation and
   # StrandTraining only; tested with `swift test`.
   StrandWatchLink:
@@ -383,10 +379,6 @@ targets:
           # The automatic Hevy import. Default OFF: submitted only while the wearer chose an interval and a
           # Hevy key is stored. A refresh task; the foreground catches up on any run iOS skips.
           - $(PRODUCT_BUNDLE_IDENTIFIER).hevyimport
-          # The Experimental self-hosted push (docs/AGENT_BRIDGE.md). Default OFF: submitted only while push is
-          # switched on with an endpoint and token. A refresh task; iOS decides whether and when it runs, and
-          # the app also pushes when it opens and after a strap sync.
-          - $(PRODUCT_BUNDLE_IDENTIFIER).selfhostedpush
           # The opt-in scheduled morning brief. Default OFF and gated on a configured Coach with data
           # consent, so an install that never turns it on never submits this request at all. Submitted
           # for no-earlier-than the chosen time; iOS decides when the wake actually lands.
@@ -482,7 +474,6 @@ targets:
       - package: PolarProtocol
       - package: StrandWatchLink
       - package: StrandUtterance
-      - package: StrandPush
       - framework: Vendor/Nomic/llama.xcframework
         embed: true
       # The canonical Apple build is complete. Release packaging derives the free-Apple-ID

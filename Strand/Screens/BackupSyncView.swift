@@ -268,8 +268,8 @@ struct BackupSyncView: View {
             title: "Undo restore",
             note: Text("NOOP saved a copy of your data just before the restore on \(absoluteTime(Int(offer.madeAt.timeIntervalSince1970 * 1000))). It stays here for 30 days.")
         ) {
-            backupActionRow("Undo restore", systemImage: "arrow.uturn.backward", hue: .orange) { confirmUndo = true }
-            backupActionRow("Keep the restored data", systemImage: "checkmark", hue: .mint) { confirmKeep = true }
+            undoRow("Undo restore", systemImage: "arrow.uturn.backward", hue: .orange) { confirmUndo = true }
+            undoRow("Keep the restored data", systemImage: "checkmark", hue: .mint) { confirmKeep = true }
         }
         .disabled(busy)
     }
@@ -360,6 +360,12 @@ struct BackupSyncView: View {
             .buttonStyle(.plain)
             if busyAction == kind { runningNote }
         }
+    }
+
+    private func undoRow(_ title: LocalizedStringKey, systemImage: String, hue: AppleInspiredColorRole,
+                         action: @escaping () -> Void) -> some View {
+        Button(action: action) { SettingsLinkLabel(icon: SettingsIcon(systemImage, hue: hue), title: Text(title)) }
+            .buttonStyle(.plain)
     }
 
     private var runningNote: some View { RunningNote("Keep Pulsar open.", since: busySince) }
