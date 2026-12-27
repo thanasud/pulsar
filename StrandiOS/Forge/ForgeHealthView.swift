@@ -157,7 +157,6 @@ struct ForgeHealthView: View {
                 }
                 ForgeLiveReadingsRow()
                 vitalTiles(readings, all: all)
-                ForgeSpo2LabNote()
                 // The daily body and mind measures on the tab itself (stress, weight, mood, breathing).
                 ForgeHealthEverydayTiles().padding(.top, 8)
             }

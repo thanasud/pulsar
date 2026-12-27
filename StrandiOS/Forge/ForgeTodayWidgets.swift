@@ -931,16 +931,8 @@ struct ForgeLiveHeartWidget: View {
 struct ForgeLiveHeartWideWidget: View {
     @EnvironmentObject private var repo: Repository
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-<<<<<<< HEAD
     @Environment(\.scenePhase) private var scenePhase
     @State private var visible = false
-    @State private var banked: [HRBucket] = []
-
-    var body: some View {
-        LiquidLiveHR(tint: StrandPalette.metricRose, fallback: banked.map(\.bpm),
-                     fallbackTimes: banked.map { Date(timeIntervalSince1970: TimeInterval($0.ts)) },
-                     animated: !reduceMotion && visible && scenePhase == .active, headerRoute: .fullDayChart)
-=======
     /// Today's banked trace, kept while a later read runs and from the last build of the card.
     @State private var banked: [HRBucket] = ForgeLastValues.value(ForgeLastValues.dayKey("liveHeart.bankedBuckets")) ?? []
 
@@ -955,9 +947,8 @@ struct ForgeLiveHeartWideWidget: View {
             .accessibilityHint(Text("Opens the full-day heart rate timeline"))
             LiquidLiveHR(tint: StrandPalette.metricRose, fallback: banked.map(\.bpm),
                          fallbackTimes: banked.map { Date(timeIntervalSince1970: TimeInterval($0.ts)) },
-                         animated: !reduceMotion, underTitle: true)
+                         animated: !reduceMotion && visible && scenePhase == .active, underTitle: true)
         }
->>>>>>> v13.2.0-dx
             .forgeCard(radius: ForgeRadius.card, padding: 16)
             .onAppear { visible = true }
             .onDisappear { visible = false }
@@ -2172,40 +2163,8 @@ struct ForgeLastWorkoutWidget: View {
 
     private static func when(_ row: WorkoutRow) -> String {
         let start = Date(timeIntervalSince1970: TimeInterval(row.startTs))
-<<<<<<< HEAD
-        let minutes = (row.durationS ?? Double(max(row.endTs - row.startTs, 0))) / 60
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                // The sport's symbol in its colour, no square behind it (calm-chrome round, 2026-12-14).
-                WorkoutTypeIcon(workoutType: row.sport, size: 22, weight: .semibold, color: tint)
-                    .frame(width: 32, height: 40)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(Repository.sessionName(row, titles: repo.sessionTitles))
-                        .font(.system(.headline)).foregroundStyle(ForgeColor.text).lineLimit(1)
-                    Text(verbatim: WorkoutDayText.text(start) + " "
-                         + start.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale))
-                         + " · " + String(localized: "\(Int(minutes)) min"))
-                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 8)
-                if let strain = row.strain {
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text(ForgeToday.effortText(strain, scale: UnitPrefs.resolveEffortScale(effortScaleRaw)))
-                            .font(ForgeFont.figure(24)).foregroundStyle(ForgeColor.text)
-                        Text(DomainTheme.effort.productName).font(.system(.caption2)).foregroundStyle(ForgeColor.secondary)
-                    }
-                }
-            }
-            // Where the effort went: the heart-rate zones of the session, when it stored them.
-            if let zones = WorkoutZones.percents(row.zonesJSON) {
-                ForgeZoneBar(percents: zones, minutes: minutes)
-            }
-        }
-        .accessibilityElement(children: .combine)
-=======
         return LiquidTodayView.workoutDayText(start) + " "
             + start.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale))
->>>>>>> v13.2.0-dx
     }
 }
 
