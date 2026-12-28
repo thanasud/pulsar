@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import StrandAnalytics
+import StrandDesign
 import StrandImport
 import WhoopStore
 
@@ -38,6 +39,8 @@ final class BodyModel: ObservableObject {
 
     @Published private(set) var metrics = BodyMetrics.empty
     @Published private(set) var loaded = false
+    /// The newest two body scans, over all time whatever the range shows. Nil outside the new iPhone design.
+    @Published private(set) var scanChange: BodyScanChange?
     @Published var range: HistoryRange = .quarter
 
     /// Today's key, resolved once per load so every readout on the screen answers the same day.
@@ -47,6 +50,12 @@ final class BodyModel: ObservableObject {
         today = Repository.localDayKey(Date())
         metrics = await repo.bodyMetrics(days: range.days)
         ensureSelectedSite()
+        #if os(iOS)
+        if NoopVisualStyle.skin == .forge {
+            let all = range == .all ? metrics : await repo.bodyMetrics(days: HistoryRange.all.days)
+            scanChange = BodyScanChange.latest(all)
+        }
+        #endif
         loaded = true
     }
 

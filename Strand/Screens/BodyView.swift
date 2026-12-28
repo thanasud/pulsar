@@ -75,7 +75,7 @@ struct BodyView: View {
                     // Classic keeps Measure in the header. The scan button sits under that header.
                     scanImportButton
                 }
-                if model.loaded && model.metrics.measuredKeys.isEmpty {
+                if model.loaded && model.metrics.measuredKeys.isEmpty && model.scanChange == nil {
                     emptyState
                     // Empty still offers both actions. Classic already shows Measure in the header.
                     if NoopVisualStyle.skin == .forge {
@@ -89,6 +89,7 @@ struct BodyView: View {
                     measureButton
                     scanImportButton
                     developmentCard
+                    if let change = model.scanChange { scanChangeCard(change) }
                     compositionCard
                     comparisonCard
                     sitesCard
@@ -467,6 +468,67 @@ struct BodyView: View {
             DivergingBar(value: change.deltaCm, scale: scale, muted: !counts)
         }
         .padding(.vertical, 2)
+    }
+
+    // MARK: - Between two scans
+    //
+    // Says only whether a difference is larger than scan-to-scan noise. No colour, cause or advice.
+
+    private func scanChangeCard(_ change: BodyScanChange) -> some View {
+        let before = scanDayText(change.beforeDay), now = scanDayText(change.nowDay)
+        return NoopCard {
+            VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                SectionHeader("Between your last two scans")
+                Text(verbatim: "\(before) → \(now)")
+                    .font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
+                    .accessibilityLabel(Text("\(before) to \(now)"))
+                Divider().background(StrandPalette.hairline)
+                ForEach(change.rows, id: \.measure) { scanRow($0) }
+                Text("Scans differ by a little from day to day, even when the body has not changed.")
+                    .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func scanRow(_ row: BodyScanChange.Row) -> some View {
+        let name: String
+        switch row.measure {
+        case .weight:         name = String(localized: "Weight")
+        case .skeletalMuscle: name = String(localized: "Skeletal muscle")
+        case .leanMass:       name = String(localized: "Lean body mass")
+        case .fatMass:        name = String(localized: "Fat mass")
+        case .bodyFat:        name = String(localized: "Body fat")
+        }
+        func number(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1))) }
+        func text(_ value: Double) -> String {
+            row.measure == .bodyFat ? "\(number(value)) %" : UnitFormatter.massText(value, system: bodyUnits)
+        }
+        let size = row.measure == .bodyFat
+            ? String(localized: "\(number(abs(row.delta))) percentage points")
+            : UnitFormatter.massText(abs(row.delta), system: bodyUnits)
+        let verdict = row.isChange ? (row.delta > 0 ? "+" : "−") + size : String(localized: "too close to tell")
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(name).font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary)
+                Spacer()
+                Text(verbatim: "\(text(row.before)) → \(text(row.now))")
+                    .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
+            }
+            Text(verdict)
+                .font(StrandFont.subhead)
+                .foregroundStyle(row.isChange ? StrandPalette.textPrimary : StrandPalette.textTertiary)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(name): \(text(row.before)) before, \(text(row.now)) now, \(verdict)"))
+    }
+
+    /// With the year: two scans can be more than a year apart.
+    private func scanDayText(_ day: String) -> String {
+        guard let date = WeightSeries.date(forDay: day) else { return day }
+        return date.formatted(.dateTime.day().month(.abbreviated).year())
     }
 
     // MARK: - Comparison
