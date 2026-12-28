@@ -531,6 +531,13 @@ struct CompareView: View {
                                      showsFitLine: p.reading.showsFitLine)
                         .frame(height: 170)
                         .accessibilityHidden(true)
+                    // Which way is which, with the ends of each axis.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: scatterAxis("↑", p.b, p.days.map(\.b)))
+                        Text(verbatim: scatterAxis("→", p.a, p.days.map(\.a)))
+                    }
+                    .font(StrandFont.caption)
+                    .foregroundStyle(StrandPalette.textSecondary)
                 }
                 Text(forgeSentence(p))
                     .font(StrandFont.subhead)
@@ -547,6 +554,11 @@ struct CompareView: View {
     }
 
     /// Which measure is read when, and on how many days the two meet.
+    private func scatterAxis(_ arrow: String, _ series: CompareSeries, _ values: [Double]) -> String {
+        let format = { (v: Double) in series.metric.format(v, effortScale: effortScale) }
+        return "\(arrow) \(series.metric.title): \(format(values.min() ?? 0)) – \(format(values.max() ?? 0))"
+    }
+
     private func pairCaption(_ p: PairResult) -> String {
         let a = p.a.metric.title, b = p.b.metric.title
         switch p.shift {

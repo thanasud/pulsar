@@ -128,13 +128,17 @@ struct SharedActivityStatusSheet: View {
                 .padding(.horizontal, 8)
 
             // A handful of short pills; a plain wrapping HStack is enough (same rationale as Heute's).
-            FlowRow(spacing: 8) {
-                ForEach(DurationChoice.allCases, id: \.self) { choice in
-                    Button(choice.label) { pendingDuration = choice }
-                        .buttonStyle(DurationPillStyle(selected: pendingDuration == choice))
+            // Scrolls sideways, so no pill breaks a word in the middle.
+            ScrollView(.horizontal, showsIndicators: false) {
+                FlowRow(spacing: 8) {
+                    ForEach(DurationChoice.allCases, id: \.self) { choice in
+                        Button(choice.label) { pendingDuration = choice }
+                            .buttonStyle(DurationPillStyle(selected: pendingDuration == choice))
+                            .fixedSize()
+                    }
                 }
+                .padding(.horizontal, 8)
             }
-            .padding(.horizontal, 8)
 
             if pendingDuration == .custom {
                 DatePicker("", selection: $customDate, displayedComponents: .date)

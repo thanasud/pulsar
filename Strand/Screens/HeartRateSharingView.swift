@@ -133,7 +133,7 @@ struct HeartRateSharingView: View {
                 .foregroundStyle(StrandPalette.textTertiary)
         } else {
             Text(repo.activeDeviceIsAppleWatch ? "No live heart rate yet. Sharing needs a strap or a chest strap."
-                                               : "No live heart rate yet. Open Live to pair your strap.")
+                                               : "No live heart rate yet. Open Devices to pair your strap.")
                 .font(StrandFont.footnote)
                 .foregroundStyle(StrandPalette.textTertiary)
         }
@@ -216,6 +216,8 @@ struct HeartRateSharingView: View {
                            kind: .secondary) {
                     model.ble.stopStrapSharingOnStrap()
                 }
+                .disabled(!live.connected)
+                .opacity(live.connected ? 1 : 0.5)
                 Text("Sends the off command again, even if the switch above already looks off. Your live heart rate in NOOP is not affected.")
                     .font(Self.noteFont)
                     .foregroundStyle(StrandPalette.textTertiary)

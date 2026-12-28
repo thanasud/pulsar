@@ -398,7 +398,7 @@ enum AICoachError: LocalizedError, Equatable {
             // Reachable mainly on the Custom provider, whose model list starts empty on purpose. Say
             // what to do rather than forwarding the server's 400, which reads as if the request itself
             // were malformed.
-            return String(localized: "Pick a model first. Tap Refresh next to Model in Coach settings to load the ones your provider offers, or type an id yourself.")
+            return String(localized: "Pick a model first. Tap Refresh next to Model in Coach settings to load the ones your provider offers, or type the model name.")
         case .keySaveFailed:
             return String(localized: "Couldn't save the key to the Keychain. The key was not stored, so try again.")
         case .emptyQuestion:
@@ -4595,7 +4595,11 @@ final class AICoachEngine: ObservableObject {
         var lines = ["TODAY'S ADVICE: \(a.stance.rawValue) (reason: \(a.reason.rawValue), state: \(a.state.rawValue))"]
         if let lane = a.limitedLane { lines.append("Held back: the \(lane.rawValue) lane only; the other lane is free.") }
         if let t = a.effortTarget {
-            lines.append(String(format: "Effort target today: %.0f to %.0f on Rhova's 0 to 100 scale.", t.lowerBound, t.upperBound))
+            let scale = UnitPrefs.currentEffortScale()
+            let low = UnitFormatter.effortValue(t.lowerBound, scale: scale)
+            let high = UnitFormatter.effortValue(t.upperBound, scale: scale)
+            lines.append(String(format: "Effort target today: %.0f to %.0f on a 0 to %@ scale.",
+                                low, high, UnitFormatter.effortScaleMax(scale)))
         }
         if a.ateTooLittle {
             lines.append("Food: the complete food days were well under the plan in a heavy week; do not push. Never praise eating little.")

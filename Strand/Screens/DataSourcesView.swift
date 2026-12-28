@@ -602,8 +602,10 @@ struct DataSourcesView: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
-                let data = try Data(contentsOf: url)
-                let result = NutritionCsvImporter.parse(data: data)
+                let result = try await Task.detached(priority: .userInitiated) {
+                    let data = try Data(contentsOf: url)
+                    return NutritionCsvImporter.parse(data: data)
+                }.value
                 guard result.importedDays > 0 else {
                     nutritionSummary = ImportProblemText.message(.nothingUsable, .nutrition)
                     nutritionFailed = true
@@ -650,9 +652,11 @@ struct DataSourcesView: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
-                let data = try Data(contentsOf: url)
-                guard data.count <= LiftingHistoryImport.maximumBytes else { throw ImportError.tooLarge("lifting log") }
-                let result = LiftingImporter.parse(data: data)
+                let result = try await Task.detached(priority: .userInitiated) {
+                    let data = try Data(contentsOf: url)
+                    guard data.count <= LiftingHistoryImport.maximumBytes else { throw ImportError.tooLarge("lifting log") }
+                    return LiftingImporter.parse(data: data)
+                }.value
                 guard result.sessionCount > 0 else {
                     liftingSummary = ImportProblemText.message(.nothingUsable, .lifting)
                     liftingFailed = true
@@ -717,15 +721,19 @@ struct DataSourcesView: View {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 // Cap the read so a hostile huge file can't OOM us before the parser's own guards.
-                let data = try Data(contentsOf: url, options: [.mappedIfSafe])
-                if data.count > ActivityFileImporter.maxBytes {
+                let filename = url.lastPathComponent
+                let parsed = try await Task.detached(priority: .userInitiated) { () -> ActivityFileImportResult? in
+                    let data = try Data(contentsOf: url, options: [.mappedIfSafe])
+                    if data.count > ActivityFileImporter.maxBytes { return nil }
+                    return ActivityFileImporter.parse(data: data, filename: filename)
+                }.value
+                guard let result = parsed else {
                     activityFileSummary = ImportProblemText.message(.tooLarge, .activity)
                     activityFileFailed = true
                     logImport("Workout file failed: file too large")
                     activityFileImporting = false
                     return
                 }
-                let result = ActivityFileImporter.parse(data: data, filename: url.lastPathComponent)
                 guard let activity = result.activity, let s = activity.durationS, s > 0 else {
                     activityFileSummary = ImportProblemText.message(.nothingUsable, .activity)
                     activityFileFailed = true
@@ -987,7 +995,7 @@ struct DataSourcesView: View {
         } else if live.connected {
             tone = .warning; label = "Connected."
         } else {
-            tone = .critical; label = "Not connected. Open Live to pair."
+            tone = .critical; label = "Not connected. Open Devices to pair."
         }
         return card(title: String(localized: "WHOOP Strap (Live BLE)"), icon: "antenna.radiowaves.left.and.right",
              tint: StrandPalette.accent,

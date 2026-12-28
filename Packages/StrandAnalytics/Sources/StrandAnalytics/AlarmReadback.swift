@@ -197,4 +197,58 @@ public enum AlarmReadback {
             return abs(reported - expected) <= toleranceS ? .kept(epoch: reported) : .other(epoch: reported)
         }
     }
+
+    /// Honest one-line strap alarm status shared by Alarms (`TopAlarmStrapTruth`) and Sleep (`ForgeComingNightAlarmStatus`).
+    public enum StrapTruth: Equatable {
+        case off
+        case notTonight(Date)
+        case onStrap
+        case notOnStrapYet
+    }
+
+    /// Resolve the single honest strap alarm status for `expected`.
+    /// Reports `.onStrap` only when the strap is known to hold `expected` (`AlarmReadback.stored == .kept`)
+    /// and is not rejecting alarms (`rejectStreak < 2`).
+    public static func strapTruth(
+        enabled: Bool,
+        willArm: Bool,
+        expected: Date?,
+        sentEpoch: Int,
+        sentAt: Double,
+        sentDeviceId: String,
+        reportedEpoch: Int,
+        reportedAt: Double,
+        noneAt: Double,
+        reportedDeviceId: String,
+        deviceId: String,
+        rejectStreak: Int,
+        now: Date,
+        calendar: Calendar = .current
+    ) -> StrapTruth {
+        guard enabled else { return .off }
+        guard willArm, let expected else { return .notOnStrapYet }
+        let wakeDay = calendar.date(byAdding: .day, value: calendar.component(.hour, from: now) < 4 ? 0 : 1,
+                                    to: calendar.startOfDay(for: now)) ?? now
+        if let noon = calendar.date(byAdding: .hour, value: 12, to: wakeDay), expected >= noon {
+            return .notTonight(expected)
+        }
+        guard rejectStreak < 2 else { return .notOnStrapYet }
+        guard Double(sentEpoch) > now.timeIntervalSince1970,
+              !deviceId.isEmpty,
+              sentDeviceId == deviceId else { return .notOnStrapYet }
+        let state = stored(
+            expectedEpoch: Int(expected.timeIntervalSince1970),
+            sentEpoch: sentEpoch > 0 ? sentEpoch : nil,
+            sentAt: sentAt > 0 ? sentAt : nil,
+            sentDeviceId: sentDeviceId,
+            reportedEpoch: reportedEpoch > 0 ? reportedEpoch : nil,
+            reportedAt: reportedAt > 0 ? reportedAt : nil,
+            noneAt: noneAt > 0 ? noneAt : nil,
+            reportedDeviceId: reportedDeviceId.isEmpty ? nil : reportedDeviceId
+        )
+        if case .kept = state {
+            return .onStrap
+        }
+        return .notOnStrapYet
+    }
 }

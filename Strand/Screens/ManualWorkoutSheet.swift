@@ -633,9 +633,15 @@ struct ManualWorkoutSheet: View {
     // The last sports as chips, and a searchable field over the shared WorkoutCatalog with a free-text FALLBACK:
     // a sport NOOP doesn't enumerate is saved exactly as typed (#519). Mirrors Android WorkoutsScreen.SportPickerField.
 
-    /// The wearer's last sports first, then the catalogue's first ones, eight at most.
+    /// The wearer's last sports first (Strength first on Forge), then the catalogue's first ones, eight at most.
     private var sportChips: [String] {
-        var names = RecentSportsPrefs.recent()
+        var names: [String] = []
+        #if os(iOS)
+        if NoopVisualStyle.skin == .forge { names.append("Strength") }
+        #endif
+        for candidate in RecentSportsPrefs.recent() where !names.contains(candidate) {
+            names.append(candidate)
+        }
         for candidate in WorkoutCatalog.matching("").map(\.name) where !names.contains(candidate) {
             names.append(candidate)
         }

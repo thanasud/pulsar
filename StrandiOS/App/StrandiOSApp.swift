@@ -47,6 +47,8 @@ struct StrandiOSApp: App {
     /// NOOP's live heart rate banner. Built in `init` and fed from there (`LiveActivityController.follow`), not from
     /// a view: a process iOS starts in the background need not build one.
     @State private var liveActivity: LiveActivityController
+    /// Deferred foreground work (SP-15): runs after the first screen settles, cancelled on background.
+    @State private var foregroundDeferredTask: Task<Void, Never>?
     @Environment(\.scenePhase) private var scenePhase
     /// Appearance preference (System/Light/Dark). Default follows the OS; the Settings picker writes it.
     @AppStorage(AppearanceMode.storageKey) private var appearanceRaw = AppearanceMode.system.rawValue
@@ -357,6 +359,10 @@ struct StrandiOSApp: App {
             // A night that just arrived takes "last night is missing" back off the page.
             await model?.checkMissingNight()
         }
+        model.watchPush = { [weak model, weak watch] in
+            guard let model, let watch else { return }
+            await watch.pushLatest(from: model)
+        }
     }
 
     var body: some Scene {
@@ -453,7 +459,7 @@ struct StrandiOSApp: App {
                 // exempt); a background bump is covered by the widget's own 15-minute timeline policy and
                 // by the .active republish on return.
                 .onReceive(model.repo.$refreshSeq.dropFirst()) { _ in
-                    guard scenePhase == .active else { return }
+                    guard scenePhase == .active, !model.live.analyzingHistory else { return }
                     // The watch rides the same active-only hook, AFTER the publish: its bundle carries the
                     // fitness and goal payloads the widget publishers have just stored. The bridge gates
                     // itself (an unchanged bundle at most every five minutes, complication transfers only
@@ -470,7 +476,7 @@ struct StrandiOSApp: App {
                 // debounced because one re-price can bump the revision more than once.
                 .onReceive(model.repo.$energyPresentationRevision.dropFirst()
                     .debounce(for: .seconds(1), scheduler: RunLoop.main)) { _ in
-                    guard scenePhase == .active else { return }
+                    guard scenePhase == .active, !model.live.analyzingHistory else { return }
                     Task { await WidgetSnapshot.publish(from: model) }
                 }
                 // #114: strap battery % and connection are LIVE (model.live), not repo-cache, so they never
@@ -588,37 +594,17 @@ struct StrandiOSApp: App {
         // HealthKitBridge.sync guards on `auth == .authorized`, so the scenePhase trigger stays a
         // safe no-op until the user opts in.
         .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .background { model.saveStressState() }
+            if phase == .background {
+                foregroundDeferredTask?.cancel()
+                foregroundDeferredTask = nil
+                model.saveStressState()
+            }
             // An entry made in the app shows on the Log widget too, and a new medication in its choices.
-            if phase != .background { Task { @MainActor in await QuickLogWidgetBridge.refresh(repo: model.repo) } }
+            if phase == .inactive { Task { @MainActor in await QuickLogWidgetBridge.refresh(repo: model.repo) } }
             if phase == .active {
                 model.traceAppState("foreground")
-                // The weight widgets' dates count down and a weigh-in may have arrived from Apple Health.
-                Task { @MainActor in await WeightWidgetPublisher.refresh(repo: model.repo) }
                 model.session.publishActivity()
                 model.drainPendingIntents(router: router)
-                // iOS grants a background refresh when it feels like it, and often not at all. Catch up
-                // on foreground so an enabled brief still lands on the day it was due instead of
-                // silently skipping whenever the system declined the wake. `catchUpIfDue` owns the
-                // once-a-day gate; this is a no-op when the brief is off, already generated, or not yet
-                // due. It also re-arms the next request, which a system reboot would otherwise drop.
-                Task { @MainActor in
-                    _ = await CoachBriefScheduler.catchUpIfDue { await model.coach.generateBriefText() }
-                    CoachBriefScheduler.activateIfEnabled { await model.coach.generateBriefText() }
-                    // A brief generated while the app was away is surfaced into the transcript here, so
-                    // opening Coach shows the brief the notification quoted rather than nothing. A
-                    // process kept alive overnight still holds yesterday's chat, which would swallow it.
-                    model.coach.retireStaleConversationIfNeeded()
-                    if let stored = CoachBriefScheduler.consumeStoredBrief() {
-                        model.coach.surfaceScheduledBrief(stored)
-                    }
-                }
-                // The automatic Hevy import: background refresh is the system's to grant, so the foreground
-                // catches up on a due run and re-arms the next wake. A no-op while the import is off.
-                Task { @MainActor in
-                    await HevyAutoImportRunner.runIfDue(repo: model.repo)
-                    HevyAutoImportBackgroundScheduler.schedule()
-                }
                 // Only the foreground may start the live heart rate banner: offer it now.
                 liveActivity.appBecameActive()
                 // End a "Connecting…" sync island whose sync never came, rather than leave it greyed.
@@ -627,41 +613,58 @@ struct StrandiOSApp: App {
                 // one is three hours from now unless a sync moves it further.
                 SyncReminder.clearDelivered()
                 model.rearmSyncReminder()
-                // Last night missing, or a strap left off for days: one look per return to the app.
-                Task { @MainActor in await model.checkMissingNight() }
-                // Re-arm the strap's smart alarm on foreground: the firmware alarm is a single instant
-                // and iOS can't re-arm it while suspended, so it would otherwise fire once and stop.
+                // Re-arm the strap's smart alarm immediately: the firmware alarm is a single instant
+                // and iOS can't re-arm it while suspended, so it must never be delayed behind other jobs.
                 model.applySmartAlarm()
                 // #267: pull a reasonably fresh sync on open rather than waiting for the 900s periodic
                 // timer or an incidental reconnect. Floored at 90s and never clock/empty-streak-suppressed
                 // (BackfillPolicy.shouldRun's .foreground case), so this is a safe no-op on rapid re-opens.
                 model.ble.requestSync(.foreground)
-                // Re-learn the wake-time-tracking check-in from fresh sleep on foreground. No-op unless
-                // the check-in is on and set to .afterWake; keeps the repeating trigger in step with the
-                // user's actual wake time rather than a clock time that drifts out of sync.
-                Task { await CoachCheckIn.refreshDynamicScheduleIfNeeded(repo: model.repo) }
-                // The dial "How much should Forge say?" governs every notification (decision 3): read it, plan the
-                // reminders again when it changed, and count the planned ones that arrived while the app was away.
-                Task { await VoiceGate.refresh() }
-                // The food reminders are single notifications planned with their words; plan them again from
-                // the log as it now stands, so they keep coming without the Nutrition tab being opened.
-                Task { await FoodReminders.replan(repo: model.repo, profile: Repository.analyticsProfile(model.profile)) }
-                // The Studio's session notes likewise: the plan's rows may have moved while the app was away.
-                Task { await StudioReminderScheduler.replan(repo: model.repo) }
-                // The coach memory works its backlog at the daily-use pace while the app is open (IndexingPace), and
-                // with "always ready" loads its model now; the nightly task on the charger does the bulk.
-                Task { await model.coach.semanticMemoryAppBecameActive() }
-                // #1538: settle a re-score an earlier background attempt could not finish, rather than
-                // waiting on the 15-minute idle tick now that there is a foreground with no suspension
-                // deadline. A no-op unless one is genuinely outstanding.
-                //
-                // Its OWN task, deliberately. This pass is minutes long on the installs that need it —
-                // that is the whole reason it was deferred — and the sequential block below owns Health
-                // sync, the widget snapshot and the watch push. Awaiting it there would leave the widget
-                // and the watch showing stale numbers for the entire re-score every time the app is
-                // opened, which is a worse regression than the bug being fixed. `analyzeRecent`
-                // serialises itself, so overlapping with the sync this foreground also kicks off is safe.
-                Task { await model.runDeferredRescoreIfOwed() }
+                // Surface any brief already prepared in the background right away, without waiting for
+                // the deferred settle delay or network catch-up.
+                if let stored = CoachBriefScheduler.consumeStoredBrief() {
+                    model.coach.surfaceScheduledBrief(stored)
+                }
+                // Defer non-urgent foreground jobs until the first screen settles, then run local jobs
+                // one after another at utility priority (SP-15) before spawning slow network tasks.
+                foregroundDeferredTask?.cancel()
+                foregroundDeferredTask = Task(priority: .utility) { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(2500))
+                    guard !Task.isCancelled else { return }
+                    await QuickLogWidgetBridge.refresh(repo: model.repo)
+                    guard !Task.isCancelled else { return }
+                    await WeightWidgetPublisher.refresh(repo: model.repo)
+                    guard !Task.isCancelled else { return }
+                    await model.checkMissingNight()
+                    guard !Task.isCancelled else { return }
+                    model.coach.retireStaleConversationIfNeeded()
+                    await CoachCheckIn.refreshDynamicScheduleIfNeeded(repo: model.repo)
+                    guard !Task.isCancelled else { return }
+                    await VoiceGate.refresh()
+                    guard !Task.isCancelled else { return }
+                    await FoodReminders.replan(repo: model.repo, profile: Repository.analyticsProfile(model.profile))
+                    guard !Task.isCancelled else { return }
+                    await StudioReminderScheduler.replan(repo: model.repo)
+                    guard !Task.isCancelled else { return }
+                    await model.coach.semanticMemoryAppBecameActive()
+                    guard !Task.isCancelled else { return }
+                    // #1538: settle a re-score an earlier background attempt could not finish. Its own
+                    // task so a minutes-long pass does not hold up the caller.
+                    Task { await model.runDeferredRescoreIfOwed() }
+                    // Network jobs run independently so a slow/failing provider or Hevy call never blocks
+                    // local reminders, memory warm-up, or deferred re-scoring.
+                    Task(priority: .utility) { @MainActor in
+                        _ = await CoachBriefScheduler.catchUpIfDue { await model.coach.generateBriefText() }
+                        CoachBriefScheduler.activateIfEnabled { await model.coach.generateBriefText() }
+                        if let stored = CoachBriefScheduler.consumeStoredBrief() {
+                            model.coach.surfaceScheduledBrief(stored)
+                        }
+                    }
+                    Task(priority: .utility) { @MainActor in
+                        await HevyAutoImportRunner.runIfDue(repo: model.repo)
+                        HevyAutoImportBackgroundScheduler.schedule()
+                    }
+                }
                 Task {
                     // Heal a stale current-day row before the longer Health/reconciliation pipeline. The
                     // update is field-scoped to steps/Effort and coalesces with a simultaneous BLE
@@ -850,7 +853,7 @@ private struct iOSRootView: View {
             // now that the check is on by default: without it a brand-new install would reach the network
             // during first run, before the Terms gate the user has not accepted yet. While the default was
             // off, nothing made that visible.
-            if onboarded && acceptedTerms == Terms.currentVersion {
+            if onboarded && acceptedTerms == Terms.currentVersion && !IOSDiagnostics.isStoreInstall {
                 UpdateWatch.runIfDue(currentVersion: UpdateWatch.installedVersion, sideloadHint: true)
             }
         }

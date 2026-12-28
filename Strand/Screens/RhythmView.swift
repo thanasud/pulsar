@@ -165,6 +165,7 @@ struct RhythmConsentGate: View {
                     }
                     .buttonStyle(.noopPrimary)
                     .disabled(!checked)
+                    .opacity(checked ? 1 : 0.4)
                     .keyboardShortcut(.defaultAction)
 
                     if let onCancel {

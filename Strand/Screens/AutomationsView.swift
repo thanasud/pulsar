@@ -159,6 +159,13 @@ struct AutomationsView: View {
                 trainingLoadAlertCard
                 summariesCard
             }
+            #if os(iOS)
+            if scope == .notifications {
+                SettingsList {
+                    SettingsNavRow(icon: (symbol: SettingsPage.siri.icon, id: "siri"), title: "Siri & Shortcuts", page: .siri)
+                }
+            }
+            #endif
         }
         .notificationsOffAlert(isPresented: $refused)
         // Read again whenever the app comes back to the front, for example from the system settings.
@@ -182,7 +189,7 @@ struct AutomationsView: View {
         case .all: return "Automations"
         case .strapActions: return "Strap Actions"
         // The page's name in the Settings index, so the row and the page it opens say the same thing.
-        case .notifications: return "Alerts and reminders"
+        case .notifications: return "Notifications"
         case .cycle: return "Cycle awareness"
         case .naps: return "Nap check"
         case .rhythm: return "Rhythm"
@@ -372,6 +379,12 @@ struct AutomationsView: View {
                 }
                 if behavior.doubleTapAction == .runShortcut {
                     shortcutField(String(localized: "Shortcut name"), text: $behavior.doubleTapShortcut)
+                    #if os(iOS)
+                    Text("A Shortcut runs only while Rhova is open.")
+                        .font(StrandFont.caption)
+                        .foregroundStyle(StrandPalette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    #endif
                 }
                 HStack {
                     Button {
@@ -949,7 +962,7 @@ struct AutomationsView: View {
         Section2(icon: "chart.bar.xaxis", title: String(localized: "Training load alert"),
                  blurb: String(localized: "One notification when your strength or cardio load of the last seven days moves well above your usual — the same band Training Load shows."),
                  active: behavior.trainingLoadAlert) {
-            ToggleRow(symbol: "chart.line.uptrend.xyaxis", label: String(localized: "Notify when a lane is well above usual"),
+            ToggleRow(symbol: "chart.line.uptrend.xyaxis", label: String(localized: "Notify when strength or cardio load is well above usual"),
                       help: "",
                       isOn: $behavior.trainingLoadAlert)
                 .onChangeCompat(of: behavior.trainingLoadAlert) { on in
@@ -1013,7 +1026,7 @@ struct AutomationsView: View {
         #if os(macOS)
         String(localized: "React when the strap comes off or goes on. Note: macOS reserves true auto-UNLOCK for Apple Watch, so this can lock, not unlock.")
         #else
-        String(localized: "React when the strap comes off or goes on. Run a Shortcut to set a Focus, pause media, mark yourself away.")
+        String(localized: "React when the strap comes off or goes on. A Shortcut runs only while Rhova is open. It can set a Focus, pause media, or mark you away.")
         #endif
     }
 

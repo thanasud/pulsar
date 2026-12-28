@@ -657,19 +657,27 @@ extension CoachSettingsView {
 
     // MARK: - Connected summary + disconnect
 
+    /// The provider and its model; without a model there is no separator left hanging.
+    private var providerLine: String {
+        coach.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? coach.provider.displayName : "\(coach.provider.displayName) · \(coach.model)"
+    }
+
     var connectedHeader: some View {
         HStack(spacing: 8) {
             if NoopVisualStyle.skin == .forge {
                 // A status, not a badge (calm-chrome round, 2026-12-14): a green dot and the provider in the
                 // secondary text colour, where a tinted capsule competed with the toggle above it.
-                Circle().fill(StrandPalette.statusPositive).frame(width: 8, height: 8).accessibilityHidden(true)
-                Text(verbatim: "\(coach.provider.displayName) · \(coach.model)")
+                Circle().fill(coach.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                              ? StrandPalette.statusWarning : StrandPalette.statusPositive)
+                    .frame(width: 8, height: 8).accessibilityHidden(true)
+                Text(verbatim: providerLine)
                     .font(StrandFont.footnote)
                     .foregroundStyle(StrandPalette.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             } else {
-                StatePill("\(coach.provider.displayName) · \(coach.model)", tone: .accent, showsDot: true)
+                StatePill("\(providerLine)", tone: .accent, showsDot: true)
             }
             Spacer()
         }

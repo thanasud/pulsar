@@ -32,8 +32,8 @@ final class FirstWeekLineStartTests: XCTestCase {
     func testEarlierNightsWithABaselineSayChargeAlreadyKnowsTheWearer() {
         let imported = (1...20).map { day(String(format: "2026-11-%02d", $0), hrv: 60, recovery: 70) }
         let own = [day("2026-12-17", hrv: 60)]
-        XCTAssertEqual(FirstWeekLine.state(days: imported + own, todayKey: "2026-12-17", startDay: "2026-12-17"),
-                       .withHistory(day: 1))
+        XCTAssertNil(FirstWeekLine.state(days: imported + own, todayKey: "2026-12-17", startDay: "2026-12-17"),
+                     "a baseline from earlier nights is not a first week with the strap")
     }
 
     func testTheDownloadGoesFirstInTheFirstWeekOnly() {

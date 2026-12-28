@@ -28,6 +28,10 @@ struct UpdatesInboxView: View {
     /// The year letter asked for here (`YearLetterDelivery.onDemand`): building, or too few days to write one.
     @State private var yearLetterLoading = false
     @State private var yearLetterMissing = false
+    /// What's New, opened from a release note. Older notes were seeded with no link.
+    @State private var showWhatsNew = false
+    /// Clear all removes every letter and note, so it asks first.
+    @State private var confirmClearAll = false
 
     private var unread: [UpdateItem] { updateStore.sortedItems.filter { !$0.read } }
     private var read: [UpdateItem] { updateStore.sortedItems.filter { $0.read } }
@@ -59,6 +63,17 @@ struct UpdatesInboxView: View {
         #else
         .sheet(item: $openLetter) { letterPage($0).frame(width: 520, height: 680) }
         #endif
+        .sheet(isPresented: $showWhatsNew) {
+            WhatsNewView(onClose: { showWhatsNew = false })
+        }
+        .alert(Text("Clear everything?"), isPresented: $confirmClearAll) {
+            Button("Clear all", role: .destructive) {
+                withAnimation(StrandMotion.interactive) { updateStore.clearAll() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes every letter and note. It cannot be undone.")
+        }
     }
 
     private func letterPage(_ message: AppMessage) -> some View {
@@ -311,7 +326,7 @@ struct UpdatesInboxView: View {
             // It removes every message and note at once, so it wears the destructive role and colour.
             Button(role: .destructive) {
                 StrandHaptic.selection.play()
-                withAnimation(StrandMotion.interactive) { updateStore.clearAll() }
+                confirmClearAll = true
             } label: {
                 Label("Clear all", systemImage: "trash")
                     .font(StrandFont.subhead)
@@ -341,6 +356,18 @@ struct UpdatesInboxView: View {
     private func handleTap(_ item: UpdateItem) {
         StrandHaptic.selection.play()
         withAnimation(StrandMotion.interactive) { updateStore.markRead(item.id) }
+        // A release note opens What's New. Notes seeded before the link existed have none.
+        if item.kind == .whatsNew, item.deepLink == nil || item.deepLink == "whatsNew" {
+            showWhatsNew = true
+            return
+        }
+        // `goal:<uuid>` is not a destination key: the id has to travel with the request.
+        if let key = item.deepLink, key.hasPrefix("goal:"),
+           let id = UUID(uuidString: String(key.dropFirst("goal:".count))) {
+            router.openGoals(goalId: id)
+            onClose()
+            return
+        }
         guard let key = item.deepLink, let dest = NavRouter.Destination(deepLinkKey: key) else { return }
         // Route via the shell, then close this sheet so the destination is visible.
         router.requestedDestination = dest
@@ -478,7 +505,8 @@ private struct AppMessageRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 6) {
                         // Where it came from: the app's own reckoning, or the coach's words.
-                        Text(message.kind.fromCoach ? LocalizedStringKey("Coach") : LocalizedStringKey("App"))
+                        // A letter is signed by the coach on its page, so its row says the same.
+                        Text(message.kind.fromCoach || opensAsLetter ? LocalizedStringKey("Coach") : LocalizedStringKey("App"))
                             .font(StrandFont.footnote.weight(.semibold))
                             .foregroundStyle(message.kind.fromCoach ? StrandPalette.accent : StrandPalette.textTertiary)
                         Text(Date(timeIntervalSince1970: TimeInterval(message.updatedAt)),

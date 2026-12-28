@@ -20,7 +20,7 @@ struct NightReachView: View {
                             Text("Test at night").font(StrandFont.body).foregroundStyle(StrandPalette.textPrimary)
                         }
                         .appleInspiredTint("alarms")
-                        Text("In the last hour before your strap alarm, Rhova keeps the live heart rate on and counts how much of it arrives. Your alarm does not change. The strap uses a little more battery.")
+                        Text("Checks whether your phone could wake you in light sleep. In the last hour before your strap alarm, Rhova counts how often your live heart rate reaches it. Your alarm does not change. The strap uses a little more battery.")
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -88,9 +88,9 @@ enum NightReachReport {
         /// `staged` counts the early rings whose sleep stage is known.
         var nights = 0, early = 0, staged = 0, light = 0
         var line: String {
-            let first = String(localized: "The same rule would have woken you early on \(early) of \(nights) nights.")
+            let first = String(localized: "An early wake would have rung on \(early) of \(nights) past nights.")
             guard staged > 0 else { return first }
-            return first + " " + String(localized: "In light sleep: \(light) of the \(staged) with a known stage.")
+            return first + " " + String(localized: "Of \(staged) with a known sleep stage, \(light) rang in light sleep.")
         }
     }
 

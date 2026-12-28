@@ -25,7 +25,8 @@ enum GoalNotifier {
     static func reschedule(_ snapshots: [PeriodGoalSnapshot], now: Date = Date()) {
         #if canImport(UserNotifications)
         NotificationQueue.removePending([weekStartId, midWeekId, reviewId])
-        guard UserDefaults.standard.object(forKey: "notif.masterEnabled") as? Bool ?? true else { return }
+        // Phone goal reminders follow `GoalPrefs` only. The wrist-alerts switch (`notif.masterEnabled`)
+        // is the strap buzz, and turning it off used to silence these reminders too.
         // What to say and when is `PeriodGoalNoticePlan`, which the Android app reads as well.
         let kinds = Set(GoalPrefs.NotificationKind.allCases.filter { GoalPrefs.notifies($0) })
         for notice in PeriodGoalNoticePlan.plan(snapshots, kinds: kinds, now: now,

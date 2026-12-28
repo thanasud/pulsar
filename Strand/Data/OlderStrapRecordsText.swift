@@ -51,17 +51,18 @@ enum OlderStrapRecordsText {
                          keep: nil, delete: nil)
         case .ask:
             var lines = [String(localized: "They are from before you paired this strap on \(date(status.pairedAt))."), span(status),
-                         String(localized: "NOOP has set them aside. Until you decide they do not count and are in no backup.")]
+]
             if status.occupiedDays == 0 {
                 lines.append(String(localized: "Keep adds these days to your history. Delete removes the records for good."))
             } else if status.occupiedDays < status.days {
                 lines.append(String(localized: "Keep adds the days where you have no data yet. Delete removes all of these records for good."))
                 lines.append(String(localized: "Days where you already have data: \(status.occupiedDays). They stay as they are. Their older records stay set aside."))
             } else {
-                lines.append(String(localized: "You already have data for all of these days, so Keep would add nothing. The records would stay set aside."))
+                lines.append(String(localized: "You already have data for these days, so there is nothing to add."))
             }
             return Words(title: String(localized: "Your strap brought older records"), detail: lines.joined(separator: " "),
-                         keep: keep, delete: delete)
+                         // With nothing to add the same answer is only an acknowledgement.
+                         keep: status.occupiedDays < status.days ? keep : String(localized: "OK"), delete: delete)
         case .keeping:
             return Words(title: String(localized: "Adding the older records"),
                          detail: String(localized: "Days still to add: \(status.days). If you close NOOP, it carries on the next time you open it."),
@@ -79,7 +80,7 @@ enum OlderStrapRecordsText {
         var lines: [String] = []
         if result.filledDays > 0 { lines.append(String(localized: "Days added: \(result.filledDays).")) }
         if result.skippedDays > 0 {
-            lines.append(String(localized: "Days left out because you already had data: \(result.skippedDays). Their older records stay set aside under Devices."))
+            lines.append(String(localized: "Days left out because you already had data: \(result.skippedDays). Their older records stay set aside under Settings > Strap."))
         }
         return lines.joined(separator: " ")
     }
@@ -90,13 +91,13 @@ enum OlderStrapRecordsText {
     }
     static var deleteFailed: String { String(localized: "The records could not be deleted. Please try again.") }
     static var restartFirst: String {
-        String(localized: "Close and reopen NOOP first. A backup was just restored.")
+        String(localized: "Close and reopen Rhova first. A backup was just restored.")
     }
 
     private static func span(_ status: OlderStrapRecords.Status) -> String {
         let first = date(status.firstTs), last = date(status.lastTs)
-        return first == last ? String(localized: "Days: \(status.days), \(first).")
-                             : String(localized: "Days: \(status.days), from \(first) to \(last).")
+        return first == last ? String(localized: "Records for \(first).")
+                             : String(localized: "Records from \(first) to \(last). Days: \(status.days).")
     }
 
     private static func date(_ ts: Int) -> String {

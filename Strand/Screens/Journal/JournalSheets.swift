@@ -715,6 +715,10 @@ struct JournalEntryEditor: View {
                     }
                 }
                 .animation(NoopMotion.gated(NoopMotion.value, reduced: reduceMotion), value: history)
+                Text("One dot a day, a week per row. The ring is today. Big is yes, faint is no, tiny is not answered.")
+                    .font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
                 // The line has its place before the history is read, so nothing below it moves.
                 if captures.contains("amount") {
                     let amounts = history.compactMap(\.amount)
@@ -760,7 +764,7 @@ struct JournalEntryEditor: View {
                             .font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    ForEach(rows, id: \.outcome) { r in
+                    ForEach(rows, id: \.effectLineId) { r in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(verbatim: JournalEffectText.line(r)).font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary)
                             Text(verbatim: [JournalEffectText.stage(r), String(localized: "\(r.nWith + r.nWithout) days")].joined(separator: " · "))
@@ -773,6 +777,11 @@ struct JournalEntryEditor: View {
             }
         }
     }
+}
+
+private extension BehaviourEffectRow {
+    /// Occurrence and a late timing share an outcome. Identity has to include the kind or SwiftUI draws the first line twice.
+    var effectLineId: String { "\(behaviourId)|\(kind)|\(outcome)|\(window)" }
 }
 
 /// How far an entry is from its first insight, without streaks or points.

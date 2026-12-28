@@ -1119,6 +1119,8 @@ final class AppModel: ObservableObject {
     /// A closure rather than a direct reference because `HealthKitBridge` owns iOS-only HealthKit state
     /// while this type is shared with macOS, and the bridge is a `@StateObject` the app scene owns.
     var healthWriteBack: (() async -> Void)?
+    /// Push the latest snapshot to the Apple Watch after a completed backfill, set by `StrandiOSApp`.
+    var watchPush: (@MainActor () async -> Void)?
     #endif
 
     /// Settle a re-score that is owed (#1538) — one an earlier attempt started and was killed partway
@@ -1261,6 +1263,16 @@ final class AppModel: ObservableObject {
         // day the offload changed rather than a fixed 120 days. Apple reference fitting still remains
         // opt-in inside the repository method.
         await repo.refreshWhoopEnergyModelAfterOffload(profile: Repository.analyticsProfile(profile))
+        // Release the latch before checking for a follow-up slice: a slice that landed while the pass ran
+        // is not in that pass, and the Android twin re-arms exactly one follow-up for the same reason.
+        // Bounded by the auto-continue cap (`BackfillContinuation.defaultMaxAutoContinues`). Wait to publish
+        // the widget and Apple Health write-back until the final pass so a chain publishes once.
+        postOffloadRefreshInFlight = false
+        if postOffloadRefreshPending {
+            postOffloadRefreshPending = false
+            await refreshAfterCompletedBackfill()
+            return   // the follow-up owns the flag and final publish from here
+        }
         #if os(iOS)
         // #980: a strap backfill routinely completes while the app is BACKGROUNDED (it runs as a
         // bluetooth-central, so it stays alive to receive the offload). The only other widget-publish
@@ -1269,6 +1281,7 @@ final class AppModel: ObservableObject {
         // widget kept showing yesterday's numbers. Publishing here, on the real "new data landed"
         // signal, pushes the fresh snapshot to the home-screen widget without needing a foreground.
         await WidgetSnapshot.publish(from: self)
+        await watchPush?()
         // #1021: same reasoning as the widget publish above, for Apple Health. The only automatic
         // write-back ran on scenePhase == .active, in the same block that KICKS this offload - so it
         // raced the data it was meant to publish and last night's sleep reached Health an app-open late.
@@ -1277,17 +1290,6 @@ final class AppModel: ObservableObject {
         // The sync that just completed moves the "strap not synced" reminder three hours ahead.
         rearmSyncReminder()
         #endif
-        // Release the latch before the follow-up, so the re-entry runs its own wait rather than being
-        // turned away by it. A slice that landed while the pass was running is not in that pass, and the
-        // Android twin re-arms exactly one follow-up for the same reason. Bounded by the auto-continue
-        // cap: a re-arm needs a further slice, and a chain hands over at most
-        // `BackfillContinuation.defaultMaxAutoContinues` of them.
-        postOffloadRefreshInFlight = false
-        if postOffloadRefreshPending {
-            postOffloadRefreshPending = false
-            await refreshAfterCompletedBackfill()
-            return   // the follow-up owns the flag from here, and has just cleared it itself
-        }
         live.analyzingHistory = false
     }
 

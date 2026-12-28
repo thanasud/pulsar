@@ -266,10 +266,31 @@ struct EnergyPlanView: View {
     }
 
     private var balanceNote: String? {
-        guard let balance = model.balance else {
-            return String(localized: "needs ~2 weeks of food logs and weigh-ins")
-        }
+        guard let balance = model.balance else { return balanceGap }
         return String(localized: "\(balance.intakeDays) days logged out of \(balance.windowDays)")
+    }
+
+    /// What is still missing for an energy-balance figure. Food days and weigh-ins are named apart,
+    /// and when both are enough the two still have to cover the same three weeks.
+    private var balanceGap: String {
+        let food = model.intakeDays
+        let needFood = AdaptiveExpenditureEngine.minimumIntakeDays
+        let needWeigh = AdaptiveExpenditureEngine.minimumWeightReadings
+        let today = Repository.localDayKey(Date())
+        let oldest = MeasureFacts.dayKey(today, minusDays: AdaptiveExpenditureEngine.maximumWindowDays)
+        let weighIns = Set(model.metrics.series("weight").map(\.day).filter { $0 >= oldest && $0 < today }).count
+        let foodShort = max(0, needFood - food)
+        let weighShort = max(0, needWeigh - weighIns)
+        if foodShort == 0, weighShort == 0 {
+            return String(localized: "Food logs and weigh-ins need to cover the same three weeks. So far \(food) food days and \(weighIns) weigh-ins.")
+        }
+        if foodShort > 0, weighShort > 0 {
+            return String(localized: "Still needs \(foodShort) more days of food logs and \(weighShort) more weigh-ins.")
+        }
+        if weighShort > 0 {
+            return String(localized: "Still needs \(weighShort) more weigh-ins. Food logs so far: \(food).")
+        }
+        return String(localized: "Still needs \(foodShort) more days of food logs. Weigh-ins so far: \(weighIns).")
     }
 
     // MARK: - Page A
@@ -429,7 +450,7 @@ struct EnergyPlanView: View {
                         .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    Text("Needs about two weeks of food logs and regular weigh-ins. You have \(model.intakeDays) so far.")
+                    Text(verbatim: balanceGap)
                         .font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -799,6 +820,10 @@ struct EnergyPlanView: View {
         let low = signed(range.lowerBound), high = signed(range.upperBound)
         if balance.verdict == .tooEarly {
             return "Today could still end between \(low) and \(high). Check back later."
+        }
+        // A range this wide says nothing yet.
+        if range.upperBound - range.lowerBound > 1_000 {
+            return "Too early to say where today will end."
         }
         // The maintenance band is already on the verdict row; repeating it here made a two-clause
         // sentence out of one fact.

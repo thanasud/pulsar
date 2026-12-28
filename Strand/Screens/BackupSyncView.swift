@@ -241,6 +241,7 @@ struct BackupSyncView: View {
                         backupNow()
                     }
                     .disabled(folderLabel == nil || busy)
+                    if folderLabel == nil { Text("Choose a backup folder first.").settingsCaption() }
                     if busyAction == .backingUp { runningNote }
                 }
                 .padding(.vertical, NoopMetrics.space1)

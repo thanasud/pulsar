@@ -73,6 +73,8 @@ struct ScoringGuideView: View {
     /// used by the ⓘ affordances on the Today screen so each opens at its own score.
     var initialSection: ScoreSection? = nil
     let onClose: () -> Void
+    /// Off where the host page already titles the guide.
+    var showsHeader = true
 
     /// Drives the brief highlight pulse on the deep-linked section.
     @State private var highlighted: ScoreSection? = nil
@@ -80,10 +82,12 @@ struct ScoringGuideView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-                // Design Reset: a FLAT opaque WHOOP-grey title surface — no scenic hero, no bloom, no
-                // domain tint. The header reads as a clean raised card edge, matching the Today look.
-                .background(NoopChromeSurface())
+            if showsHeader {
+                header
+                    // Design Reset: a FLAT opaque WHOOP-grey title surface — no scenic hero, no bloom, no
+                    // domain tint. The header reads as a clean raised card edge, matching the Today look.
+                    .background(NoopChromeSurface())
+            }
             Divider().overlay(StrandPalette.hairline)
             ScrollViewReader { proxy in
                 ScrollView {

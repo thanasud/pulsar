@@ -38,8 +38,14 @@ extension SettingsPageContent {
                 }
                 .toggleStyle(.switch)
                 .appleInspiredTint("settings.controls")
-                Text("Shows a start button on Today, in Coach and in More. During the session the strap only buzzes when you leave your heart-rate range. Beta.")
-                    .settingsCaption()
+                Group {
+                    if NoopVisualStyle.skin == .forge {
+                        Text("During the session the strap only buzzes when you leave your heart-rate range. Beta.")
+                    } else {
+                        Text("Shows a start button on Today, in Coach and in More. During the session the strap only buzzes when you leave your heart-rate range. Beta.")
+                    }
+                }
+                .settingsCaption()
 
                 rowDivider
 
@@ -107,21 +113,37 @@ extension SettingsPageContent {
     var todayCardsCard: some View {
         SettingsSection(
             icon: "square.grid.2x2",
-            title: "Cards on Today",
-            blurb: "Optional cards. Everything stays on \(Platform.deviceNounPhrase)."
+            title: NoopVisualStyle.skin == .forge ? LocalizedStringKey("Today extras") : LocalizedStringKey("Cards on Today"),
+            blurb: NoopVisualStyle.skin == .forge
+                ? LocalizedStringKey("Water tracking and the journal. Not cards on Today.")
+                : LocalizedStringKey("Optional cards. Everything stays on \(Platform.deviceNounPhrase).")
         ) {
             SettingsRowStack(spacing: NoopMetrics.rowSpacing) {
                 Toggle(isOn: $hydrationEnabled) {
-                    Text("Water")
-                        .font(SettingsRowFont.value)
-                        .foregroundStyle(StrandPalette.textPrimary)
+                    Group {
+                        if NoopVisualStyle.skin == .forge {
+                            Text("Water tracking")
+                        } else {
+                            Text("Water")
+                        }
+                    }
+                    .font(SettingsRowFont.value)
+                    .foregroundStyle(StrandPalette.textPrimary)
                 }
                 .toggleStyle(.switch)
                 .appleInspiredTint("settings.controls")
-                .accessibilityHint("Adds a water-log card to your dashboard")
+                .accessibilityHint(Text(NoopVisualStyle.skin == .forge
+                    ? LocalizedStringKey("Adds a water counter to the plus menu")
+                    : LocalizedStringKey("Adds a water-log card to your dashboard")))
                 #if os(iOS)
-                Text("A water log with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in NOOP are not written back.")
-                    .settingsCaption()
+                Group {
+                    if NoopVisualStyle.skin == .forge {
+                        Text("A water counter in the plus menu, with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in NOOP are not written back.")
+                    } else {
+                        Text("A water log with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in NOOP are not written back.")
+                    }
+                }
+                .settingsCaption()
                 #else
                 Text("A water log with a daily goal that grows with your effort.")
                     .settingsCaption()

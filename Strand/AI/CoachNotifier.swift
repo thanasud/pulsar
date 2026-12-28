@@ -165,13 +165,17 @@ enum CoachNotifier {
         for snapshot in live {
             let key = prefix + snapshot.id.uuidString + ":" + String(snapshot.health.rawValue)
             guard !store.items.contains(where: { $0.alertKey == key }) else { continue }
+            let goalTitle = snapshot.goal.title.trimmingCharacters(in: .whitespacesAndNewlines)
             store.post(UpdateItem(
                 kind: .strapAlert,
-                title: snapshot.health == .decisionNeeded
-                    ? String(localized: "Goal needs a decision")
-                    : String(localized: "Goal needs a review"),
+                title: goalTitle.isEmpty
+                    ? (snapshot.health == .decisionNeeded
+                        ? String(localized: "Goal needs a decision")
+                        : String(localized: "Goal needs a review"))
+                    : goalTitle,
                 message: snapshot.reason,
                 date: now,
+                deepLink: "goal:\(snapshot.goal.id.uuidString)",
                 category: .statusReminder,
                 priority: snapshot.health == .decisionNeeded ? .high : .normal,
                 expiresAt: now.addingTimeInterval(14 * 24 * 3600),

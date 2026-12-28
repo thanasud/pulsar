@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(StrandDesign)
+import StrandDesign
+#endif
 
 /// Stable identity for each section on the Settings screen: a card inside a Settings page, or a whole
 /// page that is its own screen (Coach, Notifications, …).
@@ -256,8 +259,8 @@ enum SettingsSearchCatalog {
         SettingsSearchEntry(
             id: .heartRateSharing,
             title: "Heart rate sharing",
-            keywords: ["broadcast", "heart-rate sensor", "Garmin", "Zwift", "Peloton", "treadmill",
-                       "bike computer", "gym"]
+            keywords: ["broadcast", "heart-rate sensor", "share", "sharing", "Garmin", "Zwift", "Peloton",
+                       "treadmill", "bike computer", "gym"]
         ),
         SettingsSearchEntry(
             id: .batteryRecording,
@@ -294,7 +297,7 @@ enum SettingsSearchCatalog {
         SettingsSearchEntry(
             id: .todayCards,
             title: "Today cards",
-            keywords: ["water", "hydration", "journal", "optional trackers"]
+            keywords: ["water", "hydration", "water tracking", "journal", "optional trackers"]
         ),
         SettingsSearchEntry(
             id: .notifications,
@@ -323,7 +326,8 @@ enum SettingsSearchCatalog {
             id: .units,
             title: "Units",
             keywords: ["measurement system", "metric", "imperial", "distance", "pace", "temperature",
-                       "celsius", "fahrenheit", "kilograms", "pounds", "skin temperature", "effort scale"]
+                       "celsius", "fahrenheit", "kilograms", "pounds", "kg", "lb", "skin temperature",
+                       "effort scale"]
         ),
         SettingsSearchEntry(
             id: .design,
@@ -423,9 +427,34 @@ enum SettingsSearchCatalog {
 }
 
 extension SettingsSearchEntry {
+    /// Whether this entry uses the Forge skin, where Sleep chart moved to Sleep's chart menu
+    /// and the coach animation toggle was removed from Motion.
+    private static var isForgeSkin: Bool {
+        #if canImport(StrandDesign)
+        return NoopVisualStyle.skin == .forge
+        #else
+        return false
+        #endif
+    }
+
     /// Everything this entry can be found by: its translated name plus the English keywords. The
     /// `rawValue` of the id is deliberately NOT included — an internal identifier is not something a
     /// person types.
-    var searchTerms: [String] { [String(localized: title)] + keywords }
+    var searchTerms: [String] {
+        let filteredKeywords: [String]
+        if Self.isForgeSkin {
+            switch id {
+            case .charts:
+                filteredKeywords = keywords.filter { $0 != "sleep chart" }
+            case .motion:
+                filteredKeywords = keywords.filter { $0 != "coach animation" }
+            default:
+                filteredKeywords = keywords
+            }
+        } else {
+            filteredKeywords = keywords
+        }
+        return [String(localized: title)] + filteredKeywords
+    }
     var page: SettingsPage { SettingsPage.page(containing: id) }
 }

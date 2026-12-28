@@ -447,7 +447,8 @@ final class UpdateStore: ObservableObject {
         post(UpdateItem(
             kind: .whatsNew,
             title: title.isEmpty ? String(localized: "What's new in NOOP \(version)") : title,
-            message: message
+            message: message,
+            deepLink: "whatsNew"
         ))
     }
 

@@ -365,6 +365,7 @@ struct JournalDayCard: View {
                 .padding(.top, 8)
             tiles(rows, tint: tint, page: page)
         }
+        .id(group.category)
     }
 
     private func tiles(_ rows: [JournalBook.Row], tint: Color, page: JournalBook.DayPage) -> some View {

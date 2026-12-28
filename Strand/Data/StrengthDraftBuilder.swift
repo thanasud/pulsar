@@ -7,18 +7,33 @@ import StrandTraining
 /// Loaded once and shared by every entry point — the Training tab, the Today quick action, the Watch —
 /// so starting from any of them builds the identical draft and none of them re-reads the full history.
 struct TrainingStartContext {
-    var exercises: [TrainingExercise] = []
-    var plan = TrainingPlan()
+    var exercises: [TrainingExercise] {
+        didSet {
+            exerciseById = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        }
+    }
+    var plan: TrainingPlan
     /// The plans themselves, for the block a routine's plan may be in: which week it is and whether
     /// this week is a lighter one.
-    var programs: [TrainingProgram] = []
-    var workouts: [NativeWorkout] = []
-    var performance = TrainingPerformanceHistory.empty
+    var programs: [TrainingProgram]
+    var workouts: [NativeWorkout]
+    var performance: TrainingPerformanceHistory
     /// What the wearer answered about the muscles of past sessions, for a plan whose sets rise (`VolumeRamp`).
-    var muscleFeedback: [MuscleSessionFeedback] = []
+    var muscleFeedback: [MuscleSessionFeedback]
 
-    var exerciseById: [String: TrainingExercise] {
-        Dictionary(uniqueKeysWithValues: exercises.map { ($0.id, $0) })
+    private(set) var exerciseById: [String: TrainingExercise]
+
+    init(exercises: [TrainingExercise] = [], plan: TrainingPlan = TrainingPlan(),
+         programs: [TrainingProgram] = [], workouts: [NativeWorkout] = [],
+         performance: TrainingPerformanceHistory = .empty,
+         muscleFeedback: [MuscleSessionFeedback] = []) {
+        self.exercises = exercises
+        self.plan = plan
+        self.programs = programs
+        self.workouts = workouts
+        self.performance = performance
+        self.muscleFeedback = muscleFeedback
+        self.exerciseById = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     func program(of routine: TrainingRoutine) -> TrainingProgram? {

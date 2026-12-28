@@ -883,7 +883,7 @@ struct SettingsPageContent: View, Equatable {
                     }
                 // Effort is training, which Strength in Effort holds; brown is free.
                 labToggle(SettingsIcon("waveform.path.ecg", hue: .brown), "Estimate Effort between watch readings", isOn: $watchEffortFillEnabled,
-                          blurb: "A watch measures your pulse every few minutes, mostly while your wrist is still, so short climbs and walks can fall between two readings. NOOP estimates those minutes from the watch's movement. Effort then counts them as estimated. Never feeds Charge or the illness check.")
+                          blurb: "A watch measures your pulse every few minutes, mostly while your wrist is still, so short climbs and walks can fall between two readings. Rhova estimates those minutes from the watch's movement. \(DomainTheme.effort.productName) then counts them as estimated. Never feeds \(DomainTheme.charge.productName) or the illness check.")
                     .onChangeCompat(of: watchEffortFillEnabled) { on in
                         SparseHeartRateFill.setEnabled(on)
                         Task {

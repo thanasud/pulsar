@@ -236,7 +236,7 @@ struct HowNoopWorksView: View {
         var method: String {
             switch self {
             case .charge:
-                return String(localized: "A baseline-normalized recovery score: your resting heart rate, sleep quality and night-to-night consistency, weighted against your own baseline, with heart-rate variability (rMSSD) leading wherever the strap gives us a clean reading.")
+                return String(localized: "A baseline-normalized recovery score: your resting heart rate, sleep quality, breathing rate and skin temperature, weighted against your own baseline, with heart-rate variability (rMSSD) leading wherever the strap gives us a clean reading.")
             case .effort:
                 return String(localized: "A cardiovascular load: each minute of heart rate weighs more the closer it sits to your maximum heart rate, summed over the day and placed on a 0-100 curve fitted on 3,760 workouts. The day counts heart rate above half your heart-rate reserve and never reads less than its strongest workout.")
             case .rest:
@@ -249,7 +249,7 @@ struct HowNoopWorksView: View {
         /// The short method-family tag shown as an overline next to the score name.
         var family: String {
             switch self {
-            case .charge:     return String(localized: "RESTING HR + SLEEP + HRV")
+            case .charge:     return String(localized: "HRV + RESTING HR + SLEEP + BREATHING + SKIN TEMP")
             case .effort:     return String(localized: "HR RESERVE · FITTED CURVE")
             case .rest:       return String(localized: "DURATION + EFFICIENCY + STAGES")
             case .fitnessAge: return String(localized: "NES / HUNT VO2MAX")

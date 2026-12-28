@@ -1342,7 +1342,15 @@ struct RootTabView: View {
             case .breathe: withAnimation(Self.sheetEase) { quickAction = .breathe }
             case .liveHeartRate: withAnimation(Self.sheetEase) { quickAction = .live }
             case .weight: pushOnToday(TabRoute.weight)
-            case .drink: pushOnToday(TabRoute.hydration)
+            case .drink:
+                // From Nutrition, stay on Nutrition. Today still opens Hydration on Today's stack.
+                if forgeDesign, selectedTab != 0 {
+                    withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.24)) {
+                        tabPaths[selectedTab].append(TabRoute.hydration)
+                    }
+                } else {
+                    pushOnToday(TabRoute.hydration)
+                }
             // Straight to adding, as the Health card's button; the page itself is one tap back.
             case .energy: pushOnToday(ForgeRoute.foodAdd())
             case .sleep:

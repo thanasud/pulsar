@@ -447,7 +447,8 @@ public enum EnergyEngine {
             loggedActivityKcal: result.loggedActivityKcal,
             loggedActivityIsEstimated: result.loggedActivityIsEstimated,
             projectedRangeKcal: projectedRange(projected: projected, uncertainty: uncertainty,
-                                               coverage: coverage, context: context),
+                                               coverage: coverage, context: context,
+                                               burnedSoFar: result.total),
             rawWhoopTotalKcal: result.rawWhoopTotalKcal,
             uncertaintyFraction: uncertainty,
             unresolvedElevatedHRSeconds: clean.unresolvedElevatedHRSeconds,
@@ -764,13 +765,18 @@ public enum EnergyEngine {
     ///     figure can speak for hours that have not happened.
     private static func projectedRange(projected: Double?, uncertainty: Double?,
                                        coverage: EnergyCoverage,
-                                       context: DayContext) -> ClosedRange<Double>? {
+                                       context: DayContext,
+                                       burnedSoFar: Double?) -> ClosedRange<Double>? {
         guard let projected, projected > 0 else { return nil }
         let measured = uncertainty ?? (coverage.overall.map { 0.10 + 0.20 * (1 - $0) } ?? 0.20)
         let unlived = 0.20 * (1 - context.elapsedFraction)
         let relative = min(0.50, max(0.04, measured + unlived))
         let half = projected * relative
-        return max(0, projected - half)...(projected + half)
+        // "By tonight" is the rest of a day that has already burned `burnedSoFar`. The low end
+        // cannot sit under what is already burned.
+        let lower = max(projected - half, burnedSoFar ?? 0)
+        let upper = max(projected + half, lower)
+        return lower...upper
     }
 
     // MARK: - Coverage

@@ -41,6 +41,15 @@ struct JournalScaleRow: View, Equatable {
             HStack(spacing: 6) {
                 ForEach(steps, id: \.value) { step in button(step) }
             }
+            // What the two end faces stand for.
+            HStack {
+                Text(verbatim: steps.first?.word ?? "")
+                Spacer()
+                Text(verbatim: steps.last?.word ?? "")
+            }
+            .font(StrandFont.footnote)
+            .foregroundStyle(StrandPalette.textTertiary)
+            .accessibilityHidden(true)
         }
         .animation(NoopMotion.gated(NoopMotion.value, reduced: reduceMotion), value: row.scale)
     }

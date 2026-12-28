@@ -216,10 +216,21 @@ struct CoachView: View {
         }
         .background(chatBackground)
         .onAppear {
-            draft.restore()
+            draft.adopt(conversationID: coach.activeConversationID,
+                        isPrivate: coach.activeConversation?.isPrivate == true)
             if !coach.sending { coach.retireStaleConversationIfNeeded() }
         }
-        .onDisappear { draft.save() }
+        .onDisappear {
+            if onClose != nil {
+                endPrivateChatIfNeeded()
+            } else {
+                draft.save()
+            }
+        }
+        .onChangeCompat(of: coach.activeConversationID) { _ in
+            draft.adopt(conversationID: coach.activeConversationID,
+                        isPrivate: coach.activeConversation?.isPrivate == true)
+        }
         .sheet(item: $passageSource) { message in
             CoachPassagePicker(text: HelpCatalog.split(message.text).text) { passage in
                 quotedPassage = passage
@@ -363,6 +374,7 @@ struct CoachView: View {
         .task(id: coach.pendingComposerText) {
             guard let text = coach.pendingComposerText else { return }
             coach.pendingComposerText = nil
+            draft.adopt(conversationID: coach.activeConversationID, isPrivate: isPrivateChat)
             draft.text = text
         }
         .task(id: coach.pendingPrompt) {
@@ -475,6 +487,16 @@ struct CoachView: View {
 
     private var isPrivateChat: Bool { coach.activeConversation?.isPrivate == true }
 
+    /// Closing the sheet ends a private chat. Its draft is not stored, and the next open is a saved chat.
+    private func endPrivateChatIfNeeded() {
+        guard isPrivateChat else {
+            draft.save()
+            return
+        }
+        draft.discardPrivate()
+        coach.newConversation()
+    }
+
     /// The small portrait and title show once the large one has scrolled away (or there is no chat).
     private var headerShowsPortrait: Bool { !coach.isConfigured || !heroVisible }
 
@@ -533,7 +555,10 @@ struct CoachView: View {
     private var header: some View {
         HStack(spacing: 10) {
             if let onClose {
-                headerCircle("xmark", label: Text("Close")) { onClose() }
+                headerCircle("xmark", label: Text("Close")) {
+                    endPrivateChatIfNeeded()
+                    onClose()
+                }
             }
             Button { activeSheet = .settings } label: {
                 HStack(spacing: 9) {
@@ -609,7 +634,7 @@ struct CoachView: View {
                     Label("Conversation history", systemImage: "clock.arrow.circlepath")
                 }
                 Button { activeSheet = .goal } label: {
-                    Label("Goal and journey", systemImage: "target")
+                    Label("My goals", systemImage: "target")
                 }
                 Button { activeSheet = .settings } label: {
                     Label("Coach settings", systemImage: "gearshape")
@@ -1087,6 +1112,7 @@ struct CoachView: View {
                     // point, so nothing said after it is lost.
                     Button {
                         if let question = coach.editQuestion(message.id) {
+                            draft.adopt(conversationID: coach.activeConversationID, isPrivate: isPrivateChat)
                             draft.text = Self.shownQuestion(question)
                             quotedPassage = Self.quotedPassage(in: question)
                             composerFocused = true
@@ -1920,7 +1946,7 @@ struct CoachView: View {
                 // Hidden when Live Sessions are off: the entry would open a feature that is not there (#P3).
                 if liveSessionsBeta {
                     Button { navRouter.openLiveSession() } label: {
-                        Label { Text("Live Session") } icon: { Image(systemName: "waveform.path.ecg") }
+                        Label { Text("Guided session") } icon: { Image(systemName: "waveform.path.ecg") }
                     }
                 }
                 Button { activeSheet = .plan } label: {
@@ -2448,15 +2474,17 @@ private struct CoachHalfSheet<Content: View>: View {
 }
 #endif
 
-/// The question being typed. It survives leaving the chat and closing the app; it is written once typing pauses,
-/// since every write to the defaults wakes each listener of them.
+/// The question being typed. Each saved chat has its own draft. A private chat's draft stays in memory
+/// and is thrown away when that chat ends. Writes wait until typing pauses, since every write to the
+/// defaults wakes each listener of them.
 @MainActor
 final class CoachDraft: ObservableObject {
+    /// The single draft from before each chat had its own. Moved onto the first saved chat, then removed.
     static let storageKey = "coach.chat.draft"
 
     @Published var text = "" {
         didSet {
-            guard text != oldValue else { return }
+            guard text != oldValue, !suppress else { return }
             pendingSave?.cancel()
             pendingSave = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: 600_000_000)
@@ -2467,19 +2495,97 @@ final class CoachDraft: ObservableObject {
     }
     private let defaults: UserDefaults
     private var pendingSave: Task<Void, Never>?
+    private var conversationID: UUID?
+    private var isPrivate = false
+    /// Text of the private chat. Never written to the phone.
+    private var privateText = ""
+    private var suppress = false
 
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
-    func restore() {
-        guard text.isEmpty, let stored = defaults.string(forKey: Self.storageKey), !stored.isEmpty else { return }
-        text = stored
+    private static func storedKey(_ id: UUID) -> String { "coach.chat.draft.\(id.uuidString)" }
+
+    /// Show this chat's draft. Opening a private chat does not carry the saved chat's text.
+    func adopt(conversationID: UUID?, isPrivate: Bool) {
+        if !isPrivate { migrateLegacy(into: conversationID) }
+        guard conversationID != self.conversationID || isPrivate != self.isPrivate else { return }
+        if self.isPrivate && conversationID != self.conversationID {
+            pendingSave?.cancel()
+            pendingSave = nil
+            privateText = ""
+        } else {
+            stashCurrent()
+        }
+        self.conversationID = conversationID
+        self.isPrivate = isPrivate
+        let next: String
+        if isPrivate {
+            next = privateText
+        } else if let conversationID {
+            next = defaults.string(forKey: Self.storedKey(conversationID)) ?? ""
+        } else {
+            next = ""
+        }
+        setText(next)
+    }
+
+    /// Leaving a private chat throws its draft away. A saved chat keeps its own.
+    func discardPrivate() {
+        guard isPrivate else {
+            save()
+            return
+        }
+        pendingSave?.cancel()
+        pendingSave = nil
+        privateText = ""
+        setText("")
     }
 
     func save() {
         pendingSave?.cancel()
         pendingSave = nil
-        guard defaults.string(forKey: Self.storageKey) ?? "" != text else { return }
-        defaults.set(text, forKey: Self.storageKey)
+        if isPrivate {
+            privateText = text
+            return
+        }
+        writeStored()
+    }
+
+    private func stashCurrent() {
+        pendingSave?.cancel()
+        pendingSave = nil
+        if isPrivate {
+            privateText = text
+            return
+        }
+        writeStored()
+    }
+
+    private func writeStored() {
+        guard let conversationID, !isPrivate else { return }
+        let key = Self.storedKey(conversationID)
+        guard defaults.string(forKey: key) ?? "" != text else { return }
+        if text.isEmpty {
+            defaults.removeObject(forKey: key)
+        } else {
+            defaults.set(text, forKey: key)
+        }
+    }
+
+    /// The old one-key draft belongs to whichever saved chat is open first.
+    private func migrateLegacy(into id: UUID?) {
+        guard let id, let legacy = defaults.string(forKey: Self.storageKey), !legacy.isEmpty else { return }
+        let key = Self.storedKey(id)
+        if (defaults.string(forKey: key) ?? "").isEmpty {
+            defaults.set(legacy, forKey: key)
+        }
+        defaults.removeObject(forKey: Self.storageKey)
+    }
+
+    private func setText(_ value: String) {
+        suppress = true
+        text = value
+        suppress = false
     }
 }
 

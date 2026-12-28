@@ -822,6 +822,14 @@ struct DeviceSyncStatusCard: View {
     var row = false
 
     var body: some View {
+        // A failed sync stays visible even after an older good one. The chip's own priority still
+        // prefers "synced" so its tests stay put; this card is the place that says the failure.
+        if live.lastSyncError != nil, !live.backfilling {
+            let detail = failedSyncDetail
+            statusCard(systemImage: "exclamationmark.arrow.triangle.2.circlepath",
+                       detail: detail, tint: StrandPalette.statusWarning,
+                       accessibility: detail, failed: true)
+        } else {
         switch SyncChipState.resolve(live: live) {
         case .syncing(let chunks, _):
             statusCard(
@@ -852,23 +860,44 @@ struct DeviceSyncStatusCard: View {
                            tint: StrandPalette.textSecondary, accessibility: notSyncedYet)
             }
         }
+        }
     }
 
     /// Why nothing has synced yet, so a failed sync or a strap out of reach no longer takes the card away.
     private var notSyncedYet: String {
-        if live.lastSyncError != nil { return String(localized: "The last sync did not finish.") }
+        if live.lastSyncError != nil { return failedSyncDetail }
         return String(localized: "Nothing has synced yet.")
+    }
+
+    /// The failure, plus when the last finished sync was, in the same short age the synced chip uses.
+    private var failedSyncDetail: String {
+        guard let ts = live.lastSyncedAt else {
+            return String(localized: "The last sync did not finish.")
+        }
+        return String(localized: "The last sync did not finish. Last good sync \(DeviceSyncStatusCard.shortAgo(ts)) ago.")
+    }
+
+    /// "<1m" / "Nm" / "Nh" / "Nd", the same spelling `SyncChipState` uses. That helper is private.
+    static func shortAgo(_ ts: TimeInterval) -> String {
+        let secs = max(0, Int(Date().timeIntervalSince1970 - ts))
+        if secs < 60 { return "<1m" }
+        let mins = secs / 60
+        if mins < 60 { return "\(mins)m" }
+        let hrs = mins / 60
+        if hrs < 24 { return "\(hrs)h" }
+        return "\(hrs / 24)d"
     }
 
     @ViewBuilder private func statusCard(
         systemImage: String,
         detail: String,
         tint: Color,
-        accessibility: String
+        accessibility: String,
+        failed: Bool = false
     ) -> some View {
         #if os(iOS)
         if row {
-            ForgeStrapHistoryRow(detail: detail, accessibility: accessibility)
+            ForgeStrapHistoryRow(detail: detail, accessibility: accessibility, failed: failed)
         } else {
             card(systemImage: systemImage, detail: detail, tint: tint, accessibility: accessibility)
         }

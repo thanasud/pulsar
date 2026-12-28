@@ -662,6 +662,8 @@ struct CoachSettingsView: View {
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer(minLength: 8)
+                            // Says that the row is a button (T1-88): without it the presets read as help text.
+                            Text("Apply").font(StrandFont.subhead).foregroundStyle(StrandPalette.accent)
                         }
                         .contentShape(Rectangle())
                     }
@@ -782,7 +784,7 @@ struct CoachSettingsView: View {
                     .foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(Self.proactiveLevelReadout(coach.proactiveLevel))
-                Text("The coach only reaches out on a real milestone or a run of missed sessions — never chatter. Each message uses your provider (and your tokens).")
+                Text("Morning and evening letters still come, on top of this.")
                     .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if coach.proactiveLevel == .normal {
@@ -842,12 +844,7 @@ struct CoachSettingsView: View {
         subpageScaffold {
             memoryBar
             semanticMemoryBar
-            if semanticMemory.isEnabled, !semanticMemory.kindCounts.isEmpty { semanticContentsBar }
             if coach.dataConsent { memoryMaintenanceBar }
-            // Memory coach package 5: hidden patterns, for the owner only until they are trusted.
-            HiddenPatternsCard()
-            // Package 8: suggestions and experiments grown from those patterns, under the same switch.
-            PatternSuggestionsCard()
         }
         .navigationTitle("Memory")
         .coachSubpageHead("Memory")
@@ -863,10 +860,10 @@ struct CoachSettingsView: View {
                                          ? StrandPalette.accent : StrandPalette.textTertiary)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Semantic memory")
+                        Text("Search past chats by meaning")
                             .font(SettingsRowFont.value)
                             .foregroundStyle(StrandPalette.textPrimary)
-                        Text("Nomic finds related local text without uploading it. Health measurements still use exact local queries.")
+                        Text("Finds related notes on this phone. Health numbers still use an exact search.")
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -885,13 +882,15 @@ struct CoachSettingsView: View {
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .appleInspiredTint("coach")
-                    .accessibilityLabel("Semantic memory")
+                    .accessibilityLabel("Search past chats by meaning")
                 }
 
                 #if os(iOS)
                 // The model is a download of its own (2026-12-12); without it the memory works with keywords.
                 if semanticMemory.isEnabled { CoachMemoryModelRow() }
                 #endif
+
+                DisclosureGroup {
 
                 // "Memory always ready" (2026-12-12): the model loads when the app opens and stays while it is open,
                 // so the first question never waits. Off by default: it holds about 330 MB while the app runs.
@@ -930,7 +929,7 @@ struct CoachSettingsView: View {
                     case .semantic:
                         Text("Last retrieval: semantic memory")
                     case .keywordFallback:
-                        Text("Last retrieval: keyword fallback")
+                        Text("Last search: by words")
                     case .unavailable:
                         Text("Last retrieval: no matching memory used")
                     }
@@ -961,7 +960,7 @@ struct CoachSettingsView: View {
                     .foregroundStyle(StrandPalette.textSecondary)
                     ProgressView(value: semanticMemory.status.completionFraction)
                         .appleInspiredTint("coach")
-                        .accessibilityLabel("Semantic memory indexing progress")
+                        .accessibilityLabel("Indexing progress")
                         .accessibilityValue("\(semanticMemory.status.completionPercentage) percent")
                     if let paused = semanticMemory.pausedReason {
                         Text(CoachSemanticMemory.pauseText(paused))
@@ -1008,6 +1007,14 @@ struct CoachSettingsView: View {
                 if let summary = semanticMemory.selfTestSummary {
                     Text(summary)
                         .settingsCaption()
+                }
+                if semanticMemory.isEnabled, !semanticMemory.kindCounts.isEmpty { semanticContentsBar }
+                HiddenPatternsCard()
+                PatternSuggestionsCard()
+                } label: {
+                    Text("Advanced")
+                        .font(SettingsRowFont.value)
+                        .foregroundStyle(StrandPalette.textPrimary)
                 }
             }
         }

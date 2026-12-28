@@ -475,11 +475,13 @@ extension SettingsPageContent {
                                  selection: $chartStyleRaw, columns: 4, height: 64) { raw in
                 ChartColorPreview(style: ChartStyle.resolve(raw))
             }
+            #if !os(iOS)
             SettingsPreviewTiles(title: "Sleep chart",
                                  options: SleepChartStyle.allCases.map { ($0.rawValue, Text(verbatim: $0.label)) },
                                  selection: $sleepChartStyleRaw, columns: 2) { raw in
                 SleepChartPreview(style: SleepChartStyle(rawValue: raw) ?? .classic)
             }
+            #endif
             SettingsPreviewTiles(title: "Trend charts",
                                  options: TrendChartStyle.allCases.map { ($0.rawValue, Text(LocalizedStringKey($0.label))) },
                                  selection: $trendChartStyleRaw) { raw in
@@ -637,8 +639,8 @@ extension SettingsPageContent {
                               isOn: $heroReactsToMovement)
                 .disabled(quietMotion || ScoreRingStyle.resolve(scoreRingStyleRaw).isStill)
             #endif
-            SettingsToggleRow(icon: SettingsIcon("sparkles"), title: "Coach animation",
-                              isOn: $coachTileBreathing)
+            // Coach animation only moved the old Today coach tile. The new design has no such tile,
+            // so the switch is not offered here. The classic card still has it, and the stored key stays.
         }
     }
 

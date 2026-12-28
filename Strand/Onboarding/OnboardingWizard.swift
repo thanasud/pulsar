@@ -1366,7 +1366,7 @@ private struct AppearanceStep: View {
 
     var body: some View {
         StepShell(title: String(localized: "Make it yours"),
-                  subtitle: String(localized: "Choose how NOOP looks. The whole app updates as you tap. You can change this any time in Settings → Appearance.")) {
+                  subtitle: String(localized: "Choose how NOOP looks. The whole app updates as you tap. You can change this any time in Settings → Look and language.")) {
             VStack(spacing: 28) {
                 #if os(iOS)
                 // Four ready looks (onboarding round 7); light or dark below, every detail later in Settings.
@@ -2018,7 +2018,7 @@ private struct BackupStep: View {
                         .font(StrandFont.headline)
                 }
                 .buttonStyle(.bordered)
-                Text("You can also do this later in Settings under Data & Backup.")
+                Text("You can also do this later in Settings under Data and scores.")
                     .font(StrandFont.footnote)
                     .foregroundStyle(StrandPalette.textTertiary)
                     .multilineTextAlignment(.center)

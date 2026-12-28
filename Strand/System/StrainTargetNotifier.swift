@@ -37,7 +37,8 @@ enum StrainTargetNotifier {
             return dayStrain >= target && lastNotifiedDay != today
         }
 
-        /// Title + body for the nudge. `target` is the optimal-band low on the 0-21 coupled axis.
+        /// Title + body for the nudge. `target` is the number to print, already on the wearer's scale.
+        /// The gate stays on the 0-21 axis; `onDayUpdate` converts before it calls this.
         /// NOOP's own wording, with the score's name the wearer chose (`DomainTheme.productName`), as Today says it.
         static func copy(target: Int, effortName: String = DomainTheme.effort.productName) -> (title: String, body: String) {
             (String(localized: "\(effortName) target reached"),
@@ -68,7 +69,9 @@ enum StrainTargetNotifier {
             return
         }
         // Non-nil: shouldNotify above required a non-nil target before returning true.
-        let copy = StrainTargetPolicy.copy(target: target21!)
+        // Print the chosen scale. 10 on the 0-21 axis is about 48 on the default 0-100 scale,
+        // the same rounding Today uses (`ForgeToday.targetText`).
+        let copy = StrainTargetPolicy.copy(target: displayedTarget(target21!))
         Task { @MainActor in
             // The dial and the day's one budget across every voice decide (decision 3): a target reached on a day the
             // wearer asked for quiet is not said, and not asked again that day.
@@ -91,5 +94,14 @@ enum StrainTargetNotifier {
                 TrainingNotificationGate.recordSent(.strainTarget, id: id)
             }
         }
+    }
+
+    /// The 0-21 band edge, printed on the scale Settings stores. Stored effort is 0-100, so the
+    /// edge is carried across with ×100/21 and then through `UnitFormatter.effortValue`, the same
+    /// path `ForgeToday.targetText` uses. On the 0-21 scale the printed number stays the edge.
+    static func displayedTarget(_ target21: Int) -> Int {
+        let stored = Double(target21) * 100 / 21
+        let shown = UnitFormatter.effortValue(stored, scale: UnitPrefs.currentEffortScale())
+        return Int(shown.rounded())
     }
 }

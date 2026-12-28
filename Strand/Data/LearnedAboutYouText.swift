@@ -103,7 +103,7 @@ enum LearnedAboutYouText {
         case .feedback: return String(localized: "What you said about the coach")
         case .effects: return String(localized: "What your answers changed")
         case .unlocks: return String(localized: "What Forge knows now")
-        case .whatWorks: return String(localized: "What works")
+        case .whatWorks: return String(localized: "What affects you")
         case .notYet: return String(localized: "Not yet")
         }
     }

@@ -289,17 +289,18 @@ struct CoachVoicePhotoPrivacyCard: View {
 
     var body: some View {
         CoachSettingCard(symbol: "waveform", title: Text("Voice messages"),
-                         detail: Text(sendAudio
-                                      ? "On: a voice message is sent to your provider as audio, which writes down what you said. The recording stays on this phone."
-                                      : "Off: there is no voice-message button. Dictation still works on this phone without sending audio.")) {
-            Toggle("Send voice messages as audio", isOn: $sendAudio)
-                .font(StrandFont.subhead)
-                .appleInspiredTint("coach")
-            if sendAudio && !coach.providerTranscribesAudio {
-                Text("\(coach.provider.displayName) does not take audio. Voice messages are written down on this phone instead.")
-                    .font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+                         detail: Text(coach.providerTranscribesAudio
+                                      ? (sendAudio
+                                         ? "On: a voice message is sent to your provider as audio, which writes down what you said. The recording stays on this phone."
+                                         : "Off: there is no voice-message button. Dictation still works on this phone without sending audio.")
+                                      : "Voice is written down on this phone. This provider takes no audio.")) {
+            Toggle("Send voice messages as audio", isOn: Binding(
+                get: { coach.providerTranscribesAudio && sendAudio },
+                set: { sendAudio = $0 }
+            ))
+            .font(StrandFont.subhead)
+            .appleInspiredTint("coach")
+            .disabled(!coach.providerTranscribesAudio)
         }
         CoachSettingCard(symbol: "photo", title: Text("Photos"),
                          detail: Text("A photo you add to a question is sent with that one question. The chat keeps it on this phone only.")) {

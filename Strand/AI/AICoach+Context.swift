@@ -447,7 +447,8 @@ extension AICoachEngine {
             for movement in workout.exercises {
                 for set in movement.workingSets {
                     guard let weight = set.weightKg, weight > 0, let reps = set.reps, reps > 0 else { continue }
-                    guard let e1rm = OneRepMax.epley(weightKg: weight, reps: reps) else { continue }
+                    // The same estimate the Strength screen uses, including a logged RPE or RIR.
+                    guard let e1rm = TrainingPerformanceHistory.estimatedOneRepMax(.init(set)) else { continue }
                     let point = LiftPoint(ts: workout.startTs, weight: weight, reps: reps, e1rm: e1rm)
                     points[movement.title, default: []].append(point)
                     let existing = sessionBest[movement.title]?[workout.startTs]

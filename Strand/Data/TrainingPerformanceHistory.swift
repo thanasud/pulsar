@@ -142,7 +142,7 @@ struct TrainingPerformanceHistory: Sendable {
             lastPerformedTs: sessions.last?.startTs)
     }
 
-    private static func estimatedOneRepMax(_ set: PerformedSet) -> Double? {
+    static func estimatedOneRepMax(_ set: PerformedSet) -> Double? {
         guard let weight = set.weightKg, weight > 0, let reps = set.completedReps else { return nil }
         guard let effort = set.effort else { return OneRepMax.epley(weightKg: weight, reps: reps) }
         let rir = effort.scale == .rir ? effort.value : 10 - effort.value

@@ -45,6 +45,8 @@ struct SmartAlarmView: View {
     // which the strapRejectedCard surfaces with reset guidance. @AppStorage so it updates live.
     @AppStorage("alarm.rejectStreak") private var alarmRejectStreak = 0
     @AppStorage(PuffinExperiment.defaultsKey) private var whoop5AlarmAllowed = false
+    /// Same key as Calculations → Nap check. One store; this row is the place people look.
+    @AppStorage(NapReviewPrefs.enabledKey) private var napDetectionEnabled = false
     @AppStorage("alarm.lastArmSentEpoch") private var alarmLastArmSentEpoch = 0
     @AppStorage("alarm.lastArmAt") private var alarmLastArmAt = 0.0
     @AppStorage("alarm.lastArmDeviceId") private var alarmLastArmDeviceId = ""
@@ -79,6 +81,8 @@ struct SmartAlarmView: View {
                     wakeScheduleCard
                     ForgeSectionHeading("Evening")
                     windDownCard
+                    ForgeSectionHeading("Naps")
+                    napCheckCard
                     if !loudAlarmOnAndShown {
                     DisclosureGroup {
                         honestyCard
@@ -157,10 +161,11 @@ struct SmartAlarmView: View {
             }
             VStack(alignment: .leading, spacing: 12) {
                 if Self.forge {
-                    // The next wake is the page's answer, as large as it can be.
+                    // The next wake is the page's answer, as large as it can be (T2-A4: always left-aligned).
                     Text(timeLabel(nextWakeMinutes))
                         .font(StrandFont.rounded(56, weight: .bold).monospacedDigit())
                         .foregroundStyle(StrandPalette.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                 Text("Tonight").strandOverline()
                 // Both figures resolve the NEXT wake, per-day override included, so a Saturday lie-in
@@ -199,7 +204,7 @@ struct SmartAlarmView: View {
                 // ONLY this line, so the 60s tick cannot re-render the rest of the screen.
                 TimelineView(.periodic(from: .now, by: 60)) { tick in
                     if let countdown = strapAlarmCountdown(from: tick.date) {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(countdown)
                                 .font(StrandFont.number(22))
                                 .foregroundStyle(StrandPalette.accent)
@@ -213,8 +218,41 @@ struct SmartAlarmView: View {
                                     .font(StrandFont.footnote)
                                     .foregroundStyle(StrandPalette.textSecondary)
                             }
+                            if Self.forge && !watchActive {
+                                TopAlarmStrapTruth(
+                                    enabled: behavior.smartAlarmEnabled,
+                                    willArm: strapAlarmWillArm,
+                                    expected: nextStrapAlarm(from: tick.date),
+                                    alarmLastArmSentEpoch: alarmLastArmSentEpoch,
+                                    alarmLastArmAt: alarmLastArmAt,
+                                    alarmLastArmDeviceId: alarmLastArmDeviceId,
+                                    alarmLastReportedEpoch: alarmLastReportedEpoch,
+                                    alarmLastReportedAt: alarmLastReportedAt,
+                                    alarmLastReportedNoneAt: alarmLastReportedNoneAt,
+                                    alarmLastReportedDeviceId: alarmLastReportedDeviceId,
+                                    deviceId: model.ble.deviceId,
+                                    rejectStreak: alarmRejectStreak,
+                                    now: tick.date
+                                )
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    } else if Self.forge && behavior.smartAlarmEnabled && !watchActive {
+                        TopAlarmStrapTruth(
+                            enabled: behavior.smartAlarmEnabled,
+                            willArm: strapAlarmWillArm,
+                            expected: nextStrapAlarm(from: tick.date),
+                            alarmLastArmSentEpoch: alarmLastArmSentEpoch,
+                            alarmLastArmAt: alarmLastArmAt,
+                            alarmLastArmDeviceId: alarmLastArmDeviceId,
+                            alarmLastReportedEpoch: alarmLastReportedEpoch,
+                            alarmLastReportedAt: alarmLastReportedAt,
+                            alarmLastReportedNoneAt: alarmLastReportedNoneAt,
+                            alarmLastReportedDeviceId: alarmLastReportedDeviceId,
+                            deviceId: model.ble.deviceId,
+                            rejectStreak: alarmRejectStreak,
+                            now: tick.date
+                        )
                     }
                 }
                 if Self.forge {
@@ -797,6 +835,31 @@ struct SmartAlarmView: View {
         }
     }
 
+    /// Same store as Calculations → Nap check. Placed here so the wearer finds it next to sleep and alarms.
+    private var napCheckCard: some View {
+        StrandCard(padding: Self.forge ? 16 : 20) {
+            HStack(alignment: .center, spacing: 16) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Look for naps after a sync")
+                        .font(StrandFont.body)
+                        .foregroundStyle(StrandPalette.textPrimary)
+                    Text("Off by default. A found nap asks on Today.")
+                        .font(StrandFont.footnote)
+                        .foregroundStyle(StrandPalette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Toggle("", isOn: $napDetectionEnabled)
+                    .labelsHidden().toggleStyle(.switch).appleInspiredTint("alarms")
+                    .accessibilityLabel("Look for naps after a sync")
+                    .onChangeCompat(of: napDetectionEnabled) { on in
+                        if on { NapReviewPrefs.setHighWater(Int(Date().timeIntervalSince1970)) }
+                    }
+            }
+            .frame(minHeight: 42)
+        }
+    }
+
     // PR#554 — per-day wake overrides. A toggle reveals a per-weekday editor; with it off (or no override set)
     // every day uses the single wake time above. All seven days are listed whatever the alarm's weekdays:
     // the reminder fires every evening, so a day the strap does not buzz can still need its own time.
@@ -1047,7 +1110,7 @@ struct SmartAlarmView: View {
                 // when it is just the usual wake time showing through. The strap alarm may well fire
                 // at a different hour on exactly these days.
                 if !hasOverride {
-                    Text("no time of its own")
+                    Text("Same as usual")
                         .font(StrandFont.caption)
                         .foregroundStyle(StrandPalette.textTertiary)
                 }
@@ -1127,18 +1190,21 @@ struct SmartAlarmView: View {
 
     private var alarmWeekdayPicker: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 ForEach(Self.weekdayOrder, id: \.self) { dow in
                     let selected = Self.alarmWeekdayIsSelected(dow, in: behavior.smartAlarmWeekdays)
-                    Text(Self.alarmWeekdayInitial(dow))
-                        .font(StrandFont.caption)
-                        .foregroundStyle(selected ? StrandPalette.surfaceBase : StrandPalette.textSecondary)
-                        .frame(width: 30, height: 30)
-                        .background(selected ? StrandPalette.accent : StrandPalette.surfaceInset, in: Circle())
-                        .contentShape(Circle())
-                        .onTapGesture { behavior.smartAlarmWeekdays = Self.alarmToggledWeekday(dow, in: behavior.smartAlarmWeekdays) }
-                        .accessibilityLabel(Self.weekdayName(dow))
-                        .accessibilityAddTraits(selected ? .isSelected : [])
+            Text(Self.alarmWeekdayShort(dow))
+                .font(.system(.caption2, weight: selected ? .semibold : .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .foregroundStyle(selected ? StrandPalette.surfaceBase : StrandPalette.textSecondary)
+                .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity, minHeight: 30)
+                .background(selected ? StrandPalette.accent : StrandPalette.surfaceInset, in: Capsule())
+                .contentShape(Capsule())
+                .onTapGesture { behavior.smartAlarmWeekdays = Self.alarmToggledWeekday(dow, in: behavior.smartAlarmWeekdays) }
+                .accessibilityLabel(Self.weekdayName(dow))
+                .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
             Text(Self.alarmWeekdaySummary(behavior.smartAlarmWeekdays))
@@ -1217,6 +1283,67 @@ struct SmartAlarmView: View {
         case 7: return String(localized: "Sat")
         default: return "?"
         }
+    }
+}
+
+/// Honest one-line strap alarm status shown right inside the Alarms top card (T2-A2):
+/// matches the Sleep tab's Tonight card wording.
+private struct TopAlarmStrapTruth: View {
+    let enabled: Bool
+    let willArm: Bool
+    let expected: Date?
+    let alarmLastArmSentEpoch: Int
+    let alarmLastArmAt: Double
+    let alarmLastArmDeviceId: String
+    let alarmLastReportedEpoch: Int
+    let alarmLastReportedAt: Double
+    let alarmLastReportedNoneAt: Double
+    let alarmLastReportedDeviceId: String
+    let deviceId: String
+    let rejectStreak: Int
+    let now: Date
+
+    private var status: (symbol: String, text: String, tint: Color) {
+        switch AlarmReadback.strapTruth(
+            enabled: enabled,
+            willArm: willArm,
+            expected: expected,
+            sentEpoch: alarmLastArmSentEpoch,
+            sentAt: alarmLastArmAt,
+            sentDeviceId: alarmLastArmDeviceId,
+            reportedEpoch: alarmLastReportedEpoch,
+            reportedAt: alarmLastReportedAt,
+            noneAt: alarmLastReportedNoneAt,
+            reportedDeviceId: alarmLastReportedDeviceId,
+            deviceId: deviceId,
+            rejectStreak: rejectStreak,
+            now: now
+        ) {
+        case .off:
+            return ("bell.slash", String(localized: "Off"), StrandPalette.textSecondary)
+        case .notTonight(let next):
+            let nextLabel = NextStrapAlarm.Style.app.format(next, skeleton: "EEE", calendar: Calendar.current)
+            return ("calendar", String(localized: "Not tonight, next \(nextLabel)"), StrandPalette.textSecondary)
+        case .onStrap:
+            return ("checkmark.circle.fill", String(localized: "On your strap"), StrandPalette.accent)
+        case .notOnStrapYet:
+            return ("exclamationmark.circle.fill", String(localized: "Not on the strap yet"), StrandPalette.statusWarningForeground)
+        }
+    }
+
+    var body: some View {
+        let s = status
+        HStack(spacing: 6) {
+            Image(systemName: s.symbol)
+                .font(.system(.footnote, weight: .semibold))
+                .foregroundStyle(s.tint)
+                .accessibilityHidden(true)
+            Text(verbatim: s.text)
+                .font(StrandFont.footnote.weight(.medium))
+                .foregroundStyle(s.tint)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 

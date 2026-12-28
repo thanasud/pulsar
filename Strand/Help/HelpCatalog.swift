@@ -106,7 +106,7 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
         case .status:
             return String(localized: "Tap the status under the date on Today to say you are sick, injured or on a break. NOOP then stops pushing you to train and reads your values with that in mind.")
         case .logEntry:
-            return String(localized: "Tap the plus at the top of Today and choose Add entry for weight, food, water, a nap or anything else you want to note.")
+            return String(localized: "Tap the plus at the top of Today and choose what to note: weight, food, a drink or sleep.")
         case .strapWearCharge:
             return String(localized: "Wear the strap snug above the wrist bone, day and night. Charge it once it runs low, ideally in the morning. Keep NOOP nearby so it can collect what the strap stored.")
         case .packCharge:

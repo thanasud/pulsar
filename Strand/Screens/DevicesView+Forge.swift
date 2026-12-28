@@ -86,7 +86,11 @@ extension DevicesContent {
         ForEach(activeDevices.filter { $0.status != .active }) { device in
             DevicesLive { bandCard(device) }
         }
-        if activeDevices.count > 1 { strapSwitcher }
+        if activeDevices.count > 1 {
+            Text("Tap a name to use that device.")
+                .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+            strapSwitcher
+        }
         if let strapCompare { compareCard(strapCompare) }
         VStack(spacing: 0) {
             NavigationLink {
@@ -175,13 +179,19 @@ private struct ForgeDevicesRow: View {
 struct ForgeStrapHistoryRow: View {
     let detail: String
     let accessibility: String
+    /// The last sync failed. The button says Try again and stays on screen when the strap is away,
+    /// disabled, because a sync cannot start until the strap is connected.
+    var failed = false
     @EnvironmentObject private var live: LiveState
     @EnvironmentObject private var model: AppModel
 
     private var title: String {
         if live.backfilling { return String(localized: "Syncing…") }
+        if failed { return String(localized: "Try again") }
         return live.strapReady ? String(localized: "Sync now") : String(localized: "Pairing…")
     }
+
+    private var canSync: Bool { live.connected && live.strapReady && !live.backfilling }
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -207,7 +217,7 @@ struct ForgeStrapHistoryRow: View {
     }
 
     @ViewBuilder private var button: some View {
-        if live.connected {
+        if live.connected || failed {
             Button {
                 model.ble.syncNow()
                 model.getBattery()
@@ -215,8 +225,8 @@ struct ForgeStrapHistoryRow: View {
                 ForgeTodayButtonLabel(title: title, prominent: false)
             }
             .buttonStyle(.plain)
-            .disabled(!live.strapReady || live.backfilling)
-            .opacity(!live.strapReady || live.backfilling ? 0.5 : 1)
+            .disabled(!canSync)
+            .opacity(canSync ? 1 : 0.5)
         }
     }
 }

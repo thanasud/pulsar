@@ -4219,7 +4219,9 @@ final class Repository: ObservableObject {
         for id in Self.deletableWorkoutNamespaces(rawIds: rawPhysiologyReadIds(store: store)) {
             let key = WorkoutKey(deviceId: id, startTs: row.startTs, sport: row.sport)
             if let payload = try await store.workoutRecording(for: key) {
-                return try JSONDecoder().decode([CompletedWorkoutRecording].self, from: Data(payload.utf8))
+                return try await Task.detached(priority: .userInitiated) {
+                    try JSONDecoder().decode([CompletedWorkoutRecording].self, from: Data(payload.utf8))
+                }.value
             }
         }
         return []

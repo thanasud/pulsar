@@ -359,6 +359,21 @@ final class EnergyEngineTests: XCTestCase {
         XCTAssertLessThan(try width(uncertainty: 0.05), try width(uncertainty: 0.35))
     }
 
+    /// A wide interval late in the day used to start under the calories already burned.
+    func testTonightRangeNeverStartsBelowWhatIsAlreadyBurned() throws {
+        let context = EnergyEngine.DayContext(isToday: true, dayDurationSeconds: 86_400,
+                                              elapsedSeconds: 20 * 3_600)
+        let inputs = EnergyEngine.DayInputs(day: "2026-08-25", strapTotalKcal: 2_800,
+                                            strapCoverageSeconds: 70_000,
+                                            strapUncertaintyFraction: 0.45)
+        let summary = EnergyEngine.summarize(inputs, profile: profile, context: context,
+                                             shape: shape(peakHours: [7, 12, 18]))
+        let burned = try XCTUnwrap(summary.totalBurnedSoFar)
+        let range = try XCTUnwrap(summary.projectedRangeKcal)
+        XCTAssertGreaterThanOrEqual(range.lowerBound, burned)
+        XCTAssertGreaterThanOrEqual(range.upperBound, range.lowerBound)
+    }
+
     func testPastDayHasNeitherForecastNorInterval() {
         let inputs = EnergyEngine.DayInputs(day: "2026-08-24", strapTotalKcal: 2_000,
                                             strapCoverageSeconds: 80_000)

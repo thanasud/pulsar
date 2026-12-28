@@ -299,12 +299,24 @@ struct LongTermGoalContent {
                 items.append(.init(id: 1, icon: "flag", title: String(localized: "Next milestone"),
                                    value: LongTermFormat.value(next, d.metric), caption: caption, tone: nil))
             }
-            if let suggested = r.suggestedWeeklyTarget {
+            if let needed = r.neededPerWeek {
+                let weeks = String(localized: "\(Int(r.weeksLeft)) weeks left")
                 items.append(.init(id: 2, icon: "calendar", title: String(localized: "Needed per week"),
+                                   value: LongTermFormat.value(needed, d.metric),
+                                   caption: weeks, tone: nil))
+            }
+            if r.catchUpExceedsCap, let suggested = r.suggestedWeeklyTarget {
+                items.append(.init(id: 3, icon: "figure.walk", title: String(localized: "Safe next step"),
                                    value: LongTermFormat.value(suggested, d.metric),
-                                   caption: r.catchUpExceedsCap ? String(localized: "Getting tight by the end date")
-                                                                : String(localized: "\(Int(r.weeksLeft)) weeks left"),
+                                   caption: String(localized: "A careful step for this week"),
                                    tone: nil))
+            }
+            if let date = snapshot.goal.targetDate {
+                let late = r.projectedFinish.map { $0 > date } ?? false
+                items.append(.init(id: 4, icon: "flag.checkered", title: String(localized: "End date"),
+                                   value: LongTermFormat.shortDate(date),
+                                   caption: late ? String(localized: "The estimate is after this date") : nil,
+                                   tone: late ? .warning : nil))
             }
             insights = items
 

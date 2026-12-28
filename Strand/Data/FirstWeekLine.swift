@@ -69,6 +69,15 @@ enum FirstWeekLine {
         let day = TrainingHistory.daysBetween(first, todayKey) + 1
         if let loading, (1...Self.days).contains(day) { return .loadingHistory(percent: loading) }
         let own = recorded.filter { $0.day >= first }
+        // Imported or restored nights from before the start already carry a baseline. "Day N with your
+        // strap", waiting for the first night, and the first-week recap are all for a new wearer; someone
+        // whose usual values are already set does not see them.
+        let earlier = recorded.filter { $0.day < first }
+        if !earlier.isEmpty,
+           RecoveryScorer.calibrationNights(nightlyHrv: earlier.map(\.avgHrv), dayKeys: earlier.map(\.day),
+                                            hasRecovery: false) == nil {
+            return nil
+        }
         if (Self.days + 1...Self.days + 3).contains(day) {
             guard !recapSeen else { return nil }
             let week = own.filter { TrainingHistory.daysBetween(first, $0.day) < Self.days }
@@ -78,14 +87,6 @@ enum FirstWeekLine {
         guard (1...Self.days).contains(day) else { return nil }
         let hasNight = own.contains { $0.avgHrv != nil || $0.recovery != nil }
         guard hasNight else { return .waitingForFirstNight }
-        // Imported or restored nights from before the start already carry a baseline: Charge reads against it from
-        // the first morning, so "learning" would be untrue.
-        let earlier = recorded.filter { $0.day < first }
-        if !earlier.isEmpty,
-           RecoveryScorer.calibrationNights(nightlyHrv: earlier.map(\.avgHrv), dayKeys: earlier.map(\.day),
-                                            hasRecovery: false) == nil {
-            return .withHistory(day: day)
-        }
         let today = recorded.last { $0.day == todayKey }
         let learning = RecoveryScorer.calibrationNights(nightlyHrv: recorded.map(\.avgHrv),
                                                         dayKeys: recorded.map(\.day),
