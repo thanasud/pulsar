@@ -17,10 +17,16 @@ struct StrapHealthView: View {
     var body: some View {
         ScreenScaffold(title: "Strap Health", subtitle: "What your strap reports about itself.") {
             StrapBatteryStatusReader(searchingSince: searchingSince) { status, now in
-                StrapHealthReader(battery: status, now: now) {
-                    searchingSince = Date()
-                    // An explicit Connect: one fresh handshake even while it is switched off (`BLEManager.connect`).
-                    model.ble.connect()
+                StrapHealthReader(battery: status, now: now) { page in
+                    if let page {
+                        StrapHealthContent(page: page) {
+                            searchingSince = Date()
+                            // An explicit Connect: one fresh handshake even while it is switched off (`BLEManager.connect`).
+                            model.ble.connect()
+                        }
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 48)
+                    }
                 }
             }
         }
@@ -28,10 +34,10 @@ struct StrapHealthView: View {
 }
 
 /// Reads the page each time the clock ticks, the link changes or the battery is read, all on the one clock it is handed.
-private struct StrapHealthReader: View {
+struct StrapHealthReader<Content: View>: View {
     let battery: StrapBatteryStatus
     let now: Date
-    let connect: () -> Void
+    @ViewBuilder let content: (StrapHealthPage?) -> Content
 
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var repo: Repository
@@ -45,13 +51,7 @@ private struct StrapHealthReader: View {
     }
 
     var body: some View {
-        Group {
-            if let page {
-                StrapHealthContent(page: page, connect: connect)
-            } else {
-                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 48)
-            }
-        }
+        content(page)
         .task(id: Key(battery: battery, now: now, radio: live.strapRadio)) { await read() }
     }
 

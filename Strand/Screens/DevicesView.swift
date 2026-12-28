@@ -38,7 +38,6 @@ struct DevicesView: View {
                     symbol: "badge.plus.radiowaves.right")
             }
         }
-        .pagePicture("sensor.tag.radiowaves.forward.fill", accent: "antenna.radiowaves.left.and.right", tint: StrandPalette.chargeColor)
     }
 }
 
@@ -47,21 +46,24 @@ struct DevicesView: View {
 /// The screen body once `DeviceRegistry` exists. Split out so it can observe the registry's
 /// `@Published devices` / `activeDeviceId` directly — the parent only observes `model.deviceRegistry`
 /// becoming non-nil.
-private struct DevicesContent: View {
+struct DevicesContent: View {
     @ObservedObject var registry: DeviceRegistry
     @EnvironmentObject var model: AppModel
-    @EnvironmentObject var live: LiveState
+    // Not observed: `live` ticks once a second, so only `DevicesLive` below redraws for it.
+    var live: LiveState { model.live }
+    /// When the wearer tapped Reconnect in the new design, so the page can say it is looking.
+    @State var searchingSince: Date?
 
     // Sheets / alerts
-    @State private var showAddWizard = false
+    @State var showAddWizard = false
     @State private var switchTarget: PairedDevice?
     @State private var renameTarget: PairedDevice?
     @State private var renameDraft = ""
     @State private var removeTarget: PairedDevice?
     @State private var deleteDataTarget: PairedDevice?
     @State private var forgetTarget: PairedDevice?
-    @State private var showMergeConfirm = false
-    @State private var mergeConfirmText = ""
+    @State var showMergeConfirm = false
+    @State var mergeConfirmText = ""
     @State private var rebootTarget: PairedDevice?
     /// WHOOP 4.0 reboot probe (Test Centre → Connection, 4.0 only) — the device whose probe sheet is open.
     @State private var probeTarget: PairedDevice?
@@ -85,8 +87,8 @@ private struct DevicesContent: View {
     /// After removing the ACTIVE device with other devices still paired, prompt to pick a new active one.
     @State private var pickNewActive = false
 
-    private var activeDevices: [PairedDevice] { registry.devices.filter { $0.status != .archived } }
-    private var removedDevices: [PairedDevice] { registry.devices.filter { $0.status == .archived } }
+    var activeDevices: [PairedDevice] { registry.devices.filter { $0.status != .archived } }
+    var removedDevices: [PairedDevice] { registry.devices.filter { $0.status == .archived } }
     /// I-1: `activeDevices` minus import sources (cloud/file) — the candidates actually eligible for
     /// "make active". An import source is a data partition, not a live device; offering it here would let
     /// activating it demote the live WHOOP driving BLE routing + day-owner priority 0.
@@ -95,7 +97,7 @@ private struct DevicesContent: View {
     /// #802: same shape and copy as `LiveView.reconnectGuideBanner`. Duplicated rather than hoisted
     /// because the two live in different view files with no shared banner container today; the STRING is
     /// shared, which is the part that must not drift.
-    private func repairGuideBanner(_ guide: String) -> some View {
+    func repairGuideBanner(_ guide: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(StrandPalette.statusWarningForeground)
@@ -154,10 +156,16 @@ private struct DevicesContent: View {
     }
 
     /// Merging moves data for good, so it takes a typed word, and a backup is written before anything moves.
-    private var mergeConfirmSheet: some View {
+    var mergeConfirmSheet: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space3) {
             Text("Merge WHOOP entries?")
                 .font(StrandFont.headline).foregroundStyle(StrandPalette.textPrimary)
+            // The new design asks from a one-line row, so what the old card explains stands here.
+            if NoopVisualStyle.skin == .forge {
+                Text("If these are straps you replaced over time, merge them into one WHOOP entry. All readings are kept and your active strap stays connected. Keep them separate if they belong to different people.")
+                    .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let keeper = model.whoopFoldKeeper {
                 Text("\(keeper.displayName) stays connected. The readings of every other WHOOP entry move into it.")
                     .font(StrandFont.body).foregroundStyle(StrandPalette.textPrimary)
@@ -189,6 +197,10 @@ private struct DevicesContent: View {
                 .buttonStyle(.noopProminent)
                 .appleInspiredTint("deviceSetup")
                 .disabled(!mergeConfirmMatches)
+            }
+            if NoopVisualStyle.skin == .forge {
+                Button("Keep separate") { showMergeConfirm = false; model.declineWhoopFold() }
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
         }
         .padding(NoopMetrics.space4)
@@ -243,12 +255,7 @@ private struct DevicesContent: View {
             Text("Two independent protocol tables disagree on the extended-battery opcode (98 vs 87). This sends the curated read-only 98 and shows the strap's full raw reply. A battery-style payload confirms 98 on your firmware; a short stub means it stays ambiguous. Nothing is written to the strap.")
         }
         // #592 probe result: the strap's reply (or a "waiting…" state), readable + copyable in place.
-        .sheet(isPresented: Binding(get: { live.extendedBatteryProbe != nil },
-                                    set: { if !$0 { model.clearExtendedBatteryProbe() } })) {
-            ExtendedBatteryProbeResultView(
-                text: live.extendedBatteryProbe ?? "",
-                onClose: { model.clearExtendedBatteryProbe() })
-        }
+        .modifier(ExtendedBatteryProbeSheet())
         // #690 body-location probe (confirm + result), isolated into a ViewModifier so its two heavy
         // dialog modifiers type-check in their OWN scope — the DevicesView dialog chain is already near the
         // iOS Swift type-checker's budget, and inlining a 6th/7th modifier here tips it over ("unable to
@@ -306,8 +313,20 @@ private struct DevicesContent: View {
         }
     }
 
+    @ViewBuilder private var pageLayout: some View {
+        #if os(iOS)
+        if NoopVisualStyle.skin == .forge {
+            forgeContent
+        } else {
+            DevicesLive { content }
+        }
+        #else
+        DevicesLive { content }
+        #endif
+    }
+
     private var managed: some View {
-        content
+        pageLayout
         // Add a device — guided, branching wizard (asks the device TYPE first, then runs the right
         // scan/register path: WHOOP present-scan for WHOOP families, StandardHRSource for HR straps).
         .sheet(isPresented: $showAddWizard) {
@@ -432,7 +451,7 @@ private struct DevicesContent: View {
     // MARK: Pieces
 
     /// One paired band. Out of `body`, which the compiler could not type-check with this call in it.
-    @ViewBuilder private func bandCard(_ device: PairedDevice) -> some View {
+    func bandCard(_ device: PairedDevice) -> DeviceCard {
         // Shared read-only probe gate (Test Centre → Connection + a live WHOOP), hoisted so the two
         // probe closures below don't each re-inline a 4-term && chain — which tips the iOS Swift
         // type-checker over its budget ("unable to type-check this expression in reasonable time").
@@ -454,7 +473,7 @@ private struct DevicesContent: View {
         // Whether the active strap gives its history (`StrapHistoryAccess`), resolved here so the card
         // call stays small enough for the type checker.
         let strapLock = StrapLockInfo.active(device, live: live)
-        DeviceCard(
+        return DeviceCard(
             device: device,
             isActive: device.status == .active,
             isLiveConnected: device.status == .active && live.connected,
@@ -564,7 +583,7 @@ private struct DevicesContent: View {
         .accessibilityLabel("Add a device")
     }
 
-    private var removedSection: some View {
+    var removedSection: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.sectionSpacing) {
             sectionHead(NoopVisualStyle.skin == .forge ? "Removed" : "REMOVED", trailing: String(localized: "Data kept"))
             ForEach(removedDevices) { device in
@@ -599,7 +618,7 @@ private struct DevicesContent: View {
     /// `sectionHead`. Keeps every page's section chrome identical.
     // #1300 tier 2: the computed two-strap comparison for the compare card. nil until loaded / when there
     // aren't two WHOOP straps sharing a readable day.
-    @State private var strapCompare: StrapCompareData?
+    @State var strapCompare: StrapCompareData?
 
     struct StrapCompareData: Equatable {
         let aName: String
@@ -612,7 +631,7 @@ private struct DevicesContent: View {
     /// per-metric with the existing tolerances (`StrapComparison`). Read-only; never mixes into a score
     /// (invariant I2). Pairwise (the first two WHOOP straps). Reads each strap by its own `deviceId` —
     /// never the hardcoded `my-whoop` (see #1304).
-    private func loadStrapCompare() async {
+    func loadStrapCompare() async {
         // WHOOP or Oura — the sources that bank comparable dailies. Cross-source (Oura vs WHOOP) is exactly
         // what the fusion tolerances are for; a plain HR strap has no dailies and self-excludes below.
         let comparable = activeDevices.filter { SourceCoordinator.isWhoop($0) || $0.id.hasPrefix("oura-") }
@@ -689,7 +708,7 @@ private struct DevicesContent: View {
         }
     }
 
-    @ViewBuilder private func compareCard(_ c: StrapCompareData) -> some View {
+    @ViewBuilder func compareCard(_ c: StrapCompareData) -> some View {
         StrandCard(padding: 18, tint: StrandPalette.accent) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(compareTitle).strandOverline()
@@ -719,7 +738,7 @@ private struct DevicesContent: View {
     /// another opens the SAME "Make active?" confirmation the per-card action uses (no accidental switch,
     /// history preserved). Switching-not-combining: scores stay single-owner-per-day, this just picks the
     /// owner. Collapses automatically when only one strap remains (the caller gates on count > 1).
-    private var strapSwitcher: some View {
+    var strapSwitcher: some View {
         HStack(spacing: 6) {
             ForEach(activeDevices, id: \.id) { device in
                 let isActive = device.status == .active
@@ -795,10 +814,12 @@ private struct DevicesContent: View {
 /// The sync status formerly shown as a compact control in the Today header. Devices is the natural home
 /// for this device-level state, and the full card gives the status enough room to read without crowding
 /// Today's primary actions. It resolves through the existing shared state and offers the manual sync.
-private struct DeviceSyncStatusCard: View {
+struct DeviceSyncStatusCard: View {
     @EnvironmentObject private var live: LiveState
     /// A WHOOP strap is the device in use, so the card stands even while nothing has synced yet.
     let hasStrap: Bool
+    /// The new design's Devices page draws it as a row of its strap card.
+    var row = false
 
     var body: some View {
         switch SyncChipState.resolve(live: live) {
@@ -839,12 +860,24 @@ private struct DeviceSyncStatusCard: View {
         return String(localized: "Nothing has synced yet.")
     }
 
-    private func statusCard(
+    @ViewBuilder private func statusCard(
         systemImage: String,
         detail: String,
         tint: Color,
         accessibility: String
     ) -> some View {
+        #if os(iOS)
+        if row {
+            ForgeStrapHistoryRow(detail: detail, accessibility: accessibility)
+        } else {
+            card(systemImage: systemImage, detail: detail, tint: tint, accessibility: accessibility)
+        }
+        #else
+        card(systemImage: systemImage, detail: detail, tint: tint, accessibility: accessibility)
+        #endif
+    }
+
+    private func card(systemImage: String, detail: String, tint: Color, accessibility: String) -> some View {
         NoopCard(tint: NoopVisualStyle.skin == .forge ? nil : tint) {
             VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                 HStack(alignment: .center, spacing: NoopMetrics.space3) {
@@ -904,9 +937,11 @@ struct DevicePillState: Equatable {
 
 /// One paired device as a card: name, brand/model, capabilities line, a state pill, last-seen, and a
 /// per-device actions menu. The active device is tinted with the accent (WHOOP blue) and carries an "Active" pill.
-private struct DeviceCard: View {
+struct DeviceCard: View {
+    /// The card, or what the new design's page draws of the same device: its head, or its details.
+    enum Layout { case card, head, details }
     @State private var showsDeviceDetails = false
-    @State private var showsPairingHelp = false
+    @State var showsPairingHelp = false
     let device: PairedDevice
     let isActive: Bool
     let isLiveConnected: Bool
@@ -971,6 +1006,9 @@ private struct DeviceCard: View {
     /// Hard-delete: purge the registry entry itself (and its data), so a duplicate/stale strap can be
     /// removed from the list for good rather than lingering in "Removed" forever (#1193). Archived-only.
     var onForget: (() -> Void)? = nil
+    var layout: Layout = .card
+    /// A search the wearer started is still running (the new design's head).
+    var searching = false
 
     /// The card's visible content. The required `body` wraps this in the whole-card liquid press button +
     /// the ⋮ menu overlay.
@@ -1128,7 +1166,7 @@ private struct DeviceCard: View {
 
     /// Analysis migration required: no. Long capability and protocol copy is disclosed on demand;
     /// device state, actions, and captured data remain unchanged.
-    @ViewBuilder private var deviceCapabilityDetails: some View {
+    @ViewBuilder var deviceCapabilityDetails: some View {
         if device.sourceKind == .oura && !isLiveConnected && device.status == .paired {
             ouraLocalStateNote
         }
@@ -1148,7 +1186,19 @@ private struct DeviceCard: View {
     /// paired band, re-add for a removed one), with the settle-in `LiquidPressStyle`. The ⋮ menu is layered
     /// on top as an overlay so it captures its own taps; cards with no primary action (the active one, or a
     /// removed one whose re-add is menu-only) fall back to a plain container so nothing taps by accident.
-    var body: some View {
+    @ViewBuilder var body: some View {
+        #if os(iOS)
+        switch layout {
+        case .card: pressableCard
+        case .head: forgeHead
+        case .details: forgeDetails
+        }
+        #else
+        pressableCard
+        #endif
+    }
+
+    private var pressableCard: some View {
         Group {
             if let action = primaryAction {
                 Button(action: action) { cardContent }
@@ -1186,7 +1236,7 @@ private struct DeviceCard: View {
 
     /// The live battery as a liquid tube (fills to the charge, coloured by band) with a trailing percent.
     /// Static-posed so it costs nothing per frame — one of many small liquid elements on the screen.
-    private func batteryTube(_ pct: Int) -> some View {
+    func batteryTube(_ pct: Int) -> some View {
         HStack(spacing: 10) {
             Image(systemName: batterySymbol(pct))
                 .font(StrandFont.caption)
@@ -1219,7 +1269,7 @@ private struct DeviceCard: View {
     /// The pure `DevicePillState.resolve` priority (#221): reboot's "Reconnecting…" beats a bond refusal's
     /// "Connected · not paired", which beats "Active · Live" — pinned by `DevicePillStateTests` instead of
     /// only verified visually.
-    private var pillState: DevicePillState {
+    var pillState: DevicePillState {
         DevicePillState.resolve(isArchived: device.status == .archived, isActive: isActive,
                                  isReconnecting: isReconnecting, bondRefused: bondRefused,
                                  isLiveConnected: isLiveConnected,
@@ -1232,7 +1282,7 @@ private struct DeviceCard: View {
                           showsDot: state.showsDot, pulsing: state.pulsing)
     }
 
-    private var actionsMenu: some View {
+    var actionsMenu: some View {
         Menu {
             if device.status == .archived {
                 // I-1: a removed import source (e.g. Oura cloud import, archived on Disconnect) never
@@ -1317,9 +1367,11 @@ private struct DeviceCard: View {
                 }
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
+            Image(systemName: layout == .card ? "ellipsis.circle" : "ellipsis")
                 .font(StrandFont.headline)
                 .foregroundStyle(StrandPalette.textSecondary)
+                .frame(minWidth: layout == .card ? nil : 44, minHeight: layout == .card ? nil : 44)
+                .contentShape(Rectangle())
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
@@ -1352,7 +1404,7 @@ private struct DeviceCard: View {
     }
 
     /// The honest, per-model capability + function summary for this device's card.
-    private var profile: DeviceCapabilityProfile { .make(for: device) }
+    var profile: DeviceCapabilityProfile { .make(for: device) }
 
     /// One icon-prefixed info row (captures / powers), matching the card's caption style.
     private func capabilityRow(symbol: String, text: String, tint: Color) -> some View {
@@ -1369,7 +1421,7 @@ private struct DeviceCard: View {
         }
     }
 
-    private var lastSeenLine: String {
+    var lastSeenLine: String {
         if device.status == .archived { return String(localized: "Removed · data kept") }
         // No "tap ⋯" pointer here (#221 review) — the full how-to-fix guidance is already inline on the
         // card just below, so pointing at the menu would send the user looking for help that's already
@@ -1598,6 +1650,29 @@ private struct ExtendedBatteryProbeResultView: View {
         .frame(minWidth: 340, minHeight: 260)
         .background(NoopChromeSurface())
     }
+}
+
+/// The strap's reply to the battery probe, observing `live` so the page does not have to.
+private struct ExtendedBatteryProbeSheet: ViewModifier {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var live: LiveState
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: Binding(get: { live.extendedBatteryProbe != nil },
+                                           set: { if !$0 { model.clearExtendedBatteryProbe() } })) {
+            ExtendedBatteryProbeResultView(
+                text: live.extendedBatteryProbe ?? "",
+                onClose: { model.clearExtendedBatteryProbe() })
+        }
+    }
+}
+
+/// Redraws what is inside with every change of the live link, so the page around it does not.
+struct DevicesLive<Content: View>: View {
+    @EnvironmentObject private var live: LiveState
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { content() }
 }
 
 /// The hard-delete ("Forget device") confirm for an archived row (#1193). Isolated into its own

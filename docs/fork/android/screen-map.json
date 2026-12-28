@@ -107,7 +107,7 @@
       "android": ["android/app/src/main/java/com/noop/push/SelfHostedPushScreen.kt"]
     },
     "settings": {
-      "ios": ["StrandiOS/Forge/ForgeSettings*.swift", "Strand/Screens/Settings*.swift", "Strand/Screens/FiveMGSettingsCard.swift", "Strand/Screens/NotificationSettingsView.swift", "Strand/Screens/AutomationsView.swift", "Strand/Screens/StorageView.swift", "Strand/Screens/BackupSyncView.swift", "Strand/Screens/DataSourcesView.swift", "Strand/Screens/DevicesView.swift", "Strand/Screens/HRZoneEditorView.swift", "Strand/Screens/TestCentreView.swift", "Strand/Screens/AppleHealthView.swift"],
+      "ios": ["StrandiOS/Forge/ForgeSettings*.swift", "Strand/Screens/Settings*.swift", "Strand/Screens/FiveMGSettingsCard.swift", "Strand/Screens/NotificationSettingsView.swift", "Strand/Screens/AutomationsView.swift", "Strand/Screens/StorageView.swift", "Strand/Screens/BackupSyncView.swift", "Strand/Screens/DataSourcesView.swift", "Strand/Screens/DevicesView.swift", "Strand/Screens/DevicesView+Forge.swift", "Strand/Screens/HRZoneEditorView.swift", "Strand/Screens/TestCentreView.swift", "Strand/Screens/AppleHealthView.swift"],
       "android": ["android/app/src/main/java/com/noop/ui/forge/ForgeSettings*.kt", "android/app/src/main/java/com/noop/ui/Settings*.kt", "android/app/src/main/java/com/noop/ui/DataSourcesScreen.kt", "android/app/src/main/java/com/noop/ui/DevicesScreen.kt", "android/app/src/main/java/com/noop/ui/TestCentreScreen.kt", "android/app/src/main/java/com/noop/ui/BackupSyncScreen.kt", "android/app/src/main/java/com/noop/ui/AppleHealthScreen.kt"]
     },
     "coach": {
