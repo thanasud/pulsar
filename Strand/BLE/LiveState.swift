@@ -692,36 +692,84 @@ public final class LiveState: ObservableObject {
 
     public init() {}
 
+    /// Where a strap battery reading came from. Only the log line for a held reading names it.
+    public enum BatterySource: String { case event, command, standard }
+
+    /// The last reading let in, and the one waiting for a second to agree with it (`BatterySeries`). Both are
+    /// cleared with the link (`clearBatterySamples`).
+    private var acceptedBattery: (ts: Int, soc: Double, source: BatterySource)?
+    private var heldBattery: (ts: Int, soc: Double)?
+
     /// Single funnel for battery readings — updates the published value AND notifies the hook,
     /// so both write sites (FrameRouter, BLEManager) drive the alert monitor identically.
-    public func setBattery(_ pct: Double) {
+    /// A reading that moved further than a battery can waits for the next one, and meanwhile reaches neither
+    /// the figure, the series nor the hook. With no figure yet, nothing waits.
+    public func setBattery(_ pct: Double, source: BatterySource = .standard,
+                           now: Int = Int(Date().timeIntervalSince1970)) {
+        let reading = (ts: now, soc: pct)
+        let waiting = heldBattery
+        heldBattery = nil
+        var confirmed: (ts: Int, soc: Double)?
+        if batteryPct != nil, let previous = acceptedBattery.map({ (ts: $0.ts, soc: $0.soc) }) ?? batterySamples.last,
+           BatterySeries.isHeld(reading, after: previous) {
+            guard let waiting, !BatterySeries.isHeld(reading, after: waiting) else {
+                heldBattery = reading
+                append(log: "Battery: reading held: \(source.rawValue) \(String(format: "%.1f", pct))%, previous "
+                       + "\(acceptedBattery?.source.rawValue ?? "stored") \(String(format: "%.1f", previous.soc))%")
+                return
+            }
+            confirmed = waiting
+        }
+        acceptedBattery = (ts: now, soc: pct, source: source)
         batteryPct = pct
-        bankBatterySample(pct)
-        onBatteryUpdate?(pct)
+        if let confirmed {
+            appendBatterySamples([confirmed, reading])
+        } else {
+            bankBatterySample(pct, now: now)
+        }
+        onBatteryUpdate?(batteryPct ?? pct)
     }
 
-    /// Append a SoC reading to the rolling `batterySamples` buffer for the runtime estimate (#713). The
-    /// strap emits battery events every ~8 minutes, so we skip a reading that's the SAME % as the last one
-    /// within ten minutes (a duplicate event, not new discharge information) to keep the slope fit clean;
-    /// any change in %, or enough elapsed time, banks a fresh point. The oldest readings fall off once the
-    /// buffer is full. `now` is injectable so the estimate is unit-testable without a live clock.
+    /// Append a SoC reading to the rolling `batterySamples` buffer for the runtime estimate (#713). Within ten
+    /// minutes of the last banked point only a move of at least 1 point is banked, so repeats and a value
+    /// flickering between two sources don't pad the buffer. `now` is injectable so the estimate is
+    /// unit-testable without a live clock.
     func bankBatterySample(_ pct: Double, now: Int = Int(Date().timeIntervalSince1970)) {
-        if let last = batterySamples.last, last.soc == pct, now - last.ts < 600 { return }
-        batterySamples.append((ts: now, soc: pct))
-        if batterySamples.count > Self.maxBatterySamples {
-            batterySamples.removeFirst(batterySamples.count - Self.maxBatterySamples)
-        }
+        if let last = batterySamples.last, abs(pct - last.soc) < 1, now - last.ts < 600 { return }
+        appendBatterySamples([(ts: now, soc: pct)])
+    }
+
+    /// Both readings of a confirmed jump go in together, so the first is not cleaned away as a lone point.
+    private func appendBatterySamples(_ points: [(ts: Int, soc: Double)]) {
+        setBatterySamples(batterySamples + points)
         // Battery test mode: one tagged (t, soc) line per banked reading, gated zero-cost when off (the
         // gate is one UserDefaults bool read, and the string below is only built when the mode is on).
         // Rides the redacting sink; the banked SoC series is the readout + trace source (#713, Test Centre).
         if TestCentre.active(.battery) {
-            append(log: "bank soc=\(String(format: "%.1f", pct)) t=\(now)s", domain: .battery)
-            // Also emit the discharge-run / slope / gate ANALYSIS trace, once per banked reading. The strap
-            // banks at most one SoC point every ~8 minutes (the dedup above), so this is a natural throttle,
-            // never a tight loop. emitBatteryTrace re-checks the same gate and is pure (it reads batteryEstimate,
-            // changing no displayed number), so the headline "~X left" badge is unaffected. (#713, Test Centre.)
+            for point in points {
+                append(log: "bank soc=\(String(format: "%.1f", point.soc)) t=\(point.ts)s", domain: .battery)
+            }
+            // Also emit the discharge-run / slope / gate ANALYSIS trace, once per bank. The dedup above is a
+            // natural throttle, never a tight loop. emitBatteryTrace re-checks the same gate and is pure (it
+            // reads batteryEstimate, changing no displayed number). (#713, Test Centre.)
             emitBatteryTrace()
         }
+    }
+
+    /// Clean and cap the series. If cleaning takes out the reading the figure shows, the figure goes back to
+    /// the newest point that stayed.
+    private func setBatterySamples(_ series: [(ts: Int, soc: Double)]) {
+        var kept = BatterySeries.cleaned(series)
+        if let accepted = acceptedBattery,
+           series.contains(where: { $0.ts == accepted.ts && $0.soc == accepted.soc }),
+           !kept.contains(where: { $0.ts == accepted.ts && $0.soc == accepted.soc }) {
+            acceptedBattery = nil
+            batteryPct = kept.last?.soc
+        }
+        if kept.count > Self.maxBatterySamples {
+            kept.removeFirst(kept.count - Self.maxBatterySamples)
+        }
+        batterySamples = kept
     }
 
     /// Seed the SoC buffer from the persisted battery table on connect/bootstrap (#7). `batterySamples` is
@@ -737,17 +785,15 @@ public final class LiveState: ObservableObject {
         let existing = Set(batterySamples.map { $0.ts })
         let fresh = seed.filter { !existing.contains($0.ts) }
         guard !fresh.isEmpty else { return }
-        batterySamples.append(contentsOf: fresh)
-        batterySamples.sort { $0.ts < $1.ts }
-        if batterySamples.count > Self.maxBatterySamples {
-            batterySamples.removeFirst(batterySamples.count - Self.maxBatterySamples)
-        }
+        setBatterySamples((batterySamples + fresh).sorted { $0.ts < $1.ts })
     }
 
     /// Drop the banked SoC buffer (called on disconnect) so a stale runtime estimate can't outlive the
     /// link, the twin of the `charging = nil` clear on the same path.
     public func clearBatterySamples() {
         batterySamples.removeAll()
+        acceptedBattery = nil
+        heldBattery = nil
     }
 
     /// Single funnel for R-R intervals from EITHER source (the standard 0x2A37 profile in BLEManager,

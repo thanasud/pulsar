@@ -30,4 +30,75 @@ final class BatteryBankTraceTests: XCTestCase {
         live.bankBatterySample(80, now: 1000)
         XCTAssertFalse(live.log.contains { $0.contains("[battery]") })
     }
+
+    // MARK: - Impossible readings
+
+    /// A LiveState that has banked 85% twice, ten minutes apart.
+    private func at85() -> LiveState {
+        let live = LiveState()
+        live.setBattery(85, now: 0)
+        live.setBattery(85, now: 600)
+        return live
+    }
+
+    func testSingleSpikeIsHeldThenDropped() {
+        let live = at85()
+        var alerted: [Double] = []
+        live.onBatteryUpdate = { alerted.append($0) }
+        live.setBattery(100, source: .event, now: 630)
+        XCTAssertEqual(live.batteryPct, 85)
+        XCTAssertTrue(live.log.contains { $0.hasSuffix("Battery: reading held: event 100.0%, previous standard 85.0%") })
+        live.setBattery(85, now: 660)
+        XCTAssertEqual(live.batterySamples.map(\.soc), [85, 85])
+        XCTAssertEqual(alerted, [85])
+    }
+
+    func testTwoAgreeingReadingsPass() {
+        let live = at85()
+        live.setBattery(100, now: 630)
+        live.setBattery(99, source: .command, now: 660)
+        XCTAssertEqual(live.batteryPct, 99)
+        XCTAssertEqual(live.batterySamples.map(\.soc), [85, 85, 100, 99])
+        XCTAssertEqual(live.batterySamples.map(\.ts), [0, 600, 630, 660])
+    }
+
+    func testRealChargingAndAJumpAfterHoursPass() {
+        let live = at85()
+        live.setBattery(87, now: 660)
+        live.setBattery(89, now: 720)
+        XCTAssertEqual(live.batteryPct, 89)
+        live.setBattery(40, now: 36_000)
+        XCTAssertEqual(live.batteryPct, 40)
+        XCTAssertEqual(live.batterySamples.map(\.soc), [85, 85, 87, 89, 40])
+    }
+
+    func testFlickerDoesNotFillTheBuffer() {
+        let live = LiveState()
+        for i in 0..<19 { live.setBattery(i % 2 == 0 ? 85 : 84.7, now: i * 30) }
+        XCTAssertEqual(live.batterySamples.count, 1)
+    }
+
+    func testSeededSpikeIsDropped() {
+        let live = LiveState()
+        live.seedBatterySamples([(0, 85), (60, 85), (120, 100), (180, 85)])
+        XCTAssertEqual(live.batterySamples.map(\.soc), [85, 85, 85])
+    }
+
+    func testWrongFirstReadingIsTakenBackBySeeding() {
+        let live = LiveState()
+        live.setBattery(100, now: 300)
+        XCTAssertEqual(live.batteryPct, 100)   // shows at once
+        live.seedBatterySamples([(0, 85), (240, 85)])
+        XCTAssertEqual(live.batterySamples.map(\.soc), [85, 85])
+        XCTAssertEqual(live.batteryPct, 85)
+    }
+
+    func testClearingTheLinkDropsTheHeldReading() {
+        let live = at85()
+        live.setBattery(100, now: 630)
+        live.clearBatterySamples()
+        live.setBattery(100, now: 660)
+        XCTAssertEqual(live.batteryPct, 100)
+        XCTAssertEqual(live.batterySamples.map(\.ts), [660])
+    }
 }

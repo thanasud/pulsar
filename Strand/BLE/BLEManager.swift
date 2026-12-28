@@ -1789,7 +1789,7 @@ public final class BLEManager: NSObject, ObservableObject {
     func seedBatteryHistory(from store: WhoopStore, now: Int = Int(Date().timeIntervalSince1970)) async {
         let fourteenDays = 14 * 24 * 3600
         guard let rows = try? await store.batterySamples(
-            deviceId: deviceId, from: now - fourteenDays, to: now, limit: 2000) else { return }
+            deviceId: deviceId, from: now - fourteenDays, to: now, limit: 2000, newest: true) else { return }
         state.seedBatterySamples(rows.compactMap { row -> (ts: Int, soc: Double)? in
             guard let soc = row.soc else { return nil }
             return (ts: row.ts, soc: soc)

@@ -656,14 +656,17 @@ extension WhoopStore {
         }
     }
 
-    public nonisolated func batterySamples(deviceId: String, from: Int, to: Int, limit: Int) async throws -> [BatterySample] {
+    /// Oldest first. With `newest`, the limit keeps the latest rows of the window instead of the earliest.
+    public nonisolated func batterySamples(deviceId: String, from: Int, to: Int, limit: Int,
+                                           newest: Bool = false) async throws -> [BatterySample] {
         try await asyncRead { db in
-            try Row.fetchAll(db, sql: """
+            let rows = try Row.fetchAll(db, sql: """
                 SELECT ts, soc, mv FROM battery
                 WHERE deviceId = ? AND ts >= ? AND ts <= ?
-                ORDER BY ts ASC LIMIT ?
+                ORDER BY ts \(newest ? "DESC" : "ASC") LIMIT ?
                 """, arguments: [deviceId, from, to, limit])
                 .map { BatterySample(ts: $0["ts"], soc: $0["soc"], mv: $0["mv"]) }
+            return newest ? rows.reversed() : rows
         }
     }
 

@@ -383,6 +383,17 @@ final class ReadTests: XCTestCase {
         XCTAssertEqual(bat, [BatterySample(ts: 120, soc: 88.0, mv: 3900)])
     }
 
+    func testNewestBatterySamplesKeepTheLatestRowsOldestFirst() async throws {
+        let store = try await seeded()
+        _ = try await store.insert(
+            Streams(battery: [200, 300, 400].map { BatterySample(ts: $0, soc: 80, mv: nil) }),
+            deviceId: "dev1")
+        let newest = try await store.batterySamples(deviceId: "dev1", from: 0, to: 1000, limit: 2, newest: true)
+        XCTAssertEqual(newest.map(\.ts), [300, 400])
+        let oldest = try await store.batterySamples(deviceId: "dev1", from: 0, to: 1000, limit: 2)
+        XCTAssertEqual(oldest.map(\.ts), [120, 200])
+    }
+
     func testStorageStats() async throws {
         let store = try await seeded()
         // Add one of each decoded raw stream so the count proves ALL of them are summed — including the
