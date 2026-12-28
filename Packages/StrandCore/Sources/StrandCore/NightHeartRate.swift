@@ -50,11 +50,31 @@ public enum NightHeartRate {
         }
     }
 
+    /// When the heart rate settled near its low for the night.
+    public struct Settled: Equatable, Sendable {
+        /// The start of the 5-minute step it settled in, unix seconds.
+        public let at: Int
+        /// Minutes after falling asleep.
+        public let minutes: Int
+        /// The median minutes of the earlier nights, nil below `settledUsualNights`.
+        public let usualMinutes: Int?
+        /// The earlier nights the usual stands on; 0 without one.
+        public let nights: Int
+        public init(at: Int, minutes: Int, usualMinutes: Int? = nil, nights: Int = 0) {
+            self.at = at; self.minutes = minutes; self.usualMinutes = usualMinutes; self.nights = nights
+        }
+    }
+
     public struct Reading: Equatable, Sendable {
         public let preSleep: PreSleep?
         public let dip: Dip?
+        /// Read only on request (`read(includesSettled:)`), and left out of `isEmpty`: a host that does not show it
+        /// must not draw an empty card for it.
+        public let settled: Settled?
         public var isEmpty: Bool { preSleep == nil && dip == nil }
-        public init(preSleep: PreSleep?, dip: Dip?) { self.preSleep = preSleep; self.dip = dip }
+        public init(preSleep: PreSleep?, dip: Dip?, settled: Settled? = nil) {
+            self.preSleep = preSleep; self.dip = dip; self.settled = settled
+        }
     }
 
     /// The waking hours compared with the night: the twelve hours before onset, cut at the previous night's wake.
@@ -65,6 +85,23 @@ public enum NightHeartRate {
     public static let historyNights = 28
     /// How far back the earlier nights are looked for.
     public static let historyLookbackDays = 42
+
+    // The numbers behind "settled": first values, not validated on many nights.
+    static let settledMinNightSeconds = 3 * 3_600
+    static let settledMinCoverage = 0.8
+    static let settledLowPercentile = 0.15
+    static let settledBandBpm = 3.0
+    /// The 30 minutes that must hold near the low, in steps, and how many of them need data or may sit above.
+    static let settledRunSteps = 6
+    static let settledRunMinData = 5
+    static let settledRunMaxAbove = 1
+    /// Missing data before the moment that leaves it unknown: too many steps, or a gap of 15 minutes or more
+    /// ending less than an hour before it.
+    static let settledMaxMissingSteps = 2
+    static let settledMaxMissingShare = 0.2
+    static let settledGapSteps = 3
+    static let settledGapClearSteps = 12
+    static let settledUsualNights = 7
 
     // MARK: Pure parts
 
@@ -100,6 +137,54 @@ public enum NightHeartRate {
                    awakeHours: Double(r.wakeValidSamples * stepSeconds) / 3_600)
     }
 
+    /// The first 5-minute step of the night from which the heart rate stayed near its low for half an hour. Nil
+    /// when the data cannot say, and for a flat night, which has no such moment to name.
+    public static func settled(buckets: [HRBucket], night: Window) -> Settled? {
+        guard night.wake - night.onset >= settledMinNightSeconds else { return nil }
+        let raw = grid(buckets, from: night.onset, to: night.wake)
+        guard Double(raw.compactMap { $0 }.count) >= settledMinCoverage * Double(raw.count) else { return nil }
+        let smooth: [Double?] = raw.indices.map { i in
+            let near = raw[max(0, i - 1)...min(raw.count - 1, i + 1)].compactMap { $0 }
+            return near.count >= 2 ? median(near) : nil
+        }
+        let sorted = smooth.compactMap { $0 }.sorted()
+        guard !sorted.isEmpty else { return nil }
+        let low = sorted[max(0, Int((settledLowPercentile * Double(sorted.count)).rounded(.up)) - 1)]
+        let limit = low + settledBandBpm
+        let opening = smooth.prefix(settledRunSteps).compactMap { $0 }
+        guard !opening.isEmpty, median(opening) >= limit, raw.count >= settledRunSteps else { return nil }
+        guard let first = (0...(raw.count - settledRunSteps)).first(where: { i in
+            let run = i..<(i + settledRunSteps)
+            // The step it names is itself near the low; the one allowed above it comes later.
+            return (smooth[i] ?? .infinity) <= limit
+                && run.filter { raw[$0] != nil }.count >= settledRunMinData
+                && run.filter { (smooth[$0] ?? low) > limit }.count <= settledRunMaxAbove
+        }) else { return nil }
+
+        let missing = raw[..<first].filter { $0 == nil }.count
+        if missing > settledMaxMissingSteps, Double(missing) > settledMaxMissingShare * Double(first) { return nil }
+        var gap = 0
+        for i in raw.indices {
+            gap = raw[i] == nil ? gap + 1 : 0
+            // A long gap that began before the moment and ends less than an hour before it, or past it.
+            if gap >= settledGapSteps, i - gap + 1 < first, first - (i + 1) < settledGapClearSteps { return nil }
+        }
+        let gridStart = (night.onset + stepSeconds - 1) / stepSeconds * stepSeconds
+        let at = gridStart + first * stepSeconds
+        return Settled(at: at, minutes: (at - night.onset) / 60)
+    }
+
+    /// The usual minutes to settle over the earlier nights, nil below `settledUsualNights`.
+    static func usualSettled(_ minutes: [Int]) -> Int? {
+        guard minutes.count >= settledUsualNights else { return nil }
+        return Int(median(minutes.map(Double.init)).rounded())
+    }
+
+    private static func median(_ values: [Double]) -> Double {
+        let s = values.sorted()
+        return s.count.isMultiple(of: 2) ? (s[s.count / 2 - 1] + s[s.count / 2]) / 2 : s[s.count / 2]
+    }
+
     /// One night's own pre-sleep mean, by the engine's own window and sample floor; nil below the floor.
     public static func preSleepMean(night: Window, hr: [HRSample]) -> Double? {
         PreSleepHeartRateFeedback.evaluate(enabled: true, sessions: [session(night)], hr: hr, history: [],
@@ -133,7 +218,7 @@ public enum NightHeartRate {
     /// Reads both sides for the night from `onset` to `wake`. The earlier nights are the store's own main nights
     /// (`SleepNight.main`, as the Sleep page draws them), so the usual stands on the nights the wearer sees.
     public static func read(reader: StoreReader, onset: Int, wake: Int,
-                            calendar: Calendar = .current) async -> Reading {
+                            calendar: Calendar = .current, includesSettled: Bool = false) async -> Reading {
         guard wake > onset else { return Reading(preSleep: nil, dip: nil) }
         let offset = calendar.timeZone.secondsFromGMT(for: Date(timeIntervalSince1970: TimeInterval(onset)))
         let night = Window(day: dayKey(wake, calendar: calendar), onset: onset, wake: wake)
@@ -162,6 +247,18 @@ public enum NightHeartRate {
 
         let awake = awakeWindow(night: night, previousWake: previousWake)
         let buckets = await reader.hrBuckets(from: awake.from, to: wake, bucketSeconds: stepSeconds)
-        return Reading(preSleep: preSleep, dip: dip(buckets: buckets, night: night, previousWake: previousWake))
+        var settledReading = includesSettled ? settled(buckets: buckets, night: night) : nil
+        if let own = settledReading {
+            var minutes: [Int] = []
+            for prior in earlier.suffix(historyNights) {
+                let b = await reader.hrBuckets(from: prior.onset, to: prior.wake, bucketSeconds: stepSeconds)
+                if let s = settled(buckets: b, night: prior) { minutes.append(s.minutes) }
+            }
+            if let usual = usualSettled(minutes) {
+                settledReading = Settled(at: own.at, minutes: own.minutes, usualMinutes: usual, nights: minutes.count)
+            }
+        }
+        return Reading(preSleep: preSleep, dip: dip(buckets: buckets, night: night, previousWake: previousWake),
+                       settled: settledReading)
     }
 }
