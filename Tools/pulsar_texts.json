@@ -4508,9 +4508,6 @@
   "After the plan likely %@ to %@.": {
    "th": "จบแผนน่าจะได้ %@ ถึง %@"
   },
-  "After the timeline": {
-   "th": "หลังไทม์ไลน์"
-  },
   "After tonight's sleep": {
    "th": "หลังนอนคืนนี้"
   },
@@ -4873,9 +4870,6 @@
   },
   "Amount in millilitres": {
    "th": "ปริมาณเป็นมิลลิลิตร"
-  },
-  "An Effort of %@ to %@ fits today.": {
-   "th": "วันนี้เหมาะกับ Strain %@ ถึง %@"
   },
   "An HRV reading needs the live R-R stream. Open the Live screen and connect your strap, then come back.": {
    "en": "Needs the live stream. Open Live, connect your strap, then come back.",
@@ -5662,9 +5656,6 @@
   },
   "Back to the marker list": {
    "th": "กลับไปรายการ"
-  },
-  "Back to the rings": {
-   "th": "กลับไปที่วงแหวน"
   },
   "Back to the strap": {
    "th": "กลับไปที่สาย"
@@ -7153,7 +7144,8 @@
    "th": "เลือกว่านับหรือไม่"
   },
   "Change your Today tiles": {
-   "th": "เปลี่ยนไทล์ในหน้าวันนี้"
+   "th": "เลือกสิ่งที่แสดงในหน้าวันนี้",
+   "en": "Choose what Today shows"
   },
   "Change your answers": {
    "th": "แก้คำตอบ"
@@ -7267,8 +7259,8 @@
    "th": "วิธีคิด Recovery"
   },
   "Charge says how ready your body is today, Rest how well you slept and Effort how much you have done so far. Tap a ring to see what shaped it.": {
-   "en": "Recovery: how ready you are. Sleep: how well you slept. Strain: how much you did. Tap a ring for why.",
-   "th": "Recovery คือพร้อมแค่ไหน Sleep คือนอนดีแค่ไหน Strain คือใช้ไปเท่าไร แตะวงเพื่อดูเหตุผล"
+   "en": "Recovery: how ready you are. Sleep: how well you slept. Strain: how much you did. Tap a score for why.",
+   "th": "Recovery คือพร้อมแค่ไหน Sleep คือนอนดีแค่ไหน Strain คือใช้ไปเท่าไร แตะคะแนนเพื่อดูเหตุผล"
   },
   "Charge scale, depleted to peaked": {
    "th": "ระดับ Recovery จากหมดแรงถึงเต็มที่"
@@ -10094,9 +10086,6 @@
   },
   "Edit Key Metrics": {
    "th": "แก้ค่าหลัก"
-  },
-  "Edit Today": {
-   "th": "แก้ไขหน้าวันนี้"
   },
   "Edit Vitals": {
    "th": "แก้ไขค่าร่างกาย"
@@ -13223,8 +13212,8 @@
    "th": "กดค้างที่การ์ดเพื่อย้ายหรือซ่อน"
   },
   "Hold any tile on Today until the page switches to editing. Drag tiles to move them, use the corner buttons to resize or remove one. Add more with Add a widget.": {
-   "en": "Hold a tile on Today, then drag to move. The corners resize or remove it.",
-   "th": "กดค้างที่ไทล์ในหน้าวันนี้ แล้วลากเพื่อย้าย ใช้มุมเพื่อปรับขนาดหรือเอาออก"
+   "en": "Tap Arrange Today at the foot of Today. Drag to move, use the minus to remove, and add more under it.",
+   "th": "แตะ Arrange Today ที่ท้ายหน้าวันนี้ ลากเพื่อย้าย แตะเครื่องหมายลบเพื่อเอาออก และเพิ่มได้ที่ด้านล่าง"
   },
   "Hold empty": {
    "th": "กลั้นตอนลมออกหมด"
@@ -16958,8 +16947,8 @@
    "th": "Momentum นับถอยหลังไปหาเป้านี้"
   },
   "Momentum gathers what stands out about you right now, such as a better night or a goal coming closer. Swipe a row on the tile to put it away for today; the Momentum page keeps everything.": {
-   "en": "Momentum gathers what stands out now. Swipe a row to put it away for today.",
-   "th": "Momentum รวมสิ่งที่เด่นตอนนี้ ปัดแถวเพื่อเก็บไปสำหรับวันนี้"
+   "en": "Momentum gathers what stands out now. Open a row on its page and tap Done to put it away for today.",
+   "th": "Momentum รวมสิ่งที่เด่นตอนนี้ เปิดแถวในหน้า Momentum แล้วแตะ Done เพื่อเก็บไปสำหรับวันนี้"
   },
   "Momentum stays quiet when there's nothing worth acting on. Wear the strap and log your day, and it fills in.": {
    "en": "Nothing to act on yet. Wear the strap and log your day.",
@@ -22947,9 +22936,6 @@
    "new": true,
    "th": "ลบคำถามที่รอส่ง"
   },
-  "Remove widget": {
-   "th": "เอาวิดเจ็ตออก"
-  },
   "Removed": {
    "th": "ลบแล้ว"
   },
@@ -24799,17 +24785,8 @@
   "Show the explainer again": {
    "th": "แสดงคำอธิบายอีกครั้ง"
   },
-  "Show the figure only": {
-   "th": "แสดงแค่ตัวเลข"
-  },
-  "Show the line": {
-   "th": "แสดงเส้นกราฟ"
-  },
   "Show the setup again": {
    "th": "แสดงการตั้งค่าอีกครั้ง"
-  },
-  "Show the timeline": {
-   "th": "แสดงไทม์ไลน์"
   },
   "Show the zone view among the workout views": {
    "th": "แสดงหน้าโซนระหว่างออกกำลังกาย"
@@ -25352,12 +25329,6 @@
   },
   "Small · a heart beating with your pulse": {
    "th": "เล็ก · หัวใจเต้นตามชีพจร"
-  },
-  "Small · battery and last sync": {
-   "th": "เล็ก · แบตเตอรี่และซิงก์ล่าสุด"
-  },
-  "Small · the latest value and its month": {
-   "th": "เล็ก · ค่าล่าสุดและทั้งเดือน"
   },
   "Small · two calm minutes, one tap away": {
    "th": "เล็ก · ผ่อนคลาย 2 นาที"
@@ -27263,8 +27234,8 @@
    "th": "เป้าแคลอรีตามแผนพลังงานของคุณ"
   },
   "The card under the rings says what suits today and why, measured against your week and your goal. When it suggests a session you can accept it, change it or pick another.": {
-   "en": "The card under the rings says what suits today and why. Accept it, change it or pick another.",
-   "th": "การ์ดใต้วงแหวนบอกว่าวันนี้ควรทำอะไรและทำไม รับ เปลี่ยน หรือเลือกอื่นได้"
+   "en": "The line beside Recovery says what suits today. Tap it for why. A suggested session waits under To answer.",
+   "th": "ข้อความข้าง Recovery บอกว่าวันนี้ควรทำอะไร แตะเพื่อดูเหตุผล การซ้อมที่แนะนำรอคำตอบอยู่ใต้ To answer"
   },
   "The catalogue has %lld new entries, each with a source behind it.": {
    "th": "มีรายการใหม่ %lld ข้อ"
@@ -28837,9 +28808,6 @@
   "Tiles per row": {
    "th": "ช่องต่อแถว"
   },
-  "Tiles start": {
-   "th": "ตำแหน่งช่อง"
-  },
   "Time": {
    "th": "เวลา"
   },
@@ -29901,9 +29869,6 @@
   },
   "Under goal": {
    "th": "ต่ำกว่าเป้า"
-  },
-  "Under the rings": {
-   "th": "ใต้วงแหวน"
   },
   "Under your burn": {
    "th": "ต่ำกว่าที่เผา"
@@ -31967,9 +31932,6 @@
   "Why?": {
    "th": "ทำไม"
   },
-  "Wide · bedtime for a full night and the alarm": {
-   "th": "กว้าง · เวลาเข้านอนและปลุก"
-  },
   "Wide · both lanes against your usual": {
    "th": "กว้าง · สองเลนเทียบกับปกติ"
   },
@@ -31981,9 +31943,6 @@
   },
   "Wide · done and planned days": {
    "th": "กว้าง · วันที่ทำแล้วและที่วางแผน"
-  },
-  "Wide · hours asleep and bedtime": {
-   "th": "กว้าง · ชั่วโมงหลับและเวลาเข้านอน"
   },
   "Wide · how far your diet plan has come": {
    "th": "กว้าง · ความคืบหน้าแผนอาหาร"
@@ -31997,17 +31956,11 @@
   "Wide · the habit that moves your Charge most": {
    "th": "กว้าง · นิสัยที่มีผลกับ Recovery มากสุด"
   },
-  "Wide · the whole day, with sleep and workouts": {
-   "th": "กว้าง · ทั้งวัน รวมการนอนและเวิร์กเอาต์"
-  },
   "Wide · this week against last, in a word": {
    "th": "กว้าง · สัปดาห์นี้เทียบสัปดาห์ก่อน"
   },
   "Wide · this week's goals": {
    "th": "กว้าง · เป้าหมายสัปดาห์นี้"
-  },
-  "Wide · what matters most right now": {
-   "th": "กว้าง · สิ่งสำคัญที่สุดตอนนี้"
   },
   "Wide · your AgeLess age on the age line": {
    "th": "กว้าง · อายุ AgeLess บนเส้นอายุ"
@@ -32017,9 +31970,6 @@
   },
   "Wide · your last session and its Effort": {
    "th": "กว้าง · เวิร์กเอาต์ล่าสุดและ Strain"
-  },
-  "Wide · your next planned routine, ready to start": {
-   "th": "กว้าง · โปรแกรมถัดไป พร้อมเริ่ม"
   },
   "Wim Hof": {
    "th": "Wim Hof"
@@ -43738,10 +43688,6 @@
    "th": "ปลุกเสียงดังบน iPhone เครื่องนี้",
    "new": true
   },
-  "Rings 2 minutes after the strap, even in silent mode or Focus. Stop it on the phone.": {
-   "th": "ดังหลังสาย 2 นาที แม้ปิดเสียงหรือเปิดโฟกัส กดหยุดที่โทรศัพท์",
-   "new": true
-  },
   "Alarms are not allowed": {
    "th": "ยังไม่ได้อนุญาตนาฬิกาปลุก",
    "new": true
@@ -43776,7 +43722,8 @@
   },
   "Open the Sleep tab and scroll to Tonight: Bedtime is the time to be in bed for a full night. The Tonight tile on Today shows it too. It counts back from the wake time set in Alarms. The Sleep ring only explains last night.": {
    "new": true,
-   "th": "เปิดแท็บ Sleep แล้วเลื่อนไปที่ Tonight ช่อง Bedtime คือเวลาที่ควรเข้านอนเพื่อให้นอนพอ ไทล์ Tonight ในหน้า Today ก็บอก คิดย้อนจากเวลาตื่นที่ตั้งใน Alarms ส่วนวงแหวน Sleep อธิบายแค่คืนที่ผ่านมา"
+   "th": "เปิดแท็บ Sleep แล้วเลื่อนไปที่ Tonight ช่อง Bedtime คือเวลาที่ควรเข้านอนเพื่อให้นอนพอ หน้า Today ก็บอก คิดย้อนจากเวลาตื่นที่ตั้งใน Alarms",
+   "en": "Open the Sleep tab and scroll to Tonight: Bedtime is the time to be in bed for a full night. Today shows it too. It counts back from the wake time set in Alarms."
   },
   "Open the Sleep tab and tap the Tonight card to reach Alarms. The strap buzzes at the time you set; it does not look for light sleep. Night test there checks whether your phone could do that.": {
    "new": true,
@@ -43833,6 +43780,226 @@
   "Daily letters": {
    "new": true,
    "th": "จดหมายประจำวัน"
+  },
+  "Settled": {
+   "th": "หัวใจนิ่งแล้ว",
+   "new": true
+  },
+  "%@ after falling asleep.": {
+   "th": "หลังหลับไป %@",
+   "new": true
+  },
+  "%@ after falling asleep. About your usual %@, from %lld nights.": {
+   "th": "หลังหลับไป %@ ใกล้เคียงปกติของคุณคือ %@ จาก %lld คืน",
+   "new": true
+  },
+  "%@ after falling asleep. Your usual is %@, from %lld nights.": {
+   "th": "หลังหลับไป %@ ปกติของคุณคือ %@ จาก %lld คืน",
+   "new": true
+  },
+  "Latest %lld bpm at %@": {
+   "th": "ล่าสุด %lld bpm เวลา %@",
+   "new": true
+  },
+  "Highest %lld bpm": {
+   "th": "สูงสุด %lld bpm",
+   "new": true
+  },
+  "Settled at %@": {
+   "th": "หัวใจนิ่งตอน %@",
+   "new": true
+  },
+  "Bed around %@": {
+   "th": "เข้านอนราว %@",
+   "new": true
+  },
+  "To answer": {
+   "th": "รอคำตอบ",
+   "new": true
+  },
+  "Did you nap?": {
+   "th": "งีบไปไหม",
+   "new": true
+  },
+  "Coffee today?": {
+   "th": "วันนี้ดื่มกาแฟไหม",
+   "new": true
+  },
+  "Charge the strap": {
+   "th": "ชาร์จสายได้แล้ว",
+   "new": true
+  },
+  "Not enough for the night": {
+   "th": "แบตไม่พอทั้งคืน",
+   "new": true
+  },
+  "Off by default. A found nap asks on Today.": {
+   "th": "ปิดไว้ก่อน ถ้าเจอการงีบ หน้าวันนี้จะถาม",
+   "new": true
+  },
+  "From your coach": {
+   "th": "จากโค้ช",
+   "new": true
+  },
+  "From your coach, %lld min": {
+   "th": "จากโค้ช %lld นาที",
+   "new": true
+  },
+  "Rings 2 minutes after the strap, even in silent mode or Focus. Stop it on the phone or tap the strap twice.": {
+   "th": "ดังหลังสาย 2 นาที แม้ปิดเสียงหรือเปิดโฟกัส กดหยุดที่โทรศัพท์ หรือแตะสายสองครั้ง",
+   "new": true
+  },
+  "Between your last two scans": {
+   "th": "ระหว่างสแกนสองครั้งล่าสุด",
+   "new": true
+  },
+  "Scans differ by a little from day to day, even when the body has not changed.": {
+   "th": "ผลสแกนต่างกันเล็กน้อยในแต่ละวัน แม้ร่างกายไม่ได้เปลี่ยน",
+   "new": true
+  },
+  "too close to tell": {
+   "th": "ต่างน้อยเกินกว่าจะบอกได้",
+   "new": true
+  },
+  "Skeletal muscle": {
+   "th": "กล้ามเนื้อลาย",
+   "new": true
+  },
+  "Fat mass": {
+   "th": "มวลไขมัน",
+   "new": true
+  },
+  "%@: %@ before, %@ now, %@": {
+   "th": "%1$@: ก่อนหน้า %2$@ ตอนนี้ %3$@ %4$@",
+   "new": true
+  },
+  "No device is in use.": {
+   "th": "ยังไม่มีอุปกรณ์ที่ใช้อยู่",
+   "new": true
+  },
+  "Strap details": {
+   "th": "ข้อมูลสาย",
+   "new": true
+  },
+  "Other devices": {
+   "th": "อุปกรณ์อื่น",
+   "new": true
+  },
+  "Power meter, foot pod, trainer": {
+   "th": "พาวเวอร์มิเตอร์ ฟุตพอด เทรนเนอร์",
+   "new": true
+  },
+  "Problem": {
+   "th": "มีปัญหา",
+   "new": true
+  },
+  "Keep the strap close to this phone.": {
+   "th": "ให้สายอยู่ใกล้โทรศัพท์เครื่องนี้",
+   "new": true
+  },
+  "About %lld hours left": {
+   "th": "เหลือประมาณ %lld ชั่วโมง",
+   "new": true
+  },
+  "About %lld days left": {
+   "th": "เหลือประมาณ %lld วัน",
+   "new": true
+  },
+  "Until about %@": {
+   "th": "ถึงประมาณ %@",
+   "new": true
+  },
+  "Battery pack %@": {
+   "th": "แบตสำรอง %@",
+   "new": true
+  },
+  "Today at %@": {
+   "th": "วันนี้ %@",
+   "new": true
+  },
+  "Yesterday at %@": {
+   "th": "เมื่อวาน %@",
+   "new": true
+  },
+  "Tomorrow at %@": {
+   "th": "พรุ่งนี้ %@",
+   "new": true
+  },
+  "%@ at %@": {
+   "th": "%1$@ %2$@",
+   "new": true
+  },
+  "To sort out": {
+   "th": "รอจัดการ",
+   "new": true
+  },
+  "%lld WHOOP entries": {
+   "th": "รายการ WHOOP %lld รายการ",
+   "new": true
+  },
+  "Same person? Merge them into one.": {
+   "th": "คนเดียวกันไหม รวมเป็นรายการเดียวได้",
+   "new": true
+  },
+  "1 day of older records": {
+   "th": "ข้อมูลเก่า 1 วัน",
+   "new": true
+  },
+  "%lld days of older records": {
+   "th": "ข้อมูลเก่า %lld วัน",
+   "new": true
+  },
+  "%@. Kept aside, not counted.": {
+   "th": "%@ กันไว้ ไม่นับรวม",
+   "new": true
+  },
+  "Lock state": {
+   "th": "สถานะล็อก",
+   "new": true
+  },
+  "Firmware": {
+   "th": "เฟิร์มแวร์",
+   "new": true
+  },
+  "History layout": {
+   "th": "รูปแบบประวัติ",
+   "new": true
+  },
+  "Day log": {
+   "th": "บันทึกของวัน",
+   "new": true
+  },
+  "1 entry": {
+   "th": "1 รายการ",
+   "new": true
+  },
+  "%lld new": {
+   "th": "ใหม่ %lld",
+   "new": true
+  },
+  "%@ %@ to %@ fits": {
+   "th": "%1$@ %2$@ ถึง %3$@ กำลังดี",
+   "new": true
+  },
+  "Back to the top": {
+   "th": "กลับไปบนสุด",
+   "new": true
+  },
+  "within your usual": {
+   "th": "อยู่ในช่วงปกติของคุณ",
+   "new": true
+  },
+  "Half": {
+   "th": "ครึ่งแถว",
+   "new": true
+  },
+  "Wide": {
+   "th": "เต็มแถว",
+   "new": true
+  },
+  "A row · against your usual": {
+   "th": "หนึ่งแถว · เทียบกับค่าปกติของคุณ",
+   "new": true
   }
  },
  "StrandiOS/Resources/AppShortcuts.xcstrings": {

@@ -315,7 +315,7 @@ struct SmartAlarmView: View {
                 Text("Loud alarm on this iPhone")
                     .font(StrandFont.body)
                     .foregroundStyle(StrandPalette.textPrimary)
-                Text("Rings 2 minutes after the strap, even in silent mode or Focus. Stop it on the phone.")
+                Text("Rings 2 minutes after the strap, even in silent mode or Focus. Stop it on the phone or tap the strap twice.")
                     .font(StrandFont.footnote)
                     .foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
