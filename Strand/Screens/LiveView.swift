@@ -23,7 +23,10 @@ import OuraProtocol
 /// the stream and gate the layout.
 struct LiveView: View {
     @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var live: LiveState
+    /// Read through `model`, never observed here: the page redraws only when `linkState` moves.
+    private var live: LiveState { model.live }
+    /// The few link facts the page's own layout reads, mirrored off `LiveState`.
+    @State private var linkState = ""
     /// Cross-screen navigation — drives the "Manage devices" affordance to the first-class Devices
     /// manager (where bands are paired / switched). The shell (sidebar on macOS, a sheet on iOS) routes
     /// the request; LiveView never needs to know which.
@@ -205,6 +208,9 @@ struct LiveView: View {
             }
         }
         .pagePicture("heart.fill", accent: "waveform.path.ecg", tint: StrandPalette.metricRose)
+        // `objectWillChange` fires before the value lands, hence the hop. An unchanged string redraws nothing.
+        .onReceive(model.live.objectWillChange.receive(on: DispatchQueue.main)) { _ in linkState = pageLinkState }
+        .background(Color.clear.accessibilityHidden(true).id(linkState))
         #if DEBUG
         // Screenshot QA of the connected page: `--demo-live` fakes a bonded strap on this screen.
         .onAppear {
@@ -249,6 +255,12 @@ struct LiveView: View {
         } message: {
             Text("This stops recording and saves what's captured so far. It can't be resumed.")
         }
+    }
+
+    private var pageLinkState: String {
+        "\(live.connected) \(live.bonded) \(live.encryptedBond) \(live.streamingLiveHR) \(live.backfilling) "
+            + "\(live.syncChunksThisSession) \(live.reconnectGuide ?? "") \(live.pairingHint ?? "") "
+            + (live.standardHRMode ?? "")
     }
 
     // MARK: - New design

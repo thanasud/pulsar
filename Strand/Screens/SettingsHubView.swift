@@ -43,6 +43,9 @@ struct SettingsHubView: View {
                 SettingsHubGroup(title: "Help", pages: SettingsHubLayout.help)
             }
         }
+        #if os(iOS)
+        .onChangeCompat(of: query) { LiveNotificationSettingsCard.searched = $0 }
+        #endif
     }
 
     @ViewBuilder

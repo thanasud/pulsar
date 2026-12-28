@@ -9,6 +9,7 @@ import WhoopStore
 /// fasts that ended today and yesterday stand under it, each deletable through the page's undo bar. No streaks, no
 /// badges, no phases: it says how long, nothing about what a fast does.
 struct FoodFastingCard: View {
+    @State private var confirmEnd = false
     @ObservedObject var fasting: ForgeFastingModel
     let undo: ForgeUndoQueue
     @EnvironmentObject private var repo: Repository
@@ -73,7 +74,10 @@ struct FoodFastingCard: View {
                 Spacer(minLength: 8)
                 ForgeChip(title: String(localized: "End fast"), systemImage: "stop.fill", prominent: true,
                       tint: ForgeColor.nutritionInk) {
-                    Task { await fasting.stop(repo: repo) }
+                    confirmEnd = true
+                }
+                .confirmationDialog("End your fast?", isPresented: $confirmEnd, titleVisibility: .visible) {
+                    Button("End fast") { Task { await fasting.stop(repo: repo) } }
                 }
             }
             HStack(spacing: 8) {

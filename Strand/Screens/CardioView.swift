@@ -458,12 +458,15 @@ struct CardioView: View {
                 percentChange: lane.trend?.percentChange, band: lane.reading?.band,
                 completeWeeks: lane.relative.completeWeeks)
         else { return (nil, nil, nil) }
-        let measured = String(localized: "Heart rate recorded in \(lane.measuredCount) of \(lane.possibleCount) sessions")
+        let recorded = lane.heartRateCount ?? lane.measuredCount
+        let measured = String(localized: "Heart rate recorded in \(recorded) of \(lane.possibleCount) sessions")
+        // Sessions that only have an average cannot be compared, but they were not without heart rate.
+        let averageOnly = String(localized: "Most of these sessions have only an average heart rate, so they cannot be compared.")
 
         switch readout {
         case .noHeartRate:
             return (LoadHeroStatement(value: String(localized: "Nothing to compare"),
-                                      caption: String(localized: "None of these sessions was recorded with heart rate, so how hard they were cannot be read."),
+                                      caption: recorded > lane.measuredCount ? averageOnly : String(localized: "None of these sessions was recorded with heart rate, so how hard they were cannot be read."),
                                       isFigure: false),
                     nil, nil)
         case let .comparison(percent, band, readsLow):
@@ -479,7 +482,7 @@ struct CardioView: View {
                     measured, nil)
         case .tooFewMeasured:
             return (LoadHeroStatement(value: String(localized: "Too few sessions measured"),
-                                      caption: String(localized: "Heart rate is missing from most of these sessions, so a comparison would read low."),
+                                      caption: recorded > lane.measuredCount ? averageOnly : String(localized: "Heart rate is missing from most of these sessions, so a comparison would read low."),
                                       isFigure: false),
                     nil, nil)
         }
@@ -553,7 +556,7 @@ struct CardioView: View {
     }
 
     private var loadChart: some View {
-        LoadHistoryChart(lane: .cardio, title: String(localized: "Cardio load"), unit: String(localized: "cardio points"),
+        LoadHistoryChart(lane: .cardio, title: String(localized: "Cardio load"), unit: LoadUnitWords.cardio,
                          byDay: model.laneSeries?.byDay ?? [:], unknownDays: model.laneSeries?.unknownDays ?? [],
                          readingDay: model.laneReadingDay,
                          usualWeek: model.lane?.relative.personalRange.map { $0.usualLowerBound...$0.usualUpperBound },

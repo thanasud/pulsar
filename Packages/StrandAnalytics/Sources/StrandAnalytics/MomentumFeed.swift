@@ -236,11 +236,16 @@ extension MomentumMessage {
     /// The figure a one-line row shows beside the headline: `deltaText`, unless the headline already states the same
     /// number ("HRV 27% above your baseline" beside "HRV +27%"), so a row never says one figure twice. Numbers are
     /// compared as written, with a decimal comma read as a point.
-    public var compactDelta: String? {
+    public var compactDelta: String? { delta(unlessStatedIn: headline) }
+
+    /// The same for a row that also shows the detail under its headline.
+    public var pageDelta: String? { delta(unlessStatedIn: headline + " " + detail) }
+
+    private func delta(unlessStatedIn text: String) -> String? {
         guard let deltaText else { return nil }
         let figures = Self.figures(in: deltaText)
         guard !figures.isEmpty else { return deltaText }
-        return figures.isSubset(of: Self.figures(in: headline)) ? nil : deltaText
+        return figures.isSubset(of: Self.figures(in: text)) ? nil : deltaText
     }
 
     private static func figures(in text: String) -> Set<String> {

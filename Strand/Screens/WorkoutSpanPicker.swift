@@ -124,7 +124,7 @@ struct WorkoutSpanPicker: View {
                         Text("No heart rate stored for this time.")
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textTertiary)
-                            .position(x: plot.midX, y: plot.midY)
+                            .position(x: plot.midX, y: plot.minY + 14)  // Above the drag handles (T1-11).
                     }
                     if let i = editor.openIndex {
                         handles(of: editor.parts[i], proxy: proxy, plot: plot)

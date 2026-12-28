@@ -63,6 +63,9 @@ final class ForgeConnectedRefresh: ObservableObject {
     /// the app is doing something about it, which is the half the Android import banner carries there.
     @Published private(set) var fetching = false
 
+    /// A pull found nothing to ask. Only Today says it, as a row of its own (`ForgeNoSourceRow`).
+    @Published private(set) var noSource = false
+
     /// When each source was last asked, so the core's floor can hold off a drumbeat of pulls.
     private var lastAsked: [ConnectedSourceRefresh.Source: Int] = [:]
     private var fadeTask: Task<Void, Never>?
@@ -104,9 +107,15 @@ final class ForgeConnectedRefresh: ObservableObject {
             // reads exactly like a broken gesture.
             if let strapLine { setLine(strapLine) }
             else if connected.isEmpty {
-                setLine(strap?.isPaired() == true
-                    ? String(localized: "Your strap isn't connected yet. It syncs as soon as it is.")
-                    : String(localized: "No source is connected."))
+                if strap?.isPaired() == true {
+                    setLine(String(localized: "Your strap isn't connected yet. It syncs as soon as it is."))
+                } else {
+                    noSource = true
+                    Task { [weak self] in
+                        try? await Task.sleep(for: Self.shownFor)
+                        self?.noSource = false
+                    }
+                }
             }
             return
         }
@@ -210,6 +219,19 @@ final class ForgeConnectedRefresh: ObservableObject {
         case .health: return "Apple Health"
         case .hevy: return "Hevy"
         case .strap: return "Strap"
+        }
+    }
+}
+
+/// "No source is connected", inside Today's page rather than over its header.
+struct ForgeNoSourceRow: View {
+    @ObservedObject private var refresher = ForgeConnectedRefresh.shared
+
+    var body: some View {
+        if refresher.noSource {
+            Text("No source is connected.")
+                .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

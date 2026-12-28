@@ -58,7 +58,11 @@ struct ForgeTodayUsual: View {
     @AppStorage(UnitPrefs.skinTempDisplayKey) private var skinTempDisplayRaw = ""
     @State private var readings: [String: ForgeMeasureReading] = [:]
 
-    private var measures: [ForgeTodayWidget] { store.widgets.filter(\.isUsualRow) }
+    /// One row per measure: the same one placed from two sources reads the same figure twice.
+    private var measures: [ForgeTodayWidget] {
+        var shown = Set<String>()
+        return store.widgets.filter { $0.isUsualRow && shown.insert($0.key ?? "").inserted }
+    }
 
     private struct Reload: Hashable {
         let data: Repository.DerivedReload

@@ -218,12 +218,12 @@ struct ForgeFoodView: View {
         .sheet(item: $favouritePick, onDismiss: celebrateNewBadge) { item in
             FoodPortionSheet(item: item, model: model, lastGrams: model.lastGrams[item.id], add: logFavourite)
         }
-        .alert("Keep as favourite", isPresented: $askingKeepName) {
+        .alert("Save as meal", isPresented: $askingKeepName) {
             TextField("Name", text: $keepName)
             Button("Cancel", role: .cancel) { keeping = nil }
             Button("Keep", action: saveKept)
         } message: {
-            Text("Log the whole meal again with one tap from your favourites.")
+            Text("Log the whole meal again with one tap from your saved foods and meals.")
         }
         .navigationDestination(item: $subpage) { page in
             switch page {
@@ -266,7 +266,7 @@ struct ForgeFoodView: View {
             FoodOtherIntakeNote(kcal: other.kcal, source: other.source)
         }
         if !model.savedMeals.isEmpty || !model.favouriteFoods.isEmpty {
-            FoodSectionHeader(title: String(localized: "Favourites"))
+            FoodSectionHeader(title: String(localized: "Saved foods and meals"))
                 .padding(.top, 16)
             FoodFavouritesBar(meals: model.savedMeals, foods: model.favouriteFoods,
                               logMeal: logSavedMeal, pickFood: pickFavourite,

@@ -44,7 +44,7 @@ struct FoodSavedMealRow: View {
         }
         .contextMenu {
             Button("Edit meal", systemImage: "pencil", action: editMeal)
-            Button("Remove from favourites", systemImage: "star.slash", role: .destructive, action: removeMeal)
+            Button("Remove from Meals", systemImage: "star.slash", role: .destructive, action: removeMeal)
         }
     }
 

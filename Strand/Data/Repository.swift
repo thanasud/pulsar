@@ -331,6 +331,8 @@ final class Repository: ObservableObject {
     /// after every refresh (`scheduleSessionTitlesRefresh`). Every screen that names a workout reads it through
     /// `Repository.sessionName`, so the list, Today and the reports never call one session two things.
     @Published var sessionTitles: [String: String] = [:]
+    /// The learned midsleep, kept until a sleep row changes: several of Today's cards ask for it (SP-8).
+    private var midsleepCache: (key: String, value: Int?)?
     /// Explicit sleep edits can be older than the recent-row refresh window.
     @Published private(set) var sleepPresentationRevision = 0
 
@@ -2052,8 +2054,13 @@ final class Repository: ObservableObject {
     /// merge differences wash out. (#547)
     func habitualMidsleepSec(days: Int = 4000) async -> Int? {
         let offsetSec = TimeZone.current.secondsFromGMT()
+        guard let store = await ensureStore() else { return nil }
+        let key = "\(store.dataRevisions[.sleep])|\(deviceId)|\(days)|\(offsetSec)|\(Repository.localDayKey(Date()))"
+        if let cached = midsleepCache, cached.key == key { return cached.value }
         guard let blocks = await sleepHistoryBlocks(days: days, offsetSec: offsetSec) else { return nil }
-        return SleepStageTotals.habitualMidsleepSec(blocks, offsetSec: offsetSec)
+        let value = SleepStageTotals.habitualMidsleepSec(blocks, offsetSec: offsetSec)
+        midsleepCache = (key, value)
+        return value
     }
 
     /// The user's learned habitual WAKE (local time-of-day seconds), from the same history and the same

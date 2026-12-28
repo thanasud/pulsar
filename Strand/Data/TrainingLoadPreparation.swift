@@ -29,6 +29,8 @@ enum TrainingLoadPreparation {
         /// working sets for Strength, sessions with adequate HR for Cardio, rated sessions for Session.
         let measuredCount: Int
         let possibleCount: Int
+        /// Cardio only: sessions with any heart rate, an average included. Nil where `measuredCount` says it all.
+        var heartRateCount: Int? = nil
         /// The lane's band and the runs behind it (`LaneEngine`) — the one reading every surface shows.
         /// Nil for the session lane, which has no band.
         let reading: LaneReading?

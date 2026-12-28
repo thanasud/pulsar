@@ -547,7 +547,7 @@ struct StressView: View {
             NoopCard(tint: StressRamp.calm) {
                 VStack(alignment: .leading, spacing: NoopMetrics.cardInnerSpacing) {
                     HStack {
-                        Text("Autonomic load through the day").strandOverline()
+                        Text("Body stress through the day").strandOverline()
                         Spacer()
                         // The peak of what is DRAWN, not of the whole hours (#2144). A sliding window
                         // can exceed both hourly neighbours when the busy stretch straddles a boundary,
@@ -1196,7 +1196,7 @@ struct StressModel {
 
         // The verdicts speak about today ("a great day to push"); an older reading gets a sentence that says what it
         // is instead, so a ten-day-old calm night never reads as advice for today (photo round 2026-12-08).
-        self.explanation = reading.day == Repository.localDayKey(Date())
+        self.explanation = reading.day >= Repository.logicalDayKey(Date())
             ? StressMath.explanation(
                 band: self.band,
                 rhrDelta: self.rhrDelta,
@@ -1405,7 +1405,7 @@ struct DaytimeLoadLine: View {
         let scored = hours.compactMap { p in p.level.map { (p.hour, $0) } }
         guard !scored.isEmpty else { return String(localized: "No intraday stress data yet today.") }
         let parts = scored.map { "\($0.0):00 \(stressLevelText($0.1))" }
-        return String(localized: "Autonomic load today: \(parts.joined(separator: ", "))")
+        return String(localized: "Body stress today: \(parts.joined(separator: ", "))")
     }
 }
 
@@ -1573,7 +1573,7 @@ private struct StressPreviewHarness: View {
                 // Screen-9 day autonomic-load line + Calm/Moderate/High totals bar.
                 NoopCard(tint: StressRamp.calm) {
                     VStack(alignment: .leading, spacing: 14) {
-                        Text("Autonomic load through the day").strandOverline()
+                        Text("Body stress through the day").strandOverline()
                         DaytimeLoadLine(hours: hours)
                         Divider().overlay(StrandPalette.hairline)
                         StressTotalsBar(totals: StressTotals(hours: hours))

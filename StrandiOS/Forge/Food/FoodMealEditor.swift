@@ -114,7 +114,7 @@ struct FoodMealEditor: View {
             .sheet(isPresented: $picking) { FoodPickSheet(model: model, add: add).environmentObject(repo) }
             .sensoryFeedback(.increase, trigger: lines.count)
         }
-        .tint(ForgeColor.accent)
+        .tint(ForgeColor.food)
     }
 
     private var isNew: Bool { if case .new = target { true } else { false } }

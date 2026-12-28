@@ -49,6 +49,8 @@ struct MarkerEditorView: View {
     @State private var saving = false
     /// Set after Save on a blood-pressure pair outside a sensible band. The next Save keeps it.
     @State private var bpConfirmed = false
+    /// Set by the + sheet's Blood pressure entry: the form then opens on that marker (T1-17). Read once.
+    static var startsWithBloodPressure = false
 
     private enum Field: Hashable { case value, diastolic, note, reference, customName, customUnit }
     @FocusState private var focused: Field?
@@ -64,6 +66,12 @@ struct MarkerEditorView: View {
                 disclaimerNote
                 footer
             }
+        }
+        .onAppear {
+            guard Self.startsWithBloodPressure,
+                  let def = MarkerCatalog.definition(for: LabBookProjection.bpSystolicKey) else { return }
+            Self.startsWithBloodPressure = false
+            choose(def)
         }
         #if os(iOS)
         .presentationDragIndicator(.visible)

@@ -3644,10 +3644,6 @@
   "A water log with a daily goal that grows with your effort.": {
    "th": "บันทึกน้ำ เป้าเพิ่มตามการออกแรง"
   },
-  "A water log with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in NOOP are not written back.": {
-   "en": "A water log with a goal that grows with effort. Reads Apple Health too.",
-   "th": "บันทึกน้ำ เป้าเพิ่มตามการออกแรง อ่านจาก Apple Health ด้วยถ้าอนุญาต"
-  },
   "A week at maintenance every %lld weeks": {
    "th": "พักหนึ่งสัปดาห์ทุก %lld สัปดาห์"
   },
@@ -4270,9 +4266,6 @@
   },
   "Add these yourself with the search.": {
    "th": "เพิ่มเองได้จากการค้นหา"
-  },
-  "Add to favourites": {
-   "th": "เพิ่มในรายการโปรด"
   },
   "Add to my plan": {
    "th": "เพิ่มในแผน"
@@ -11780,10 +11773,6 @@
   "Forge adjusts": {
    "th": "Rhova ปรับให้"
   },
-  "Forge always knows the German Nutrient Database and your own foods. Branded products and barcodes can come on top.": {
-   "en": "The German database and your foods are always there. Brands and barcodes can be added.",
-   "th": "มีฐานข้อมูลเยอรมันและอาหารของคุณเสมอ เพิ่มสินค้าและบาร์โค้ดได้"
-  },
   "Forge checks once a week.": {
    "th": "Rhova ตรวจสัปดาห์ละครั้ง"
   },
@@ -14677,9 +14666,6 @@
   "Keep as a habit": {
    "th": "เก็บเป็นนิสัย"
   },
-  "Keep as favourite": {
-   "th": "เก็บเป็นรายการโปรด"
-  },
   "Keep both": {
    "th": "เก็บทั้งคู่"
   },
@@ -15863,10 +15849,6 @@
   },
   "Log something you did for this goal": {
    "th": "บันทึกสิ่งที่ทำเพื่อเป้านี้"
-  },
-  "Log the whole meal again with one tap from your favourites.": {
-   "en": "Log the whole meal again with one tap.",
-   "th": "บันทึกทั้งมื้ออีกครั้งด้วยการแตะเดียวจากรายการโปรด"
   },
   "Log today": {
    "th": "บันทึกวันนี้"
@@ -22843,9 +22825,6 @@
   },
   "Remove expiry": {
    "th": "เอาวันหมดอายุออก"
-  },
-  "Remove from favourites": {
-   "th": "เอาออกจากรายการโปรด"
   },
   "Remove image": {
    "th": "ลบรูป"
@@ -30701,9 +30680,6 @@
   "Water moves your weight up and down. Forge does not judge these weeks yet.": {
    "en": "Water moves your weight. These weeks are not judged yet.",
    "th": "น้ำในตัวทำให้น้ำหนักขึ้นลง ช่วงนี้ยังไม่ประเมิน"
-  },
-  "Water today": {
-   "th": "น้ำวันนี้"
   },
   "Way of eating: %@": {
    "th": "วิธีกิน: %@"
@@ -39395,9 +39371,6 @@
   "Day %lld of %lld of your plan": {
    "th": "วันที่ %lld จาก %lld ของแผน"
   },
-  "Day %lld of %lld: %@ compared with before.": {
-   "th": "วันที่ %lld จาก %lld: %@ เทียบกับก่อนหน้า"
-  },
   "Days of %@ so far with data in Forge: %lld. Nights recorded among them: %lld.": {
    "th": "วันใน %@ ที่มีข้อมูลใน Rhova: %lld วัน บันทึกการนอน: %lld คืน"
   },
@@ -39409,9 +39382,6 @@
   },
   "Did this meal end your fast?": {
    "th": "มื้อนี้จบช่วงอดของคุณไหม"
-  },
-  "Don't offer it for this trip": {
-   "th": "ไม่ต้องเสนอสำหรับทริปนี้"
   },
   "Dream sleep": {
    "th": "ช่วงหลับฝัน"
@@ -39568,9 +39538,6 @@
   },
   "New time zone": {
    "th": "ไทม์โซนใหม่"
-  },
-  "No card on Today and no notification": {
-   "th": "ไม่แสดงการ์ดหน้าวันนี้และไม่แจ้งเตือน"
   },
   "No clear difference so far.": {
    "th": "ยังไม่เห็นความต่างชัดเจน"
@@ -44662,20 +44629,216 @@
    "th": "เทรนนิ่งที่ใช้ง่ายขึ้น",
    "new": true
   },
-  "Couldn't delete this set. Nothing was changed.": {
-   "th": "ลบเซตนี้ไม่ได้ ไม่มีการเปลี่ยนแปลง",
-   "new": true
-  },
-  "How hard was %@?": {
-   "th": "%@ หนักแค่ไหน?",
-   "new": true
-  },
-  "Reps left on %@?": {
-   "th": "%@ เหลืออีกกี่ครั้ง?",
-   "new": true
-  },
   "No heart rate from the strap for this session.": {
    "th": "ครั้งนี้ไม่มีค่าหัวใจจากสาย",
+   "new": true
+  },
+  "Delete this set?": {
+   "th": "ลบเซตนี้หรือไม่",
+   "new": true
+  },
+  "Deload after 1 miss": {
+   "th": "ลดน้ำหนักเมื่อพลาด 1 ครั้ง",
+   "new": true
+  },
+  "1 working set · %lld sec rest": {
+   "th": "1 เซตจริง · พัก %lld วิ",
+   "new": true
+  },
+  "1 round": {
+   "th": "1 รอบ",
+   "new": true
+  },
+  "Body stress through the day": {
+   "th": "ความเครียดของร่างกายตลอดวัน",
+   "new": true
+  },
+  "Body stress today: %@": {
+   "th": "ความเครียดของร่างกายวันนี้: %@",
+   "new": true
+  },
+  "Body stress from today's heart-rate variability": {
+   "th": "ความเครียดของร่างกาย จาก HRV วันนี้",
+   "new": true
+  },
+  "Body stress": {
+   "th": "ความเครียดของร่างกาย",
+   "new": true
+  },
+  "Add back %@": {
+   "th": "ใส่ %@ กลับ",
+   "new": true
+  },
+  "AgeLess, small": {
+   "th": "AgeLess แบบเล็ก",
+   "new": true
+  },
+  "AgeLess, wide": {
+   "th": "AgeLess แบบกว้าง",
+   "new": true
+  },
+  "Live heart rate, small": {
+   "th": "หัวใจสด แบบเล็ก",
+   "new": true
+  },
+  "Live heart rate, wide": {
+   "th": "หัวใจสด แบบกว้าง",
+   "new": true
+  },
+  "You are %@ now, so get daylight from %@ to %@ and go to bed around %@.": {
+   "th": "ตอนนี้เวลา%@ ให้รับแสงแดดช่วง %@ ถึง %@ แล้วเข้านอนราว %@",
+   "new": true
+  },
+  "End your fast?": {
+   "th": "จบการอดอาหารไหม",
+   "new": true
+  },
+  "Basic foods come from Germany's BLS database, branded products and barcodes from Open Food Facts.": {
+   "th": "อาหารพื้นฐานมาจากฐานข้อมูล BLS ของเยอรมนี สินค้ามียี่ห้อและบาร์โค้ดมาจาก Open Food Facts",
+   "new": true
+  },
+  "Basic foods and your own foods only, searched on this iPhone. Nothing goes online.": {
+   "th": "ค้นเฉพาะอาหารพื้นฐานและอาหารของคุณในไอโฟนนี้ ไม่ส่งอะไรออกเน็ต",
+   "new": true
+  },
+  "Burned at rest in a day": {
+   "th": "พลังงานที่ใช้ตอนพักต่อวัน",
+   "new": true
+  },
+  "Could be off by": {
+   "th": "อาจคลาดเคลื่อน",
+   "new": true
+  },
+  "Fitness level used for workouts": {
+   "th": "ระดับความฟิตที่ใช้คิดการออกกำลัง",
+   "new": true
+  },
+  "7 days to %@: %@ of 10": {
+   "th": "7 วันถึง %@: %@ จาก 10",
+   "new": true
+  },
+  "Touch a bar to see its week.": {
+   "th": "แตะแท่งเพื่อดูสัปดาห์นั้น",
+   "new": true
+  },
+  "Score week by week": {
+   "th": "คะแนนรายสัปดาห์",
+   "new": true
+  },
+  "Saved foods and meals": {
+   "th": "อาหารและมื้อที่บันทึกไว้",
+   "new": true
+  },
+  "Saved foods": {
+   "th": "อาหารที่บันทึกไว้",
+   "new": true
+  },
+  "Log the whole meal again with one tap from your saved foods and meals.": {
+   "th": "บันทึกมื้อนี้ซ้ำได้ในแตะเดียวจากอาหารและมื้อที่บันทึกไว้",
+   "new": true
+  },
+  "Remove from Saved foods": {
+   "th": "เอาออกจากอาหารที่บันทึกไว้",
+   "new": true
+  },
+  "Add to Saved foods": {
+   "th": "เพิ่มในอาหารที่บันทึกไว้",
+   "new": true
+  },
+  "Remove from Meals": {
+   "th": "เอาออกจากมื้ออาหาร",
+   "new": true
+  },
+  "Strength is holding": {
+   "th": "ความแข็งแรงทรงตัว",
+   "new": true
+  },
+  "Most of these sessions have only an average heart rate, so they cannot be compared.": {
+   "th": "ส่วนใหญ่มีแค่หัวใจเฉลี่ย เลยเทียบกันไม่ได้",
+   "new": true
+  },
+  "%@ was about the same as the %@ before.": {
+   "th": "%@ พอๆ กับ %@ ก่อนหน้า",
+   "new": true
+  },
+  "%@ was higher than the %@ before.": {
+   "th": "%@ สูงกว่า %@ ก่อนหน้า",
+   "new": true
+  },
+  "%@ was lower than the %@ before.": {
+   "th": "%@ ต่ำกว่า %@ ก่อนหน้า",
+   "new": true
+  },
+  "Stress is read from your resting heart rate and the gaps between beats, against your own usual. From 0 to 3: under 1 is low, 1 to 2 is medium, 2 and up is high.": {
+   "th": "ความเครียดดูจากหัวใจขณะพักและช่วงห่างระหว่างจังหวะ เทียบกับปกติของคุณ คะแนน 0 ถึง 3: ต่ำกว่า 1 คือต่ำ 1 ถึง 2 คือปานกลาง 2 ขึ้นไปคือสูง",
+   "new": true
+  },
+  "Show weaker ones": {
+   "th": "ดูอันที่สัมพันธ์น้อย",
+   "new": true
+  },
+  "Hide weaker ones": {
+   "th": "ซ่อนอันที่สัมพันธ์น้อย",
+   "new": true
+  },
+  "outside usual": {
+   "th": "นอกช่วงปกติ",
+   "new": true
+  },
+  "counted sets": {
+   "th": "เซตที่นับ",
+   "new": true
+  },
+  "heart points": {
+   "th": "แต้มหัวใจ",
+   "new": true
+  },
+  "%@ counted sets": {
+   "th": "%@ เซตที่นับ",
+   "new": true
+  },
+  "%@ heart points": {
+   "th": "%@ แต้มหัวใจ",
+   "new": true
+  },
+  "Counted sets: your work sets, hard ones count more. Heart points: time, weighted by how hard your heart worked.": {
+   "th": "เซตที่นับ: เซตจริง เซตหนักนับมากขึ้น แต้มหัวใจ: เวลา ถ่วงตามความหนักของหัวใจ",
+   "new": true
+  },
+  "How the numbers are made": {
+   "th": "ตัวเลขมาจากไหน",
+   "new": true
+  },
+  "Your usual range, the measured share, each number": {
+   "th": "ช่วงปกติ สัดส่วนที่วัดได้ และแต่ละตัวเลข",
+   "new": true
+  },
+  "Darker means more minutes. Empty days are rest or no workout.": {
+   "th": "สีเข้มคือเล่นนานกว่า วันว่างคือพักหรือไม่ได้ออกกำลัง",
+   "new": true
+  },
+  "This provider takes no photos": {
+   "th": "ผู้ให้บริการนี้ไม่รับรูป",
+   "new": true
+  },
+  "Last saved record": {
+   "th": "ข้อมูลล่าสุดที่เก็บ",
+   "new": true
+  },
+  "Alarm on the strap": {
+   "th": "ปลุกที่ตั้งบนสาย",
+   "new": true
+  },
+  "Nothing to clean up.": {
+   "th": "ไม่มีอะไรต้องล้าง",
+   "new": true
+  },
+  "A water counter in the plus menu, with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in Rhova are not written back.": {
+   "th": "ตัวนับน้ำในเมนูบวก มีเป้าต่อวันที่เพิ่มตามการออกแรง อ่านน้ำดื่มจาก Apple Health เมื่ออนุญาต น้ำที่บันทึกใน Rhova จะไม่ถูกเขียนกลับไป",
+   "new": true
+  },
+  "A water log with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in Rhova are not written back.": {
+   "th": "บันทึกน้ำดื่ม มีเป้าต่อวันที่เพิ่มตามการออกแรง อ่านน้ำดื่มจาก Apple Health เมื่ออนุญาต น้ำที่บันทึกใน Rhova จะไม่ถูกเขียนกลับไป",
    "new": true
   }
  },

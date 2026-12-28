@@ -132,7 +132,9 @@ struct TrainingActivityHeatmap: View {
                     // 370 unlabeled squares are not navigable with VoiceOver; one summary carries the facts.
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("Training days in the past year: \(activeDays). Time logged: \(durationText(totalMinutes))."))
-                    Text("Darker squares mean more time logged. Empty days are rest or no workout.")
+                    Text(NoopVisualStyle.skin == .forge
+                         ? String(localized: "Darker means more minutes. Empty days are rest or no workout.")
+                         : String(localized: "Darker squares mean more time logged. Empty days are rest or no workout."))
                         .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
                 }
             }

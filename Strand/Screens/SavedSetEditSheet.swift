@@ -23,6 +23,7 @@ struct SavedSetEditSheet: View {
     @State private var editing: TrainingSetColumns.Input?
     @State private var text = ""
     @State private var saving = false
+    @State private var confirmingDelete = false
     @State private var errorMessage: String?
     @FocusState private var textFocused: Bool
 
@@ -68,7 +69,7 @@ struct SavedSetEditSheet: View {
                 }
                 Spacer(minLength: 8)
                 Button(role: .destructive) {
-                    Task { await runDelete() }
+                    confirmingDelete = true
                 } label: {
                     Text("Delete")
                         .font(StrandFont.subhead.weight(.semibold))
@@ -78,6 +79,10 @@ struct SavedSetEditSheet: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(saving)
+                .confirmationDialog("Delete this set?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                    Button("Delete", role: .destructive) { Task { await runDelete() } }
+                    Button("Cancel", role: .cancel) {}
+                }
             }
 
             HStack(spacing: 8) {

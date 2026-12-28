@@ -39,6 +39,7 @@ struct ForgeLogSheet: View {
     @State private var stacks: [JournalStack] = []
     @State private var appliedStack: String?
     @State private var stackFailed = false
+    @State private var endingFast: Item?
     /// What is happening to the picked photo, or why nothing came of it.
     @State private var photoNote: LocalizedStringKey?
     /// The one fast the core stores, so the entry reads "Start fast" or "End fast".
@@ -163,6 +164,11 @@ struct ForgeLogSheet: View {
             .padding(.top, 8)
         }
         .background(ForgeColor.canvas.ignoresSafeArea())
+        .confirmationDialog("End your fast?", isPresented: Binding(get: { endingFast != nil },
+                                                                  set: { if !$0 { endingFast = nil } }),
+                            titleVisibility: .visible, presenting: endingFast) { item in
+            Button("End fast") { pick(item, confirmed: true) }
+        }
         .onChange(of: photoItem) { _, item in
             Task { await handlePhoto(item) }
         }
@@ -189,7 +195,12 @@ struct ForgeLogSheet: View {
         appliedStack = stack.id
     }
 
-    private func pick(_ item: Item) {
+    private func pick(_ item: Item, confirmed: Bool = false) {
+        // Ending a fast cannot be taken back, so it is asked once.
+        if item.choice == .fasting, fasting.running != nil, !confirmed {
+            endingFast = item
+            return
+        }
         if item.choice == .fasting {
             // Starting or ending a fast is no entry to log again; the sheet runs it and the shell shows the clock.
             Task { await fasting.toggle(repo: repo) }
@@ -197,6 +208,7 @@ struct ForgeLogSheet: View {
             lastItemID = item.id
         }
         if item.id == "medication" { ForgeJournalView.opensAtMedication = true }
+        if item.id == "bloodPressure" { MarkerEditorView.startsWithBloodPressure = true }
         onPick(item.choice)
     }
 
@@ -241,7 +253,7 @@ struct ForgeLogSheet: View {
                 .frame(width: 40, height: 40)
                 .background(Circle().fill(StrandPalette.metricCyan.opacity(0.14)))
             VStack(alignment: .leading, spacing: 2) {
-                Text("Water today").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                Text("Hydration today").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 Text(verbatim: Measurement(value: HydrationGoal.litres(fromML: waterML ?? 0), unit: UnitVolume.liters)
                     .formatted(.measurement(width: .abbreviated, usage: .asProvided,
                                             numberFormatStyle: .number.precision(.fractionLength(1)))

@@ -9,12 +9,13 @@ struct FoodValueField: View {
     @Binding var value: Double?
 
     var body: some View {
-        LabeledContent(title) {
-            HStack(spacing: 4) {
-                TextField("–", value: $value, format: .number.precision(.fractionLength(0...2)))
-                    .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(minWidth: 64)
-                Text(unitText).foregroundStyle(ForgeColor.secondary)
-            }
+        // Not LabeledContent: its field takes the width first and cut "Carbohydrate (required)".
+        HStack(spacing: 4) {
+            Text(title).frame(maxWidth: .infinity, alignment: .leading)
+            TextField("–", value: $value, format: .number.precision(.fractionLength(0...2)))
+                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 88)
+                .accessibilityLabel(Text(title))
+            Text(unitText).foregroundStyle(ForgeColor.secondary)
         }
     }
 

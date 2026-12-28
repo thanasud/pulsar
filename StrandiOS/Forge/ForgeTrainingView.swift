@@ -10,6 +10,7 @@ import WhoopStore
 /// activities and the analysis screens. The full planner (schedule, library, imports, past sessions) is
 /// still the shipped Training hub, one tap away under "Plan and library", so no feature is lost.
 struct ForgeTrainingView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let onProfile: () -> Void
     let onStartWorkout: () -> Void
     @State private var addingWorkout = false
@@ -403,13 +404,13 @@ struct ForgeTrainingView: View {
                             Text(exerciseTitle(for: slot.exerciseId))
                                 .font(.system(.subheadline, weight: .medium))
                                 .foregroundStyle(ForgeColor.text)
-                                .lineLimit(1)
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                             Spacer(minLength: 8)
                             Text(exerciseSummary(slot))
                                 .font(ForgeFont.caption)
                                 .monospacedDigit()
                                 .foregroundStyle(ForgeColor.secondary)
-                                .lineLimit(1)
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         }
                         .padding(.vertical, 9)
                     }

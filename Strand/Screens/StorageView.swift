@@ -93,6 +93,7 @@ struct StorageView: View {
                         .foregroundStyle(StrandPalette.statusPositive.legibleText)
                 }
                 cleanUpButton(reclaimable: reclaimable)
+                if reclaimable == 0, !cleaning { Text("Nothing to clean up.").settingsCaption() }
             }
         } else {
         StrandCard {
@@ -114,6 +115,7 @@ struct StorageView: View {
                 }
 
                 cleanUpButton(reclaimable: reclaimable)
+                if reclaimable == 0, !cleaning { Text("Nothing to clean up.").settingsCaption() }
             }
         }
         }

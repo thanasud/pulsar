@@ -89,7 +89,7 @@ enum DashboardCard: String, CaseIterable, Identifiable {
         case .respiratory: return String(localized: "Breaths per minute")
         case .steps:       return String(localized: "Today")
         case .stepsAverage30: return String(localized: "Rolling average over the last 30 days")
-        case .stress:      return String(localized: "Autonomic load")
+        case .stress:      return String(localized: "Body stress")
         case .fitnessAge:  return String(localized: "Updated weekly")
         case .vo2max:      return String(localized: "Estimated, updated weekly")
         case .vitality:    return String(localized: "Wellness score")

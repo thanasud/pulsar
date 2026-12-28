@@ -25,6 +25,8 @@ struct StudioActiveCard: View {
     @EnvironmentObject private var repo: Repository
     @State private var selected = 0
     @State private var guided: StudioSession?
+    /// The plan whose cards are read: until then none shows, so they appear together and not one by one.
+    @State private var readPlan: String?
 
     private var current: Int? { studio.currentWeekIndex(of: plan) }
     /// Today's sessions through the one reader the watch pack uses too (`StudioPlan.sessions(on:)`).
@@ -35,36 +37,38 @@ struct StudioActiveCard: View {
         // cards of their own beside it, never inside it.
         VStack(alignment: .leading, spacing: 12) {
             planCard
-            if let behind = studio.weekBehind { yourWeek(behind) }
-            if let lighter = studio.lighterWeek {
-                StudioOfferCard(offer: lighter.offer, before: nil, exerciseName: studio.exerciseName,
-                                onTake: { Task { await studio.answerLighter(lighter, take: true, plan: plan, limits: limits,
-                                                                            repo: repo) } },
-                                onKeep: { Task { await studio.answerLighter(lighter, take: false, plan: plan,
-                                                                            limits: limits, repo: repo) } })
-                    .transition(.opacity)
-            }
-            if let offer = studio.morningOffer(for: plan, advice: advice,
-                                               illness: TrainingGuidancePrefs.illnessRaised) {
-                StudioOfferCard(offer: offer, before: today.first { offer.changes[offer.day]?.contains($0) != true },
-                                exerciseName: studio.exerciseName,
-                                onTake: { Task { await studio.take(offer, plan: plan, limits: limits, repo: repo) } },
-                                onKeep: { studio.keep(offer) })
-                    .transition(.opacity)
-            }
-            if let offer = studio.missedOffer(for: plan, advice: advice, illness: TrainingGuidancePrefs.illnessRaised) {
-                StudioOfferCard(offer: offer, before: nil, exerciseName: studio.exerciseName,
-                                onTake: { Task { await studio.take(offer, plan: plan, limits: limits, repo: repo) } },
-                                onKeep: { studio.keep(offer) })
-                    .transition(.opacity)
-            }
-            ForEach(studio.answerOffers(for: plan)) { offer in
-                StudioOfferCard(offer: offer, before: offer.changes[offer.day] == nil ? nil
-                                    : today.first { offer.changes[offer.day]?.contains($0) != true },
-                                exerciseName: studio.exerciseName,
-                                onTake: { Task { await studio.take(offer, plan: plan, limits: limits, repo: repo) } },
-                                onKeep: { studio.keep(offer) })
-                    .transition(.opacity)
+            if readPlan == plan.id {
+                if let behind = studio.weekBehind { yourWeek(behind) }
+                if let lighter = studio.lighterWeek {
+                    StudioOfferCard(offer: lighter.offer, before: nil, exerciseName: studio.exerciseName,
+                                    onTake: { Task { await studio.answerLighter(lighter, take: true, plan: plan, limits: limits,
+                                                                                repo: repo) } },
+                                    onKeep: { Task { await studio.answerLighter(lighter, take: false, plan: plan,
+                                                                                limits: limits, repo: repo) } })
+                        .transition(.opacity)
+                }
+                if let offer = studio.morningOffer(for: plan, advice: advice,
+                                                   illness: TrainingGuidancePrefs.illnessRaised) {
+                    StudioOfferCard(offer: offer, before: today.first { offer.changes[offer.day]?.contains($0) != true },
+                                    exerciseName: studio.exerciseName,
+                                    onTake: { Task { await studio.take(offer, plan: plan, limits: limits, repo: repo) } },
+                                    onKeep: { studio.keep(offer) })
+                        .transition(.opacity)
+                }
+                if let offer = studio.missedOffer(for: plan, advice: advice, illness: TrainingGuidancePrefs.illnessRaised) {
+                    StudioOfferCard(offer: offer, before: nil, exerciseName: studio.exerciseName,
+                                    onTake: { Task { await studio.take(offer, plan: plan, limits: limits, repo: repo) } },
+                                    onKeep: { studio.keep(offer) })
+                        .transition(.opacity)
+                }
+                ForEach(studio.answerOffers(for: plan)) { offer in
+                    StudioOfferCard(offer: offer, before: offer.changes[offer.day] == nil ? nil
+                                        : today.first { offer.changes[offer.day]?.contains($0) != true },
+                                    exerciseName: studio.exerciseName,
+                                    onTake: { Task { await studio.take(offer, plan: plan, limits: limits, repo: repo) } },
+                                    onKeep: { studio.keep(offer) })
+                        .transition(.opacity)
+                }
             }
         }
         .onAppear { selected = current ?? 0 }
@@ -74,6 +78,7 @@ struct StudioActiveCard: View {
             await studio.loadFeedback(repo: repo)
             await studio.loadAppSignals(repo: repo)
             await studio.loadMissed(plan, repo: repo)
+            readPlan = plan.id
             // "Your week" opens at 17:00 on the week's last day (`StudioWeekRecap.showing`): a tab already open then
             // reads it again at that moment instead of waiting for the next day.
             guard let opens = Calendar.current.date(bySettingHour: 17, minute: 0, second: 0, of: Date()),

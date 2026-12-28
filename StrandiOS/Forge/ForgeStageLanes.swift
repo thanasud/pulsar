@@ -239,7 +239,7 @@ struct ForgeStageLanes: View {
                     .foregroundStyle(ForgeColor.text)
                 Text(verbatim: (Double(percent) / 100).formatted(.percent.locale(AppLanguage.activeLocale))).font(ForgeFont.rowLabel).foregroundStyle(color)
                 Spacer(minLength: 8)
-                Text(ForgeNightNeed.durationWords(Int(minutes.rounded())))
+                Text(ForgeTodayView.hoursMinutes(minutes))
                     .font(ForgeFont.rowLabel).foregroundStyle(ForgeColor.text)
             }
             GeometryReader { geo in
@@ -558,6 +558,8 @@ struct ForgeSleepWeekStrip: View {
     let days: [DailyMetric]
     /// The nightly need in minutes, the one the head and the Rest score use.
     let needMin: Double
+    /// The shown night's time asleep as the head counts it, so one night has one length on the page (T2-S1).
+    let shownAsleepMin: Double
 
     private static let parser: DateFormatter = {
         let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian)
@@ -576,7 +578,8 @@ struct ForgeSleepWeekStrip: View {
         return (0..<7).reversed().compactMap { back in
             guard let date = Calendar(identifier: .gregorian).date(byAdding: .day, value: -back, to: end) else { return nil }
             let key = Self.parser.string(from: date)
-            return (key, date, (byDay[key] ?? nil).map { $0 / 60 })
+            let minutes = key == wakeDay && shownAsleepMin > 0 ? shownAsleepMin : byDay[key] ?? nil
+            return (key, date, minutes.map { $0 / 60 })
         }
     }
 

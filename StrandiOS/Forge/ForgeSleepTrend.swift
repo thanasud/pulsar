@@ -330,14 +330,14 @@ struct SleepTrendChart: View {
                     AxisGridLine().foregroundStyle(ForgeColor.separator.opacity(0.25))
                     AxisValueLabel(format: .dateTime.weekday(.narrow).day().locale(AppLanguage.activeLocale), centered: true)
                 }
-            } else if visibleDays <= 120 {
+            } else if visibleDays <= 45 {
                 AxisMarks(values: .stride(by: .weekOfYear)) { _ in
                     AxisGridLine().foregroundStyle(ForgeColor.separator.opacity(0.25))
                     AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(AppLanguage.activeLocale))
                 }
             } else {
                 // Year view: month names only, spaced out so labels never collide.
-                AxisMarks(values: .automatic(desiredCount: 6)) { _ in
+                AxisMarks(values: .stride(by: .month, count: visibleDays <= 200 ? 1 : 2)) { _ in
                     AxisGridLine().foregroundStyle(ForgeColor.separator.opacity(0.25))
                     AxisValueLabel(format: .dateTime.month(.abbreviated).locale(AppLanguage.activeLocale))
                 }
@@ -347,6 +347,10 @@ struct SleepTrendChart: View {
         .chartXVisibleDomain(length: visibleDays * Self.day)
         .chartScrollPosition(x: $scrollStart)
         .chartXSelection(value: $selected)
+        // A scrolling chart never hears the built-in selection, so a tap picks the night.
+        .chartGesture { proxy in
+            SpatialTapGesture().onEnded { proxy.selectXValue(at: $0.location.x) }
+        }
         .forgeKeepsSideSwipe()
         .simultaneousGesture(
             MagnifyGesture()

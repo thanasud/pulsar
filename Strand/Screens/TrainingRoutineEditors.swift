@@ -250,7 +250,8 @@ struct RoutineEditorView: View {
                             value: progressionWeightBinding,
                             in: weightUnit == .pounds ? 1...50 : 0.5...20,
                             step: weightUnit == .pounds ? 1 : 0.5)
-                    Stepper("Deload after \(routine.defaultProgression.failuresBeforeDeload) misses",
+                    Stepper(routine.defaultProgression.failuresBeforeDeload == 1 ? "Deload after 1 miss"
+                            : "Deload after \(routine.defaultProgression.failuresBeforeDeload) misses",
                             value: $routine.defaultProgression.failuresBeforeDeload, in: 1...8)
                 }
             }
@@ -428,7 +429,9 @@ struct TrainingRoutinePreviewView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(exercises[entry.exerciseId].map { ExerciseNameText.title($0) } ?? entry.exerciseId)
                                 .font(StrandFont.headline)
-                            Text("\(entry.sets.filter { $0.phase == .work }.count) working sets · \(entry.restSeconds) sec rest")
+                            let working = entry.sets.filter { $0.phase == .work }.count
+                            Text(working == 1 ? "1 working set · \(entry.restSeconds) sec rest"
+                                              : "\(working) working sets · \(entry.restSeconds) sec rest")
                                 .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
                             if entry.sets.contains(where: { $0.phase == .warmup }) {
                                 Text("Includes warm-up sets")

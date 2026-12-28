@@ -22,7 +22,7 @@ struct FoodFavouritesBar: View {
                         .accessibilityLabel(Text("Log \(meal.name) again"))
                         .contextMenu {
                             Button("Edit meal", systemImage: "pencil") { editMeal(meal) }
-                            Button("Remove from favourites", systemImage: "star.slash", role: .destructive) { removeMeal(meal) }
+                            Button("Remove from Meals", systemImage: "star.slash", role: .destructive) { removeMeal(meal) }
                         }
                 }
                 ForEach(foods) { food in

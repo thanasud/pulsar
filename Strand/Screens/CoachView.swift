@@ -1456,7 +1456,7 @@ struct CoachView: View {
         case .recentWorkouts:          Text("Your last few sessions and their strain")
         case .strengthHistory:         Text("Your exercises, sets, weights, reps and strength trends")
         case .bodyMetrics:             Text("Your measurements, and the three daily-energy estimates with their sources")
-        case .stressIndex:             Text("Autonomic load from today's heart-rate variability")
+        case .stressIndex:             Text("Body stress from today's heart-rate variability")
         case .personalPatterns:        Text("Your own strongest n-of-1 correlations")
         case .plotMetric:              Text("A metric plotted over time")
         case .rememberFact, .updateFact, .forgetFact: Text("Facts you've asked the coach to keep")
@@ -1940,6 +1940,8 @@ struct CoachView: View {
                     Button { showCamera = true } label: { Label("Take a photo", systemImage: "camera") }
                     #endif
                 }
+            } else if NoopVisualStyle.skin == .forge {
+                Section { Text("This provider takes no photos") }
             }
             Section {
                 // Each title is a literal `Text(...)` so the string scanner sees it.

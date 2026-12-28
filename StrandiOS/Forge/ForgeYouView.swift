@@ -69,7 +69,7 @@ struct ForgeYouView: View {
             }
             .ignoresSafeArea()
         }
-        .settingsHeader("You") { dismiss() }
+        .settingsHeader("Profile and settings") { dismiss() }
     }
 
     /// One row: the symbol on the menu tile in its topic's colour, no colour twice on the page (menu colours,

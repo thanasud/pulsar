@@ -429,7 +429,7 @@ enum StrengthRoundText {
     static func circuitPlan(_ plan: CircuitPlan) -> String {
         switch plan.kind {
         case .roundsForTime:
-            let rounds = String(localized: "\(plan.rounds) rounds")
+            let rounds = plan.rounds == 1 ? String(localized: "1 round") : String(localized: "\(plan.rounds) rounds")
             guard let cap = plan.capSeconds else { return rounds }
             return rounds + " · " + String(localized: "at most \(clock(cap))")
         case .roundsInTime: return String(localized: "\(clock(plan.capSeconds ?? 600)) in total")

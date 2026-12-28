@@ -4,6 +4,19 @@ import StrandAnalytics
 import WhoopStore
 import StrandCore
 
+/// The two lanes' units in plain words on the iPhone; the Mac keeps the training terms.
+enum LoadUnitWords {
+    private static var plain: Bool { NoopVisualStyle.skin == .forge }
+    static var strength: String { plain ? String(localized: "counted sets") : String(localized: "weighted sets") }
+    static var cardio: String { plain ? String(localized: "heart points") : String(localized: "cardio points") }
+    static func strength(_ n: String) -> String {
+        plain ? String(localized: "\(n) counted sets") : String(localized: "\(n) weighted sets")
+    }
+    static func cardio(_ n: String) -> String {
+        plain ? String(localized: "\(n) heart points") : String(localized: "\(n) cardio points")
+    }
+}
+
 struct TrainingLoadView: View {
     /// Which half of the page to show (design round 2026-12-02): the week's load, or what it builds, opened from
     /// the Training tab as "Fitness & progress". One model, so the two pages never read the data two ways.
@@ -167,6 +180,9 @@ struct TrainingLoadView: View {
     /// The rolling totals provide context; the selectable calendar explains where the load came from.
     @ViewBuilder private var forgeBody: some View {
         forgeWeekSummary.id("hero")
+        Text("Counted sets: your work sets, hard ones count more. Heart points: time, weighted by how hard your heart worked.")
+            .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
         #if os(iOS)
         ForgeLoadCalendar(selectedWeek: $selectedWeek)
         #endif
@@ -276,7 +292,7 @@ struct TrainingLoadView: View {
                     }
                     Text(amount)
                         .font(StrandFont.title1.monospacedDigit())
-                    Text(kind == .strength ? String(localized: "weighted sets") : String(localized: "cardio points"))
+                    Text(kind == .strength ? LoadUnitWords.strength : LoadUnitWords.cardio)
                         .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
                     Text(!hasValues ? String(localized: "Not measured")
                          : usual.band?.label ?? String(localized: "No comparison yet"))
@@ -305,7 +321,7 @@ struct TrainingLoadView: View {
                     }
                     Text(missing ? "—" : lane.map { Self.laneAmount(kind, $0) } ?? "—")
                         .font(StrandFont.title1.monospacedDigit())
-                    Text(kind == .strength ? String(localized: "weighted sets") : String(localized: "cardio points"))
+                    Text(kind == .strength ? LoadUnitWords.strength : LoadUnitWords.cardio)
                         .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
                     Text(missing ? String(localized: "Not measured")
                          : lane?.relative.band?.label ?? String(localized: "No comparison yet"))
@@ -383,7 +399,7 @@ struct TrainingLoadView: View {
                         .font(StrandFont.number(28))
                         .foregroundStyle(StrandPalette.textPrimary)
                         .contentTransition(.numericText())
-                    Text(laneKind == .strength ? String(localized: "weighted sets") : String(localized: "cardio points"))
+                    Text(laneKind == .strength ? LoadUnitWords.strength : LoadUnitWords.cardio)
                         .font(StrandFont.subhead)
                         .foregroundStyle(StrandPalette.textSecondary)
                 }
@@ -760,8 +776,26 @@ struct TrainingLoadView: View {
         }
     }
 
-    private var explainers: some View {
-        ExplainerRows(items: [
+    @ViewBuilder private var explainers: some View {
+        if NoopVisualStyle.skin == .forge {
+            ExplainerRows(items: [
+                ExplainerItem(id: "all", symbol: "function", title: String(localized: "How the numbers are made"),
+                              subtitle: String(localized: "Your usual range, the measured share, each number")) {
+                    VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                        ForEach(explainerItems) { item in
+                            Text(item.title).font(StrandFont.headline).foregroundStyle(StrandPalette.textPrimary)
+                            item.content()
+                        }
+                    }
+                },
+            ])
+        } else {
+            ExplainerRows(items: explainerItems)
+        }
+    }
+
+    private var explainerItems: [ExplainerItem] {
+        [
             // Short subtitles that say what opens (design check 2026-12-02): the long detail was cut off, and
             // "Data coverage" and "Transparent by design" said nothing.
             ExplainerItem(id: "maturity", symbol: maturitySymbol, title: maturityTitle,
@@ -775,7 +809,7 @@ struct TrainingLoadView: View {
                                   methodRows
                               }
                           },
-        ])
+        ]
     }
 
     /// How thin the measurement under a verdict is — carried WITH the verdict rather than in a card
@@ -1183,15 +1217,15 @@ struct TrainingLoadView: View {
                             .fixedSize(horizontal: false, vertical: true)
                         HStack(alignment: .top, spacing: NoopMetrics.space3) {
                             roomTile(.strength, room: outlook.strengthRoom, settles: outlook.strengthSettles,
-                                     unit: String(localized: "weighted sets"))
+                                     unit: LoadUnitWords.strength)
                             roomTile(.cardio, room: outlook.cardioRoom, settles: outlook.cardioSettles,
-                                     unit: String(localized: "cardio points"))
+                                     unit: LoadUnitWords.cardio)
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     } else {
                         roomRow(.strength, room: outlook.strengthRoom, settles: outlook.strengthSettles,
-                                unit: String(localized: "weighted sets"))
-                        roomRow(.cardio, room: outlook.cardioRoom, settles: outlook.cardioSettles, unit: String(localized: "cardio points"))
+                                unit: LoadUnitWords.strength)
+                        roomRow(.cardio, room: outlook.cardioRoom, settles: outlook.cardioSettles, unit: LoadUnitWords.cardio)
                     }
                     if NoopVisualStyle.skin != .forge {
                         Text(Self.roomNote)
@@ -2021,12 +2055,12 @@ struct TrainingLoadView: View {
 
     private func weightedSetText(_ lane: TrainingLoadModel.Lane) -> String {
         let number = lane.sevenDayTotal.formatted(.number.precision(.fractionLength(1)))
-        return String(localized: "\(number) weighted sets")
+        return LoadUnitWords.strength(number)
     }
 
     private func effortText(_ lane: TrainingLoadModel.Lane) -> String {
         let total = Int(lane.sevenDayTotal.rounded()).formatted()
-        return String(localized: "\(total) cardio points")
+        return LoadUnitWords.cardio(total)
     }
 
     private func sessionText(_ lane: TrainingLoadModel.Lane?) -> String {

@@ -273,6 +273,8 @@ struct ForgeDirection: View {
     let delta: Int
     /// The value sits inside the usual band, so it is normal even when the score contribution is not zero.
     var inUsualRange = false
+    /// The value sits outside its band: no points is then not "no effect".
+    var outsideUsualRange = false
 
     var body: some View {
         let (icon, word, color): (String, String, Color) = inUsualRange
@@ -280,6 +282,8 @@ struct ForgeDirection: View {
             : delta > 0
             ? ("checkmark.circle.fill", String(localized: "helps"), ForgeColor.chargeInk)
             : delta < 0 ? ("minus.circle.fill", String(localized: "holds back"), ForgeColor.effortInk)
+                        : outsideUsualRange
+                        ? ("exclamationmark.circle", String(localized: "outside usual"), ForgeColor.secondary)
                         : ("circle", String(localized: "no effect"), ForgeColor.secondary)
         HStack(spacing: 4) {
             Image(systemName: icon).font(.system(.footnote, weight: .semibold))

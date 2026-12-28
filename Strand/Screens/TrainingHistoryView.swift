@@ -115,7 +115,7 @@ struct TrainingHistoryView: View {
         if shows.strength {
             TrainingHistoryLaneCard(
                 lane: .strength, title: String(localized: "Strength"),
-                unit: String(localized: "weighted sets"), range: built.range, periods: built.strength,
+                unit: LoadUnitWords.strength, range: built.range, periods: built.strength,
                 highlight: highlight, format: { $0.formatted(.number.precision(.fractionLength(0))) }) {
                     TrainingHistoryLiftChart(lifts: built.lifts, range: built.range)
                     liftMenu
@@ -123,7 +123,7 @@ struct TrainingHistoryView: View {
         }
         if shows.cardio {
             TrainingHistoryLaneCard(
-                lane: .cardio, title: String(localized: "Cardio"), unit: String(localized: "cardio points"), range: built.range,
+                lane: .cardio, title: String(localized: "Cardio"), unit: LoadUnitWords.cardio, range: built.range,
                 periods: built.cardio, highlight: highlight,
                 format: { $0.formatted(.number.precision(.fractionLength(0))) }) {
                     TrainingHistoryVO2Chart(estimates: built.vo2, apple: built.vo2Apple, range: built.range)

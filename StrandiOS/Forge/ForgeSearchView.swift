@@ -78,6 +78,7 @@ struct ForgeSearchView: View {
         .background(ForgeBackground(tab: .health))
         .forgeDetailBar(title: String(localized: "Search"), showsTitle: scrolledPast)
         .onAppear { focused = true }
+        .onChangeCompat(of: query) { LiveNotificationSettingsCard.searched = $0 }
         .task(id: rhythmAgeEnabled) { dailyRhythmShown = RhythmAgeFeature.isShown(repo: repo, enabled: rhythmAgeEnabled) }
     }
 

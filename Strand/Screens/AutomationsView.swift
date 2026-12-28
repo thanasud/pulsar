@@ -110,7 +110,18 @@ struct AutomationsView: View {
         case .cycle: if cycleOptInApplies { cycleCard }
         case .naps: if !repo.activeDeviceIsAppleWatch { napReviewCard }
         case .rhythm: rhythmCard
-        case .all, .strapActions, .notifications: fullPage
+        case .all, .strapActions: fullPage
+        case .notifications:
+            ScrollViewReader { proxy in
+                fullPage.task {
+                    #if os(iOS)
+                    guard LiveNotificationSettingsCard.wasSought else { return }
+                    LiveNotificationSettingsCard.searched = ""
+                    try? await Task.sleep(nanoseconds: 400_000_000)
+                    withAnimation { proxy.scrollTo(LiveNotificationSettingsCard.switchesID, anchor: .top) }
+                    #endif
+                }
+            }
         }
     }
 

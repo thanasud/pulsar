@@ -17,6 +17,14 @@ struct LiveNotificationSettingsCard: View {
     /// Unset follows the live-HR switch (`UnitPrefs.workoutLiveActivityEnabled`); the binding below shows that.
     @AppStorage(UnitPrefs.workoutLiveActivityKey) private var workoutLiveActivityStored: Bool?
 
+    /// What the settings search last held, so a search for the Lock Screen lands on these switches.
+    static var searched = ""
+    static let switchesID = "liveNotificationSwitches"
+    static var wasSought: Bool {
+        let words = searched.lowercased()
+        return ["lock", "live activ", "dynamic island"].contains { words.contains($0) }
+    }
+
     var body: some View {
         SettingsSection(
             icon: "bell.badge",
@@ -28,6 +36,7 @@ struct LiveNotificationSettingsCard: View {
                 if NoopVisualStyle.skin == .forge { previews }
                 liveNotificationSwitch("Live heart rate", symbol: "heart.fill", isOn: $liveActivityEnabled,
                                        detail: "While the strap is connected.")
+                    .id(Self.switchesID)
                 divider
                 liveNotificationSwitch("Workout", symbol: "figure.run", isOn: Binding(
                     get: { workoutLiveActivityStored ?? liveActivityEnabled },

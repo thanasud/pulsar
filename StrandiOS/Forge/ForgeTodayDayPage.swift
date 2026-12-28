@@ -185,6 +185,10 @@ struct ForgeTodayDayPage: View {
         let label: String
         let value: String
         var detail: String?
+        /// The page Today's own row of this measure opens. It has no past day, so it opens as usual.
+        var metric: String?
+        /// Sleep has a page for the day.
+        var opensSleep = false
     }
 
     private func measured(_ read: DayRead) -> [Reading] {
@@ -197,16 +201,17 @@ struct ForgeTodayDayPage: View {
             func clock(_ ts: Int) -> String {
                 Date(timeIntervalSince1970: TimeInterval(ts)).formatted(.dateTime.hour().minute().locale(AppClock.formattingLocale))
             }
-            rows.append(Reading(label: String(localized: "Sleep"), value: "\(ForgeTodayView.hoursMinutes(night.asleepMin)) h",
-                                detail: String(localized: "\(clock(night.onsetTs)) to \(clock(night.wakeTs))")))
+            rows.append(Reading(label: String(localized: "Sleep"), value: ForgeNightNeed.durationWords(Int(night.asleepMin.rounded())),
+                                detail: String(localized: "\(clock(night.onsetTs)) to \(clock(night.wakeTs))"),
+                                opensSleep: true))
         }
-        if let v = row?.avgHrv { rows.append(Reading(label: String(localized: "Heart rate variability"), value: "\(number(v, 0)) ms")) }
-        if let v = row?.restingHr { rows.append(Reading(label: String(localized: "Resting heart rate"), value: "\(v) bpm")) }
+        if let v = row?.avgHrv { rows.append(Reading(label: String(localized: "Heart rate variability"), value: "\(number(v, 0)) ms", metric: "hrv")) }
+        if let v = row?.restingHr { rows.append(Reading(label: String(localized: "Resting heart rate"), value: "\(v) bpm", metric: "rhr")) }
         if let v = row?.respRateBpm {
             rows.append(Reading(label: String(localized: "Breathing rate"),
                                 value: "\(number(v, 1)) \(String(localized: "/min"))"))
         }
-        if let v = read.steps { rows.append(Reading(label: String(localized: "Steps"), value: number(v, 0))) }
+        if let v = read.steps { rows.append(Reading(label: String(localized: "Steps"), value: number(v, 0), metric: "steps")) }
         return rows
     }
 
@@ -214,22 +219,41 @@ struct ForgeTodayDayPage: View {
         VStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                 if index > 0 { hairline }
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(verbatim: row.label).font(.system(.callout)).foregroundStyle(ForgeColor.secondary)
-                    Spacer(minLength: 8)
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(verbatim: row.value).font(ForgeFont.figure(17)).foregroundStyle(ForgeColor.text)
-                        if let detail = row.detail {
-                            Text(verbatim: detail).font(.system(.footnote)).foregroundStyle(ForgeColor.secondary)
-                        }
+                if row.opensSleep {
+                    NavigationLink(value: ForgeRoute.scoreDay(.rest, day: day)) { line(row, opens: true) }
+                        .buttonStyle(.plain)
+                } else if let key = row.metric {
+                    NavigationLink(value: ForgeMeasureReading.route(key: key, metric: nil, source: Repository.whoopSource)) {
+                        line(row, opens: true)
                     }
-                    .multilineTextAlignment(.trailing)
+                    .buttonStyle(.plain)
+                } else {
+                    line(row, opens: false)
                 }
-                .padding(.vertical, 11)
-                .accessibilityElement(children: .combine)
             }
         }
         .forgeCard(radius: ForgeRadius.card, padding: 16)
+    }
+
+    private func line(_ row: Reading, opens: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(verbatim: row.label).font(.system(.callout)).foregroundStyle(ForgeColor.secondary)
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(verbatim: row.value).font(ForgeFont.figure(17)).foregroundStyle(ForgeColor.text)
+                if let detail = row.detail {
+                    Text(verbatim: detail).font(.system(.footnote)).foregroundStyle(ForgeColor.secondary)
+                }
+            }
+            .multilineTextAlignment(.trailing)
+            if opens {
+                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(ForgeColor.tertiary).accessibilityHidden(true)
+            }
+        }
+        .padding(.vertical, 11)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
     private func workouts(_ rows: [WorkoutRow]) -> some View {

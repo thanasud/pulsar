@@ -79,27 +79,31 @@ struct CoachReplyActions: View {
                  speaker.speakingID == message.id ? Text("Stop reading") : Text("Read aloud")) {
                 speaker.toggle(message.id, text: text)
             }
-            icon(message.rating == 1 ? "hand.thumbsup.fill" : "hand.thumbsup", Text("Helpful"),
-                 tint: message.rating == 1 ? StrandPalette.accent : nil) {
-                onRate(message.rating == 1 ? nil : 1)
-            }
-            icon(message.rating == -1 ? "hand.thumbsdown.fill" : "hand.thumbsdown", Text("Not helpful"),
-                 tint: message.rating == -1 ? StrandPalette.accent : nil) {
-                onRate(message.rating == -1 ? nil : -1)
-            }
-            icon("text.quote", Text("Ask about a passage")) { onQuote() }
-            ShareLink(item: text) {
-                Image(systemName: "square.and.arrow.up")
-                    .frame(width: 30, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel(Text("Share"))
-            if isLast {
-                icon("arrow.clockwise", Text("Regenerate")) { onRegenerate() }
-                    .disabled(sending)
-                if hasDeepModel {
-                    icon("text.magnifyingglass", Text("Look at this more closely")) { onDeeper() }
+            if NoopVisualStyle.skin == .forge {
+                moreMenu
+            } else {
+                icon(message.rating == 1 ? "hand.thumbsup.fill" : "hand.thumbsup", Text("Helpful"),
+                     tint: message.rating == 1 ? StrandPalette.accent : nil) {
+                    onRate(message.rating == 1 ? nil : 1)
+                }
+                icon(message.rating == -1 ? "hand.thumbsdown.fill" : "hand.thumbsdown", Text("Not helpful"),
+                     tint: message.rating == -1 ? StrandPalette.accent : nil) {
+                    onRate(message.rating == -1 ? nil : -1)
+                }
+                icon("text.quote", Text("Ask about a passage")) { onQuote() }
+                ShareLink(item: text) {
+                    Image(systemName: "square.and.arrow.up")
+                        .frame(width: 30, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text("Share"))
+                if isLast {
+                    icon("arrow.clockwise", Text("Regenerate")) { onRegenerate() }
                         .disabled(sending)
+                    if hasDeepModel {
+                        icon("text.magnifyingglass", Text("Look at this more closely")) { onDeeper() }
+                            .disabled(sending)
+                    }
                 }
             }
             Spacer(minLength: 0)
@@ -108,6 +112,36 @@ struct CoachReplyActions: View {
         .font(StrandFont.footnote)
         .foregroundStyle(StrandPalette.textTertiary)
         .buttonStyle(.plain)
+    }
+
+    /// The iPhone keeps copy and read aloud in view; the rest are named entries behind "...".
+    private var moreMenu: some View {
+        Menu {
+            Button { onRate(message.rating == 1 ? nil : 1) } label: {
+                Label("Helpful", systemImage: message.rating == 1 ? "hand.thumbsup.fill" : "hand.thumbsup")
+            }
+            Button { onRate(message.rating == -1 ? nil : -1) } label: {
+                Label("Not helpful", systemImage: message.rating == -1 ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+            }
+            Button { onQuote() } label: { Label("Ask about a passage", systemImage: "text.quote") }
+            ShareLink(item: text) { Label("Share", systemImage: "square.and.arrow.up") }
+            if isLast {
+                Button { onRegenerate() } label: { Label("Regenerate", systemImage: "arrow.clockwise") }
+                    .disabled(sending)
+                if hasDeepModel {
+                    Button { onDeeper() } label: {
+                        Label("Look at this more closely", systemImage: "text.magnifyingglass")
+                    }
+                    .disabled(sending)
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .foregroundStyle(StrandPalette.textTertiary)
+                .frame(width: 30, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text("More"))
     }
 
     private func versionStepper(_ shown: Int) -> some View {

@@ -21,4 +21,11 @@ final class MomentumCompactDeltaTests: XCTestCase {
         XCTAssertNil(message("Rest day", delta: nil).compactDelta)
         XCTAssertEqual(message("Rest day", delta: "new").compactDelta, "new")
     }
+
+    func testThePageRowAlsoReadsTheDetail() {
+        let row = MomentumMessage(kind: .hrvTrend, tone: .caution, headline: "HRV is down",
+                                  detail: "HRV 36% under your usual", deltaText: "HRV -36%")
+        XCTAssertNil(row.pageDelta)
+        XCTAssertEqual(row.compactDelta, "HRV -36%")
+    }
 }

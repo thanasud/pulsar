@@ -299,7 +299,9 @@ struct ForgeHealthView: View {
                         .lineLimit(1)
                 }
             }
-            .frame(width: 76, alignment: .trailing)
+            // The figure keeps its whole width at large text; the track gives way.
+            .fixedSize()
+            .frame(minWidth: 76, alignment: .trailing)
         }
         .frame(minHeight: 44)
         .contentShape(Rectangle())
@@ -329,8 +331,7 @@ struct ForgeHealthView: View {
                 ForgeRowDivider(inset: 56)
                 NavigationLink(value: ForgeRoute.weeklyReport) {
                     ForgeRow(systemImage: AppPages.ID.weeklyReport.symbol, tint: ForgeColor.tabTint(.health),
-                             title: AppPages.title(.weeklyReport),
-                             value: String(localized: "Last week"))
+                             title: AppPages.title(.weeklyReport))
                 }
                 .buttonStyle(LiquidPressStyle())
                 ForgeRowDivider(inset: 56)

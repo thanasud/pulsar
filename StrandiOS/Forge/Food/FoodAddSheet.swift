@@ -159,7 +159,8 @@ struct FoodAddSheet: View {
                 meal = slot?.mark
             }
             .task { await search.loadLists(repo: repo) }
-            .sheet(item: $portionFor) { item in
+            // Read the lists again on close: a corrected food shows its new name and values at once.
+            .sheet(item: $portionFor, onDismiss: { Task { await search.loadLists(repo: repo) } }) { item in
                 FoodPortionSheet(item: item, model: model, lastGrams: search.lastGrams[item.id], add: addPicked)
             }
             .sheet(isPresented: $showQuick, onDismiss: { if quickStored { dismiss() } }) {
@@ -196,7 +197,7 @@ struct FoodAddSheet: View {
         // A filled cart is not swiped away: Close asks first instead (decision 7, 2026-12-17).
         .interactiveDismissDisabled(!cart.isEmpty)
         // One tint wherever the sheet is opened from: Today's stack and Health's tint their bars differently.
-        .tint(ForgeColor.accent)
+        .tint(ForgeColor.food)
     }
 
     /// Food from a cooking chat (plan "Topf aus Zutaten", Q1 and Q2): the template to give the AI app, and the paste
@@ -263,7 +264,7 @@ struct FoodAddSheet: View {
                 .font(ForgeFont.cardTitle)
                 .foregroundStyle(ForgeColor.food)
         } header: {
-            Text("Favourites")
+            Text("Saved foods and meals")
         }
     }
 

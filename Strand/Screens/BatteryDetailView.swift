@@ -241,7 +241,12 @@ struct DashboardBatteryButton: View {
     private var accessibilityText: String {
         switch state {
         case .notActiveDevice: return ""   // not drawn; the label is unreachable and must not claim anything
-        case .offline: return String(localized: "Strap battery, strap not connected")
+        case .offline:
+            // The glyph is empty without a link; VoiceOver still gets the last level the strap reported.
+            if NoopVisualStyle.skin == .forge, let pct = live.batteryPct {
+                return "\(String(localized: "Strap battery \(Int(pct.rounded())) percent")), \(String(localized: "Not connected"))"
+            }
+            return String(localized: "Strap battery, strap not connected")
         case .pending(let charging): return charging
             ? String(localized: "Strap battery charging, no reading yet")
             : String(localized: "Strap battery, no reading yet")

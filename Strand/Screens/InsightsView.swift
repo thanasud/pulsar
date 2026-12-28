@@ -170,6 +170,8 @@ struct InsightsView: View {
     /// yes/no-only journal.
     @State private var numericJournalByKey: [String: [String: Double]] = [:]
     @State private var loaded = false
+    /// The outcome series and workouts of the last full read, so a journal answer re-reads only the journal.
+    @State private var outcomeReads: (seq: Int, series: [String: [(day: String, value: Double)]], workouts: [WorkoutRow])?
 
     // MARK: Memoized derived state
     //
@@ -409,7 +411,7 @@ struct InsightsView: View {
         derivedReload = Task {
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             guard !Task.isCancelled else { return }
-            await load()
+            await load(journalOnly: true)
             derivedDirty = false
         }
     }
@@ -420,7 +422,7 @@ struct InsightsView: View {
         guard derivedDirty else { return }
         derivedReload?.cancel()
         derivedDirty = false
-        Task { await load() }
+        Task { await load(journalOnly: true) }
     }
 
     // MARK: - Load
@@ -435,7 +437,7 @@ struct InsightsView: View {
     /// the long-lived `repo` instead of re-querying. `allowCache` is true ONLY on the `.task(id:)`-driven
     /// path (a re-mount / data-refresh / day-rollover); the direct write-then-reload sites (journal toggle,
     /// experiment mark) leave it false so a change that doesn't bump `refreshSeq` always re-reads.
-    private func load(allowCache: Bool = false) async {
+    private func load(allowCache: Bool = false, journalOnly: Bool = false) async {
         // #833: same-state re-mount → restore from the repo-level cache (no store queries). The dayKey guard
         // mirrors the `.task(id:)` key so a day-rollover still re-loads even at an unchanged seq.
         if allowCache,
@@ -457,19 +459,27 @@ struct InsightsView: View {
         let mergedDays = repo.days
         let restTraits = repo.restTraits
 
-        // Outcome series (Whoop), read here; the shaping below happens off this actor.
+        // Outcome series (Whoop), read here; the shaping below happens off this actor. A journal answer changes
+        // neither them nor the workouts, so it reuses the last read while the data has not moved.
+        let seq = repo.refreshSeq
         var rawSeries: [String: [(day: String, value: Double)]] = [:]
-        for key in outcomeKeys {
-            rawSeries[key] = await repo.series(key: key, source: "my-whoop").map { (day: $0.day, value: $0.value) }
+        let workouts: [WorkoutRow]
+        if journalOnly, let last = outcomeReads, last.seq == seq {
+            (rawSeries, workouts) = (last.series, last.workouts)
+        } else {
+            for key in outcomeKeys {
+                rawSeries[key] = await repo.series(key: key, source: "my-whoop").map { (day: $0.day, value: $0.value) }
+            }
+            // No heart rate is read from these rows, so the per-workout trace check is skipped.
+            workouts = await repo.workoutRows(reconcileHrCap: 0)
+            outcomeReads = (seq, rawSeries, workouts)
         }
-        // No heart rate is read from these rows, so the per-workout trace check is skipped.
-        let workouts = await repo.workoutRows(reconcileHrCap: 0)
 
         // Everything above is a read; everything below is pure shaping over the values it returned —
         // merging, bucketing, four dictionaries with their sorts, and the activity-cost inputs. It used
         // to run inline here, i.e. on the main actor, proportional to the whole history. Detached, the
         // main thread only assigns the finished result.
-        let shaped = await Task.detached(priority: .userInitiated) {
+        let shaped = await Task.detached(priority: .userInitiated) { [rawSeries] in
             Self.shape(imported: imported, native: native, mergedDays: mergedDays, restTraits: restTraits,
                        rawSeries: rawSeries, workouts: workouts)
         }.value

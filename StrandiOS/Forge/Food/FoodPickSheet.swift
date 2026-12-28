@@ -19,7 +19,7 @@ struct FoodPickSheet: View {
             List {
                 if search.query.isEmpty {
                     if !model.favouriteFoods.isEmpty {
-                        FoodListSection(title: String(localized: "Favourites"), items: model.favouriteFoods, empty: nil,
+                        FoodListSection(title: String(localized: "Saved foods"), items: model.favouriteFoods, empty: nil,
                                         lastGrams: search.lastGrams, favouriteIds: model.favouriteIds,
                                         onPick: pick, onFavourite: favourite, onQuickAdd: quickAdd)
                     }

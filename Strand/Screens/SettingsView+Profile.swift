@@ -40,6 +40,8 @@ extension SettingsPageContent {
                 profileField("The greeting on Today and your coach's letters use it.") {
                     FormRow(icon: SettingsIcon("person.text.rectangle", hue: .blue), label: "Name") {
                         TextField("Name", text: $profile.name)
+                            // A field takes every point offered and would squeeze the row's label away (T2-G9).
+                            .frame(maxWidth: 200)
                             .multilineTextAlignment(.trailing)
                             .autocorrectionDisabled()
                             .disabled(!profileEditing)

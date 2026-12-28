@@ -75,7 +75,7 @@ struct FoodBlockPreviewSheet: View {
             .sensoryFeedback(.success, trigger: logged)
             .task { await load() }
         }
-        .tint(ForgeColor.accent)
+        .tint(ForgeColor.food)
     }
 
     // MARK: Sections

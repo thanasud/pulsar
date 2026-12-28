@@ -349,7 +349,6 @@ struct ForgeWorkoutDetailHost: View {
     let startTs: Int
     let sport: String
     @EnvironmentObject private var repo: Repository
-    @StateObject private var strength = StrengthModel()
     @State private var row: WorkoutRow?
     @State private var lift: (breakdown: StrengthSessionBreakdown, source: StrengthDataSource)?
     @State private var looked = false
@@ -407,19 +406,32 @@ struct ForgeWorkoutDetailHost: View {
             let startTs = edited?.startTs ?? self.startTs, sport = edited?.sport ?? self.sport
             let age = max(1, Int(Date().timeIntervalSince1970) - startTs) / 86_400 + 2
             let found = (await repo.workoutRows(days: age, reconcileHrCap: 0)).first { $0.startTs == startTs && $0.sport == sport }
-            // Which page it is gets decided before either shows. The complete strength history is read only when a
-            // logged session lies in the workout's window, so every other workout opens at once.
+            // Which page it is gets decided before either shows. Only the session's own data is read, not the
+            // Strength page's model, so its sets show at once.
             if let found, await hasLoggedSession(found) {
-                await strength.load(repo: repo)
-                // The logged session this row mirrors, by the same overlap rule the Strength page uses.
-                if let summary = strength.summaries.first(where: { strength.matchedRow(for: $0)?.startTs == found.startTs }),
-                   let breakdown = strength.breakdown(for: summary.workoutId) {
-                    lift = (breakdown, strength.source(for: summary.workoutId))
-                }
+                lift = await loggedSession(for: found, days: age)
             }
             row = found
             looked = true
         }
+    }
+
+    /// The logged session this row mirrors: the one that overlaps it most.
+    private func loggedSession(for row: WorkoutRow, days: Int) async
+        -> (breakdown: StrengthSessionBreakdown, source: StrengthDataSource)? {
+        let history = await repo.resolvedStrengthHistory(days: days)
+        func overlap(_ workout: HevyWorkout) -> Int {
+            min(max(workout.endTs, workout.startTs + 3_600), row.endTs) - max(workout.startTs, row.startTs)
+        }
+        guard let workout = history.workouts.max(by: { overlap($0) < overlap($1) }), overlap(workout) > 0 else {
+            return nil
+        }
+        let weights = await repo.weightDailyValues(days: days + BodyweightTimeline.maximumGapDays)
+        let bodyweight = BodyweightTimeline(points: weights.map { (day: $0.day, kg: $0.value) })
+        let offset = TimeZone.current.secondsFromGMT()
+        return (StrengthDetail.breakdown(workout, templates: history.templates,
+                                         bodyweightKgAt: { bodyweight.kg(at: $0, tzOffsetSeconds: offset) }),
+                workout.source)
     }
 
     /// Whether a logged strength session overlaps the workout. A session counts as an hour long without an end

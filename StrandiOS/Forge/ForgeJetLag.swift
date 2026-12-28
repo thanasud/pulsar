@@ -52,7 +52,8 @@ enum JetLagText {
 
     /// A clock time from minutes after midnight, in the app's clock format.
     static func clock(_ minute: Int) -> String {
-        let m = ((minute % 1_440) + 1_440) % 1_440
+        // To five minutes: the plan is guidance, not a timetable.
+        let m = ((((minute % 1_440) + 1_440) % 1_440 + 2) / 5 * 5) % 1_440
         let date = Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: Date()) ?? Date()
         return AppClock.hourMinute(date)
     }
@@ -115,19 +116,14 @@ struct ForgeJetLagCard: View {
                         Text("Time zone change").font(.system(.headline, design: .rounded, weight: .medium))
                             .foregroundStyle(ForgeColor.text)
                     }
-                    Text("Day \(card.day.index) of \(card.totalDays): \(JetLagText.shift(card.plan.shiftMinutes)) compared with before.")
+                    Text("You are \(JetLagText.shift(card.plan.shiftMinutes)) now, so get daylight from \(JetLagText.clock(card.day.lightStartMinute)) to \(JetLagText.clock(card.day.lightEndMinute)) and go to bed around \(JetLagText.clock(card.day.bedMinute)).")
                         .font(.system(.subheadline)).foregroundStyle(ForgeColor.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(JetLagText.todayLine(card.day)).font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) {
                         NavigationLink(value: ForgeRoute.jetLag) {
                             Text("See the plan").font(.system(.subheadline, weight: .semibold))
-                                .frame(minHeight: NoopButtonMetrics.minHitTarget)
-                                .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(ForgeColor.accent)
+                        .buttonStyle(.noopProminent)
                         .simultaneousGesture(TapGesture().onEnded { opened(card.plan.trip) })
                         Spacer(minLength: 8)
                         Button { decline() } label: {
@@ -257,12 +253,6 @@ struct ForgeJetLagView: View {
         await load()
     }
 
-    private func decline() async {
-        guard let store = await repo.storeHandle() else { return }
-        await JetLagBook(store: store).decline(now: Int(Date().timeIntervalSince1970))
-        await load()
-    }
-
     // MARK: Parts
 
     @ViewBuilder private func headline(_ plan: JetLag.Plan) -> some View {
@@ -336,16 +326,6 @@ struct ForgeJetLagView: View {
                          compact: true, plainMark: true)
             }
             .buttonStyle(.plain)
-            if !trip.declined {
-                ForgeRowDivider(inset: 56)
-                Button { Task { await decline() } } label: {
-                    ForgeRow(systemImage: "bell.slash", tint: ForgeColor.tabTint(.sleep),
-                             title: String(localized: "Don't offer it for this trip"),
-                             subtitle: String(localized: "No card on Today and no notification"),
-                             showsChevron: false, compact: true, plainMark: true)
-                }
-                .buttonStyle(.plain)
-            }
             ForgeRowDivider(inset: 56)
             Button { confirmRemove = true } label: {
                 ForgeRow(systemImage: "trash", tint: ForgeColor.destructive, title: String(localized: "Remove trip"),

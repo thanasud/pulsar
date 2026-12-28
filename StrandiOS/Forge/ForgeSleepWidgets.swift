@@ -195,10 +195,17 @@ struct ForgeSleepWeekWidget: View {
         TodaySnapshot.make(repo: repo, now: Date(), restSeries: []).rest
     }
 
+    /// A night from an earlier day opens that day: today has no Sleep score of its own yet.
+    private var route: ForgeRoute {
+        guard let night else { return .rest(restScore) }
+        let wake = Repository.localDayKey(night.end)
+        return wake < Repository.localDayKey(Date()) ? .scoreDay(.rest, day: wake) : .rest(restScore)
+    }
+
     var body: some View {
         let glance = ForgeSleepGlance.make(repo: repo, asleep: night.map { Int($0.asleepMinutes.rounded()) }, wake: night?.end)
         ForgeWidgetCard(title: String(localized: "Sleep duration"), symbol: "bed.double.fill", tint: ForgeColor.rest,
-                        route: ForgeRoute.rest(restScore)) {
+                        route: route) {
             if let average = glance.averageMinutes {
                 VStack(alignment: .leading, spacing: 2) {
                     ForgeDurationFigure(minutes: average)

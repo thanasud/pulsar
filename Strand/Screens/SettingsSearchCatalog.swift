@@ -67,7 +67,7 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable, Sendable, Codab
         case .notifications: return "Notifications"
         case .coach: return "AI Coach"
         case .siri: return "Siri & Shortcuts"
-        case .languageUnits: return "Language & Units"
+        case .languageUnits: return NoopVisualStyle.skin == .forge ? "Look and language" : "Language & Units"
         case .appearance: return "Appearance"
         case .calculations: return "Calculations"
         case .dataBackup: return "Data & Backup"

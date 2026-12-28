@@ -922,7 +922,8 @@ struct ForgeSleepView: View {
         switch section {
         case "week":
             if let wakeKey, let night {
-                ForgeSleepWeekStrip(wakeDay: wakeKey, days: repo.days, needMin: ForgeNightNeed.needMin(night, repo: repo))
+                ForgeSleepWeekStrip(wakeDay: wakeKey, days: repo.days, needMin: ForgeNightNeed.needMin(night, repo: repo),
+                                    shownAsleepMin: night.stages.asleep)
             }
         case "stages":
             if let night, night.stages.total > 0 { ForgeStageLanes(night: night) }
@@ -1438,7 +1439,7 @@ struct ForgeNightSignalTile: View {
         VStack(alignment: .leading, spacing: 8) {
             Label(signal.label, systemImage: signal.symbol)
                 .font(.system(.footnote, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
-                .labelStyle(.titleAndIcon).lineLimit(1).minimumScaleFactor(0.8)
+                .labelStyle(.titleAndIcon).lineLimit(2).minimumScaleFactor(0.8)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(signal.value ?? "–").font(ForgeFont.figure(26)).foregroundStyle(ForgeColor.text)
                     .lineLimit(1).minimumScaleFactor(0.7)

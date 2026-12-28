@@ -217,7 +217,7 @@ struct ForgeLoadCalendar: View {
                         let duration = String(localized: "\(session.minutes) min")
                         let load = session.load.map { load in
                             let value = load.formatted(.number.precision(.fractionLength(session.lane == .strength ? 1 : 0)))
-                            return session.lane == .strength ? String(localized: "\(value) weighted sets") : String(localized: "\(value) cardio points")
+                            return session.lane == .strength ? LoadUnitWords.strength(value) : LoadUnitWords.cardio(value)
                         } ?? String(localized: "Not measured")
                         Text(verbatim: [time, duration, load].joined(separator: " · "))
                             .font(ForgeFont.caption).monospacedDigit().foregroundStyle(ForgeColor.secondary)

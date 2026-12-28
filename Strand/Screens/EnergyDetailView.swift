@@ -30,6 +30,7 @@ struct EnergyDetailView: View {
     @State private var comparisonPoints: [EnergyBurnRate.Point] = []
     @State private var comparisonCaption: String?
     @State private var comparisonUnavailable: LocalizedStringKey?
+    @State private var sevenDayMissing = false
     @State private var showDayPicker = false
     @State private var pickerDate = Date()
     /// New design: logged meals per day, and which series the 30-day chart shows.
@@ -183,6 +184,8 @@ struct EnergyDetailView: View {
                        valueFormat: { "\(Int($0.rounded())) kcal" },
                        dateFormat: { $0.formatted(date: .abbreviated, time: .omitted) },
                        accessibilityLabel: String(localized: "Daily energy burn"))
+                // Room for the last day's label at the chart's edge.
+                .chartXScale(range: .plotDimension(endPadding: 24))
         }
     }
 
@@ -343,7 +346,8 @@ struct EnergyDetailView: View {
                                bands: dayRate.bands, comparison: $comparison,
                                comparisonPoints: comparisonPoints,
                                comparisonCaption: comparisonCaption,
-                               comparisonUnavailable: comparisonUnavailable)
+                               comparisonUnavailable: comparisonUnavailable,
+                               hidesSevenDay: sevenDayMissing)
         } else if dayRate != nil, let selectedSummary {
             // An Apple, steps-only or profile-only day HAS a total but no minute-by-minute record
             // under it. An empty chart here would read as a day of no activity, which is a different
@@ -554,6 +558,17 @@ struct EnergyDetailView: View {
         var points: [EnergyBurnRate.Point] = []
         var caption: String?
         var unavailable: LocalizedStringKey?
+
+        // New design: a switch that could only say "not enough days" is not offered.
+        if NoopVisualStyle.skin == .forge {
+            let seven = await repo.energyReferenceRate(before: day, windowDays: 7, profile: analyticsProfile)
+            guard !Task.isCancelled, day == selectedDay, mode == comparison else { return }
+            sevenDayMissing = seven == nil
+            if sevenDayMissing, mode == .sevenDay {
+                comparison = .previousDay
+                return
+            }
+        }
 
         if let window = mode.windowDays {
             if let reference = await repo.energyReferenceRate(before: day, windowDays: window,

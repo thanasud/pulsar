@@ -55,6 +55,8 @@ struct EnergyBurnRateCard: View {
     /// comparison could not be built at all — `comparisonUnavailable` then says why.
     let comparisonCaption: String?
     let comparisonUnavailable: LocalizedStringKey?
+    /// No seven-day curve can be built yet, so its segment is not offered.
+    var hidesSevenDay = false
 
     var body: some View {
         NoopCard {
@@ -102,7 +104,7 @@ struct EnergyBurnRateCard: View {
 
     private var picker: some View {
         Picker("Compare with", selection: $comparison) {
-            ForEach(EnergyRateComparison.allCases) { option in
+            ForEach(EnergyRateComparison.allCases.filter { !(hidesSevenDay && $0 == .sevenDay) }) { option in
                 Text(option.label(isToday: isToday)).tag(option)
             }
         }

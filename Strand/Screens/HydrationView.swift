@@ -137,15 +137,20 @@ struct HydrationView: View {
                     forgeDrinkButton("Bottle", systemImage: "waterbottle.fill", ml: HydrationGoal.bottleML)
                 }
                 HStack(spacing: NoopMetrics.space2) {
-                    Button { Task { await add(ml: customSizeML) } } label: {
-                        Label("Custom \(customSizeML) ml", systemImage: "drop.circle")
-                            .font(StrandFont.subhead.weight(.semibold))
-                            .foregroundStyle(StrandPalette.textPrimary)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(StrandPalette.surfaceInset, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    // Not while it would only repeat Cup; the pencil still sets another size.
+                    if customSizeML != HydrationStore.localCupML {
+                        Button { Task { await add(ml: customSizeML) } } label: {
+                            Label("Custom \(customSizeML) ml", systemImage: "drop.circle")
+                                .font(StrandFont.subhead.weight(.semibold))
+                                .foregroundStyle(StrandPalette.textPrimary)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(StrandPalette.surfaceInset, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        .buttonStyle(LiquidPressStyle())
+                        .accessibilityLabel("Log custom \(customSizeML) millilitres")
+                    } else {
+                        Spacer(minLength: 0)
                     }
-                    .buttonStyle(LiquidPressStyle())
-                    .accessibilityLabel("Log custom \(customSizeML) millilitres")
                     Button { showCustomSizeSheet = true } label: {
                         Image(systemName: "pencil")
                             .font(StrandFont.subhead.weight(.semibold))

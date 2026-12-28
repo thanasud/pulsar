@@ -38,7 +38,7 @@ struct FoodItemRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint(Text("Choose the amount"))
-            Button(isFavourite ? "Remove from favourites" : "Add to favourites",
+            Button(isFavourite ? "Remove from Saved foods" : "Add to Saved foods",
                    systemImage: isFavourite ? "star.fill" : "star", action: toggleFavourite)
                 .labelStyle(.iconOnly)
                 .font(.body)

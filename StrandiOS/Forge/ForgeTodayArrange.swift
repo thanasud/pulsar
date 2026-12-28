@@ -12,6 +12,8 @@ struct ForgeTodayArrange: View {
     @EnvironmentObject private var profile: ProfileStore
     @AppStorage(AppModel.cycleAwarenessKey) private var cycleEnabled = false
     @State private var adding = false
+    /// What was removed last, offered back at the foot of its group.
+    @State private var removed: (widget: ForgeTodayWidget, index: Int)?
     @State private var scrolledPast = false
 
     var body: some View {
@@ -25,8 +27,8 @@ struct ForgeTodayArrange: View {
                 .listRowInsets(EdgeInsets())
                 .moveDisabled(true)
                 .deleteDisabled(true)
-            group("Measures", measures)
-            group("Cards", cards)
+            group("Measures", measures, removed: removed.map(\.widget).flatMap { $0.isUsualRow ? $0 : nil })
+            group("Cards", cards, removed: removed.map(\.widget).flatMap { $0.isUsualRow ? nil : $0 })
             Section {
                 Button { adding = true } label: {
                     Label("Add", systemImage: "plus.circle.fill")
@@ -47,21 +49,43 @@ struct ForgeTodayArrange: View {
         .sensoryFeedback(.selection, trigger: store.widgets.map(\.id))
     }
 
-    @ViewBuilder private func group(_ title: LocalizedStringKey, _ list: [ForgeTodayWidget]) -> some View {
-        if !list.isEmpty {
+    @ViewBuilder private func group(_ title: LocalizedStringKey, _ list: [ForgeTodayWidget],
+                                    removed gone: ForgeTodayWidget?) -> some View {
+        if !list.isEmpty || gone != nil {
             let ids = list.map(\.id)
             Section {
                 ForEach(list) { w in
                     row(w)
                         .accessibilityAction(named: Text("Move up")) { move(w.id, by: -1, in: ids) }
                         .accessibilityAction(named: Text("Move down")) { move(w.id, by: 1, in: ids) }
-                        .accessibilityAction(named: Text("Remove")) { store.remove(w.id) }
+                        .accessibilityAction(named: Text("Remove")) { remove(w.id) }
                         .listRowBackground(ForgeColor.card)
                 }
                 .onMove { store.reorder(ids, from: $0, to: $1) }
-                .onDelete { offsets in offsets.map { ids[$0] }.forEach(store.remove) }
+                .onDelete { offsets in offsets.map { ids[$0] }.forEach(remove) }
+                // Not while it is back on the page (added again from the gallery).
+                if let gone, !store.widgets.contains(where: { $0.kind == gone.kind && $0.key == gone.key
+                    && $0.source == gone.source && ($0.wide ?? false) == (gone.wide ?? false) }) {
+                    Button {
+                        if let removed { store.insert(removed.widget, at: removed.index) }
+                        removed = nil
+                    } label: {
+                        Label(String(localized: "Add back \(gone.name.title)"), systemImage: "arrow.uturn.backward")
+                            .font(ForgeFont.body).foregroundStyle(ForgeColor.accent)
+                            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .listRowBackground(ForgeColor.card)
+                }
             } header: { Text(title) }
         }
+    }
+
+    private func remove(_ id: UUID) {
+        guard let index = store.widgets.firstIndex(where: { $0.id == id }) else { return }
+        removed = (store.widgets[index], index)
+        store.remove(id)
     }
 
     private func move(_ id: UUID, by delta: Int, in ids: [UUID]) {

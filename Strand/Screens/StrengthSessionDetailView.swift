@@ -714,7 +714,8 @@ struct StrengthSessionDetailView: View {
         let start = Date(timeIntervalSince1970: TimeInterval(breakdown.startTs))
         let end = Date(timeIntervalSince1970: TimeInterval(breakdown.endTs))
         let day = start.formatted(date: .abbreviated, time: .omitted)
-        let times = "\(start.formatted(date: .omitted, time: .shortened))–\(end.formatted(date: .omitted, time: .shortened))"
+        let clock = Date.FormatStyle.dateTime.hour().minute().locale(AppClock.formattingLocale)
+        let times = "\(start.formatted(clock))–\(end.formatted(clock))"
         return "\(day) · \(times)"
     }
 
@@ -743,7 +744,7 @@ struct StrengthSessionDetailView: View {
                      accent: StrandPalette.accent)
             if let rpe = breakdown.summary.meanRpe {
                 StatTile(label: "Mean RPE",
-                         value: UnitFormatter.localizedMark(String(format: "%.1f", rpe)),
+                         value: Self.rpeText((rpe * 10).rounded() / 10),
                          caption: String(localized: "\(breakdown.summary.rpeSetCount)/\(breakdown.summary.workingSetCount) rated"),
                          accent: StrandPalette.metricRose)
             }
@@ -812,7 +813,7 @@ struct StrengthSessionDetailView: View {
                                    valueRange: hrRange,
                                    height: 130,
                                    valueFormat: { String(format: "%.0f bpm", $0) },
-                                   dateFormat: { $0.formatted(date: .omitted, time: .shortened) },
+                                   dateFormat: { $0.formatted(.dateTime.hour().minute().locale(AppClock.formattingLocale)) },
                                    accessibilityLabel: String(localized: "Heart rate during the session"),
                                    // The session's own window: on the day's axis the curve sat squeezed at its edge.
                                    workoutTimeAxis: sessionWindow)

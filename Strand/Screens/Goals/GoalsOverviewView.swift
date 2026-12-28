@@ -55,7 +55,12 @@ struct GoalsOverviewScreen: View {
         .onAppear {
             // The explainer opens by itself once, on the first visit of the new overview (Q10), never
             // over Today; and whenever What's New sends the reader here for it.
-            if !UserDefaults.standard.bool(forKey: GoalPrefs.introSeenKey) || GoalsIntroRequest.consume() {
+            var firstVisit = !UserDefaults.standard.bool(forKey: GoalPrefs.introSeenKey)
+            #if os(iOS)
+            // Someone with a goal came to see it, not the explainer.
+            firstVisit = firstVisit && CoachGoalStore.shared.activeGoals.isEmpty && PeriodGoalStore.shared.openGoals.isEmpty
+            #endif
+            if GoalsIntroRequest.consume() || firstVisit {
                 showIntro = true
             }
         }

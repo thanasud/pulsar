@@ -73,7 +73,7 @@ struct FoodScoreView: View {
                 Section {
                     FoodNoteTrend(notes: trend)
                 } header: {
-                    Text("Last 8 weeks")
+                    Text("Score week by week")
                 }
             }
             if let note {

@@ -20,10 +20,10 @@ struct FoodSetupSheet: View {
         NavigationStack {
             Form {
                 FoodSetupHeader(image: "foodHero", title: String(localized: "Find your products"),
-                                text: String(localized: "Forge always knows the German Nutrient Database and your own foods. Branded products and barcodes can come on top."))
+                                text: String(localized: "Basic foods come from Germany's BLS database, branded products and barcodes from Open Food Facts."))
                 Section {
                     choice(.none, title: String(localized: "Off"),
-                           detail: String(localized: "Forge searches the German Nutrient Database and your own foods on this iPhone. Nothing goes online."))
+                           detail: String(localized: "Basic foods and your own foods only, searched on this iPhone. Nothing goes online."))
                     choice(.online, title: String(localized: "Search online"),
                            detail: String(localized: "Your search words and scanned barcodes go to Open Food Facts. No account, nothing else about you."))
                     choice(.packs, title: String(localized: "Download for offline"),
@@ -56,7 +56,7 @@ struct FoodSetupSheet: View {
             .navigationDestination(isPresented: $showExtras) { FoodSetupExtras(done: close) }
             .task(id: modeRaw) { await packs.refresh(fetchManifest: mode != .none) }
         }
-        .tint(ForgeColor.accent)
+        .tint(ForgeColor.food)
     }
 
     private func choice(_ value: FoodProductDataMode, title: String, detail: String) -> some View {

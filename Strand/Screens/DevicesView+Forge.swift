@@ -716,7 +716,11 @@ extension DeviceCard {
     var forgeDetails: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space4) {
             VStack(alignment: .leading, spacing: NoopMetrics.space3) {
-                if !SourceCoordinator.isWhoop(device), let pct = liveBatteryPct { batteryTube(pct) }
+                if SourceCoordinator.isWhoop(device) { ForgeDevicesFact(label: "Name", value: device.displayName) }
+                if let pct = liveBatteryPct { batteryTube(pct) }
+                if SourceCoordinator.isWhoop(device), device.status == .active {
+                    ForgeDevicesKnown(deviceId: device.id)
+                }
                 if let mv = liveBatteryMv {
                     ForgeDevicesFact(label: "Voltage",
                                      value: UnitFormatter.localizedMark(String(format: "%.2f V", Double(mv) / 1000)))
@@ -740,6 +744,39 @@ extension DeviceCard {
             }
             .forgeCard()
         }
+    }
+}
+
+/// What the app already holds about the strap in use. Nothing here asks the strap for anything.
+private struct ForgeDevicesKnown: View {
+    let deviceId: String
+    @EnvironmentObject private var live: LiveState
+    @EnvironmentObject private var repo: Repository
+    @EnvironmentObject private var behavior: BehaviorStore
+    @State private var lastRecord: Int?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+            if let ts = live.lastSyncedAt { ForgeDevicesFact(label: "Last sync", value: stamp(ts)) }
+            if let lastRecord { ForgeDevicesFact(label: "Last saved record", value: stamp(Double(lastRecord))) }
+            if let alarm { ForgeDevicesFact(label: "Alarm on the strap", value: stamp(alarm)) }
+        }
+        .task(id: live.lastSyncedAt) { lastRecord = await repo.latestHRSampleTs() }
+    }
+
+    /// The time the strap last reported back, while the alarm is on and that time is still to come.
+    private var alarm: Double? {
+        let defaults = UserDefaults.standard
+        guard behavior.smartAlarmEnabled,
+              let epoch = defaults.object(forKey: "alarm.lastReportedEpoch") as? Int,
+              Double(epoch) > Date().timeIntervalSince1970,
+              (defaults.string(forKey: "alarm.lastReportedDeviceId") ?? deviceId) == deviceId
+        else { return nil }
+        return Double(epoch)
+    }
+
+    private func stamp(_ ts: Double) -> String {
+        Date(timeIntervalSince1970: ts).formatted(date: .abbreviated, time: .shortened)
     }
 }
 

@@ -551,7 +551,8 @@ struct ForgeWhyRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 labelText.fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                ForgeDirection(delta: shownDelta, inUsualRange: inUsualRange)
+                ForgeDirection(delta: shownDelta, inUsualRange: inUsualRange,
+                               outsideUsualRange: band != nil && track != nil && !inUsualRange)
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 valueText

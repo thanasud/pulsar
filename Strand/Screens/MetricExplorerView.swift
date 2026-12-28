@@ -1319,6 +1319,7 @@ struct MetricDetailView: View {
     /// True once the cross-catalog scan behind the correlation card has finished. Only that one card
     /// reads it, so it can lag the rest of the screen by a second without anyone noticing.
     @State private var correlationsLoaded = false
+    @State private var showsWeakerCorrelations = false
 
     /// #1848: the skin-temp explorer's explanatory note (nil when none is needed). Set in `load()`
     /// alongside the series, from the same `repo.days` scan that decides which kind to lead with.
@@ -1525,6 +1526,17 @@ struct MetricDetailView: View {
     /// Which way the selected window went. The month keeps the 30-day sentence. Other windows name
     /// themselves, from the later half of that window against the earlier half. Never a forecast.
     private func directionSentence(range: ExploreRange, windowed: [(day: String, value: Double)]) -> String? {
+        // Where the Change box compares with the window before, the sentence says the same comparison.
+        let before = previousWindow(effectiveRange: range, windowed: windowed)
+        if NoopVisualStyle.skin == .forge, !windowed.isEmpty, !before.isEmpty {
+            let cmp = ComparisonEngine.compare(current: windowed.map(\.value), previous: before.map(\.value))
+            if cmp.direction == 0 || abs(cmp.pctChange ?? 100) < 1 {
+                return String(localized: "\(metric.title) was about the same as the \(range.name) before.")
+            }
+            return cmp.direction > 0
+                ? String(localized: "\(metric.title) was higher than the \(range.name) before.")
+                : String(localized: "\(metric.title) was lower than the \(range.name) before.")
+        }
         if range == .month {
             switch MetricDetailTrend.direction(datedSeries, now: Date()) {
             case .rose?: return String(localized: "\(metric.title) went up over the last 30 days.")
@@ -2080,7 +2092,8 @@ struct MetricDetailView: View {
         VStack(alignment: .leading, spacing: NoopMetrics.gap) {
                 // Category + title on their OWN full-width row so a long title ("Heart Rate Variability")
                 // is never crushed into a letter-per-line column by the range pill (2026-07-02).
-                if !isStepsDetail { VStack(alignment: .leading, spacing: 2) {
+                // The new design has no title in the bar, so steps needs this one too.
+                if !isStepsDetail || NoopVisualStyle.skin == .forge { VStack(alignment: .leading, spacing: 2) {
                     // Suppress the category overline when it would just repeat the title (e.g. the Charge
                     // metric in the Charge category) — that's the "CHARGE / Charge" doubling (redesign bug §1).
                     if !categoryEchoesTitle, NoopVisualStyle.skin != .forge {
@@ -2098,6 +2111,15 @@ struct MetricDetailView: View {
                                 title: String(localized: "The gaps between heartbeats"),
                                 text: String(localized: "Your heart does not beat like a clock. The gap between two beats keeps changing, and a wider swing usually means a more rested body. NOOP compares yours with your own normal, never with anyone else's.")) {
                                     ExplainerHeartbeats()
+                                }
+                                .padding(.vertical, -12)
+                        }
+                        if metric.key == "stress", NoopVisualStyle.skin == .forge {
+                            Spacer(minLength: 4)
+                            ExplainerInfoButton(
+                                title: String(localized: "What stress means here"),
+                                text: String(localized: "Stress is read from your resting heart rate and the gaps between beats, against your own usual. From 0 to 3: under 1 is low, 1 to 2 is medium, 2 and up is high.")) {
+                                    ExplainerStressHearts()
                                 }
                                 .padding(.vertical, -12)
                         }
@@ -2844,13 +2866,26 @@ struct MetricDetailView: View {
                         .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
+                    let strong = rows.filter { NoopVisualStyle.skin != .forge || abs($0.r) >= 0.5 }
+                    let shown = showsWeakerCorrelations ? rows : strong
                     VStack(spacing: 0) {
-                        ForEach(Array(rows.enumerated()), id: \.element.id) { idx, row in
+                        ForEach(Array(shown.enumerated()), id: \.element.id) { idx, row in
                             correlationRowView(row)
-                            if idx < rows.count - 1 {
+                            if idx < shown.count - 1 {
                                 Divider().overlay(StrandPalette.hairline)
                             }
                         }
+                    }
+                    if strong.count < rows.count {
+                        Button { showsWeakerCorrelations.toggle() } label: {
+                            Label(showsWeakerCorrelations ? String(localized: "Hide weaker ones")
+                                      : String(localized: "Show weaker ones"),
+                                  systemImage: showsWeakerCorrelations ? "chevron.up" : "chevron.down")
+                                .font(StrandFont.subhead)
+                                .foregroundStyle(StrandPalette.accent)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }

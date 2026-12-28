@@ -138,9 +138,9 @@ extension SettingsPageContent {
                 #if os(iOS)
                 Group {
                     if NoopVisualStyle.skin == .forge {
-                        Text("A water counter in the plus menu, with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in NOOP are not written back.")
+                        Text("A water counter in the plus menu, with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in Rhova are not written back.")
                     } else {
-                        Text("A water log with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in NOOP are not written back.")
+                        Text("A water log with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in Rhova are not written back.")
                     }
                 }
                 .settingsCaption()

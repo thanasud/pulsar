@@ -85,7 +85,7 @@ struct FoodCopySheet: View {
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: 36)
                 .foregroundStyle(on ? ForgeColor.onAccent : ForgeColor.text)
-                .background(on ? ForgeColor.accent : ForgeColor.fill, in: .circle)
+                .background(on ? ForgeColor.food : ForgeColor.fill, in: .circle)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(name))

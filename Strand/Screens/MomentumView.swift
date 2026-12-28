@@ -1,5 +1,6 @@
 import SwiftUI
 import StrandAnalytics
+import StrandCore
 import StrandDesign
 import WhoopStore
 
@@ -66,26 +67,27 @@ struct MomentumView: View {
     private var forgeBody: some View {
         let open = messages.filter { $0.tone != .positive }
         let going = messages.filter { $0.tone == .positive }
-        if !open.isEmpty { forgeGroup(open) }
+        // One advice line, on the top row: two rows' advice could contradict each other.
+        if !open.isEmpty { forgeGroup(open, advises: true) }
         if !going.isEmpty {
             ForgeSectionHeading("Going well")
             forgeGroup(going)
         }
     }
 
-    private func forgeGroup(_ group: [MomentumMessage]) -> some View {
+    private func forgeGroup(_ group: [MomentumMessage], advises: Bool = false) -> some View {
         NoopCard(padding: NoopMetrics.space3) {
             VStack(spacing: 0) {
                 ForEach(Array(group.enumerated()), id: \.offset) { index, message in
                     if index > 0 { Divider().overlay(StrandPalette.hairline).padding(.leading, 52) }
-                    forgeRow(message)
+                    forgeRow(message, advises: advises && index == 0)
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func forgeRow(_ m: MomentumMessage) -> some View {
+    private func forgeRow(_ m: MomentumMessage, advises: Bool) -> some View {
         let isOpen = openMessage == m.headline
         VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             Button {
@@ -112,7 +114,7 @@ struct MomentumView: View {
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                         MomentumAnswers(message: m, tint: MomentumTint.color(for: m.tone))
-                        if let line = m.actionLine, !line.isEmpty {
+                        if advises, let line = m.actionLine, !line.isEmpty {
                             Text(line)
                                 .font(StrandFont.caption.weight(.medium))
                                 .foregroundStyle(StrandPalette.textPrimary)
@@ -122,7 +124,7 @@ struct MomentumView: View {
                         }
                     }
                     Spacer(minLength: NoopMetrics.space1)
-                    if let delta = m.deltaText {
+                    if let delta = m.pageDelta {
                         Text(delta)
                             .font(StrandFont.number(15).monospacedDigit())
                             .foregroundStyle(StrandPalette.textPrimary)
@@ -133,6 +135,9 @@ struct MomentumView: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(isOpen ? .isSelected : [])
+            #if os(iOS)
+            sessionLink(m)
+            #endif
             if isOpen {
                 VStack(alignment: .leading, spacing: NoopMetrics.space2) {
                     evidence(m)
@@ -153,6 +158,33 @@ struct MomentumView: View {
             }
         }
     }
+
+    #if os(iOS)
+    /// The session a rating row asks about, by name and date, and the way into it. Its key is "start:sport".
+    @ViewBuilder
+    private func sessionLink(_ m: MomentumMessage) -> some View {
+        let parts = (m.kind == .workoutMoment ? m.answerKey : nil)?.split(separator: ":", maxSplits: 1) ?? []
+        if parts.count == 2, let start = Int(parts[0]) {
+            let sport = String(parts[1])
+            let when = Date(timeIntervalSince1970: TimeInterval(start)).formatted(
+                .dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute().locale(AppLanguage.activeLocale))
+            NavigationLink {
+                ForgeWorkoutDetailHost(startTs: start, sport: sport)
+            } label: {
+                HStack(spacing: NoopMetrics.space1) {
+                    Text(verbatim: "\(WorkoutSource.localizedDisplaySport(sport)) · \(when)")
+                    Image(systemName: "chevron.right").accessibilityHidden(true)
+                }
+                .font(StrandFont.caption.weight(.semibold))
+                .foregroundStyle(StrandPalette.accent)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, 52)
+        }
+    }
+    #endif
 
     // MARK: - Empty
 

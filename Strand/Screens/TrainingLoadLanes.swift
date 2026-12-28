@@ -208,6 +208,7 @@ enum TrainingLoadLanes {
                                                     unknownDays: series.unknownDays),
             measuredCount: recent.filter { resolution.loads[$0.id] != nil }.count,
             possibleCount: recent.count,
+            heartRateCount: recent.filter { resolution.loads[$0.id] != nil || ($0.row.avgHr ?? 0) > 0 }.count,
             reading: reading)
     }
 

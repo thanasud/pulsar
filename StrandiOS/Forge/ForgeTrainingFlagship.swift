@@ -926,6 +926,8 @@ struct ForgeFitnessProfileCard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The profile as the last read in this run found it (`ForgeLastValues`), kept while the next read runs.
     @State private var profile: FitnessProfile.Profile? = ForgeLastValues.value(ForgeLastValues.dayKey("training.fitnessProfile"))
+    /// Read when the strength estimate says better: the shown lift with a clear upward trend, "" when none has one.
+    @State private var risingLift: String? = ForgeLastValues.value(ForgeLastValues.dayKey("training.risingLift"))
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -936,7 +938,7 @@ struct ForgeFitnessProfileCard: View {
                 VStack(alignment: .leading, spacing: 12) {
                     // The headline as a plain sentence (critique 2026-12-02): a filled direction disc beside it was the
                     // card's one remaining tile, and the rows under it already carry the direction in colour.
-                    Text(FitnessProfileText.headline(profile)).font(.system(.headline)).foregroundStyle(ForgeColor.text)
+                    Text(headline(profile)).font(.system(.headline)).foregroundStyle(ForgeColor.text)
                         .fixedSize(horizontal: false, vertical: true)
                     // The areas as compact tiles side by side (design round 2026-12-02, third pass): three short
                     // answers read at a glance, where three full-width rows made a list of them.
@@ -974,8 +976,17 @@ struct ForgeFitnessProfileCard: View {
         }
     }
 
+    /// "Better" is said of strength only with a lift to name, so the headline and the lifts below cannot disagree.
+    private func headline(_ profile: FitnessProfile.Profile) -> String {
+        guard profile.headline?.dimension == .strength, profile.headline?.direction == .better, let risingLift
+        else { return FitnessProfileText.headline(profile) }
+        return risingLift.isEmpty ? String(localized: "Strength is holding")
+            : String(localized: "\(risingLift) is better than 8 weeks ago")
+    }
+
     private func dimensionTile(_ c: FitnessProfile.Change) -> some View {
         let look = Self.look(c.dimension)
+        let direction = c.dimension == .strength && c.direction == .better && risingLift == "" ? .same : c.direction
         return VStack(alignment: .leading, spacing: 4) {
             Image(systemName: look.symbol)
                 .font(.system(.subheadline, weight: .semibold))
@@ -990,11 +1001,11 @@ struct ForgeFitnessProfileCard: View {
             // Plain words in the direction's colour, no capsule or symbol (design round 2026-12-02). Endurance reads
             // measured VO₂max only. "Too few measurements" there read as a contradiction beside the heart-rate
             // evidence lower on the page, so it names what is missing.
-            Text(c.dimension == .endurance && c.direction == .unknown
-                 ? String(localized: "No VO₂max yet") : FitnessProfileText.shortDirection(c.direction))
-                .font(.system(.footnote, weight: c.direction == .unknown ? .regular : .semibold))
-                .foregroundStyle(c.direction == .better ? ForgeColor.trainingAccent
-                                 : (c.direction == .worse ? ForgeColor.effort : ForgeColor.secondary))
+            Text(c.dimension == .endurance && direction == .unknown
+                 ? String(localized: "No VO₂max yet") : FitnessProfileText.shortDirection(direction))
+                .font(.system(.footnote, weight: direction == .unknown ? .regular : .semibold))
+                .foregroundStyle(direction == .better ? ForgeColor.trainingAccent
+                                 : (direction == .worse ? ForgeColor.effort : ForgeColor.secondary))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -1015,7 +1026,19 @@ struct ForgeFitnessProfileCard: View {
         let read = FitnessProfile.profile([FitnessProfile.endurance(vo2, today: today),
                                            FitnessProfile.strength(lifts, today: today),
                                            FitnessProfile.movement(steps, today: today)])
+        var rising: String?
+        if read.changes.contains(where: { $0.dimension == .strength && $0.direction == .better }) {
+            let model = TrainingProgressModel()
+            await model.load(repo: repo)
+            guard model.loaded else { return }
+            let stored = (UserDefaults.standard.string(forKey: TrainingProgressModel.chosenKey) ?? "")
+                .split(separator: "\n").map(String.init)
+            rising = ProgressTracks.shown(model.tracks, stored: stored)
+                .first { $0.isLift && $0.direction == .better }.map(model.name) ?? ""
+        }
+        risingLift = rising
         profile = read
+        ForgeLastValues.keep(rising, ForgeLastValues.dayKey("training.risingLift"))
         ForgeLastValues.keep(read, ForgeLastValues.dayKey("training.fitnessProfile"))
     }
 }

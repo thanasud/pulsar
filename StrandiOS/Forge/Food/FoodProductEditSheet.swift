@@ -69,7 +69,7 @@ struct FoodProductEditSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel) } }
             .task { recent = await model.correctableEntries(for: item, repo: repo) }
         }
-        .tint(ForgeColor.accent)
+        .tint(ForgeColor.food)
     }
 
     private func section(_ title: String) -> some View {
@@ -220,7 +220,7 @@ struct FoodProductEditSheet: View {
                 .font(.system(.headline))
                 .foregroundStyle(ForgeColor.onAccent)
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .background(Capsule().fill(complete ? ForgeColor.accent : ForgeColor.fill))
+                .background(Capsule().fill(complete ? ForgeColor.food : ForgeColor.fill))
         }
         .buttonStyle(.plain)
         .disabled(!complete || saving)

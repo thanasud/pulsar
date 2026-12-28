@@ -594,8 +594,12 @@ enum AppMessageText {
     /// A length the way the Sleep tab writes it: "1:45 h".
     static func clock(_ minutes: Double) -> String {
         let m = max(0, Int(minutes.rounded()))
+        #if os(iOS)
+        return ForgeNightNeed.durationWords(m)
+        #else
         let clock = "\(m / 60):\(String(format: "%02d", m % 60))"
         return String(localized: "\(clock) h")
+        #endif
     }
 
     /// Growing sleep debt as a message: one per run of growing nights, updated in place while the run goes on.

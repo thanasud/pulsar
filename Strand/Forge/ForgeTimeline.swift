@@ -282,7 +282,8 @@ enum ForgeTimeline {
                                  walkIds: walks.map(\.id)))
         }
         for w in shownWorkouts.values where !workoutsInNotes.contains(w.id) && !inBundles.contains(w.id) {
-            entries.append(Entry(id: "workout-\(w.id)", date: w.end, kind: .workout, title: w.sport,
+            // At its start, the time the workout's own pages show.
+            entries.append(Entry(id: "workout-\(w.id)", date: w.start, kind: .workout, title: w.sport,
                                  detail: "", value: w.effort, sourceId: w.id))
         }
         for s in shownWakes where !wakesInBriefs.contains(s.end) {

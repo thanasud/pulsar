@@ -36,6 +36,7 @@ final class StudioController: ObservableObject {
     @Published var candidates: [StudioCandidate] = []
     @Published private(set) var solving = false
     @Published private(set) var forecast: StudioForecast?
+    private var simulation = 0
     @Published private(set) var lastError: String?
 
     private(set) var history: [PlanSimulation.DailyLoad] = []
@@ -174,8 +175,16 @@ final class StudioController: ObservableObject {
 
     /// The plan run forward on the cardio lane from today, from the wearer's own load history.
     func simulate(_ plan: StudioPlan) {
-        forecast = PlanSimulation.run(plan: plan, profile: profile, history: history, from: today, catalog: exercises,
-                                      raceTimes: raceTimes)
+        simulation += 1
+        let ticket = simulation
+        Task { [profile, history, today, exercises, raceTimes] in
+            let result = await Task.detached(priority: .userInitiated) {
+                PlanSimulation.run(plan: plan, profile: profile, history: history, from: today, catalog: exercises,
+                                   raceTimes: raceTimes)
+            }.value
+            // A later tap's forecast wins, whichever finishes first.
+            if ticket == simulation { forecast = result }
+        }
     }
 
     // MARK: Storing

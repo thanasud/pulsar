@@ -30,7 +30,7 @@ enum ForgeNightNeed {
     }
 
     /// "1 h 12 min", "45 min", "2 h": a length said in words rather than on a clock face.
-    static func durationWords(_ minutes: Int) -> String {
+    nonisolated static func durationWords(_ minutes: Int) -> String {
         let m = max(0, minutes)
         if m < 60 { return String(localized: "\(m) min") }
         if m % 60 == 0 { return String(localized: "\(m / 60) h") }

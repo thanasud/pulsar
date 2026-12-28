@@ -80,6 +80,11 @@ struct ForgeTodayView: View {
     /// A pull has ended: the search field stands under the header until Today is left.
     @State private var showsSearch = false
     @State private var adviceOpen = false
+    private struct OpenedGoal: Identifiable {
+        let id: UUID
+        let hasPage: Bool
+    }
+    @State private var openedGoal: OpenedGoal?
     /// What a tap in the advice sheet leads to, carried out once the sheet has closed.
     @State private var afterAdvice: (() -> Void)?
     @State private var opener = ForgeTodayOpenBox()
@@ -236,6 +241,7 @@ struct ForgeTodayView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     todayHeader.id("forge-today-top")
                     VStack(alignment: .leading, spacing: NoopMetrics.gap) {
+                        ForgeNoSourceRow()
                         arrivingCards
                         heroSection
                     }
@@ -2597,7 +2603,14 @@ struct ForgeTodayView: View {
                                            longTerm: goalTracking.snapshots, pinnedLongTerm: GoalPrefs.pinnedLongTermIds,
                                            maxRows: 3, fillsWithLongTerm: true)
         if let line = GoalTodayLine.text(spotlight) {
-            Button { router.openGoals() } label: {
+            // The line names one goal, so it opens that goal; without one it opens Goals.
+            Button {
+                switch spotlight.rows.first {
+                case .period(let s, _): router.openGoals(goalId: s.id)
+                case .longTerm(let s, _): openedGoal = .init(id: s.id, hasPage: LongTermGoalContent(s) != nil)
+                case nil: router.openGoals()
+                }
+            } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "flag.checkered").font(.system(.footnote, weight: .semibold))
                         .foregroundStyle(ForgeColor.secondary)
@@ -2617,6 +2630,13 @@ struct ForgeTodayView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: line))
             .accessibilityHint(Text("Opens Goals"))
+            .sheet(item: $openedGoal) { goal in
+                if goal.hasPage {
+                    NavigationStack { LongTermGoalPage(goalId: goal.id) }
+                } else {
+                    JourneyView(goalId: goal.id)
+                }
+            }
         }
     }
 

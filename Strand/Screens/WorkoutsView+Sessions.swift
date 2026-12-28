@@ -353,7 +353,7 @@ extension WorkoutsView {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
-                        Text(WorkoutSource.localizedDisplaySport(row.sport))
+                        Text(Repository.sessionName(row, titles: repo.sessionTitles))
                             .font(StrandFont.subhead)
                             .foregroundStyle(StrandPalette.textPrimary)
                             .lineLimit(1)

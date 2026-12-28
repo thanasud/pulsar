@@ -145,7 +145,8 @@ struct SettingsRowLabel: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 if let info {
-                    SettingsInfoButton(title: title, text: info)
+                    // Without the row's name: it stands right beside the symbol that opened this.
+                    SettingsInfoButton(text: info)
                 }
             }
         }

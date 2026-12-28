@@ -42,7 +42,8 @@ struct SettingsPreviewTiles<Value: Hashable, Preview: View>: View {
                 label
                     .font(.system(.subheadline, weight: selected ? .semibold : .regular))
                     .foregroundStyle(selected ? StrandPalette.textPrimary : StrandPalette.textSecondary)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.7)
             }
             .padding(NoopMetrics.space2)

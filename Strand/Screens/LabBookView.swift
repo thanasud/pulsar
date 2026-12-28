@@ -117,6 +117,8 @@ struct LabBookView: View {
         .sheet(item: detailBinding) { key in
             MarkerDetailView(markerKey: key.id,
                              readings: readings(for: key.id),
+                             diastolic: NoopVisualStyle.skin == .forge && key.id == LabBookProjection.bpSystolicKey
+                                 ? diastolic(for:) : { _ in nil },
                              onDelete: { id in await delete(id) })
         }
         .sheet(isPresented: $showingDisclaimer) {
@@ -158,6 +160,7 @@ struct LabBookView: View {
             }
         }
         .onAppear {
+            if MarkerEditorView.startsWithBloodPressure { showingEditor = true }
             guard openReportImporterOnAppear, !didOpenReportImporter else { return }
             didOpenReportImporter = true
             presentReportImporter()
@@ -267,13 +270,16 @@ struct LabBookView: View {
         key == LabBookProjection.bpSystolicKey && !readings(for: LabBookProjection.bpDiastolicKey).isEmpty
     }
 
-    /// "120/80" from the two stored markers, preferring the diastolic taken the same day.
+    /// The diastolic value taken with a systolic reading, or else on the same day; never one of another day.
+    private func diastolic(for sys: LabMarkerRow) -> Double? {
+        let all = readings(for: LabBookProjection.bpDiastolicKey)
+        return (all.last { $0.takenAt == sys.takenAt } ?? all.last { $0.day == sys.day })?.value
+    }
+
+    /// "120/80" from the two stored markers.
     private func bloodPressureText() -> String? {
-        let sys = readings(for: LabBookProjection.bpSystolicKey).last
-        guard let sys, let sysValue = sys.value else { return nil }
-        let dia = readings(for: LabBookProjection.bpDiastolicKey).last { $0.day == sys.day }
-            ?? readings(for: LabBookProjection.bpDiastolicKey).last
-        guard let dia, let diaValue = dia.value else { return nil }
+        guard let sys = readings(for: LabBookProjection.bpSystolicKey).last, let sysValue = sys.value,
+              let diaValue = diastolic(for: sys) else { return nil }
         return "\(Int(sysValue.rounded()))/\(Int(diaValue.rounded()))"
     }
 
@@ -934,6 +940,8 @@ extension LabMarkerCategory {
 private struct MarkerDetailView: View {
     let markerKey: String
     let readings: [LabMarkerRow]
+    /// The second number of a blood pressure, which the iPhone design lists beside the systolic one.
+    let diastolic: (LabMarkerRow) -> Double?
     let onDelete: (_ id: String) async -> Void
 
     @EnvironmentObject var repo: Repository
@@ -967,7 +975,7 @@ private struct MarkerDetailView: View {
             VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
                 trendSection
                 if !numericReadings.isEmpty { compareSection }
-                historySection
+                if !readings.isEmpty { historySection }
                 Text(NoopVisualStyle.skin == .forge
                      ? "A rating compares with your report's own range when you typed one in, otherwise with a general adult range. It can differ from your lab's and is no diagnosis. Ask your doctor about a result."
                      : "These are your own numbers shown back to you. NOOP doesn't decide whether any value is normal, high or low.")
@@ -1237,7 +1245,10 @@ private struct MarkerDetailView: View {
     }
 
     private func valueLabel(_ row: LabMarkerRow) -> String {
-        if let v = row.value { return "\(LabBookFormat.value(v, key: markerKey)) \(row.unit)" }
+        if let v = row.value {
+            let second = diastolic(row).map { "/" + LabBookFormat.value($0, key: markerKey) } ?? ""
+            return "\(LabBookFormat.value(v, key: markerKey))\(second) \(row.unit)"
+        }
         return row.valueText ?? "—"
     }
 

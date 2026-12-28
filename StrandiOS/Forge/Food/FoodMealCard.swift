@@ -46,7 +46,7 @@ struct FoodMealCard: View {
                     .accessibilityLabel(Text(verbatim: "\(String(localized: "Add food")), \(FoodText.meal(meal.kind))"))
                 Menu("Meal actions", systemImage: "ellipsis.circle") {
                     if onKeep != nil, meal.entries.contains(where: { $0.grams != nil }) {
-                        Button("Keep as favourite", systemImage: "star", action: keepMeal)
+                        Button("Save as meal", systemImage: "star", action: keepMeal)
                     }
                     Button("Copy to other days", systemImage: "doc.on.doc", action: copyMeal)
                     if meal.entries.contains(where: { $0.grams != nil }) {

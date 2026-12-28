@@ -485,7 +485,7 @@ struct StrengthView: View {
 
     private var loadChart: some View {
         LoadHistoryChart(lane: .strength, title: String(localized: "Strength load"),
-                         unit: String(localized: "weighted sets"),
+                         unit: LoadUnitWords.strength,
                          byDay: model.laneByDay, readingDay: model.laneReadingDay,
                          usualWeek: model.lane?.relative.personalRange.map { $0.usualLowerBound...$0.usualUpperBound })
     }

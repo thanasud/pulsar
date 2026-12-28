@@ -100,12 +100,19 @@ struct EnergyCalculationView: View {
     /// The day's stored model row, for the aerobic ceiling its workouts were priced with.
     @State private var modelRow: WhoopDailyEnergyRow?
 
+    /// New design: plain words, grouped numbers and no model names.
+    private var plain: Bool { NoopVisualStyle.skin == .forge }
+
+    private func number(_ value: Double) -> String {
+        plain ? Int(value.rounded()).formatted(.number.locale(AppLanguage.activeLocale)) : "\(Int(value.rounded()))"
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
                 SectionHeader("How this was calculated",
                               overline: "Energy",
-                              trailing: EnergyProvenance.confidenceLabel(summary.confidence))
+                              trailing: plain ? nil : EnergyProvenance.confidenceLabel(summary.confidence))
                 NoopCard(tint: StrandPalette.energyHighlight) {
                     VStack(alignment: .leading, spacing: 10) { provenanceRows }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -139,18 +146,18 @@ struct EnergyCalculationView: View {
             row("Hours with movement", EnergyProvenance.percent(movement))
         }
         if let bmr = summary.estimatedBMR24h {
-            row("Estimated basal rate per 24 h", "\(Int(bmr.rounded())) kcal/day")
+            row(plain ? "Burned at rest in a day" : "Estimated basal rate per 24 h", "\(number(bmr)) kcal/day")
         }
         if let weight = summary.modelWeightKg {
             let source = summary.modelWeightSource == "history"
                 ? String(localized: "weight history") : String(localized: "profile")
             row("Body weight used", "\(UnitFormatter.massText(weight, system: bodyUnits)) · \(source)")
         }
-        if let raw = summary.rawWhoopTotalKcal {
+        if let raw = summary.rawWhoopTotalKcal, !plain {
             row("Model", "WHOOP \(EnergyProvenance.modelGeneration) · \(Int(raw.rounded())) kcal")
         }
         if let uncertainty = summary.uncertaintyFraction {
-            row("Confidence", "±\(Int((uncertainty * 100).rounded())) %")
+            row(plain ? "Could be off by" : "Confidence", "±\(Int((uncertainty * 100).rounded())) %")
         }
         if let modelRow { ceilingRows(modelRow) }
         if summary.unresolvedElevatedHRSeconds > 0 {
@@ -165,7 +172,7 @@ struct EnergyCalculationView: View {
     @ViewBuilder private func ceilingRows(_ model: WhoopDailyEnergyRow) -> some View {
         if let peak = model.peakMET {
             let vo2 = (peak * PeakMETResolver.mlPerMET).formatted(.number.precision(.fractionLength(1)))
-            row("VO₂max for workouts", "\(vo2) ml/kg/min · \(ceilingSource(model))")
+            row(plain ? "Fitness level used for workouts" : "VO₂max for workouts", "\(vo2) ml/kg/min · \(ceilingSource(model))")
             if PeakMETResolver.measurementAdvised(
                 source: model.peakMETSource.flatMap(PeakMETResolution.Source.init(rawValue:)),
                 weightKg: model.weightKg, heightCm: profile.heightCm) {
