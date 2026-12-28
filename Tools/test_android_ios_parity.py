@@ -119,6 +119,8 @@ ROUTE_WITNESS = {
     "day": "DayArrow",
     "strengthChanges": "ForgeStrengthChangesPage", "enduranceStrength": "ForgeStrengthEndurancePage",
     "trainingStudio": "StudioHomePage", "race": "StudioHomePage",
+    # Pages of their own on iPhone since 13.5.0, still parts of the Today page on Android.
+    "dayLog": "ForgeTodayTimeline", "arrangeToday": "ForgeTodayWidgetArea",
 }
 
 # iOS `SettingsPage` (Strand/Screens/SettingsSearchCatalog.swift).

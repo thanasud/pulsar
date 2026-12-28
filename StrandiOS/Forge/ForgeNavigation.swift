@@ -296,17 +296,6 @@ struct ForgeHealthAllIn: View {
     }
 }
 
-/// Today's list. "Messages" asks the bell to open (`presentUpdatesInbox`), so the inbox has one presenter.
-struct ForgeTodayAllIn: View {
-    @EnvironmentObject private var router: NavRouter
-
-    var body: some View {
-        ForgeAllInFooter(tab: .today, groups: ForgeAllIn.groups(.today, actions: [
-            .messages: { router.presentUpdatesInbox = true }, .arrangeToday: { router.presentTodayCustomization = true },
-        ]))
-    }
-}
-
 /// The inbox as a page, for search (decision 5): the same `UpdatesInboxView` the bell opens, so letters and app
 /// messages stay one list. It carries its own header and close button.
 struct ForgeInboxPage: View {

@@ -16,6 +16,8 @@ struct JournalMomentWindow: Identifiable {
     let ask: JournalMoment.Ask
     /// By journal day.
     let pages: [String: JournalBookModel]
+    /// Opened by the wearer from Today's row: closing it without an answer is not a window left unanswered.
+    var byHand = false
 
     init(ask: JournalMoment.Ask, repo: Repository) async {
         var pages: [String: JournalBookModel] = [:]
@@ -96,6 +98,45 @@ final class JournalMomentStore: ObservableObject {
         // `recordOpened` is stamped by the caller (`SelfOpeningWindows`) once it confirms nothing else is open.
         guard let ask else { return nil }
         return await JournalMomentWindow(ask: ask, repo: repo)
+    }
+
+    // MARK: - Coffee on Today
+
+    /// The journal day coffee is still open for (`JournalMoment.coffeeOpen`), with its page to answer on, or nil.
+    func openCoffee(repo: Repository, now: Date = Date()) async -> JournalBookModel? {
+        guard let store = await repo.storeHandle() else { return nil }
+        let reader = repo.storeReader(store)
+        let newestNight = await Self.newestNight(reader, upTo: Repository.localDayKey(now))
+        let day = JournalBookModel.today(now: now, newestNight: newestNight)
+        guard let minute = JournalBook.minuteOfDay(for: now, journalDay: day) else { return nil }
+        let model = JournalBookModel()
+        await model.open(repo: repo, day: day)
+        let recent = await JournalObservations.read(reader: reader, from: WeeklyDigestEngine.addDays(day, -30), to: day)
+        let logged = await Self.caffeineLogged(store: store, day: day, now: now)
+        guard let page = model.page, JournalMoment.coffeeOpen(
+            page: page, memory: memory, caffeineLogged: logged,
+            hasHistory: recent.contains { $0.provenance == .wearer }, minuteOfDay: minute) else { return nil }
+        return model
+    }
+
+    /// "No" writes the answer a window's "No" writes and drops a "Not yet" of before, or the evening would ask again.
+    func answerNoCoffee(_ model: JournalBookModel) async -> Bool {
+        guard await model.answer("caffeine", yes: false).value else { return false }
+        update { $0.notYet["caffeine"] = nil }
+        return true
+    }
+
+    /// The question window with the coffee question alone, where the cups are entered.
+    func coffeeWindow(day: String, repo: Repository, now: Date = Date()) async -> JournalMomentWindow {
+        let minute = JournalBook.minuteOfDay(for: now, journalDay: day) ?? 0
+        let question = JournalMoment.Question(
+            id: "caffeine", day: day,
+            kind: .cups(presetId: JournalMoment.coffeePresetId, mg: JournalMoment.coffeePresetMg))
+        var window = await JournalMomentWindow(
+            ask: .init(slot: minute >= 1260 ? .evening : .afternoon, day: day, content: .questions([question])),
+            repo: repo)
+        window.byHand = true
+        return window
     }
 
     /// The newest stored night up to today, by its wake day. Read here because `Repository.days` can still be the

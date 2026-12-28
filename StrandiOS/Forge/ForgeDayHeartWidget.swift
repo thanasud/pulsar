@@ -170,22 +170,30 @@ struct ForgeDayHeartWidget: View {
 
     private static func whole(_ v: Double?) -> String { v.map { String(Int($0.rounded())) } ?? "–" }
 
+    /// One day's curve as this widget and Today's (`ForgeTodayDayCurve`) both read it.
+    struct Reading {
+        let midnight: Date
+        let night: OverviewHRChart.SleepSpan?
+        /// From the night's onset or midnight, whichever is earlier, to now.
+        let buckets: [HRBucket]
+        /// Every recent workout; the caller cuts them to its window.
+        let workouts: [OverviewHRChart.WorkoutSpan]
+    }
+
     /// Same reads and selection as the Deep Timeline's annotations (`FullDayChartView.reloadAnnotations`):
-    /// on-device and imported sleeps, the longest one overlapping today as the night, never a nap; the
-    /// band starts at the effective onset so a hand-corrected bedtime shows here as it does on Sleep.
-    private func reload() async {
-        let now = Date()
-        let midnight = Calendar.current.startOfDay(for: now)
+    /// on-device and imported sleeps, the longest one overlapping `day` up to `now` as the night, never a nap;
+    /// the band starts at the effective onset so a hand-corrected bedtime shows here as it does on Sleep.
+    static func read(repo: Repository, day: Date, now: Date) async -> Reading {
+        let midnight = Calendar.current.startOfDay(for: day)
         let today = midnight...max(now, midnight.addingTimeInterval(1))
         let sleeps: [OverviewHRChart.SleepSpan] = await repo.allSleepSessions(days: 2).map { s in
             .init(start: Date(timeIntervalSince1970: TimeInterval(s.effectiveStartTs)),
                   end: Date(timeIntervalSince1970: TimeInterval(s.endTs)),
-                  label: Self.hoursMinutes(s.endTs - s.effectiveStartTs))
+                  label: hoursMinutes(s.endTs - s.effectiveStartTs))
         }
         // The night that ended today opens the window, so the card reads from falling asleep to now.
         let night = OverviewHRChart.mainSleep(sleeps, overlapping: today)
         let start = min(night?.start ?? midnight, midnight)
-        let span = start...max(now, start.addingTimeInterval(1))
         let fetched = await repo.hrBuckets(from: Int(start.timeIntervalSince1970),
                                            to: Int(now.timeIntervalSince1970), bucketSeconds: 300)
         let workouts: [OverviewHRChart.WorkoutSpan] = await repo.workoutRows(days: 2, reconcileHrCap: 0).map { w in
@@ -193,6 +201,15 @@ struct ForgeDayHeartWidget: View {
                   end: Date(timeIntervalSince1970: TimeInterval(w.endTs)),
                   symbol: sportSymbol(w.sport))
         }
+        return Reading(midnight: midnight, night: night, buckets: fetched, workouts: workouts)
+    }
+
+    private func reload() async {
+        let now = Date()
+        let read = await Self.read(repo: repo, day: now, now: now)
+        let night = read.night, fetched = read.buckets
+        let start = min(night?.start ?? read.midnight, read.midnight)
+        let span = start...max(now, start.addingTimeInterval(1))
         let stress = await StressDayCurve.today(repo: repo,
                                                 personalBaseline: PuffinExperiment.stressPersonalBaselineEnabled)?
             .result.timeline ?? []
@@ -200,7 +217,7 @@ struct ForgeDayHeartWidget: View {
         guard !Task.isCancelled else { return }
         points = fetched.map { TrendPoint(date: Date(timeIntervalSince1970: TimeInterval($0.ts)), value: $0.bpm) }
         sleepSpan = night
-        workoutSpans = OverviewHRChart.workouts(workouts, overlapping: span)
+        workoutSpans = OverviewHRChart.workouts(read.workouts, overlapping: span)
         window = span
         summary = DayHeartSummary.make(
             samples: fetched.map { (ts: $0.ts, bpm: $0.bpm) },

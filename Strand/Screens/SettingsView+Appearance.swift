@@ -783,6 +783,13 @@ extension SettingsPageContent {
     /// the footer under it. A sub-option (the motif, the transparency slider) stays on its parent's card.
     var backgroundGroups: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.sectionSpacing) {
+            // The new design draws the sky nowhere on iPhone (Today is the plain canvas), so it offers no sky rows there.
+            #if os(iOS)
+            SettingsListGroup(title: "Background") {
+                transparentCardsToggle
+                cardTransparencySlider
+            }
+            #else
             SettingsListGroup(title: "Background",
                               info: Text("A sky that follows the time of day, behind Today, Sleep and other screens. Off gives a plain dark background.")
                               + Text.paragraphBreak
@@ -793,6 +800,7 @@ extension SettingsPageContent {
                 transparentCardsToggle
                 cardTransparencySlider
             }
+            #endif
             SettingsList {
                 backgroundImageControls
             }

@@ -710,6 +710,7 @@ struct RootTabView: View {
             NoopSignposts.plusSheetBegan()
             withAnimation(Self.sheetEase) { quickAction = .forgeLog }
         })
+        .environment(\.forgeDayLog, ForgeDayLogOpener { AnyView(forgeToday(.dayLog)) })
         .confirmationDialog("Let the coach use your data for this?",
                             isPresented: Binding(get: { pendingAsk != nil }, set: { if !$0 { pendingAsk = nil } }),
                             titleVisibility: .visible) {
@@ -1163,7 +1164,14 @@ struct RootTabView: View {
     }
 
     private var forgeTodayRoot: some View {
+        forgeToday(.today)
+            .safeAreaInset(edge: .bottom, spacing: 0) { AnalysisUpdateBanner() }
+    }
+
+    /// Today and its Day log are one view with the same ways out.
+    private func forgeToday(_ page: ForgeTodayView.Page) -> ForgeTodayView {
         ForgeTodayView(
+            page: page,
             coach: coach,
             model: model,
             onProfile: { presentYou() },
@@ -1180,7 +1188,6 @@ struct RootTabView: View {
             onCoachSettings: { pushOnToday(MoreDestination.coachSettings) },
             onAsk: askCoach
         )
-        .safeAreaInset(edge: .bottom, spacing: 0) { AnalysisUpdateBanner() }
     }
 
     private var forgeTrainingRoot: some View {

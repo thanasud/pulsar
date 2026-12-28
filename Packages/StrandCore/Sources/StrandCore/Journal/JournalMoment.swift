@@ -303,6 +303,24 @@ public enum JournalMoment {
         return nil
     }
 
+    // MARK: - Coffee
+
+    /// Whether coffee is still open for `page`'s journal day: the wearer's journal asks it, the day has no answer and
+    /// no caffeine from any source, and a "Not yet" of that day holds it back until the evening. From noon on; the
+    /// question windows and Today's "Coffee today?" row both ask this.
+    public static func coffeeOpen(page: JournalBook.DayPage, memory: Memory, caffeineLogged: Bool,
+                                  hasHistory: Bool, minuteOfDay: Int) -> Bool {
+        guard hasHistory, !caffeineLogged, page.canEdit, minuteOfDay >= 720,
+              let entry = entryMap(page)["caffeine"], isEligibleEntry(entry),
+              entry.askWhenSet != JournalAskWhen.morning.rawValue else { return false }
+        let evening = minuteOfDay >= 1260
+        let notYet = memory.notYet["caffeine"] == page.day
+        if !evening, notYet || entry.askWhenSet == JournalAskWhen.evening.rawValue { return false }
+        if eligibleRows(on: page)["caffeine"] != nil { return true }
+        return notYet && !(page.dayCheck + page.groups.flatMap(\.rows))
+            .contains { $0.id == "caffeine" && $0.state == "answered" }
+    }
+
     // MARK: - Due
 
     /// Decides whether a moment window should open right now (C1 + R1-R11).
@@ -358,6 +376,8 @@ public enum JournalMoment {
             return Ask(slot: timeSlot, day: slotDay, content: .keepAsking(timeSlot))
         }
 
+        let coffee = coffeeOpen(page: pageToday, memory: memory, caffeineLogged: caffeineLoggedToday,
+                                hasHistory: hasHistory, minuteOfDay: minute)
         let questions: [Question]
         switch timeSlot {
         case .morning:
@@ -366,12 +386,9 @@ public enum JournalMoment {
                                          sleepAnswered: sleepAnswered,
                                          sleepQualitySwitchedOff: sleepQualitySwitchedOff)
         case .afternoon:
-            questions = afternoonQuestions(pageToday: pageToday, effects: effects, memory: memory,
-                                           caffeineLoggedToday: caffeineLoggedToday)
+            questions = afternoonQuestions(pageToday: pageToday, effects: effects, memory: memory, coffee: coffee)
         case .evening:
-            questions = eveningQuestions(pageToday: pageToday, journalDay: journalDay,
-                                         effects: effects, memory: memory,
-                                         caffeineLoggedToday: caffeineLoggedToday)
+            questions = eveningQuestions(pageToday: pageToday, effects: effects, memory: memory, coffee: coffee)
         case .workout:
             return nil
         }
@@ -530,7 +547,7 @@ public enum JournalMoment {
 
     private static func afternoonQuestions(pageToday: JournalBook.DayPage,
                                            effects: [BehaviourEffectRow], memory: Memory,
-                                           caffeineLoggedToday: Bool) -> [Question] {
+                                           coffee: Bool) -> [Question] {
         guard pageToday.canEdit else { return [] }
         let rows = eligibleRows(on: pageToday)
         let entries = entryMap(pageToday)
@@ -543,8 +560,8 @@ public enum JournalMoment {
                 && entry.askWhenSet != JournalAskWhen.morning.rawValue
         }
 
-        // Fixed head: caffeine (only when no caffeine logged from any source, R1).
-        if !caffeineLoggedToday, let entry = entries["caffeine"], allowAfternoon(entry), rows["caffeine"] != nil {
+        // Fixed head: caffeine (`coffeeOpen`, R1).
+        if coffee, let entry = entries["caffeine"] {
             seen.insert("caffeine")
             candidates.append(Candidate(id: "caffeine", day: pageToday.day,
                                         kind: .cups(presetId: coffeePresetId, mg: coffeePresetMg),
@@ -574,9 +591,9 @@ public enum JournalMoment {
         return finalize(candidates, effects: effects, memory: memory)
     }
 
-    private static func eveningQuestions(pageToday: JournalBook.DayPage, journalDay: String,
+    private static func eveningQuestions(pageToday: JournalBook.DayPage,
                                          effects: [BehaviourEffectRow], memory: Memory,
-                                         caffeineLoggedToday: Bool) -> [Question] {
+                                         coffee: Bool) -> [Question] {
         guard pageToday.canEdit else { return [] }
         let rows = eligibleRows(on: pageToday)
         let entries = entryMap(pageToday)
@@ -607,11 +624,9 @@ public enum JournalMoment {
                                         ids: ["alcohol"], sortIndex: entry.sortIndex, fixedRank: 1))
         }
 
-        // Fixed head 3: caffeine (open or "not yet" tapped today, and no caffeine logged from any source).
-        let notYetToday = memory.notYet["caffeine"] == journalDay
-        if !caffeineLoggedToday, let entry = entries["caffeine"], allowEvening(entry),
-           rows["caffeine"] != nil || notYetToday {
-            seen.insert("caffeine")
+        // Fixed head 3: caffeine (`coffeeOpen`). Closed, it does not come back with the remaining entries either.
+        seen.insert("caffeine")
+        if coffee, let entry = entries["caffeine"] {
             candidates.append(Candidate(id: "caffeine", day: pageToday.day,
                                         kind: .cups(presetId: coffeePresetId, mg: coffeePresetMg),
                                         ids: ["caffeine"], sortIndex: entry.sortIndex, fixedRank: 2))

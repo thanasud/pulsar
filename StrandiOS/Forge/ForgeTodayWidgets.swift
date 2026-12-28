@@ -8,10 +8,10 @@ import WhoopStore
 
 // MARK: - Widgets on Today (board "TodayWFew", 2026-11)
 //
-// Tiles between the rings and the timeline, or after it. A first set comes on its own; the wearer adds from a
-// small gallery and reorders or removes them in place, and picks two or three to a row for the phone in hand.
-// Small tiles are the Liquid Today metric tile; wide tiles are the app's own cards (Training load, Goals,
-// Energy), unchanged, so a widget never shows a number differently from the page it opens.
+// The wearer's measures and cards. The measures are rows on Today (`ForgeTodayUsual`), the cards stand under them
+// (`ForgeTodayCards`), and Arrange Today moves, removes and adds both. A first set comes on its own. Wide cards are
+// the app's own (Training load, Goals, Energy), unchanged, so a widget never shows a number differently from the
+// page it opens.
 
 /// What a Forge card or page read last, held in memory for the app's life (instant figures, 2026-12-18). A card
 /// built again (a tab switch, the tile area redrawn, a page opened a second time) starts from it and draws its
@@ -178,15 +178,67 @@ extension ForgeTodayWidget {
     }
 }
 
+extension ForgeTodayWidget {
+    /// Cards Today now draws itself, and the time asleep its Sleep row shows: they stay stored, unshown.
+    var drawnByPage: Bool {
+        switch kind {
+        case .dayHeart, .lastNight, .tonight, .strap, .momentum, .nextSession: return true
+        case .measure: return key == "sleep_total_min"
+        default: return false
+        }
+    }
+
+    /// A row under "Against your usual"; Charge, Effort and Rest stay cards.
+    var isUsualRow: Bool { kind == .measure && !isWholeRowMeasure && !drawnByPage }
+
+    /// The cards on show under the rows: AgeLess only while AgeLess is switched on, the cycle only for those it
+    /// is for while tracking is on.
+    @MainActor static func cards(_ widgets: [ForgeTodayWidget], cycleEnabled: Bool, profile: ProfileStore,
+                                 repo: Repository) -> [ForgeTodayWidget] {
+        let cycle = cycleEnabled && ForgeCycleAudience.applies(sex: profile.sex, bodyFormulaSex: profile.bodyFormulaSex)
+        return widgets.filter {
+            !$0.isUsualRow && !$0.drawnByPage
+                && ($0.kind != .ageless || HealthspanFeature.isEnabled) && ($0.kind != .cycle || cycle)
+        }
+    }
+
+    /// The symbol and name the gallery and Arrange Today give it.
+    var name: (symbol: String, title: String) {
+        switch kind {
+        case .measure:
+            let d = ForgeWidgetMeasures.descriptor(key ?? "", source)
+            return (d?.icon ?? "chart.xyaxis.line", d?.title ?? key ?? "")
+        case .trainingLoad: return ("chart.bar.fill", String(localized: "Training load"))
+        case .goals: return ("flag.fill", String(localized: "Goals"))
+        case .energy: return ("flame.fill", String(localized: "Energy"))
+        case .nutrition: return ("fork.knife", String(localized: "Nutrition"))
+        case .lastWorkout: return ("figure.run", String(localized: "Latest workout"))
+        case .ageless: return ("hourglass", "AgeLess")
+        case .lastNight: return ("moon.fill", String(localized: "Last night"))
+        case .sleepWeek: return ("bed.double.fill", String(localized: "Sleep duration"))
+        case .weekPlan: return ("calendar", String(localized: "This week's plan"))
+        case .dietGoal: return ("mountain.2.fill", String(localized: "Way to your goal"))
+        case .coachNote: return ("bubble.left.fill", String(localized: "Coach note"))
+        case .tonight: return ("moon.stars.fill", String(localized: "Tonight"))
+        case .nextSession: return ("dumbbell.fill", String(localized: "Next session"))
+        case .changes: return ("chart.line.uptrend.xyaxis", String(localized: "What changed"))
+        case .whatWorks: return ("lightbulb.fill", String(localized: "What works"))
+        case .breathe: return ("wind", String(localized: "Breathe"))
+        case .strap: return ("battery.75percent", String(localized: "Strap"))
+        case .cycle: return ("drop.fill", String(localized: "Cycle"))
+        case .momentum: return ("sparkles", String(localized: "Momentum"))
+        case .water: return ("drop.fill", String(localized: "Hydration"))
+        case .liveHeart: return (wide == true ? "waveform.path.ecg" : "heart.fill", String(localized: "Live heart rate"))
+        case .dayHeart: return ("heart.text.square.fill", String(localized: "Heart rate through the day"))
+        }
+    }
+}
+
 /// The wearer's widgets, oldest first, kept as JSON in UserDefaults.
 @MainActor
 final class ForgeTodayWidgetStore: ObservableObject {
     static let key = "forge.today.widgets"
     static let shared = ForgeTodayWidgetStore()
-    /// True: the tiles start after the timeline instead of under the rings.
-    static let belowTimelineKey = "forge.today.tilesBelowTimeline"
-    /// False: Today shows no timeline, only the rings and the tiles.
-    static let showsTimelineKey = "forge.today.showsTimeline"
     /// Set once the first set of tiles was placed, so removing them all stays removed.
     private static let seededKey = "forge.today.widgetsSeeded"
     /// Set once the cycle card, fixed on Today until 2026-11-08, became a widget for those who saw it.
@@ -241,13 +293,6 @@ final class ForgeTodayWidgetStore: ObservableObject {
     func replace(with list: [ForgeTodayWidget]) { widgets = list; save() }
     func remove(_ id: UUID) { widgets.removeAll { $0.id == id }; save() }
 
-    /// Flips a small or two-column measure tile between the figure with its line and the figure alone.
-    func toggleNumbersOnly(_ id: UUID) {
-        guard let i = widgets.firstIndex(where: { $0.id == id }) else { return }
-        widgets[i].numbersOnly = !(widgets[i].numbersOnly ?? false)
-        save()
-    }
-
     /// A resizable widget to its next size: small, two columns, the whole row.
     func cycleSize(_ id: UUID) {
         guard let i = widgets.firstIndex(where: { $0.id == id }) else { return }
@@ -259,22 +304,15 @@ final class ForgeTodayWidgetStore: ObservableObject {
         save()
     }
 
-    /// Moves `id` into the place `target` holds: a later target puts it after, an earlier one before, so a
-    /// tile dragged over its neighbour swaps with it either way.
-    func move(_ id: UUID, to target: UUID) {
-        guard id != target, let from = widgets.firstIndex(where: { $0.id == id }),
-              let to = widgets.firstIndex(where: { $0.id == target }) else { return }
-        let item = widgets.remove(at: from)
-        widgets.insert(item, at: to)
-        save()
-    }
-
-    /// Moves `id` one place up or down the list.
-    func shift(_ id: UUID, by delta: Int) {
-        guard let from = widgets.firstIndex(where: { $0.id == id }) else { return }
-        let to = from + delta
-        guard widgets.indices.contains(to) else { return }
-        widgets.swapAt(from, to)
+    /// Moves within one group of Arrange Today (`ids`, in shown order); the other widgets keep their places.
+    func reorder(_ ids: [UUID], from: IndexSet, to: Int) {
+        var order = ids
+        order.move(fromOffsets: from, toOffset: to)
+        let byID = Dictionary(widgets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let moved = order.compactMap { byID[$0] }
+        let places = widgets.indices.filter { ids.contains(widgets[$0].id) }
+        guard moved.count == places.count else { return }
+        for (place, widget) in zip(places, moved) { widgets[place] = widget }
         save()
     }
 
@@ -367,52 +405,23 @@ enum ForgeWidgetMeasures {
     }
 }
 
-// MARK: - The widget area on Today
+// MARK: - The cards on Today
 
-struct ForgeTodayWidgetArea: View {
-    @Binding var editing: Bool
-    @ObservedObject private var store = ForgeTodayWidgetStore.shared
-    @State private var addingWidget = false
-    /// The area's width, for the column widths a tile over two columns needs.
-    @State private var areaWidth: CGFloat = 0
-    /// The tile being moved while arranging; the others trade places with it as it passes over them.
-    @State private var dragged: UUID?
-    private static let gap: CGFloat = NoopMetrics.todayTileGap
+/// How Today's tiles and cards fill rows of two or three columns: a medium tile takes two, a wide card its own row.
+struct ForgeTodayGrid {
+    let columns: Int
 
-    @AppStorage(KeyMetricPrefs.columnsKey) private var columnsRaw = 0
-    @AppStorage(ForgeTodayWidgetStore.belowTimelineKey) private var belowTimeline = false
-    @AppStorage(ForgeTodayWidgetStore.showsTimelineKey) private var showsTimeline = true
-    private var healthspanEnabled: Bool { HealthspanFeature.isEnabled }
-    @AppStorage(AppModel.cycleAwarenessKey) private var cycleEnabled = false
-    @EnvironmentObject private var profile: ProfileStore
-    @EnvironmentObject private var repo: Repository
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// At the accessibility text sizes three tiles to a row cut their figures off ("51 bp…"); two fit.
-    private var columns: Int {
-        let chosen = KeyMetricPrefs.columns(columnsRaw)
-        return dynamicTypeSize.isAccessibilitySize ? min(chosen, 2) : chosen
-    }
-
-    /// The placed widgets on show: AgeLess only while AgeLess is switched on, the cycle only for those it is
-    /// for while tracking is on, the strap's battery only while a strap is the active device, so a widget
-    /// with nothing to draw never holds an empty row.
-    private var shown: [ForgeTodayWidget] {
-        let cycle = cycleEnabled && ForgeCycleAudience.applies(sex: profile.sex, bodyFormulaSex: profile.bodyFormulaSex)
-        let watch = repo.activeDeviceIsAppleWatch
-        return store.widgets.filter {
-            ($0.kind != .ageless || healthspanEnabled) && ($0.kind != .cycle || cycle) && ($0.kind != .strap || !watch)
-        }
-    }
+    init(columns chosen: Int, largeText: Bool) { columns = largeText ? min(chosen, 2) : chosen }
 
     /// Columns a tile takes in a row: two for a medium tile (the whole row when there are only two).
     private func span(_ w: ForgeTodayWidget) -> Int { w.size == .medium ? min(2, columns) : 1 }
 
-    /// Tiles fill a row of two or three columns, a medium tile taking two; a wide widget takes its own row.
-    private var rows: [[ForgeTodayWidget]] {
+    func rows(_ widgets: [ForgeTodayWidget]) -> [[ForgeTodayWidget]] {
         var out: [[ForgeTodayWidget]] = []
         var pending: [ForgeTodayWidget] = []
         var used = 0
-        for w in shown {
+        for w in widgets {
             if w.isWide {
                 if !pending.isEmpty { out.append(pending); pending = []; used = 0 }
                 out.append([w])
@@ -428,191 +437,53 @@ struct ForgeTodayWidgetArea: View {
         return out
     }
 
-    /// A tile's width in its row. A full row, and every row while arranging, keeps to the column grid so tiles
-    /// line up across rows; a short last row shares the width by span instead of leaving a hole.
-    private func width(_ w: ForgeTodayWidget, in row: [ForgeTodayWidget]) -> CGFloat? {
-        guard areaWidth > 0, !w.isWide else { return nil }
+    /// A tile's width in its row, nil for "take the row". A full row, and with `fixed` every row, keeps to the
+    /// column grid so tiles line up across rows; a short last row shares the width by span instead of leaving a hole.
+    func width(_ w: ForgeTodayWidget, in row: [ForgeTodayWidget], of total: CGFloat, fixed: Bool) -> CGFloat? {
+        guard total > 0, !w.isWide else { return nil }
+        let gap = NoopMetrics.todayTileGap
         let units = row.reduce(0) { $0 + span($1) }
-        if units >= columns || editing {
-            let column = (areaWidth - Self.gap * CGFloat(columns - 1)) / CGFloat(columns)
-            return (column * CGFloat(span(w)) + Self.gap * CGFloat(span(w) - 1)).rounded(.down)
+        if units >= columns || fixed {
+            let column = (total - gap * CGFloat(columns - 1)) / CGFloat(columns)
+            return (column * CGFloat(span(w)) + gap * CGFloat(span(w) - 1)).rounded(.down)
         }
-        let free = areaWidth - Self.gap * CGFloat(row.count - 1)
+        let free = total - gap * CGFloat(row.count - 1)
         return (free * CGFloat(span(w)) / CGFloat(units)).rounded(.down)
-    }
-
-    var body: some View {
-        if editing || !shown.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                if editing {
-                    // On a card of its own: the picture behind it changes with the hour.
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Text("Edit Today").font(.system(.headline)).foregroundStyle(ForgeColor.text)
-                            Spacer()
-                            Button { withAnimation(.snappy) { editing = false } } label: {
-                                Text("Done").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.onAccent)
-                                    .padding(.horizontal, 16).frame(minHeight: 36)
-                                    .background(Capsule().fill(ForgeColor.accent))
-                                    .tapArea(4)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        layoutChoices
-                    }
-                    .padding(16)
-                    // The same see-through surface as every card on Today, so the editor does not stand solid.
-                    .background(ForgeCardSurface(radius: 14))
-                }
-                VStack(alignment: .leading, spacing: Self.gap) {
-                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                        HStack(alignment: .top, spacing: Self.gap) {
-                            ForEach(row) { w in
-                                cell(w)
-                                    .frame(width: width(w, in: row))
-                                    .frame(maxWidth: width(w, in: row) == nil ? .infinity : nil)
-                            }
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-                // The full width on offer, whatever the tiles in it ask for: measured on a frame that takes the
-                // whole proposal, so a tile's width can never feed back into the width it is computed from.
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) { ($0.size.width).rounded(.down) } action: { areaWidth = $0 }
-                                .sensoryFeedback(.selection, trigger: store.widgets.map(\.id))
-                // Let go between tiles: the tile is already in its new place, only the faint slot clears.
-                .onDrop(of: [.text], isTargeted: nil) { _ in dragged = nil; return true }
-                .onChange(of: editing) { _, _ in dragged = nil }
-
-                if editing {
-                    Button { addingWidget = true } label: {
-                        Label("Add a widget", systemImage: "plus.circle.fill")
-                            .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.accent)
-                            .frame(maxWidth: .infinity, minHeight: 52)
-                            .background(ForgeCardSurface(radius: 14))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .sheet(isPresented: $addingWidget) { ForgeWidgetGallery() }
-            .sensoryFeedback(.impact, trigger: editing)
-        }
-    }
-
-    /// Two or three tiles to a row, for the phone in hand, and where the tiles start.
-    private var layoutChoices: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            layoutChoice("Tiles per row") {
-                Picker("Tiles per row", selection: Binding(get: { columns }, set: { columnsRaw = $0 })) {
-                    ForEach(KeyMetricPrefs.columnChoices, id: \.self) { Text(verbatim: "\($0)").tag($0) }
-                }
-            }
-            Toggle(isOn: $showsTimeline.animation(.snappy)) {
-                Text("Show the timeline").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
-            }
-            .tint(ForgeColor.accent)
-            if showsTimeline {
-                layoutChoice("Tiles start") {
-                    Picker("Tiles start", selection: $belowTimeline) {
-                        Text("Under the rings").tag(false)
-                        Text("After the timeline").tag(true)
-                    }
-                }
-            }
-        }
-    }
-
-    private func layoutChoice<Choice: View>(_ title: LocalizedStringKey, @ViewBuilder choice: () -> Choice) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(.footnote, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
-            choice().pickerStyle(.segmented).labelsHidden()
-        }
-    }
-
-    @ViewBuilder private func cell(_ w: ForgeTodayWidget) -> some View {
-        let content = ForgeTodayWidgetView(widget: w)
-            .frame(maxWidth: .infinity)
-        if editing {
-            content
-                .allowsHitTesting(false)
-                .overlay(alignment: .topLeading) {
-                    Button { withAnimation(.snappy) { store.remove(w.id) } } label: {
-                        Image(systemName: "minus.circle.fill").font(.title2)
-                            .symbolRenderingMode(.palette).foregroundStyle(.white, ForgeColor.secondary)
-                            .frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.plain)
-                    .offset(x: -14, y: -14)
-                    .accessibilityLabel(Text("Remove widget"))
-                }
-                .overlay(alignment: .bottomTrailing) {
-                    if w.kind == .measure && w.size != .wide {
-                        Button { withAnimation(.snappy) { store.toggleNumbersOnly(w.id) } } label: {
-                            Image(systemName: w.numbersOnly == true ? "chart.xyaxis.line" : "textformat.123")
-                                .font(.system(size: 12, weight: .semibold)).foregroundStyle(ForgeColor.onAccent)
-                                .frame(width: 28, height: 28).background(Circle().fill(ForgeColor.accent))
-                                .frame(width: 44, height: 44).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .offset(x: 6, y: 6)
-                        .accessibilityLabel(Text(w.numbersOnly == true ? "Show the line" : "Show the figure only"))
-                    }
-                }
-                .overlay(alignment: .topTrailing) {
-                    if w.resizable {
-                        Button { withAnimation(.snappy) { store.cycleSize(w.id) } } label: {
-                            Image(systemName: w.nextSize == .small ? "arrow.down.right.and.arrow.up.left.circle.fill" : "arrow.up.left.and.arrow.down.right.circle.fill")
-                                .font(.title2)
-                                .symbolRenderingMode(.palette).foregroundStyle(.white, ForgeColor.accent)
-                                .frame(width: 44, height: 44)
-                        }
-                        .buttonStyle(.plain)
-                        .offset(x: 14, y: -14)
-                        .accessibilityLabel(Text("Change size"))
-                    }
-                }
-                .contentShape(Rectangle())
-                // Held and dragged, a tile lifts; passing over another trades places with it at once, and the
-                // system scrolls the page at its edges.
-                .onDrag {
-                    dragged = w.id
-                    return NSItemProvider(object: w.id.uuidString as NSString)
-                }
-                .onDrop(of: [.text], delegate: ForgeWidgetDropDelegate(target: w.id, dragged: $dragged, store: store))
-                // Dragging is not the only way: VoiceOver and Switch Control move a widget by action.
-                .accessibilityAction(named: Text("Move earlier")) { store.shift(w.id, by: -1) }
-                .accessibilityAction(named: Text("Move later")) { store.shift(w.id, by: 1) }
-        } else {
-            // Held, a tile starts the editor; a plain tap still opens its page.
-            content
-                .highPriorityGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
-                    withAnimation(.snappy) { editing = true }
-                })
-                .accessibilityAction(named: Text("Customize Today")) { editing = true }
-        }
     }
 }
 
+struct ForgeTodayCards: View {
+    @ObservedObject private var store = ForgeTodayWidgetStore.shared
+    @State private var areaWidth: CGFloat = 0
+    @AppStorage(KeyMetricPrefs.columnsKey) private var columnsRaw = 0
+    @AppStorage(AppModel.cycleAwarenessKey) private var cycleEnabled = false
+    @EnvironmentObject private var profile: ProfileStore
+    @EnvironmentObject private var repo: Repository
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-/// Arranging Today's tiles: a tile carried over another takes its place at once, so the board rearranges under
-/// the finger rather than only where it is let go.
-struct ForgeWidgetDropDelegate: DropDelegate {
-    let target: UUID
-    @Binding var dragged: UUID?
-    let store: ForgeTodayWidgetStore
-
-    func dropEntered(info: DropInfo) {
-        guard let dragged, dragged != target else { return }
-        withAnimation(.snappy) { store.move(dragged, to: target) }
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
-
-    func performDrop(info: DropInfo) -> Bool {
-        dragged = nil
-        return true
+    var body: some View {
+        let shown = ForgeTodayWidget.cards(store.widgets, cycleEnabled: cycleEnabled, profile: profile, repo: repo)
+        let grid = ForgeTodayGrid(columns: KeyMetricPrefs.columns(columnsRaw), largeText: dynamicTypeSize.isAccessibilitySize)
+        if !shown.isEmpty {
+            VStack(alignment: .leading, spacing: NoopMetrics.todayTileGap) {
+                ForEach(Array(grid.rows(shown).enumerated()), id: \.offset) { _, row in
+                    HStack(alignment: .top, spacing: NoopMetrics.todayTileGap) {
+                        ForEach(row) { w in
+                            let width = grid.width(w, in: row, of: areaWidth, fixed: false)
+                            ForgeTodayWidgetView(widget: w)
+                                .frame(maxWidth: .infinity)
+                                .frame(width: width)
+                                .frame(maxWidth: width == nil ? .infinity : nil)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            // Measured on a frame that takes the whole proposal, so a tile's width never feeds back into it.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { ($0.size.width).rounded(.down) } action: { areaWidth = $0 }
+        }
     }
 }
 
@@ -1312,34 +1183,20 @@ struct ForgeMeasureWidget: View {
     @EnvironmentObject private var repo: Repository
     /// As stored, so a mass in kilograms. Only `leadFigure` reads these; everything else reads the scaled two below.
     /// Empty until the first read, or the last read of this measure in this run (`ForgeLastValues`, set in `init`).
-    @State private var storedValues: [Double]
-    @State private var storedPoints: [MeasureFacts.Point]
+    @State private var reading: ForgeMeasureReading
+    private var storedValues: [Double] { reading.values }
+    private var storedPoints: [MeasureFacts.Point] { reading.points }
     @State private var metric: MetricDescriptor?
     /// Not read here: it redraws the tile when the wearer changes their units.
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
     /// Which scale the skin-temperature tile is on, nil for every other measure. Skin temperature is the
     /// one measure whose stored column holds two different things (#622), so the tile cannot take its
     /// unit from the catalogue: it has to say which of the two it is showing.
-    @State private var skinKind: SkinTempDisplay.Kind?
-    @AppStorage(UnitPrefs.skinTempDisplayKey) private var skinTempDisplayRaw = ""
-    /// How much of today was calm, for the stress tile alone (`DaytimeStress.calmShare`).
-    @State private var calmShare: Double?
-    /// The goal for a measure whose goal is resolved rather than stored (protein, `FoodTargets.dayGoal`),
-    /// asked for in `load()` and handed to every reading below, so the tile never works one out itself.
-    @State private var resolvedTarget: Double?
+    private var skinKind: SkinTempDisplay.Kind? { reading.skinKind }
+    private var calmShare: Double? { reading.calmShare }
+    private var resolvedTarget: Double? { reading.resolvedTarget }
     /// The tile's own history has been read once (W2-7): until then an empty tile is loading, not empty.
     @State private var loaded: Bool
-
-    /// What one measure's read found, kept in memory so the tile built again draws it on its first frame.
-    private struct Kept {
-        let values: [Double]
-        let points: [MeasureFacts.Point]
-        let skinKind: SkinTempDisplay.Kind?
-        let calmShare: Double?
-        let resolvedTarget: Double?
-    }
-
-    private static func memoryKey(_ key: String) -> String { ForgeLastValues.dayKey("measure." + key) }
 
     init(key: String, source: String?, detailed: Bool = false, wide: Bool = false, numbersOnly: Bool = false) {
         self.key = key
@@ -1347,12 +1204,8 @@ struct ForgeMeasureWidget: View {
         self.detailed = detailed
         self.wide = wide
         self.numbersOnly = numbersOnly
-        let kept: Kept? = ForgeLastValues.value(Self.memoryKey(key))
-        _storedValues = State(initialValue: kept?.values ?? [])
-        _storedPoints = State(initialValue: kept?.points ?? [])
-        _skinKind = State(initialValue: kept?.skinKind)
-        _calmShare = State(initialValue: kept?.calmShare)
-        _resolvedTarget = State(initialValue: kept?.resolvedTarget)
+        let kept = ForgeMeasureReading.kept(key)
+        _reading = State(initialValue: kept ?? ForgeMeasureReading())
         _loaded = State(initialValue: kept != nil)
     }
     /// The wearer's calendar age, which the two ages measured in years are read against.
@@ -1373,10 +1226,7 @@ struct ForgeMeasureWidget: View {
     }
 
     /// This vital's shared reading and its night; nil for other measures and until the snapshot is resolved.
-    private var vitalReading: (reading: BodyVitalReading, recency: VitalReadout.Recency, todayKey: String)? {
-        guard let vitalKey, let snapshot = vitals.snapshot, let r = snapshot.reading(vitalKey) else { return nil }
-        return (r, snapshot.recency(vitalKey), snapshot.todayKey)
-    }
+    private var vitalReading: ForgeMeasureReading.Vital? { ForgeMeasureReading.vital(key, in: vitals) }
 
     /// Where this night vital lies in the wearer's own range. Nil on the typical adult range: a tile has no room to
     /// say that a range is not theirs yet, so it keeps the trend until enough nights are in.
@@ -1546,33 +1396,9 @@ struct ForgeMeasureWidget: View {
         }
     }
 
-    /// The figure the tile leads with. Skin temperature is formatted on the scale it is actually on, so a
-    /// wrist temperature reads "33.8" and a baseline move "+0.1" — never a deviation under a °C heading.
-    private func leadFigure(_ m: MetricDescriptor?) -> String? {
-        if vitalKey != nil {
-            // The shared reading, and only while its night is inside the carry window: past it the tile is blank
-            // with the date of its last reading under it, as on the Health tab.
-            guard let v = vitalReading, v.recency.showsValue, let value = v.reading.value else { return nil }
-            return v.reading.format(value)
-        }
-        if key == "stress" { return values.last.map { Self.stressWord($0) } }
-        if let kind = skinKind, let v = values.last {
-            return SkinTempDisplay.numberString(v, kind: kind, fahrenheit: Self.fahrenheit)
-        }
-        // Steps count a day that is still running: with nothing recorded today the tile says so instead of
-        // standing on yesterday's total under today's date (DX23876/noop#63).
-        if key == "steps", !Repository.isRunningDay(storedPoints.last?.day) { return nil }
-        return m.flatMap { ForgeFocusView.format(storedValues.last, $0) }
-    }
+    private func leadFigure(_ m: MetricDescriptor?) -> String? { reading.figure(key: key, metric: m, vital: vitalReading) }
 
-    /// Steps speak for themselves, and the word would crowd the number in a small tile; stress reads as a
-    /// word ("Medium"), and "/3" beside a word said nothing. Skin temperature names its own scale.
-    private func leadUnit(_ m: MetricDescriptor?) -> String {
-        if let v = vitalReading { return v.reading.unit }
-        if key == "steps" || key == "stress" { return "" }
-        if let kind = skinKind { return SkinTempDisplay.unitSymbol(kind: kind, fahrenheit: Self.fahrenheit) }
-        return m.map(ForgeFocusView.unit) ?? ""
-    }
+    private func leadUnit(_ m: MetricDescriptor?) -> String { reading.unit(key: key, metric: m, vital: vitalReading) }
 
     static var fahrenheit: Bool { ForgeToday.readerTemperatureUnit == .fahrenheit }
 
@@ -1621,12 +1447,8 @@ struct ForgeMeasureWidget: View {
 
     /// What the tile says under its figure over two columns: the measure's own fact first, and the
     /// usual-and-range line for the measures whose fact is not built yet, so nothing loses what it said.
-    /// Weight opens its own page (trend, forecast, dates, reports); every other measure opens its explorer.
     private func route(_ m: MetricDescriptor?) -> TabRoute {
-        key == "weight" ? .weight
-            : .metricSourced(key: m?.key ?? key,
-                             source: MetricCatalog.detailSource(key: m?.key ?? key,
-                                                                source: m?.source ?? source ?? Repository.whoopSource))
+        ForgeMeasureReading.route(key: key, metric: m, source: source)
     }
 
     private func caption(_ m: MetricDescriptor?) -> String? {
@@ -1859,7 +1681,7 @@ struct ForgeMeasureWidget: View {
     }
 
     /// The short names the Liquid Today tiles use: a catalog title is cut off in a row of three.
-    private static func shortTitle(_ key: String) -> String? {
+    static func shortTitle(_ key: String) -> String? {
         switch key {
         case "hrv": return "HRV"
         case "rhr": return String(localized: "Rest HR")
@@ -1888,42 +1710,69 @@ struct ForgeMeasureWidget: View {
         }
     }
 
-    /// The preferred source first, then any other source of the same measure that has data.
     private func load() async {
+        let found = await ForgeMeasureReading.read(key: key, repo: repo, profile: profile)
+        // A read cut short by a newer one leaves the tile loading.
+        guard !Task.isCancelled else { return }
+        metric = ForgeWidgetMeasures.descriptor(key, source)
+        reading = found
+        loaded = true
+    }
+}
+
+/// What one measure's read found, and how it is written: the one reading of the measure tile and of Today's
+/// "Against your usual" rows, so they cannot show a figure differently. Kept in memory (`ForgeLastValues`) so
+/// either draws it on its first frame.
+struct ForgeMeasureReading {
+    /// As stored, so a mass in kilograms.
+    var values: [Double] = []
+    var points: [MeasureFacts.Point] = []
+    /// Which scale a skin temperature is on, nil for every other measure.
+    var skinKind: SkinTempDisplay.Kind? = nil
+    /// How much of today was calm, for stress alone (`DaytimeStress.calmShare`).
+    var calmShare: Double? = nil
+    /// The goal for a measure whose goal is resolved rather than stored (protein, `FoodTargets.dayGoal`).
+    var resolvedTarget: Double? = nil
+
+    typealias Vital = (reading: BodyVitalReading, recency: VitalReadout.Recency, todayKey: String)
+
+    @MainActor static func vital(_ key: String, in vitals: ForgeVitalsReadout) -> Vital? {
+        guard let vitalKey = ForgeVitalsReadout.readingKey(forMeasure: key), let snapshot = vitals.snapshot,
+              let r = snapshot.reading(vitalKey) else { return nil }
+        return (r, snapshot.recency(vitalKey), snapshot.todayKey)
+    }
+
+    private static func memoryKey(_ key: String) -> String { ForgeLastValues.dayKey("measure." + key) }
+
+    @MainActor static func kept(_ key: String) -> ForgeMeasureReading? { ForgeLastValues.value(memoryKey(key)) }
+
+    /// The preferred source first, then any other source of the same measure that has data. What was read is
+    /// kept for the next build, unless a newer read cut this one short.
+    @MainActor static func read(key: String, repo: Repository, profile: ProfileStore) async -> ForgeMeasureReading {
         // One door for every measure (`StoreReader.tileHistory`), and Android reads through the same one:
         // the step resolver for steps, one skin-temperature scale, the gallery's source then any other
         // catalogue source for the rest. The days travel with the values, because the facts line asks when
         // something was last recorded, not only what it was (`MeasureFacts`).
-        // Read once, whichever way this returns; a read cut short by a newer one leaves the tile loading. What was
-        // read is kept for the next build of the tile.
-        defer {
-            if !Task.isCancelled {
-                loaded = true
-                ForgeLastValues.keep(Kept(values: storedValues, points: storedPoints, skinKind: skinKind,
-                                          calmShare: calmShare, resolvedTarget: resolvedTarget),
-                                     Self.memoryKey(key))
-            }
-        }
-        metric = ForgeWidgetMeasures.descriptor(key, source)
-        let prefer = SkinTempDisplay.Kind(rawValue: skinTempDisplayRaw) ?? .absolute
+        var out = ForgeMeasureReading()
+        let prefer = SkinTempDisplay.Kind(rawValue: UserDefaults.standard.string(forKey: UnitPrefs.skinTempDisplayKey) ?? "")
+            ?? .absolute
         let history = await repo.tileHistory(key: key, days: TileMeasures.windowDays(forKey: key),
                                             skinTempPrefer: prefer)
-        skinKind = history.skinKind
+        out.skinKind = history.skinKind
+        out.values = history.values
+        out.points = history.points
         if key == "sleep_total_min" {
             // The latest night from the resolver the Sleep tab, the timeline and the Last night card read,
             // so the tile cannot print another figure for the night they all show.
             let s = await ForgeRecentSleep.withLatestNight(history.points.map { (day: $0.day, value: $0.value) }, repo: repo)
-            storedValues = s.map(\.value)
-            storedPoints = s.map { .init(day: $0.day, value: $0.value) }
-            return
+            out.values = s.map(\.value)
+            out.points = s.map { .init(day: $0.day, value: $0.value) }
         }
-        storedValues = history.values
-        storedPoints = history.points
         if MeasureFacts.resolvesItsTarget(forKey: key) {
             // Protein's goal is the day's macro goal, which only the goal resolver can answer. Asked
             // through the SAME reading the Nutrition tile loads, so the two tiles beside each other on
             // Today cannot name different protein goals.
-            resolvedTarget = await ForgeNutritionReading.load(repo: repo, profile: profile)?.proteinGoal
+            out.resolvedTarget = await ForgeNutritionReading.load(repo: repo, profile: profile)?.proteinGoal
         }
         if key == "stress" {
             // Over two columns stress says how much of today was calm (owner's table, 2026-11-19): a daily
@@ -1932,8 +1781,48 @@ struct ForgeMeasureWidget: View {
             let hours = await StressDayCurve.today(repo: repo,
                                                    personalBaseline: PuffinExperiment.stressPersonalBaselineEnabled)?
                 .result.hours
-            calmShare = DaytimeStress.calmShare(hours ?? [])
+            out.calmShare = DaytimeStress.calmShare(hours ?? [])
         }
+        if !Task.isCancelled { ForgeLastValues.keep(out, memoryKey(key)) }
+        return out
+    }
+
+    /// The figure a tile leads with. Skin temperature is formatted on the scale it is actually on, so a
+    /// wrist temperature reads "33.8" and a baseline move "+0.1" — never a deviation under a °C heading.
+    @MainActor func figure(key: String, metric: MetricDescriptor?, vital: Vital?) -> String? {
+        if ForgeVitalsReadout.readingKey(forMeasure: key) != nil {
+            // The shared reading, and only while its night is inside the carry window: past it the tile is blank
+            // with the date of its last reading under it, as on the Health tab.
+            guard let v = vital, v.recency.showsValue, let value = v.reading.value else { return nil }
+            return v.reading.format(value)
+        }
+        if key == "stress" { return values.last.map { ForgeMeasureWidget.stressWord($0) } }
+        if let kind = skinKind, let v = values.last {
+            return SkinTempDisplay.numberString(v, kind: kind, fahrenheit: ForgeMeasureWidget.fahrenheit)
+        }
+        // Steps count a day that is still running: with nothing recorded today the tile says so instead of
+        // standing on yesterday's total under today's date (DX23876/noop#63).
+        if key == "steps", !Repository.isRunningDay(points.last?.day) { return nil }
+        return metric.flatMap { ForgeFocusView.format(values.last, $0) }
+    }
+
+    /// Steps speak for themselves, and the word would crowd the number in a small tile; stress reads as a
+    /// word ("Medium"), and "/3" beside a word said nothing. Skin temperature names its own scale.
+    @MainActor func unit(key: String, metric: MetricDescriptor?, vital: Vital?) -> String {
+        if let v = vital { return v.reading.unit }
+        if key == "steps" || key == "stress" { return "" }
+        if let kind = skinKind {
+            return SkinTempDisplay.unitSymbol(kind: kind, fahrenheit: ForgeMeasureWidget.fahrenheit)
+        }
+        return metric.map(ForgeFocusView.unit) ?? ""
+    }
+
+    /// Weight opens its own page (trend, forecast, dates, reports); every other measure opens its explorer.
+    static func route(key: String, metric: MetricDescriptor?, source: String?) -> TabRoute {
+        key == "weight" ? .weight
+            : .metricSourced(key: metric?.key ?? key,
+                             source: MetricCatalog.detailSource(key: metric?.key ?? key,
+                                                                source: metric?.source ?? source ?? Repository.whoopSource))
     }
 }
 
@@ -2316,12 +2205,13 @@ struct ForgeWidgetGallery: View {
                 // is a list nobody reads to the end.
                 ForEach(ForgeWidgetMeasures.sections) { group in
                     Section {
-                        ForEach(group.measures) { m in
+                        // The time asleep is the page's own Sleep row.
+                        ForEach(group.measures.filter { $0.key != "sleep_total_min" }) { m in
                             if let d = ForgeWidgetMeasures.descriptor(m.key, m.source) {
                                 row(symbol: d.icon, title: d.title,
                                     subtitle: ForgeTodayWidget.wholeRowMeasures.contains(m.key)
                                         ? String(localized: "Wide · its thirty days")
-                                        : String(localized: "Small · the latest value and its month")) {
+                                        : String(localized: "A row · against your usual")) {
                                     store.add(.init(kind: .measure, key: m.key, source: m.source))
                                 }
                             }
@@ -2349,8 +2239,6 @@ struct ForgeWidgetGallery: View {
                         row(symbol: "hourglass", title: "AgeLess",
                             subtitle: String(localized: "Wide · your AgeLess age on the age line")) { store.add(.init(kind: .ageless, wide: true)) }
                     }
-                    row(symbol: "moon.fill", title: String(localized: "Last night"),
-                        subtitle: String(localized: "Wide · hours asleep and bedtime")) { store.add(.init(kind: .lastNight)) }
                     row(symbol: "bed.double.fill", title: String(localized: "Sleep duration"),
                         subtitle: String(localized: "Wide · seven nights against your usual")) { store.add(.init(kind: .sleepWeek)) }
                     row(symbol: "calendar", title: String(localized: "This week's plan"),
@@ -2361,32 +2249,22 @@ struct ForgeWidgetGallery: View {
                         row(symbol: "bubble.left.fill", title: String(localized: "Coach note"),
                             subtitle: String(localized: "Wide · the coach's latest line")) { store.add(.init(kind: .coachNote)) }
                     }
-                    row(symbol: "moon.stars.fill", title: String(localized: "Tonight"),
-                        subtitle: String(localized: "Wide · bedtime for a full night and the alarm")) { store.add(.init(kind: .tonight)) }
-                    row(symbol: "dumbbell.fill", title: String(localized: "Next session"),
-                        subtitle: String(localized: "Wide · your next planned routine, ready to start")) { store.add(.init(kind: .nextSession)) }
                     row(symbol: "chart.line.uptrend.xyaxis", title: String(localized: "What changed"),
                         subtitle: String(localized: "Wide · this week against last, in a word")) { store.add(.init(kind: .changes)) }
                     row(symbol: "lightbulb.fill", title: String(localized: "What works"),
                         subtitle: String(localized: "Wide · the habit that moves your Charge most")) { store.add(.init(kind: .whatWorks)) }
                     row(symbol: "wind", title: String(localized: "Breathe"),
                         subtitle: String(localized: "Small · two calm minutes, one tap away")) { store.add(.init(kind: .breathe)) }
-                    row(symbol: "battery.75percent", title: String(localized: "Strap"),
-                        subtitle: String(localized: "Small · battery and last sync")) { store.add(.init(kind: .strap)) }
                     if cycleEnabled, ForgeCycleAudience.applies(sex: profile.sex, bodyFormulaSex: profile.bodyFormulaSex) {
                         row(symbol: "drop.fill", title: String(localized: "Cycle"),
                             subtitle: String(localized: "Wide · cycle day and phase")) { store.add(.init(kind: .cycle)) }
                     }
-                    row(symbol: "sparkles", title: String(localized: "Momentum"),
-                        subtitle: String(localized: "Wide · what matters most right now")) { store.add(.init(kind: .momentum)) }
                     row(symbol: "drop.fill", title: String(localized: "Hydration"),
                         subtitle: String(localized: "Small · water today against your goal")) { store.add(.init(kind: .water)) }
                     row(symbol: "heart.fill", title: String(localized: "Live heart rate"),
                         subtitle: String(localized: "Small · a heart beating with your pulse")) { store.add(.init(kind: .liveHeart)) }
                     row(symbol: "waveform.path.ecg", title: String(localized: "Live heart rate"),
                         subtitle: String(localized: "Wide · your heart rate as a curve")) { store.add(.init(kind: .liveHeart, wide: true)) }
-                    row(symbol: "heart.text.square.fill", title: String(localized: "Heart rate through the day"),
-                        subtitle: String(localized: "Wide · the whole day, with sleep and workouts")) { store.add(.init(kind: .dayHeart)) }
                 } header: { Text("Cards") }
             }
             .scrollContentBackground(.hidden)

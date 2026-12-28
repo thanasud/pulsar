@@ -26,6 +26,9 @@ enum ForgeRoute: Hashable, Codable {
     case workouts
     case weekPlan
     case search
+    /// Today's whole timeline, and the page that moves, removes and adds what Today shows.
+    case dayLog
+    case arrangeToday
     /// The redesigned AgeLess page. Routing this case to `AgeLessScreen()` restores the shipped page.
     case ageless
     /// Each vital on its band against the wearer's usual (it was the Health tab's "Heart and vitals" area page).
@@ -76,6 +79,8 @@ extension View {
             case .workouts: ForgeWorkoutsView()
             case .weekPlan: ForgeWeekPlanView(onAsk: onAsk)
             case .search: ForgeSearchView()
+            case .dayLog: ForgeDayLogPage()
+            case .arrangeToday: ForgeTodayArrange()
             case .ageless: ForgeAgeLessView()
             case .vitalBands: ForgeVitalBandsPage()
             case .strengthSession(let id): ForgeStrengthSessionHost(workoutId: id)

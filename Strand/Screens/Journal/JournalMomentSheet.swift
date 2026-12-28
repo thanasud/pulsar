@@ -375,7 +375,7 @@ struct JournalMomentSheet: View {
             if coffee.cups == 0, let coffeeDay { memory.recordNotYet(id: "caffeine", day: coffeeDay) }
             if answered || cups > 0 {
                 memory.recordClosed(slot: slot, answered: true, at: now)
-            } else if setAside || coffee.cups == 0 {
+            } else if setAside || coffee.cups == 0 || window.byHand {
                 memory.lastClosedTs = now
             } else {
                 memory.recordClosed(slot: slot, answered: false, at: now)

@@ -228,10 +228,8 @@ struct ForgeBackground: View {
     let tab: ForgeTab
     /// A page's own wash in place of its tab's (Energy's amber).
     var wash: Color? = nil
-    /// Only Today's own page carries the motif; everything pushed from it takes the area's colour.
-    var showsMotif = false
-    @AppStorage(SceneBackgroundPrefs.enabledKey) private var sky = ForgeDesignPrefs.skyDefaultInNewDesign
-    @AppStorage(SkyBehindCardsPrefs.enabledKey) private var behindCards = false
+    /// Today's own page is the plain canvas, without the wearer's photo.
+    var showsPhoto = true
     @ObservedObject private var photo = BackgroundImageStore.shared
     @AppStorage(NoopVisualStyle.ForgeColorProfile.storageKey) private var profileRaw = NoopVisualStyle.ForgeColorProfile.colorful.rawValue
 
@@ -239,19 +237,14 @@ struct ForgeBackground: View {
         ZStack(alignment: .top) {
             ForgeColor.canvas
             // Ember's sand is not one flat tone: morning light from the top, a deeper sand toward the bottom.
-            if NoopVisualStyle.ForgeColorProfile.resolve(profileRaw) == .ember && !photo.isActive {
+            if NoopVisualStyle.ForgeColorProfile.resolve(profileRaw) == .ember && !(photo.isActive && showsPhoto) {
                 ForgeEmberAtmosphere()
             }
-            if photo.isActive {
-                // Today's own page keeps the photo clear; every other page veils it for its text.
-                BackgroundImageBackdrop(veil: !showsMotif)
-            } else if sky && showsMotif && behindCards {
-                // Behind every card the scene stays put; at its default height it scrolls with the page
-                // instead (`ForgeScrollingMotif`), so the timeline below the rings sits on the quiet canvas.
-                ForgeTodayMotif()
+            if photo.isActive && showsPhoto {
+                BackgroundImageBackdrop(veil: true)
             }
             // Otherwise the plain system canvas, Apple's grouped grey or black: the colour belongs to the
-            // content, not to a wash behind every page. A photo or the sky is the opt-in backdrop.
+            // content, not to a wash behind every page. A photo is the opt-in backdrop.
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
@@ -274,9 +267,10 @@ struct ForgeEmberAtmosphere: View {
 
 /// The band under the status bar on a tab's own page: the page's own backdrop again, shown over the status
 /// bar's height and fading out just under it, so cards scrolled up stop under the clock instead of running
-/// through it. Today keeps its own edges (`ForgeTodayEdges`), drawn the same way.
+/// through it.
 struct ForgeStatusBarScrim: View {
     let tab: ForgeTab
+    var showsPhoto = true
     /// How far below the status bar the backdrop fades out.
     private static let fade: CGFloat = 10
 
@@ -284,7 +278,7 @@ struct ForgeStatusBarScrim: View {
         // The status bar's height comes from the window: a view that ignores the safe area, as this one must
         // to reach the top edge, is told an inset of zero.
         let top = Self.statusBarHeight
-        ForgeBackground(tab: tab)
+        ForgeBackground(tab: tab, showsPhoto: showsPhoto)
             .mask(alignment: .top) {
                 LinearGradient(stops: [.init(color: .black, location: 0),
                                        .init(color: .black, location: top / max(top + Self.fade, 1)),
@@ -543,6 +537,8 @@ struct ForgeLargeHeader<Trailing: View>: View {
     /// Today's header (owner 2026-11-28): the date and the wearer's status on a line of their own under the title,
     /// the status tappable (`ForgeStatusChip`).
     var showsStatus = false
+    /// The strap's ring while it needs attention; Today leaves it to Devices and the strap warning card.
+    var showsBattery = true
     let onProfile: () -> Void
     @ViewBuilder var trailing: () -> Trailing
 
@@ -572,7 +568,7 @@ struct ForgeLargeHeader<Trailing: View>: View {
             Spacer(minLength: 8)
             // Only while it needs attention (owner 2026-11-28): a strap that is not connected or will not last the
             // night. The level inside the ring, the size of the other controls.
-            ForgeHeaderBattery()
+            if showsBattery { ForgeHeaderBattery() }
             trailing()
             // A gear rather than the wearer's picture (owner 2026-12-06): the page it opens holds the settings, and
             // a gear is where people look for them.

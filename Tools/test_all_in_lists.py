@@ -50,8 +50,22 @@ class AllInLists(unittest.TestCase):
         ios = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "StrandiOS/Forge").rglob("*.swift"))
         android = "".join(p.read_text(encoding="utf-8") for p in FORGE.glob("*.kt"))
         for tab in ("today", "training", "nutrition", "sleep", "health"):
-            self.assertIn(f"ForgeAllIn.groups(.{tab}", ios)
+            if tab != "today":
+                self.assertIn(f"ForgeAllIn.groups(.{tab}", ios)
             self.assertRegex(android, rf"ForgeAllInFooter\(\s*AllInTab\.{tab}\b")
+
+    def test_the_iphones_today_still_opens_every_page_of_its_list(self):
+        """Since 13.5.0 the iPhone's Today has a short list of its own at its foot, so each row of the table is opened there,
+        by the score, or by the bell."""
+        rows = re.search(r"case \.today:\s+return \[Group\((.*?)\]\)\]", read("Strand/Data/AppPages.swift"), re.S)[1]
+        hero = read("StrandiOS/Forge/ForgeTodayHero.swift")
+        links = hero[hero.index("struct ForgeTodayLinks"):]
+        today = read("StrandiOS/Forge/ForgeTodayView.swift") + hero
+        opened = {"charge": "ForgeRoute.charge" in today, "momentum": "MoreDestination.momentum" in links,
+                  "messages": "ForgeBellButton()" in today,
+                  "arrangeToday": "ForgeRoute.arrangeToday" in links}
+        self.assertEqual(set(re.findall(r"Row\(id: \.(\w+)", rows)), set(opened))
+        self.assertEqual([page for page, there in opened.items() if not there], [])
 
     def test_an_android_overlay_page_can_open_another_tab(self):
         """The host draws overlay pages outside the place that opened them, so the tab switch has to be handed over."""

@@ -405,6 +405,72 @@ final class JournalMomentTests: XCTestCase {
         XCTAssertEqual(qs[2].id, "caffeine")
     }
 
+    // MARK: - Coffee open (the windows and Today's row)
+
+    private func coffee(hour: Int, settings: [JournalBehaviourSetting]? = nil,
+                        observations: [JournalObservation] = [], memory: JournalMoment.Memory = .init(),
+                        logged: Bool = false, hasHistory: Bool = true) -> Bool {
+        JournalMoment.coffeeOpen(
+            page: emptyPage(day: today, settings: settings ?? on("caffeine"), observations: observations),
+            memory: memory, caffeineLogged: logged, hasHistory: hasHistory, minuteOfDay: hour * 60)
+    }
+
+    private var noCoffee: [JournalObservation] {
+        [JournalObservation(day: today, behaviourId: "caffeine", answer: false, provenance: .wearer)]
+    }
+
+    func testCoffeeOpenFromNoonForAWearerWhoIsAsked() {
+        XCTAssertFalse(coffee(hour: 11))
+        XCTAssertTrue(coffee(hour: 12))
+        XCTAssertTrue(coffee(hour: 18))
+        XCTAssertFalse(coffee(hour: 13, hasHistory: false))
+        for never in [JournalAskWhen.whenItHappens, .morning] {
+            XCTAssertFalse(coffee(hour: 22, settings: [JournalBehaviourSetting(
+                id: "caffeine", askWhen: never.rawValue, active: true, updatedTs: 1)]))
+        }
+        XCTAssertFalse(coffee(hour: 22, settings: [JournalBehaviourSetting(id: "caffeine", active: false, updatedTs: 1)]))
+        let evening = [JournalBehaviourSetting(id: "caffeine", askWhen: JournalAskWhen.evening.rawValue,
+                                               active: true, updatedTs: 1)]
+        XCTAssertFalse(coffee(hour: 13, settings: evening))
+        XCTAssertTrue(coffee(hour: 21, settings: evening))
+    }
+
+    func testCoffeeClosedOnceAnsweredOrLogged() {
+        XCTAssertFalse(coffee(hour: 13, observations: noCoffee))
+        XCTAssertFalse(coffee(hour: 22, observations: noCoffee))
+        XCTAssertFalse(coffee(hour: 13, logged: true))
+        XCTAssertFalse(coffee(hour: 22, logged: true))
+    }
+
+    func testCoffeeNotYetWaitsForTheEvening() {
+        var memory = JournalMoment.Memory()
+        memory.recordNotYet(id: "caffeine", day: today)
+        XCTAssertFalse(coffee(hour: 13, memory: memory))
+        XCTAssertFalse(coffee(hour: 20, memory: memory))
+        XCTAssertTrue(coffee(hour: 21, memory: memory))
+    }
+
+    func testCoffeeNotYetThenNoIsNotAskedAgain() {
+        var memory = JournalMoment.Memory()
+        memory.recordNotYet(id: "caffeine", day: today)
+        XCTAssertFalse(coffee(hour: 22, observations: noCoffee, memory: memory))
+        let ask = JournalMoment.due(
+            now: at(25, 22), journalDay: today, calendarDay: today,
+            pageToday: emptyPage(day: today, settings: on("caffeine"), observations: noCoffee),
+            pageYesterday: emptyPage(day: yesterday), unrated: nil, effects: [], memory: memory, isBusy: false,
+            hasHistory: true, sleepAnswered: false, calendar: calendar)
+        XCTAssertFalse(ask?.questions.contains { $0.id == "caffeine" } ?? false)
+    }
+
+    func testEveningDoesNotAskCoffeeLoggedElsewhere() {
+        let ask = JournalMoment.due(
+            now: at(25, 22), journalDay: today, calendarDay: today,
+            pageToday: emptyPage(day: today, settings: on("caffeine")),
+            pageYesterday: emptyPage(day: yesterday), unrated: nil, effects: [], memory: .init(), isBusy: false,
+            hasHistory: true, sleepAnswered: false, caffeineLoggedToday: true, calendar: calendar)
+        XCTAssertFalse(ask?.questions.contains { $0.id == "caffeine" } ?? false)
+    }
+
     private func due(_ now: Date, today settings: [JournalBehaviourSetting] = [],
                      yesterday before: [JournalBehaviourSetting] = [], unrated: JournalMoment.WorkoutAsk? = nil,
                      memory: JournalMoment.Memory = .init()) -> JournalMoment.Ask? {

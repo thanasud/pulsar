@@ -140,6 +140,9 @@ struct MomentumView: View {
                         Button(action.title) { onAction(action.destination) }
                             .buttonStyle(.noopSecondary)
                     }
+                    #if os(iOS)
+                    MomentumDoneButton(kind: m.kind)
+                    #endif
                     // A question about this row takes the row's own words and figures along
                     // (`MomentumCoachContext`), so the coach answers about what the reader just opened.
                     CoachCardButton(context: MomentumCoachContext.card(m))
@@ -383,6 +386,24 @@ struct MomentumView: View {
 
     private func tint(_ m: MomentumMessage) -> Color { MomentumTint.color(for: m.tone) }
 }
+
+#if os(iOS)
+/// Ticks a message off for today: Today's Momentum row then names the next one. The page keeps the row.
+private struct MomentumDoneButton: View {
+    let kind: MomentumKind
+    @AppStorage(MomentumDoneToday.key) private var raw = ""
+
+    var body: some View {
+        let day = Repository.logicalDayKey(Date())
+        let done = MomentumDoneToday.isDone(kind, raw: raw, day: day)
+        Button { raw = MomentumDoneToday.raw(adding: kind, to: raw, day: day) } label: {
+            Label("Done", systemImage: done ? "checkmark.circle.fill" : "circle")
+        }
+        .buttonStyle(.noopSecondary)
+        .disabled(done)
+    }
+}
+#endif
 
 // MARK: - Swipe to hide
 
