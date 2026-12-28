@@ -46,7 +46,8 @@ struct ForgeBedtimeRegularityCard: View {
                     Text("Your usual bedtime shows once enough nights are recorded.")
                         .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("\(max(1, BedtimeRegularity.minimumNights - shown.nightsRecorded)) nights to go")
+                    let left = max(1, BedtimeRegularity.minimumNights - shown.nightsRecorded)
+                    Text(left == 1 ? "1 night to go" : "\(left) nights to go")
                         .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.restInk)
                 }
                 .accessibilityElement(children: .combine)
@@ -91,7 +92,7 @@ struct ForgeBedtimeRegularityCard: View {
     private static func clockText(_ minute: Int) -> String {
         let start = Calendar.current.startOfDay(for: Date())
         let date = Calendar.current.date(byAdding: .minute, value: minute, to: start) ?? start
-        return date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(AppLanguage.activeLocale))
+        return date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(AppClock.formattingLocale))
     }
 
     @ViewBuilder private func content(_ s: BedtimeRegularity.Summary, week: [Slot]) -> some View {

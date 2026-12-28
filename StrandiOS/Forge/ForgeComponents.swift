@@ -271,12 +271,16 @@ extension ForgeTabHero where Accessory == EmptyView {
 /// HRV that rose both "help", so an arrow up or down would contradict one of them.
 struct ForgeDirection: View {
     let delta: Int
+    /// The value sits inside the usual band, so it is normal even when the score contribution is not zero.
+    var inUsualRange = false
 
     var body: some View {
-        let (icon, word, color): (String, String, Color) = delta > 0
+        let (icon, word, color): (String, String, Color) = inUsualRange
+            ? ("circle", String(localized: "normal"), ForgeColor.secondary)
+            : delta > 0
             ? ("checkmark.circle.fill", String(localized: "helps"), ForgeColor.chargeInk)
             : delta < 0 ? ("minus.circle.fill", String(localized: "holds back"), ForgeColor.effortInk)
-                        : ("circle", String(localized: "neutral"), ForgeColor.secondary)
+                        : ("circle", String(localized: "no effect"), ForgeColor.secondary)
         HStack(spacing: 4) {
             Image(systemName: icon).font(.system(.footnote, weight: .semibold))
             Text(word).font(.system(.footnote, weight: .semibold))
@@ -395,6 +399,31 @@ extension View {
             }
         } else {
             onAppear(perform: action)
+        }
+    }
+}
+
+extension View {
+    /// `.task(id:)` for a tab's page: a hidden tab reads nothing until it is shown (SP), and coming back to it
+    /// with nothing changed reads nothing again.
+    func forgeShownTask<ID: Equatable>(id: ID, _ action: @escaping @MainActor () async -> Void) -> some View {
+        modifier(ForgeShownTask(id: id, action: action))
+    }
+}
+
+private struct ForgeShownTask<ID: Equatable>: ViewModifier {
+    let id: ID
+    let action: @MainActor () async -> Void
+    @Environment(\.dashboardIsActive) private var isActive
+    @State private var done: ID?
+
+    private struct Key: Equatable { let id: ID; let isActive: Bool }
+
+    func body(content: Content) -> some View {
+        content.task(id: Key(id: id, isActive: isActive)) {
+            guard isActive, done != id else { return }
+            await action()
+            if !Task.isCancelled { done = id }
         }
     }
 }

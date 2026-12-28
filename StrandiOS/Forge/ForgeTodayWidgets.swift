@@ -975,7 +975,8 @@ struct ForgeDietGoalWidget: View {
 
     private func load() async {
         // A plan that hides weight and numbers keeps them off Today too.
-        guard let plan = DietPlan.decode(planRaw), !plan.hideNumbers else {
+        guard let plan = WeightTrackerPreparation.planWithGoalWeight(DietPlan.decode(planRaw), goals: CoachGoalStore.shared),
+              !plan.hideNumbers else {
             progress = nil
             ForgeLastValues.keep(nil as DietProgress.Progress?, ForgeLastValues.dayKey("dietGoal.progress"))
             return
@@ -2053,7 +2054,7 @@ struct ForgeLastWorkoutWidget: View {
     private static func when(_ row: WorkoutRow) -> String {
         let start = Date(timeIntervalSince1970: TimeInterval(row.startTs))
         return WorkoutDayText.text(start) + " "
-            + start.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale))
+            + start.formatted(.dateTime.hour().minute().locale(AppClock.formattingLocale))
     }
 }
 
@@ -2211,60 +2212,59 @@ struct ForgeWidgetGallery: View {
                                 row(symbol: d.icon, title: d.title,
                                     subtitle: ForgeTodayWidget.wholeRowMeasures.contains(m.key)
                                         ? String(localized: "Wide · its thirty days")
-                                        : String(localized: "A row · against your usual")) {
-                                    store.add(.init(kind: .measure, key: m.key, source: m.source))
-                                }
+                                        : String(localized: "A row · against your usual"),
+                                    widget: .init(kind: .measure, key: m.key, source: m.source))
                             }
                         }
                     } header: { Text(verbatim: ForgeWidgetMeasures.title(group.section)) }
                 }
                 Section {
                     row(symbol: "chart.bar.fill", title: String(localized: "Training load"),
-                        subtitle: String(localized: "Wide · both lanes against your usual")) { store.add(.init(kind: .trainingLoad)) }
+                        subtitle: String(localized: "Wide · both lanes against your usual"), widget: .init(kind: .trainingLoad))
                     row(symbol: "flag.fill", title: String(localized: "Goals"),
-                        subtitle: String(localized: "Wide · this week's goals")) { store.add(.init(kind: .goals)) }
+                        subtitle: String(localized: "Wide · this week's goals"), widget: .init(kind: .goals))
                     row(symbol: "flame.fill", title: String(localized: "Energy"),
-                        subtitle: String(localized: "Wide · what you burned today and its parts")) { store.add(.init(kind: .energy)) }
+                        subtitle: String(localized: "Wide · what you burned today and its parts"), widget: .init(kind: .energy))
                     // Offered only once something has been eaten, as the cycle card is offered only to the
                     // people it is for: an empty Nutrition tile is a goal with nothing to weigh against it.
                     if foodLogged {
                         row(symbol: "fork.knife", title: String(localized: "Nutrition"),
-                            subtitle: String(localized: "Small · what is left of today")) { store.add(.init(kind: .nutrition)) }
+                            subtitle: String(localized: "Small · what is left of today"), widget: .init(kind: .nutrition))
                     }
                     row(symbol: "figure.run", title: String(localized: "Latest workout"),
-                        subtitle: String(localized: "Wide · your last session and its Effort")) { store.add(.init(kind: .lastWorkout)) }
+                        subtitle: String(localized: "Wide · your last session and its Effort"), widget: .init(kind: .lastWorkout))
                     if healthspanEnabled {
                         row(symbol: "hourglass", title: "AgeLess",
-                            subtitle: String(localized: "Small · your AgeLess age")) { store.add(.init(kind: .ageless)) }
+                            subtitle: String(localized: "Small · your AgeLess age"), widget: .init(kind: .ageless))
                         row(symbol: "hourglass", title: "AgeLess",
-                            subtitle: String(localized: "Wide · your AgeLess age on the age line")) { store.add(.init(kind: .ageless, wide: true)) }
+                            subtitle: String(localized: "Wide · your AgeLess age on the age line"), widget: .init(kind: .ageless, wide: true))
                     }
                     row(symbol: "bed.double.fill", title: String(localized: "Sleep duration"),
-                        subtitle: String(localized: "Wide · seven nights against your usual")) { store.add(.init(kind: .sleepWeek)) }
+                        subtitle: String(localized: "Wide · seven nights against your usual"), widget: .init(kind: .sleepWeek))
                     row(symbol: "calendar", title: String(localized: "This week's plan"),
-                        subtitle: String(localized: "Wide · done and planned days")) { store.add(.init(kind: .weekPlan)) }
+                        subtitle: String(localized: "Wide · done and planned days"), widget: .init(kind: .weekPlan))
                     row(symbol: "mountain.2.fill", title: String(localized: "Way to your goal"),
-                        subtitle: String(localized: "Wide · how far your diet plan has come")) { store.add(.init(kind: .dietGoal)) }
+                        subtitle: String(localized: "Wide · how far your diet plan has come"), widget: .init(kind: .dietGoal))
                     if coachFeatureEnabled {
                         row(symbol: "bubble.left.fill", title: String(localized: "Coach note"),
-                            subtitle: String(localized: "Wide · the coach's latest line")) { store.add(.init(kind: .coachNote)) }
+                            subtitle: String(localized: "Wide · the coach's latest line"), widget: .init(kind: .coachNote))
                     }
                     row(symbol: "chart.line.uptrend.xyaxis", title: String(localized: "What changed"),
-                        subtitle: String(localized: "Wide · this week against last, in a word")) { store.add(.init(kind: .changes)) }
+                        subtitle: String(localized: "Wide · this week against last, in a word"), widget: .init(kind: .changes))
                     row(symbol: "lightbulb.fill", title: String(localized: "What works"),
-                        subtitle: String(localized: "Wide · the habit that moves your Charge most")) { store.add(.init(kind: .whatWorks)) }
+                        subtitle: String(localized: "Wide · the habit that moves your Charge most"), widget: .init(kind: .whatWorks))
                     row(symbol: "wind", title: String(localized: "Breathe"),
-                        subtitle: String(localized: "Small · two calm minutes, one tap away")) { store.add(.init(kind: .breathe)) }
+                        subtitle: String(localized: "Small · two calm minutes, one tap away"), widget: .init(kind: .breathe))
                     if cycleEnabled, ForgeCycleAudience.applies(sex: profile.sex, bodyFormulaSex: profile.bodyFormulaSex) {
                         row(symbol: "drop.fill", title: String(localized: "Cycle"),
-                            subtitle: String(localized: "Wide · cycle day and phase")) { store.add(.init(kind: .cycle)) }
+                            subtitle: String(localized: "Wide · cycle day and phase"), widget: .init(kind: .cycle))
                     }
                     row(symbol: "drop.fill", title: String(localized: "Hydration"),
-                        subtitle: String(localized: "Small · water today against your goal")) { store.add(.init(kind: .water)) }
+                        subtitle: String(localized: "Small · water today against your goal"), widget: .init(kind: .water))
                     row(symbol: "heart.fill", title: String(localized: "Live heart rate"),
-                        subtitle: String(localized: "Small · a heart beating with your pulse")) { store.add(.init(kind: .liveHeart)) }
+                        subtitle: String(localized: "Small · a heart beating with your pulse"), widget: .init(kind: .liveHeart))
                     row(symbol: "waveform.path.ecg", title: String(localized: "Live heart rate"),
-                        subtitle: String(localized: "Wide · your heart rate as a curve")) { store.add(.init(kind: .liveHeart, wide: true)) }
+                        subtitle: String(localized: "Wide · your heart rate as a curve"), widget: .init(kind: .liveHeart, wide: true))
                 } header: { Text("Cards") }
             }
             .scrollContentBackground(.hidden)
@@ -2278,9 +2278,19 @@ struct ForgeWidgetGallery: View {
         .solidSheet()
     }
 
-    private func row(symbol: String, title: String, subtitle: String, add: @escaping () -> Void) -> some View {
-        Button {
-            add()
+    /// Same kind, measure and width already on Today. A second tap must not add another row.
+    private func onPage(_ widget: ForgeTodayWidget) -> Bool {
+        store.widgets.contains {
+            $0.kind == widget.kind && $0.key == widget.key && $0.source == widget.source
+                && ($0.wide ?? false) == (widget.wide ?? false)
+        }
+    }
+
+    private func row(symbol: String, title: String, subtitle: String, widget: ForgeTodayWidget) -> some View {
+        let here = onPage(widget)
+        return Button {
+            guard !here else { return }
+            store.add(widget)
             dismiss()
         } label: {
             HStack(spacing: 12) {
@@ -2291,9 +2301,12 @@ struct ForgeWidgetGallery: View {
                     Text(subtitle).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 }
                 Spacer(minLength: 6)
-                Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(ForgeColor.accent)
+                Image(systemName: here ? "checkmark.circle.fill" : "plus.circle.fill")
+                    .font(.title3).foregroundStyle(here ? ForgeColor.secondary : ForgeColor.accent)
+                    .accessibilityLabel(Text(here ? "Already on Today" : "Add"))
             }
         }
+        .disabled(here)
         .listRowBackground(ForgeColor.card)
     }
 }

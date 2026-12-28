@@ -195,7 +195,7 @@ struct ForgeTodayDayPage: View {
         var rows: [Reading] = []
         if let night = read.scores[.rest]?.night {
             func clock(_ ts: Int) -> String {
-                Date(timeIntervalSince1970: TimeInterval(ts)).formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale))
+                Date(timeIntervalSince1970: TimeInterval(ts)).formatted(.dateTime.hour().minute().locale(AppClock.formattingLocale))
             }
             rows.append(Reading(label: String(localized: "Sleep"), value: "\(ForgeTodayView.hoursMinutes(night.asleepMin)) h",
                                 detail: String(localized: "\(clock(night.onsetTs)) to \(clock(night.wakeTs))")))
@@ -204,7 +204,7 @@ struct ForgeTodayDayPage: View {
         if let v = row?.restingHr { rows.append(Reading(label: String(localized: "Resting heart rate"), value: "\(v) bpm")) }
         if let v = row?.respRateBpm {
             rows.append(Reading(label: String(localized: "Breathing rate"),
-                                value: "\(number(v, 1)) \(String(localized: "breaths/min"))"))
+                                value: "\(number(v, 1)) \(String(localized: "/min"))"))
         }
         if let v = read.steps { rows.append(Reading(label: String(localized: "Steps"), value: number(v, 0))) }
         return rows

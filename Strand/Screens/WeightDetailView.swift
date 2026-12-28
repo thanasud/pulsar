@@ -670,8 +670,12 @@ struct WeightDetailView: View {
                             .foregroundStyle(StrandPalette.statusPositive).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4])) }
                     }
                     .chartYScale(domain: reportDomain(r, goal: goal))
+                    // Room at both ends, so the first and last dates are not cut (T2-H25).
+                    .chartXScale(range: .plotDimension(padding: 24))
                     .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisValueLabel() } }
-                    .chartYAxis(.hidden)
+                    .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { v in
+                        AxisValueLabel { if let kg = v.as(Double.self) { Text(verbatim: mass(kg)) } }
+                    } }
                     .frame(height: 90)
                     .accessibilityHidden(true)
                 }

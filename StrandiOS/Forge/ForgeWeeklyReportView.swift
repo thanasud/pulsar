@@ -73,8 +73,11 @@ struct ForgeWeeklyReportView: View {
                 } else {
                     ForgePageLoading(cards: 3)
                 }
-                GoalsContextCard(context: .training)
-                GoalsContextCard(context: .sleep)
+                // The goal cards hold the running week's goals, so they stay off last week's report.
+                if w.this.days.contains(Repository.localDayKey(Date())) {
+                    GoalsContextCard(context: .training)
+                    GoalsContextCard(context: .sleep)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 32)
@@ -301,6 +304,7 @@ struct ForgeWeeklyReportView: View {
                         BarMark(x: .value("Day", i), y: .value("Charge", v))
                             .foregroundStyle(ForgeColor.charge.opacity(i == w.this.bestIndex(\.charge) ? 1 : 0.55))
                             .cornerRadius(6)
+                            .annotation(position: .top) { barValue(v, decimals: 0) }
                     }
                     if let v = w.last.values[i].charge {
                         PointMark(x: .value("Day", i), y: .value("Charge", v))
@@ -334,6 +338,7 @@ struct ForgeWeeklyReportView: View {
                     BarMark(x: .value("Day", i), y: .value("Hours", (week.values[i].asleepMin ?? 0) / 60))
                         .foregroundStyle(ForgeColor.rest.opacity(i == week.bestIndex(\.asleepMin) ? 1 : 0.55))
                         .cornerRadius(6)
+                        .annotation(position: .top) { barValue((week.values[i].asleepMin ?? 0) / 60, decimals: 1) }
                 }
                 RuleMark(y: .value("Need", need))
                     .foregroundStyle(ForgeColor.secondary)
@@ -359,6 +364,10 @@ struct ForgeWeeklyReportView: View {
                             y: .value("Effort", UnitFormatter.effortValue(week.values[i].effort ?? 0, scale: effortScale)))
                         .foregroundStyle(ForgeColor.effort.opacity(i == week.bestIndex(\.effort) ? 1 : 0.55))
                         .cornerRadius(6)
+                        .annotation(position: .top) {
+                            barValue(UnitFormatter.effortValue(week.values[i].effort ?? 0, scale: effortScale),
+                                     decimals: effortScale == .whoop ? 1 : 0)
+                        }
                 }
             }
             .chartYAxis(.hidden)
@@ -371,6 +380,14 @@ struct ForgeWeeklyReportView: View {
             ForgeScoreDayHint()
         }
         .forgeCard(radius: ForgeRadius.card, padding: 16)
+    }
+
+    /// The figure on top of a bar; a day without one stays bare.
+    @ViewBuilder private func barValue(_ value: Double, decimals: Int) -> some View {
+        if value > 0 {
+            Text(value.formatted(.number.precision(.fractionLength(decimals)).locale(AppLanguage.activeLocale)))
+                .font(.system(.caption2)).foregroundStyle(ForgeColor.secondary)
+        }
     }
 
     /// A week's days that hold a value, for the ear.

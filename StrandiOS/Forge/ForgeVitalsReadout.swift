@@ -304,6 +304,22 @@ final class ForgeVitalsReadout: ObservableObject {
         }
     }
 
+    /// The count over the vitals, on the Health tab and on "Your vitals": every vital that has both a figure and a
+    /// band, blood oxygen on a typical range included. "All 5" only when all five are and are inside (T2-H23).
+    static func title(_ snapshot: Snapshot?, recalculating: Bool) -> String {
+        let head = head(snapshot, recalculating: recalculating)
+        guard let snapshot, snapshot.key.loaded else { return head.title }
+        let banded = Snapshot.bandedKeys.compactMap { key in
+            snapshot.reading(key)?.value == nil ? nil : snapshot.bands[key]
+        }
+        guard !banded.isEmpty else { return head.title }
+        let inside = banded.filter(\.isInside).count
+        if banded.count == Snapshot.bandedKeys.count && inside == banded.count {
+            return String(localized: "All 5 in your usual range")
+        }
+        return String(localized: "\(inside) of \(banded.count) in your usual range")
+    }
+
     /// Whether an update is recalculating stored analysis right now (the state the Today banner follows).
     static func isRecalculating(_ engine: IntelligenceEngine) -> Bool {
         AnalysisUpdateBanner.kind(of: engine.analysisMaintenancePhase) == .running

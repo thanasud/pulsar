@@ -17,7 +17,7 @@ struct FoodRecommendationsSheet: View {
                     Text("Tap a nutrient to see which foods it came from. Hold it to pin it to the Food page.")
                 }
                 Section("Protein") {
-                    explanation(.proteinG, "0.83 g for every kilogram of a healthy body weight, the amount the European Food Safety Authority (EFSA) recommends for adults. If you train hard, more is fine.")
+                    explanation(.proteinG, "0.83 g for every kilogram of a healthy body weight is the minimum the European Food Safety Authority (EFSA) recommends for adults. The list uses your plan's protein target. If you train hard, more is fine.")
                 }
                 Section("Fibre") {
                     explanation(.fiberG, "The World Health Organization (WHO) and EFSA recommend at least 25 g; with 30 g or more the risk of heart disease, type 2 diabetes and bowel cancer is lowest.")

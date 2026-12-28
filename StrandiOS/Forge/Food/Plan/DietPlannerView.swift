@@ -34,6 +34,10 @@ struct DietPlannerView: View {
         self.start = start
         let weight = model.currentWeightKg ?? start?.startWeightKg ?? 80
         var initial = start ?? DietPlan(startDay: Repository.logicalDayKey(.now), startWeightKg: weight)
+        // A new plan starts from the weight goal the wearer already set.
+        if start == nil, let target = CoachGoalStore.shared.activeGoals.first(where: { $0.kind == .weight })?.target {
+            initial.goalWeightKg = target
+        }
         #if DEBUG
         // `--demo-planner STEP [advanced]` opens the planner at a step, for screenshots.
         let args = CommandLine.arguments
@@ -589,7 +593,7 @@ struct DietPlannerView: View {
 
     /// The planned training days, proposed from the log, and (advanced) how much moves to them.
     private var trainingStep: some View {
-        let order = (0..<7).map { (Calendar.current.firstWeekday - 1 + $0) % 7 + 1 }
+        let order = (0..<7).map { (TrainingPreferences.weekCalendar.firstWeekday - 1 + $0) % 7 + 1 }
         return VStack(alignment: .leading, spacing: 12) {
             header(nil,
                    why: String(localized: "Training days use more energy. Forge puts more carbohydrate where your body needs it."))

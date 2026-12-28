@@ -540,6 +540,8 @@ struct ForgeEnergyView: View {
                     .chartGesture { proxy in
                         SpatialTapGesture().onEnded { proxy.selectXValue(at: $0.location.x) }
                     }
+                    // Room after the last bar, so its date is not cut (T2-N8).
+                    .chartXScale(range: .plotDimension(endPadding: 28))
                     .chartXAxis {
                         AxisMarks(values: .stride(by: .day, count: 7)) { _ in
                             AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(AppLanguage.activeLocale))

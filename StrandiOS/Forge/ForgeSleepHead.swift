@@ -139,12 +139,11 @@ struct ForgeSleepHead: View {
                     Text(verbatim: ForgeTodayView.hoursMinutes(asleep))
                         .font(ForgeFont.figure(46)).foregroundStyle(ForgeColor.text)
                         .lineLimit(1).minimumScaleFactor(0.6)
-                        .contentTransition(.numericText())
                     Text("h").font(.system(.title3, weight: .medium)).foregroundStyle(ForgeColor.secondary)
                 }
                 let needMinutes = ForgeNightNeed.needMin(night, repo: repo)
                 if needMinutes.isFinite, needMinutes > 0 {
-                    Text("\(ForgeNightNeed.durationWords(Int(needMinutes.rounded()))) needed")
+                    Text("Need \(ForgeSleepView.durationText(needMinutes))")
                         .font(ForgeFont.body.weight(.medium)).foregroundStyle(ForgeColor.text)
                         .fixedSize(horizontal: false, vertical: true)
                 }

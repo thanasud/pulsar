@@ -30,6 +30,10 @@ struct ForgeLastNightWidget: View {
         return SleepGlanceText.againstUsual(ForgeSleepGlance.make(repo: repo, asleep: asleep, wake: night.end))
     }
 
+    private var restScore: Double? {
+        TodaySnapshot.make(repo: repo, now: Date(), restSeries: []).rest
+    }
+
     var body: some View {
         if let compact {
             ForgeCardTile(symbol: "moon.fill", label: String(localized: "Last night"),
@@ -37,7 +41,7 @@ struct ForgeLastNightWidget: View {
                           caption: compact == .medium ? night.flatMap { n in
                               ForgeMeasureWidget.joined(["\(Self.time(n.start)) – \(Self.time(n.end))", againstUsual])
                           } : nil,
-                          tint: ForgeColor.rest, route: ForgeRoute.rest(nil), loading: !loaded)
+                          tint: ForgeColor.rest, route: ForgeRoute.rest(restScore), loading: !loaded)
                 .task(id: repo.reloadKey(.sleep, .daily)) { await load() }
         } else {
             full
@@ -46,7 +50,7 @@ struct ForgeLastNightWidget: View {
 
     @ViewBuilder private var full: some View {
         ForgeWidgetCard(title: String(localized: "Last night"), symbol: "moon.fill", tint: ForgeColor.rest,
-                        route: ForgeRoute.rest(nil)) {
+                        route: ForgeRoute.rest(restScore)) {
             if let night, let asleep {
                 VStack(alignment: .leading, spacing: 2) {
                     ForgeDurationFigure(minutes: asleep)
@@ -104,7 +108,7 @@ struct ForgeLastNightWidget: View {
     }
 
     private static func time(_ date: Date) -> String {
-        date.formatted(date: .omitted, time: .shortened)
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(AppClock.formattingLocale))
     }
 
     private func stage(_ name: String, _ minutes: Double, _ color: Color) -> some View {
@@ -187,10 +191,14 @@ struct ForgeSleepWeekWidget: View {
     @State private var night: ForgeRecentSleep.Night? = ForgeLastNightWidget.knownNight()
     @State private var loaded = ForgeLastNightWidget.knownNight() != nil
 
+    private var restScore: Double? {
+        TodaySnapshot.make(repo: repo, now: Date(), restSeries: []).rest
+    }
+
     var body: some View {
         let glance = ForgeSleepGlance.make(repo: repo, asleep: night.map { Int($0.asleepMinutes.rounded()) }, wake: night?.end)
         ForgeWidgetCard(title: String(localized: "Sleep duration"), symbol: "bed.double.fill", tint: ForgeColor.rest,
-                        route: ForgeRoute.rest(nil)) {
+                        route: ForgeRoute.rest(restScore)) {
             if let average = glance.averageMinutes {
                 VStack(alignment: .leading, spacing: 2) {
                     ForgeDurationFigure(minutes: average)

@@ -160,6 +160,8 @@ public struct TrendChart: View {
     /// Formats a point's value for the tooltip's bold line (default: rounded int).
     public var valueFormat: (Double) -> String
     /// Formats a point's date for the tooltip's secondary line.
+    /// A finger on a LINE chart reads the nearest point by date. Off by default: most callers hover only.
+    public var scrubsByTouch = false
     public var dateFormat: (Date) -> String
     /// Optional human-readable series name for VoiceOver (e.g. "HRV trend"). When nil the
     /// element falls back to a generic "Trend" label so it's never unlabeled.
@@ -238,8 +240,10 @@ public struct TrendChart: View {
         yAxisStep: Double? = nil,
         showsBarValues: Bool = false,
         largeSelection: Bool = false,
-        boundaryDate: Date? = nil
+        boundaryDate: Date? = nil,
+        scrubsByTouch: Bool = false
     ) {
+        self.scrubsByTouch = scrubsByTouch
         self.yAxisLabel = yAxisLabel
         self.segmentColors = segmentColors
         let sorted = points.sorted { $0.date < $1.date }
@@ -644,6 +648,16 @@ public struct TrendChart: View {
                     }
                     .onEnded { _ in holdingBar = false; hoverX = nil },
                     including: showsHover && showsBars ? .all : .none)
+                // A sideways drag or a tap on a line reads; a vertical drag stays the page's scroll.
+                .simultaneousGesture(DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let dx = abs(value.translation.width), dy = abs(value.translation.height)
+                        if dy > dx + 12 && dy > 16 { hoverX = nil; return }
+                        guard dx >= dy * 0.6 || (dx < 14 && dy < 14) else { return }
+                        hoverX = min(max(value.location.x, plot.minX), plot.maxX)
+                    }
+                    .onEnded { _ in hoverX = nil },
+                    including: scrubsByTouch && !showsBars ? .all : .subviews)
                 .onContinuousHover(coordinateSpace: .local) { phase in
                     guard showsHover else { return }
                     // Update the hover position in a NON-animating transaction. Otherwise entering or

@@ -23,6 +23,7 @@ struct FoodAddSheet: View {
     /// The quick entry was stored: this sheet closes once the one over it has gone.
     @State private var quickStored = false
     @State private var showScan = false
+    @State private var showNewFood = false
     @State private var showDescribe = false
     @State private var showProductData = false
     @State private var meal: FoodLog.MealKind?
@@ -60,17 +61,18 @@ struct FoodAddSheet: View {
                     FoodListSection(title: String(localized: "Recent"), items: search.recents.filter { !model.favouriteIds.contains($0.id) },
                                     empty: String(localized: "What you log shows up here."), loading: !search.listsLoaded, lastGrams: search.lastGrams,
                                     favouriteIds: model.favouriteIds, onPick: pick, onFavourite: favourite, onQuickAdd: quickAdd)
-                    if !search.mine.isEmpty {
-                        Section {
+                    Section {
+                        if !search.mine.isEmpty {
                             NavigationLink {
                                 mineList
                             } label: {
                                 LabeledContent("My foods", value: "\(search.mine.count)")
                                     .font(ForgeFont.cardTitle)
                             }
-                        } footer: {
-                            Text("Foods you scan or type in, and your recipes.")
                         }
+                        Button("Add your own food", action: openNewFood)
+                    } footer: {
+                        Text("Foods you scan or type in, and your recipes.")
                     }
                     if mode == .none {
                         Section {
@@ -108,7 +110,13 @@ struct FoodAddSheet: View {
             .overlay {
                 if !search.query.isEmpty && search.searched && search.local.isEmpty && search.online.isEmpty
                     && !search.searchingOnline && !search.onlineFailed {
-                    ContentUnavailableView.search
+                    ContentUnavailableView {
+                        Label("No results", systemImage: "magnifyingglass")
+                    } description: {
+                        Text("Check the spelling, or add your own food.")
+                    } actions: {
+                        Button("Add your own food", action: openNewFood)
+                    }
                 }
             }
             .searchable(text: $search.query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search foods"))
@@ -152,13 +160,22 @@ struct FoodAddSheet: View {
             }
             .task { await search.loadLists(repo: repo) }
             .sheet(item: $portionFor) { item in
-                FoodPortionSheet(item: item, model: model, lastGrams: search.lastGrams[item.id], add: addLine)
+                FoodPortionSheet(item: item, model: model, lastGrams: search.lastGrams[item.id], add: addPicked)
             }
             .sheet(isPresented: $showQuick, onDismiss: { if quickStored { dismiss() } }) {
                 FoodQuickSheet(at: startTime, save: saveQuick)
             }
             .fullScreenCover(isPresented: $showScan) {
                 FoodScanView(found: scanned).environmentObject(repo)
+            }
+            .sheet(isPresented: $showNewFood) {
+                NavigationStack {
+                    FoodLabelForm(barcode: nil, saved: scanned)
+                        .navigationTitle("New food")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showNewFood = false } } }
+                }
+                .environmentObject(repo)
             }
             .sheet(isPresented: $showDescribe) {
                 FoodDescribeSheet(add: addLines).environmentObject(repo).environmentObject(coach)
@@ -289,10 +306,16 @@ struct FoodAddSheet: View {
     }
     private func openProductData() { showProductData = true }
     private func openScan() { showScan = true }
+    private func openNewFood() { showNewFood = true }
     private func openQuick() { showQuick = true }
     private func openDescribe() { showDescribe = true }
     private func pick(_ item: FoodItem) { portionFor = item }
     private func addLine(_ line: FoodCartLine) { cart.append(line) }
+    /// A single food picked with its amount is logged at once; with a filled cart it joins the others.
+    private func addPicked(_ line: FoodCartLine) {
+        cart.append(line)
+        if cart.count == 1 { addCart() }
+    }
     private func addLines(_ lines: [FoodCartLine]) { cart.append(contentsOf: lines) }
     private func quickAdd(_ item: FoodItem, _ grams: Double) {
         cart.append(FoodItemRow.quickLine(item, grams))
@@ -335,6 +358,7 @@ struct FoodAddSheet: View {
 
     private func scanned(_ item: FoodItem) {
         showScan = false
+        showNewFood = false
         portionFor = item
         Task { await search.loadLists(repo: repo) }
     }

@@ -103,6 +103,20 @@ public enum FoodNutrientReport {
         public var status: Status
 
         public struct Source: Equatable, Sendable, Codable { public var name: String; public var amount: Double }
+
+        /// The plan's protein target replaces the population minimum. The info sheet keeps that minimum.
+        public func withProteinTarget(_ grams: Double) -> Self {
+            guard nutrient == .proteinG, grams > 0, grams.isFinite else { return self }
+            var copy = self
+            copy.reference = FoodReference.Value(amount: grams, kind: .atLeast, source: "plan")
+            if status == .mostlyModel || modelShare >= 0.5 { return copy }
+            if coverage < FoodNutrientReport.minimumCoverage {
+                copy.status = .incomplete
+            } else {
+                copy.status = average >= grams ? .fine : .attention
+            }
+            return copy
+        }
     }
 
     public enum Status: String, Sendable, Codable {
@@ -126,6 +140,14 @@ public enum FoodNutrientReport {
 
         public var fineCount: Int { rows.filter { $0.status == .fine }.count }
         public var judgedCount: Int { rows.filter { $0.status == .fine || $0.status == .attention }.count }
+
+        /// Returns a copy with the plan's protein target applied to the protein row.
+        public func withProteinTarget(_ grams: Double) -> Self {
+            guard grams > 0, grams.isFinite else { return self }
+            var copy = self
+            copy.rows = rows.map { $0.nutrient == .proteinG ? $0.withProteinTarget(grams) : $0 }
+            return copy
+        }
     }
 
     /// Below this share of logged energy, a nutrient's average is not judged.

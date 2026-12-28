@@ -25,7 +25,7 @@ struct FoodCopySheet: View {
 
     /// The weekday numbers in the order this calendar starts its week.
     private var orderedWeekdays: [Int] {
-        let first = calendar.firstWeekday
+        let first = TrainingPreferences.weekCalendar.firstWeekday
         return (0..<7).map { (first - 1 + $0) % 7 + 1 }
     }
 

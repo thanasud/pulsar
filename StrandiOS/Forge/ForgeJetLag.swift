@@ -364,7 +364,7 @@ struct ForgeJetLagView: View {
                 .clipShape(RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous))
             VStack(alignment: .leading, spacing: 6) {
                 Text("No trip planned").font(ForgeFont.rounded(30, .semibold)).foregroundStyle(ForgeColor.text)
-                Text("Crossing time zones? Enter where you are going and when, and Forge plans light and sleep day by day from your usual nights. When your phone changes time zone by two hours or more, Forge offers this by itself.")
+                Text("Crossing time zones? Enter the time difference and your travel day, and Rhova plans light and sleep day by day from your usual nights. When your phone changes time zone by two hours or more, Rhova offers this by itself.")
                     .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

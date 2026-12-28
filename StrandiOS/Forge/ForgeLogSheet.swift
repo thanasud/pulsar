@@ -73,7 +73,6 @@ struct ForgeLogSheet: View {
                  systemImage: "timer", hue: .cyan),
             Item(id: "sleep", choice: .sleep, title: String(localized: "Sleep"), systemImage: "moon.fill", hue: MenuTopic.sleep.role),
             Item(id: "bloodPressure", choice: .labMarkers, title: String(localized: "Blood pressure"), systemImage: "drop.fill", hue: MenuTopic.heart.role),
-            Item(id: "mood", choice: .journal, title: String(localized: "Mood"), systemImage: "face.smiling.inverse", hue: MenuTopic.mind.role),
             Item(id: "records", choice: .labMarkers, title: String(localized: "Health records"), systemImage: "flask.fill", hue: .purple),
             Item(id: "medication", choice: .journal, title: String(localized: "Medication"), systemImage: "cross.case.fill", hue: .blue),
             Item(id: "breathe", choice: .breathe, title: String(localized: "Breathe"), systemImage: "wind", hue: .cyan),
@@ -194,10 +193,21 @@ struct ForgeLogSheet: View {
         if item.choice == .fasting {
             // Starting or ending a fast is no entry to log again; the sheet runs it and the shell shows the clock.
             Task { await fasting.toggle(repo: repo) }
-        } else {
+        } else if Self.isALog(item.choice) {
             lastItemID = item.id
         }
+        if item.id == "medication" { ForgeJournalView.opensAtMedication = true }
         onPick(item.choice)
+    }
+
+    /// Opening a live view is not logging, so it must not become "Log again".
+    private static func isALog(_ choice: ForgeLogChoice) -> Bool {
+        switch choice {
+        case .breathe, .liveHeartRate, .startWorkout, .coachWrite, .coachSpeak, .coachPhoto:
+            return false
+        default:
+            return true
+        }
     }
 
     /// The entry logged last, offered again first: most days a wearer logs the same thing they did before.
@@ -287,23 +297,25 @@ struct ForgeLogSheet: View {
     private func handlePhoto(_ item: PhotosPickerItem?) async {
         guard let item else { return }
         photoNote = "Opening the photo…"
-        guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
-            // Cleared, so the same photo can be picked again.
-            photoItem = nil
-            photoNote = "This photo could not be opened. Try another one."
-            return
-        }
-        let longSide = max(image.size.width, image.size.height)
-        let scale = min(1, 1024 / max(longSide, 1))
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let scaled = UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        let data = try? await item.loadTransferable(type: Data.self)
+        // Decoding and re-encoding a large photo stalls the sheet, so it runs off the main actor.
+        let png = await Task.detached(priority: .userInitiated) { () -> String? in
+            guard let data, let image = UIImage(data: data) else { return nil }
+            let longSide = max(image.size.width, image.size.height)
+            let scale = min(1, 1024 / max(longSide, 1))
+            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            let format = UIGraphicsImageRendererFormat.preferred()
+            let scaled = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+            return scaled.pngData()?.base64EncodedString()
+        }.value
+        // Cleared, so the same photo can be picked again.
         photoItem = nil
-        guard let png = scaled.pngData() else {
+        guard let png else {
             photoNote = "This photo could not be opened. Try another one."
             return
         }
         photoNote = nil
-        onPick(.coachPhoto(png.base64EncodedString()))
+        onPick(.coachPhoto(png))
     }
 }
 

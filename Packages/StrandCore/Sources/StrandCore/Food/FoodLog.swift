@@ -414,7 +414,11 @@ public enum FoodLibrary {
         let kept = Set(customs.compactMap(\.sourceId))
         let catalogue = await catalog.search(query, limit: limit).filter { !kept.contains($0.id) }
         var seen = Set<String>()
-        return (recipes + own + catalogue).filter { seen.insert($0.id).inserted }.prefix(limit).map { $0 }
+        // Favourites and foods eaten lately lead the catalogue's rows.
+        let used = Set(((try? await store.foodFavourites()) ?? []).map(\.foodId)
+                       + ((try? await store.recentFoods(limit: 30)) ?? []).map(\.foodId))
+        let ordered = recipes + own + catalogue.filter { used.contains($0.id) } + catalogue.filter { !used.contains($0.id) }
+        return ordered.filter { seen.insert($0.id).inserted }.prefix(limit).map { $0 }
     }
 
     /// Foods eaten recently, as they were logged last time (their last amount is in `RecentFood.grams`).

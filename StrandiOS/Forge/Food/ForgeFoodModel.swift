@@ -86,6 +86,7 @@ final class ForgeFoodModel {
     private(set) var nutrients: FoodNutrientReport.Report?
     /// The shown day alone, for its nutrition facts and the pinned nutrients.
     private(set) var dayNutrients: FoodNutrientReport.Report?
+    private(set) var rawNutrients: FoodNutrientReport.Report?
     /// Gram goals for protein, carbohydrate and fat, from the calorie goal and the wearer's split.
     var macroGoals: FoodTargets.Macros? { macroGoals(for: day) }
 
@@ -116,6 +117,8 @@ final class ForgeFoodModel {
     /// The shown day's measured burn; nil before the energy plan has loaded or beyond its window.
     var burned: Double? { _ = burnRevision; return burnedByDay[day] }
     var eatenKcal: Double { summary?.totals[.energyKcal] ?? 0 }
+    /// The day's one "eaten" (T2-N1): a typed or Health total wins over the meals here, for the ring and "left" too.
+    var countedKcal: Double { otherIntake?.kcal ?? eatenKcal }
     /// Stored groups of the shown day's foods whose id does not name one, for the meal pictures.
     private(set) var groupsById: [String: String] = [:]
     /// A meal eaten on several of the last days, offered again at its time of day (today only).
@@ -290,6 +293,8 @@ final class ForgeFoodModel {
         WeightTrackerPreparation.adoptPlanGoal(next, goals: CoachGoalStore.shared)
         plan = WeightTrackerPreparation.planWithGoalWeight(next, goals: CoachGoalStore.shared)
         planWeek = nil
+        lastLoadKey = nil
+        lastGoalPartsKey = nil
         resolvePlan()
     }
 
@@ -382,8 +387,76 @@ final class ForgeFoodModel {
     /// the day it already read and reads again behind it. A Food page pushed from elsewhere has its own.
     static let tabModel = ForgeFoodModel()
 
-    func load(repo: Repository, profile: UserProfile) async {
+    private struct LoadKey: Equatable {
+        let data: Repository.DataReloadKey
+        let day: String
+        let today: String
+        let weightKg: Double
+        let heightCm: Double
+        let age: Double
+        let sex: String
+        let energyTargetRate: Double
+        let energyActivityLevel: String
+        let energyFormulaLog: String
+        let energyMeasuredRate: String
+        let energyScaleCorrection: String
+        let fixedGoalPref: Double
+        let proteinPercent: Double
+        let carbsPercent: Double
+        let fatPercent: Double
+        let dietPlanRaw: String
+    }
+    @ObservationIgnored private var lastLoadKey: LoadKey?
+
+    private struct GoalPartsKey: Equatable {
+        let day: String
+        let today: String
+        let summary: FoodLog.DaySummary?
+        let goalInputsRevision: Int
+        let burnRevision: Int
+        let male: Bool?
+        let plan: DietPlan?
+        let fixedKcal: Double?
+        let baseCalories: FoodTargets.Calories?
+        let proteinPercent: Double
+        let carbsPercent: Double
+        let fatPercent: Double
+        let referencesEmpty: Bool
+    }
+    @ObservationIgnored private var lastGoalPartsKey: GoalPartsKey?
+
+    func load(repo: Repository, profile: UserProfile, force: Bool = false) async {
         guard let store = await repo.storeHandle() else { return }
+        let today = Repository.logicalDayKey(.now)
+        let d = UserDefaults.standard
+        let loadKey = LoadKey(
+            data: repo.reloadKey(.food, .energy, .body, .strength, .workouts, .profile, .daily),
+            day: day,
+            today: today,
+            weightKg: profile.weightKg,
+            heightCm: profile.heightCm,
+            age: profile.age,
+            sex: profile.sex,
+            energyTargetRate: d.double(forKey: EnergyPlanStore.targetRateKey),
+            energyActivityLevel: d.string(forKey: EnergyPlanStore.activityLevelKey) ?? "",
+            energyFormulaLog: d.string(forKey: EnergyPlanStore.formulaLogKey) ?? "",
+            energyMeasuredRate: d.string(forKey: EnergyPlanStore.measuredRateKey) ?? "",
+            energyScaleCorrection: d.string(forKey: EnergyPlanStore.scaleCorrectionKey) ?? "",
+            fixedGoalPref: d.double(forKey: FoodTargets.Keys.calories),
+            proteinPercent: d.double(forKey: FoodTargets.Keys.proteinPercent),
+            carbsPercent: d.double(forKey: FoodTargets.Keys.carbsPercent),
+            fatPercent: d.double(forKey: FoodTargets.Keys.fatPercent),
+            dietPlanRaw: d.string(forKey: DietPlan.storageKey) ?? ""
+        )
+        // Skip the full 30-day energy / 365-day strength / quality / nutrient reload when nothing
+        // changed since the last visit (SP-6). The day summary itself is still cheap and keeps the
+        // plate current if an entry arrived outside the revision counters.
+        if !force, loaded, lastLoadKey == loadKey {
+            show(await FoodLog.day(store: store, day))
+            await loadDayParts(store: store)
+            await readGoalParts(store: store)
+            return
+        }
         // The day first, so the page fills before the catalogue and the energy plan have loaded.
         show(await FoodLog.day(store: store, day))
         // What needs no goal fills beside the energy plan: the meal pictures, the habit, the favourites, the week
@@ -427,6 +500,7 @@ final class ForgeFoodModel {
         await dayParts
         await catalog
         await readGoalParts(store: store)
+        lastLoadKey = loadKey
         loaded = true
         // Photos of carts that were never saved, once they are a day old.
         if let photos = FoodPhotoStore.appDefault, let kept = try? await store.allFoodPhotoIds() {
@@ -610,7 +684,11 @@ final class ForgeFoodModel {
     }
 
     /// After the goal settings changed.
-    func reloadGoals(repo: Repository, profile: UserProfile) async { await load(repo: repo, profile: profile) }
+    func reloadGoals(repo: Repository, profile: UserProfile) async {
+        lastLoadKey = nil
+        lastGoalPartsKey = nil
+        await load(repo: repo, profile: profile, force: true)
+    }
 
     func reload(repo: Repository) async {
         guard let store = await repo.storeHandle() else { return }
@@ -643,11 +721,40 @@ final class ForgeFoodModel {
     /// Readings that stand on the goals: the widget, the notes and the nutrient report.
     private func readGoalParts(store: WhoopStore) async {
         publishWidget()
+        let d = UserDefaults.standard
+        let key = GoalPartsKey(
+            day: day,
+            today: Repository.logicalDayKey(.now),
+            summary: summary,
+            goalInputsRevision: goalInputsRevision,
+            burnRevision: burnRevision,
+            male: male,
+            plan: plan,
+            fixedKcal: fixedKcal,
+            baseCalories: baseCalories,
+            proteinPercent: d.double(forKey: FoodTargets.Keys.proteinPercent),
+            carbsPercent: d.double(forKey: FoodTargets.Keys.carbsPercent),
+            fatPercent: d.double(forKey: FoodTargets.Keys.fatPercent),
+            referencesEmpty: references.isEmpty
+        )
+        // Only recompute notes, badges, and nutrient reports when their inputs moved (SP-6).
+        if lastGoalPartsKey == key, dayNote != nil, (references.isEmpty || (nutrients != nil && dayNutrients != nil)) {
+            return
+        }
         await loadQuality(store: store)
         if !references.isEmpty {
-            nutrients = await FoodNutrientReport.report(store: store, to: day, references: references)
-            dayNutrients = FoodNutrientReport.report(entries: summary?.entries ?? [], from: day, to: day, references: references)
+            let rawWeek = await FoodNutrientReport.report(store: store, to: day, references: references)
+            let rawDay = FoodNutrientReport.report(entries: summary?.entries ?? [], from: day, to: day, references: references)
+            rawNutrients = rawWeek
+            if let protein = macroGoals(for: day)?.proteinG, protein > 0 {
+                nutrients = rawWeek.withProteinTarget(protein)
+                dayNutrients = rawDay.withProteinTarget(protein)
+            } else {
+                nutrients = rawWeek
+                dayNutrients = rawDay
+            }
         }
+        lastGoalPartsKey = key
     }
 
     /// The bundled catalogue, prepared once per model.
@@ -663,7 +770,7 @@ final class ForgeFoodModel {
         let totals = summary?.totals ?? NutrientAmounts()
         func whole(_ value: Double?) -> Int? { value.map { Int($0.rounded()) } }
         let macros = macroGoals(for: day)
-        let snapshot = WidgetFoodSnapshot(day: day, eatenKcal: whole(totals[.energyKcal]) ?? 0,
+        let snapshot = WidgetFoodSnapshot(day: day, eatenKcal: whole(countedKcal) ?? 0,
                                           goalKcal: whole(calories(for: day)?.kcal),
                                           proteinG: whole(totals[.proteinG]) ?? 0, carbsG: whole(totals[.carbsG]) ?? 0,
                                           fatG: whole(totals[.fatG]) ?? 0, proteinGoal: whole(macros?.proteinG),

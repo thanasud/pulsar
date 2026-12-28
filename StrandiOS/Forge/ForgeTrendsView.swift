@@ -481,7 +481,7 @@ struct ForgeTrendsView: View {
             (DomainTheme.charge.productName, day?.recovery.map { "\(Int($0.rounded()))" } ?? "–"),
             (DomainTheme.effort.productName, day?.strain.map { UnitFormatter.effortDisplay($0, scale: effortScale) } ?? "–"),
             (DomainTheme.rest.productName, store.restByDay[key].map { "\(Int($0.rounded()))" } ?? "–"),
-            (String(localized: "Sleep"), day?.totalSleepMin.flatMap { $0 > 0 ? AppMessageText.clock($0) : nil } ?? "–"),
+            (String(localized: "Time asleep"), day?.totalSleepMin.flatMap { $0 > 0 ? AppMessageText.clock($0) : nil } ?? "–"),
             (String(localized: "HRV"), day?.avgHrv.map { "\(Int($0.rounded())) ms" } ?? "–"),
             (String(localized: "Resting heart rate"), day?.restingHr.map { "\($0) bpm" } ?? "–"),
         ]
@@ -493,7 +493,7 @@ struct ForgeTrendsView: View {
             } else {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .topLeading), count: 3),
                           alignment: .leading, spacing: 12) {
-                    // By position: in English the Rest score and the time asleep are both called "Sleep".
+                    // By position: the Rest score keeps its product name; the hours are "Time asleep".
                     ForEach(Array(figures.enumerated()), id: \.offset) { index, figure in
                         let (label, value) = figure
                         ForgeScoreDayLink(kind: pages[index], day: key) {

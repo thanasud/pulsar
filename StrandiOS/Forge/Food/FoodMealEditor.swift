@@ -52,8 +52,8 @@ struct FoodMealEditor: View {
         self.onLogged = onLogged
         switch target {
         case .new:
-            // The meal of the hour as a start, so a quick build needs no typing; renaming is one tap away.
-            _name = State(initialValue: FoodText.meal(FoodLog.MealKind.around(.now)))
+            // Empty, so a kept meal is not left named after the time of day.
+            _name = State(initialValue: "")
             _lines = State(initialValue: [])
         case .edit(let meal):
             _name = State(initialValue: meal.name)
@@ -87,6 +87,9 @@ struct FoodMealEditor: View {
                         Text("Together \(FoodText.kcal(kcal)) kcal · \(FoodText.grams(protein)) g protein")
                             .monospacedDigit()
                     }
+                }
+                if logsNow {
+                    Section { Button("Save only", action: keepOnly).disabled(!canSave || saving) }
                 }
                 if case .edit(let meal) = target {
                     Section {
@@ -144,6 +147,12 @@ struct FoodMealEditor: View {
             }
             return
         }
+        keepOnly()
+    }
+
+    /// Keeps the meal without logging it.
+    private func keepOnly() {
+        saving = true
         let existing: FoodSavedMeal? = if case .edit(let meal) = target { meal } else { nil }
         guard let meal = FoodLog.savedMeal(name: name, items: lines.map(\.item), id: existing?.id ?? UUID().uuidString,
                                            createdAt: existing?.createdAt) else { saving = false; return }

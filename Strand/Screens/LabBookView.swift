@@ -32,6 +32,7 @@ import WhoopStore
 struct LabBookView: View {
     @EnvironmentObject var repo: Repository
     @EnvironmentObject var live: LiveState
+    @Environment(\.dismiss) private var dismiss
 
     /// All readings, grouped + ordered for display. Loaded off the store on appear/refresh.
     @State private var markers: [LabMarkerRow] = []
@@ -141,6 +142,12 @@ struct LabBookView: View {
             case .success(let urls):
                 if let url = urls.first { prepareLabReport(url: url) }
             case .failure(let error):
+                // Body opened this page only to pick a scan. Closing the picker returns there,
+                // with no error line for a cancel.
+                if openReportImporterOnAppear, Self.importerCancelled(error) {
+                    dismiss()
+                    return
+                }
                 reportSummary = said(ImportFailure(error))
                 reportFailed = true
             }
@@ -228,8 +235,9 @@ struct LabBookView: View {
 
     @ViewBuilder private func forgeCategory(_ category: LabMarkerCategory) -> some View {
         let query = forgeQuery.trimmingCharacters(in: .whitespaces)
-        let keys = markerKeys(in: category).filter {
+        let keys = forgeMarkerKeys(in: category).filter {
             query.isEmpty || displayName(for: $0).localizedCaseInsensitiveContains(query)
+                || (isBloodPressurePair(key: $0) && String(localized: "Blood pressure").localizedCaseInsensitiveContains(query))
         }
         if !keys.isEmpty {
             VStack(alignment: .leading, spacing: NoopMetrics.gap) {
@@ -246,37 +254,71 @@ struct LabBookView: View {
         }
     }
 
+    /// Systolic stands for the pair, so diastolic is not a second row under the same heading.
+    private func forgeMarkerKeys(in category: LabMarkerCategory) -> [String] {
+        var keys = markerKeys(in: category)
+        if keys.contains(LabBookProjection.bpSystolicKey), keys.contains(LabBookProjection.bpDiastolicKey) {
+            keys.removeAll { $0 == LabBookProjection.bpDiastolicKey }
+        }
+        return keys
+    }
+
+    private func isBloodPressurePair(key: String) -> Bool {
+        key == LabBookProjection.bpSystolicKey && !readings(for: LabBookProjection.bpDiastolicKey).isEmpty
+    }
+
+    /// "120/80" from the two stored markers, preferring the diastolic taken the same day.
+    private func bloodPressureText() -> String? {
+        let sys = readings(for: LabBookProjection.bpSystolicKey).last
+        guard let sys, let sysValue = sys.value else { return nil }
+        let dia = readings(for: LabBookProjection.bpDiastolicKey).last { $0.day == sys.day }
+            ?? readings(for: LabBookProjection.bpDiastolicKey).last
+        guard let dia, let diaValue = dia.value else { return nil }
+        return "\(Int(sysValue.rounded()))/\(Int(diaValue.rounded()))"
+    }
+
+    private static func importerCancelled(_ error: Error) -> Bool {
+        if let cocoa = error as? CocoaError, cocoa.code == .userCancelled { return true }
+        let ns = error as NSError
+        return ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError
+    }
+
     /// One marker: its name and the range it is read against, the course, the latest value and its rating.
     private func forgeMarkerRow(_ key: String) -> some View {
         let series = readings(for: key)
         let numeric = series.compactMap(\.value)
         let latest = series.last
         let range = latest.flatMap { LabReferenceRanges.range(markerKey: key, unit: $0.unit, referenceText: $0.referenceText) }
-        let status = latest?.value.flatMap { range?.status(of: $0) }
+        // A shipped range is not something the wearer typed. Show the date, not "low" or "range 60 to 79".
+        let ownRange = range?.origin == .ownReport ? range : nil
+        let status = latest?.value.flatMap { ownRange?.status(of: $0) }
+        let paired = isBloodPressurePair(key: key) ? bloodPressureText() : nil
         return Button { detailKey = key } label: {
             HStack(spacing: NoopMetrics.space3) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(String(localized: String.LocalizationValue(displayName(for: key))))
+                    Text(paired ?? String(localized: String.LocalizationValue(displayName(for: key))))
                         .font(StrandFont.subhead.weight(.semibold))
                         .foregroundStyle(StrandPalette.textPrimary)
                         .multilineTextAlignment(.leading)
-                    Text(range.flatMap { LabBookFormat.rangeCaption($0, key: key, unit: latest?.unit ?? "") } ?? lastTakenCaption(latest))
+                    Text(ownRange.flatMap { LabBookFormat.rangeCaption($0, key: key, unit: latest?.unit ?? "") } ?? lastTakenCaption(latest))
                         .font(StrandFont.caption)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: NoopMetrics.space2)
-                if numeric.count > 1 {
+                if paired == nil, numeric.count > 1 {
                     Sparkline(values: numeric, gradient: Gradient(colors: [StrandPalette.metricCyan.opacity(0.5), StrandPalette.metricCyan]),
                               showsHover: false)
                         .frame(width: 56, height: 24)
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(UnitFormatter.localizedMark(latestLabel(latest, key: key)))
-                        .font(StrandFont.number(15).monospacedDigit())
-                        .foregroundStyle(StrandPalette.textPrimary)
-                        .lineLimit(1)
+                    if paired == nil {
+                        Text(UnitFormatter.localizedMark(latestLabel(latest, key: key)))
+                            .font(StrandFont.number(15).monospacedDigit())
+                            .foregroundStyle(StrandPalette.textPrimary)
+                            .lineLimit(1)
+                    }
                     if let status { ForgeLabStatusChip(status: status) }
                 }
             }
@@ -420,7 +462,11 @@ struct LabBookView: View {
     private func presentReportImporter() {
         #if os(iOS)
         Task {
-            guard let url = await DocumentPicker.importFile([.pdf, .image]) else { return }
+            guard let url = await DocumentPicker.importFile([.pdf, .image]) else {
+                // Body opened this page only to pick a scan, so a cancel returns there.
+                if openReportImporterOnAppear, reportSummary == nil { dismiss() }
+                return
+            }
             prepareLabReport(url: url)
         }
         #else
@@ -442,7 +488,9 @@ struct LabBookView: View {
                 let text: String
                 if type?.conforms(to: .pdf) == true {
                     #if canImport(PDFKit)
-                    text = try LabReportPDFTextExtractor.text(from: url)
+                    text = try await Task.detached(priority: .userInitiated) {
+                        try LabReportPDFTextExtractor.text(from: url)
+                    }.value
                     #else
                     reportSummary = String(localized: "PDF text review isn't available in this build.")
                     reportFailed = true
@@ -459,7 +507,16 @@ struct LabBookView: View {
                     return
                     #endif
                 }
-                if let scan = EvoltScanImport.parse(text: text) {
+                enum ParsedReport {
+                    case evolt(EvoltScan)
+                    case text(LabReportTextImportResult)
+                }
+                let parsed = await Task.detached(priority: .userInitiated) { () -> ParsedReport in
+                    if let scan = EvoltScanImport.parse(text: text) { return .evolt(scan) }
+                    return .text(LabReportTextImport.parse(text: text))
+                }.value
+                switch parsed {
+                case .evolt(let scan):
                     let scanDate = Calendar.current.gregorianForDayKeys.date(
                         from: DateComponents(
                             year: scan.date.year,
@@ -470,8 +527,7 @@ struct LabBookView: View {
                     )
                     pendingReportReview = PendingReportReview(candidates: scan.candidates, date: scanDate)
                     reportSummary = String(localized: "Found \(scan.candidates.count) readings to review. Nothing has been saved yet.")
-                } else {
-                    let result = LabReportTextImport.parse(text: text)
+                case .text(let result):
                     guard !result.textTooLarge else {
                         reportSummary = String(localized: "The extracted text is too large to review locally.")
                         reportFailed = true
@@ -541,13 +597,16 @@ struct LabBookView: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
-                let data = try Data(contentsOf: url)
-                // A WHOOP biomarker export (its own header signature) routes to the vendor parser —
-                // packed units, US 2-digit dates, a Status column carried into note; any other file
-                // takes the generic (date,marker,value,unit) path.
-                let isWhoop = WhoopBiomarkerExportParser.matches(data: data)
-                let result = isWhoop ? WhoopBiomarkerExportParser.parse(data: data)
-                                     : LabMarkerCsvImport.parse(data: data)
+                let (isWhoop, result) = try await Task.detached(priority: .userInitiated) {
+                    let data = try Data(contentsOf: url)
+                    // A WHOOP biomarker export (its own header signature) routes to the vendor parser —
+                    // packed units, US 2-digit dates, a Status column carried into note; any other file
+                    // takes the generic (date,marker,value,unit) path.
+                    let isWhoop = WhoopBiomarkerExportParser.matches(data: data)
+                    let result = isWhoop ? WhoopBiomarkerExportParser.parse(data: data)
+                                         : LabMarkerCsvImport.parse(data: data)
+                    return (isWhoop, result)
+                }.value
                 let sourceId = isWhoop ? WhoopBiomarkerExportParser.sourceId : LabMarkerCsvImport.sourceId
                 guard !result.fileTooLarge else {
                     lastNotice = ImportProblemText.message(.tooLarge, .markers)

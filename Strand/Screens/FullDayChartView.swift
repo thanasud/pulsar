@@ -92,13 +92,24 @@ struct FullDayChartView: View {
     /// The currently-visible window (zoomed or the whole day).
     private var visibleWindow: ClosedRange<Date> { zoomDomain ?? dayBounds }
 
+    /// The clock badge looked like a button and did nothing. The classic design keeps it.
+    private struct DeepTimelinePicture: ViewModifier {
+        func body(content: Content) -> some View {
+            if NoopVisualStyle.skin == .forge {
+                content
+            } else {
+                content.pagePicture("chart.xyaxis.line", accent: "clock.fill", tint: StrandPalette.metricPurple)
+            }
+        }
+    }
+
     var body: some View {
-        ScreenScaffold(title: "Deep Timeline", subtitle: classicOnlySubtitle("Every second of your day, zoomable.")) {
+        ScreenScaffold(title: NoopVisualStyle.skin == .forge ? "Heart rate" : "Deep Timeline",
+                       subtitle: classicOnlySubtitle("Every second of your day, zoomable.")) {
             if NoopVisualStyle.skin == .forge {
                 dayNav
                 wholeDayCard
                 metricPills
-                sourcePill
                 chartCard
             } else {
                 metricPills
@@ -108,7 +119,7 @@ struct FullDayChartView: View {
             }
             zoomHint
         }
-        .pagePicture("chart.xyaxis.line", accent: "clock.fill", tint: StrandPalette.metricPurple)
+        .modifier(DeepTimelinePicture())
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: RunLoop.main)) { _ in
             dayStart = TimelineDay.moved(dayStart, from: zone, today: Repository.logicalDayStart(Date()))
             zoomDomain = nil
@@ -177,7 +188,7 @@ struct FullDayChartView: View {
             Spacer()
             // #574 — owned-source scope. The active device is the owned source; "All sources" reveals the honest
             // disclosure that other sources' raw per-second streams aren't offloaded on-device.
-            SegmentedPillControl([true, false], selection: $ownedOnly) { $0 ? String(localized: "Owned") : String(localized: "All") }
+            SegmentedPillControl([true, false], selection: $ownedOnly) { $0 ? String(localized: "My strap") : String(localized: "All devices") }
                 .fixedSize()
         }
         .padding(.horizontal, NoopMetrics.space1)
@@ -344,7 +355,7 @@ struct FullDayChartView: View {
             Image(systemName: "waveform.slash")
                 .font(.system(size: 26, weight: .light))
                 .foregroundStyle(StrandPalette.textTertiary)
-            Text("No \(metric.title.lowercased()) here")
+            Text("No \(metric.title) for this day")
                 .font(StrandFont.body)
                 .foregroundStyle(StrandPalette.textSecondary)
             Text(emptyReason)
@@ -368,8 +379,8 @@ struct FullDayChartView: View {
             return String(localized: "This strap sends no raw respiration stream. Your estimated respiratory rate appears on the Health screen.")
         }
         return ownedOnly
-            ? String(localized: "Nothing offloaded for this window yet.")
-            : String(localized: "Other sources don’t offload raw per-second data on-device.")
+            ? String(localized: "Nothing saved for this stretch yet.")
+            : String(localized: "Other sources do not keep a reading for every second.")
     }
 
     @ViewBuilder private var zoomHint: some View {
@@ -420,6 +431,11 @@ struct FullDayChartView: View {
     }
 
     private func reload() async {
+        // Wait for a zoom/pan drag to settle before hitting the DB (SP-17).
+        if zoomDomain != nil {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+        }
         loading = true
         let window = visibleWindow
         let result = await repo.timelineSeries(

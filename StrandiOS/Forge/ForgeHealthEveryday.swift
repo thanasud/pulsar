@@ -1,102 +1,276 @@
 #if os(iOS)
 import SwiftUI
+import UIKit
 import StrandDesign
 import StrandAnalytics
 import StrandCore
 
-/// Navigation prototype (feature/nav-prototype): the daily body and mind measures straight on the Health tab, two
-/// to a row, instead of two taps deep behind the "Areas" tiles. Each tile opens the page its measure already has.
-struct ForgeHealthEverydayTiles: View {
+/// Heart, body and mind as one row each on the Health tab (design A). Each row opens the page it names and
+/// shows the same latest figure that page shows. The journal does not publish a refresh, so mood is read
+/// again while this tab is on screen.
+struct ForgeHealthHomeRows: View {
     @EnvironmentObject private var repo: Repository
-    @State private var weight: [(day: String, value: Double)] = []
-    @State private var stress: [(day: String, value: Double)] = []
-    @State private var mood: [(day: String, value: Double)] = []
-    /// The first read has finished: until then the tiles show the loading treatment, not a dash (`LoadPhase`). A
-    /// refresh keeps the figures on screen while it reads.
-    @State private var read = false
-    /// Not read here: it redraws the tiles when the wearer changes their units.
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
+    @State private var heart: (day: String, bpm: Int)?
+    @State private var weight: [(day: String, value: Double)] = []
+    @State private var fat: (day: String, percent: Double)?
+    @State private var stress: StressMath.Daily?
+    @State private var moodToday: Int?
+    @State private var loggingMood = false
+    @State private var read = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ForgeSectionTitle(title: "Body and mind")
-            HStack(spacing: 12) {
-                NavigationLink(value: TabRoute.weight) {
-                    ForgeMetricTile(label: String(localized: "Weight"), value: weightText, unit: massUnit,
-                                    trend: weight.suffix(30).map(\.value), tint: ForgeColor.tabTint(.health),
-                                    note: weight.last.map { Self.dayNote($0.day) }, loading: !read)
-                }
-                .buttonStyle(LiquidPressStyle())
-                NavigationLink(value: TabRoute.stress) {
-                    ForgeMetricTile(label: String(localized: "Stress"), value: stress.last.map { Self.oneDecimal($0.value) },
-                                    unit: "/3", trend: stress.suffix(30).map(\.value), tint: ForgeColor.tabTint(.health),
-                                    note: stress.last.map { Self.dayNote($0.day) }, loading: !read)
-                }
-                .buttonStyle(LiquidPressStyle())
-            }
-            HStack(spacing: 12) {
-                NavigationLink(value: TabRoute.metricSourced(key: "mood", source: "noop-mood")) {
-                    ForgeMetricTile(label: String(localized: "Mood"), value: mood.last.map { Self.oneDecimal($0.value) },
-                                    unit: "/5", trend: mood.suffix(30).map(\.value), tint: ForgeColor.tabTint(.health),
-                                    note: mood.last.map { Self.dayNote($0.day) } ?? (read ? String(localized: "Log it with +") : nil),
-                                    loading: !read)
-                }
-                .buttonStyle(LiquidPressStyle())
-                NavigationLink(value: MoreDestination.breathe) { breatheTile }
-                    .buttonStyle(LiquidPressStyle())
+        VStack(alignment: .leading, spacing: 14) {
+            heartGroup
+            bodyGroup
+            mindGroup
+        }
+        .forgeShownTask(id: repo.refreshSeq) { await load() }
+        .forgeShownTask(id: repo.reloadKey(.journal, .series)) { await reloadMood() }
+        .background {
+            ForgeHealthAppear { Task { await reloadMood() } }
+        }
+        .sheet(isPresented: $loggingMood) {
+            ForgeMoodDaySheet(current: moodToday) { value in
+                let day = Repository.logicalDayKey(Date())
+                guard await repo.saveMood(day: day, value: value) else { return }
+                moodToday = value
             }
         }
-        .task(id: repo.refreshSeq) { await load() }
     }
 
-    /// Breathing has no figure to show, so its tile is an invitation with the length of a session.
-    private var breatheTile: some View {
+    private var heartGroup: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Breathe").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
-            Spacer(minLength: 0)
-            Image(systemName: "wind").font(.system(size: 30, weight: .medium)).foregroundStyle(.teal)
-                .accessibilityHidden(true)
-            Text("One calm minute").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+            ForgeGroup {
+                NavigationLink(value: TabRoute.fullDayChart) {
+                    ForgeRow(systemImage: "heart.fill", tint: ForgeColor.tabTint(.health),
+                             title: String(localized: "Heart rate"),
+                             subtitle: heart.map { Self.dayNote($0.day) },
+                             value: heart.map { String($0.bpm) }, unit: heart == nil ? nil : "bpm")
+                }
+                .buttonStyle(LiquidPressStyle())
+                if !repo.activeDeviceIsAppleWatch {
+                    ForgeRowDivider(inset: 56)
+                    NavigationLink(value: MoreDestination.rhythm) {
+                        ForgeRow(systemImage: "waveform.path", tint: ForgeColor.tabTint(.health),
+                                 title: String(localized: "Heart rhythm"),
+                                 subtitle: String(localized: "Beat to beat, experimental"))
+                    }
+                    .buttonStyle(LiquidPressStyle())
+                }
+            }
+            // Its own row, under heart rate. It shows nothing live and starts no strap stream.
+            ForgeLiveReadingsRow()
         }
-        .frame(maxWidth: .infinity, minHeight: 132, alignment: .leading)
-        .forgeCard(radius: ForgeRadius.card, padding: 16)
     }
 
-    private var massUnit: String { UnitFormatter.massUnit(UnitPrefs.currentSystem()) }
+    private var bodyGroup: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForgeSectionTitle(title: "Body")
+            ForgeGroup {
+                NavigationLink(value: TabRoute.weight) {
+                    ForgeRow(systemImage: "scalemass", tint: ForgeColor.tabTint(.health),
+                             title: String(localized: "Weight"),
+                             value: weightText, unit: weekNote)
+                }
+                .buttonStyle(LiquidPressStyle())
+                ForgeRowDivider(inset: 56)
+                NavigationLink(value: MoreDestination.body) {
+                    ForgeRow(systemImage: "figure.stand", tint: ForgeColor.tabTint(.health),
+                             title: String(localized: "Measurements"),
+                             subtitle: fat.map { Self.dayNote($0.day) },
+                             value: fat.map { Self.oneDecimal($0.percent) },
+                             unit: fat == nil ? nil : "%")
+                }
+                .buttonStyle(LiquidPressStyle())
+                ForgeRowDivider(inset: 56)
+                NavigationLink(value: MoreDestination.labBook) {
+                    ForgeRow(systemImage: "testtube.2", tint: ForgeColor.tabTint(.health),
+                             title: String(localized: "Health records"),
+                             subtitle: String(localized: "Blood tests, blood pressure"))
+                }
+                .buttonStyle(LiquidPressStyle())
+            }
+        }
+    }
 
+    private var mindGroup: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForgeSectionTitle(title: "Mind")
+            ForgeGroup {
+                NavigationLink(value: TabRoute.stress) {
+                    ForgeRow(systemImage: "bolt.heart", tint: ForgeColor.tabTint(.health),
+                             title: String(localized: "Stress"),
+                             subtitle: stress.map { Self.dayNote($0.day) },
+                             value: stress.map { Self.oneDecimal($0.score) },
+                             unit: stress.map { ForgeMeasureWidget.stressWord($0.score) })
+                }
+                .buttonStyle(LiquidPressStyle())
+                ForgeRowDivider(inset: 56)
+                Button { loggingMood = true } label: {
+                    ForgeRow(systemImage: "face.smiling", tint: ForgeColor.tabTint(.health),
+                             title: String(localized: "Mood"),
+                             value: moodToday.map { Self.oneDecimal(Double($0)) } ?? (read ? String(localized: "Log today") : nil),
+                             unit: moodToday == nil ? nil : "/5")
+                }
+                .buttonStyle(LiquidPressStyle())
+                ForgeRowDivider(inset: 56)
+                NavigationLink(value: MoreDestination.breathe) {
+                    ForgeRow(systemImage: "wind", tint: ForgeColor.tabTint(.health),
+                             title: String(localized: "Breathe"),
+                             value: String(localized: "1 min"))
+                }
+                .buttonStyle(LiquidPressStyle())
+            }
+        }
+    }
+
+    /// The same merged series the Weight page reads, oldest first. The last point is the newest weigh-in.
     private var weightText: String? {
-        guard let kg = weight.last?.value else { return nil }
-        let v = UnitPrefs.currentSystem() == .imperial ? UnitFormatter.kgToPounds(kg) : kg
-        return v.formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.activeLocale))
+        guard let kg = weight.last?.value, kg > 10 else { return nil }
+        let system = UnitSystem(rawValue: unitSystemRaw) ?? .metric
+        return UnitFormatter.massFromKilograms(kg, system: system)
+    }
+
+    /// Change against the weigh-in about seven days earlier, in the same units as the figure.
+    /// Requires the latest weigh-in to be recent and the comparison reading within 5–14 days before it,
+    /// so a multi-month gap is never labelled "this week".
+    private var weekNote: String? {
+        let today = Repository.logicalDayKey(Date())
+        guard let last = weight.last, last.value > 10,
+              let minRecent = CycleSnapshot.add(-7, to: today), last.day >= minRecent,
+              let low = CycleSnapshot.add(-14, to: last.day),
+              let ago = CycleSnapshot.add(-7, to: last.day),
+              let high = CycleSnapshot.add(-5, to: last.day),
+              let then = weight.last(where: { $0.day >= low && $0.day <= ago })
+                ?? weight.first(where: { $0.day > ago && $0.day <= high }),
+              then.value > 10 else { return nil }
+        let delta = last.value - then.value
+        guard abs(delta) >= 0.05 else { return nil }
+        let text = UnitFormatter.weeklyRate(delta, decimals: 1, signed: true)
+        return String(localized: "\(text) this week")
     }
 
     private static func oneDecimal(_ v: Double) -> String {
         v.formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.activeLocale))
     }
 
-    /// "Today", "Yesterday" or the date the figure is from, so a stale value never passes for today's.
+    /// "now" for today, otherwise the day, so a stale figure is not read as live.
     private static func dayNote(_ key: String) -> String {
         let today = Repository.logicalDayKey(Date())
-        if key == today { return String(localized: "Today") }
+        if key == today { return String(localized: "now") }
         guard let d = StoreReader.localDay(fromKey: key) else { return key }
         if Calendar.current.isDateInYesterday(d) { return String(localized: "Yesterday") }
         return d.formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.activeLocale))
     }
 
-    /// The three measures are read side by side, and land together.
     private func load() async {
-        async let own = repo.exploreSeries(key: "weight", source: "noop-weight", days: 120)
-        async let stressRead = repo.exploreSeries(key: "stress", source: Repository.whoopSource, days: 60)
-        async let moodRead = repo.exploreSeries(key: "mood", source: "noop-mood", days: 60)
-        let ownWeight = await own
-        let nextWeight = ownWeight.isEmpty
-            ? await repo.exploreSeries(key: "weight", source: "apple-health", days: 120) : ownWeight
-        let nextStress = await stressRead, nextMood = await moodRead
+        async let heartRead = repo.exploreSeries(key: "avg_hr", source: Repository.whoopSource, days: 14)
+        async let weightRead = repo.weightDailyValues(days: 120)
+        async let stressRead = repo.exploreSeries(key: "stress", source: Repository.whoopSource, days: 120)
+        async let fatRead = repo.bodyMetrics()
+        let heartSeries = await heartRead
+        let nextWeight = await weightRead
+        let storedStress = await stressRead
+        let metrics = await fatRead
         guard !Task.isCancelled else { return }
+        if let last = heartSeries.last {
+            heart = (last.day, Int(last.value.rounded()))
+        } else {
+            heart = nil
+        }
         weight = nextWeight
-        stress = nextStress
-        mood = nextMood
+        let stored = Dictionary(storedStress.map { ($0.day, $0.value) }, uniquingKeysWith: { _, last in last })
+        stress = StressMath.daily(days: repo.days, stored: stored, cut: .current())
+        fat = Self.latestFat(metrics)
+        await reloadMood()
         read = true
+    }
+
+    /// Newest measured body fat that is not the tape estimate. DEXA wins a tie on the same day.
+    private static func latestFat(_ metrics: BodyMetrics) -> (day: String, percent: Double)? {
+        let rows = Dictionary(grouping: metrics.series("body_fat"), by: \.source)
+            .filter { $0.key != "navy" }
+            .compactMap { source, points -> (String, String, Double)? in
+                guard let last = points.last else { return nil }
+                return (source, last.day, last.value)
+            }
+        guard let best = rows.max(by: { a, b in
+            if a.1 != b.1 { return a.1 < b.1 }
+            return (a.0 == "dexa" ? 1 : 0) < (b.0 == "dexa" ? 1 : 0)
+        }) else { return nil }
+        return (best.1, best.2)
+    }
+
+    private func reloadMood() async {
+        let day = Repository.logicalDayKey(Date())
+        let next = await repo.mood(day: day)
+        guard !Task.isCancelled else { return }
+        moodToday = next
+    }
+}
+
+/// Five faces for today. Saving writes the journal and the row updates before the sheet closes.
+private struct ForgeMoodDaySheet: View {
+    let current: Int?
+    let save: (Int) async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var saving = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Log today's mood")
+                .font(.headline)
+                .foregroundStyle(ForgeColor.text)
+            HStack(spacing: 4) {
+                ForEach(1...5, id: \.self) { step in
+                    Button {
+                        guard !saving else { return }
+                        saving = true
+                        Task {
+                            await save(step)
+                            dismiss()
+                        }
+                    } label: {
+                        Text(verbatim: JournalBehaviourNames.scaleEmoji("mood", step: step) ?? "")
+                            .font(.largeTitle)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(Capsule().fill(current == step ? ForgeColor.accent.opacity(0.22) : Color.clear))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: JournalBehaviourNames.scaleStep("mood", step: step, languageTag: JournalLanguage.tag) ?? ""))
+                }
+            }
+            Button("Cancel") { dismiss() }
+                .font(.body)
+                .foregroundStyle(ForgeColor.secondary)
+        }
+        .padding(20)
+        .presentationDetents([.height(220)])
+        .presentationDragIndicator(.visible)
+    }
+}
+
+/// Reloads when this tab's controller is shown again, including after a pushed page is popped.
+private struct ForgeHealthAppear: UIViewControllerRepresentable {
+    var onAppear: () -> Void
+
+    func makeUIViewController(context: Context) -> Controller {
+        let controller = Controller()
+        controller.onAppear = onAppear
+        return controller
+    }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.onAppear = onAppear
+    }
+
+    final class Controller: UIViewController {
+        var onAppear: (() -> Void)?
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            onAppear?()
+        }
     }
 }
 

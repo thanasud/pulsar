@@ -246,7 +246,8 @@ extension AppPages.ID {
         case .intervalsICU: return .more(.intervalsICU)
         case .appleHealth: return .more(.appleHealth)
         case .siri: return .more(.siriShortcuts)
-        case .arrangeToday, .trainingSettings, .foodData, .addSleep: return nil
+        case .trainingSettings: return .more(.settingsPage(.training))
+        case .arrangeToday, .foodData, .addSleep: return nil
         }
     }
 }
@@ -255,9 +256,9 @@ extension AppPages.ID {
 enum ForgeAllIn {
     /// `actions` are the rows the tab itself carries out: its sheets, and a page it presents in its own way.
     static func groups(_ tab: AppPages.Tab, _ switches: AppPages.Switches = AppPages.Switches(),
-                       actions: [AppPages.ID: () -> Void] = [:]) -> [ForgeAllInGroup] {
+                       actions: [AppPages.ID: () -> Void] = [:], hidden: Set<AppPages.ID> = []) -> [ForgeAllInGroup] {
         AppPages.list(tab, switches).map { group in
-            ForgeAllInGroup(title: group.title, entries: group.rows.compactMap { row in
+            ForgeAllInGroup(title: group.title, entries: group.rows.filter { !hidden.contains($0.id) }.compactMap { row in
                 let target: ForgeAllInEntry.Target
                 if let action = actions[row.id] {
                     target = .action(action)

@@ -113,6 +113,7 @@ struct SleepTrendMetricPicker: View {
         }
         .scrollIndicators(.hidden)
         .padding(.vertical, -5)
+        .forgeKeepsSideSwipe()
     }
 }
 
@@ -255,8 +256,8 @@ struct SleepTrendChart: View {
                 Text(metric.unit).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 Spacer()
                 Text(weekly
-                     ? String(localized: "Week of \(p.date.addingTimeInterval(-3.5 * Self.day).formatted(.dateTime.day().month(.abbreviated)))")
-                     : p.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                     ? String(localized: "Week of \(p.date.addingTimeInterval(-3.5 * Self.day).formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.activeLocale)))")
+                     : p.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(AppLanguage.activeLocale)))
                     .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
             } else if let last = s.nightly.last {
                 Text(metric.format(last.value))
@@ -327,17 +328,18 @@ struct SleepTrendChart: View {
             if visibleDays <= 10 {
                 AxisMarks(values: .stride(by: .day)) { _ in
                     AxisGridLine().foregroundStyle(ForgeColor.separator.opacity(0.25))
-                    AxisValueLabel(format: .dateTime.weekday(.narrow).day(), centered: true)
+                    AxisValueLabel(format: .dateTime.weekday(.narrow).day().locale(AppLanguage.activeLocale), centered: true)
                 }
             } else if visibleDays <= 120 {
                 AxisMarks(values: .stride(by: .weekOfYear)) { _ in
                     AxisGridLine().foregroundStyle(ForgeColor.separator.opacity(0.25))
-                    AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                    AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(AppLanguage.activeLocale))
                 }
             } else {
-                AxisMarks(values: .stride(by: .month)) { _ in
+                // Year view: month names only, spaced out so labels never collide.
+                AxisMarks(values: .automatic(desiredCount: 6)) { _ in
                     AxisGridLine().foregroundStyle(ForgeColor.separator.opacity(0.25))
-                    AxisValueLabel(format: .dateTime.month(.abbreviated))
+                    AxisValueLabel(format: .dateTime.month(.abbreviated).locale(AppLanguage.activeLocale))
                 }
             }
         }
@@ -345,6 +347,7 @@ struct SleepTrendChart: View {
         .chartXVisibleDomain(length: visibleDays * Self.day)
         .chartScrollPosition(x: $scrollStart)
         .chartXSelection(value: $selected)
+        .forgeKeepsSideSwipe()
         .simultaneousGesture(
             MagnifyGesture()
                 .onChanged { g in

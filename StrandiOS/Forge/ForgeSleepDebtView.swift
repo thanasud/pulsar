@@ -59,7 +59,7 @@ struct ForgeSleepDebtView: View {
                         .pickerStyle(.segmented)
                         chartCard(summary)
                         figures(summary)
-                        Text("A short night adds to the debt and a longer one pays it back. Only your last 14 nights with sleep count, the recent ones most.")
+                        Text(verbatim: String(localized: "A short night adds to the debt and a longer one pays it back. Showing the last \(span.rawValue) nights (\(summary.nightsCounted) with sleep)."))
                             .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 4)

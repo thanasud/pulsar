@@ -2,6 +2,8 @@ import SwiftUI
 import StrandDesign
 #if canImport(UIKit)
 import UIKit
+import PhotosUI
+import ImageIO
 #endif
 
 // MARK: - Progress photos
@@ -22,6 +24,9 @@ struct BodyPhotosView: View {
     @State private var pose: PhotoPose = .front
     @State private var photos: [ProgressPhoto] = []
     @State private var capturing = false
+    #if os(iOS)
+    @State private var pickedItem: PhotosPickerItem?
+    #endif
     @State private var pendingDeletion: ProgressPhoto?
     @State private var leftIndex = 0
     @State private var rightIndex = 0
@@ -51,6 +56,18 @@ struct BodyPhotosView: View {
             PhotoCaptureView(pose: pose) { image in
                 if let image { ProgressPhotoStore.save(image, pose: pose) }
                 reload()
+            }
+        }
+        .onChange(of: pickedItem) { _, item in
+            guard let item else { return }
+            pickedItem = nil
+            let pose = pose
+            Task {
+                // Filed under the day it was taken, so an old photo can be the starting point.
+                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                    ProgressPhotoStore.save(image, pose: pose, takenAt: Self.takenAt(data) ?? Date())
+                    reload()
+                }
             }
         }
         #endif
@@ -165,6 +182,12 @@ struct BodyPhotosView: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(StrandPalette.metricCyan)
+                PhotosPicker(selection: $pickedItem, matching: .images) {
+                    Label("Add from your photos", systemImage: "photo")
+                        .font(StrandFont.subhead)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(StrandPalette.metricCyan)
                 if hasToday {
                     Text("A new shot replaces today's — one photo per pose per day, so the timeline stays a timeline.")
                         .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
@@ -185,6 +208,20 @@ struct BodyPhotosView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
+
+    #if os(iOS)
+    /// The capture time the picture itself carries; nil for one without it (a screenshot, a saved image).
+    private static func takenAt(_ data: Data) -> Date? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any],
+              let text = exif[kCGImagePropertyExifDateTimeOriginal] as? String else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        return formatter.date(from: text)
+    }
+    #endif
 
     private var hasToday: Bool {
         series.contains { $0.day == Repository.localDayKey(Date()) }

@@ -56,7 +56,7 @@ extension ForgeFoodModel {
     /// What fits today, from what the page already holds; empty on another day and while the day is still being read.
     var ideas: [FoodIdea] {
         guard isToday, let summary, let goal = calories?.kcal else { return [] }
-        return FoodIdeas.fitting(pots: pots, meals: savedMeals, leftKcal: goal - eatenKcal,
+        return FoodIdeas.fitting(pots: pots, meals: savedMeals, leftKcal: goal - countedKcal,
                                  leftProteinG: macroGoals.map { $0.proteinG - (summary.totals[.proteinG] ?? 0) },
                                  today: summary.entries)
     }

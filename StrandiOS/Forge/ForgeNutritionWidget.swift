@@ -203,7 +203,8 @@ struct ForgeNutritionReading {
         // The diet plan's own day, through the shared gathering the Android core calls too.
         var planDay: FoodTargets.DayGoal?
         var planResolved: FoodTargets.DayGoal?
-        if let plan = DietPlan.decode(UserDefaults.standard.string(forKey: DietPlan.storageKey)),
+        if let plan = WeightTrackerPreparation.planWithGoalWeight(
+            DietPlan.decode(UserDefaults.standard.string(forKey: DietPlan.storageKey)), goals: CoachGoalStore.shared),
            let burn = energy.burn.measuredMeanKcal ?? energy.burn.allDaysMeanKcal
                ?? energy.formulaTdee(profile: analytics) {
             let person = DietPerson(weightKg: profile.weightKg,
@@ -236,7 +237,9 @@ struct ForgeNutritionReading {
         let from = MeasureFacts.dayKey(today, minusDays: 6)
         let week = await repo.intakeByDay(from: from, to: today)
         return ForgeNutritionReading(
-            eatenKcal: day.totals.values[.energyKcal],
+            // The same intake the energy page uses (`intakeByDay`): a typed day or Apple Health
+            // wins over meals logged here. Meals fill a day no other source has.
+            eatenKcal: week[today] ?? day.totals.values[.energyKcal],
             goalKcal: goal?.calories.kcal,
             proteinG: day.totals.values[.proteinG], carbsG: day.totals.values[.carbsG],
             fatG: day.totals.values[.fatG],

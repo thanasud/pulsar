@@ -138,14 +138,14 @@ private struct ForgeYouGroundFacts: View {
             fact(symbol: "moon.zzz.fill", tint: ForgeColor.rest,
                  label: Text("Sleep need"),
                  value: Text(verbatim: ForgeSleepView.durationText(Double(WindDownNudge.sleepNeedMinutes))),
-                 source: needLearned ? Text("learned") : Text("starting value"))
+                 source: needLearned ? Text("learned") : Text("not learned yet"))
             NavigationLink(value: MoreDestination.alarms) {
                 // The sleep need keeps Rest's colour; the bedtime takes the evening's orange, so the two differ.
                 fact(symbol: "bed.double.fill", tint: AppleInspiredColorRole.orange.color,
                      label: Text("Bedtime"),
-                     value: bed.map { Text($0, format: .dateTime.hour().minute().locale(AppLanguage.activeLocale)) }
+                     value: bed.map { Text($0, format: .dateTime.hour().minute().locale(AppClock.formattingLocale)) }
                         ?? Text("Not set yet"),
-                     source: wakeSet ? Text("from your wake time") : Text("starting value"))
+                     source: wakeSet ? Text("from your wake time") : Text("not set by you yet"))
             }
             .buttonStyle(.plain)
             .accessibilityHint(Text("Opens alarms, where the wake time is set."))

@@ -165,7 +165,7 @@ struct ForgeAlertsSettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 SettingsList {
-                    link(.notifications, title: "Alerts and reminders")
+                    link(.notifications)
                     link(.siri)
                 }
             }
@@ -175,7 +175,7 @@ struct ForgeAlertsSettingsView: View {
         }
         .background(ForgeColor.canvas.ignoresSafeArea())
         .environment(\.settingsTint, .red)
-        .settingsHeader("Alerts and shortcuts")
+        .settingsHeader("Notifications")
     }
 
     private func link(_ page: SettingsPage, title: LocalizedStringKey? = nil) -> some View {
@@ -290,7 +290,7 @@ struct ForgeHowScoresView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             if part == 0 {
-                ScoringGuideView(onClose: onClose)
+                ScoringGuideView(onClose: onClose, showsHeader: false)
             } else {
                 IntelligenceView()
             }

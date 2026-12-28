@@ -1093,6 +1093,9 @@ struct ForgeWhatWorksCard: View {
 
     private func row(_ id: WhatWorksFeed.PairId, _ f: WhatWorks.Finding) -> some View {
         let look = Self.look(id)
+        // "Clear" is only said of a difference that is one, and its colour follows better or worse, not the measure.
+        let stage = f.stage == .clear && Int(abs(f.difference ?? 0).rounded()) == 0 ? .unclear : f.stage
+        let verdict = (f.difference ?? 0) < 0 ? ForgeColor.effortInk : ForgeColor.chargeInk
         return HStack(alignment: .top, spacing: 12) {
             ForgeSymbolTile(symbol: look.symbol, tint: look.tint, size: 36)
             VStack(alignment: .leading, spacing: 8) {
@@ -1102,11 +1105,11 @@ struct ForgeWhatWorksCard: View {
                     Label(WhatWorksText.outcome(id), systemImage: "arrow.turn.down.right")
                         .labelStyle(OutcomeLabel())
                 }
-                stageCapsule(f.stage, tint: look.tint)
+                stageCapsule(stage, tint: verdict)
                 if f.stage == .notEnough {
                     CountLine(done: min(f.sessionsWith, f.sessionsWithout), of: WhatWorks.minimumPerSide, tint: look.tint)
                 } else if let d = f.difference, let lo = f.low, let hi = f.high {
-                    EffectScale(difference: d, low: lo, high: hi, tint: f.stage == .clear ? look.tint : ForgeColor.secondary)
+                    EffectScale(difference: d, low: lo, high: hi, tint: stage == .clear ? verdict : ForgeColor.secondary)
                 }
                 Text(WhatWorksText.detail(f)).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1259,7 +1262,11 @@ struct ForgeEnoughWeekCard: View {
                         }
                     }
                     // Carried weeks and the balance hint are said in Momentum (`MomentumBuilder.trainingRows`).
-                    let notes = [TrainingGuidanceText.everydayLine(week), TrainingGuidanceText.ratedLine(week)].compactMap { $0 }
+                    let notes = [
+                        String(localized: "Active minutes count measured heart rate and rated sessions; workout count includes every logged session."),
+                        TrainingGuidanceText.everydayLine(week),
+                        TrainingGuidanceText.ratedLine(week)
+                    ].compactMap { $0 }
                     if !notes.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(notes, id: \.self) { Text($0).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary) }

@@ -52,13 +52,18 @@ struct FoodNutrientsView: View {
                     .labelStyle(.iconOnly)
             }
         }
-        .sheet(isPresented: $showRecommendations) { FoodRecommendationsSheet(report: week) }
+        .sheet(isPresented: $showRecommendations) { FoodRecommendationsSheet(report: model.rawNutrients ?? week) }
     }
 
     private func openRecommendations() { showRecommendations = true }
 
     private func rows(_ nutrients: [FoodNutrient]) -> [FoodNutrientReport.Row] {
-        nutrients.compactMap { n in report.rows.first { $0.nutrient == n } }
+        let protein = model.macroGoals(for: model.day)?.proteinG
+        return nutrients.compactMap { n in
+            guard let row = report.rows.first(where: { $0.nutrient == n }) else { return nil }
+            guard n == .proteinG, let protein, protein > 0 else { return row }
+            return row.withProteinTarget(protein)
+        }
     }
 }
 #endif

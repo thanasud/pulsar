@@ -106,7 +106,7 @@ struct ForgeFreeDaySleepCard: View {
 
     /// 1 Sunday to 7 Saturday, from the day the reader's week starts on.
     private static var weekOrder: [Int] {
-        let first = Calendar.current.firstWeekday
+        let first = TrainingPreferences.weekCalendar.firstWeekday
         return (0..<7).map { (first - 1 + $0) % 7 + 1 }
     }
 }
@@ -177,11 +177,11 @@ private struct ForgeFreeDayBars: View {
     }
 
     private static func clock(_ minute: Int) -> String {
-        date(minute).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(AppLanguage.activeLocale))
+        date(minute).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(AppClock.formattingLocale))
     }
 
     private static func hour(_ minute: Int) -> String {
-        date(minute).formatted(.dateTime.hour().locale(AppLanguage.activeLocale))
+        date(minute).formatted(.dateTime.hour().locale(AppClock.formattingLocale))
     }
 }
 #endif

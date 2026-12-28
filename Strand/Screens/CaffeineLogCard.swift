@@ -88,6 +88,13 @@ struct CaffeineLogCard: View {
             }
         }
         .onReceive(ticker) { tick = $0 }
+        .onAppear {
+            // A bedtime the wearer never set follows the planned night, not a fixed 23:00.
+            guard UserDefaults.standard.object(forKey: Self.bedtimeMinutesKey) == nil,
+                  let bed = ForgeToday.plannedBedtime(now: Date()) else { return }
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: bed)
+            bedtimeMinutes = (parts.hour ?? 23) * 60 + (parts.minute ?? 0)
+        }
         .task(id: "\(repo.refreshSeq)-\(journalRevision)") {
             guard let store = await repo.storeHandle() else { return }
             let since = Date().addingTimeInterval(-CaffeineLogStore.retentionHours * 3600)

@@ -68,14 +68,13 @@ struct ForgeSettingsView<DeviceRow: View>: View {
                 SettingsList {
                     pageRow(.training)
                     pageRow(.coach, value: coachEnabled ? String(localized: "On") : String(localized: "Off"))
-                    hubRow(.alerts, icon: SettingsPage.notifications.icon, tint: SettingsPage.notifications.forgeTint,
-                           title: "Alerts and shortcuts", subtitle: "Alerts, reminders and Siri")
+                    pageRow(.notifications)
                 }
                 SettingsList {
                     hubRow(.look, icon: SettingsPage.appearance.icon, tint: SettingsPage.appearance.forgeTint,
                            title: "Look and language", subtitle: "Theme, Today cards, language and units")
                     hubRow(.data, icon: SettingsPage.dataBackup.icon, tint: SettingsPage.dataBackup.forgeTint,
-                           title: "Data and scores", subtitle: "Backup, Apple Health, storage and calculations")
+                           title: "Data and scores", subtitle: "Your data, Apple Health, storage and calculations")
                     hubRow(.help, icon: SettingsPage.help.icon, tint: SettingsPage.help.forgeTint,
                            title: "Help and about", subtitle: "Guides, diagnostics and version")
                 }

@@ -38,7 +38,7 @@ struct ForgeLastWorkoutCard: View {
                         .lineLimit(2).multilineTextAlignment(.leading)
                 }
                 Text(verbatim: WorkoutDayText.text(start) + " "
-                     + start.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale)))
+                     + start.formatted(.dateTime.hour().minute().locale(AppClock.formattingLocale)))
                     .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
             }
             // Where the effort went: the heart-rate zones of the session, when it stored them.

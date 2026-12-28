@@ -149,6 +149,9 @@ extension StoreReader {
     ///   baseline move from the computed pipeline (#1705), so the pair is read per night and reduced to the
     ///   newest night's scale. Averaging across the two is arithmetic on two scales and looks entirely
     ///   plausible.
+    /// - **Weight** is the merged daily series the Weight page uses (`WeightSeries.series`): a typed weigh-in
+    ///   and a newer scale reading on another day both count, newest last. The first source with any days
+    ///   would hide the newer one.
     /// - Everything else takes its gallery source, then any other catalogue source of the same measure that
     ///   has days, which is how a measure only an import carries still fills its tile.
     ///
@@ -182,6 +185,11 @@ extension StoreReader {
         if key == "steps" {
             let points = await MetricResolver.resolvedSteps(store: store, actualWhoopSource: activeDeviceId,
                                                             from: from, to: to).points
+            return TileHistory(days: points.map(\.day), values: points.map(\.value))
+        }
+        if key == "weight" {
+            let points = await WeightSeries.series(reader: self, from: from, to: to)
+            guard !points.isEmpty else { return .none }
             return TileHistory(days: points.map(\.day), values: points.map(\.value))
         }
         if key == "skin_temp" {

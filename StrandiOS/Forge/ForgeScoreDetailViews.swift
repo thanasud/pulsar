@@ -111,6 +111,9 @@ struct ForgeEffortDetailView: View {
                             }
                         }
                         .forgeCard(radius: ForgeRadius.card, padding: 16)
+                        // The sessions alone do not add up to the figure above.
+                        Text("Everyday movement and heart rate add to it too.")
+                            .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).padding(.horizontal, 4)
                     }
                 }
 
@@ -227,6 +230,10 @@ struct ForgeRestDetailView: View {
                         }
                         .forgeCard(radius: ForgeRadius.card, padding: 16)
                     }
+                } else if !readDone {
+                    // The factors' place is held while the night is read, so the page below does not jump (T1-32).
+                    ForgeLinesLoading(lines: 6).frame(maxWidth: .infinity, minHeight: 260, alignment: .top)
+                        .forgeCard(radius: ForgeRadius.card, padding: 16)
                 }
 
                 // Dated points, so every mark gets its weekday as on Charge and Effort.
@@ -248,8 +255,9 @@ struct ForgeRestDetailView: View {
         .forgeDetailBar(title: DomainTheme.rest.productName, showsTitle: scrolledPast)
         .task {
             let revision = SleepPresentationRevision(repo: repo)
-            guard let read = try? await sleepStore.presentation(repo: repo, revision: revision) else { return }
-            readModel = read.model
+            let read = try? await sleepStore.presentation(repo: repo, revision: revision)
+            guard !Task.isCancelled else { return }
+            readModel = read.map(\.model) ?? model
             readDone = true
         }
     }
@@ -520,12 +528,22 @@ struct ForgeWhyRow: View {
 
     // Driver labels come from the analytics package in English; the catalog carries their translations.
     private var labelText: some View {
-        Text(LocalizedStringKey(label)).font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
+        // One name for the breathing figure on every page.
+        Text(LocalizedStringKey(label == "Respiratory rate" ? "Breathing rate" : label)).font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
     }
 
     private var valueText: some View {
         Text(value).font(ForgeFont.figure(17)).foregroundStyle(ForgeColor.text).lineLimit(1).fixedSize()
     }
+
+    /// Inside the drawn band the value is usual, edges included. A negative score contribution must not
+    /// say "holds back" for a reading that sits in that band.
+    private var inUsualRange: Bool {
+        guard let band, let track else { return false }
+        return band.contains(track.value)
+    }
+
+    private var shownDelta: Int { inUsualRange ? 0 : delta }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -533,7 +551,7 @@ struct ForgeWhyRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 labelText.fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                ForgeDirection(delta: delta)
+                ForgeDirection(delta: shownDelta, inUsualRange: inUsualRange)
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 valueText
@@ -546,7 +564,7 @@ struct ForgeWhyRow: View {
             if let track {
                 GeometryReader { geo in
                     let w = geo.size.width
-                    let dot = delta > 0 ? ForgeColor.chargeInk : delta < 0 ? ForgeColor.effortInk : ForgeColor.secondary
+                    let dot = shownDelta > 0 ? ForgeColor.chargeInk : shownDelta < 0 ? ForgeColor.effortInk : ForgeColor.secondary
                     ZStack(alignment: .leading) {
                         Capsule().fill(ForgeColor.fill).frame(height: 6)
                         if let band {
@@ -561,7 +579,7 @@ struct ForgeWhyRow: View {
                         // The direction as a symbol too, not by colour alone (Forge round 2026-12-17).
                         Circle().fill(dot).frame(width: 14, height: 14)
                             .overlay(Circle().strokeBorder(ForgeColor.card, lineWidth: 2))
-                            .overlay(Image(systemName: delta > 0 ? "arrow.up" : delta < 0 ? "arrow.down" : "minus")
+                            .overlay(Image(systemName: shownDelta > 0 ? "checkmark" : "minus")
                                 .font(.system(size: 7, weight: .heavy)).foregroundStyle(ForgeColor.card))
                             .offset(x: max(0, min(w - 14, w * track.value / 100 - 7)))
                     }

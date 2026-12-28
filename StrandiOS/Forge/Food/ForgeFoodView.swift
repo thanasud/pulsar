@@ -109,8 +109,9 @@ struct ForgeFoodView: View {
                 ZStack(alignment: .top) {
                     switch section {
                     case .day:
-                        LoadingFade(loaded: model.summary != nil && !showSetup) {
+                        LoadingFade(loaded: model.loaded && !showSetup) {
                             PageLoading(what: "Loading the day…", title: "Nutrition", symbol: "fork.knife")
+                                .frame(minHeight: 520, alignment: .top)
                         } content: {
                             VStack(alignment: .leading, spacing: 16) { daySection }
                                 .animation(NoopMotion.gated(NoopMotion.card, reduced: reduceMotion), value: dayCards)
@@ -132,7 +133,9 @@ struct ForgeFoodView: View {
                 .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: section)
                 // As the tab's root only: pushed from elsewhere the page is one day's food, not the tab.
                 if onProfile != nil {
-                    ForgeAllInFooter(tab: .nutrition, groups: ForgeAllIn.groups(.nutrition, actions: [.foodData: openSettings]))
+                    // Today's page already has the energy and water card, so the list does not offer them twice.
+                    ForgeAllInFooter(tab: .nutrition, groups: ForgeAllIn.groups(.nutrition, actions: [.foodData: openSettings],
+                                                                                hidden: model.isToday ? [.energyDay, .water] : []))
                 }
             }
             .padding(.horizontal, 16)
@@ -201,7 +204,7 @@ struct ForgeFoodView: View {
         .onChange(of: inboxRevision, initial: true) { _, _ in openNextInbox() }
         .sheet(item: $addSlot, onDismiss: celebrateNewBadge) { FoodAddSheet(model: model, slot: $0).environmentObject(repo) }
         .sheet(isPresented: $showSettings, onDismiss: settingsClosed) {
-            FoodDataSettingsView(openSetup: askSetup).environmentObject(repo)
+            FoodDataSettingsView(openSetup: askSetup, todayKcal: model.calories?.kcal).environmentObject(repo)
         }
         .sheet(isPresented: $showSetup, onDismiss: setupClosed) { FoodSetupSheet() }
         .sheet(item: $editing, onDismiss: celebrateNewBadge) { FoodEntrySheet(entry: $0, model: model).environmentObject(repo) }
@@ -256,7 +259,7 @@ struct ForgeFoodView: View {
         // The day's burn and drinking belong to food (navigation round): one card with two rows, since the Today
         // tiles did not fit side by side at half width (unslop round, 2026-12-19).
         if model.isToday {
-            FoodEnergyWaterCard()
+            FoodEnergyWaterCard(burned: model.burned)
                 .padding(.top, 8)
         }
         if let other = model.otherIntake {
@@ -346,7 +349,7 @@ struct ForgeFoodView: View {
     /// The plate standing free in the scene with the three macronutrients beside it and the day's energy under it;
     /// compact, so the meals start on the first screen.
     private var hero: some View {
-        let plate = FoodPlate(eaten: model.eatenKcal, goal: model.calories?.kcal,
+        let plate = FoodPlate(eaten: model.countedKcal, goal: model.calories?.kcal,
                               totals: model.summary?.totals ?? NutrientAmounts(), macroGoals: model.macroGoals, scale: 0.64)
         return VStack(spacing: 16) {
             // The day row above already pages the days; arrows here too made two pagers on one screen
@@ -364,7 +367,7 @@ struct ForgeFoodView: View {
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 30).onEnded(swipeDay))
             if model.summary != nil {
-                FoodDayFigures(eaten: model.eatenKcal, calories: model.calories, burned: model.burned, isToday: model.isToday)
+                FoodDayFigures(eaten: model.countedKcal, calories: model.calories, burned: model.burned, isToday: model.isToday)
             }
             if model.plan != nil, model.phase(for: model.day) != .main {
                 Label(FoodText.phase(model.phase(for: model.day)), systemImage: model.phase(for: model.day) == .dietBreak ? "pause.circle.fill" : "flag.checkered")

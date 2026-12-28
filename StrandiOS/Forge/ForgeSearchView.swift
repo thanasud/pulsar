@@ -106,7 +106,10 @@ struct ForgeSearchView: View {
         let words = SearchMatch.query(q)
         // "HRV" or "breathing" is in no metric's title; the More search keeps those words.
         let named = Set(MoreCatalog.matching(q).compactMap { if case .metric(let key) = $0.route { key } else { nil } })
-        let metrics = MetricCatalog.all.filter { named.contains($0.key) || words.matches([$0.title, $0.category]) }.prefix(8)
+        // Weight is one screen (`WeightDetailView`). The two catalog rows open an empty import page.
+        let metrics = MetricCatalog.all.filter {
+            $0.key != "weight" && (named.contains($0.key) || words.matches([$0.title, $0.category]))
+        }.prefix(8)
         let pages = Self.screens(switches).filter { words.matches([$0.title] + $0.keywords) }
         // A page called what was typed stands before one that only knows the word, as on Android.
         let screens = pages.filter { $0.title.localizedCaseInsensitiveContains(q) } + pages.filter { !$0.title.localizedCaseInsensitiveContains(q) }

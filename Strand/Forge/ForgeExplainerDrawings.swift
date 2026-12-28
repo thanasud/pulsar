@@ -202,15 +202,9 @@ struct ExplainerScoreInputs: View {
                         }
                     }
                     .stroke(tint.opacity(0.55), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+                    // A closed ring: a part-filled one reads as a second score.
                     Circle()
-                        .stroke(tint.opacity(0.18), lineWidth: 9)
-                        .frame(width: ring, height: ring)
-                        .position(center)
-                    Circle()
-                        .trim(from: 0, to: 0.72)
-                        .stroke(tint, style: StrokeStyle(lineWidth: 9, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .shadow(color: tint.opacity(0.5), radius: 7)
+                        .stroke(tint.opacity(0.35), lineWidth: 9)
                         .frame(width: ring, height: ring)
                         .position(center)
                     Text(verbatim: domain.productName)

@@ -86,7 +86,7 @@ struct ForgeFitnessProgressCards: View {
     private func keyValues(at now: Date) -> some View {
         let rows = recent.filter { WorkoutWeeks.inLastThirtyDays($0.startTs, now: now) }
         let weeks = WorkoutWeeks(timestamps: rows.map(\.startTs), now: now)
-        let labels = weeks.starts.map { $0.formatted(.dateTime.day().month(.defaultDigits)) }
+        let labels = weeks.starts.map { $0.formatted(.dateTime.day().month(.abbreviated)) }
         return VStack(alignment: .leading, spacing: 8) {
             ForgeSectionTitle(title: "Key metrics")
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {

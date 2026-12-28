@@ -279,7 +279,23 @@ struct BodyView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("What this means"))
                 }
-                if let navyEquation, let estimate = model.navyEstimate(equation: navyEquation) {
+                if let measured = headlineMeasuredFat {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(measured.value.formatted(.number.precision(.fractionLength(1))))
+                            .font(StrandFont.number(30))
+                            .foregroundStyle(StrandPalette.textPrimary)
+                        Text("%").font(StrandFont.subhead)
+                            .foregroundStyle(StrandPalette.textSecondary)
+                    }
+                    Text(verbatim: "\(sourceLabel(measured.source)) · \(dayText(measured.day))")
+                        .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
+                    if let navyEquation, let estimate = model.navyEstimate(equation: navyEquation) {
+                        Text(verbatim: "\(String(localized: "Tape estimate")) \(estimate.formatted(.number.precision(.fractionLength(1))))%")
+                            .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
+                    } else {
+                        navyEstimatePrompt
+                    }
+                } else if let navyEquation, let estimate = model.navyEstimate(equation: navyEquation) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(estimate.formatted(.number.precision(.fractionLength(1))))
                             .font(StrandFont.number(30))
@@ -290,37 +306,64 @@ struct BodyView: View {
                     Text("Navy circumference estimate, ±\(Int(NavyBodyFat.errorBandPercentagePoints)) percentage points against DEXA. It is good at showing a trend and poor at an absolute level — watch how it moves, not what it says.")
                         .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                } else if navyEquation == nil {
-                    Text("Hodgdon & Beckett fitted two equations, on a male and a female cohort, and they take different measurements — so there is nothing to average between them. Choose which applies under Body-composition formula in your profile, and the estimate appears here.")
-                        .font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    let missing = model.navyMissingSites(equation: navyEquation ?? .male)
-                    if missing.isEmpty {
-                        Text("Those measurements do not produce a plausible estimate. Check that neck and waist were not swapped.")
-                            .font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        // The sentence and the list of sites are kept apart deliberately. Interpolating
-                        // a Foundation-formatted list into a sentence renders the list in the device
-                        // language and the sentence in whatever the catalog has, so an untranslated
-                        // string came out as "Add neck und waist circumference…" — half in each.
-                        Text("Measure these to estimate body fat:")
-                            .font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
-                        Text(missing.map { model.label($0) }.joined(separator: " · "))
-                            .font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    navyEstimatePrompt
                 }
-                if !model.bodyFatBySource.isEmpty { measuredBodyFatRows }
+                if !measuredFatEntries.isEmpty { measuredBodyFatRows }
             }
+        }
+    }
+
+    /// How to get a tape estimate, when it is not already a number on this card.
+    @ViewBuilder private var navyEstimatePrompt: some View {
+        if navyEquation == nil {
+            Text("Hodgdon & Beckett fitted two equations, on a male and a female cohort, and they take different measurements — so there is nothing to average between them. Choose which applies under Body-composition formula in your profile, and the estimate appears here.")
+                .font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            let missing = model.navyMissingSites(equation: navyEquation ?? .male)
+            if missing.isEmpty {
+                Text("Those measurements do not produce a plausible estimate. Check that neck and waist were not swapped.")
+                    .font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                // The sentence and the list of sites are kept apart deliberately. Interpolating
+                // a Foundation-formatted list into a sentence renders the list in the device
+                // language and the sentence in whatever the catalog has, so an untranslated
+                // string came out as "Add neck und waist circumference…" — half in each.
+                Text("Measure these to estimate body fat:")
+                    .font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
+                Text(missing.map { model.label($0) }.joined(separator: " · "))
+                    .font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// Newest measured body fat that is not the tape estimate. DEXA wins when two share a day.
+    private var headlineMeasuredFat: (source: String, day: String, value: Double)? {
+        let rows = model.bodyFatBySource.filter { $0.source != "navy" }.compactMap { entry -> (String, String, Double)? in
+            guard let last = entry.points.last else { return nil }
+            return (entry.source, last.day, last.value)
+        }
+        guard let best = rows.max(by: { a, b in
+            if a.1 != b.1 { return a.1 < b.1 }
+            return (a.0 == "dexa" ? 1 : 0) < (b.0 == "dexa" ? 1 : 0)
+        }) else { return nil }
+        return (best.0, best.1, best.2)
+    }
+
+    /// The other measured sources. The headline and the tape estimate are not listed again.
+    private var measuredFatEntries: [(source: String, points: [BodyReading])] {
+        model.bodyFatBySource.filter { entry in
+            entry.source != "navy" && entry.source != headlineMeasuredFat?.source
         }
     }
 
     private var measuredBodyFatRows: some View {
         VStack(alignment: .leading, spacing: 4) {
             Divider().background(StrandPalette.hairline)
-            ForEach(model.bodyFatBySource, id: \.source) { entry in
+            ForEach(measuredFatEntries, id: \.source) { entry in
                 if let newest = entry.points.last {
                     HStack {
                         Text(sourceLabel(entry.source))
@@ -436,7 +479,7 @@ struct BodyView: View {
             return String(localized: "Your weight is down \(kg), and the tape agrees.")
         }
         if total.gainedCm > 0 {
-            return String(localized: "Your weight is down \(kg) while these sites grew — losing while holding or adding size is the harder version, and this is what it looks like.")
+            return String(localized: "Muscle sites grew while weight fell \(kg), which is hard to do.")
         }
         return String(localized: "Your weight is down \(kg) over the same period.")
     }

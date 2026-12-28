@@ -70,8 +70,11 @@ struct FoodPortionSheet: View {
                     LabeledContent(item.name, value: item.brand ?? "")
                 }
                 Section("Amount") {
-                    TextField(item.liquid == true ? "Millilitres" : "Grams", value: $grams,
-                              format: .number.precision(.fractionLength(0...1))).keyboardType(.decimalPad)
+                    HStack {
+                        TextField(item.liquid == true ? "Millilitres" : "Grams", value: $grams,
+                                  format: .number.precision(.fractionLength(0...1))).keyboardType(.decimalPad)
+                        Text(verbatim: item.liquid == true ? "ml" : "g").foregroundStyle(ForgeColor.secondary)
+                    }
                     ScrollView(.horizontal) {
                         HStack(spacing: 8) {
                             ForEach(presets, id: \.label) { preset in
@@ -110,7 +113,6 @@ struct FoodPortionSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel) }
-                ToolbarItem(placement: .confirmationAction) { Button("Add", action: confirm).disabled(!canAdd) }
             }
             .safeAreaInset(edge: .bottom) {
                 Button("Add", action: confirm)

@@ -4,6 +4,7 @@ import WhoopStore
 import StrandDesign
 import StrandTraining
 import StrandAnalytics
+import StrandCore
 
 // Today's further widgets: each one a doorway to a page that already exists, reading the same source that
 // page reads, so a widget and its page never tell two stories.
@@ -242,17 +243,28 @@ struct ForgeNextSessionWidget: View {
             }
         }
         .task(id: repo.reloadKey(.strength, .workouts, .profile)) {
-            // The plan and the exercise names do not depend on each other.
+            // The plan, exercises and workouts do not depend on each other (CO-14: filter done/skipped).
             async let planRead = repo.nativeTrainingPlan()
             async let exercisesRead = repo.nativeTrainingExercises()
-            let (plan, exercises) = await (planRead, exercisesRead)
+            async let workoutsRead = repo.nativeWorkouts()
+            let (plan, exercises, workouts) = await (planRead, exercisesRead, workoutsRead)
+            let todayKey = Repository.localDayKey(Date())
+            var skippedToday: Set<UUID> = []
+            if let store = await repo.storeHandle() {
+                skippedToday = await PlanSkipping.skipped(store: store, day: todayKey)
+            }
             guard !Task.isCancelled else { return }
             names = Dictionary(exercises.map { ($0.id, ExerciseNameText.title($0)) }, uniquingKeysWith: { a, _ in a })
             let cal = Calendar.current
             let today = cal.startOfDay(for: Date())
             week = (0..<7).compactMap { offset in
                 guard let day = cal.date(byAdding: .day, value: offset, to: today) else { return nil }
-                return (day, TrainingHubModel.routines(in: plan, on: day).first)
+                let planned = TrainingHubModel.routines(in: plan, on: day)
+                let dayKey = TrainingHubModel.dayString(day)
+                let openIds = Set(PlannedToday.openRoutineIds(planned.map(\.id), day: dayKey, workouts: workouts))
+                let skipped = dayKey == todayKey ? skippedToday : []
+                let nextOpen = planned.first { openIds.contains($0.id) && !skipped.contains($0.id) }
+                return (day, nextOpen)
             }
             loaded = true
             ForgeLastValues.keep(Kept(week: week, names: names), ForgeLastValues.dayKey("nextSession"))

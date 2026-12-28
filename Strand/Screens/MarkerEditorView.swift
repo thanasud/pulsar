@@ -38,7 +38,8 @@ struct MarkerEditorView: View {
 
     // Reading inputs.
     @State private var valueText = ""
-    @State private var diastolicText = ""   // only used for the paired BP marker
+    /// The Mac sheet's second field. The iPhone design types both numbers in `valueText` ("120/80").
+    @State private var diastolicText = ""
     @State private var unit = ""
     @State private var unitChoice = 0       // index into the active unit options (the switcher)
     @State private var takenAt = Date()
@@ -46,6 +47,8 @@ struct MarkerEditorView: View {
     @State private var referenceText = ""
 
     @State private var saving = false
+    /// Set after Save on a blood-pressure pair outside a sensible band. The next Save keeps it.
+    @State private var bpConfirmed = false
 
     private enum Field: Hashable { case value, diastolic, note, reference, customName, customUnit }
     @FocusState private var focused: Field?
@@ -288,21 +291,39 @@ struct MarkerEditorView: View {
         }
     }
 
-    private var bloodPressureFields: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 14) {
-                field(String(localized: "Systolic")) {
-                    numberBox(placeholder: String(localized: "e.g. 120"), text: $valueText, unit: "mmHg", field: .value)
-                        .accessibilityLabel("Systolic blood pressure in mmHg")
+    @ViewBuilder private var bloodPressureFields: some View {
+        if NoopVisualStyle.skin == .forge {
+            VStack(alignment: .leading, spacing: 12) {
+                field(String(localized: "Blood pressure")) {
+                    numberBox(placeholder: String(localized: "120/80"), text: $valueText, unit: "mmHg", field: .value)
+                        .accessibilityLabel(String(localized: "Blood pressure"))
                 }
-                field(String(localized: "Diastolic")) {
-                    numberBox(placeholder: String(localized: "e.g. 80"), text: $diastolicText, unit: "mmHg", field: .diastolic)
-                        .accessibilityLabel("Diastolic blood pressure in mmHg")
+                Text("Type it as 120/80. It is stored as the two numbers.")
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textTertiary)
+                if bpConfirmed, bloodPressureOdd {
+                    Text("Is this right?")
+                        .font(StrandFont.subhead.weight(.semibold))
+                        .foregroundStyle(StrandPalette.statusWarningForeground)
                 }
             }
-            Text("Entered together; stored as two markers so each lines up cleanly against your signals.")
-                .font(StrandFont.footnote)
-                .foregroundStyle(StrandPalette.textTertiary)
+            .onChangeCompat(of: valueText) { _ in bpConfirmed = false }
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 14) {
+                    field(String(localized: "Systolic")) {
+                        numberBox(placeholder: String(localized: "e.g. 120"), text: $valueText, unit: "mmHg", field: .value)
+                            .accessibilityLabel("Systolic blood pressure in mmHg")
+                    }
+                    field(String(localized: "Diastolic")) {
+                        numberBox(placeholder: String(localized: "e.g. 80"), text: $diastolicText, unit: "mmHg", field: .diastolic)
+                            .accessibilityLabel("Diastolic blood pressure in mmHg")
+                    }
+                }
+                Text("Entered together; stored as two markers so each lines up cleanly against your signals.")
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textTertiary)
+            }
         }
     }
 
@@ -359,6 +380,7 @@ struct MarkerEditorView: View {
         selection = nil
         valueText = ""
         diastolicText = ""
+        bpConfirmed = false
         unitChoice = 0
         search = ""
     }
@@ -409,10 +431,18 @@ struct MarkerEditorView: View {
         }
         guard selection != nil else { return [] }
         if isBloodPressure {
-            guard let sys = parsed(valueText), let dia = parsed(diastolicText) else { return [] }
+            let pair: (systolic: Double, diastolic: Double)?
+            if NoopVisualStyle.skin == .forge {
+                pair = bloodPressurePair(valueText)
+            } else if let systolic = parsed(valueText), let diastolic = parsed(diastolicText) {
+                pair = (systolic, diastolic)
+            } else {
+                pair = nil
+            }
+            guard let pair else { return [] }
             return [
-                row(key: LabBookProjection.bpSystolicKey, category: .bloodPressure, value: sys, unit: "mmHg"),
-                row(key: LabBookProjection.bpDiastolicKey, category: .bloodPressure, value: dia, unit: "mmHg"),
+                row(key: LabBookProjection.bpSystolicKey, category: .bloodPressure, value: pair.systolic, unit: "mmHg"),
+                row(key: LabBookProjection.bpDiastolicKey, category: .bloodPressure, value: pair.diastolic, unit: "mmHg"),
             ]
         }
         guard let raw = parsed(valueText) else { return [] }
@@ -443,10 +473,32 @@ struct MarkerEditorView: View {
     }
 
     private func parsed(_ s: String) -> Double? {
-        Double(s.trimmingCharacters(in: .whitespaces))
+        let trimmed = s.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        return Double(trimmed)
+    }
+
+    /// "120/80", with a comma or a dot as the decimal mark.
+    private func bloodPressurePair(_ s: String) -> (systolic: Double, diastolic: Double)? {
+        let parts = s.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false)
+        guard parts.count == 2, let systolic = parsed(String(parts[0])), let diastolic = parsed(String(parts[1])) else {
+            return nil
+        }
+        return (systolic, diastolic)
+    }
+
+    /// Outside a band a person could actually measure: 80/13 asks before it is kept. 120/80 does not.
+    private var bloodPressureOdd: Bool {
+        guard let pair = bloodPressurePair(valueText) else { return false }
+        return !(70...250).contains(pair.systolic)
+            || !(40...150).contains(pair.diastolic)
+            || pair.diastolic >= pair.systolic
     }
 
     private func save() {
+        if NoopVisualStyle.skin == .forge, isBloodPressure, bloodPressureOdd, !bpConfirmed {
+            bpConfirmed = true
+            return
+        }
         let rows = drafts
         guard !rows.isEmpty else { return }
         saving = true

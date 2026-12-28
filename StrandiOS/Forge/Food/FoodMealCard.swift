@@ -29,8 +29,11 @@ struct FoodMealCard: View {
                 FoodMealPicture(source: picture).padding(.bottom, 12)
             }
             HStack(alignment: .center, spacing: 8) {
+                // The name keeps its room at large text sizes; the time gives way first.
                 Text(FoodText.meal(meal.kind)).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
-                Text(meal.start, format: .dateTime.hour().minute()).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
+                Text(meal.start, format: .dateTime.hour().minute().locale(AppClock.formattingLocale)).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer()
                 Text("\(FoodText.kcal(meal.totals[.energyKcal])) kcal").font(.subheadline).foregroundStyle(ForgeColor.secondary)
                 Button("Add food", systemImage: "plus", action: onAdd)
@@ -73,7 +76,9 @@ struct FoodMealCard: View {
             Button("Delete meal", role: .destructive) { onDelete(meal.entries) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("All \(FoodLog.dishes(meal.entries).count) foods of this meal go. You can undo it right after.")
+            let count = FoodLog.dishes(meal.entries).count
+            Text(count == 1 ? "The one food of this meal goes. You can undo it right after."
+                            : "All \(count) foods of this meal go. You can undo it right after.")
         }
     }
 

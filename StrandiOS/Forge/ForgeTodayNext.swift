@@ -19,8 +19,16 @@ struct ForgeTodayNext: View {
     @State private var routine: TrainingRoutine?
     /// Told by the leaf that watches the strap, so a heartbeat never redraws this section.
     @State private var strapNeeded = false
+    /// The bedtime of a running time zone plan, which the trip card above names; this row says the same one.
+    @State private var tripBedMinute: Int?
 
     init() {}
+
+    /// Rest and easy days keep the hard session off this card. Bedtime and the strap stay.
+    private var holdTheHardSession: Bool {
+        let stance = repo.trainingGuidance?.advice.stance
+        return stance == .rest || stance == .easy
+    }
 
     /// The coach's agreed session of today, while no routine stands for it. A logged one is completed and leaves.
     private var coachSession: PlanProposal? {
@@ -32,12 +40,13 @@ struct ForgeTodayNext: View {
         VStack(alignment: .leading, spacing: NoopMetrics.gap) {
             ForgeSectionTitle(title: "Next")
             VStack(spacing: 0) {
-                if let routine {
+                // A rest or easy day does not offer the hard session beside advice that says to wait.
+                if !holdTheHardSession, let routine {
                     sessionRow(title: routine.title, detail: String(localized: "\(routine.exercises.count) exercises")) {
                         session.requestStrength(routines: [routine])
                     }
                     ForgeTodayDivider()
-                } else if let proposal = coachSession {
+                } else if !holdTheHardSession, let proposal = coachSession {
                     sessionRow(title: WorkoutSource.localizedDisplaySport(proposal.sport),
                                detail: proposal.durationMin.map { String(localized: "From your coach, \($0) min") }
                                    ?? String(localized: "From your coach")) { start(proposal) }
@@ -53,6 +62,16 @@ struct ForgeTodayNext: View {
         }
         .background(ForgeTodayStrapWatch(needed: $strapNeeded))
         .task(id: repo.reloadKey(.strength, .workouts, .profile)) { await load() }
+        .task(id: repo.refreshSeq) { await loadTrip() }
+    }
+
+    private func loadTrip() async {
+        guard let store = await repo.storeHandle() else { return }
+        let now = Date()
+        let card = await JetLagBook(store: store).card(reader: repo.storeReader(store), today: Repository.localDayKey(now),
+                                                       now: Int(now.timeIntervalSince1970),
+                                                       caffeineLeadMinutes: JetLagWatch.caffeineLeadMinutes)
+        tripBedMinute = card?.day.bedMinute
     }
 
     private func load() async {
@@ -94,7 +113,8 @@ struct ForgeTodayNext: View {
                 HStack(spacing: 12) {
                     ForgeTodayRowLead(
                         symbol: "moon", tint: ForgeColor.secondary,
-                        title: bed.map { String(localized: "Bed around \(NextStrapAlarm.Style.app.format($0))") }
+                        title: tripBedMinute.map { String(localized: "Bed around \(JetLagText.clock($0))") }
+                            ?? bed.map { String(localized: "Bed around \(NextStrapAlarm.Style.app.format($0))") }
                             ?? String(localized: "Set a wake time to plan the night."),
                         detail: bed == nil ? nil : NextStrapAlarm.statement(for: fire, now: now))
                     Spacer(minLength: 4)

@@ -481,6 +481,10 @@ public actor FoodCatalog {
             let english = row["name_en"] as String?
             var identity = nameOrHeadEqualsQuery(german, phrase: phrase, compactQuery: compactQuery)
             if let english, nameOrHeadEqualsQuery(english, phrase: phrase, compactQuery: compactQuery) { identity = true }
+            // "egg" means the hen's egg, not egg pasta: its name leads with the animal.
+            if let english, nameOrHeadEqualsQuery(english, phrase: "chicken " + phrase, compactQuery: "chicken" + compactQuery) {
+                identity = true
+            }
             let rank = identity ? 300.0 : (hit.wholeWords == words.count && plainFoodGroup(item.group) ? 200.0 : 100.0)
             var score = rank + Double(hit.matchedWhole) * 3
             if normalised.hasPrefix(first) || compact.hasPrefix(first) { score += 4 }

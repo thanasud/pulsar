@@ -57,6 +57,9 @@ struct ForgeAgeLessView: View {
                 }
                 // Fitness age, which stood only on the Health Monitor (navigation round 2026-12-17): it is one
                 // more age, so it lives with AgeLess, whether or not AgeLess has enough weeks yet.
+                Text("AgeLess age reads all your habits together. Fitness age below reads your fitness alone.")
+                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
                 FitnessAgeSection()
             }
             .padding(.horizontal, 16)

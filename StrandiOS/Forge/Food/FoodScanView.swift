@@ -45,15 +45,21 @@ struct FoodScanView: View {
                                   lookAgain: missing == .offline ? { if let code { look(code) } } : nil, saved: found)
                 }
             }
-            .navigationTitle("Scan")
+            .navigationTitle(isNewFood ? "New food" : "Scan")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", action: close) }
-                if stage != .scanning {
+                if stage != .scanning, !isNewFood {
                     ToolbarItem(placement: .primaryAction) { Button("Scan again", action: scanAgain) }
                 }
             }
         }
+    }
+
+    /// A label typed with no barcode is a new food, not a scan.
+    private var isNewFood: Bool {
+        if case .label(nil, nil) = stage { return true }
+        return false
     }
 
     private func close() {

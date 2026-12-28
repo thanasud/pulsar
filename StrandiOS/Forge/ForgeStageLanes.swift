@@ -26,10 +26,13 @@ struct ForgeStageLanes: View {
     @State private var nightHR: [HRBucket] = []
     /// The night's pulse has been read once, so the card may say that there is none.
     @State private var pulseRead = false
+    /// Active touch position across the lanes (0...1 along the night), for time and heart-rate readout (T2-S6).
+    @State private var scrubFraction: Double?
+    @State private var lanesWidth: CGFloat = 1
     /// Which chart this card draws, chosen in its header and kept on this device (Android keeps the same
     /// choice under the same key in its preferences).
     @AppStorage(ForgeNightChart.storageKey) private var chartRaw = ForgeNightChart.lanes.rawValue
-    /// The Mac's stepped chart shape (Settings › Appearance › Sleep chart, the key the Mac reads), used by the
+    /// The stepped chart shape (the key the Mac reads), chosen in this card's chart menu and used by the
     /// third choice; Classic there means the rows the "graph" choice draws, so it reads as Fill here.
     @AppStorage(SleepChartStyle.storageKey) private var macStyleRaw = SleepChartStyle.classic.rawValue
 
@@ -116,7 +119,8 @@ struct ForgeStageLanes: View {
     private var lanes: some View {
         let smoothed = Self.smoothed(night)
         let origin = Night.chartOrigin
-        let span = max(1, (smoothed.map(\.end).max() ?? 1) - origin)
+        let sessionSpan = TimeInterval(max(1, night.session.endTs - night.session.effectiveStartTs))
+        let span = max(sessionSpan, (smoothed.map(\.end).max() ?? 1) - origin)
         let s = night.stages
         return VStack(alignment: .leading, spacing: 16) {
             pulse(smoothed: smoothed, origin: origin, span: span)
@@ -125,7 +129,33 @@ struct ForgeStageLanes: View {
                      intervals: smoothed, origin: origin, span: span)
             }
         }
+        .background(GeometryReader { geo in
+            Color.clear
+                .onAppear { lanesWidth = max(1, geo.size.width) }
+                .onChange(of: geo.size.width) { _, w in lanesWidth = max(1, w) }
+        })
+        .overlay(alignment: .top) {
+            if let f = scrubFraction {
+                Rectangle()
+                    .fill(ForgeColor.text.opacity(0.35))
+                    .frame(width: 1)
+                    .frame(maxHeight: .infinity)
+                    .offset(x: max(0, min(lanesWidth, lanesWidth * f)) - lanesWidth / 2)
+                    .allowsHitTesting(false)
+            }
+        }
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 6)
+                .onChanged { value in
+                    // Only respond to mostly horizontal scrubs so vertical scrolling stays natural.
+                    guard abs(value.translation.width) >= abs(value.translation.height) * 0.8 else { return }
+                    scrubFraction = min(max(value.location.x / max(1, lanesWidth), 0), 1)
+                }
+                .onEnded { _ in scrubFraction = nil }
+        )
         .forgeCard(radius: ForgeRadius.card, padding: 16)
+        .forgeKeepsSideSwipe()
         // Keyed on the window the night now has, so a corrected bed or wake time reloads the line.
         .task(id: [night.session.effectiveStartTs, night.session.endTs]) {
             let read = await repo.hrBuckets(from: night.session.effectiveStartTs, to: night.session.endTs, bucketSeconds: 180)
@@ -133,6 +163,7 @@ struct ForgeStageLanes: View {
             nightHR = read
             pulseRead = true
         }
+        .onChange(of: night.session.endTs) { _, _ in scrubFraction = nil }
     }
 
     private func minutes(_ stage: SleepStage, _ s: Stages) -> Double {
@@ -146,17 +177,30 @@ struct ForgeStageLanes: View {
 
     @ViewBuilder
     private func pulse(smoothed: [SleepInterval], origin: TimeInterval, span: TimeInterval) -> some View {
-        let low = nightHR.filter { $0.bpm > 0 }.min { $0.bpm < $1.bpm || ($0.bpm == $1.bpm && $0.ts > $1.ts) }
+        let validHR = nightHR.filter { $0.bpm > 0 }
+        let low = validHR.min { $0.bpm < $1.bpm || ($0.bpm == $1.bpm && $0.ts > $1.ts) }
+        let scrubbedTime = scrubFraction.map { night.onsetDate.addingTimeInterval(span * $0) }
+        let scrubbedBucket = scrubbedTime.flatMap { t in
+            validHR.min { abs(Double($0.ts) - t.timeIntervalSince1970) < abs(Double($1.ts) - t.timeIntervalSince1970) }
+        }
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Heart rate").font(ForgeFont.rowLabel).foregroundStyle(ForgeColor.text)
                 Spacer(minLength: 8)
-                if let low {
+                if let t = scrubbedTime {
+                    if let b = scrubbedBucket {
+                        Text(verbatim: "\(Int(b.bpm.rounded())) bpm · \(Self.clock.string(from: t))")
+                            .font(ForgeFont.caption.monospacedDigit()).foregroundStyle(ForgeColor.text)
+                    } else {
+                        Text(verbatim: Self.clock.string(from: t))
+                            .font(ForgeFont.caption.monospacedDigit()).foregroundStyle(ForgeColor.text)
+                    }
+                } else if let low {
                     Text("Lowest \(Int(low.bpm.rounded())) bpm at \(Self.clock.string(from: Date(timeIntervalSince1970: TimeInterval(low.ts))))")
                         .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 }
             }
-            NightPulseChart(buckets: nightHR.filter { $0.bpm > 0 }, low: low,
+            NightPulseChart(buckets: validHR, low: low,
                             start: night.onsetDate, end: night.onsetDate.addingTimeInterval(span))
                 .frame(height: 120)
         }
@@ -235,20 +279,25 @@ struct ForgeStageLanes: View {
             let hi = sorted.last ?? 1
             // The night's own range on the six pulse colours: lowest blue, red from the top of its usual minutes
             // (the 99th percentile), so one brief spike does not leave the rest of the night a single shade.
+            // Built once per chart instead of twice per bucket (SP-5).
             let redFrom = sorted.isEmpty ? hi : sorted[min(sorted.count - 1, Int(Double(sorted.count) * 0.99))]
             let level: (Double) -> Double = { redFrom > lo ? min(1, ($0 - lo) / (redFrom - lo)) * HeartRateColorScale.topLevel : 0 }
+            let gradient = StrandPalette.pulseGradient(lo: lo, hi: hi, level: level)
+            let lineGradient = LinearGradient(gradient: gradient, startPoint: .bottom, endPoint: .top)
+            let areaGradient = LinearGradient(
+                gradient: Gradient(stops: gradient.stops.map { .init(color: $0.color.opacity(0.18), location: $0.location) }),
+                startPoint: .bottom, endPoint: .top
+            )
             Chart {
                 ForEach(buckets, id: \.ts) { b in
                     AreaMark(x: .value("Time", Date(timeIntervalSince1970: TimeInterval(b.ts))),
                              yStart: .value("Floor", lo - 4), yEnd: .value("bpm", b.bpm))
                         .interpolationMethod(.monotone)
-                        .foregroundStyle(LinearGradient(gradient: StrandPalette.pulseGradient(lo: lo, hi: hi, level: level),
-                                                        startPoint: .bottom, endPoint: .top).opacity(0.18))
+                        .foregroundStyle(areaGradient)
                     LineMark(x: .value("Time", Date(timeIntervalSince1970: TimeInterval(b.ts))), y: .value("bpm", b.bpm))
                         .interpolationMethod(.monotone)
                         .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                        .foregroundStyle(LinearGradient(gradient: StrandPalette.pulseGradient(lo: lo, hi: hi, level: level),
-                                                        startPoint: .bottom, endPoint: .top))
+                        .foregroundStyle(lineGradient)
                 }
                 if let low {
                     PointMark(x: .value("Time", Date(timeIntervalSince1970: TimeInterval(low.ts))), y: .value("bpm", low.bpm))

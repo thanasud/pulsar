@@ -905,7 +905,7 @@ struct ForgeTodayView: View {
     }
 
     private static func timeText(_ date: Date) -> String {
-        date.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale))
+        date.formatted(.dateTime.hour().minute().locale(AppClock.formattingLocale))
     }
 
     /// The rail's own short time: "9:00 PM" becomes "9:00 p" where the clock has twelve hours, so the
@@ -1664,6 +1664,10 @@ struct ForgeTodayView: View {
     private var adviceSheet: some View {
         let advice = repo.trainingGuidance?.advice
         let words = adviceWords
+        // One verdict. The coach's morning note is a second answer when the day says to go easy,
+        // and "Read more" leads nowhere while the coach is off.
+        let holdBack = advice?.stance == .rest || advice?.stance == .easy
+        let shownWords = (coachFeatureEnabled && !holdBack) ? words?.text : nil
         var lines: [String] = []
         if let advice {
             if !TrainingGuidanceText.saysItAll(advice) { lines.append(TrainingGuidanceText.reason(advice)) }
@@ -1683,7 +1687,7 @@ struct ForgeTodayView: View {
             tint: advice.map { adviceTint($0.stance) } ?? ForgeColor.accent,
             headline: adviceHeadline ?? TrainingGuidanceText.overline,
             lines: lines,
-            words: words?.text,
+            words: shownWords,
             hints: hints,
             onWords: {
                 closeAdvice {
@@ -2019,7 +2023,7 @@ struct ForgeTodayView: View {
 
     /// The night in one block: when it ran, its Rest, how long, its stages.
     private func nightSummary(_ night: ForgeRecentSleep.Night) -> some View {
-        var parts = [String(localized: "\(night.start.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale))) to \(night.end.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale)))")]
+        var parts = [String(localized: "\(night.start.formatted(.dateTime.hour().minute().locale(AppClock.formattingLocale))) to \(night.end.formatted(.dateTime.hour().minute().locale(AppClock.formattingLocale)))")]
         if let rest = snapshot.restByDay[Repository.localDayKey(night.end)] {
             parts.append("\(DomainTheme.rest.productName) \(Int(rest.rounded()))")
         }

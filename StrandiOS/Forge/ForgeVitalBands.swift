@@ -33,7 +33,7 @@ struct ForgeVitalBandsSection: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Against your usual").font(.system(.subheadline, weight: .medium)).foregroundStyle(ForgeColor.secondary)
-                Text(head.title).font(.system(.title2, weight: .bold)).foregroundStyle(ForgeColor.text)
+                Text(ForgeVitalsReadout.title(snapshot, recalculating: recalculating)).font(.system(.title2, weight: .bold)).foregroundStyle(ForgeColor.text)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 if let detail = head.detail {

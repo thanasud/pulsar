@@ -11,6 +11,8 @@ import WhoopStore
 /// not fit, so its title and figure were cut and both tiles grew to nearly a screen's height. Two rows say the same
 /// two facts and lead to the same pages (Energy, Drinking).
 struct FoodEnergyWaterCard: View {
+    /// The figure under the day's ring, so the card says the same number.
+    var burned: Double? = nil
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var profile: ProfileStore
     @State private var energy: DailyEnergySummary? = FoodEnergyWaterCard.keptEnergy
@@ -25,7 +27,7 @@ struct FoodEnergyWaterCard: View {
                 ForgeRow(systemImage: "flame.fill", tint: StrandPalette.forgeEnergyActive,
                          title: String(localized: "Energy"),
                          subtitle: ForgeEnergyWidget.partsLine(energy),
-                         value: energy?.totalBurnedSoFar.map { Self.number($0) }, unit: "kcal")
+                         value: (burned ?? energy?.totalBurnedSoFar).map { Self.number($0) }, unit: "kcal")
             }
             .buttonStyle(.plain)
             ForgeRowDivider(inset: 56)

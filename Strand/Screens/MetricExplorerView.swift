@@ -428,6 +428,7 @@ struct VitalReadingRow: Equatable {
 /// minutes as eight and three quarter hours (reported 2026-11-17).
 func vitalReadingRows(readings: [VitalReading], unit: String, strapDeviceId: String,
                       now: Date = Date(), durationMinutes: Bool = false,
+                      absoluteScale: Double? = nil,
                       format: (Double) -> String) -> [VitalReadingRow] {
     let low = readings.map(\.value).min() ?? 0
     let high = readings.map(\.value).max() ?? 0
@@ -436,11 +437,17 @@ func vitalReadingRows(readings: [VitalReading], unit: String, strapDeviceId: Str
         let value = durationMinutes && reading.value >= 60
             ? vitalReadingDurationText(reading.value)
             : (unit.isEmpty ? plain : "\(plain) \(unit)")
+        let share: Double
+        if let absoluteScale, absoluteScale > 0 {
+            share = min(max(reading.value / absoluteScale, 0), 1)
+        } else {
+            share = high > low ? min(max((reading.value - low) / (high - low), 0), 1) : 0
+        }
         return VitalReadingRow(
             time: vitalReadingDateLabel(reading.day, now: now),
             value: value,
             source: TodayView.provenanceDisplayLabel(rawSource: reading.source, deviceId: strapDeviceId),
-            share: high > low ? min(max((reading.value - low) / (high - low), 0), 1) : 0
+            share: share
         )
     }
 }
@@ -979,12 +986,15 @@ private struct ForgeMetricRow: View {
     let isEmpty: Bool
     @EnvironmentObject private var repo: Repository
     @State private var latest: (day: String, value: Double)?
+    /// Skin temperature's chosen scale for this row. Nil for every other measure.
+    @State private var skinReading: SkinTempDisplay.Reading?
     /// How much data stands behind the measure over the last `basisWeeks` weeks (`DataBasis`), read with the
     /// latest value in the same small window read.
     @State private var basis: DataBasis?
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
     @AppStorage(UnitPrefs.temperatureKey) private var temperatureRaw = ""
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.hundred.rawValue
+    @AppStorage(UnitPrefs.skinTempDisplayKey) private var skinTempDisplayRaw = ""
 
     private static let dayParser: DateFormatter = {
         let f = DateFormatter()
@@ -995,6 +1005,12 @@ private struct ForgeMetricRow: View {
 
     /// The figure and its unit, apart.
     private var figure: (value: String, unit: String)? {
+        if metric.key == "skin_temp", let skinReading {
+            let fahrenheit = UnitPrefs.resolveTemperature(
+                system: UnitSystem(rawValue: unitSystemRaw) ?? .metric, override: temperatureRaw) == .fahrenheit
+            return (SkinTempDisplay.numberString(skinReading.value, kind: skinReading.kind, fahrenheit: fahrenheit),
+                    SkinTempDisplay.unitSymbol(kind: skinReading.kind, fahrenheit: fahrenheit))
+        }
         guard let latest else { return nil }
         let system = UnitSystem(rawValue: unitSystemRaw) ?? .metric
         let temperature = UnitPrefs.resolveTemperature(system: system, override: temperatureRaw)
@@ -1054,16 +1070,78 @@ private struct ForgeMetricRow: View {
             }
         }
         .padding(.vertical, NoopMetrics.space1)
-        .task(id: "\(metric.id)|\(repo.refreshSeq)") {
+        .task(id: "\(metric.id)|\(repo.refreshSeq)|\(skinTempDisplayRaw)") {
             // A short window is enough for "latest" and the basis, and it keeps the row's read small.
             let now = Date()
             let windowDays = Self.basisWeeks * 7
+            if metric.key == "skin_temp" {
+                // The stored series is the deviation column. Health shows the scale the wearer chose,
+                // and this row follows that same night rather than a second number.
+                let prefer = SkinTempDisplay.Kind(rawValue: skinTempDisplayRaw) ?? .absolute
+                let basisCutoff = Repository.localDayKey(now.addingTimeInterval(-Double(windowDays) * 86_400))
+                let latestCutoff = Repository.localDayKey(now.addingTimeInterval(-Double(Self.latestWindowDays) * 86_400))
+                let readings = repo.days.filter { $0.day >= basisCutoff }.compactMap { row -> (day: String, reading: SkinTempDisplay.Reading)? in
+                    SkinTempDisplay.leadReading(absC: row.skinTempC, devC: row.skinTempDevC, prefer: prefer)
+                        .map { (row.day, $0) }
+                }
+                let recent = readings.filter { $0.day >= latestCutoff }
+                if let kind = (recent.last ?? readings.last)?.reading.kind,
+                   let last = recent.last(where: { $0.reading.kind == kind }) ?? readings.last(where: { $0.reading.kind == kind }) {
+                    latest = (last.day, last.reading.value)
+                    skinReading = last.reading
+                } else {
+                    latest = nil
+                    skinReading = nil
+                }
+                let sameKind = readings.filter { $0.reading.kind == skinReading?.kind }
+                basis = DataBasis.count(dayKeys: sameKind.map(\.day), today: Repository.localDayKey(now),
+                                        windowDays: windowDays, firstWeekday: TrainingPreferences.firstWeekday)
+                return
+            }
             let rows = await repo.exploreSeries(key: metric.key, source: metric.source, days: windowDays)
             let latestCutoff = Repository.localDayKey(now.addingTimeInterval(-Double(Self.latestWindowDays) * 86_400))
             latest = rows.last.flatMap { $0.day >= latestCutoff ? $0 : nil }
+            skinReading = nil
             basis = DataBasis.count(dayKeys: rows.map(\.day), today: Repository.localDayKey(now),
                                     windowDays: windowDays, firstWeekday: TrainingPreferences.firstWeekday)
         }
+    }
+}
+
+/// Mood has no import. Five faces write today and the page reloads.
+private struct MetricMoodEmpty: View {
+    @EnvironmentObject private var repo: Repository
+    let onSaved: () async -> Void
+    @State private var saving = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Log today's mood")
+                .font(.headline)
+                .foregroundStyle(StrandPalette.textPrimary)
+            HStack(spacing: 4) {
+                ForEach(1...5, id: \.self) { step in
+                    Button {
+                        guard !saving else { return }
+                        saving = true
+                        Task {
+                            let day = Repository.logicalDayKey(Date())
+                            if await repo.saveMood(day: day, value: step) {
+                                await onSaved()
+                            }
+                            saving = false
+                        }
+                    } label: {
+                        Text(verbatim: JournalBehaviourNames.scaleEmoji("mood", step: step) ?? "")
+                            .font(.largeTitle)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: JournalBehaviourNames.scaleStep("mood", step: step, languageTag: JournalLanguage.tag) ?? ""))
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -1195,6 +1273,13 @@ struct MetricDetailView: View {
     private func fmt(_ v: Double) -> String {
         if isStepsDetail { return MetricDetailSteps.valueLabel(v, resolution: .daily) }
         if let spelled = durationSpelling(v) { return spelled }
+        // The score page rounds Effort to a whole number on the 0-100 scale. History used one decimal,
+        // so 38 there read 37.5 here.
+        if NoopVisualStyle.skin == .forge, metric.key == "strain" {
+            let number = ForgeToday.effortText(v, scale: effortScale)
+            let unit = metric.displayUnit(system: unitSystem, temperature: temperatureUnit, effortScale: effortScale)
+            return "\(number) \(unit)"
+        }
         return metric.format(v, system: unitSystem, temperature: temperatureUnit, effortScale: effortScale)
     }
 
@@ -1215,6 +1300,10 @@ struct MetricDetailView: View {
     @State private var heroAnimatedFraction: Double = 0
     /// Full ascending series for this metric — ALL history.
     @State private var series: [(day: String, value: Double)] = []
+    /// `series` as dates, filled once each time the series is stored. The mean line and the direction
+    /// sentence read this instead of parsing every day again on each redraw.
+    @State private var datedSeriesCache: [(date: Date, value: Double)] = []
+    /// The day's value under a finger on the chart. Nil when nothing is held.
     /// day → the RAW source id that supplied that day's value (task #8). Loaded from `resolvedSeries`
     /// alongside `series` and used ONLY for the readings-table provenance column, so the plotted line
     /// (which rides `series`/`exploreSeries`) is never changed by adding source labels.
@@ -1329,9 +1418,9 @@ struct MetricDetailView: View {
         }
     }
 
-    /// True when at least one range chip is locked; drives the one-line unlock hint under
-    /// the caption, so the dimmed chips read as "not yet" rather than broken.
-    private var hasLockedRanges: Bool { !ExploreRange.allCases.allSatisfy(isUnlocked) }
+    /// True when a chip that is actually offered is still locked. Ranges that are not on the control
+    /// (2W, 3W, 3M, 1Y) do not count, or the hint shows under a bar whose chips are all open.
+    private var hasLockedRanges: Bool { !ExploreRange.displayCases.allSatisfy(isUnlocked) }
 
     /// The window immediately preceding the active one (equal length, by day count).
     private func previousWindow(effectiveRange: ExploreRange,
@@ -1354,6 +1443,28 @@ struct MetricDetailView: View {
         }
     }
 
+    /// 6M, 1Y and ALL plot one point per training week (the mean), so a long daily line is not a solid
+    /// block of spikes. The readings table and the stats stay on the daily rows.
+    private func chartSeries(_ windowed: [(day: String, value: Double)],
+                             range: ExploreRange) -> [(day: String, value: Double)] {
+        guard range == .half || range == .year || range == .all else { return windowed }
+        var calendar = TrainingPreferences.weekCalendar
+        var buckets: [Date: (sum: Double, count: Int, day: String)] = [:]
+        for row in windowed {
+            guard let date = parseDay(row.day) else { continue }
+            let start = calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? date
+            var bucket = buckets[start] ?? (sum: 0, count: 0, day: row.day)
+            bucket.sum += row.value
+            bucket.count += 1
+            if row.day > bucket.day { bucket.day = row.day }
+            buckets[start] = bucket
+        }
+        return buckets.keys.sorted().compactMap { start in
+            guard let bucket = buckets[start], bucket.count > 0 else { return nil }
+            return (day: bucket.day, value: bucket.sum / Double(bucket.count))
+        }
+    }
+
     /// The nights the week's reading compares: the strap's. Apple Health's HRV is another measure of the same nights
     /// (SDNN at moments of the day, not RMSSD over the night), so the two are never averaged; a wearer without a strap is
     /// compared within Apple Health's.
@@ -1373,34 +1484,33 @@ struct MetricDetailView: View {
     ///
     /// Same fold `VitalBands` bands against, so a reading the grid calls out of range cannot sit on the
     /// comfortable side of the rule. Twin of Kotlin `vitalBaseline`.
+    /// Same pre-night calendar fold `ForgeVitalsReadout.usualBand` uses, so the rule and band agree with Health.
+    private var resolvedUsualBand: VitalReadout.UsualBand? {
+        guard (metric.key == "hrv" || metric.key == "rhr"), let latest = series.last else { return nil }
+        let history = VitalBands.calendarSeries(
+            series.filter { $0.day < latest.day }.map { ($0.day, Optional($0.value)) }
+        )
+        return VitalReadout.usualBand(key: metric.key, value: latest.value, history: history)
+    }
+
     private var personalBaseline: Double? {
-        let cfg: MetricCfg?
-        switch metric.key {
-        case "hrv": cfg = Baselines.hrvCfg
-        case "rhr": cfg = Baselines.restingHRCfg
-        default: cfg = nil
-        }
-        guard let cfg else { return nil }
-        let state = Baselines.foldHistory(series.map { $0.value }, cfg: cfg)
-        return state.trusted ? state.baseline : nil
+        resolvedUsualBand?.usual
     }
 
-    /// The wearer's normal range for the area behind the line: the same metrics, fold and trust gate as
-    /// `personalBaseline`, widened to the band the vitals grid judges against (`MetricDetailTrend`).
+    /// The wearer's normal range for the area behind the line: the same pre-night calendar fold and band
+    /// the Health tab judges against (`VitalReadout.usualBand`).
     private var normalBand: ClosedRange<Double>? {
-        let cfg: MetricCfg?
-        switch metric.key {
-        case "hrv": cfg = Baselines.hrvCfg
-        case "rhr": cfg = Baselines.restingHRCfg
-        default: cfg = nil
-        }
-        guard let cfg else { return nil }
-        return MetricDetailTrend.normalRange(history: series.map { $0.value }, cfg: cfg)
+        guard let band = resolvedUsualBand else { return nil }
+        return band.low...band.high
     }
 
-    /// The full history as dates, for the mean line and the direction sentence.
-    private var datedSeries: [(date: Date, value: Double)] {
-        series.compactMap { row in parseDay(row.day).map { (date: $0, value: row.value) } }
+    /// The full history as dates, for the mean line and the direction sentence. Parsed once in `rememberSeries`.
+    private var datedSeries: [(date: Date, value: Double)] { datedSeriesCache }
+
+    /// Store the series and its dates together, so a redraw does not parse the history again.
+    private func rememberSeries(_ next: [(day: String, value: Double)]) {
+        series = next
+        datedSeriesCache = next.compactMap { row in parseDay(row.day).map { (date: $0, value: row.value) } }
     }
 
     /// The 7-day mean as a second line, folded over the whole history and then cut to the plotted window,
@@ -1412,14 +1522,36 @@ struct MetricDetailView: View {
             .map { TrendPoint(date: $0.date, value: $0.value, segment: "mean") }
     }
 
-    /// One sentence on which way the last 30 days went. Describes readings that exist; never a forecast.
-    private var directionSentence: String? {
-        switch MetricDetailTrend.direction(datedSeries, now: Date()) {
-        case .rose?: return String(localized: "\(metric.title) went up over the last 30 days.")
-        case .fell?: return String(localized: "\(metric.title) went down over the last 30 days.")
-        case .steady?: return String(localized: "\(metric.title) held steady over the last 30 days.")
-        case nil: return nil
+    /// Which way the selected window went. The month keeps the 30-day sentence. Other windows name
+    /// themselves, from the later half of that window against the earlier half. Never a forecast.
+    private func directionSentence(range: ExploreRange, windowed: [(day: String, value: Double)]) -> String? {
+        if range == .month {
+            switch MetricDetailTrend.direction(datedSeries, now: Date()) {
+            case .rose?: return String(localized: "\(metric.title) went up over the last 30 days.")
+            case .fell?: return String(localized: "\(metric.title) went down over the last 30 days.")
+            case .steady?: return String(localized: "\(metric.title) held steady over the last 30 days.")
+            case nil: return nil
+            }
         }
+        let dated = windowed.compactMap { row in parseDay(row.day).map { (key: $0, value: row.value) } }
+        guard let change = TrendWindow.halves(of: dated) else { return nil }
+        let moved = abs(change.relative ?? 0) >= 0.02 && abs(change.absolute) >= 0.05
+        let title = metric.title
+        if range == .all {
+            if !moved || abs(change.absolute) < 0.0001 {
+                return String(localized: "\(title) held steady across all your readings.")
+            }
+            return change.absolute > 0
+                ? String(localized: "\(title) went up across all your readings.")
+                : String(localized: "\(title) went down across all your readings.")
+        }
+        let span = range.name
+        if !moved {
+            return String(localized: "\(title) held steady over the \(span).")
+        }
+        return change.absolute > 0
+            ? String(localized: "\(title) went up over the \(span).")
+            : String(localized: "\(title) went down over the \(span).")
     }
 
     /// Padded value range so the line never sits flush against an axis.
@@ -1504,6 +1636,11 @@ struct MetricDetailView: View {
                             }
                             .buttonStyle(NoopButtonStyle(.secondary))
                         }
+                    } else if metric.key == "mood" {
+                        // Mood is typed in. The import empty state sent people to a WHOOP export.
+                        MetricMoodEmpty {
+                            await load()
+                        }
                     } else {
                         ComingSoon(what: "Import your history first. A WHOOP export in Data Sources fills every metric you can explore here in about a minute.",
                                    action: ("Open Data Sources", { router.openDataSources() }))
@@ -1518,7 +1655,8 @@ struct MetricDetailView: View {
                     heroHeader(effectiveRange: effRange, windowed: win, windowFellBack: fellBack)
                     heroChart(effectiveRange: effRange, windowed: win, windowFellBack: fellBack)
                     if metric.key == "hrv", metric.source == Repository.whoopSource {
-                        HRVWeekCard(nights: hrvWeekNights, today: Repository.logicalDayKey(Date()), tint: metricDomain(metric).color)
+                        HRVWeekCard(nights: hrvWeekNights, today: Repository.logicalDayKey(Date()), tint: metricDomain(metric).color,
+                                    band: normalBand)
                     }
                     // #1848: the skin-temp explorer's explanatory note (nil for every other metric and
                     // for a skin-temp screen that needs no explanation). Sits between the chart and the
@@ -1673,7 +1811,7 @@ struct MetricDetailView: View {
         // A range tap changes the task identity. Do not let a cancelled bounded read overwrite a newer
         // full-history ALL read (or vice versa) if the underlying store await completes late.
         guard !Task.isCancelled, !isStepsDetail || requestedRange == range else { return }
-        series = loadedSeries
+        rememberSeries(loadedSeries)
         appleFilledDays = filledFromApple
         // Per-day provenance for the readings table (task #8). resolvedSeries names the source that
         // actually supplied each day (imported strap / on-device / Apple Health / Health Connect).
@@ -1730,7 +1868,7 @@ struct MetricDetailView: View {
                     byDay[point.day] = point.value
                     sourceByDay[point.day] = spo2CandidateAttributionSource
                 }
-                series = byDay.sorted { $0.key < $1.key }.map { (day: $0.key, value: $0.value) }
+                rememberSeries(byDay.sorted { $0.key < $1.key }.map { (day: $0.key, value: $0.value) })
             }
         }
         // #1848: skin-temp explorer — give it a skin-temp-specific branch mirroring the Android
@@ -1770,18 +1908,18 @@ struct MetricDetailView: View {
                     // An absolute-led series takes EVERY absolute reading, whichever column holds it.
                     // `skinTempC` is the on-device computed absolute; `skinTempDevC` may hold a CSV-imported
                     // absolute (#622 bimodal). Mixing is only unsound ACROSS scales; these are the same scale.
-                    series = days.compactMap { row in
+                    rememberSeries(days.compactMap { row in
                         let v = row.skinTempC
                             ?? row.skinTempDevC.flatMap { VitalBands.isAbsoluteSkinTemp($0) ? $0 : nil }
                         return v.map { (day: row.day, value: $0) }
-                    }.sorted { $0.day < $1.day }
+                    }.sorted { $0.day < $1.day })
                 } else {
                     // Genuine deviations only — an imported absolute sitting in `skinTempDevC` belongs to
                     // the other scale and is excluded, exactly as before.
-                    series = days.compactMap { row in
+                    rememberSeries(days.compactMap { row in
                         row.skinTempDevC.flatMap { !VitalBands.isAbsoluteSkinTemp($0) ? $0 : nil }
                             .map { (day: row.day, value: $0) }
-                    }.sorted { $0.day < $1.day }
+                    }.sorted { $0.day < $1.day })
                 }
                 // The merged `days` cache supplies values but no provenance. Resolve the matching
                 // column from the source-tagged rows already used by the vital cards (#2603).
@@ -1867,6 +2005,48 @@ struct MetricDetailView: View {
         return rangeVerdict(latest: latest.value, window: window)
     }
 
+    /// Short names on the Forge hero, the same ones Today uses. Other skins keep the catalogue title.
+    private var forgeHeroTitle: String {
+        guard NoopVisualStyle.skin == .forge else { return metric.title }
+        switch metric.key {
+        case "hrv": return String(localized: "HRV")
+        case "rhr": return String(localized: "Rest HR")
+        default: return metric.title
+        }
+    }
+
+    /// HRV and resting heart rate on Forge: the word matches the chart band, not a second rule.
+    private func forgeBandVerdict(latest: Double?) -> (text: String, inRange: Bool)? {
+        guard NoopVisualStyle.skin == .forge,
+              metric.key == "hrv" || metric.key == "rhr",
+              let latest, let band = normalBand else { return nil }
+        if band.contains(latest) { return (String(localized: "In your range"), true) }
+        return latest > band.upperBound
+            ? (String(localized: "Above your range"), false)
+            : (String(localized: "Below your range"), false)
+    }
+
+    /// Effort on the new design: the day's own target when that day has a recovery score, otherwise
+    /// the window called "usual" so it cannot contradict "within today's target".
+    private func forgeEffortVerdict(point: (day: String, value: Double)?,
+                                    window: [Double]) -> (text: String, inRange: Bool)? {
+        guard NoopVisualStyle.skin == .forge, metric.key == "strain", let point else { return nil }
+        let charge = repo.days.first { $0.day == point.day }?.recovery
+        if let target = ForgeToday.effortTargetStored(charge: charge) {
+            switch ForgeToday.position(effortStored: point.value, target: target) {
+            case .below: return (String(localized: "Below the day's target"), false)
+            case .inside: return (String(localized: "Inside the day's target"), true)
+            case .above: return (String(localized: "Above the day's target"), false)
+            }
+        }
+        switch MetricDetailTrend.rangeVerdict(latest: point.value, window: window) {
+        case .above: return (String(localized: "Above your usual"), false)
+        case .below: return (String(localized: "Below your usual"), false)
+        case .inRange: return (String(localized: "In your usual range"), true)
+        case nil: return nil
+        }
+    }
+
     // MARK: Scenic hero
 
     /// The detail's opening hero: the metric's latest value as either the signature liquid
@@ -1907,7 +2087,7 @@ struct MetricDetailView: View {
                         Text(MetricCatalog.categoryDisplayName(metric.category).uppercased()).strandOverline()
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 0) {
-                        Text(metric.title)
+                        Text(forgeHeroTitle)
                             .font(NoopVisualStyle.skin == .forge ? StrandFont.title1 : StrandFont.title2)
                             .foregroundStyle(StrandPalette.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1946,23 +2126,27 @@ struct MetricDetailView: View {
                                 .lineLimit(1).minimumScaleFactor(0.5)
                         }
                         Text(asOf).font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
-                        // The verdict in a word, matching the Health tab's tile for vitals.
-                        if let latestPoint, let verdict = Self.rangeVerdict(
-                            metricKey: metric.key,
-                            latest: latestPoint,
-                            allSeries: series,
-                            window: windowed.map(\.value),
-                            spo2IsEstimated: {
-                                #if os(iOS)
-                                guard metric.key == "spo2" else { return false }
-                                return ForgeVitalsReadout.shared.snapshot?.readings.first(where: {
-                                    $0.key == "spo2" && $0.day == latestPoint.day
-                                })?.source == .noopComputed
-                                #else
-                                return false
-                                #endif
-                            }()
-                        ) {
+                        // The verdict in a word. HRV and resting heart rate use the chart's band, so the
+                        // badge cannot say "Off baseline" while the shaded band says the value is inside.
+                        if let verdict = forgeEffortVerdict(point: latestPoint, window: windowed.map(\.value))
+                            ?? forgeBandVerdict(latest: latestPoint?.value) ?? latestPoint.flatMap({ point in
+                            Self.rangeVerdict(
+                                metricKey: metric.key,
+                                latest: point,
+                                allSeries: series,
+                                window: windowed.map(\.value),
+                                spo2IsEstimated: {
+                                    #if os(iOS)
+                                    guard metric.key == "spo2" else { return false }
+                                    return ForgeVitalsReadout.shared.snapshot?.readings.first(where: {
+                                        $0.key == "spo2" && $0.day == point.day
+                                    })?.source == .noopComputed
+                                    #else
+                                    return false
+                                    #endif
+                                }()
+                            )
+                        }) {
                             Text(verdict.text)
                                 .font(.system(.footnote, weight: .semibold))
                                 .foregroundStyle(StrandPalette.textPrimary)
@@ -2163,27 +2347,38 @@ struct MetricDetailView: View {
         // would read "0h 45m" and an axis that mixes the two spellings is worse than one that keeps to
         // minutes. Same rule as the rest of the screen, so no third spelling can appear.
         let band = normalBand
-        let plotted = valueRange(windowed.map(\.value) + (band.map { [$0.lowerBound, $0.upperBound] } ?? []))
+        // Long ranges draw weekly means. The axis follows those points plus the 7-day overlay so neither
+        // clips off the top/bottom. Steps keep their own buckets.
+        let chartRows = isStepsDetail ? windowed : chartSeries(windowed, range: effectiveRange)
+        let showsBars = MetricDetailSteps.showsBars(metricKey: metric.key,
+                                                    preferredStyleRaw: trendChartStyleRaw)
+        let isWeeklyAggregated = !isStepsDetail && (effectiveRange == .half || effectiveRange == .year || effectiveRange == .all)
+        let overlay = meanOverlay(windowed)
+        let plotted = valueRange(chartRows.map(\.value) + overlay.map(\.value) + (band.map { [$0.lowerBound, $0.upperBound] } ?? []))
         let axisInHours = metric.unit == "min" && plotted.lowerBound >= 60
+        let strainOnForge = NoopVisualStyle.skin == .forge && metric.key == "strain"
+        let chartTint = strainOnForge ? StrandPalette.forgeTrainingAccent : metricDomain(metric).color
+        let chartGradient = strainOnForge
+            ? Gradient(colors: [StrandPalette.forgeTrainingAccent.opacity(0.55), StrandPalette.forgeTrainingAccent])
+            : metricGradient(metric)
         return ChartCard(
             // The new design already states the title and the latest value once, above the chart.
             title: isStepsDetail || NoopVisualStyle.skin == .forge ? LocalizedStringKey("Historical trend") : LocalizedStringKey("\(metric.title)"),
             subtitle: subtitle,
             trailing: NoopVisualStyle.skin == .forge ? nil : "\(heroValue) · \(asOf)",
             height: NoopMetrics.chartHeight + (isStepsDetail ? 70 : 0),
-            tint: metricDomain(metric).color
+            tint: chartTint
         ) {
             TrendChart(
-                points: trendPoints(windowed),
-                gradient: metricGradient(metric),
+                points: trendPoints(chartRows),
+                gradient: chartGradient,
                 valueRange: plotted,
                 showsArea: true,
                 // The chart-style setting, the same one `TrendsView` reads. This view had never consulted
                 // it, so a chosen `bar` drew a line here while the trend chart for the SAME metric drew
                 // bars. Steps deliberately override that global setting because their calendar buckets
                 // are discrete daily/weekly/monthly observations; every other metric still follows it.
-                showsBars: MetricDetailSteps.showsBars(metricKey: metric.key,
-                                                       preferredStyleRaw: trendChartStyleRaw),
+                showsBars: showsBars,
                 baselineValue: personalBaseline,
                 normalBand: band,
                 height: NoopMetrics.chartHeight,
@@ -2193,21 +2388,33 @@ struct MetricDetailView: View {
                         : fmt(value)
                 },
                 dateFormat: { date in
-                    isStepsDetail
-                        ? MetricDetailSteps.periodLabel(
+                    if isStepsDetail {
+                        return MetricDetailSteps.periodLabel(
                             day: strandDayParser.string(from: date), resolution: stepsResolution)
-                        : TrendChart.defaultDateString(date)
+                    }
+                    // A week of "Mon 29 Dec" is cut to "…" on the axis. Day and a narrow weekday fit.
+                    if effectiveRange == .week {
+                        return date.formatted(.dateTime.weekday(.narrow).day().locale(AppLanguage.activeLocale))
+                    }
+                    if isWeeklyAggregated {
+                        return String(localized: "Week of \(date.formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.activeLocale)))")
+                    }
+                    return TrendChart.defaultDateString(date)
                 },
                 // The screen has the name right there in `metric.title`; without passing it the chart
                 // announces itself as the generic "Trend", which on a screen that is ENTIRELY about one
                 // metric is the one word that carries no information.
                 accessibilityLabel: stepsAccessibility ?? String(localized: "\(metric.title) trend"),
-                overlayPoints: meanOverlay(windowed),
+                overlayPoints: overlay,
                 yAxisLabel: axisInHours ? { vitalReadingDurationText($0) } : nil,
                 yAxisStep: isStepsDetail ? 5000 : nil,
                 showsBarValues: isStepsDetail && (effectiveRange == .week || effectiveRange == .twoWeeks),
-                largeSelection: isStepsDetail
+                largeSelection: isStepsDetail,
+                scrubsByTouch: true
             )
+            #if os(iOS)
+            .forgeKeepsSideSwipe()
+            #endif
         } footer: {
             // #1662: the VO₂max line is SPLIT on purpose wherever the estimator changes, so two
             // non-adjacent Nes runs are never joined across an incompatible Uth stretch. Nothing said so,
@@ -2221,8 +2428,8 @@ struct MetricDetailView: View {
             // the chart. Android places it directly under the plot because its card has no such frame -
             // feature parity, not pixel parity.
             VStack(alignment: .leading, spacing: 8) {
-                if let directionSentence {
-                    Text(directionSentence)
+                if let sentence = directionSentence(range: effectiveRange, windowed: windowed) {
+                    Text(sentence)
                         .font(StrandFont.body)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -2272,9 +2479,11 @@ struct MetricDetailView: View {
                 ? StrandPalette.statusPositive : StrandPalette.statusCritical
         }()
         // The sign is a real minus and the decimal follows the app language ("−0,2%", not "-0.2%").
-        let deltaPercent: String? = cmp.pctChange.map { pct in
+        // A change that rounds to 0 does not also wear a "+0.3 %" badge.
+        let deltaHasFigure = deltaText?.contains { $0.isNumber && $0 != "0" } == true
+        let deltaPercent: String? = deltaHasFigure ? cmp.pctChange.map { pct in
             UnitFormatter.percentText((pct >= 0 ? "+" : "−") + abs(pct).formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.activeLocale)))
-        }
+        } : nil
         let deltaCaption = hasDelta ? String(localized: "vs prev \(effectiveRange.name)")
             : (effectiveRange == .all ? String(localized: "all history") : String(localized: "no prior \(effectiveRange.name)"))
 
@@ -2305,8 +2514,11 @@ struct MetricDetailView: View {
                          caption: deltaCaption, accent: StrandPalette.textPrimary,
                          delta: deltaPercent,
                          deltaColor: deltaColor)
-                StatTile(label: "Latest", value: latestPoint.map { fmt($0.value) } ?? "—",
-                         caption: latestCaption(windowed: windowed, effectiveRange: effectiveRange), accent: accent)
+                // The hero already states the latest figure. Forge does not print it a third time.
+                if NoopVisualStyle.skin != .forge {
+                    StatTile(label: "Latest", value: latestPoint.map { fmt($0.value) } ?? "—",
+                             caption: latestCaption(windowed: windowed, effectiveRange: effectiveRange), accent: accent)
+                }
             }
         }
         #else
@@ -2476,7 +2688,9 @@ struct MetricDetailView: View {
         // spells them (see `durationSpelling`), and the rule belongs in one place on this screen. The
         // parameter is for callers whose formatter does not, which is why the projection keeps it.
         let rows = vitalReadingRows(readings: readings, unit: "",
-                                    strapDeviceId: repo.deviceId, format: fmt)
+                                    strapDeviceId: repo.deviceId,
+                                    absoluteScale: metric.key == "recovery" ? 100 : nil,
+                                    format: fmt)
         if !rows.isEmpty {
             NoopCard {
                 VStack(alignment: .leading, spacing: NoopMetrics.gap) {
@@ -2506,7 +2720,7 @@ struct MetricDetailView: View {
                                     readingSourceChip(row.source)
                                         .frame(maxWidth: .infinity, alignment: .trailing)
                                 }
-                                readingShareBar(share: row.share)
+                                readingShareBar(share: row.share, value: windowed[windowed.count - 1 - idx].value)
                             }
                             .padding(.vertical, 8)
                             .accessibilityElement(children: .combine)
@@ -2525,12 +2739,15 @@ struct MetricDetailView: View {
     /// it is a shape to read down the column, not a second chart. The share comes from the row itself
     /// (`VitalReadingRow.share`), so the bar and the figure beside it are one reading's, not two.
     @ViewBuilder
-    private func readingShareBar(share: Double) -> some View {
-        GeometryReader { geo in
+    private func readingShareBar(share: Double, value: Double) -> some View {
+        let tint = metric.key == "recovery"
+            ? StrandPalette.recoveryColor(value)
+            : metricDomain(metric).color
+        return GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(StrandPalette.hairline).frame(height: 2)
                 Capsule()
-                    .fill(metricDomain(metric).color.opacity(0.55))
+                    .fill(tint.opacity(0.85))
                     .frame(width: max(2, geo.size.width * share), height: 2)
             }
             .frame(maxHeight: .infinity, alignment: .center)
@@ -2666,7 +2883,7 @@ struct MetricDetailView: View {
                 Spacer(minLength: 8)
                 // In words, not a coefficient (plain-language rule, design review 2026-11-28); the bar under
                 // the row shows the size.
-                Text(Self.correlationWords(row.r))
+                Text(correlationSentence(row))
                     .font(StrandFont.footnote.weight(.semibold))
                     .foregroundStyle(color)
                     .multilineTextAlignment(.trailing)
@@ -2675,19 +2892,19 @@ struct MetricDetailView: View {
         }
         .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(verbatim: "\(row.metric.title), \(Self.correlationWords(row.r))"))
+        .accessibilityLabel(Text(verbatim: "\(row.metric.title), \(correlationSentence(row))"))
     }
 
     // MARK: Helpers
 
-    /// How two measures moved together, said in words: strongly, clearly or slightly, and with or against each
-    /// other. The thresholds are the usual reading of a correlation's size.
-    nonisolated static func correlationWords(_ r: Double) -> String {
-        let size = abs(r)
-        let together = r >= 0
-        if size >= 0.5 { return together ? String(localized: "Strongly with it") : String(localized: "Strongly against it") }
-        if size >= 0.3 { return together ? String(localized: "Clearly with it") : String(localized: "Clearly against it") }
-        return together ? String(localized: "Slightly with it") : String(localized: "Slightly against it")
+    /// Both names, so "against it" is not left for the reader to decode. The bar under the row still shows the size.
+    private func correlationSentence(_ row: CorrRow) -> String {
+        let other = row.metric.title
+        let subject = metric.title
+        if row.r >= 0 {
+            return String(localized: "When \(other) is higher, \(subject) tends to be higher.")
+        }
+        return String(localized: "When \(other) is higher, \(subject) tends to be lower.")
     }
 
     private func signed(_ delta: Double) -> String {
@@ -2797,7 +3014,12 @@ private struct MetricDetailLegend: View {
             }
             if showsMean {
                 HStack(spacing: 6) {
-                    Rectangle().fill(StrandPalette.textSecondary).frame(width: 16, height: 1.5)
+                    // The chart draws this line dashed (`StrokeStyle` dash 4, 3). A solid mark read as the daily line.
+                    HStack(spacing: 3) {
+                        Capsule().fill(StrandPalette.textSecondary).frame(width: 4, height: 1.5)
+                        Capsule().fill(StrandPalette.textSecondary).frame(width: 4, height: 1.5)
+                        Capsule().fill(StrandPalette.textSecondary).frame(width: 4, height: 1.5)
+                    }
                     Text("7-day average")
                 }
             }

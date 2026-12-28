@@ -771,10 +771,14 @@ private struct ZoomPanModifier: ViewModifier {
         guard isActive else { return AnyView(content) }
         // #1342: 10 pt (not 6) so the pan can't start inside the scrub long-press's 8 pt hold window —
         // the 6–8 pt overlap band is what let a held-then-dragged finger begin panning during a scrub.
+        // Only lock into panning on a clearly horizontal drag so vertical page scrolling never pans/zooms.
         let drag = DragGesture(minimumDistance: 10)
             .onChanged { value in
-                let base = anchor ?? current()
-                if anchor == nil { anchor = base }
+                if anchor == nil {
+                    guard abs(value.translation.width) > abs(value.translation.height) * 1.2 else { return }
+                    anchor = current()
+                }
+                guard let base = anchor else { return }
                 apply(pan(base, value.translation.width, plotWidth, bounds))
             }
             .onEnded { _ in anchor = nil }

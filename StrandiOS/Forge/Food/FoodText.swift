@@ -76,7 +76,7 @@ enum FoodText {
         case .monoFatG: String(localized: "Monounsaturated fat")
         case .polyFatG: String(localized: "Polyunsaturated fat")
         case .omega3G: String(localized: "Omega-3, total")
-        case .epaG: String(localized: "Omega-3")
+        case .epaG: String(localized: "Omega-3 from fish")
         case .dhaG: String(localized: "DHA")
         case .alcoholG: String(localized: "Alcohol")
         case .waterG: String(localized: "Water")
@@ -178,7 +178,7 @@ enum FoodText {
         case .nutsLegumes: String(localized: "Nuts and pulses")
         case .redMeat: String(localized: "Red meat")
         case .processedMeat: String(localized: "Sausage and cured meat")
-        case .fishOmega3: String(localized: "Omega-3")
+        case .fishOmega3: String(localized: "Omega-3 from fish")
         // It counts the sugar of juice and honey too, the WHO's free sugar, so the name says juice.
         case .freeSugar: String(localized: "Added sugar and juice")
         case .satFat: String(localized: "Saturated fat")

@@ -408,6 +408,10 @@ struct HydrationView: View {
             HStack(alignment: .bottom, spacing: 10) {
                 ForEach(Array(history.enumerated()), id: \.element.day) { idx, bar in
                     VStack(spacing: 6) {
+                        Text(verbatim: bar.value > 0
+                             ? UnitFormatter.localizedMark(String(format: "%.1f", HydrationGoal.litres(fromML: bar.value))) : " ")
+                            .font(StrandFont.overline)
+                            .foregroundStyle(StrandPalette.textSecondary)
                         ZStack(alignment: .bottom) {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
                                 .fill(NoopVisualStyle.skin == .forge ? Color.clear : StrandPalette.textPrimary.opacity(0.10))
@@ -418,6 +422,10 @@ struct HydrationView: View {
                                     .fill(barColor.opacity(idx == lastIndex ? 1 : 0.55))
                                     .frame(height: max(3, 96 * CGFloat(frac)))
                             }
+                            // The day's goal across the bars.
+                            Rectangle().fill(StrandPalette.textTertiary.opacity(0.6))
+                                .frame(height: 1)
+                                .offset(y: -96 * CGFloat(min(1.0, Double(goalML) / ceiling)))
                         }
                         Text(weekdayInitial(bar.day))
                             .font(StrandFont.overline)

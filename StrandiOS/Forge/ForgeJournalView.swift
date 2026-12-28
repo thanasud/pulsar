@@ -37,7 +37,11 @@ struct ForgeJournalView: View {
                      cardRadius: 22, tileRadius: 16)
     }
 
+    /// Set by the + sheet's Medication entry: the page then opens at that section. Read once.
+    static var opensAtMedication = false
+
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if unwritten {
@@ -83,6 +87,13 @@ struct ForgeJournalView: View {
         .onChange(of: scenePhase) { _, phase in if phase == .active { refreshDay() } }
         .task(id: model.revision) {
             await loadWhatWorks()
+        }
+        .task(id: model.page == nil) {
+            guard Self.opensAtMedication, model.page != nil else { return }
+            Self.opensAtMedication = false
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            proxy.scrollTo(JournalBehaviourCategory.medication.rawValue, anchor: .top)
+        }
         }
     }
 

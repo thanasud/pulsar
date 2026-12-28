@@ -167,7 +167,7 @@ struct ForgeHealthMeasureTile: View {
                             loading: !loaded && seed.isEmpty)
         }
         .buttonStyle(LiquidPressStyle())
-        .task(id: repo.refreshSeq) { await load() }
+        .forgeShownTask(id: repo.refreshSeq) { await load() }
     }
 
     /// The preferred source first, then any other source of the same measure that has data (the rule
@@ -178,6 +178,14 @@ struct ForgeHealthMeasureTile: View {
             // The measured VO₂max (`MeasuredVO2`: entered, Apple Health or Health Connect), never the estimate.
             metric = MetricCatalog.metric(key: key, source: source)
             values = await repo.measuredVO2Series(days: 60).map(\.value)
+            return
+        }
+        if key == "weight" {
+            // The same merged series the Weight page uses, oldest first, so the tile's last point is the newest.
+            metric = MetricCatalog.metric(key: key, source: source)
+            let series = await repo.weightDailyValues(days: 120)
+            values = series.map(\.value)
+            lastDay = series.last?.day
             return
         }
         var candidates: [MetricDescriptor] = []

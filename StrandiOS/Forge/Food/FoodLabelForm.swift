@@ -43,13 +43,13 @@ struct FoodLabelForm: View {
                                 : String(localized: "The photo is read on this iPhone. Check every value before saving."))
             }
             Section {
-                TextField("Name", text: $name)
+                TextField("Name (required)", text: $name)
                 TextField("Brand", text: $brand)
                 if let barcode { LabeledContent("Barcode", value: barcode) }
             }
             Section("Per 100 g") {
                 ForEach(Self.fields, id: \.self) { nutrient in
-                    FoodValueField(title: FoodText.nutrient(nutrient), unit: nutrient.unit, value: valueBinding(nutrient))
+                    FoodValueField(title: fieldTitle(nutrient), unit: nutrient.unit, value: valueBinding(nutrient))
                 }
                 FoodValueField(title: String(localized: "Portion"), unit: .g, value: $serving)
                 if let energy = FoodEnergy.check(NutrientAmounts(values)), energy.isMissing || energy.disagrees {
@@ -65,11 +65,24 @@ struct FoodLabelForm: View {
                 }
                 .disabled(!complete || saving)
             } footer: {
-                if saveFailed { SaveFailedNote() }
+                if saveFailed {
+                    SaveFailedNote()
+                } else if !complete {
+                    Text("Name, protein, carbohydrate and fat are required. Calories can be left out.")
+                }
             }
         }
         .sheet(isPresented: $showCamera) {
             FoodCamera(onImage: read, onCancel: { showCamera = false }).ignoresSafeArea()
+        }
+    }
+
+    private func fieldTitle(_ nutrient: FoodNutrient) -> String {
+        switch nutrient {
+        case .proteinG: return String(localized: "Protein (required)")
+        case .carbsG: return String(localized: "Carbohydrate (required)")
+        case .fatG: return String(localized: "Fat (required)")
+        default: return FoodText.nutrient(nutrient)
         }
     }
 

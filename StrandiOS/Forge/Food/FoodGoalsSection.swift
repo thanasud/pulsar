@@ -8,6 +8,8 @@ struct FoodGoalsSection: View {
     @Binding var protein: Double
     @Binding var carbs: Double
     @Binding var fat: Double
+    /// Today's calorie goal, where a fixed goal starts and what the shares are read in grams against.
+    var todayKcal: Double? = nil
 
     var body: some View {
         Section {
@@ -17,9 +19,9 @@ struct FoodGoalsSection: View {
                     LabeledContent("Goal", value: "\(FoodText.kcal(fixedKcal)) kcal")
                 }
             }
-            Stepper(value: $protein, in: 10...40, step: 5) { LabeledContent("Protein", value: "\(Int(protein)) %") }
-            Stepper(value: $carbs, in: 20...65, step: 5) { LabeledContent("Carbs", value: "\(Int(carbs)) %") }
-            Stepper(value: $fat, in: 15...45, step: 5) { LabeledContent("Fat", value: "\(Int(fat)) %") }
+            Stepper(value: $protein, in: 10...40, step: 5) { LabeledContent("Protein", value: share(protein, kcalPerGram: 4)) }
+            Stepper(value: $carbs, in: 20...65, step: 5) { LabeledContent("Carbs", value: share(carbs, kcalPerGram: 4)) }
+            Stepper(value: $fat, in: 15...45, step: 5) { LabeledContent("Fat", value: share(fat, kcalPerGram: 9)) }
         } header: {
             Text("Goals")
         } footer: {
@@ -27,9 +29,16 @@ struct FoodGoalsSection: View {
         }
     }
 
-    /// The toggle's state is "a fixed number is set"; switching it on starts from 2,000 kcal.
+    private func share(_ percent: Double, kcalPerGram: Double) -> String {
+        guard let kcal = fixedKcal > 0 ? fixedKcal : todayKcal else { return "\(Int(percent)) %" }
+        let total = max(1, protein + carbs + fat)
+        return "\(Int(percent)) % · \(Int((kcal * percent / total / kcalPerGram).rounded())) g"
+    }
+
+    /// The toggle's state is "a fixed number is set"; switching it on starts from today's goal, else 2,000 kcal.
     private var fixedOn: Binding<Bool> {
-        Binding(get: { fixedKcal > 0 }, set: { fixedKcal = $0 ? max(fixedKcal, 2_000) : 0 })
+        Binding(get: { fixedKcal > 0 }, set: { let start = todayKcal.map { min(6_000, max(1_200, ($0 / 50).rounded() * 50)) } ?? 2_000
+            fixedKcal = $0 ? (fixedKcal > 0 ? fixedKcal : start) : 0 })
     }
 
     private var footer: String {

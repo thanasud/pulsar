@@ -337,8 +337,22 @@ enum ForgeTimeline {
             let sorted = list.sorted { a, b in
                 a.date != b.date ? a.date > b.date : a.id < b.id
             }
-            return Day(id: key, date: first.date, entries: sorted)
+            // The heading follows the day key. A log between midnight and 04:00 belongs to the
+            // previous logical day; using the newest entry's calendar date renamed that day to Today.
+            return Day(id: key, date: date(forDayKey: key) ?? first.date, entries: sorted)
         }
+    }
+
+    /// Noon on the Gregorian day `yyyy-MM-dd` names. Keys that are not a day (the tests) return nil,
+    /// and the caller keeps the entry's own date.
+    private static func date(forDayKey key: String) -> Date? {
+        let parts = key.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 3,
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
+              (1...12).contains(month), (1...31).contains(day), (1970...9999).contains(year) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))
     }
 
     // MARK: Blocks (2026-11-07)

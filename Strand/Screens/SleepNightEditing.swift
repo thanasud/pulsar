@@ -284,6 +284,10 @@ struct SleepNightEditing: ViewModifier {
                     await Self.saveAdded(bedTs: bedTs, wakeTs: wakeTs, editor: editor,
                                          repo: repo, appModel: appModel)
                 })
+                #if os(iOS)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(NoopChromeSurface().ignoresSafeArea())
+                #endif
             }
             .sheet(item: $editor.wakeEdit) { edit in
                 // Validate against the WHOLE bridged night, not just its selector-winning fragment.
@@ -332,6 +336,9 @@ struct SleepNightEditing: ViewModifier {
                     return .success
                 })
                 #if os(iOS)
+                // The editor's own surface is only as tall as its content: carry it to the sheet's edges (T2-S5).
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(NoopChromeSurface().ignoresSafeArea())
                 // Two times and two buttons: a half-height sheet, pulled up only for large text.
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)

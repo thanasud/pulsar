@@ -9,6 +9,7 @@ import StrandAnalytics
 struct FoodDataSettingsView: View {
     /// Asks the food log to show its first-visit setup once these settings have closed.
     var openSetup: (() -> Void)?
+    var todayKcal: Double? = nil
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var repo: Repository
     @AppStorage(FoodProductDataPrefs.modeKey) private var modeRaw = FoodProductDataMode.none.rawValue
@@ -37,7 +38,7 @@ struct FoodDataSettingsView: View {
         NavigationStack {
             Form {
                 if !FoodGoalAuthority.planSetsGoals(planRaw: planRaw) {
-                    FoodGoalsSection(fixedKcal: $fixedKcal, protein: $proteinPercent, carbs: $carbsPercent, fat: $fatPercent)
+                    FoodGoalsSection(fixedKcal: $fixedKcal, protein: $proteinPercent, carbs: $carbsPercent, fat: $fatPercent, todayKcal: todayKcal)
                 } else {
                     Section("Goals") {
                         Text("Your calories and macros come from your diet plan. Change them on the plan page at the top of Nutrition.")
