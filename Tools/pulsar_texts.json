@@ -6344,10 +6344,6 @@
   "Body weight used": {
    "th": "น้ำหนักที่ใช้"
   },
-  "Body weight, distance and temperature units are under Language & Units.": {
-   "en": "Units are under Language & Units.",
-   "th": "หน่วยน้ำหนัก ระยะทาง และอุณหภูมิอยู่ในภาษาและหน่วย"
-  },
   "Body weight, dumbbells and bands, or what you saved for home": {
    "th": "น้ำหนักตัว ดัมบ์เบล ยางยืด หรือที่บันทึกไว้สำหรับที่บ้าน"
   },
@@ -7540,10 +7536,6 @@
   },
   "Choose from Photos": {
    "th": "เลือกจากรูปภาพ"
-  },
-  "Choose how NOOP looks. The whole app updates as you tap. You can change this any time in Settings → Appearance.": {
-   "en": "Tap to choose a look. Change it any time in Settings → Appearance.",
-   "th": "แตะเพื่อเลือกหน้าตา เปลี่ยนทีหลังได้ในตั้งค่า → รูปลักษณ์"
   },
   "Choose limited reminders or one buzz every two seconds while above the ceiling.": {
    "en": "A few reminders, or a buzz every two seconds above the ceiling.",
@@ -9135,9 +9127,6 @@
   },
   "Delete downloaded media": {
    "th": "ลบสื่อที่ดาวน์โหลด"
-  },
-  "Delete from NOOP": {
-   "th": "ลบจาก Rhova"
   },
   "Delete goal": {
    "th": "ลบเป้าหมาย"
@@ -12294,9 +12283,6 @@
   "Goal 1 first": {
    "th": "เป้าที่ 1 ก่อน"
   },
-  "Goal and journey": {
-   "th": "เป้าหมายและเส้นทาง"
-  },
   "Goal and routine draft": {
    "th": "แบบร่างเป้าหมายและโปรแกรม"
   },
@@ -14504,12 +14490,6 @@
    "en": "Shows how steady your beat timing looked, not whether anything is wrong.",
    "th": "แสดงรูปแบบจังหวะและความคงที่ ไม่บอกว่าผิดหรือถูก"
   },
-  "It stays in Apple Health. NOOP will not import it again.": {
-   "th": "ยังอยู่ใน Apple Health และจะไม่นำเข้าอีก"
-  },
-  "It stays in Health Connect. NOOP will not import it again.": {
-   "th": "ยังอยู่ใน Health Connect และจะไม่นำเข้าอีก"
-  },
   "It stays in your history — nothing is lost, and there's nothing to justify.": {
    "en": "It stays in your history.",
    "th": "ยังอยู่ในประวัติ ไม่มีอะไรหาย"
@@ -15126,9 +15106,6 @@
   },
   "Last reported by strap": {
    "th": "สายรายงานล่าสุด"
-  },
-  "Last retrieval: keyword fallback": {
-   "th": "ค้นล่าสุด: ใช้คำค้น"
   },
   "Last retrieval: no matching memory used": {
    "th": "ค้นล่าสุด: ไม่พบความจำที่ตรง"
@@ -17807,10 +17784,6 @@
    "en": "Needs a provider and data access.",
    "th": "ต้องเชื่อมผู้ให้บริการและเปิดการเข้าถึงข้อมูล"
   },
-  "Needs about two weeks of food logs and regular weigh-ins. You have %lld so far.": {
-   "en": "Needs two weeks of food logs and regular weigh-ins. So far %lld.",
-   "th": "ต้องบันทึกอาหารราวสองสัปดาห์และชั่งสม่ำเสมอ ตอนนี้ %lld"
-  },
   "Needs at least 14 days of history. When two or more signals drift together you get a banner on the dashboard and a notification, at most once a day.": {
    "en": "Needs 14 days. Warns when two or more signals drift. Not a diagnosis.",
    "th": "เตือนเมื่อสองค่าผิดปกติพร้อมกัน ต้องมี 14 วัน ไม่ใช่การวินิจฉัย"
@@ -19005,10 +18978,6 @@
    "en": "You get three figures: formula, strap, and food against weight. Close together, plan by the middle; far apart, it is still a guess.",
    "th": "วัดพลังงานจริงไม่ได้ จึงแสดงสามทาง: สูตร สาย และอาหารเทียบน้ำหนัก ถ้าใกล้กันใช้ค่ากลางได้ ถ้าห่างกันยังเป็นการเดา"
   },
-  "Nomic finds related local text without uploading it. Health measurements still use exact local queries.": {
-   "en": "Nomic finds related text on this device. Nothing is uploaded.",
-   "th": "Nomic ค้นข้อความที่เกี่ยวข้องในเครื่อง ไม่อัปโหลด"
-  },
   "Nomic is not the coaching model. It only retrieves relevant local text and is loaded on demand, then released after inactivity, a memory warning or a privacy change. The selected provider model still reasons over the compact context and writes the reply.": {
    "en": "Nomic only finds text on this device. Your provider's model writes the reply.",
    "th": "Nomic แค่ช่วยค้นข้อความในเครื่อง โมเดลของผู้ให้บริการเป็นคนคิดและตอบ"
@@ -19527,9 +19496,6 @@
   },
   "Nothing off without sausage and cured meat": {
    "th": "ไม่หักแต้มถ้าไม่มีไส้กรอกและเนื้อแปรรูป"
-  },
-  "Nothing offloaded for this window yet.": {
-   "th": "ช่วงนี้ยังไม่มีข้อมูลจากสาย"
   },
   "Nothing planned": {
    "th": "ไม่มีแผน"
@@ -20601,9 +20567,6 @@
   "Other sources NOOP reads, and the space it uses.": {
    "th": "แหล่งข้อมูลอื่นและพื้นที่ที่ใช้"
   },
-  "Other sources don’t offload raw per-second data on-device.": {
-   "th": "แหล่งอื่นไม่ส่งข้อมูลรายวินาที"
-  },
   "Oura": {
    "th": "Oura"
   },
@@ -21123,10 +21086,6 @@
   },
   "Pick a goal": {
    "th": "เลือกเป้าหมาย"
-  },
-  "Pick a model first. Tap Refresh next to Model in Coach settings to load the ones your provider offers, or type an id yourself.": {
-   "en": "Pick a model first: tap Refresh in Coach settings or type an id.",
-   "th": "เลือกโมเดลก่อน แตะรีเฟรชในตั้งค่าโค้ชหรือพิมพ์ชื่อเอง"
   },
   "Pick a new active strap": {
    "th": "เลือกสายหลักใหม่"
@@ -26924,10 +26883,6 @@
   "Tap the one that's yours.": {
    "th": "แตะอันที่เป็นของคุณ"
   },
-  "Tap the plus at the top of Today and choose Add entry for weight, food, water, a nap or anything else you want to note.": {
-   "en": "Tap the plus on Today and choose Add entry for weight, food, water or a nap.",
-   "th": "แตะเครื่องหมายบวกบนหน้าวันนี้ แล้วเลือกเพิ่มรายการ"
-  },
   "Tap the plus at the top of Today and choose Start workout. Your strap records heart rate and effort while you train.": {
    "en": "Tap the plus on Today and choose Start workout.",
    "th": "แตะเครื่องหมายบวกบนหน้าวันนี้ แล้วเลือกเริ่มเวิร์กเอาต์"
@@ -27290,10 +27245,6 @@
   "The coach now runs on your ChatGPT plan. Its replies count toward your plan's limits, and you can set a cap for NOOP under Manage usage.": {
    "en": "The coach uses your ChatGPT plan. Set a cap under Manage usage.",
    "th": "โค้ชใช้แผน ChatGPT ของคุณ นับรวมในโควตา ตั้งเพดานได้ในจัดการการใช้งาน"
-  },
-  "The coach only reaches out on a real milestone or a run of missed sessions — never chatter. Each message uses your provider (and your tokens).": {
-   "en": "Only for real milestones or missed sessions. Uses your tokens.",
-   "th": "ทักเฉพาะเมื่อถึงหลักสำคัญหรือพลาดหลายครั้ง ใช้ token ของคุณ"
   },
   "The coach proposes": {
    "th": "โค้ชเสนอ"
@@ -35247,9 +35198,6 @@
   "needs history": {
    "th": "ต้องมีประวัติ"
   },
-  "needs ~2 weeks of food logs and weigh-ins": {
-   "th": "ต้องบันทึกอาหารและชั่งราว 2 สัปดาห์"
-  },
   "negative": {
    "th": "ทางลบ"
   },
@@ -36733,9 +36681,6 @@
   "It is handing over what it stored while it was not connected, oldest data first. The newest data here: %@. Keep it near your phone.": {
    "th": "กำลังส่งข้อมูลที่เก็บไว้ตอนหลุดเชื่อมต่อ เริ่มจากเก่าสุด ข้อมูลล่าสุดที่มี: %@ วางสายไว้ใกล้โทรศัพท์"
   },
-  "It stays in Hevy. NOOP removes its sets too and will not import it again.": {
-   "th": "ใน Hevy ยังอยู่ Rhova จะลบเซ็ตออกและไม่นำเข้าซ้ำ"
-  },
   "Keep adds the days where you have no data yet. Delete removes all of these records for good.": {
    "th": "เก็บไว้จะเพิ่มเฉพาะวันที่ยังไม่มีข้อมูล ลบจะเอาข้อมูลเหล่านี้ออกถาวร"
   },
@@ -36807,12 +36752,6 @@
   },
   "You met your sleep target over %@. Nothing extra carries into tonight.": {
    "th": "นอนครบเป้าใน %@ แล้ว คืนนี้ไม่ต้องชดเชยเพิ่ม"
-  },
-  "Your file is not changed. NOOP removes its sets too and will not import this session again.": {
-   "th": "ไฟล์เดิมไม่ถูกแก้ Rhova จะลบเซ็ตออกและไม่นำเข้าซ้ำ"
-  },
-  "Your file is not changed. NOOP will not import this session again.": {
-   "th": "ไฟล์เดิมไม่ถูกแก้ Rhova จะไม่นำเข้าซ้ำ"
   },
   "Your strap brought older records": {
    "th": "สายมีข้อมูลเก่าติดมาด้วย"
@@ -40168,9 +40107,6 @@
   "A watch is not a chest strap. It does well at sleep, steps, workouts and fitness, and reads heart-rate variability less densely than a strap does all night. So recovery takes a few nights to calibrate, a few features that need a strap's motion are not offered, and a couple of metrics depend on your watch model. Every watch-derived number carries a confidence, and where the watch cannot measure something, NOOP shows nothing instead of a made-up figure.": {
    "th": "นาฬิกาไม่เหมือนสายคาดอก วัดการนอน ก้าว เวิร์กเอาต์ และความฟิตได้ดี แต่วัด HRV ถี่น้อยกว่าสายตลอดคืน คะแนนจึงต้องปรับเทียบไม่กี่คืน ฟีเจอร์ที่ต้องใช้การขยับจากสายจะไม่มี และบางค่าขึ้นอยู่กับรุ่นนาฬิกา ทุกค่าจากนาฬิกาจะแสดงระดับความมั่นใจ ถ้าวัดไม่ได้ Rhova จะไม่เดาตัวเลขขึ้นมา"
   },
-  "A watch measures your pulse every few minutes, mostly while your wrist is still, so short climbs and walks can fall between two readings. NOOP estimates those minutes from the watch's movement. Effort then counts them as estimated. Never feeds Charge or the illness check.": {
-   "th": "นาฬิกาวัดชีพจรทุกไม่กี่นาที ช่วงเดินหรือขึ้นเนินสั้นๆ อาจตกหล่น Rhova เลยประมาณช่วงนั้นจากการขยับของนาฬิกาแล้วนับใน Effort แบบประมาณ ไม่นำไปคิด Charge หรือเช็กอาการป่วย"
-  },
   "A watch works too": {
    "th": "ใช้นาฬิกาก็ได้"
   },
@@ -40521,9 +40457,6 @@
   },
   "What you can do": {
    "th": "สิ่งที่ทำได้"
-  },
-  "Its firmware keeps the stored data for the official app. Live heart rate, HRV and Effort still work while your phone is near, and Forge finds your nights from them. Steps, skin temperature, blood oxygen and anything recorded while the phone was away are missing.": {
-   "th": "เฟิร์มแวร์เก็บประวัติไว้ให้แอปทางการอย่างเดียว ชีพจรสด HRV และ Effort ยังใช้ได้ตอนอยู่ใกล้โทรศัพท์ แต่ก้าว อุณหภูมิผิว ออกซิเจน และข้อมูลตอนห่างโทรศัพท์จะขาดไป"
   },
   "Firmware 50.43 and later can keep the stored data for the official app. Forge checks this in the first minutes after connecting.": {
    "th": "เฟิร์มแวร์ 50.43 ขึ้นไปอาจกันข้อมูลไว้ให้แอปทางการ Rhova จะเช็กให้ในไม่กี่นาทีแรกหลังเชื่อมต่อ"
@@ -43741,10 +43674,6 @@
    "new": true,
    "th": "ไฟล์สำรองไม่มีนาฬิกาปลุก ให้ตั้งปลุกใหม่อีกครั้ง"
   },
-  "Close and reopen NOOP first. A backup was just restored.": {
-   "new": true,
-   "th": "เพิ่งกู้คืนข้อมูลสำรอง ปิดแล้วเปิด Rhova ใหม่ก่อน"
-  },
   "Continue the last chat": {
    "new": true,
    "th": "คุยต่อจากแชตล่าสุด"
@@ -43999,6 +43928,758 @@
   },
   "A row · against your usual": {
    "th": "หนึ่งแถว · เทียบกับค่าปกติของคุณ",
+   "new": true
+  },
+  "How evenly the week's load fell across its days. Training science calls this monotony: the daily average divided by how much the days differ. From 2 on, almost every day carries the same load and easier days are missing. The week total is that load multiplied by monotony. Neither judges the week.": {
+   "th": "ความสม่ำเสมอของภาระการฝึกในแต่ละวัน นักวิทยาศาสตร์การกีฬาเรียกว่า monotony คือค่าเฉลี่ยรายวันหารด้วยความต่างของแต่ละวัน ตั้งแต่ 2 ขึ้นไปแปลว่าแทบทุกวันหนักพอ ๆ กันและขาดวันเบา ส่วนยอดรวมสัปดาห์คือภาระรวมคูณกับ monotony ทั้งสองค่าไม่ได้ใช้ตัดสินว่าสัปดาห์นี้ดีหรือไม่ดี",
+   "new": true
+  },
+  "%@: monotony %@, week total %@.": {
+   "th": "%@: monotony %@, ยอดรวมสัปดาห์ %@.",
+   "new": true
+  },
+  "normal": {
+   "th": "ปกติ",
+   "new": true
+  },
+  "Safe next step": {
+   "th": "ขั้นถัดไปที่พอเหมาะ",
+   "new": true
+  },
+  "A careful step for this week": {
+   "th": "ก้าวที่ค่อยเป็นค่อยไปสำหรับสัปดาห์นี้",
+   "new": true
+  },
+  "End date": {
+   "th": "วันสิ้นสุด",
+   "new": true
+  },
+  "The estimate is after this date": {
+   "th": "เวลาที่คาดไว้อยู่หลังวันนี้",
+   "new": true
+  },
+  "The last sync did not finish. Last good sync %@ ago.": {
+   "th": "ซิงค์ล่าสุดไม่เสร็จ ซิงค์ที่สำเร็จล่าสุดเมื่อ %@ ที่แล้ว",
+   "new": true
+  },
+  "Today extras": {
+   "th": "ส่วนเสริมของวันนี้",
+   "new": true
+  },
+  "Water tracking and the journal. Not cards on Today.": {
+   "th": "การบันทึกน้ำและบันทึกประจำวัน ไม่ใช่การ์ดบนหน้าวันนี้",
+   "new": true
+  },
+  "Water tracking": {
+   "th": "บันทึกน้ำ",
+   "new": true
+  },
+  "Adds a water counter to the plus menu": {
+   "th": "เพิ่มตัวนับน้ำในเมนูเครื่องหมายบวก",
+   "new": true
+  },
+  "A water counter in the plus menu, with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in NOOP are not written back.": {
+   "th": "ตัวนับน้ำในเมนูเครื่องหมายบวก พร้อมเป้าหมายรายวันที่ปรับตามความหนักของวัน และอ่านข้อมูลน้ำจาก Apple Health เมื่ออนุญาต ไม่เขียนกลับ",
+   "new": true
+  },
+  "During the session the strap only buzzes when you leave your heart-rate range. Beta.": {
+   "th": "ระหว่างฝึก สายรัดจะสั่นเฉพาะเมื่อชีพจรออกนอกช่วงที่ตั้งไว้ เบตา",
+   "new": true
+  },
+  "A Shortcut runs only while Rhova is open.": {
+   "th": "คำสั่งลัดทำงานเฉพาะตอนเปิด Rhova อยู่",
+   "new": true
+  },
+  "React when the strap comes off or goes on. A Shortcut runs only while Rhova is open. It can set a Focus, pause media, or mark you away.": {
+   "th": "ตอบสนองเมื่อถอดหรือใส่สายรัด คำสั่งลัดทำงานเฉพาะตอนเปิด Rhova อยู่ ใช้เปิดโหมดโฟกัส หยุดสื่อ หรือตั้งสถานะไม่อยู่ได้",
+   "new": true
+  },
+  "Not connected. Open Devices to pair.": {
+   "th": "ยังไม่เชื่อมต่อ เปิดหน้าอุปกรณ์เพื่อจับคู่",
+   "new": true
+  },
+  "No live heart rate yet. Open Devices to pair your strap.": {
+   "th": "ยังไม่มีชีพจรสด เปิดหน้าอุปกรณ์เพื่อจับคู่สายรัด",
+   "new": true
+  },
+  "Notify when strength or cardio load is well above usual": {
+   "th": "แจ้งเตือนเมื่อภาระเวทหรือคาร์ดิโอสูงกว่าปกติมาก",
+   "new": true
+  },
+  "Body weight, distance and temperature units are under Look and language.": {
+   "th": "หน่วยน้ำหนักตัว ระยะทาง และอุณหภูมิอยู่ในรูปลักษณ์และภาษา",
+   "new": true
+  },
+  "An exercise’s own rest overrides the default warm-up or working rest here.": {
+   "th": "เวลาพักที่ตั้งไว้ในแต่ละท่าจะใช้แทนค่าพักเริ่มต้นที่นี่",
+   "new": true
+  },
+  "Same as usual": {
+   "th": "เหมือนปกติ",
+   "new": true
+  },
+  "Not on the strap yet": {
+   "th": "ยังไม่อยู่บนสายรัด",
+   "new": true
+  },
+  "Not tonight, next %@": {
+   "th": "คืนนี้ไม่ปลุก ครั้งถัดไป %@",
+   "new": true
+  },
+  "On your strap": {
+   "th": "อยู่บนสายรัดแล้ว",
+   "new": true
+  },
+  "%@ held steady across all your readings.": {
+   "th": "%@ คงที่ตลอดทุกข้อมูลที่บันทึก",
+   "new": true
+  },
+  "%@ went up across all your readings.": {
+   "th": "%@ เพิ่มขึ้นตลอดทุกข้อมูลที่บันทึก",
+   "new": true
+  },
+  "%@ went down across all your readings.": {
+   "th": "%@ ลดลงตลอดทุกข้อมูลที่บันทึก",
+   "new": true
+  },
+  "%@ held steady over the %@.": {
+   "th": "%@ คงที่ในช่วง %@",
+   "new": true
+  },
+  "%@ went up over the %@.": {
+   "th": "%@ เพิ่มขึ้นในช่วง %@",
+   "new": true
+  },
+  "%@ went down over the %@.": {
+   "th": "%@ ลดลงในช่วง %@",
+   "new": true
+  },
+  "How hard was set %lld?": {
+   "th": "เซต %lld หนักแค่ไหน?",
+   "new": true
+  },
+  "Reps left on set %lld?": {
+   "th": "เซต %lld เหลืออีกกี่ครั้ง?",
+   "new": true
+  },
+  "Rate this set": {
+   "th": "ให้คะแนนเซตนี้",
+   "new": true
+  },
+  "No exercises yet": {
+   "th": "ยังไม่มีท่าฝึก",
+   "new": true
+  },
+  "Couldn't delete this set. A workout keeps at least one set.": {
+   "th": "ลบเซตนี้ไม่ได้ การฝึกต้องมีอย่างน้อยหนึ่งเซต",
+   "new": true
+  },
+  "reps": {
+   "th": "ครั้ง",
+   "new": true
+  },
+  "Current speed · last 30 seconds": {
+   "th": "ความเร็วตอนนี้ · 30 วินาทีล่าสุด",
+   "new": true
+  },
+  "Current pace · last 30 seconds": {
+   "th": "เพซตอนนี้ · 30 วินาทีล่าสุด",
+   "new": true
+  },
+  "Average speed": {
+   "th": "ความเร็วเฉลี่ย",
+   "new": true
+  },
+  "Average pace": {
+   "th": "เพซเฉลี่ย",
+   "new": true
+  },
+  "Guided session": {
+   "th": "ฝึกแบบมีไกด์",
+   "new": true
+  },
+  "The strap buzzes when you leave your range": {
+   "th": "สายจะสั่นเมื่อคุณออกนอกโซน",
+   "new": true
+  },
+  "Choose files": {
+   "th": "เลือกไฟล์",
+   "new": true
+  },
+  "My strap": {
+   "th": "สายของฉัน",
+   "new": true
+  },
+  "All devices": {
+   "th": "ทุกอุปกรณ์",
+   "new": true
+  },
+  "Add from your photos": {
+   "th": "เพิ่มจากรูปที่มี",
+   "new": true
+  },
+  "AgeLess age reads all your habits together. Fitness age below reads your fitness alone.": {
+   "th": "อายุ AgeLess ดูจากนิสัยทั้งหมดรวมกัน ส่วนอายุฟิตเนสด้านล่างดูจากความฟิตอย่างเดียว",
+   "new": true
+  },
+  "This week your nights average %@ ms. Your usual range is %@ to %@ ms, the same as the chart above.": {
+   "th": "สัปดาห์นี้ค่ากลางคืนเฉลี่ย %@ ms ช่วงปกติของคุณคือ %@ ถึง %@ ms เท่ากับในกราฟด้านบน",
+   "new": true
+  },
+  "All 5 in your usual range": {
+   "th": "ทั้ง 5 อยู่ในช่วงปกติ",
+   "new": true
+  },
+  "Below the day's target": {
+   "th": "ต่ำกว่าเป้าของวัน",
+   "new": true
+  },
+  "Inside the day's target": {
+   "th": "อยู่ในเป้าของวัน",
+   "new": true
+  },
+  "Above the day's target": {
+   "th": "สูงกว่าเป้าของวัน",
+   "new": true
+  },
+  "Tap a name to use that device.": {
+   "th": "แตะชื่อเพื่อใช้อุปกรณ์นั้น",
+   "new": true
+  },
+  "Choose a backup folder first.": {
+   "th": "เลือกโฟลเดอร์สำรองข้อมูลก่อน",
+   "new": true
+  },
+  "Tap the plus at the top of Today and choose what to note: weight, food, a drink or sleep.": {
+   "th": "แตะปุ่มบวกด้านบนหน้าวันนี้ แล้วเลือกสิ่งที่จะบันทึก: น้ำหนัก อาหาร เครื่องดื่ม หรือการนอน",
+   "new": true
+  },
+  "Records for %@.": {
+   "th": "ข้อมูลของวันที่ %@",
+   "new": true
+  },
+  "Records from %@ to %@. Days: %lld.": {
+   "th": "ข้อมูลตั้งแต่ %@ ถึง %@ จำนวน %lld วัน",
+   "new": true
+  },
+  "You already have data for these days, so there is nothing to add.": {
+   "th": "วันเหล่านี้มีข้อมูลอยู่แล้ว จึงไม่มีอะไรให้เพิ่ม",
+   "new": true
+  },
+  "Days left out because you already had data: %lld. Their older records stay set aside under Settings > Strap.": {
+   "th": "วันที่ข้ามไปเพราะมีข้อมูลแล้ว: %lld ข้อมูลเก่ายังเก็บแยกไว้ที่ การตั้งค่า > สาย",
+   "new": true
+  },
+  "not learned yet": {
+   "th": "ยังไม่ได้เรียนรู้",
+   "new": true
+  },
+  "not set by you yet": {
+   "th": "คุณยังไม่ได้ตั้ง",
+   "new": true
+  },
+  "no effect": {
+   "th": "ไม่มีผล",
+   "new": true
+  },
+  "Everyday movement and heart rate add to it too.": {
+   "th": "การขยับตัวและชีพจรทั้งวันก็นับรวมด้วย",
+   "new": true
+  },
+  "The one food of this meal goes. You can undo it right after.": {
+   "th": "อาหารรายการเดียวของมื้อนี้จะถูกลบ เลิกทำได้ทันทีหลังลบ",
+   "new": true
+  },
+  "Save only": {
+   "th": "บันทึกอย่างเดียว",
+   "new": true
+  },
+  "Omega-3 from fish": {
+   "th": "โอเมก้า 3 จากปลา",
+   "new": true
+  },
+  "Too early to say where today will end.": {
+   "th": "ยังเร็วไปที่จะบอกว่าวันนี้จะจบที่เท่าไร",
+   "new": true
+  },
+  "One dot a day, a week per row. The ring is today. Big is yes, faint is no, tiny is not answered.": {
+   "th": "หนึ่งจุดคือหนึ่งวัน แถวละหนึ่งสัปดาห์ จุดที่มีวงคือวันนี้ จุดใหญ่คือใช่ จุดจางคือไม่ จุดเล็กคือยังไม่ตอบ",
+   "new": true
+  },
+  "Checks whether your phone could wake you in light sleep. In the last hour before your strap alarm, Rhova counts how often your live heart rate reaches it. Your alarm does not change. The strap uses a little more battery.": {
+   "th": "ทดสอบว่ามือถือปลุกคุณตอนหลับตื้นได้หรือไม่ ในชั่วโมงสุดท้ายก่อนปลุก Rhova จะนับว่าชีพจรสดมาถึงบ่อยแค่ไหน เวลาปลุกไม่เปลี่ยน สายรัดใช้แบตเพิ่มเล็กน้อย",
+   "new": true
+  },
+  "An early wake would have rung on %lld of %lld past nights.": {
+   "th": "จาก %2$lld คืนที่ผ่านมา มี %1$lld คืนที่จะปลุกก่อนเวลา",
+   "new": true
+  },
+  "Of %lld with a known sleep stage, %lld rang in light sleep.": {
+   "th": "ในคืนที่รู้ระยะการนอน %1$lld คืน ปลุกตอนหลับตื้น %2$lld คืน",
+   "new": true
+  },
+  "Crossing time zones? Enter the time difference and your travel day, and Rhova plans light and sleep day by day from your usual nights. When your phone changes time zone by two hours or more, Rhova offers this by itself.": {
+   "th": "ข้ามเขตเวลาไหม ใส่เวลาที่ต่างกันและวันเดินทาง แล้ว Rhova จะวางแผนแสงและการนอนทีละวันจากคืนปกติของคุณ ถ้ามือถือเปลี่ยนเขตเวลาตั้งแต่ 2 ชั่วโมง Rhova จะเสนอให้เอง",
+   "new": true
+  },
+  "What affects you": {
+   "th": "อะไรมีผลกับคุณ",
+   "new": true
+  },
+  "Your data, Apple Health, storage and calculations": {
+   "th": "ข้อมูลของคุณ, Apple Health, พื้นที่เก็บ และการคำนวณ",
+   "new": true
+  },
+  "HRV + RESTING HR + SLEEP + BREATHING + SKIN TEMP": {
+   "th": "HRV + ชีพจรขณะพัก + การนอน + การหายใจ + อุณหภูมิผิว",
+   "new": true
+  },
+  "A baseline-normalized recovery score: your resting heart rate, sleep quality, breathing rate and skin temperature, weighted against your own baseline, with heart-rate variability (rMSSD) leading wherever the strap gives us a clean reading.": {
+   "th": "คะแนนการฟื้นตัวที่เทียบกับค่าปกติของคุณเอง จากชีพจรขณะพัก คุณภาพการนอน อัตราการหายใจ และอุณหภูมิผิว โดยให้ความแปรปรวนของชีพจร (rMSSD) เป็นหลักเมื่อสายรัดอ่านได้ชัด",
+   "new": true
+  },
+  "Measured last night": {
+   "th": "วัดเมื่อคืน",
+   "new": true
+  },
+  "%@ this week": {
+   "th": "%@ สัปดาห์นี้",
+   "new": true
+  },
+  "Log today's mood": {
+   "th": "จดอารมณ์วันนี้",
+   "new": true
+  },
+  "Is this right?": {
+   "th": "ค่านี้ถูกไหม",
+   "new": true
+  },
+  "120/80": {
+   "th": "120/80",
+   "new": true
+  },
+  "Type it as 120/80. It is stored as the two numbers.": {
+   "th": "พิมพ์แบบ 120/80 ระบบเก็บเป็นสองค่า",
+   "new": true
+  },
+  "Muscle sites grew while weight fell %@, which is hard to do.": {
+   "th": "กล้ามเนื้อโต แต่น้ำหนักลด %@ อันนี้ทำยาก",
+   "new": true
+  },
+  "Clear everything?": {
+   "th": "ล้างทั้งหมด?",
+   "new": true
+  },
+  "This removes every letter and note. It cannot be undone.": {
+   "th": "จดหมายและโน้ตจะหายหมด กู้คืนไม่ได้",
+   "new": true
+  },
+  "Search past chats by meaning": {
+   "th": "ค้นแชตเก่าตามความหมาย",
+   "new": true
+  },
+  "Finds related notes on this phone. Health numbers still use an exact search.": {
+   "th": "หาโน้ตที่เกี่ยวข้องในเครื่องนี้ ตัวเลขสุขภาพยังค้นแบบตรงตัว",
+   "new": true
+  },
+  "Last search: by words": {
+   "th": "ค้นครั้งล่าสุด: ตามคำ",
+   "new": true
+  },
+  "Voice is written down on this phone. This provider takes no audio.": {
+   "th": "เสียงถูกถอดเป็นข้อความในเครื่องนี้ ผู้ให้บริการนี้ไม่รับไฟล์เสียง",
+   "new": true
+  },
+  "Add your own food": {
+   "th": "เพิ่มอาหารของคุณ",
+   "new": true
+  },
+  "No results": {
+   "th": "ไม่พบ",
+   "new": true
+  },
+  "Check the spelling, or add your own food.": {
+   "th": "ตรวจตัวสะกด หรือเพิ่มอาหารของคุณ",
+   "new": true
+  },
+  "New food": {
+   "th": "อาหารใหม่",
+   "new": true
+  },
+  "Name (required)": {
+   "th": "ชื่อ (ต้องใส่)",
+   "new": true
+  },
+  "Protein (required)": {
+   "th": "โปรตีน (ต้องใส่)",
+   "new": true
+  },
+  "Carbohydrate (required)": {
+   "th": "คาร์โบไฮเดรต (ต้องใส่)",
+   "new": true
+  },
+  "Fat (required)": {
+   "th": "ไขมัน (ต้องใส่)",
+   "new": true
+  },
+  "Name, protein, carbohydrate and fat are required. Calories can be left out.": {
+   "th": "ต้องใส่ชื่อ โปรตีน คาร์บ และไขมัน แคลอรีเว้นได้",
+   "new": true
+  },
+  "Already on Today": {
+   "th": "อยู่บนหน้าวันนี้แล้ว",
+   "new": true
+  },
+  "Food logs and weigh-ins need to cover the same three weeks. So far %lld food days and %lld weigh-ins.": {
+   "th": "บันทึกอาหารกับน้ำหนักต้องทับช่วงเดียวกันราวสามสัปดาห์ ตอนนี้มีอาหาร %lld วัน และชั่งน้ำหนัก %lld ครั้ง",
+   "new": true
+  },
+  "Still needs %lld more days of food logs and %lld more weigh-ins.": {
+   "th": "ยังขาดบันทึกอาหารอีก %lld วัน และชั่งน้ำหนักอีก %lld ครั้ง",
+   "new": true
+  },
+  "Still needs %lld more weigh-ins. Food logs so far: %lld.": {
+   "th": "ยังขาดการชั่งน้ำหนักอีก %lld ครั้ง บันทึกอาหารมี %lld วัน",
+   "new": true
+  },
+  "Still needs %lld more days of food logs. Weigh-ins so far: %lld.": {
+   "th": "ยังขาดบันทึกอาหารอีก %lld วัน ชั่งน้ำหนักแล้ว %lld ครั้ง",
+   "new": true
+  },
+  "0.83 g for every kilogram of a healthy body weight is the minimum the European Food Safety Authority (EFSA) recommends for adults. The list uses your plan's protein target. If you train hard, more is fine.": {
+   "th": "0.83 กรัมต่อน้ำหนักตัว 1 กิโลกรัม คือขั้นต่ำที่ EFSA แนะนำ รายการใช้เป้าโปรตีนของแผนคุณ ซ้อมหนักจะมากกว่านี้ก็ได้",
+   "new": true
+  },
+  "Heart through the day": {
+   "th": "หัวใจตลอดวัน",
+   "new": true
+  },
+  "No %@ for this day": {
+   "th": "วันนี้ไม่มี %@",
+   "new": true
+  },
+  "Nothing saved for this stretch yet.": {
+   "th": "ช่วงนี้ยังไม่มีข้อมูล",
+   "new": true
+  },
+  "Other sources do not keep a reading for every second.": {
+   "th": "แหล่งอื่นไม่ได้เก็บค่าทุกวินาที",
+   "new": true
+  },
+  "Pick a model first. Tap Refresh next to Model in Coach settings to load the ones your provider offers, or type the model name.": {
+   "th": "เลือกโมเดลก่อน กดรีเฟรชข้างโมเดลในการตั้งค่าโค้ช หรือพิมพ์ชื่อโมเดล",
+   "new": true
+  },
+  "Morning and evening letters still come, on top of this.": {
+   "th": "จดหมายเช้าและเย็นยังมาตามปกติ นอกเหนือจากอันนี้",
+   "new": true
+  },
+  "Choose how NOOP looks. The whole app updates as you tap. You can change this any time in Settings → Look and language.": {
+   "th": "เลือกหน้าตาของแอป ทั้งแอปเปลี่ยนตามที่แตะ แก้ทีหลังได้ที่การตั้งค่า → รูปลักษณ์และภาษา",
+   "new": true
+  },
+  "You can also do this later in Settings under Data and scores.": {
+   "th": "ทำทีหลังได้ที่การตั้งค่า ในข้อมูลและคะแนน",
+   "new": true
+  },
+  "Close and reopen Rhova first. A backup was just restored.": {
+   "th": "เพิ่งกู้ข้อมูลสำรอง ปิดแล้วเปิด Rhova ใหม่ก่อน",
+   "new": true
+  },
+  "Its firmware keeps the stored data for the official app. Live heart rate, HRV and %@ still work while your phone is near, and Rhova finds your nights from them. Steps, skin temperature, blood oxygen and anything recorded while the phone was away are missing.": {
+   "th": "เฟิร์มแวร์เก็บประวัติไว้ให้แอปทางการ ชีพจรสด HRV และ %@ ยังใช้ได้ตอนโทรศัพท์อยู่ใกล้ Rhova หาคืนจากค่าพวกนี้ได้ ก้าว อุณหภูมิผิว ออกซิเจน และข้อมูลตอนห่างโทรศัพท์จะไม่มี",
+   "new": true
+  },
+  "A watch measures your pulse every few minutes, mostly while your wrist is still, so short climbs and walks can fall between two readings. Rhova estimates those minutes from the watch's movement. %@ then counts them as estimated. Never feeds %@ or the illness check.": {
+   "th": "นาฬิกาวัดชีพจรทุกไม่กี่นาที ช่วงเดินหรือขึ้นเนินสั้นๆ อาจตกหล่น Rhova ประมาณนาทีนั้นจากการขยับ %@ นับแบบประมาณ ไม่เอาไปคิด %@ หรือเช็กอาการป่วย",
+   "new": true
+  },
+  "Name, muscle or machine": {
+   "th": "ชื่อท่า กล้ามเนื้อ หรือเครื่อง",
+   "new": true
+  },
+  "You did before": {
+   "th": "เคยเล่นมาก่อน",
+   "new": true
+  },
+  "Find on a body picture": {
+   "th": "เลือกจากรูปกล้ามเนื้อ",
+   "new": true
+  },
+  "Download once, %@": {
+   "th": "ดาวน์โหลดครั้งเดียว %@",
+   "new": true
+  },
+  "All muscles": {
+   "th": "ทุกกล้ามเนื้อ",
+   "new": true
+  },
+  "Unfavorite": {
+   "th": "เอาออกจากรายการโปรด",
+   "new": true
+  },
+  "%@, last time %@ × %lld": {
+   "th": "%@ ล่าสุด %@ × %lld",
+   "new": true
+  },
+  "%@, last time %@": {
+   "th": "%@ ล่าสุด %@",
+   "new": true
+  },
+  "Supports GPX, TCX and FIT workout files from watches and apps. For Hevy, Strong, FitNotes, OpenGym or training plans, open Plans and exercises.": {
+   "th": "รองรับไฟล์ออกกำลังกาย GPX, TCX และ FIT จากนาฬิกาหรือแอปอื่น สำหรับ Hevy, Strong, FitNotes, OpenGym หรือแผนการฝึก ให้เปิดที่ แผนและท่าออกกำลังกาย",
+   "new": true
+  },
+  "%@, set %lld": {
+   "th": "%@ เซตที่ %lld",
+   "new": true
+  },
+  "%@, warm-up": {
+   "th": "%@ อุ่นเครื่อง",
+   "new": true
+  },
+  "about %lld %@ for one rep": {
+   "th": "ประมาณ %lld %@ สำหรับ 1 ครั้ง",
+   "new": true
+  },
+  "Couldn't save this change. Nothing was changed.": {
+   "th": "บันทึกการแก้ไขไม่ได้ ไม่มีการเปลี่ยนแปลง",
+   "new": true
+  },
+  "Couldn't delete this set. Nothing was changed.": {
+   "th": "ลบเซตนี้ไม่ได้ ไม่มีการเปลี่ยนแปลง",
+   "new": true
+  },
+  "Imported from %@. Sets can't be edited here.": {
+   "th": "นำเข้าจาก %@ แก้ไขเซตที่นี่ไม่ได้",
+   "new": true
+  },
+  "About 10 seconds": {
+   "th": "ใช้เวลาประมาณ 10 วินาที",
+   "new": true
+  },
+  "Ready tomorrow morning": {
+   "th": "พร้อมพรุ่งนี้เช้า",
+   "new": true
+  },
+  "Tap to view": {
+   "th": "แตะเพื่อดู",
+   "new": true
+  },
+  "Bodyweight × %lld": {
+   "th": "น้ำหนักตัว × %lld",
+   "new": true
+  },
+  "1 bodyweight set carries no volume figure — there is no weigh-in near this session to price it with.": {
+   "th": "1 เซตน้ำหนักตัวไม่มีตัวเลขปริมาณ เพราะไม่มีค่าน้ำหนักตัวใกล้กับรอบนี้",
+   "new": true
+  },
+  "Delete from Rhova": {
+   "th": "ลบออกจาก Rhova",
+   "new": true
+  },
+  "It stays in Health Connect. Rhova will not import it again.": {
+   "th": "ยังอยู่ใน Health Connect Rhova จะไม่นำเข้าอีก",
+   "new": true
+  },
+  "It stays in Hevy. Rhova removes its sets too and will not import it again.": {
+   "th": "ยังอยู่ใน Hevy Rhova จะลบเซตออกด้วยและไม่นำเข้าอีก",
+   "new": true
+  },
+  "Your file is not changed. Rhova removes its sets too and will not import this session again.": {
+   "th": "ไฟล์ของคุณไม่ถูกแก้ Rhova จะลบเซตออกด้วยและไม่นำเข้ารอบนี้อีก",
+   "new": true
+  },
+  "Your file is not changed. Rhova will not import this session again.": {
+   "th": "ไฟล์ของคุณไม่ถูกแก้ Rhova จะไม่นำเข้ารอบนี้อีก",
+   "new": true
+  },
+  "It stays in Apple Health. Rhova will not import it again.": {
+   "th": "ยังอยู่ใน Apple Health Rhova จะไม่นำเข้าอีก",
+   "new": true
+  },
+  "Plans and exercises": {
+   "th": "แผนและท่า",
+   "new": true
+  },
+  "Plans, routines, library, import": {
+   "th": "แผน รูทีน คลังท่า นำเข้า",
+   "new": true
+  },
+  "Another workout": {
+   "th": "ออกกำลังกายอื่น",
+   "new": true
+  },
+  "Empty, a routine, run or ride": {
+   "th": "เริ่มเปล่า รูทีน วิ่ง หรือปั่น",
+   "new": true
+  },
+  "Log a past workout": {
+   "th": "บันทึกการออกกำลังกายที่ผ่านมา",
+   "new": true
+  },
+  "No workout planned today": {
+   "th": "วันนี้ไม่มีแผนฝึก",
+   "new": true
+  },
+  "Start an empty workout, pick a routine, or log a run or ride.": {
+   "th": "เริ่มเปล่า เลือกรูทีน หรือบันทึกการวิ่งหรือปั่น",
+   "new": true
+  },
+  "Today, about %lld min": {
+   "th": "วันนี้ ประมาณ %lld นาที",
+   "new": true
+  },
+  "%@, about %lld min": {
+   "th": "%@ ประมาณ %lld นาที",
+   "new": true
+  },
+  "1 more exercise": {
+   "th": "อีก 1 ท่า",
+   "new": true
+  },
+  "%lld more exercises": {
+   "th": "อีก %lld ท่า",
+   "new": true
+  },
+  "Planned sessions count only routines on your schedule; extra workouts still count above.": {
+   "th": "รอบตามแผนนับเฉพาะรูทีนในตาราง การฝึกเพิ่มยังนับรวมด้านบน",
+   "new": true
+  },
+  "Active minutes count measured heart rate and rated sessions; workout count includes every logged session.": {
+   "th": "นาทีแอคทีฟนับจากชีพจรที่วัดได้และรอบที่ให้คะแนน จำนวนครั้งนับทุกครั้งที่บันทึก",
+   "new": true
+  },
+  "Library, imports and goals": {
+   "th": "คลังท่า นำเข้า และเป้าหมาย",
+   "new": true
+  },
+  "Browse, search and create exercises": {
+   "th": "ดู ค้นหา และสร้างท่า",
+   "new": true
+  },
+  "Import workout files": {
+   "th": "นำเข้าไฟล์ออกกำลังกาย",
+   "new": true
+  },
+  "GPX, TCX and FIT files from watches and apps": {
+   "th": "ไฟล์ GPX, TCX และ FIT จากนาฬิกาและแอป",
+   "new": true
+  },
+  "Need %@": {
+   "th": "ต้องการ %@",
+   "new": true
+  },
+  "A short night adds to the debt and a longer one pays it back. Showing the last %lld nights (%lld with sleep).": {
+   "th": "คืนที่นอนน้อยเพิ่มหนี้การนอน คืนที่นอนนานช่วยชดเชย แสดง %lld คืนล่าสุด (มีข้อมูล %lld คืน)",
+   "new": true
+  },
+  "Usual %@": {
+   "th": "ปกติ %@",
+   "new": true
+  },
+  "lowest heart": {
+   "th": "หัวใจต่ำสุด",
+   "new": true
+  },
+  "skin": {
+   "th": "ผิว",
+   "new": true
+  },
+  "You need": {
+   "th": "คุณต้องนอน",
+   "new": true
+  },
+  "%@, plus %lld min of sleep debt": {
+   "th": "%@ บวกหนี้การนอน %lld นาที",
+   "new": true
+  },
+  "Minimize workout": {
+   "th": "ย่อการฝึก",
+   "new": true
+  },
+  "Equipment used": {
+   "th": "อุปกรณ์ที่ใช้",
+   "new": true
+  },
+  "What did you use?": {
+   "th": "ใช้อุปกรณ์อะไร?",
+   "new": true
+  },
+  "For example, Chest press machine": {
+   "th": "เช่น เครื่องดันอก",
+   "new": true
+  },
+  "Quick choices": {
+   "th": "เลือกด่วน",
+   "new": true
+  },
+  "Default for this exercise": {
+   "th": "ค่าเริ่มต้นของท่านี้",
+   "new": true
+  },
+  "Chest press machine": {
+   "th": "เครื่องดันอก",
+   "new": true
+  },
+  "One more set": {
+   "th": "เพิ่มอีกเซต",
+   "new": true
+  },
+  "or double tap the strap": {
+   "th": "หรือแตะสายสองครั้ง",
+   "new": true
+  },
+  "How hard was %@?": {
+   "th": "%@ หนักแค่ไหน?",
+   "new": true
+  },
+  "Reps left on %@?": {
+   "th": "%@ เหลืออีกกี่ครั้ง?",
+   "new": true
+  },
+  "Warm-up done": {
+   "th": "วอร์มอัปเสร็จ",
+   "new": true
+  },
+  "Drop set done": {
+   "th": "ดรอปเซตเสร็จ",
+   "new": true
+  },
+  "Set %lld done": {
+   "th": "เซต %lld เสร็จ",
+   "new": true
+  },
+  "Pause workout": {
+   "th": "พักการฝึก",
+   "new": true
+  },
+  "Warm-up rest timer": {
+   "th": "เวลาพักวอร์มอัป",
+   "new": true
+  },
+  "Exercise note": {
+   "th": "โน้ตท่าฝึก",
+   "new": true
+  },
+  "Workout note": {
+   "th": "โน้ตการฝึก",
+   "new": true
+  },
+  "left": {
+   "th": "ซ้าย",
+   "new": true
+  },
+  "right": {
+   "th": "ขวา",
+   "new": true
+  },
+  "Not tonight": {
+   "th": "ไม่ใช่คืนนี้",
+   "new": true
+  },
+  "Training made simple": {
+   "th": "เทรนนิ่งที่ใช้ง่ายขึ้น",
    "new": true
   }
  },

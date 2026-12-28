@@ -7,7 +7,7 @@ enum AppChangelog {
 
     /// Bump this when you add a release below. The "What's New" sheet shows automatically when the
     /// stored last-seen version is behind this. (Decoupled from the bundle version on purpose.)
-    static let currentVersion = "13.5.0"
+    static let currentVersion = "13.6.0"
 
     struct Release: Identifiable {
         let version: String
@@ -28,6 +28,19 @@ enum AppChangelog {
 
     /// Newest first.
     static let releases: [Release] = [
+        Release(
+            version: "13.6.0",
+            title: "Training made simple",
+            date: "December 2026",
+            items: [
+                "**One page for a workout.** One exercise at a time, the current set large, rest and effort in the same place, and everything else behind one menu.",
+                "**Fix a finished workout.** Tap a set of a saved workout to change its weight, reps or effort, or to delete it.",
+                "**Adding an exercise.** Search first, the ones you did before with your last weight, one tap to add, and names you can read.",
+                "**Training, Sleep and Health, tidied.** Today's plan with one Start; Last night, Tonight and History apart; five vitals in one card.",
+                "**Smoother.** Ticking a set, changing tabs and coming back to the app do far less work, and the training plan page no longer freezes.",
+                "**Numbers that agree.** One weight, one eaten energy, one protein target, and the alarm says whether the strap really holds it.",
+            ]
+        ),
         Release(
             version: "13.5.0",
             title: "A new Today and a new Devices page",
