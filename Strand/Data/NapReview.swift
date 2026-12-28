@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import StrandAnalytics
 
 // Analysis migration required: no. A reviewed nap is written through the existing `addManualNap` path;
@@ -104,8 +105,12 @@ enum NapReviewStore {
         guard shouldEnqueue(candidate, pending: current, dismissedIds: dismissed) else { return current }
         let next = retained(current + [candidate], now: now)
         write(next, d)
+        NotificationCenter.default.post(name: found, object: nil)
         return next
     }
+
+    /// Posted when a new nap was queued.
+    static let found = Notification.Name("noop.napFound")
 
     /// Drop a candidate the wearer accepted: it becomes a real session through `addManualNap`, so it is
     /// not remembered as declined.
@@ -130,5 +135,83 @@ enum NapReviewStore {
 
     private static func write(_ items: [PendingNap], _ d: UserDefaults) {
         d.set((try? JSONEncoder().encode(items)) ?? Data(), forKey: pendingKey)
+    }
+}
+
+/// The found naps as a page asks about them, and what a yes or a no does. One for Today and Settings.
+@MainActor
+final class NapReviewModel: ObservableObject {
+    static let shared = NapReviewModel()
+
+    @Published private(set) var naps: [PendingNap] = []
+    /// What became of the last "yes" that added nothing. Stays after its row has gone.
+    @Published var note: String?
+    private var writing = false
+    private weak var repo: Repository?
+    private var watches: Set<AnyCancellable> = []
+
+    /// Reads again after every sync and every newly found nap.
+    func attach(_ repo: Repository) {
+        guard self.repo !== repo else { return }
+        self.repo = repo
+        watches = []
+        repo.$refreshSeq.removeDuplicates().map { _ in () }
+            .merge(with: NotificationCenter.default.publisher(for: NapReviewStore.found).map { _ in () })
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in Task { @MainActor in await self?.reload() } }
+            .store(in: &watches)
+    }
+
+    /// The found stretches that are naps of their own. Judged when shown, not when found: a sync during the night finds
+    /// its still stretches before the night itself is stored.
+    func reload() async {
+        guard NapReviewPrefs.enabled() else { naps = []; note = nil; return }
+        let found = NapReviewStore.pending()
+        guard !found.isEmpty, let repo else { naps = []; return }
+        let sleeps = await repo.allSleepSessions(days: 4)
+            .map { SleepEditGuard.Span(start: $0.effectiveStartTs, end: $0.endTs) }
+        let apart = NapDetector.apartFromSleep(found.map { .init(start: $0.start, end: $0.end) }, sleeps: sleeps)
+        // Read once more: one may have been answered while the sleeps were read.
+        naps = NapReviewStore.pending().filter { apart.contains(.init(start: $0.start, end: $0.end)) }
+    }
+
+    func decline(_ nap: PendingNap) {
+        guard !writing else { return }
+        NapReviewStore.dismiss(id: nap.id)
+        naps.removeAll { $0.id == nap.id }
+        note = nil
+    }
+
+    private func answered(_ nap: PendingNap) {
+        NapReviewStore.remove(id: nap.id)
+        naps.removeAll { $0.id == nap.id }
+    }
+
+    /// Keeping a found nap goes through the same gate and the same write as "Add a sleep": a nap that lies
+    /// over a sleep already stored is not written again (the detector looks at motion and heart rate, not at
+    /// what the sleep pass already found, so this is where the duplicate is caught), and a write the store
+    /// refused leaves the question where it was instead of dropping it unanswered.
+    func keep(_ nap: PendingNap, model: AppModel) async {
+        guard !writing else { return }
+        writing = true
+        defer { writing = false }
+        switch await model.repo.manualSleepPreflight(startTs: nap.start, endTs: nap.end) {
+        case .invalidWindow:
+            answered(nap)
+            note = String(localized: "Those times aren't a valid sleep window, so nothing was added.")
+        case .blocked(let start, let end):
+            answered(nap)
+            let span = SleepNightEditing.spanText(start: start, end: end)
+            note = String(localized: "You already have a sleep from \(span). Two sleeps over the same hours would count those hours twice.")
+        case .noRawData, .ok:
+            let outcome = await SleepNightEditing.commitAdded(bedTs: nap.start, wakeTs: nap.end,
+                                                              repo: model.repo, appModel: model)
+            if outcome == .success {
+                answered(nap)
+                note = nil
+            } else {
+                note = String(localized: "Adding this sleep failed. Nothing was changed; try again.")
+            }
+        }
     }
 }

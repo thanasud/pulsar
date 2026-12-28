@@ -118,6 +118,33 @@ public enum NapDetector {
             confidence: confidence(durationMin: durationMin, restingHr: restingHr, meanHr: mean, config: config)))
     }
 
+    /// Awake at least this long between a night and a nap; a shorter break is still the same sleep.
+    public static let minAwakeS = 60 * 60
+    /// The night a nap follows ended at most this long before it.
+    static let nightLookbackS = 18 * 60 * 60
+    /// Sleep that has to be stored inside that lookback before anything after it is called a nap.
+    static let minNightS = 3 * 60 * 60
+
+    /// Which quiet stretches are naps of their own, judged against the sleeps already stored. `evaluate` sees motion
+    /// and heart rate only, so every still half hour of the night itself passes it. Left out: a stretch that touches a
+    /// sleep, one within `minAwakeS` of a sleep or of a stretch that was itself left out (dozing on in the morning),
+    /// and one whose night is not stored yet, since it may be part of it. In order of start.
+    public static func apartFromSleep(_ stretches: [SleepEditGuard.Span],
+                                      sleeps: [SleepEditGuard.Span]) -> [SleepEditGuard.Span] {
+        var asleep = sleeps
+        var naps: [SleepEditGuard.Span] = []
+        for stretch in stretches.sorted(by: { $0.start < $1.start }) {
+            if asleep.contains(where: { stretch.start - $0.end < minAwakeS && $0.start - stretch.end < minAwakeS }) {
+                asleep.append(stretch)
+                continue
+            }
+            let night = sleeps.filter { $0.end <= stretch.start && stretch.start - $0.end <= nightLookbackS }
+                .reduce(0) { $0 + $1.end - $1.start }
+            if night >= minNightS { naps.append(stretch) }
+        }
+        return naps
+    }
+
     /// Longer and a known, settled HR band order higher; an unknown band caps the total at 0.7.
     static func confidence(durationMin: Double, restingHr: Int?, meanHr: Int?, config: Config) -> Double {
         let span = Double(max(config.maxNapMinutes - config.minNapMinutes, 1))

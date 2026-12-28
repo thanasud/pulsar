@@ -43,12 +43,18 @@ struct AutomationsView: View {
     private var cycleOptInApplies: Bool { model.profile.cycleAwarenessApplies }
     /// v5 Rhythm experimental gate (the screen still shows its own consent clickwrap when opened).
     @AppStorage(RhythmConsent.enabledKey) private var rhythmEnabled = false
+    /// On the iPhone in the new design a found nap is asked on Today (`ForgeTodayAnswers`), not listed here.
+    private var napsAskOnToday: Bool {
+        #if os(iOS)
+        NoopVisualStyle.skin == .forge
+        #else
+        false
+        #endif
+    }
+
     /// Short-nap review (#49): the opt-in switch and the queue it feeds, read when the screen appears.
     @AppStorage(NapReviewPrefs.enabledKey) private var napDetectionEnabled = false
-    @State private var pendingNaps: [PendingNap] = []
-    /// What the last answer to a found nap came to when it was not simply kept: already stored, not a valid
-    /// window, or a write the store refused. The same sentences "Add a sleep" says for the same outcomes.
-    @State private var napReviewNote: String?
+    @ObservedObject private var napReview = NapReviewModel.shared
     @AppStorage(FertileReminder.enabledKey) private var fertileReminder = false
     @AppStorage(FertileReminder.discreetKey) private var fertileDiscreet = true
     /// Inactivity reminder (#419) — UI-local store, persisted in UserDefaults. The buzz itself fires
@@ -592,37 +598,45 @@ struct AutomationsView: View {
                  active: napDetectionEnabled) {
             SettingsRowStack {
                 ToggleRow(symbol: "bed.double.fill", label: String(localized: "Look for naps after a sync"),
-                          help: String(localized: "Off by default. A found nap waits here for your yes or no."),
+                          help: napsAskOnToday ? String(localized: "Off by default. A found nap asks on Today.")
+                              : String(localized: "Off by default. A found nap waits here for your yes or no."),
                           isOn: $napDetectionEnabled)
                     // Detection starts when the switch does: a nap taken between switching on and the next
                     // sync is still asked about. Seeding the mark at that first sync instead dropped it.
                     .onChangeCompat(of: napDetectionEnabled) { on in
                         if on { NapReviewPrefs.setHighWater(Int(Date().timeIntervalSince1970)) }
+                        Task { await napReview.reload() }
                     }
-                if napDetectionEnabled {
-                    if let napReviewNote {
-                        Text(napReviewNote)
+                if napDetectionEnabled, !napsAskOnToday {
+                    if let note = napReview.note {
+                        Text(note)
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.top, 8)
                     }
-                    if pendingNaps.isEmpty {
+                    if napReview.naps.isEmpty {
                         Text("Nothing waiting. A nap NOOP finds after a sync shows up here.")
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textTertiary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.top, 8)
                     } else {
-                        ForEach(pendingNaps) { nap in
-                            Divider().overlay(StrandPalette.hairline)
+                        ForEach(napReview.naps) { nap in
+                            // The new design's list draws its own lines, and gave this one a row of its own.
+                            if NoopVisualStyle.skin != .forge { Divider().overlay(StrandPalette.hairline) }
                             napReviewRow(nap)
                         }
                     }
                 }
             }
         }
-        .onAppear { pendingNaps = NapReviewStore.pending() }
+        .task {
+            napReview.attach(model.repo)
+            await napReview.reload()
+        }
+        // The note is about the answer just given here; it does not greet the next visit.
+        .onDisappear { if !napsAskOnToday { napReview.note = nil } }
     }
 
     @ViewBuilder
@@ -638,9 +652,9 @@ struct AutomationsView: View {
             .font(StrandFont.footnote)
             .foregroundStyle(StrandPalette.textTertiary)
             HStack(spacing: 12) {
-                Button { Task { await keep(nap) } } label: { Text("Keep this nap") }
+                Button { Task { await napReview.keep(nap, model: model) } } label: { Text("Keep this nap") }
                     .buttonStyle(NoopButtonStyle(.primary))
-                Button { pendingNaps = NapReviewStore.dismiss(id: nap.id); napReviewNote = nil } label: {
+                Button { napReview.decline(nap) } label: {
                     Text("Not a nap")
                 }
                 .buttonStyle(NoopButtonStyle(.secondary))
@@ -648,31 +662,6 @@ struct AutomationsView: View {
         }
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// Keeping a found nap goes through the same gate and the same write as "Add a sleep": a nap that lies
-    /// over a sleep already stored is not written again (the detector looks at motion and heart rate, not at
-    /// what the sleep pass already found, so this is where the duplicate is caught), and a write the store
-    /// refused leaves the question where it was instead of dropping it unanswered.
-    private func keep(_ nap: PendingNap) async {
-        switch await model.repo.manualSleepPreflight(startTs: nap.start, endTs: nap.end) {
-        case .invalidWindow:
-            pendingNaps = NapReviewStore.remove(id: nap.id)
-            napReviewNote = String(localized: "Those times aren't a valid sleep window, so nothing was added.")
-        case .blocked(let start, let end):
-            pendingNaps = NapReviewStore.remove(id: nap.id)
-            let span = SleepNightEditing.spanText(start: start, end: end)
-            napReviewNote = String(localized: "You already have a sleep from \(span). Two sleeps over the same hours would count those hours twice.")
-        case .noRawData, .ok:
-            let outcome = await SleepNightEditing.commitAdded(bedTs: nap.start, wakeTs: nap.end,
-                                                              repo: model.repo, appModel: model)
-            if outcome == .success {
-                pendingNaps = NapReviewStore.remove(id: nap.id)
-                napReviewNote = nil
-            } else {
-                napReviewNote = String(localized: "Adding this sleep failed. Nothing was changed; try again.")
-            }
-        }
     }
 
     private var inactivityCard: some View {

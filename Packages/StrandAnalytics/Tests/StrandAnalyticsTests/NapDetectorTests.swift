@@ -41,4 +41,25 @@ final class NapDetectorTests: XCTestCase {
         XCTAssertEqual(d.verdict, .nap)
         XCTAssertEqual(d.candidate?.confidence ?? 1, 0.7, accuracy: 1e-9)
     }
+
+    private func span(_ fromMin: Int, _ toMin: Int) -> SleepEditGuard.Span { .init(start: fromMin * 60, end: toMin * 60) }
+
+    /// Minutes of one day: three made-up still stretches, inside a night or right after it.
+    func testTheNightsOwnStillStretchesAreNotNaps() {
+        let morning = [span(500, 530), span(465, 495), span(425, 460)]
+        XCTAssertEqual(NapDetector.apartFromSleep(morning, sleeps: [span(30, 540)]), [], "inside the night")
+        XCTAssertEqual(NapDetector.apartFromSleep(morning, sleeps: [span(30, 420)]), [], "dozing on after it")
+        XCTAssertEqual(NapDetector.apartFromSleep(morning, sleeps: []), [], "the night is not stored yet")
+        XCTAssertEqual(NapDetector.apartFromSleep(morning, sleeps: [span(30 - 1440, 420 - 1440)]), [],
+                       "only the night before is stored")
+    }
+
+    func testAnAfternoonStretchAfterAStoredNightIsANap() {
+        let nap = span(840, 875)
+        XCTAssertEqual(NapDetector.apartFromSleep([nap, span(425, 460)], sleeps: [span(30, 420)]), [nap])
+        XCTAssertEqual(NapDetector.apartFromSleep([nap], sleeps: [span(30, 150), span(170, 420)]), [nap], "a split night")
+        XCTAssertEqual(NapDetector.apartFromSleep([nap], sleeps: [span(30, 420), span(840, 870)]), [], "already stored")
+        XCTAssertEqual(NapDetector.apartFromSleep([span(1350, 1390)], sleeps: [span(30, 420), span(1400, 1800)]), [],
+                       "lying still before falling asleep")
+    }
 }
