@@ -125,6 +125,9 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
     private var timerAutoClearTask: Task<Void, Never>?
     /// The pending Lock Screen refresh at the running rest's end, keyed by that end.
     private var restEndPublish: (end: Int, task: Task<Void, Never>)?
+    /// Cached readout for the next open set, recomputed on draft mutations rather than every SwiftUI row read (1.11).
+    private var cachedNextSetReadout: StrengthNextSet?
+    private var cachedNextSetUnit: TrainingWeightUnit?
 
     /// How long ordinary edits (steppers, notes) are gathered before one save. A completed set, a pause,
     /// backgrounding and finishing all save immediately.
@@ -156,8 +159,17 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
     var activeTimer: WorkoutTimerState? { draft.timer }
 
     var nextSetReadout: StrengthNextSet? {
-        StrengthNextSet.resolve(in: draft, titles: exerciseTitles, modes: exerciseModes,
-                                unit: TrainingPreferences.weightUnit)
+        let unit = TrainingPreferences.weightUnit
+        if cachedNextSetUnit != unit {
+            refreshNextSetReadout(unit: unit)
+        }
+        return cachedNextSetReadout
+    }
+
+    private func refreshNextSetReadout(unit: TrainingWeightUnit = TrainingPreferences.weightUnit) {
+        cachedNextSetUnit = unit
+        cachedNextSetReadout = StrengthNextSet.resolve(in: draft, titles: exerciseTitles, modes: exerciseModes,
+                                                       unit: unit)
     }
 
     /// A Lock Screen action names the exact set it displayed. Ignore a delayed tap after the user has
@@ -222,6 +234,14 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
     }
 
     func addExercise(_ exercise: TrainingExercise) {
+        // In Add, picking an exercise that is already in the workout continues its card instead of duplicating it (1.7).
+        if let existingIndex = draft.exercises.firstIndex(where: { $0.exerciseId == exercise.id }) {
+            if draft.exercises[existingIndex].sets.allSatisfy(\.isCompleted) {
+                try? NativeWorkoutEngine.appendSet(to: draft.exercises[existingIndex].id, in: &draft)
+            }
+            selectExercise(at: existingIndex)
+            return
+        }
         // The same numbers a session started with this exercise would show: its last performance, native
         // first, then imported. Without one, the weight is left empty rather than a loggable 0 kg.
         let last = controller.context.performance.latest(for: exercise.id)?.sets.enumerated().map { index, prior in
@@ -329,6 +349,44 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
                                                              steps: steps ?? TrainingPreferences.warmupSteps,
                                                              loads: TrainingPreferences.ownedLoads(for: equipment),
                                                              in: &draft), added > 0 else { return }
+        touchAndPersist()
+    }
+
+    /// Adds one warm-up set at a time before the first working set (T1-74).
+    func addOneWarmup(to exerciseId: UUID, mode: TrainingMeasurementMode, incrementKg: Double = 2.5) {
+        guard let added = try? NativeWorkoutEngine.appendSingleWarmup(to: exerciseId, mode: mode,
+                                                                      incrementKg: incrementKg, in: &draft),
+              added > 0 else { return }
+        touchAndPersist()
+    }
+
+    /// Adds a drop set right after the given working set at a lower weight (T1-65).
+    func addDropSet(exerciseIndex: Int, setIndex: Int) {
+        guard draft.exercises.indices.contains(exerciseIndex),
+              draft.exercises[exerciseIndex].sets.indices.contains(setIndex) else { return }
+        let exercise = draft.exercises[exerciseIndex]
+        let origin = exercise.sets[setIndex]
+        let step = TrainingPreferences.weightStep(for: GymCoachReads.equipmentIds(exercise,
+                                                                                  definition: definitions[exercise.exerciseId]))
+        guard (try? NativeWorkoutEngine.appendDropSet(after: origin.id, stepKg: step, in: &draft)) != nil else { return }
+        touchAndPersist()
+    }
+
+    /// Stores the optional machine/bar label used this session without changing the exercise's name, muscles, or history (1.8).
+    func setUsedEquipment(_ exerciseId: UUID, _ label: String?) {
+        guard let index = draft.exercises.firstIndex(where: { $0.id == exerciseId }) else { return }
+        let existing = draft.exercises[index].equipmentSnapshot
+        let definition = definitions[draft.exercises[index].exerciseId]
+        let semantics = existing?.loadSemantics
+            ?? ExerciseLoadSemantics.defaultValue(for: definition?.mode ?? .weightReps,
+                                                  equipmentIds: definition?.equipmentIds ?? [])
+        draft.exercises[index].equipmentSnapshot = EquipmentSnapshot(
+            equipmentIds: existing?.equipmentIds ?? definition?.equipmentIds ?? [],
+            loadSemantics: semantics,
+            implementCount: existing?.implementCount,
+            barWeightKg: existing?.barWeightKg,
+            standIn: existing?.standIn,
+            usedEquipment: label)
         touchAndPersist()
     }
 
@@ -619,7 +677,8 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
         draft.exercises[exerciseIndex].equipmentSnapshot = EquipmentSnapshot(
             equipmentIds: existing?.equipmentIds ?? [],
             loadSemantics: on ? .addedBodyweight : .bodyweightOnly,
-            implementCount: existing?.implementCount, barWeightKg: existing?.barWeightKg, standIn: existing?.standIn)
+            implementCount: existing?.implementCount, barWeightKg: existing?.barWeightKg,
+            standIn: existing?.standIn, usedEquipment: existing?.usedEquipment)
         touchAndPersist()
     }
 
@@ -757,8 +816,16 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
     }
 
     private func startRestAfterCompletedSet(exerciseIndex: Int, setIndex: Int) {
+        // Routine drafts often leave warmupRestSeconds nil; fall back to Settings' warm-up rest (T1-74, T1-82).
+        var restDraft = draft
+        if restDraft.exercises.indices.contains(exerciseIndex),
+           restDraft.exercises[exerciseIndex].warmupRestSeconds == nil {
+            restDraft.exercises[exerciseIndex].warmupRestSeconds = UserDefaults.standard.object(
+                forKey: TrainingPreferences.warmupRestKey) as? Int
+                ?? TrainingPreferences.defaultWarmupRestSeconds
+        }
         guard let timer = NativeWorkoutEngine.restTimer(
-            afterSet: setIndex, ofExercise: exerciseIndex, in: draft,
+            afterSet: setIndex, ofExercise: exerciseIndex, in: restDraft,
             restPauseSeconds: TrainingPreferences.restPauseSeconds, rules: TrainingPreferences.restRules,
             now: Int(Date().timeIntervalSince1970)) else { return }
         draft.timer = timer
@@ -791,7 +858,8 @@ final class NativeWorkoutSessionModel: ObservableObject, Identifiable {
 
     /// The Watch names the set its "complete set" acts on: the one the logger and the Lock Screen show.
     private func publishCompanionState() {
-        let next = nextSetReadout
+        refreshNextSetReadout()
+        let next = cachedNextSetReadout
         controller.publishCompanion(draft, exerciseTitle: next?.exercise, setNumber: next?.number)
         scheduleRestEndPublish()
     }

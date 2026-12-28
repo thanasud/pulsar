@@ -215,6 +215,82 @@ public enum NativeWorkoutEngine {
         throw WorkoutMutationError.setNotFound
     }
 
+    /// Adds a single drop-set segment after the given set at a lower weight than that set (T1-65).
+    /// Opt-in helper for the new one-exercise logger; leaves `appendSegment` unchanged for Mac and Android.
+    public static func appendDropSet(after originSetId: UUID, stepKg: Double = 2.5,
+                                     in draft: inout WorkoutDraft) throws {
+        for exerciseIndex in draft.exercises.indices {
+            guard let originIndex = draft.exercises[exerciseIndex].sets.firstIndex(where: {
+                $0.id == originSetId && $0.phase == .work && $0.parentSetId == nil
+            }) else { continue }
+            let origin = draft.exercises[exerciseIndex].sets[originIndex]
+            let cluster = origin.clusterId ?? UUID()
+            draft.exercises[exerciseIndex].sets[originIndex].clusterId = cluster
+            let segmentNumber = draft.exercises[exerciseIndex].sets.filter {
+                $0.clusterId == cluster && $0.parentSetId == originSetId
+            }.count + 1
+            let insertion = (draft.exercises[exerciseIndex].sets.lastIndex {
+                $0.parentSetId == originSetId
+            } ?? originIndex) + 1
+            let step = stepKg > 0 ? stepKg : 2.5
+            let reducedWeight: Double? = origin.weightKg.map { weight in
+                guard weight > 0 else { return 0 }
+                let target = weight * 0.8
+                let rounded = (target / step).rounded(.down) * step
+                let lower = rounded < weight ? rounded : weight - step
+                return max(0, lower)
+            }
+            draft.exercises[exerciseIndex].sets.insert(.init(
+                index: insertion, phase: .work,
+                intensifier: .dropSet, weightKg: reducedWeight, reps: origin.reps,
+                leftReps: origin.leftReps, rightReps: origin.rightReps,
+                targetDurationS: origin.targetDurationS, durationS: origin.durationS,
+                distanceM: origin.distanceM, clusterId: cluster,
+                parentSetId: originSetId, segmentIndex: segmentNumber), at: insertion)
+            for index in draft.exercises[exerciseIndex].sets.indices {
+                draft.exercises[exerciseIndex].sets[index].index = index
+            }
+            touch(&draft)
+            return
+        }
+        throw WorkoutMutationError.setNotFound
+    }
+
+    /// Appends one warm-up set at a time before the first working set (T1-74).
+    /// Opt-in helper for the new one-exercise logger; leaves `addWarmup` unchanged for Mac and Android.
+    @discardableResult
+    public static func appendSingleWarmup(to exerciseId: UUID, mode: TrainingMeasurementMode,
+                                          incrementKg: Double = 2.5,
+                                          in draft: inout WorkoutDraft) throws -> Int {
+        guard let e = draft.exercises.firstIndex(where: { $0.id == exerciseId }) else {
+            throw WorkoutMutationError.exerciseNotFound
+        }
+        let exercise = draft.exercises[e]
+        let existingWarmups = exercise.sets.filter { $0.phase == .warmup }
+        let firstWork = exercise.sets.first(where: { $0.phase == .work })
+        let step = incrementKg > 0 ? incrementKg : 2.5
+        let weightKg: Double?
+        if let workWeight = firstWork?.weightKg, workWeight > 0, mode != .bodyweightReps && mode != .repetitions && mode != .duration && mode != .distanceDuration {
+            let fraction: Double
+            switch existingWarmups.count {
+            case 0: fraction = 0.5
+            case 1: fraction = 0.7
+            default: fraction = 0.85
+            }
+            let raw = (workWeight * fraction / step).rounded(.down) * step
+            weightKg = max(0, min(workWeight, raw))
+        } else {
+            weightKg = existingWarmups.last?.weightKg ?? firstWork?.weightKg
+        }
+        let reps = existingWarmups.last?.reps ?? firstWork?.reps ?? 8
+        let newSet = NativeWorkoutSet(index: 0, phase: .warmup, weightKg: weightKg, reps: reps)
+        let insertion = exercise.sets.firstIndex(where: { $0.phase == .work }) ?? exercise.sets.count
+        draft.exercises[e].sets.insert(newSet, at: insertion)
+        for index in draft.exercises[e].sets.indices { draft.exercises[e].sets[index].index = index }
+        touch(&draft)
+        return 1
+    }
+
     public static func clusters(in exercise: NativeWorkoutExercise) -> [SetCluster] {
         let grouped = Dictionary(grouping: exercise.sets.compactMap { set -> NativeWorkoutSet? in
             set.clusterId == nil ? nil : set
@@ -441,6 +517,8 @@ public enum NativeWorkoutEngine {
                                        standIn: Bool = false, movesOn: Bool = false, incrementKg: Double = 2.5,
                                        in draft: inout WorkoutDraft) {
         guard let index = draft.exercises.firstIndex(where: { $0.id == id }) else { return }
+        // Choosing the same exercise again does nothing and preserves all typed weights and sets (T1-71).
+        guard draft.exercises[index].exerciseId != replacement.id else { return }
         let weight = replacement.mode == .weightReps ? lastWeightKg : nil
         if draft.exercises[index].sets.contains(where: \.isCompleted) {
             let open = movesOn ? draft.exercises[index].sets.filter { !$0.isCompleted && $0.phase == .work && $0.parentSetId == nil } : []

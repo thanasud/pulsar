@@ -360,7 +360,8 @@ extension SettingsPageContent {
                 trainingWeightStepsRows
                 trainingNewExerciseSetsStepper
             }
-            SettingsListGroup(title: "Rest times") {
+            SettingsListGroup(title: "Rest times",
+                              info: Text("An exercise’s own rest overrides the default warm-up or working rest here.")) {
                 trainingDefaultRestStepper
                 trainingWarmupRestStepper
                 trainingRestPauseStepper
@@ -384,6 +385,8 @@ extension SettingsPageContent {
                               + Text("Keeps the display awake only while a workout is recording. This uses more battery and leaves the unlocked screen visible.")) {
                 trainingDoubleTapToggle
                 trainingKeepScreenOnToggle
+                #if !os(iOS)
+                // Design A on iPhone uses one workout page; the Mac keeps the three pickers and stored values (1.1).
                 SettingsPreviewTiles(title: "How much to show",
                                      info: Text(WorkoutDetailText.all),
                                      options: WorkoutDetail.allCases.map { ($0.rawValue, Text(WorkoutDetailText.title($0))) },
@@ -404,6 +407,7 @@ extension SettingsPageContent {
                     LayoutPreview(blocks: raw == TrainingMediaPresentation.large.rawValue ? [36, 10, 10]
                                   : raw == TrainingMediaPresentation.small.rawValue ? [16, 14, 14] : [12, 12])
                 }
+                #endif
                 SettingsNavRow(icon: (symbol: "arrow.down.circle", id: "exerciseMedia"),
                                title: "Manage offline exercise media",
                                accessibilityLabel: "Manage offline exercise media",
@@ -416,7 +420,7 @@ extension SettingsPageContent {
                                route: .ownedWeights)
             }
             TrainingMotionSettings(grouped: true)
-            Text("Body weight, distance and temperature units are under Language & Units.")
+            Text("Body weight, distance and temperature units are under Look and language.")
                 .settingsCaption()
                 .padding(.horizontal, 6)
         }
@@ -509,7 +513,7 @@ extension SettingsPageContent {
                 rowDivider
                 TrainingMotionSettings(grouped: false)
                 rowDivider
-                Text("Body weight, distance and temperature units are under Language & Units.")
+                Text("Body weight, distance and temperature units are under Look and language.")
                     .settingsCaption()
             }
             .toggleStyle(.switch)

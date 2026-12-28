@@ -269,7 +269,8 @@ struct RoutineEditorView: View {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") { routine.updatedAt = Int(Date().timeIntervalSince1970); onSave(routine, weekdays); dismiss() }
-                    .disabled(routine.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(routine.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                              || routine.exercises.isEmpty)
             }
         }
         .sheet(isPresented: $showingExercises) {

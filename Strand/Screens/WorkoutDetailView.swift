@@ -896,7 +896,7 @@ struct WorkoutDetailView: View {
             case .manual:   return (String(localized: "Manual"), StrandPalette.statusWarning)
             case .hevy:     return (String(localized: "Hevy"), StrandPalette.zone2)
             case .lifting:  return (String(localized: "Lifting"), StrandPalette.zone2)
-            case .activityFile: return (String(localized: "File"), StrandPalette.metricAmber)
+            case .activityFile: return (String(localized: "Imported file"), StrandPalette.metricAmber)
             case .oura:     return (String(localized: "Oura"), StrandPalette.metricPurple)
             }
         }()
@@ -929,14 +929,14 @@ struct WorkoutDetailView: View {
     /// Time in one zone, to the nearest minute. Only a whole session is at least one minute long.
     private func zoneTimeLabel(_ minutes: Double) -> String {
         let whole = Int(minutes.rounded())
-        return whole > 0 ? durationLabel(minutes * 60) : String(localized: "\(whole)m")
+        return whole > 0 ? durationLabel(minutes * 60) : String(localized: "\(whole) min")
     }
     private func durationLabel(_ s: Double?) -> String {
         guard let s, s > 0 else { return "–" }
         let totalMinutes = WorkoutDuration.displayedMinutes(seconds: s)
         let h = totalMinutes / 60, m = totalMinutes % 60
-        if h > 0 { return String(localized: "\(h)h \(m)m") }
-        return String(localized: "\(m)m")
+        if h > 0 { return String(localized: "\(h) h \(m) min") }
+        return String(localized: "\(m) min")
     }
     private func distanceLabel(_ m: Double?) -> String {
         guard let m, m > 0 else { return "–" }
@@ -1042,8 +1042,11 @@ extension WorkoutDetailView {
         var out = [ForgeStat(label: String(localized: "time"), value: durationLabel(row.durationS))]
         if let m = row.distanceM, m > 0 {
             out.append(ForgeStat(label: String(localized: "distance"), value: distanceLabel(m)))
-            out.append(showsSpeed ? ForgeStat(label: String(localized: "speed"), value: speedLabel)
-                                  : ForgeStat(label: String(localized: "pace"), value: paceLabel))
+            // A pool swim says its pace once, per 100 m on the sensor card (T1-58).
+            if measures?.swim == nil {
+                out.append(showsSpeed ? ForgeStat(label: String(localized: "speed"), value: speedLabel)
+                                      : ForgeStat(label: String(localized: "pace"), value: paceLabel))
+            }
         }
         let avgHeart = row.avgHr ?? Self.heartFigure(rawHeartBpm, peak: false)
         out.append(ForgeStat(label: String(localized: "avg heart"), value: avgHeart.map { "\($0)" } ?? "–",
@@ -1077,7 +1080,7 @@ extension WorkoutDetailView {
         case .manual: parts.append(String(localized: "Manual"))
         case .hevy: parts.append(String(localized: "Hevy"))
         case .lifting: parts.append(String(localized: "Lifting"))
-        case .activityFile: parts.append(String(localized: "File"))
+        case .activityFile: parts.append(String(localized: "Imported file"))
         case .oura: parts.append(String(localized: "Oura"))
         }
         // Only an estimate earns a word here; the plain "kcal" fallback read as "Whoop · kcal".

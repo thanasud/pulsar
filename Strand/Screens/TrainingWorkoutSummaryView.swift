@@ -31,6 +31,8 @@ struct StrengthWorkoutSummaryView: View {
     @State private var loadedPhysiology = false
     @State private var titleSaveTask: Task<Void, Never>?
     @State private var showsPicture = false
+    @State private var showsRoutineSheet = false
+    @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.hundred.rawValue
     /// The guided level shows the sentence and what is asked, and the rest on a tap (`WorkoutDetail`).
     @AppStorage(WorkoutDetail.key) private var detailRaw = ""
     @State private var showsEverything = false
@@ -75,8 +77,16 @@ struct StrengthWorkoutSummaryView: View {
                             HStack(spacing: NoopMetrics.space4) {
                                 summary("Active", duration(summary.activeDurationS))
                                 summary("Work sets", summary.workingSetCount.formatted())
+                                if NoopVisualStyle.skin == .forge, let strain = canonicalRow?.strain {
+                                    let scale = UnitPrefs.resolveEffortScale(effortScaleRaw)
+                                    let strainText = UnitFormatter.effortDisplay(strain, scale: scale)
+                                    summary(LocalizedStringKey(DomainTheme.effort.productName), strainText)
+                                }
                             }
                         }.frame(maxWidth: .infinity)
+                    }
+                    if NoopVisualStyle.skin == .forge {
+                        exerciseBreakdown
                     }
                     // Asked while the session is still felt; each muscle is one tap and none is required.
                     StrengthAfterSessionCards(workoutId: workout.id, onRoutinesSaved: onRoutinesSaved)
@@ -88,7 +98,7 @@ struct StrengthWorkoutSummaryView: View {
                         routineTargets
                         // A session run from a routine has the card above, which updates the routine it
                         // came from; a freestyle one can become a routine of its own.
-                        if workout.routineIds.isEmpty {
+                        if NoopVisualStyle.skin != .forge, workout.routineIds.isEmpty {
                             KeepSessionAsRoutineCard(workout: workout, onSaved: onRoutinesSaved)
                         }
                         progress
@@ -109,7 +119,9 @@ struct StrengthWorkoutSummaryView: View {
                         }
                         heartRate
                         zones
-                        exerciseBreakdown
+                        if NoopVisualStyle.skin != .forge {
+                            exerciseBreakdown
+                        }
                         titleCard
                     sessionNote
                     SessionRPECard(startTs: workout.startedAt, sport: workout.title,
@@ -122,12 +134,47 @@ struct StrengthWorkoutSummaryView: View {
             .background(StrandPalette.surfaceBase.ignoresSafeArea())
             .navigationTitle(Text("Summary"))
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { showsPicture = true } label: { Label("Share as a picture", systemImage: "square.and.arrow.up") }
+                if NoopVisualStyle.skin == .forge {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            if workout.routineIds.isEmpty {
+                                Button { showsRoutineSheet = true } label: {
+                                    Label("Save as routine", systemImage: "square.and.arrow.down")
+                                }
+                            }
+                            Button { showsPicture = true } label: {
+                                Label("Share as a picture", systemImage: "square.and.arrow.up")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .font(.system(.body, weight: .semibold))
+                        }
+                        .accessibilityLabel(Text("Workout actions"))
+                    }
+                } else {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { showsPicture = true } label: { Label("Share as a picture", systemImage: "square.and.arrow.up") }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .sheet(isPresented: $showsPicture) { StrengthWorkoutPictureSheet(workout: workout, exercises: exerciseById) }
+            .sheet(isPresented: $showsRoutineSheet) {
+                NavigationStack {
+                    ScrollView {
+                        KeepSessionAsRoutineCard(workout: workout, onSaved: onRoutinesSaved)
+                            .padding(NoopMetrics.screenPadding)
+                    }
+                    .background(StrandPalette.surfaceBase.ignoresSafeArea())
+                    .navigationTitle(Text("Save as routine"))
+                    #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    #endif
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { showsRoutineSheet = false } }
+                    }
+                }
+            }
             .task { echo = await SessionEchoCardView.read(startTs: workout.startedAt, repo: repo) }
             .task {
                 takeaway = SessionTakeawayText.strength(workout: workout, exercises: exerciseById, history: performance)

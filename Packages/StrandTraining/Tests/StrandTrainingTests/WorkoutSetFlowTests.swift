@@ -193,4 +193,51 @@ final class WorkoutSetFlowTests: XCTestCase {
                        [nil, nil, 1, nil, 2, 3])
         XCTAssertNil(NativeWorkoutEngine.workingSetNumber(of: 6, in: sets))
     }
+
+    // MARK: - Part 1 Design A helpers
+
+    func testNewSupersetKeepsNextSetOnFirstMember() {
+        let group = UUID()
+        XCTAssertEqual(next(draft([exercise("a", weights: [20, 20], done: 0, superset: group),
+                                   exercise("b", weights: [20, 20], done: 0, superset: group)], active: 0)), [0, 0])
+    }
+
+    func testAppendDropSetLowersWeight() throws {
+        var d = draft([exercise("bench", weights: [40, 40], reps: 10, done: 1)])
+        let originId = d.exercises[0].sets[0].id
+        try NativeWorkoutEngine.appendDropSet(after: originId, stepKg: 2.5, in: &d)
+        XCTAssertEqual(d.exercises[0].sets.count, 3)
+        let drop = d.exercises[0].sets[1]
+        XCTAssertEqual(drop.intensifier, .dropSet)
+        XCTAssertEqual(drop.parentSetId, originId)
+        XCTAssertLessThan(drop.weightKg ?? 40, 40)
+        XCTAssertEqual(drop.weightKg, 30.0)
+    }
+
+    func testAppendSingleWarmupAddsOneSetAtATime() throws {
+        var d = draft([exercise("bench", weights: [60, 60], reps: 8)])
+        let eid = d.exercises[0].id
+        let added1 = try NativeWorkoutEngine.appendSingleWarmup(to: eid, mode: .weightReps, incrementKg: 2.5, in: &d)
+        XCTAssertEqual(added1, 1)
+        XCTAssertEqual(d.exercises[0].sets.filter { $0.phase == .warmup }.count, 1)
+        let added2 = try NativeWorkoutEngine.appendSingleWarmup(to: eid, mode: .weightReps, incrementKg: 2.5, in: &d)
+        XCTAssertEqual(added2, 1)
+        XCTAssertEqual(d.exercises[0].sets.filter { $0.phase == .warmup }.count, 2)
+    }
+
+    func testReplaceExerciseWithSameExerciseDoesNothing() {
+        var d = draft([exercise("bench", weights: [25, 25], reps: 10)])
+        let same = TrainingExercise(id: "bench", title: "Bench Press", mode: .weightReps)
+        NativeWorkoutEngine.replaceExercise(d.exercises[0].id, with: same, lastWeightKg: nil, in: &d)
+        XCTAssertEqual(weights(d), [25, 25])
+    }
+
+    func testEquipmentSnapshotUsedEquipmentTrimsAndDecodesNil() throws {
+        let snapshot = EquipmentSnapshot(equipmentIds: ["barbell"], loadSemantics: .totalExternalLoad,
+                                         usedEquipment: "  Chest press machine  ")
+        XCTAssertEqual(snapshot.usedEquipment, "Chest press machine")
+        let blank = EquipmentSnapshot(equipmentIds: ["barbell"], loadSemantics: .totalExternalLoad,
+                                      usedEquipment: "   ")
+        XCTAssertNil(blank.usedEquipment)
+    }
 }

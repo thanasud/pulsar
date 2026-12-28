@@ -104,7 +104,7 @@ final class ExerciseTitlesTests: XCTestCase {
                       "accents are ignored")
     }
 
-    /// A translated library reads A to Z by its shown names; English keeps the store's order untouched.
+    /// A library reads A to Z by its shown names, translated or renamed.
     func testATranslatedListIsOrderedByTheShownNames() {
         ExerciseTitles.install(["exdb:1": "Press de banca", "exdb:2": "Sentadilla", "exdb:3": "Peso muerto"], code: "es")
         let list = [

@@ -64,7 +64,7 @@ public enum ExerciseTitles {
         guard let code = tableCode(forLanguageTag: languageTag),
               let translated = table(code: code)[id]?.trimmingCharacters(in: .whitespacesAndNewlines),
               !translated.isEmpty
-        else { return english }
+        else { return ExerciseDisplayName.title(id: id, english: english) }
         return translated
     }
 
@@ -92,11 +92,10 @@ public enum ExerciseTitles {
     }
 
     /// Exercises in the alphabetical order of the names a screen shows. The store lists them by their English title,
-    /// which reads as no order at all once the names are translated; in English the given order is kept as it is.
+    /// which reads as no order at all once the names are translated or renamed ("Lever" shown as "Machine").
     public static func sortedByShownTitle(_ exercises: [TrainingExercise]) -> [TrainingExercise] {
         let tag = languageTag
-        guard tableCode(forLanguageTag: tag) != nil else { return exercises }
-        let locale = Locale(identifier: tag)
+        let locale = Locale(identifier: tag ?? "en")
         return exercises.map { (title($0, languageTag: tag), $0) }
             .sorted { $0.0.compare($1.0, options: [.caseInsensitive], range: nil, locale: locale) == .orderedAscending }
             .map { $0.1 }

@@ -31,6 +31,24 @@ final class PlanBuilderTests: XCTestCase {
         }
     }
 
+    func testAFourDayPlanTrainsTheChestEnoughAndUsesItsTime() {
+        for emphasis in [TrainingEmphasis.balanced, .strength] {
+            let routines = build(PlanRequest(daysPerWeek: 4, emphasis: emphasis, minutesPerSession: 60)).1
+            let pressing = Set(library.filter {
+                TrainingMuscleProjection.anatomy(for: $0)?.movementPattern == TrainingMovementPattern.horizontalPush
+            }.map(\.id))
+            var chestSets = 0
+            for entry in routines.flatMap(\.exercises) where pressing.contains(entry.exerciseId) {
+                chestSets += entry.sets.filter { $0.phase != .warmup }.count
+            }
+            XCTAssertTrue((8...16).contains(chestSets), "\(emphasis): \(chestSets)")
+            for upper in routines where upper.title.hasPrefix("Upper") {
+                XCTAssertGreaterThan(SessionEstimate.seconds(upper), 45 * 60, "\(emphasis) \(upper.title)")
+                XCTAssertLessThanOrEqual(SessionEstimate.seconds(upper), 60 * 60)
+            }
+        }
+    }
+
     /// The week a plan would run can be shown before it is built, and what is shown must be what is
     /// then built: a picture that promises Monday, Wednesday and Friday for a plan that trains on
     /// Tuesday is worse than no picture.

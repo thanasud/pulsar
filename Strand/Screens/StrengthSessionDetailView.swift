@@ -61,6 +61,35 @@ struct StrengthSessionDetailView: View {
     @State private var showsEverything = false
     /// The night after this workout (`SessionEchoCardView`).
     @State private var echo: SessionEchoCard?
+    /// Updated in place after a set edit or deletion on a saved native session.
+    @State private var currentBreakdown: StrengthSessionBreakdown?
+    @State private var editingSet: EditingSetTarget?
+    @State private var showsFeelSheet = false
+    @State private var showsEchoSheet = false
+    @State private var showsRoutineSheet = false
+    @State private var showsShareSheet = false
+    @State private var savedRpeSummary: String?
+    @State private var estimatedOneRepNote: String?
+    @State private var removal: WorkoutRemoval?
+    #if os(iOS)
+    @State private var forgeEditor: ForgeWorkoutEditor.Target?
+    #endif
+    @State private var exerciseCatalog: [TrainingExercise] = []
+
+    private var activeBreakdown: StrengthSessionBreakdown { currentBreakdown ?? breakdown }
+
+    private struct EditingSetTarget: Identifiable, Equatable {
+        let exerciseIndex: Int
+        let setIndex: Int
+        let exerciseTitle: String
+        let equipmentName: String?
+        let setNumber: Int
+        let isWarmup: Bool
+        let set: NativeWorkoutSet
+        let inputs: [TrainingSetColumns.Input]
+        let e1rmKg: Double?
+        var id: String { "\(exerciseIndex):\(setIndex)" }
+    }
 
     var body: some View {
         if embedded {
@@ -71,7 +100,13 @@ struct StrengthSessionDetailView: View {
     }
 
     /// The guided level shows the figures and what was lifted, and the rest on a tap (`WorkoutDetail`).
-    private var brief: Bool { WorkoutDetail.resolve(detailRaw) == .guided && !showsEverything }
+    private var brief: Bool {
+        #if os(iOS)
+        // The iPhone has no level picker, so a stored level must not hide anything.
+        if NoopVisualStyle.skin == .forge { return false }
+        #endif
+        return WorkoutDetail.resolve(detailRaw) == .guided && !showsEverything
+    }
 
     private var content: some View {
             ScrollViewReader { proxy in
@@ -82,27 +117,35 @@ struct StrengthSessionDetailView: View {
                     if NoopVisualStyle.skin == .forge {
                         forgeHeader
                         forgeStats
+                        forgeExercisesCard
+                        forgeFeelAndNightRows
+                        if !brief {
+                            heartRateCard
+                            zonesCard
+                        }
+                        if let notes = activeBreakdown.notes, !notes.isEmpty { notesCard(notes) }
+                        if brief { WorkoutShowEverythingButton { showsEverything = true } } else { provenance }
                     } else {
                         header
                         statStrip
+                        if !brief {
+                            heartRateCard
+                            zonesCard
+                        }
+                        SessionRPECard(startTs: activeBreakdown.startTs, sport: title,
+                                       durationS: activeBreakdown.durationS)
+                        // The muscles' questions can still be answered later, and what the routine could keep.
+                        if let nativeWorkout {
+                            StrengthAfterSessionCards(workoutId: nativeWorkout.id).environmentObject(repo)
+                        }
+                        SessionEchoCardView(card: echo)
+                        exercisesSection
+                        if !brief, let nativeWorkout {
+                            KeepSessionAsRoutineCard(workout: nativeWorkout).environmentObject(repo)
+                        }
+                        if let notes = activeBreakdown.notes, !notes.isEmpty { notesCard(notes) }
+                        if brief { WorkoutShowEverythingButton { showsEverything = true } } else { provenance }
                     }
-                    if !brief {
-                        heartRateCard
-                        zonesCard
-                    }
-                    SessionRPECard(startTs: breakdown.startTs, sport: title,
-                                   durationS: breakdown.durationS)
-                    // The muscles' questions can still be answered later, and what the routine could keep.
-                    if let nativeWorkout {
-                        StrengthAfterSessionCards(workoutId: nativeWorkout.id).environmentObject(repo)
-                    }
-                    SessionEchoCardView(card: echo)
-                    exercisesSection
-                    if !brief, let nativeWorkout {
-                        KeepSessionAsRoutineCard(workout: nativeWorkout).environmentObject(repo)
-                    }
-                    if let notes = breakdown.notes, !notes.isEmpty { notesCard(notes) }
-                    if brief { WorkoutShowEverythingButton { showsEverything = true } } else { provenance }
                 }
                 .padding(NoopMetrics.screenPadding)
                 DemoScrollBottomAnchor()
@@ -119,15 +162,123 @@ struct StrengthSessionDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
+                if NoopVisualStyle.skin == .forge {
+                    #if os(iOS)
+                    if nativeWorkout != nil || matchedRow != nil {
+                        ToolbarItem(placement: .topBarTrailing) { forgeActionsMenu }
+                    }
+                    #endif
+                }
                 if !embedded {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
             }
-            .task { echo = await SessionEchoCardView.read(startTs: breakdown.startTs, repo: repo) }
+            .sheet(item: $editingSet) { target in
+                SavedSetEditSheet(
+                    exerciseTitle: target.exerciseTitle,
+                    equipmentName: target.equipmentName,
+                    setNumber: target.setNumber,
+                    isWarmup: target.isWarmup,
+                    set: target.set,
+                    inputs: target.inputs,
+                    defaultScale: UserDefaults.standard.string(forKey: TrainingPreferences.effortKey)
+                        == TrainingEffortPreference.rir.rawValue ? .rir : .rpe,
+                    unit: trainingWeightUnit,
+                    e1rmKg: target.e1rmKg,
+                    onSave: { edited in
+                        await applySetUpdate(exerciseIndex: target.exerciseIndex,
+                                             setIndex: target.setIndex, to: edited)
+                    },
+                    onDelete: {
+                        await applySetDelete(exerciseIndex: target.exerciseIndex,
+                                             setIndex: target.setIndex)
+                    }
+                )
+            }
+            .sheet(isPresented: $showsFeelSheet, onDismiss: { Task { await loadSavedRpeSummary() } }) {
+                NavigationStack {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
+                            SessionRPECard(startTs: activeBreakdown.startTs, sport: title,
+                                           durationS: activeBreakdown.durationS)
+                            if let nativeWorkout {
+                                StrengthAfterSessionCards(workoutId: nativeWorkout.id).environmentObject(repo)
+                            }
+                        }
+                        .padding(NoopMetrics.screenPadding)
+                    }
+                    .background(StrandPalette.surfaceBase.ignoresSafeArea())
+                    .navigationTitle(Text("How did it feel?"))
+                    #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    #endif
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { showsFeelSheet = false } }
+                    }
+                }
+            }
+            .sheet(isPresented: $showsEchoSheet) {
+                NavigationStack {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
+                            if echo != nil {
+                                SessionEchoCardView(card: echo)
+                            } else {
+                                NoopCard {
+                                    Text("Ready tomorrow morning")
+                                        .font(StrandFont.subhead)
+                                        .foregroundStyle(StrandPalette.textSecondary)
+                                }
+                            }
+                        }
+                        .padding(NoopMetrics.screenPadding)
+                    }
+                    .background(StrandPalette.surfaceBase.ignoresSafeArea())
+                    .navigationTitle(Text("The night after"))
+                    #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    #endif
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { showsEchoSheet = false } }
+                    }
+                }
+            }
+            .sheet(isPresented: $showsRoutineSheet) {
+                if let nativeWorkout {
+                    NavigationStack {
+                        ScrollView {
+                            KeepSessionAsRoutineCard(workout: nativeWorkout).environmentObject(repo)
+                                .padding(NoopMetrics.screenPadding)
+                        }
+                        .background(StrandPalette.surfaceBase.ignoresSafeArea())
+                        .navigationTitle(Text("Save as routine"))
+                        #if os(iOS)
+                        .navigationBarTitleDisplayMode(.inline)
+                        #endif
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) { Button("Done") { showsRoutineSheet = false } }
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $showsShareSheet) {
+                if let nativeWorkout {
+                    StrengthWorkoutPictureSheet(
+                        workout: nativeWorkout,
+                        exercises: Dictionary(uniqueKeysWithValues: exerciseCatalog.map { ($0.id, $0) })
+                    )
+                }
+            }
+            #if os(iOS)
+            .sheet(item: $forgeEditor) { ForgeWorkoutEditor(target: $0) }
+            .workoutRemovalDialog($removal)
+            #endif
+            .task { echo = await SessionEchoCardView.read(startTs: activeBreakdown.startTs, repo: repo) }
             .task {
                 await loadHeartRate()
                 await loadEnergy()
                 await loadNativeWorkout()
+                await loadSavedRpeSummary()
                 await scrollToDemoBottom(proxy)
             }
             }
@@ -139,81 +290,389 @@ struct StrengthSessionDetailView: View {
         // The id a projected session carries is prefixed (`noop-native:…`), so it is resolved through
         // the projection that writes it rather than parsed here.
         guard nativeWorkout == nil, source == .noopNative,
-              let id = NativeTrainingProjection.nativeWorkoutId(breakdown.workoutId) else { return }
-        nativeWorkout = await repo.nativeWorkout(id: id, startedAt: breakdown.startTs)
+              let id = NativeTrainingProjection.nativeWorkoutId(activeBreakdown.workoutId) else { return }
+        nativeWorkout = await repo.nativeWorkout(id: id, startedAt: activeBreakdown.startTs)
+        if let store = await repo.storeHandle() {
+            exerciseCatalog = (try? await store.trainingExercises()) ?? []
+        }
     }
 
-    // MARK: - New design (prototype board "StrengthFull")
+    private func loadSavedRpeSummary() async {
+        if let canonicalId = await repo.canonicalTrainingSession(containingStartTs: activeBreakdown.startTs)?.id,
+           let byId = await repo.sessionRPE(sessionId: canonicalId) {
+            savedRpeSummary = String(localized: "RPE \(Self.rpeText(byId.rpe))")
+        } else if let byStart = await repo.sessionRPE(at: activeBreakdown.startTs) {
+            savedRpeSummary = String(localized: "RPE \(Self.rpeText(byStart.rpe))")
+        } else {
+            savedRpeSummary = nil
+        }
+    }
 
-    /// The session's name once, as the page title, with the day and times in the reader's language.
-    private var forgeHeader: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(StrandFont.title1).foregroundStyle(StrandPalette.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                Text(forgeDateLine).font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
+    @MainActor
+    private func applySetUpdate(exerciseIndex: Int, setIndex: Int, to edited: NativeWorkoutSet) async -> Bool {
+        guard let current = nativeWorkout,
+              let store = await repo.storeHandle() else { return false }
+        let updated = SavedSetEdit.updatingSet(
+            in: current, exerciseIndex: exerciseIndex, setIndex: setIndex, to: edited
+        )
+        return await persistNativeWorkoutEdit(updated, store: store)
+    }
+
+    @MainActor
+    private func applySetDelete(exerciseIndex: Int, setIndex: Int) async -> Bool {
+        guard let current = nativeWorkout,
+              let store = await repo.storeHandle() else { return false }
+        guard let updated = SavedSetEdit.deletingSet(
+            from: current, exerciseIndex: exerciseIndex, setIndex: setIndex
+        ) else { return false }
+        return await persistNativeWorkoutEdit(updated, store: store)
+    }
+
+    @MainActor
+    private func persistNativeWorkoutEdit(_ updated: NativeWorkout, store: WhoopStore) async -> Bool {
+        do {
+            try await store.upsertNativeWorkouts([updated])
+        } catch {
+            return false
+        }
+        nativeWorkout = updated
+        if exerciseCatalog.isEmpty {
+            exerciseCatalog = (try? await store.trainingExercises()) ?? []
+        }
+        let projected = NativeTrainingProjection.strength(workouts: [updated], exercises: exerciseCatalog)
+        if let hevy = projected.workouts.first {
+            let age = max(0, Int(Date().timeIntervalSince1970) - hevy.startTs) / 86_400
+            let weights = BodyweightTimeline(points: await repo.weightDailyValues(days: age + 400).map { (day: $0.day, kg: $0.value) })
+            currentBreakdown = StrengthDetail.breakdown(hevy, templates: projected.templates, bodyweightKgAt: {
+                weights.kg(at: $0, tzOffsetSeconds: TimeZone.current.secondsFromGMT())
+            })
+        }
+        await repo.refresh()
+        return true
+    }
+
+    static func rpeText(_ value: Double) -> String {
+        if value.rounded() == value {
+            return String(Int(value.rounded()))
+        }
+        return value.formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.activeLocale))
+    }
+
+    #if os(iOS)
+    private var forgeActionsMenu: some View {
+        Menu {
+            if nativeWorkout != nil {
+                Button { showsRoutineSheet = true } label: {
+                    Label("Save as routine", systemImage: "square.and.arrow.down")
+                }
+                Button { showsShareSheet = true } label: {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
             }
-            Spacer(minLength: 0)
-            #if os(iOS)
-            // The session's picture in the strength colour, as every page head carries one.
-            CoachPicture(main: "dumbbell.fill", accentA: "flame.fill", accentB: "sparkle", tint: StrandPalette.strengthColor)
-                .frame(width: CoachPictureSize.medium, height: CoachPictureSize.medium)
-            #endif
+            if let matchedRow {
+                if nativeWorkout != nil { Divider() }
+                ForgeWorkoutMenuItems(row: matchedRow, edit: { forgeEditor = $0 }, ask: { removal = $0 },
+                                      removed: { dismiss() })
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(.body, weight: .semibold))
+                .foregroundStyle(StrandPalette.textSecondary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text("Workout actions"))
+    }
+    #endif
+
+    // MARK: - New design (prototype board "Saved" Design A)
+
+    /// The session's name once, as the page title, with the day and times in the reader's language and clock.
+    private var forgeHeader: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(StrandFont.rounded(30, weight: .bold))
+                .foregroundStyle(StrandPalette.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(forgeDateLine)
+                .font(StrandFont.subhead)
+                .foregroundStyle(StrandPalette.textSecondary)
         }
         .padding(.top, 4)
     }
 
     private var sessionWindow: ClosedRange<Date> {
-        let start = Date(timeIntervalSince1970: TimeInterval(breakdown.startTs))
-        return start...max(start, Date(timeIntervalSince1970: TimeInterval(breakdown.endTs)))
+        let start = Date(timeIntervalSince1970: TimeInterval(activeBreakdown.startTs))
+        return start...max(start, Date(timeIntervalSince1970: TimeInterval(activeBreakdown.endTs)))
     }
 
     private var forgeDateLine: String {
-        let start = Date(timeIntervalSince1970: TimeInterval(breakdown.startTs))
-        let end = Date(timeIntervalSince1970: TimeInterval(breakdown.endTs))
-        let locale = AppLanguage.activeLocale
+        let start = Date(timeIntervalSince1970: TimeInterval(activeBreakdown.startTs))
+        let end = Date(timeIntervalSince1970: TimeInterval(activeBreakdown.endTs))
+        let locale = AppClock.formattingLocale
         let day = start.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(locale))
         let from = start.formatted(.dateTime.hour().minute().locale(locale))
         let to = end.formatted(.dateTime.hour().minute().locale(locale))
-        return String(localized: "\(day) · \(from) to \(to)")
+        return String(localized: "\(day), \(from) to \(to)")
     }
 
-    /// The session's headline figures in one card: what was lifted first, then time and heart.
+    /// Four headline figures in one card: time, sets, volume, avg heart.
     private var forgeStats: some View {
-        var stats: [(String, String)] = [
-            ("\(breakdown.summary.workingSetCount)", String(localized: "working sets")),
-            ("\(breakdown.summary.exerciseCount)", String(localized: "exercises")),
-            (volumeText(breakdown.summary.volumeLoadKg), String(localized: "volume")),
+        let setCount = activeBreakdown.summary.workingSetCount
+        let setLabel = setCount == 1 ? String(localized: "set") : String(localized: "sets")
+        let stats: [(String, String)] = [
             (durationText, String(localized: "time")),
+            ("\(setCount)", setLabel),
+            (volumeText(activeBreakdown.summary.volumeLoadKg), String(localized: "volume")),
+            (matchedRow?.avgHr.map { "\($0)" } ?? "–", String(localized: "avg heart")),
         ]
-        if let hr = matchedRow?.avgHr { stats.append(("\(hr)", String(localized: "avg heart"))) }
-        if let kcal = WorkoutEnergyDisplay.text(energy, marksEstimate: NoopVisualStyle.skin != .forge) { stats.append((kcal, String(localized: "kcal"))) }
-        if let rpe = breakdown.summary.meanRpe {
-            stats.append((rpe.formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.activeLocale)),
-                          String(localized: "mean RPE")))
-        }
         return NoopCard {
-            VStack(alignment: .leading, spacing: 12) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .leading), count: 3),
-                          alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 8) {
                     ForEach(Array(stats.enumerated()), id: \.offset) { _, stat in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(stat.0).font(StrandFont.rounded(22, weight: .bold))
+                            Text(stat.0)
+                                .font(StrandFont.rounded(20, weight: .bold))
                                 .foregroundStyle(StrandPalette.textPrimary)
-                                .lineLimit(1).minimumScaleFactor(0.6)
-                            Text(stat.1).font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                            Text(stat.1)
+                                .font(StrandFont.caption)
+                                .foregroundStyle(StrandPalette.textSecondary)
+                                .lineLimit(1)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityElement(children: .combine)
                     }
                 }
-                if breakdown.summary.volumeSetCount < breakdown.summary.workingSetCount {
-                    Text("Volume counts \(breakdown.summary.volumeSetCount) of \(breakdown.summary.workingSetCount) sets; the others carry no weight.")
-                        .font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
+                if activeBreakdown.summary.volumeSetCount < activeBreakdown.summary.workingSetCount {
+                    Text(volumeCoverageNote)
+                        .font(StrandFont.footnote)
+                        .foregroundStyle(StrandPalette.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
+    }
+
+    private var volumeCoverageNote: String {
+        let summary = activeBreakdown.summary
+        return String(localized: "Volume counts \(summary.volumeSetCount) of \(summary.workingSetCount) sets; the others carry no weight.")
+    }
+
+    private var forgeExercisesCard: some View {
+        let isEditable = source == .noopNative && nativeWorkout != nil
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 7), count: 4)
+        return NoopCard {
+            VStack(alignment: .leading, spacing: 0) {
+                if source != .noopNative {
+                    Text(String(localized: "Imported from \(TrainingDisplayNames.strengthSource(source)). Sets can't be edited here."))
+                        .font(StrandFont.footnote)
+                        .foregroundStyle(StrandPalette.textSecondary)
+                        .padding(.bottom, 10)
+                }
+                ForEach(Array(activeBreakdown.exercises.enumerated()), id: \.offset) { exIdx, block in
+                    if exIdx > 0 || source != .noopNative {
+                        Divider().overlay(StrandPalette.hairline)
+                    }
+                    VStack(alignment: .leading, spacing: 9) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(ExerciseNameText.title(id: block.templateId ?? "", fallback: block.title))
+                                .font(StrandFont.headline)
+                                .foregroundStyle(StrandPalette.textPrimary)
+                                .lineLimit(2)
+                            Spacer(minLength: 8)
+                            if let equip = equipmentLabel(for: block, exerciseIndex: exIdx) {
+                                Text(equip)
+                                    .font(StrandFont.footnote)
+                                    .foregroundStyle(StrandPalette.textSecondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 7) {
+                            ForEach(Array(block.sets.enumerated()), id: \.offset) { sIdx, line in
+                                let isSelected = editingSet?.exerciseIndex == exIdx && editingSet?.setIndex == sIdx
+                                Button {
+                                    if isEditable, let entry = nativeWorkout?.exercises[safe: exIdx],
+                                       let nativeSet = entry.sets[safe: sIdx] {
+                                        let setNum = workingIndex(of: line, in: block)
+                                        let definition = exerciseCatalog.first { $0.id == entry.exerciseId }
+                                        editingSet = EditingSetTarget(
+                                            exerciseIndex: exIdx,
+                                            setIndex: sIdx,
+                                            exerciseTitle: ExerciseNameText.title(id: block.templateId ?? "", fallback: block.title),
+                                            equipmentName: equipmentLabel(for: block, exerciseIndex: exIdx),
+                                            setNumber: max(1, setNum),
+                                            isWarmup: !line.isWorking,
+                                            set: nativeSet,
+                                            inputs: SavedSetEdit.inputs(for: nativeSet, mode: definition?.mode,
+                                                                        semantics: entry.equipmentSnapshot?.loadSemantics,
+                                                                        unilateral: definition?.isUnilateral == true),
+                                            e1rmKg: line.isWorking ? line.e1rmKg : nil
+                                        )
+                                    } else if let e1rm = line.e1rmKg, line.isWorking {
+                                        let est = Int(TrainingPreferences.displayWeight(e1rm, unit: trainingWeightUnit).rounded())
+                                        estimatedOneRepNote = String(localized: "about \(est) \(trainingWeightUnit.symbol) for one rep")
+                                    } else {
+                                        estimatedOneRepNote = nil
+                                    }
+                                } label: {
+                                    VStack(spacing: 1) {
+                                        Text(compactLoadText(line, kind: block.kind))
+                                            .font(StrandFont.subhead.weight(.bold))
+                                            .foregroundStyle(line.isWorking ? StrandPalette.textPrimary : StrandPalette.textTertiary)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.65)
+                                        if let subtitle = compactSetSubtitle(line) {
+                                            Text(subtitle)
+                                                .font(.system(size: 11))
+                                                .foregroundStyle(StrandPalette.textSecondary)
+                                                .lineLimit(1)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 48)
+                                    .padding(.horizontal, 4)
+                                    .background(StrandPalette.surfaceInset,
+                                                in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                            .strokeBorder(StrandPalette.forgeTrainingAccent, lineWidth: isSelected ? 2 : 0)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                .opacity(line.isWorking ? 1 : 0.6)
+                                .accessibilityElement(children: .combine)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 12)
+                }
+                if let estimatedOneRepNote {
+                    Divider().overlay(StrandPalette.hairline)
+                    Text(estimatedOneRepNote)
+                        .font(StrandFont.footnote)
+                        .foregroundStyle(StrandPalette.textSecondary)
+                        .padding(.top, 10)
+                }
+                if activeBreakdown.unpricedBodyweightSetCount > 0 {
+                    Divider().overlay(StrandPalette.hairline)
+                    Text(unpricedBodyweightText)
+                        .font(StrandFont.caption)
+                        .foregroundStyle(StrandPalette.textTertiary)
+                        .padding(.top, 10)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func equipmentLabel(for block: StrengthExerciseBlock, exerciseIndex: Int) -> String? {
+        if let used = nativeWorkout?.exercises[safe: exerciseIndex]?.equipmentSnapshot?.usedEquipment,
+           !used.isEmpty {
+            return used
+        }
+        guard let equip = block.equipment else { return nil }
+        return equip.rawValue.replacingOccurrences(of: "_", with: " ").capitalized
+    }
+
+    private func compactLoadText(_ line: StrengthSetLine, kind: StrengthMovementKind) -> String {
+        if let weight = line.weightKg, weight > 0 {
+            let value = TrainingPreferences.displayWeight(weight, unit: trainingWeightUnit)
+            let formatted = value.rounded() == value
+                ? "\(Int(value.rounded()))"
+                : value.formatted(.number.precision(.fractionLength(0...2)).locale(AppLanguage.activeLocale))
+            let prefix: String
+            switch kind {
+            case .assistedBodyweight: prefix = "−"
+            case .weightedBodyweight, .bodyweightReps: prefix = "+"
+            default: prefix = ""
+            }
+            if let reps = line.reps { return "\(prefix)\(formatted) × \(reps)" }
+            return "\(prefix)\(formatted)"
+        }
+        if let reps = line.reps {
+            return String(localized: "Bodyweight × \(reps)")
+        }
+        if let seconds = line.durationS, seconds > 0 {
+            return seconds >= 60 ? String(localized: "\(Int(seconds / 60)) min")
+                                 : String(localized: "\(Int(seconds)) s")
+        }
+        if let distance = line.distanceM, distance > 0 {
+            return String(format: "%.0f m", distance)
+        }
+        return String(localized: "Bodyweight")
+    }
+
+    private func compactSetSubtitle(_ line: StrengthSetLine) -> String? {
+        if !line.isWorking { return String(localized: "Warm-up") }
+        if let rpe = line.rpe { return String(localized: "RPE \(Self.rpeText(rpe))") }
+        if line.type == .dropset || line.type == .failure { return setTypeLabel(line.type) }
+        return nil
+    }
+
+    private var forgeFeelAndNightRows: some View {
+        NoopCard {
+            VStack(spacing: 0) {
+                Button { showsFeelSheet = true } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "face.smiling")
+                            .font(.system(size: 18))
+                            .foregroundStyle(StrandPalette.textSecondary)
+                            .frame(width: 24)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("How did it feel?")
+                                .font(StrandFont.subhead.weight(.medium))
+                                .foregroundStyle(StrandPalette.textPrimary)
+                            Text(savedRpeSummary ?? String(localized: "About 10 seconds"))
+                                .font(StrandFont.caption)
+                                .foregroundStyle(StrandPalette.textSecondary)
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(StrandPalette.textTertiary)
+                    }
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                Divider().overlay(StrandPalette.hairline).padding(.vertical, 6)
+
+                Button { showsEchoSheet = true } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "moon")
+                            .font(.system(size: 18))
+                            .foregroundStyle(StrandPalette.textSecondary)
+                            .frame(width: 24)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("The night after")
+                                .font(StrandFont.subhead.weight(.medium))
+                                .foregroundStyle(StrandPalette.textPrimary)
+                            Text(echo != nil ? String(localized: "Tap to view") : String(localized: "Ready tomorrow morning"))
+                                .font(StrandFont.caption)
+                                .foregroundStyle(StrandPalette.textSecondary)
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(StrandPalette.textTertiary)
+                    }
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var unpricedBodyweightText: String {
+        let count = activeBreakdown.unpricedBodyweightSetCount
+        if count == 1 {
+            return String(localized: "1 bodyweight set carries no volume figure — there is no weigh-in near this session to price it with.")
+        }
+        return String(localized: "\(count) bodyweight sets carry no volume figure — there is no weigh-in near this session to price them with.")
     }
 
     private var title: String {
@@ -494,7 +953,7 @@ struct StrengthSessionDetailView: View {
                 }
             }
             if breakdown.unpricedBodyweightSetCount > 0 {
-                Text("\(breakdown.unpricedBodyweightSetCount) bodyweight sets carry no volume figure — there is no weigh-in near this session to price them with.")
+                Text(unpricedBodyweightText)
                     .font(StrandFont.caption)
                     .foregroundStyle(StrandPalette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -582,10 +1041,18 @@ struct StrengthSessionDetailView: View {
         guard let primary = block.primaryMuscle else {
             return String(localized: "Not in the exercise catalogue — its sets count, its muscles cannot")
         }
-        var text = StrengthView.groupLabel(primary)
-        if !block.secondaryMuscles.isEmpty {
-            let secondary = block.secondaryMuscles.map(StrengthView.groupLabel).joined(separator: ", ")
-            text += " · " + String(localized: "also \(secondary)")
+        let primaryLabel = StrengthView.groupLabel(primary)
+        var text = primaryLabel
+        var seen: Set<String> = [primaryLabel]
+        var secondary: [String] = []
+        for muscle in block.secondaryMuscles where muscle != primary {
+            let label = StrengthView.groupLabel(muscle)
+            if seen.insert(label).inserted {
+                secondary.append(label)
+            }
+        }
+        if !secondary.isEmpty {
+            text += " · " + String(localized: "also \(secondary.joined(separator: ", "))")
         }
         return text
     }
@@ -615,7 +1082,7 @@ struct StrengthSessionDetailView: View {
 
             if let rpe = line.rpe {
                 // RPE is a rating, not a warning: the effort colour, not alarm red, in the new design.
-                Text(String(localized: "RPE \(UnitFormatter.localizedMark(String(format: "%.1f", rpe)))"))
+                Text(String(localized: "RPE \(Self.rpeText(rpe))"))
                     .font(StrandFont.caption.weight(.semibold))
                     .foregroundStyle(NoopVisualStyle.skin == .forge ? StrandPalette.effortColor : StrandPalette.metricRose)
             }

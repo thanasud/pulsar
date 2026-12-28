@@ -29,7 +29,13 @@ final class TrainingHubModel: ObservableObject {
     }
 
     @Published private(set) var loaded = false
-    @Published private(set) var exercises: [TrainingExercise] = []
+    @Published private(set) var exercises: [TrainingExercise] = [] {
+        didSet {
+            exerciseById = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        }
+    }
+    /// Stored once and rebuilt only when `exercises` changes, instead of on every row/loop lookup.
+    private(set) var exerciseById: [String: TrainingExercise] = [:]
     @Published private(set) var plan = TrainingPlan()
     /// Every plan the wearer holds, resting ones included. `plan` above is what is being FOLLOWED,
     /// and stays the one answer to what to train today.
@@ -48,6 +54,8 @@ final class TrainingHubModel: ObservableObject {
     @Published var routineImportPreview: RoutineImportPreview?
     @Published private(set) var loadingHevyRoutines = false
     @Published var errorMessage: String?
+    /// Memo key so reopening the Training tab skips re-reading the full history when unchanged (SP-2).
+    private var loadMemoKey: String?
 
     /// Reads the plan and the whole resolved history. While a live session runs this is skipped once
     /// something is loaded: nothing the hub shows changes mid-workout, and resolving every session again
@@ -55,6 +63,10 @@ final class TrainingHubModel: ObservableObject {
     func load(repo: Repository, session: ActiveSessionController? = nil,
               weekStartsOn: TrainingWeekStart = .monday, force: Bool = false) async {
         if !force, loaded, session?.hasLiveSession == true { return }
+        let memoKey = "\(repo.reloadKey(.strength, .workouts, .soreness, .profile, .daily))|\(weekStartsOn.rawValue)|\(Repository.localDayKey(Date()))"
+        if !force, loaded, loadMemoKey == memoKey { return }
+        // Decode the bundled catalogue off the main actor before prepareNativeTraining reads its count.
+        await Task.detached(priority: .userInitiated) { _ = BundledExerciseCatalog.archive }.value
         await repo.prepareNativeTraining()
         async let exerciseRead = repo.nativeTrainingExercises()
         async let planRead = repo.nativeTrainingPlan(weekStartsOn: weekStartsOn)
@@ -89,6 +101,7 @@ final class TrainingHubModel: ObservableObject {
         skippedToday = skipped
         activityDays = days
         loaded = true
+        loadMemoKey = memoKey
         session?.update(context: startContext)
     }
 
@@ -100,10 +113,6 @@ final class TrainingHubModel: ObservableObject {
     private func refreshPerformanceHistory() {
         performanceHistory = TrainingPerformanceHistory(native: workouts, resolved: resolvedHistory,
                                                         exercises: exercises)
-    }
-
-    var exerciseById: [String: TrainingExercise] {
-        Dictionary(uniqueKeysWithValues: exercises.map { ($0.id, $0) })
     }
 
     func routines(on date: Date) -> [TrainingRoutine] { Self.routines(in: plan, on: date) }

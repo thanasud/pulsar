@@ -66,6 +66,13 @@ final class DataRevisionsTests: XCTestCase {
         XCTAssertNil(DataRevisions.kind(ofTable: "cursors"))
     }
 
+    func testTheRunningWorkoutCountsAsNoKindAndFinishedOnesAsStrength() {
+        XCTAssertNil(DataRevisions.kind(ofTable: "trainingWorkoutDraft"))
+        for table in ["trainingWorkout", "trainingWorkoutExercise", "trainingWorkoutSet"] {
+            XCTAssertEqual(DataRevisions.kind(ofTable: table), .strength, table)
+        }
+    }
+
     func testTheStoreCountsItsOwnWrites() async throws {
         let store = try await WhoopStore.inMemory()
         let before = store.dataRevisions

@@ -29,19 +29,19 @@ struct ImportedWorkoutDeleteMenu: View {
             Divider()
             Menu("Delete") {
                 Section {
-                    Button("Delete from NOOP", role: .destructive, action: remove)
+                    Button("Delete from Rhova", role: .destructive, action: remove)
                 } header: {
                     switch source {
                     case WorkoutSource.healthConnectSource:
-                        Text("It stays in Health Connect. NOOP will not import it again.")
+                        Text("It stays in Health Connect. Rhova will not import it again.")
                     case WorkoutSource.hevySource:
-                        Text("It stays in Hevy. NOOP removes its sets too and will not import it again.")
+                        Text("It stays in Hevy. Rhova removes its sets too and will not import it again.")
                     case "lifting":
-                        Text("Your file is not changed. NOOP removes its sets too and will not import this session again.")
+                        Text("Your file is not changed. Rhova removes its sets too and will not import this session again.")
                     case "activity-file":
-                        Text("Your file is not changed. NOOP will not import this session again.")
+                        Text("Your file is not changed. Rhova will not import this session again.")
                     default:
-                        Text("It stays in Apple Health. NOOP will not import it again.")
+                        Text("It stays in Apple Health. Rhova will not import it again.")
                     }
                 }
             }

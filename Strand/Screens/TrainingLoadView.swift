@@ -1781,10 +1781,15 @@ struct TrainingLoadView: View {
     }
 
     /// The week's shape in everyday words (design check 2026-12-02): the change against last week and whether
-    /// the week had easier days, with monotony and strain as figures behind the info symbol only.
+    /// the week had easier days. The method and its figures stay behind the info symbol. "Strain" is the
+    /// daily score, so the week's product is called the week total.
     private var forgeShapeCard: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             ForgeSectionHeading("Shape of the week")
+                .overlay(alignment: .trailing) {
+                    ExplainerInfoButton(title: String(localized: "Shape of the week"), text: shapeExplainer) { EmptyView() }
+                        .padding(.vertical, -NoopMetrics.space3)
+                }
             NoopCard {
                 VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                     ForgeTileRow(symbol: TrainingLane.strength.symbol, tint: TrainingLane.strength.color,
@@ -1827,12 +1832,12 @@ struct TrainingLoadView: View {
 
     /// The method and the figures, for whoever wants them.
     private var shapeExplainer: String {
-        var text = String(localized: "How evenly the week's load fell across its days. Training science calls this monotony: the daily average divided by how much the days differ. From 2 on, almost every day carries the same load and easier days are missing. Strain is the week's total multiplied by monotony. Neither judges the week.")
+        var text = String(localized: "How evenly the week's load fell across its days. Training science calls this monotony: the daily average divided by how much the days differ. From 2 on, almost every day carries the same load and easier days are missing. The week total is that load multiplied by monotony. Neither judges the week.")
         for (title, lane) in [(TrainingLane.strength.title, model.strength), (TrainingLane.cardio.title, model.cardio)] {
             if let shape = lane?.distribution {
                 let monotony = UnitFormatter.localizedMark(String(format: "%.1f", shape.monotony))
-                let strain = String(format: "%.0f", shape.strain)
-                text += "\n\n" + String(localized: "\(title): monotony \(monotony), strain \(strain).")
+                let total = String(format: "%.0f", shape.strain)
+                text += "\n\n" + String(localized: "\(title): monotony \(monotony), week total \(total).")
             }
         }
         return text

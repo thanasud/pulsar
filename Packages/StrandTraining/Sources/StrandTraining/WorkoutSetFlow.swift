@@ -54,9 +54,14 @@ extension NativeWorkoutEngine {
         let order = (0..<exercises.count).map { (active + $0) % exercises.count }
         func openSet(_ index: Int) -> Int? { exercises[index].sets.firstIndex { !$0.isCompleted } }
         if let group = exercises[active].supersetId {
-            // Start after the active exercise so a tie moves the step on to the next member.
-            let members = (order.dropFirst() + [active]).filter { exercises[$0].supersetId == group }
-            let behind = members.filter { openSet($0) != nil }.min {
+            let groupMembers = order.filter { exercises[$0].supersetId == group }
+            let anyDone = groupMembers.contains { exercises[$0].sets.contains(where: \.isCompleted) }
+            // Before any set in the superset is done, keep "next set" on the active/first member (T1-93).
+            // Once work has started, start after the active exercise so a tie alternates back to the next member.
+            let candidates = anyDone
+                ? (order.dropFirst() + [active]).filter { exercises[$0].supersetId == group }
+                : groupMembers
+            let behind = candidates.filter { openSet($0) != nil }.min {
                 exercises[$0].sets.filter(\.isCompleted).count < exercises[$1].sets.filter(\.isCompleted).count
             }
             if let behind, let set = openSet(behind) { return (behind, set) }

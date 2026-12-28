@@ -50,14 +50,14 @@ struct ForgeStrengthView: View {
 
     // MARK: Next up
 
-    /// The first day of the coming week that has a routine planned, today included.
+    /// The first day of the coming week that has an open routine planned, today included (CO-14).
     private var nextPlanned: (day: Date, routine: TrainingRoutine)? {
         guard hub.loaded else { return nil }
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
         for offset in 0..<7 {
             guard let day = cal.date(byAdding: .day, value: offset, to: today) else { continue }
-            if let routine = hub.routines(on: day).first { return (day, routine) }
+            if let routine = hub.openRoutines(on: day).first { return (day, routine) }
         }
         return nil
     }

@@ -55,71 +55,36 @@ struct TrainingExerciseLibraryView: View {
     @AppStorage("training.favoriteExerciseIds") private var favoritePayload = ""
     var weightUnitSetting = TrainingWeightUnitSetting()
 
+    private var isForgeIOS: Bool {
+        #if os(iOS)
+        NoopVisualStyle.skin == .forge
+        #else
+        false
+        #endif
+    }
+
+    private var isSearching: Bool {
+        !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
         List {
-            if let note {
-                Section {
-                    Label {
-                        Text(note)
-                            .font(StrandFont.footnote)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                    } icon: {
-                        Image(systemName: "info.circle")
-                            .foregroundStyle(StrandPalette.accent)
-                    }
-                }
-            }
-            ExerciseMediaDownloadCard(dismissible: true)
-            Section {
-                Button { showingMusclePicker = true } label: {
-                    Label("Find by muscle", systemImage: "figure.stand")
-                        .font(StrandFont.subhead.weight(.semibold))
-                }
-                if onSave != nil {
-                    Button { showingNewExercise = true } label: {
-                        Label("Create your own exercise", systemImage: "plus.square.dashed")
-                            .font(StrandFont.subhead.weight(.semibold))
-                    }
-                }
-            }
-            if !favoritesOnly && !favoriteExercises.isEmpty && query.isEmpty && !hasActiveFilters {
-                Section("Favorites") {
-                    ForEach(favoriteExercises) { row($0) }
-                }
-            }
-            // The new design leads with what this wearer has done before.
-            if NoopVisualStyle.skin == .forge, query.isEmpty, !hasActiveFilters, !doneBefore.isEmpty {
-                Section("Done before") {
-                    ForEach(doneBefore) { doneBeforeRow($0) }
-                }
-            }
-
-            let shown = filteredExercises
-            Section("All exercises") {
-                if shown.isEmpty {
-                    VStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.title2)
-                            .foregroundStyle(StrandPalette.textTertiary)
-                        Text("No matching exercises")
-                            .font(StrandFont.subhead.weight(.semibold))
-                        Text("Try another search or add your own exercise.")
-                            .font(StrandFont.caption)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 24)
-                    .listRowBackground(Color.clear)
-                } else {
-                    ForEach(shown) { row($0) }
-                }
+            if isForgeIOS {
+                forgeListContent
+            } else {
+                legacyListContent
             }
         }
         .forgeListBackground()
         .navigationTitle(Text("Exercise library"))
-        .searchable(text: $query, prompt: Text("Exercise, muscle or equipment"))
-        .safeAreaInset(edge: .top) { filterChips }
+        .searchable(text: $query, prompt: Text(isForgeIOS ? "Name, muscle or machine" : "Exercise, muscle or equipment"))
+        .safeAreaInset(edge: .top) {
+            if !isForgeIOS {
+                filterChips
+            } else if !isSearching {
+                forgeFilterBar
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(mode == .browse ? "Done" : "Cancel") { dismiss() }
@@ -209,6 +174,307 @@ struct TrainingExerciseLibraryView: View {
         .alert("Exercise library", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(message ?? "") }
+    }
+
+    @ViewBuilder private var legacyListContent: some View {
+        if let note {
+            Section {
+                Label {
+                    Text(note)
+                        .font(StrandFont.footnote)
+                        .foregroundStyle(StrandPalette.textSecondary)
+                } icon: {
+                    Image(systemName: "info.circle")
+                        .foregroundStyle(StrandPalette.accent)
+                }
+            }
+        }
+        ExerciseMediaDownloadCard(dismissible: true)
+        Section {
+            Button { showingMusclePicker = true } label: {
+                Label("Find by muscle", systemImage: "figure.stand")
+                    .font(StrandFont.subhead.weight(.semibold))
+            }
+            if onSave != nil {
+                Button { showingNewExercise = true } label: {
+                    Label("Create your own exercise", systemImage: "plus.square.dashed")
+                        .font(StrandFont.subhead.weight(.semibold))
+                }
+            }
+        }
+        if !favoritesOnly && !favoriteExercises.isEmpty && query.isEmpty && !hasActiveFilters {
+            Section("Favorites") {
+                ForEach(favoriteExercises) { row($0) }
+            }
+        }
+        let shown = filteredExercises
+        Section("All exercises") {
+            if shown.isEmpty {
+                emptySearchRow
+            } else {
+                ForEach(shown) { row($0) }
+            }
+        }
+    }
+
+    @ViewBuilder private var forgeListContent: some View {
+        if isSearching || hasActiveFilters {
+            let shown = filteredExercises
+            Section {
+                if shown.isEmpty {
+                    emptySearchRow
+                } else {
+                    ForEach(shown) { forgeRow($0, showLastSet: true) }
+                }
+            }
+        } else {
+            if let note {
+                Section {
+                    Label {
+                        Text(note)
+                            .font(StrandFont.footnote)
+                            .foregroundStyle(StrandPalette.textSecondary)
+                    } icon: {
+                        Image(systemName: "info.circle")
+                            .foregroundStyle(StrandPalette.accent)
+                    }
+                }
+            }
+            if !doneBefore.isEmpty {
+                Section("You did before") {
+                    ForEach(doneBefore) { forgeRow($0, showLastSet: true) }
+                }
+            }
+            Section("More") {
+                Button { showingMusclePicker = true } label: {
+                    Label("Find on a body picture", systemImage: "figure.stand")
+                        .font(StrandFont.subhead.weight(.semibold))
+                        .foregroundStyle(StrandPalette.textPrimary)
+                }
+                if onSave != nil {
+                    Button { showingNewExercise = true } label: {
+                        Label("Create your own exercise", systemImage: "plus")
+                            .font(StrandFont.subhead.weight(.semibold))
+                            .foregroundStyle(StrandPalette.textPrimary)
+                    }
+                }
+                Button { showingMediaManager = true } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "play.rectangle")
+                            .foregroundStyle(StrandPalette.textSecondary)
+                            .frame(width: 24)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Exercise animations")
+                                .font(StrandFont.subhead.weight(.semibold))
+                                .foregroundStyle(StrandPalette.textPrimary)
+                            if !ExerciseMediaStore.shared.isAvailable && !ExerciseMediaStore.shared.isDisabled {
+                                Text("Download once, \(ByteCountFormatter.string(fromByteCount: ExerciseMediaStore.shared.provider.approximateBytes, countStyle: .file))")
+                                    .font(StrandFont.caption)
+                                    .foregroundStyle(StrandPalette.textSecondary)
+                            }
+                        }
+                    }
+                }
+            }
+            let shown = filteredExercises
+            if !shown.isEmpty {
+                Section("All exercises") {
+                    ForEach(shown) { forgeRow($0, showLastSet: false) }
+                }
+            }
+        }
+    }
+
+    private var emptySearchRow: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.title2)
+                .foregroundStyle(StrandPalette.textTertiary)
+            Text("No matching exercises")
+                .font(StrandFont.subhead.weight(.semibold))
+            Text("Try another search or add your own exercise.")
+                .font(StrandFont.caption)
+                .foregroundStyle(StrandPalette.textSecondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
+        .listRowBackground(Color.clear)
+    }
+
+    private var forgeFilterBar: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                Menu {
+                    Button("All muscles") { region = nil; muscle = nil }
+                    Divider()
+                    ForEach(TrainingBodyRegion.allCases.filter { $0 != .other }) { value in
+                        Button {
+                            region = region == value ? nil : value
+                            muscle = nil
+                        } label: {
+                            HStack {
+                                Text(TrainingDisplayNames.region(value))
+                                if region == value { Image(systemName: "checkmark") }
+                            }
+                        }
+                    }
+                    Divider()
+                    ForEach(TrainingMuscleCatalog.all) { item in
+                        Button {
+                            muscle = muscle == item.id ? nil : item.id
+                            region = nil
+                        } label: {
+                            HStack {
+                                Text(TrainingDisplayNames.muscle(item.id))
+                                if muscle == item.id { Image(systemName: "checkmark") }
+                            }
+                        }
+                    }
+                } label: {
+                    forgeFilterPill(
+                        title: muscle.map(TrainingDisplayNames.muscle)
+                            ?? region.map(TrainingDisplayNames.region)
+                            ?? String(localized: "Muscle"),
+                        selected: region != nil || muscle != nil,
+                        showsChevron: true)
+                }
+
+                Menu {
+                    Button("Any equipment") { equipment = "all" }
+                    if !availableEquipment.isEmpty {
+                        Button("My equipment") { equipment = "available" }
+                    }
+                    Divider()
+                    ForEach(equipmentOptions, id: \.self) { value in
+                        Button {
+                            equipment = equipment == value ? "all" : value
+                        } label: {
+                            HStack {
+                                Text(TrainingDisplayNames.equipment(value))
+                                if equipment == value { Image(systemName: "checkmark") }
+                            }
+                        }
+                    }
+                } label: {
+                    forgeFilterPill(
+                        title: equipment == "all"
+                            ? String(localized: "Equipment")
+                            : equipment == "available"
+                                ? String(localized: "My equipment")
+                                : TrainingDisplayNames.equipment(equipment),
+                        selected: equipment != "all",
+                        showsChevron: true)
+                }
+
+                Button { favoritesOnly.toggle() } label: {
+                    forgeFilterPill(
+                        title: String(localized: "Favorites"),
+                        systemImage: favoritesOnly ? "star.fill" : "star",
+                        selected: favoritesOnly,
+                        showsChevron: false)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, NoopMetrics.screenPadding)
+            .padding(.vertical, 8)
+        }
+        .scrollIndicators(.hidden)
+        .background(StrandPalette.surfaceBase)
+    }
+
+    private func forgeFilterPill(title: String, systemImage: String? = nil, selected: Bool,
+                                 showsChevron: Bool) -> some View {
+        HStack(spacing: 5) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(StrandFont.caption.weight(.semibold))
+            }
+            Text(title)
+                .font(StrandFont.caption.weight(.semibold))
+                .lineLimit(1)
+            if showsChevron {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .semibold))
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 36)
+        .foregroundStyle(selected ? StrandPalette.forgeOnAccent : StrandPalette.textPrimary)
+        .background(selected ? StrandPalette.forgeTrainingAccent : StrandPalette.surfaceRaised, in: Capsule())
+    }
+
+    private func forgeRow(_ exercise: TrainingExercise, showLastSet: Bool) -> some View {
+        let subtitle = showLastSet ? forgeLastSubtitle(exercise) : forgeEquipmentSubtitle(exercise)
+        return HStack(spacing: 12) {
+            Button { selected = exercise } label: {
+                HStack(spacing: 12) {
+                    TrainingExercisePicture(exercise: exercise)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(ExerciseNameText.title(exercise))
+                            .font(StrandFont.subhead.weight(.semibold))
+                            .foregroundStyle(StrandPalette.textPrimary)
+                            .multilineTextAlignment(.leading)
+                        Text(subtitle)
+                            .font(StrandFont.caption)
+                            .foregroundStyle(StrandPalette.textSecondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if let pick = pickAction {
+                Button { pick(exercise) } label: {
+                    Image(systemName: mode.actionSymbol)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(StrandPalette.forgeTrainingAccent)
+                        .frame(width: 36, height: 36)
+                        .background(StrandPalette.surfaceRaised, in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("\(mode.actionTitle ?? String(localized: "Add")) \(ExerciseNameText.title(exercise))"))
+            }
+        }
+        .padding(.vertical, 2)
+        .swipeActions(edge: .leading) {
+            Button {
+                toggleFavorite(exercise.id)
+            } label: {
+                Label(favorites.contains(exercise.id) ? "Unfavorite" : "Favorite",
+                      systemImage: favorites.contains(exercise.id) ? "star.slash" : "star.fill")
+            }
+            .tint(StrandPalette.metricAmber)
+        }
+    }
+
+    private func forgeEquipmentSubtitle(_ exercise: TrainingExercise) -> String {
+        exercise.equipmentIds.first.map(TrainingDisplayNames.equipment)
+            ?? String(localized: "No equipment")
+    }
+
+    private func forgeLastSubtitle(_ exercise: TrainingExercise) -> String {
+        let equip = forgeEquipmentSubtitle(exercise)
+        guard let last = performance.latest(for: exercise.id) else {
+            return equip
+        }
+        let bestSet = last.workingSets
+            .compactMap { set -> (kg: Double, reps: Int?)? in
+                guard let kg = set.weightKg, kg > 0 else { return nil }
+                return (kg, set.completedReps)
+            }
+            .max { $0.kg < $1.kg }
+        let unit = weightUnitSetting.unit
+        if let bestSet {
+            let weightText = TrainingPreferences.formattedWeight(bestSet.kg, unit: unit)
+            if let reps = bestSet.reps, reps > 0 {
+                return String(localized: "\(equip), last time \(weightText) × \(reps)")
+            }
+            return String(localized: "\(equip), last time \(weightText)")
+        }
+        return equip
     }
 
     private var filterChips: some View {

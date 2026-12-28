@@ -71,6 +71,8 @@ public struct DataRevisions: Hashable, Sendable {
     public static func kind(ofTable table: String) -> Kind? {
         if let exact = exactTables[table] { return exact }
         if table.hasPrefix("food") { return .food }
+        // The running workout, written on every ticked set: no finished figure changes until it is saved.
+        if table == "trainingWorkoutDraft" { return nil }
         if table.hasPrefix("hevy") || table.hasPrefix("lift") || table.hasPrefix("training")
             || table == "strengthExerciseMapping" || table == "intervalTemplate" || table == "studioFeedback"
             || table == "plannedDay" { return .strength }

@@ -54,6 +54,11 @@ public enum BundledExerciseCatalog {
         #endif
     }
 
+    /// Starts decoding the bundled catalogue off the main thread.
+    public static func warmUp() {
+        Task.detached(priority: .utility) { _ = archive }
+    }
+
     public static var exercises: [TrainingExercise] { archive.exercises }
     public static var rights: ExerciseContentRights { archive.rights }
     public static var sourceRevision: String? { archive.sourceRevision }

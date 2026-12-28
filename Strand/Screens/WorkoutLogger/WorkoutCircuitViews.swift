@@ -45,10 +45,14 @@ struct WorkoutCircuitCard: View {
                     }
                 } else {
                     stationList(current: nil)
-                    NoopButton("Start", systemImage: "play.fill", kind: .primary, fullWidth: true) { model.startCircuit(group) }
+                    Button { model.startCircuit(group) } label: {
+                        Label("Start", systemImage: "play.fill").font(StrandFont.headline).frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.noopProminent)
                 }
             }
         }
+        .tint(StrandPalette.forgeTrainingAccent)
         .alert("Repetitions of the last round", isPresented: $asksForReps) {
             TextField("Repetitions", value: $extraReps, format: .number)
             #if os(iOS)
@@ -79,7 +83,7 @@ struct WorkoutCircuitCard: View {
             Button { model.logCircuitRound(group) } label: {
                 Text("Round done").font(StrandFont.headline).frame(maxWidth: .infinity, minHeight: 60)
             }
-            .buttonStyle(.noopProminent).tint(StrandPalette.accent)
+            .buttonStyle(.noopProminent)
             HStack {
                 if run.roundsDone > 0 { undoButton }
                 Spacer()

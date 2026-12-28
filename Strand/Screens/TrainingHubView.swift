@@ -37,6 +37,11 @@ struct TrainingHubView: View {
     @State private var showingPlanBuilder = false
     @State private var showingTemplates = false
     @State private var routineActionsFor: TrainingRoutine?
+    #if os(iOS)
+    @UnobservedAppModel private var appModel: AppModel
+    @State private var importingFiles = false
+    @State private var fileImportSummary: ForgeWorkoutImport.Summary?
+    #endif
     @AppStorage("training.weekStartsOn") private var weekStartRaw = TrainingWeekStart.monday.rawValue
 
     var body: some View {
@@ -128,7 +133,8 @@ struct TrainingHubView: View {
     private var hubBody: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
+                // Not lazy: a few tall cards of changing height made the lazy stack's size estimate loop for good.
+                VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
                     header
                         #if os(iOS)
                         .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY < 100 } action: { headerUnderBar = $0 }
@@ -143,6 +149,9 @@ struct TrainingHubView: View {
                         weekCard
                         plansCard
                         routinesCard
+                        #if os(iOS)
+                        if forgeHubSkin { forgeDoorsCard }
+                        #endif
                         recentCard
                         TrainingActivityHeatmap(days: model.activityDays)
                         // Under the new design the muscle map lives on its own page (Strength › Muscles), reached
@@ -279,12 +288,17 @@ struct TrainingHubView: View {
             set: { if !$0 { model.errorMessage = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: { Text(model.errorMessage ?? "") }
+        #if os(iOS)
+        .alert(item: $fileImportSummary) { summary in
+            Alert(title: Text(summary.title), message: Text(summary.message), dismissButton: .default(Text("OK")))
+        }
+        #endif
     }
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             if NoopVisualStyle.skin == .forge {
-                Text("Training plan")
+                Text("Plans and exercises")
                     .font(StrandFont.title1)
                     .foregroundStyle(StrandPalette.textPrimary)
             } else {
@@ -552,6 +566,53 @@ struct TrainingHubView: View {
             .accessibilityLabel(Text("Start \(routine.title)"))
         }
     }
+
+    #if os(iOS)
+    /// 4.3: Single consolidated door under "Plans and exercises" on iPhone Forge skin (T1-46, 59, 79, 80, 83, 85).
+    private var forgeDoorsCard: some View {
+        VStack(alignment: .leading, spacing: NoopMetrics.gap) {
+            SectionHeader("More", overline: "Library, imports and goals")
+            NoopCard {
+                VStack(spacing: 0) {
+                    Button { showingLibrary = true } label: {
+                        analysisRow("Exercises", "Browse, search and create exercises", "list.bullet.rectangle")
+                    }
+                    .buttonStyle(.plain)
+                    Divider().overlay(StrandPalette.hairline)
+                    Button {
+                        guard !importingFiles else { return }
+                        importingFiles = true
+                        Task {
+                            fileImportSummary = await ForgeWorkoutImport.run(repo: repo, model: appModel)
+                            importingFiles = false
+                        }
+                    } label: {
+                        analysisRow(importingFiles ? "Importing…" : "Import workout files",
+                                    "GPX, TCX and FIT files from watches and apps",
+                                    "square.and.arrow.down")
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(importingFiles)
+                    Divider().overlay(StrandPalette.hairline)
+                    NavigationLink(value: ForgeRoute.trainingStudio) {
+                        analysisRow("Training Studio", "All your training in one plan", "wand.and.stars")
+                    }
+                    .buttonStyle(.plain)
+                    Divider().overlay(StrandPalette.hairline)
+                    NavigationLink(value: ForgeRoute.race) {
+                        analysisRow("Race", "Target time, course and fuelling", "flag.checkered")
+                    }
+                    .buttonStyle(.plain)
+                    Divider().overlay(StrandPalette.hairline)
+                    NavigationLink(value: TabRoute.goals) {
+                        analysisRow("Goals", "Week, month and long term", "flag")
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+    #endif
 
     private var analysisCard: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.gap) {

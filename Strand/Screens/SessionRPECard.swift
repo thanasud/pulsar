@@ -145,7 +145,10 @@ struct SessionRPECard: View {
     }
 
     private func rpeNumber(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(1)))
+        if value.rounded() == value {
+            return String(Int(value.rounded()))
+        }
+        return value.formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.activeLocale))
     }
 
     private var durationMinutes: Double? {

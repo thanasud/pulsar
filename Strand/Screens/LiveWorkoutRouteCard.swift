@@ -32,8 +32,12 @@ struct LiveWorkoutRouteCard: View {
                 let speed = app.workoutDisplayedSpeedMps
                 let elapsed = app.activeWorkout?.elapsed(at: context.date) ?? 0
                 let average = elapsed > 0 && recorder.distanceM > 0 ? recorder.distanceM / elapsed : nil
-                motionRow(speed: speed, caption: String(localized: "Current · last 30 seconds"))
-                motionRow(speed: average, caption: String(localized: "Workout average"))
+                // Each tile names what it measures, before a value exists too (T1-94).
+                let usesSpeed = WorkoutCatalog.usesSpeedReadout(for: app.activeWorkout?.sport ?? "")
+                motionRow(speed: speed, caption: usesSpeed ? String(localized: "Current speed · last 30 seconds")
+                                                           : String(localized: "Current pace · last 30 seconds"))
+                motionRow(speed: average, caption: usesSpeed ? String(localized: "Average speed")
+                                                             : String(localized: "Average pace"))
             }
             TimelineView(.periodic(from: .now, by: 1)) { context in statusLine(at: context.date) }
         }
@@ -45,7 +49,9 @@ struct LiveWorkoutRouteCard: View {
             ? (UnitFormatter.speedFromKilometersPerHour(speed.map { $0 * 3.6 }, system: distanceUnitSystem) ?? "—")
             : UnitFormatter.paceFromSecPerKm(speed.map { 1000 / $0 }, system: distanceUnitSystem)
         let parts = LiveWorkoutMetricRow.split(formatted)
-        return LiveWorkoutMetricRow(value: parts.value, unit: parts.unit, caption: caption,
+        let idleUnit = usesSpeed ? (distanceUnitSystem == .imperial ? "mph" : "km/h")
+                                 : (distanceUnitSystem == .imperial ? "/mi" : "/km")
+        return LiveWorkoutMetricRow(value: parts.value, unit: speed == nil ? idleUnit : parts.unit, caption: caption,
                                     symbol: "speedometer", tint: speed == nil ? StrandPalette.textTertiary : StrandPalette.textPrimary)
     }
 

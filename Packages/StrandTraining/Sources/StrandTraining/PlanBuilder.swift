@@ -175,7 +175,7 @@ public enum PlanBuilder {
                          fullBody("Full body C", .lunge, .horizontalPush, .verticalPull)]
         case 4:
             templates = [upper("Upper A", vertical: false), lower("Lower A", hinge: false),
-                         upper("Upper B", vertical: true), lower("Lower B", hinge: true)]
+                         upper("Upper B", vertical: true, chest: true), lower("Lower B", hinge: true)]
         case 5:
             // The upper day presses horizontally and pulls vertically, so the week holds two of each kind of press
             // and pull between the push, pull and upper days (the persona bank found 4 hard chest sets a week
@@ -196,12 +196,13 @@ public enum PlanBuilder {
                                           .extra(.trunkStability)])
     }
 
-    private static func upper(_ title: String, vertical: Bool) -> DayTemplate {
+    /// `chest` adds a chest accessory to a day whose main lifts have none, so a four-day week trains it twice.
+    private static func upper(_ title: String, vertical: Bool, chest: Bool = false) -> DayTemplate {
         let first: TrainingMovementPattern = vertical ? .verticalPush : .horizontalPush
         let second: TrainingMovementPattern = vertical ? .horizontalPull : .verticalPull
-        return DayTemplate(title: title, slots: [.main(first), .main(second),
-                                                 .extra(.shoulderIsolation), .extra(.elbowFlexion),
-                                                 .extra(.elbowExtension)])
+        return DayTemplate(title: title, slots: [.main(first), .main(second)]
+            + (chest ? [.extra(.horizontalPush)] : [])
+            + [.extra(.shoulderIsolation), .extra(.elbowFlexion), .extra(.elbowExtension)])
     }
 
     private static func lower(_ title: String, hinge: Bool) -> DayTemplate {
@@ -521,6 +522,9 @@ public enum PlanBuilder {
                                  onlyWhileOver: use == .whenShort ? request.minutesPerSession * 60 : nil)
             }
             routine = trim(routine, to: request.minutesPerSession, keeping: mains)
+            if request.daysPerWeek == 4 {
+                routine = filled(routine, to: request.minutesPerSession, slots: slotsById)
+            }
             mainsByRoutine[routine.id] = mains
             routines.append(routine)
             if index < days.count { schedule[days[index], default: []].append(routine.id) }
@@ -669,6 +673,28 @@ public enum PlanBuilder {
         let accessory: Set<TrainingMovementPattern> = [.shoulderIsolation, .elbowFlexion, .elbowExtension,
                                                        .kneeExtension, .kneeFlexion]
         return (quiet.contains(p) && accessory.contains(q)) || (quiet.contains(q) && accessory.contains(p))
+    }
+
+    /// Gives a session with time to spare more sets, chest first, then back and side shoulders, one at a time and
+    /// five at most per exercise. Legs and arms are left alone: the split already gives them their weekly sets.
+    static func filled(_ routine: TrainingRoutine, to minutes: Int, slots: [UUID: PlanPinSlot]) -> TrainingRoutine {
+        var out = routine
+        let order: [TrainingMovementPattern] = [.horizontalPush, .horizontalPull, .verticalPull, .shoulderIsolation]
+        let indices = order.flatMap { pattern in out.exercises.indices.filter { slots[out.exercises[$0].id]?.pattern == pattern } }
+        var added = true
+        while added {
+            added = false
+            for i in indices where out.exercises[i].sets.filter({ $0.phase != .warmup }).count < 5 {
+                guard let last = out.exercises[i].sets.last(where: { $0.phase != .warmup }) else { continue }
+                var longer = out
+                longer.exercises[i].sets.append(RoutineSetPlan(repsMin: last.repsMin, repsMax: last.repsMax,
+                                                              targetDurationS: last.targetDurationS))
+                guard SessionEstimate.seconds(longer) <= minutes * 60 else { continue }
+                out = longer
+                added = true
+            }
+        }
+        return out
     }
 
     /// Cuts a session down to the time the wearer said they have, by dropping accessories from the

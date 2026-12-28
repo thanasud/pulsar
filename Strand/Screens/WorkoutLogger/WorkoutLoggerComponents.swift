@@ -330,7 +330,11 @@ fileprivate struct StrengthLiveHeartRateDetail: View {
                 Text(LiveHeartRateStyle.zoneTitle(zone)).font(StrandFont.subhead)
                     .foregroundStyle(LiveHeartRateStyle.tint(zone: zone))
             }
-            LiveEffortReadout(strain: strain, size: 48)
+            VStack(spacing: 2) {
+                Text(DomainTheme.effort.productName).font(StrandFont.overline).tracking(StrandFont.overlineTracking)
+                    .foregroundStyle(StrandPalette.textSecondary)
+                LiveEffortReadout(strain: strain, size: 48)
+            }
             HeartRateZoneRail(zone: zone)
             Text(sourceText).font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
         }

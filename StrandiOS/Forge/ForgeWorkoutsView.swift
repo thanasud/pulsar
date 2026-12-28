@@ -267,7 +267,7 @@ struct ForgeWorkoutsView: View {
         let tint = ForgeColor.trainingData
         let start = Date(timeIntervalSince1970: TimeInterval(row.startTs))
         let secs = row.durationS ?? Double(max(row.endTs - row.startTs, 0))
-        var parts = [start.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(AppLanguage.activeLocale)),
+        var parts = [start.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(AppClock.formattingLocale)),
                      String(localized: "\(WorkoutDuration.displayedMinutes(seconds: secs)) min")]
         if let dm = row.distanceM, dm > 0 { parts.append(UnitFormatter.distanceFromMeters(dm, system: distanceSystem)) }
         return HStack(spacing: 12) {
@@ -394,7 +394,7 @@ struct ForgeWorkoutDetailHost: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(ForgeBackground(tab: .training))
         .toolbar {
-            if let row {
+            if let row, lift == nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     ForgeWorkoutActionsButton(row: row, onRemoved: { dismiss() }, onSaved: {
                         edited = ($0.startTs, $0.sport)

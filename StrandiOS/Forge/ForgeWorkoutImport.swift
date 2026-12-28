@@ -1,5 +1,6 @@
 #if os(iOS)
 import Foundation
+import UIKit
 import UniformTypeIdentifiers
 import StrandCore
 import StrandImport
@@ -35,8 +36,32 @@ enum ForgeWorkoutImport {
          UTType(filenameExtension: "fit") ?? .data, .xml, .data]
     }
 
+    /// Plain summary of supported workout files for pre-picker UI (T1-83).
+    static var supportedFilesText: String {
+        String(localized: "Supports GPX, TCX and FIT workout files from watches and apps. For Hevy, Strong, FitNotes, OpenGym or training plans, open Plans and exercises.")
+    }
+
+    /// Says what can be imported before the file picker opens (T1-83). False when cancelled.
+    private static func confirmSupportedFiles() async -> Bool {
+        var top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        guard let top else { return true }
+        return await withCheckedContinuation { continuation in
+            let alert = UIAlertController(title: String(localized: "Import workout files"),
+                                          message: supportedFilesText, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in
+                continuation.resume(returning: false)
+            })
+            alert.addAction(UIAlertAction(title: String(localized: "Choose files"), style: .default) { _ in
+                continuation.resume(returning: true)
+            })
+            top.present(alert, animated: true)
+        }
+    }
+
     /// Pick, import and refresh. Nil when the picker was cancelled.
     static func run(repo: Repository, model: AppModel) async -> Summary? {
+        guard await confirmSupportedFiles() else { return nil }
         let urls = await DocumentPicker.importFiles(fileTypes)
         guard !urls.isEmpty else { return nil }
         guard let store = await repo.storeHandle() else {
