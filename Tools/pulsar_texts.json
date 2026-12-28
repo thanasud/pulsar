@@ -18840,10 +18840,6 @@
    "en": "No strap connected. Put it nearby and tap Re-scan.",
    "th": "ยังไม่ได้เชื่อมต่อสาย วาง WHOOP ใกล้ๆ แล้วแตะค้นหาใหม่"
   },
-  "No strap data covers this session — Hevy records the sets, not your heart rate.": {
-   "en": "No strap data here. Hevy records sets, not heart rate.",
-   "th": "ไม่มีข้อมูลจากสาย Hevy เก็บแค่เซ็ต"
-  },
   "No strength sessions in the last %lld days.": {
    "th": "%lld วันล่าสุดไม่ได้เล่นเวต"
   },
@@ -44446,10 +44442,6 @@
    "th": "บันทึกการแก้ไขไม่ได้ ไม่มีการเปลี่ยนแปลง",
    "new": true
   },
-  "Couldn't delete this set. Nothing was changed.": {
-   "th": "ลบเซตนี้ไม่ได้ ไม่มีการเปลี่ยนแปลง",
-   "new": true
-  },
   "Imported from %@. Sets can't be edited here.": {
    "th": "นำเข้าจาก %@ แก้ไขเซตที่นี่ไม่ได้",
    "new": true
@@ -44542,10 +44534,6 @@
    "th": "อีก %lld ท่า",
    "new": true
   },
-  "Planned sessions count only routines on your schedule; extra workouts still count above.": {
-   "th": "รอบตามแผนนับเฉพาะรูทีนในตาราง การฝึกเพิ่มยังนับรวมด้านบน",
-   "new": true
-  },
   "Active minutes count measured heart rate and rated sessions; workout count includes every logged session.": {
    "th": "นาทีแอคทีฟนับจากชีพจรที่วัดได้และรอบที่ให้คะแนน จำนวนครั้งนับทุกครั้งที่บันทึก",
    "new": true
@@ -44630,14 +44618,6 @@
    "th": "หรือแตะสายสองครั้ง",
    "new": true
   },
-  "How hard was %@?": {
-   "th": "%@ หนักแค่ไหน?",
-   "new": true
-  },
-  "Reps left on %@?": {
-   "th": "%@ เหลืออีกกี่ครั้ง?",
-   "new": true
-  },
   "Warm-up done": {
    "th": "วอร์มอัปเสร็จ",
    "new": true
@@ -44680,6 +44660,22 @@
   },
   "Training made simple": {
    "th": "เทรนนิ่งที่ใช้ง่ายขึ้น",
+   "new": true
+  },
+  "Couldn't delete this set. Nothing was changed.": {
+   "th": "ลบเซตนี้ไม่ได้ ไม่มีการเปลี่ยนแปลง",
+   "new": true
+  },
+  "How hard was %@?": {
+   "th": "%@ หนักแค่ไหน?",
+   "new": true
+  },
+  "Reps left on %@?": {
+   "th": "%@ เหลืออีกกี่ครั้ง?",
+   "new": true
+  },
+  "No heart rate from the strap for this session.": {
+   "th": "ครั้งนี้ไม่มีค่าหัวใจจากสาย",
    "new": true
   }
  },

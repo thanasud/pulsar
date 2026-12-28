@@ -282,8 +282,11 @@ public enum NativeWorkoutEngine {
         } else {
             weightKg = existingWarmups.last?.weightKg ?? firstWork?.weightKg
         }
-        let reps = existingWarmups.last?.reps ?? firstWork?.reps ?? 8
-        let newSet = NativeWorkoutSet(index: 0, phase: .warmup, weightKg: weightKg, reps: reps)
+        // A timed or distance warm-up has no repetitions to count; a made-up 8 would be saved unseen.
+        let reps = mode.recordsRepetitions ? existingWarmups.last?.reps ?? firstWork?.reps ?? 8 : nil
+        let newSet = NativeWorkoutSet(index: 0, phase: .warmup, weightKg: weightKg, reps: reps,
+                                      targetDurationS: firstWork?.targetDurationS, durationS: firstWork?.durationS,
+                                      distanceM: firstWork?.distanceM)
         let insertion = exercise.sets.firstIndex(where: { $0.phase == .work }) ?? exercise.sets.count
         draft.exercises[e].sets.insert(newSet, at: insertion)
         for index in draft.exercises[e].sets.indices { draft.exercises[e].sets[index].index = index }

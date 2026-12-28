@@ -624,9 +624,12 @@ struct OneExerciseWorkoutView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            HStack(spacing: NoopMetrics.space2) {
-                ForEach(inputs, id: \.self) { input in
-                    stepperControl(for: input, eIndex: eIndex, sIndex: sIndex, set: set)
+            // Three fields side by side leave no room for the number, so the first one takes its own line.
+            ForEach(inputs.count > 2 ? [Array(inputs.prefix(1)), Array(inputs.dropFirst())] : [inputs], id: \.self) { row in
+                HStack(spacing: NoopMetrics.space2) {
+                    ForEach(row, id: \.self) { input in
+                        stepperControl(for: input, eIndex: eIndex, sIndex: sIndex, set: set)
+                    }
                 }
             }
 
@@ -643,6 +646,13 @@ struct OneExerciseWorkoutView: View {
                 } else if inputs.contains(.seconds), mode != .distanceDuration {
                     actionPill("Start timed set", symbol: "timer", tinted: true) {
                         commitFocusedField()
+                        // A countdown needs a length: an empty set gets 30 s, which − and + change.
+                        place(set.id) {
+                            let now = model.draft.exercises[$0].sets[$1]
+                            if (now.targetDurationS ?? now.durationS ?? 0) == 0 {
+                                model.adjustDuration(exerciseIndex: $0, setIndex: $1, by: 30)
+                            }
+                        }
                         model.startTimedSet(exerciseIndex: eIndex, setIndex: sIndex)
                     }
                 }
@@ -954,6 +964,8 @@ struct OneExerciseWorkoutView: View {
                 }
             }
         }
+        // Pinned over the sets: at the largest sizes it hid them and cut "Skip" to "S…".
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private func inlineRpePicker(target: (exerciseIndex: Int, setIndex: Int, number: Int, current: TrainingEffortRating?)) -> some View {

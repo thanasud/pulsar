@@ -295,7 +295,7 @@ struct MarkerEditorView: View {
         if NoopVisualStyle.skin == .forge {
             VStack(alignment: .leading, spacing: 12) {
                 field(String(localized: "Blood pressure")) {
-                    numberBox(placeholder: String(localized: "120/80"), text: $valueText, unit: "mmHg", field: .value)
+                    numberBox(placeholder: String(localized: "120/80"), text: $valueText, unit: "mmHg", field: .value, slash: true)
                         .accessibilityLabel(String(localized: "Blood pressure"))
                 }
                 Text("Type it as 120/80. It is stored as the two numbers.")
@@ -327,13 +327,24 @@ struct MarkerEditorView: View {
         }
     }
 
-    private func numberBox(placeholder: String, text: Binding<String>, unit: String, field: Field) -> some View {
+    private func numberBox(placeholder: String, text: Binding<String>, unit: String, field: Field,
+                           slash: Bool = false) -> some View {
         HStack(spacing: 6) {
-            TextField(placeholder, text: text)
+            Group {
+                #if os(iOS)
+                // "120/80" needs the slash, which the decimal pad does not have.
+                if slash {
+                    TextField(placeholder, text: text).keyboardType(.numbersAndPunctuation)
+                } else {
+                    TextField(placeholder, text: text).numericKeyboard()
+                }
+                #else
+                TextField(placeholder, text: text)
+                #endif
+            }
                 .textFieldStyle(.plain)
                 .font(StrandFont.bodyNumber)
                 .foregroundStyle(StrandPalette.textPrimary)
-                .numericKeyboard()
                 .focused($focused, equals: field)
             Text(unit).font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
         }

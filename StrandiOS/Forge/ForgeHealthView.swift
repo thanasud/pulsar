@@ -378,7 +378,9 @@ struct ForgeHealthView: View {
 
     /// Mean Charge over the last 30 stored days, the same 0–100 figure the rings draw.
     private var recoveryAverage: Int? {
-        let values = repo.days.suffix(30).compactMap(\.recovery)
+        // 30 calendar days, not the last 30 stored rows, which can reach back months after a gap.
+        let from = CycleSnapshot.add(-29, to: Repository.logicalDayKey(Date())) ?? ""
+        let values = repo.days.filter { $0.day >= from }.compactMap(\.recovery)
         guard !values.isEmpty else { return nil }
         return Int((values.reduce(0, +) / Double(values.count)).rounded())
     }

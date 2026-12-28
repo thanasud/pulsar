@@ -482,7 +482,8 @@ public actor FoodCatalog {
             var identity = nameOrHeadEqualsQuery(german, phrase: phrase, compactQuery: compactQuery)
             if let english, nameOrHeadEqualsQuery(english, phrase: phrase, compactQuery: compactQuery) { identity = true }
             // "egg" means the hen's egg, not egg pasta: its name leads with the animal.
-            if let english, nameOrHeadEqualsQuery(english, phrase: "chicken " + phrase, compactQuery: "chicken" + compactQuery) {
+            // Only for eggs: "rice" or "salad" must not put the chicken dish first.
+            if phrase == "egg" || phrase == "eggs", let english, nameOrHeadEqualsQuery(english, phrase: "chicken " + phrase, compactQuery: "chicken" + compactQuery) {
                 identity = true
             }
             let rank = identity ? 300.0 : (hit.wholeWords == words.count && plainFoodGroup(item.group) ? 200.0 : 100.0)

@@ -225,6 +225,15 @@ final class WorkoutSetFlowTests: XCTestCase {
         XCTAssertEqual(d.exercises[0].sets.filter { $0.phase == .warmup }.count, 2)
     }
 
+    func testSingleWarmupOfATimedExerciseHasNoRepetitions() throws {
+        var d = draft([exercise("plank", weights: [nil], reps: 0)])
+        d.exercises[0].sets[0].reps = nil
+        d.exercises[0].sets[0].durationS = 40
+        try NativeWorkoutEngine.appendSingleWarmup(to: d.exercises[0].id, mode: .duration, in: &d)
+        XCTAssertNil(d.exercises[0].sets[0].reps)
+        XCTAssertEqual(d.exercises[0].sets[0].durationS, 40)
+    }
+
     func testReplaceExerciseWithSameExerciseDoesNothing() {
         var d = draft([exercise("bench", weights: [25, 25], reps: 10)])
         let same = TrainingExercise(id: "bench", title: "Bench Press", mode: .weightReps)

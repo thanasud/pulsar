@@ -200,9 +200,14 @@ struct ForgeStageLanes: View {
                         .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 }
             }
-            NightPulseChart(buckets: validHR, low: low,
-                            start: night.onsetDate, end: night.onsetDate.addingTimeInterval(span))
-                .frame(height: 120)
+            if pulseRead && validHR.isEmpty {
+                Text("No heart rate for this night")
+                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+            } else {
+                NightPulseChart(buckets: validHR, low: low,
+                                start: night.onsetDate, end: night.onsetDate.addingTimeInterval(span))
+                    .frame(height: 120)
+            }
         }
         // The curve itself is hidden from VoiceOver; the card says in words what it draws.
         .accessibilityElement(children: .ignore)

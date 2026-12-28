@@ -162,13 +162,11 @@ struct StrengthSessionDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                if NoopVisualStyle.skin == .forge {
-                    #if os(iOS)
-                    if nativeWorkout != nil || matchedRow != nil {
-                        ToolbarItem(placement: .topBarTrailing) { forgeActionsMenu }
-                    }
-                    #endif
+                #if os(iOS)
+                if NoopVisualStyle.skin == .forge, nativeWorkout != nil || matchedRow != nil {
+                    ToolbarItem(placement: .topBarTrailing) { forgeActionsMenu }
                 }
+                #endif
                 if !embedded {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
@@ -589,6 +587,13 @@ struct StrengthSessionDetailView: View {
             default: prefix = ""
             }
             if let reps = line.reps { return "\(prefix)\(formatted) × \(reps)" }
+            // A held or carried weight keeps its time or distance beside it.
+            if let seconds = line.durationS, seconds > 0 {
+                return "\(prefix)\(formatted) × " + String(localized: "\(Int(seconds)) s")
+            }
+            if let distance = line.distanceM, distance > 0 {
+                return "\(prefix)\(formatted) × " + String(format: "%.0f m", distance)
+            }
             return "\(prefix)\(formatted)"
         }
         if let reps = line.reps {
@@ -816,7 +821,7 @@ struct StrengthSessionDetailView: View {
             }
         } else if loadedHR, matchedRow?.avgHr == nil {
             NoopCard {
-                Label("No strap data covers this session — Hevy records the sets, not your heart rate.",
+                Label("No heart rate from the strap for this session.",
                       systemImage: "heart.slash")
                     .font(StrandFont.caption)
                     .foregroundStyle(StrandPalette.textTertiary)

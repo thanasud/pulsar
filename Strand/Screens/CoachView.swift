@@ -221,7 +221,8 @@ struct CoachView: View {
             if !coach.sending { coach.retireStaleConversationIfNeeded() }
         }
         .onDisappear {
-            if onClose != nil {
+            // The camera covers the whole chat, which also "disappears" it: that is not leaving a private chat.
+            if onClose != nil && !showCamera {
                 endPrivateChatIfNeeded()
             } else {
                 draft.save()

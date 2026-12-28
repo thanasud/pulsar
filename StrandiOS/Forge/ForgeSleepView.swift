@@ -125,6 +125,9 @@ struct ForgeSleepView: View {
         let offset: Int
         let day: String
         let dayCycle: String
+        /// The counters move before `refresh()` has filled these, so a read keyed on the counters alone keeps old rows.
+        let days: [DailyMetric]
+        let sleeps: [CachedSleepSession]
     }
 
     private var loadKey: SleepLoadKey {
@@ -137,7 +140,9 @@ struct ForgeSleepView: View {
             timeZone: TimeZone.current.identifier,
             offset: TimeZone.current.secondsFromGMT(),
             day: Repository.localDayKey(Date()),
-            dayCycle: UserDefaults.standard.string(forKey: DayCycleMode.storageKey) ?? ""
+            dayCycle: UserDefaults.standard.string(forKey: DayCycleMode.storageKey) ?? "",
+            days: repo.days,
+            sleeps: repo.sleeps
         )
     }
 
@@ -243,12 +248,14 @@ struct ForgeSleepView: View {
         }
         .task(id: loadKey) {
             guard isActive else { return }
-            let key = revision
             // The 400-day series reach further back than memory; they top the in-memory figures up and are read
             // beside the presentation, not after it.
             async let series = repo.exploreSeries(keys: ["sleep_performance", "sleep_consistency"],
                                                   source: Repository.whoopSource, days: 400)
-            if let p = try? await sleepStore.presentation(repo: repo, revision: key) {
+            // A refresh during the read refuses it, and may leave `loadKey` as it was: ask again under the new key.
+            for _ in 0..<3 where !Task.isCancelled {
+                let key = revision
+                guard let p = try? await sleepStore.presentation(repo: repo, revision: key) else { continue }
                 readPresentation = p
                 presentationRevision = key
                 nightOffset = min(nightOffset, max(p.groups.count - 1, 0))
@@ -256,6 +263,7 @@ struct ForgeSleepView: View {
                     didChooseInitialPage = true
                     page = Self.initialPage(latestWakeTs: p.model?.night.session.endTs, now: Date())
                 }
+                break
             }
             readDone = true
             let read = await series
@@ -277,6 +285,16 @@ struct ForgeSleepView: View {
             guard isActive else { return }
             let offset = nightOffset
             var next: Night?
+            // A sync that wrote nothing still moves the store's key (`refreshSeq`), and the store then refuses the old
+            // one, so the arrows stopped working: read under the current key first. Setting it restarts this task.
+            if offset > 0, presentationRevision != revision {
+                let key = revision
+                if let p = try? await sleepStore.presentation(repo: repo, revision: key) {
+                    readPresentation = p
+                    presentationRevision = key
+                    return
+                }
+            }
             if offset > 0, let presentation, let key = presentationRevision {
                 next = try? await sleepStore.night(offset: offset, presentation: presentation, repo: repo, revision: key)
                 // A newer tap or newer data has its own read coming; revert arrows if the revision moved mid-read.

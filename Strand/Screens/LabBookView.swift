@@ -897,6 +897,13 @@ struct LabBookView: View {
     private func delete(_ id: String) async {
         guard let store = await repo.storeHandle() else { return }
         _ = try? await store.deleteLabMarker(id: id)
+        // The iPhone design lists a blood-pressure pair under systolic only, so its diastolic goes with it.
+        if NoopVisualStyle.skin == .forge,
+           let gone = markers.first(where: { $0.id == id }), gone.markerKey == LabBookProjection.bpSystolicKey {
+            for partner in markers where partner.markerKey == LabBookProjection.bpDiastolicKey && partner.takenAt == gone.takenAt {
+                _ = try? await store.deleteLabMarker(id: partner.id)
+            }
+        }
         await repo.refresh()
         await load()
     }

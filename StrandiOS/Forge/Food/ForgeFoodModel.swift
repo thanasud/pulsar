@@ -405,6 +405,8 @@ final class ForgeFoodModel {
         let carbsPercent: Double
         let fatPercent: Double
         let dietPlanRaw: String
+        /// The weight goal moves the plan's calorie target (`planWithGoalWeight`).
+        let goalWeightKg: Double?
     }
     @ObservationIgnored private var lastLoadKey: LoadKey?
 
@@ -422,6 +424,8 @@ final class ForgeFoodModel {
         let carbsPercent: Double
         let fatPercent: Double
         let referencesEmpty: Bool
+        /// The week's report and the badges also read days other than the shown one.
+        let revisions: [Int]
     }
     @ObservationIgnored private var lastGoalPartsKey: GoalPartsKey?
 
@@ -430,7 +434,7 @@ final class ForgeFoodModel {
         let today = Repository.logicalDayKey(.now)
         let d = UserDefaults.standard
         let loadKey = LoadKey(
-            data: repo.reloadKey(.food, .energy, .body, .strength, .workouts, .profile, .daily),
+            data: repo.reloadKey(.food, .energy, .body, .strength, .workouts, .profile, .daily, .series),
             day: day,
             today: today,
             weightKg: profile.weightKg,
@@ -446,7 +450,8 @@ final class ForgeFoodModel {
             proteinPercent: d.double(forKey: FoodTargets.Keys.proteinPercent),
             carbsPercent: d.double(forKey: FoodTargets.Keys.carbsPercent),
             fatPercent: d.double(forKey: FoodTargets.Keys.fatPercent),
-            dietPlanRaw: d.string(forKey: DietPlan.storageKey) ?? ""
+            dietPlanRaw: d.string(forKey: DietPlan.storageKey) ?? "",
+            goalWeightKg: CoachGoalStore.shared.activeGoals.first { $0.kind == .weight }?.target
         )
         // Skip the full 30-day energy / 365-day strength / quality / nutrient reload when nothing
         // changed since the last visit (SP-6). The day summary itself is still cheap and keeps the
@@ -735,7 +740,8 @@ final class ForgeFoodModel {
             proteinPercent: d.double(forKey: FoodTargets.Keys.proteinPercent),
             carbsPercent: d.double(forKey: FoodTargets.Keys.carbsPercent),
             fatPercent: d.double(forKey: FoodTargets.Keys.fatPercent),
-            referencesEmpty: references.isEmpty
+            referencesEmpty: references.isEmpty,
+            revisions: store.dataRevisions.key(.food, .series)
         )
         // Only recompute notes, badges, and nutrient reports when their inputs moved (SP-6).
         if lastGoalPartsKey == key, dayNote != nil, (references.isEmpty || (nutrients != nil && dayNutrients != nil)) {

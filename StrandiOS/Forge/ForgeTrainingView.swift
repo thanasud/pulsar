@@ -262,7 +262,6 @@ struct ForgeTrainingView: View {
                 Text(open == 0 ? String(localized: "Every planned session done")
                                : String(localized: "\(open) of \(planned.count) planned sessions left"))
                     .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.tertiary)
             }
         }
     }
