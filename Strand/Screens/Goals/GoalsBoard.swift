@@ -367,7 +367,7 @@ struct GoalPhotoCard: View {
                     if let caption {
                         Text(caption)
                             .font(StrandFont.caption).foregroundStyle(StrandPalette.onDarkPrimary.opacity(0.75))
-                            .lineLimit(1)
+                            .lineLimit(2)
                     }
                 }
                 if let fraction {
