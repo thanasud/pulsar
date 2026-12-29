@@ -124,6 +124,8 @@ struct ForgeTodayView: View {
     @State private var asking: Set<String> = []
     /// Entries whose inline answer or explanation did not come back, with the question to ask again.
     @State private var inlineFailed: [String: String] = [:]
+    /// What a tagged answer under an entry did, for the line under the answers.
+    @State private var answerEffects: [String: (reply: String, easier: Bool)] = [:]
     @ObservedObject private var goalStore = CoachGoalStore.shared
     /// Today's goals for the one quiet goals line (decision 2 of 2026-12-17), as every small goal surface reads them.
     @ObservedObject private var goalTracking = GoalTrackingStore.shared
@@ -249,7 +251,6 @@ struct ForgeTodayView: View {
                     ForgeTodayDayCurve(day: Repository.logicalDay(Date()), marks: mealMarks)
                         .padding(.vertical, NoopMetrics.gap)
                     VStack(alignment: .leading, spacing: NoopMetrics.gap) {
-                        scoresSection
                         sections
                     }
                     .padding(.horizontal, NoopMetrics.todayMargin)
@@ -402,6 +403,7 @@ struct ForgeTodayView: View {
                              onProfile: onProfile) {
                 ForgeBellButton()
                 addMenu
+                ForgeCoachButton(page: .today, day: Repository.logicalDayKey(Date()))
             }
             if showsSearch {
                 ForgeTodaySearchField().padding(.horizontal, NoopMetrics.todayMargin)
@@ -462,25 +464,22 @@ struct ForgeTodayView: View {
 
     @ViewBuilder private var heroSection: some View {
         let hidden = adviceHidden
-        ForgeTodayHero(charge: snapshot.ringsReady ? snapshot.charge : .noData, ready: snapshot.ringsReady,
-                       tint: ForgeScoreTint.shown(.charge, score: chargeScore, style: ScoreRingStyle.resolve(ringStyleRaw)),
-                       headline: hidden ? nil : adviceHeadline,
-                       target: effortTarget.map { target in
-                           let text = ForgeToday.targetText(target, scale: effortScale)
-                           return String(localized: "\(DomainTheme.effort.productName) \(text.low) to \(text.high) fits")
-                       },
-                       onAdvice: { adviceOpen = true })
-        dayAnswer
-        if hidden && todayCardJustHidden { undoLine }
-    }
-
-    private var scoresSection: some View {
-        ForgeTodayScores(ready: snapshot.ringsReady, sleepScore: restScore, night: snapshot.sleepNight,
-                         carried: snapshot.restCaption, effort: snapshot.effortStored, target: effortTarget,
-                         scale: effortScale, ownCharge: snapshot.ringsReady ? snapshot.ownCharge : nil)
+        ForgeTodayAdvice(headline: hidden ? nil : adviceHeadline,
+                         target: effortTarget.map { target in
+                             let text = ForgeToday.targetText(target, scale: effortScale)
+                             return String(localized: "\(DomainTheme.effort.productName) \(text.low) to \(text.high) fits")
+                         },
+                         onAdvice: { adviceOpen = true })
+        ForgeTodayRings(ready: snapshot.ringsReady, charge: snapshot.ringsReady ? snapshot.charge : .noData,
+                        chargeTint: ForgeScoreTint.shown(.charge, score: chargeScore, style: ScoreRingStyle.resolve(ringStyleRaw)),
+                        sleepScore: restScore, night: snapshot.sleepNight, carried: snapshot.restCaption,
+                        effort: snapshot.effortStored, target: effortTarget, scale: effortScale,
+                        ownCharge: snapshot.ringsReady ? snapshot.ownCharge : nil)
             .onGeometryChange(for: Bool.self) { $0.frame(in: .named("forge-today")).maxY < 40 } action: { hidden in
                 withAnimation(.easeOut(duration: 0.2)) { scrollEdge.heroHidden = hidden }
             }
+        dayAnswer
+        if hidden && todayCardJustHidden { undoLine }
     }
 
     @ViewBuilder private var sections: some View {
@@ -605,13 +604,13 @@ struct ForgeTodayView: View {
     private var pinnedBar: some View {
         let rest = restScore
         return HStack(spacing: 16) {
+            pinnedValue(DomainTheme.rest.productName, rest.map { "\(Int($0.rounded()))" },
+                        ringDotTint(.rest, score: rest))
             pinnedValue(DomainTheme.charge.productName, chargeScore.map { "\(Int($0.rounded()))" },
                         ringDotTint(.charge, score: chargeScore))
             pinnedValue(DomainTheme.effort.productName,
                         snapshot.effortStored.map { ForgeToday.effortText($0, scale: effortScale) },
                         ringDotTint(.effort, score: effortScore))
-            pinnedValue(DomainTheme.rest.productName, rest.map { "\(Int($0.rounded()))" },
-                        ringDotTint(.rest, score: rest))
         }
         .padding(.horizontal, 16)
         .frame(height: 44)
@@ -1030,8 +1029,11 @@ struct ForgeTodayView: View {
 
     private func rate(_ entry: ForgeTimeline.Entry, origin: ForgeTimeline.CoachNote.Origin, _ value: Int) {
         guard let id = entry.sourceId else { return }
+        let given: Int? = rating(id) == value ? nil : value
         var lines = ratingsRaw.split(separator: "\n").map(String.init).filter { !$0.hasPrefix(id + ":") }
-        if rating(id) != value { lines.append("\(id):\(origin.rawValue):\(value)") }
+        if given != nil { lines.append("\(id):\(origin.rawValue):\(value)") }
+        // The coach reads it as it reads a rating given in the chat.
+        if let message = UUID(uuidString: id) { coach.rate(message, given) }
         ratingsRaw = lines.suffix(300).joined(separator: "\n")
         // A second thumbs down for a kind asks, once, whether to hear it less often. Nothing changes by itself.
         let downs = lines.filter { $0.hasSuffix(":\(origin.rawValue):-1") }.count
@@ -1284,7 +1286,8 @@ struct ForgeTodayView: View {
                     // Only what the coach offered with this note: a note that asks nothing offers nothing.
                     // The answer comes under the note, not in a chat the reader has to open.
                     ForEach(entry.replies, id: \.self) { reply in
-                        ForgeChip(title: reply) { answer(entry, reply) }
+                        let words = ForgeCoachNotes.spokenAnswer(reply).words
+                        if !words.isEmpty { ForgeChip(title: words) { answer(entry, reply) } }
                     }
                 }
                 ForgeChip(title: String(localized: "Reply"), systemImage: "square.and.pencil", prominent: true) {
@@ -1293,6 +1296,13 @@ struct ForgeTodayView: View {
                 thumbs(entry, origin: origin)
             }
             .padding(.top, 2)
+            // What a tap on a feeling did.
+            if let effect = answerEffects[entry.id] {
+                Text(effect.easier ? String(localized: "Saved. Today's advice is easier now.")
+                                   : String(localized: "Saved in your journal."))
+                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondaryOnPicture)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
@@ -1360,17 +1370,55 @@ struct ForgeTodayView: View {
 
     /// A reply chip: answered under the note when the coach can, else in the chat with the note in view.
     private func answer(_ entry: ForgeTimeline.Entry, _ reply: String) {
-        guard let id = entry.sourceId.flatMap(UUID.init(uuidString:)), coach.isConfigured, coach.dataConsent else {
-            focusNote(entry); onAsk(reply); return
-        }
+        let said = ForgeCoachNotes.spokenAnswer(reply)
+        let id = entry.sourceId.flatMap(UUID.init(uuidString:)).flatMap { coach.isConfigured && coach.dataConsent ? $0 : nil }
+        // Only an answer to a note of today says something about today.
+        let today = Repository.localDayKey(Date())
+        let feeling = Repository.localDayKey(entry.date) == today ? said.feeling : nil
+        if id == nil, feeling == nil { focusNote(entry); onAsk(said.words); return }
         inlineFailed[entry.id] = nil
-        asking.insert(entry.id)
+        if id != nil { asking.insert(entry.id) }
         Task {
-            let ok = await coach.answerInline(to: id, question: reply)
+            var easier: Bool?
+            if let feeling {
+                // "Try again" asks the same answer once more: what it did the first time still holds.
+                if let done = answerEffects[entry.id], done.reply == reply,
+                   DayFeelingStore.load(day: today) == feeling {
+                    easier = done.easier
+                } else {
+                    easier = await noteFeeling(feeling, day: today)
+                    answerEffects[entry.id] = (reply, easier == true)
+                }
+            }
+            guard let id else { focusNote(entry); onAsk(said.words); return }
+            let ok = await coach.answerInline(to: id, question: said.words, easier: easier)
             asking.remove(entry.id)
             if !ok { inlineFailed[entry.id] = reply }
             await load()
         }
+    }
+
+    /// Writes what a tagged answer says into the journal and the day's advice, and says whether the advice is
+    /// easier now. It does not wait for the coach.
+    private func noteFeeling(_ feeling: DayFeeling, day: String) async -> Bool {
+        if repo.trainingGuidance?.today != day { await repo.refreshTrainingGuidance() }
+        let before = repo.trainingGuidance?.advice
+        // A day already trained keeps its advice: "tired" goes into the journal only.
+        if !(feeling == .tired && before?.state == .done) { DayFeelingStore.save(feeling, day: day) }
+        if feeling == .sick {
+            // As the "Unwell" chip. The status is set here too, so the read below already sees it.
+            if let sick = ActivityStatus.settingSick(from: ActivityStatusStore.load()) { ActivityStatusStore.save(sick) }
+            log(.sick)
+        } else if let store = await repo.storeHandle() {
+            let logged = Repository.logicalDayKey(Date())
+            try? await JournalBook.answer(store: store, day: logged, id: "tiredness", answer: true,
+                                          scale: feeling == .tired ? 4 : 2)
+            repo.journalWritten(day: logged)
+        }
+        await repo.refreshTrainingGuidance()
+        await load()
+        guard let before, let after = repo.trainingGuidance?.advice else { return false }
+        return MorningAdvice.isEasier(after, than: before)
     }
 
     /// Questions asked under a note and the coach's answers, two sentences each; the chat has the rest.
@@ -1402,6 +1450,7 @@ struct ForgeTodayView: View {
                         Text("The coach did not answer. Try again.")
                             .font(ForgeFont.body)
                             .foregroundStyle(ForgeColor.secondaryOnPicture)
+                            .fixedSize(horizontal: false, vertical: true)
                         ForgeChip(title: String(localized: "Try again"), systemImage: "arrow.clockwise") {
                             answer(entry, question)
                         }
@@ -1462,6 +1511,7 @@ struct ForgeTodayView: View {
                                 Text("The coach did not answer. Try again.")
                                     .font(ForgeFont.body)
                                     .foregroundStyle(ForgeColor.secondaryOnPicture)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                             ForgeChip(title: inlineFailed[key] != nil ? String(localized: "Try again") : String(localized: "Explain this"),
                                       systemImage: inlineFailed[key] != nil ? "arrow.clockwise" : "sparkles") {
@@ -2422,20 +2472,7 @@ struct ForgeTodayView: View {
                     case .weeklyReview: origin = .weeklyReview
                     case .reply: continue
                     }
-                    // What the reader asked after this note and what the coach answered, until the coach
-                    // speaks up on its own again.
-                    var followUps: [ForgeTimeline.FollowUp] = []
-                    var j = index + 1
-                    let thread = conversation.messages
-                    while j < thread.count, !(thread[j].role == .assistant && thread[j].origin.isCoachInitiated) {
-                        if thread[j].role == .user, j + 1 < thread.count, thread[j + 1].role == .assistant,
-                           !explanationIds.contains(thread[j + 1].id.uuidString) {
-                            followUps.append(.init(question: thread[j].text, answer: thread[j + 1].text))
-                            j += 2
-                        } else {
-                            j += 1
-                        }
-                    }
+                    let followUps = ForgeTimeline.followUps(in: conversation.messages, of: index, skipping: explanationIds)
                     input.coach.append(.init(id: m.id.uuidString, date: m.date, text: m.text, origin: origin,
                                              workoutId: m.workoutId, replies: m.replies, basis: m.basis,
                                              followUps: followUps))
@@ -2890,6 +2927,8 @@ enum TodayCardHidden {
 /// rather than with yesterday's figures. The next read replaces every field.
 enum ForgeTodayRingsCache {
     static let key = "forge.today.ringsCache"
+    /// The rings have filled since the app started, so a page built again draws them as they are.
+    @MainActor static var played = false
 
     private struct Stored: Codable {
         var day: String
@@ -2901,13 +2940,32 @@ enum ForgeTodayRingsCache {
         var rest: Double?
         var restCaption: String?
         var effortStored: Double?
+        var night: StoredNight?
         var stateLine: String?
         var basisLine: String?
     }
 
+    /// What the Sleep ring reads of its night.
+    private struct StoredNight: Codable {
+        struct Run: Codable {
+            var stage: String
+            var start: Double
+            var end: Double
+        }
+        var start: Date
+        var end: Date
+        var asleepMinutes: Double
+        var runs: [Run]
+    }
+
     static func save(_ s: ForgeTodayView.Snapshot, day: String, defaults: UserDefaults = .standard) {
         var stored = Stored(day: day, chargeKind: "noData", chargePct: s.charge.pct, ownCharge: s.ownCharge, rest: s.rest,
-                            restCaption: s.restCaption, effortStored: s.effortStored, stateLine: s.stateLine,
+                            restCaption: s.restCaption, effortStored: s.effortStored,
+                            night: s.sleepNight.map { n in
+                                StoredNight(start: n.start, end: n.end, asleepMinutes: n.asleepMinutes,
+                                            runs: n.runs.map { .init(stage: $0.stage, start: $0.start, end: $0.end) })
+                            },
+                            stateLine: s.stateLine,
                             basisLine: s.basisLine)
         switch s.charge {
         case .scored: stored.chargeKind = "scored"
@@ -2934,6 +2992,11 @@ enum ForgeTodayRingsCache {
         s.restCaption = c.restCaption
         s.effortStored = c.effortStored
         s.effortDay = day
+        // The stage totals are not kept: only the rings read this night before the first read replaces it.
+        s.sleepNight = c.night.map { n in
+            ForgeRecentSleep.Night(start: n.start, end: n.end, asleepMinutes: n.asleepMinutes, deep: 0, rem: 0, light: 0,
+                                   awake: 0, runs: n.runs.map { .init(stage: $0.stage, start: $0.start, end: $0.end) })
+        }
         s.stateLine = c.stateLine
         s.basisLine = c.basisLine
         s.ringsReady = true

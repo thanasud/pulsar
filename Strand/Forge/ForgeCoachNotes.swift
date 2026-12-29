@@ -95,7 +95,8 @@ enum ForgeCoachNotes {
     static let repliesClause = """
     Only if your note asks the user something or offers a real choice, add a last line in exactly this form: \
     REPLIES: first answer | second answer. At most two answers of at most four words each, in the user's \
-    language. Otherwise leave that line out.
+    language. Otherwise leave that line out. When an answer says how the user feels, end that answer with one \
+    tag, [fresh], [tired] or [sick], written exactly so and not counted as a word. Other answers carry no tag.
     """
 
     /// Every note sits above figures the device fills in, so the words carry no figures of their own: a
@@ -176,7 +177,7 @@ enum ForgeCoachNotes {
         return """
         Write the way people talk in the reply language, in everyday words. When that language is not English, \
         use no English words at all, except the app's score names, written exactly as the app shows them: \
-        \(names).
+        \(names). The answer tags [fresh], [tired] and [sick] are never translated.
         """
     }
 
@@ -218,12 +219,31 @@ enum ForgeCoachNotes {
     /// Where the answer to "explain this" for one entry on one day is kept.
     static func explanationKey(_ key: String, day: String) -> String { "noop.forge.explain.\(day).\(key)" }
 
-    /// A reply chip under a note, answered under the note.
-    static func inlineAnswerInstruction(_ question: String) -> String {
-        """
-        The user answered your last note with: "\(question)". Reply to that in at most two short sentences, \
+    /// One stored answer as the reader sees it, and the feeling its tag names. Every surface shows `words`; a
+    /// bracket at the end that is no known tag (a translated one) is dropped and says nothing.
+    static func spokenAnswer(_ stored: String) -> (words: String, feeling: DayFeeling?) {
+        var words = stored.trimmingCharacters(in: .whitespacesAndNewlines)
+        var feeling: DayFeeling?
+        while let tag = words.range(of: #"\[[^\[\]]*\][\s.。!*_]*$"#, options: .regularExpression) {
+            let name = words[tag].dropFirst().prefix { $0 != "]" }.trimmingCharacters(in: .whitespaces)
+            feeling = feeling ?? DayFeeling(rawValue: name.lowercased())
+            words = String(words[..<tag.lowerBound])
+                .trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "*_")))
+        }
+        return (words, feeling)
+    }
+
+    /// A reply chip under a note, answered under the note. `easier` is nil for an answer without a feeling, else
+    /// whether the app made today's advice easier because of it. `note` is the note's headline: a newer one may stand after it.
+    static func inlineAnswerInstruction(_ question: String, to note: String? = nil, easier: Bool? = nil) -> String {
+        let done = easier.map {
+            $0 ? " The app has noted how the user said they feel, and today's advice is easier now."
+                : " The app has noted how the user said they feel."
+        } ?? ""
+        return """
+        The user answered your \(note.map { "note \"\($0)\"" } ?? "last note") with: "\(question)". Reply to that in at most two short sentences, \
         under 35 words, in the user's language. Read data with the tools if you need it; never invent a \
-        figure. No greeting, no list, no dashes.
+        figure. No greeting, no list, no dashes.\(done)
 
         \(voiceClause)
         """
@@ -272,7 +292,7 @@ enum ForgeCoachNotes {
             .trimmingCharacters(in: CharacterSet(charactersIn: "*_"))
         let answers = line.dropFirst("REPLIES:".count).split(separator: "|")
             .map { $0.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "*_"))) }
-            .filter { !$0.isEmpty }
+            .filter { !spokenAnswer($0).words.isEmpty }
         let text = lines.joined(separator: "\n")
             .replacingOccurrences(of: "\n\n\n", with: "\n\n")
             .trimmingCharacters(in: .whitespacesAndNewlines)

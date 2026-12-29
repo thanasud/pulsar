@@ -232,7 +232,8 @@ enum TrainingGuidanceReader {
             recovery: recovery, strengthBand: strengthBand, cardioBand: cardioBand,
             plannedToday: planned.plannedTitle != nil, behindGoal: behind,
             ateTooLittle: food.ateTooLittle, trainedToday: trainedToday,
-            safetyStop: safety.stop, noPush: safety.noPush || comeback.lightWeek)
+            safetyStop: safety.stop, noPush: safety.noPush || comeback.lightWeek,
+            feltTired: DayFeelingStore.load(day: today, defaults: defaults) == .tired)
         // The first ready advice holds for the day (Q15).
         let stored = TrainingGuidanceAdviceStore.loadRecord(day: today, defaults: defaults)
         let given = stored?.advice

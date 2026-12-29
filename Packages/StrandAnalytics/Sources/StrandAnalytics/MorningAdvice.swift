@@ -30,6 +30,8 @@ public enum AdviceReason: String, Sendable, Codable, Equatable {
     case illness
     case strainedRecovery
     case lowCharge
+    /// The wearer said today that they feel tired.
+    case feltTired
     case strengthWellAbove
     case cardioWellAbove
     /// Both lanes well above usual: easy for both.
@@ -80,15 +82,17 @@ public struct MorningAdviceInput: Equatable, Sendable {
     public var safetyStop: Bool
     /// The safety layer holds pushing back (pregnancy, postpartum, RED-S): never "push".
     public var noPush: Bool
+    /// The wearer answered today that they feel tired.
+    public var feltTired: Bool
 
     public init(charge: Double?, night: AdviceNight, unwell: Bool = false, recovery: RecoveryState = .unknown,
                 strengthBand: RelativeLoadBand? = nil, cardioBand: RelativeLoadBand? = nil,
                 plannedToday: Bool = false, behindGoal: Bool = false, ateTooLittle: Bool = false,
-                trainedToday: Bool = false, safetyStop: Bool = false, noPush: Bool = false) {
+                trainedToday: Bool = false, safetyStop: Bool = false, noPush: Bool = false, feltTired: Bool = false) {
         self.charge = charge; self.night = night; self.unwell = unwell; self.recovery = recovery
         self.strengthBand = strengthBand; self.cardioBand = cardioBand; self.plannedToday = plannedToday
         self.behindGoal = behindGoal; self.ateTooLittle = ateTooLittle; self.trainedToday = trainedToday
-        self.safetyStop = safetyStop; self.noPush = noPush
+        self.safetyStop = safetyStop; self.noPush = noPush; self.feltTired = feltTired
     }
 }
 
@@ -145,7 +149,7 @@ public enum MorningAdvice {
     public static let highCharge = 67.0
 
     /// The day's advice. The first rule that applies decides (Q22):
-    /// 0. a warning sign is open (`TrainingSafety`): rest; 1. unwell: rest; 2. recovery strained while a lane is well above usual: rest; 3. Charge under 34: easy;
+    /// 0. a warning sign is open (`TrainingSafety`): rest; 1. unwell: rest; 2. recovery strained while a lane is well above usual: rest; 3. Charge under 34: easy; then, the wearer feels tired: easy, with the target one band lower;
     /// 4. one lane well above usual: easy for that lane, the other stays free; 5. a planned session: steady,
     /// shorter or lighter at a middle Charge; 6. behind the goal with Charge from 67, recovery not strained:
     /// push; 7. otherwise steady. Without a measured night the advice never pushes and never calls the wearer recovered.
@@ -165,6 +169,8 @@ public enum MorningAdvice {
             (stance, reason) = (.rest, .strainedRecovery)
         } else if let c = chargeKnown, c < lowCharge {
             (stance, reason) = (.easy, .lowCharge)
+        } else if input.feltTired {
+            (stance, reason) = (.easy, .feltTired)
         } else if input.cardioBand == .muchHigher && input.strengthBand != .muchHigher {
             (stance, reason) = (.easy, .cardioWellAbove); limited = .cardio
         } else if input.strengthBand == .muchHigher && input.cardioBand != .muchHigher {
@@ -184,8 +190,10 @@ public enum MorningAdvice {
         } else {
             (stance, reason) = (.steady, .steady)
         }
+        // Feeling tired takes the target one band down from Charge's own, so the day asks for less at a middle Charge too.
+        let bandCharge = reason == .feltTired ? chargeKnown.map { $0 < highCharge ? 0 : lowCharge } : chargeKnown
         return MorningAdviceReading(stance: stance, reason: reason, state: state, limitedLane: limited,
-                                    effortBand21: effortBand(stance: stance, charge: chargeKnown),
+                                    effortBand21: effortBand(stance: stance, charge: bandCharge),
                                     ateTooLittle: input.ateTooLittle)
     }
 
@@ -203,7 +211,28 @@ public enum MorningAdvice {
         // otherwise point at a note that is no longer there (two readouts of one fact, simulator pass 2026-11-30).
         if given.reason == .safety && computed.reason != .safety { return computed }
         if given.reason == .noNight && computed.reason != .noNight { return computed }
+        // What the wearer says they feel is a new fact too, and taking it back returns to the computed advice. A
+        // given rest day stays one.
+        if computed.reason == .feltTired && given.reason != .feltTired && given.stance != .rest { return computed }
+        if given.reason == .feltTired && computed.reason != .feltTired { return computed }
         return given.with(state: computed.state)
+    }
+
+    /// Whether `after` asks for less than `before`, as far as the screen can say it: not while the night is awaited.
+    public static func isEasier(_ after: MorningAdviceReading, than before: MorningAdviceReading) -> Bool {
+        func rank(_ stance: AdviceStance) -> Int {
+            switch stance {
+            case .rest: return 0
+            case .easy: return 1
+            case .steady: return 2
+            case .push: return 3
+            }
+        }
+        guard after.state != .waitingForNight else { return false }
+        if rank(after.stance) != rank(before.stance) { return rank(after.stance) < rank(before.stance) }
+        if let now = after.effortBand21, let was = before.effortBand21, now != was { return now.upperBound < was.upperBound }
+        // Easy for one lane only became easy for both.
+        return before.limitedLane != nil && after.limitedLane == nil
     }
 
     /// Whether a session planned for the advice's day goes against it (Q28): anything above easy on a rest day, a

@@ -29,10 +29,11 @@ struct ForgeTodayDayCurve: View {
     }
 
     /// The same in every state, so the page never jumps.
-    private static let height: CGFloat = 150
+    private static let height: CGFloat = 180
     private static let symbolRow: CGFloat = 22
     private static let hourRow: CGFloat = 20
     private static let inset: CGFloat = 20
+    private static let edgeRoom: CGFloat = 14
     private static let step = 300
     /// The line breaks where more than 15 minutes are missing.
     private static let maxMissing = 900
@@ -199,7 +200,8 @@ struct ForgeTodayDayCurve: View {
         let top: CGFloat = 6
         let span = curve.window.upperBound - curve.window.lowerBound
         let range = curve.values.upperBound - curve.values.lowerBound
-        func x(_ time: Double) -> CGFloat { CGFloat((time - curve.window.lowerBound) / span) * width }
+        // Clear of both edges, so neither the night's start nor the bedtime line is cut off.
+        func x(_ time: Double) -> CGFloat { edgeRoom + CGFloat((time - curve.window.lowerBound) / span) * (width - 2 * edgeRoom) }
         func y(_ bpm: Double) -> CGFloat { base - CGFloat((bpm - curve.values.lowerBound) / range) * (base - top) }
         func line(_ from: CGPoint, _ to: CGPoint) -> Path {
             Path { $0.move(to: from); $0.addLine(to: to) }

@@ -4,108 +4,23 @@ import StrandDesign
 import StrandAnalytics
 import StrandCore
 
-// The head of Today (design A, 13.5.0): Recovery large with the day's advice beside it, the Sleep and Strain card, the
-// advice sheet, the list at the foot and the search field. Every figure is handed in by `ForgeTodayView`.
+// The head of Today: the day's advice, the three rings (owner, 2026-12-29), the advice sheet, the list at the foot and
+// the search field. Every figure is handed in by `ForgeTodayView`.
 //
 // Analysis migration required: no (display only).
 
-/// Recovery as one large figure, the day's advice and the Strain range that fits beside it.
-struct ForgeTodayHero: View {
-    let charge: ChargeDisplay
-    /// The scores are read, or known from the last visit.
-    let ready: Bool
-    let tint: Color
+/// The day's advice and the Strain range that fits, above the rings.
+struct ForgeTodayAdvice: View {
     let headline: String?
     let target: String?
     let onAdvice: () -> Void
-    /// The room the advice asks for beside the figure; without it, it goes under it.
-    @ScaledMetric(relativeTo: .headline) private var adviceWidth: CGFloat = 170
-
-    private var band: String? {
-        charge.pct.map { ChargeBand.of(score: $0).word.lowercased(with: AppLanguage.activeLocale) }
-    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            name
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 16) {
-                    score
-                    advice.frame(idealWidth: adviceWidth, maxWidth: .infinity, alignment: .leading)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    score
-                    advice
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var name: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 8) {
-                Circle().fill(tint).frame(width: 10, height: 10)
-                Text(verbatim: DomainTheme.charge.productName).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
-                if let band {
-                    Text(verbatim: band).font(.system(.headline, weight: .regular)).foregroundStyle(ForgeColor.secondary)
-                }
-            }
-            if let night = charge.carriedCaption {
-                Text(verbatim: night).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-            }
-        }
-        // Read as part of the figure's own sentence.
-        .accessibilityHidden(true)
-    }
-
-    private var score: some View {
-        NavigationLink(value: ForgeRoute.charge) {
-            figure.frame(minHeight: 100, alignment: .leading).contentShape(Rectangle())
-        }
-        .buttonStyle(LiquidPressStyle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(Text(verbatim: DomainTheme.charge.productName))
-        .accessibilityValue(Text(verbatim: spoken))
-        .accessibilityHint(Text("Opens the trend and readings"))
-    }
-
-    @ViewBuilder private var figure: some View {
-        if let lines = charge.emptyRingLines, ready {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: lines.title).font(.system(.title, design: .rounded, weight: .semibold))
-                    .foregroundStyle(ForgeColor.text)
-                Text(verbatim: lines.subtitle).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
-            }
-        } else if ready && charge.pct == nil {
-            Text("No data yet").font(.system(.title2, design: .rounded, weight: .semibold))
-                .foregroundStyle(ForgeColor.secondary)
-        } else {
-            // Before the first read a placeholder of the figure's own size, so nothing moves when it arrives.
-            Text(verbatim: charge.pct.map { "\(Int($0.rounded()))" } ?? "00")
-                .font(.system(size: 88, weight: .semibold, design: .rounded)).monospacedDigit()
-                .foregroundStyle(ForgeColor.text)
-                .lineLimit(1).fixedSize()
-                .redacted(reason: ready ? [] : .placeholder)
-        }
-    }
-
-    private var spoken: String {
-        guard ready else { return String(localized: "loading") }
-        guard let pct = charge.pct else {
-            return charge.emptyRingLines.map { "\($0.title), \($0.subtitle)" } ?? String(localized: "no data yet")
-        }
-        return [String(localized: "\(Int(pct.rounded())) percent"), band, charge.carriedCaption]
-            .compactMap { $0 }.joined(separator: ", ")
-    }
-
-    @ViewBuilder private var advice: some View {
         if headline != nil || target != nil {
             VStack(alignment: .leading, spacing: 2) {
                 if let headline {
                     Button(action: onAdvice) {
-                        Text(verbatim: headline).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
+                        Text(verbatim: headline).font(.system(.title3, weight: .semibold)).foregroundStyle(ForgeColor.text)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(minHeight: NoopButtonMetrics.minHitTarget, alignment: .bottomLeading)
@@ -118,17 +33,22 @@ struct ForgeTodayHero: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
 
-/// The Sleep and Strain rows under the day's curve.
-struct ForgeTodayScores: View {
+/// Sleep, Recovery and Strain as three equal rings that fill with their score, in places that never change. Each opens
+/// its page. The lines fill once per start of the app and move when a score changes; nothing repeats and nothing is
+/// blurred.
+struct ForgeTodayRings: View {
     let ready: Bool
+    let charge: ChargeDisplay
+    let chargeTint: Color
     let sleepScore: Double?
     /// The night the Sleep score describes, when it is stored.
     let night: ForgeRecentSleep.Night?
-    /// Whose night a carried score is.
+    /// Whose night a carried Sleep score is.
     let carried: String?
     /// Stored scale (0 to 100), as the target.
     let effort: Double?
@@ -137,59 +57,131 @@ struct ForgeTodayScores: View {
     /// Today's own Recovery, for the Strain page.
     let ownCharge: Double?
 
-    var body: some View {
-        VStack(spacing: 0) {
-            sleep
-            Divider().overlay(ForgeColor.separator).padding(.leading, 16)
-            strain
-        }
-        .forgeCard(radius: ForgeRadius.card, padding: 0)
-    }
+    @State private var width = UIScreen.main.bounds.width - 2 * NoopMetrics.todayMargin
+    @State private var laid = ForgeTodayNightParts()
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var sleep: some View {
-        let score = sleepScore.map { "\(Int($0.rounded()))" }
-        let detail = [night.map { Self.duration($0.asleepMinutes) },
-                      sleepScore.map { ForgeToday.restWord($0).lowercased(with: AppLanguage.activeLocale) }]
-            .compactMap { $0 }.joined(separator: ", ")
-        return NavigationLink(value: ForgeRoute.rest(sleepScore, carriedCaption: carried)) {
-            row(name: DomainTheme.rest.productName, detail: detail, note: carried, value: score) {
-                if let night, night.runs.count > 1 {
-                    ForgeTodayNightStrip(runs: night.runs)
-                } else if let night, night.deep + night.rem + night.light + night.awake > 0 {
-                    ForgeStageStrip(deep: night.deep, rem: night.rem, light: night.light, awake: night.awake)
-                } else {
-                    Capsule().fill(ForgeColor.fill).frame(height: 8)
+    var body: some View {
+        let diameter = min(width, 420) * 0.285
+        let stacked = typeSize.isAccessibilitySize
+        let row = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+        // The night both scores stand on is said once under the row, not twice in a narrow column.
+        let shared = carried != nil && carried == charge.carriedCaption ? carried : nil
+        VStack(spacing: 4) {
+            row {
+                cell(DomainTheme.rest.productName, value: sleepScore.map { "\(Int($0.rounded()))" }, diameter: diameter,
+                     note: sleepNote, spoken: sleepWord == sleepNote ? nil : sleepWord, night: carried, showsNight: shared == nil,
+                     route: ForgeRoute.rest(sleepScore, carriedCaption: carried)) {
+                    ForgeTodayRing(state: state(sleepScore), tint: ForgeColor.rest,
+                                   parts: laid.parts(for: night?.runs ?? []))
+                }
+                if !stacked { Spacer(minLength: 4) }
+                cell(DomainTheme.charge.productName, value: charge.pct.map { "\(Int($0.rounded()))" },
+                     diameter: diameter, note: chargeNote, spoken: nil,
+                     night: charge.carriedCaption, showsNight: shared == nil, route: ForgeRoute.charge) {
+                    ForgeTodayRing(state: state(charge.pct), tint: chargeTint,
+                                   cuts: [MorningAdvice.lowCharge / 100, MorningAdvice.highCharge / 100])
+                }
+                if !stacked { Spacer(minLength: 4) }
+                cell(DomainTheme.effort.productName, value: effort.map { ForgeToday.effortText($0, scale: scale) },
+                     diameter: diameter, note: strainNote, spoken: targetWords, night: nil,
+                     route: ForgeRoute.effort(stored: effort, charge: ownCharge)) {
+                    let band = target.map { min(1, $0.lowerBound / 100)...min(1, $0.upperBound / 100) }
+                    ForgeTodayRing(state: state(effort), tint: ForgeColor.effort,
+                                   cuts: band.map { [$0.lowerBound, $0.upperBound] } ?? [], band: band)
                 }
             }
+            if let shared {
+                Text(verbatim: shared).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: 420)
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private func state(_ score: Double?) -> ForgeTodayRingState {
+        guard ready else { return .loading }
+        return score.map { .value($0 / 100) } ?? .empty
+    }
+
+    private func cell<Ring: View>(_ name: String, value: String?, diameter: CGFloat, note: String?, spoken: String?,
+                                  night: String?, showsNight: Bool = true, route: ForgeRoute,
+                                  @ViewBuilder ring: () -> Ring) -> some View {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 6))
+        return NavigationLink(value: route) {
+            layout {
+                ring()
+                    .frame(width: diameter, height: diameter)
+                    .overlay {
+                        VStack(spacing: 0) {
+                            Text(verbatim: value ?? (ready ? "–" : " "))
+                                .font(.system(size: diameter * 0.33, weight: .semibold, design: .rounded)).monospacedDigit()
+                                .foregroundStyle(ForgeColor.text)
+                                .lineLimit(1).minimumScaleFactor(0.6)
+                            if !typeSize.isAccessibilitySize {
+                                Text(verbatim: name).font(.system(size: max(12, diameter * 0.1), weight: .medium))
+                                    .foregroundStyle(ForgeColor.secondary)
+                                    .lineLimit(1).minimumScaleFactor(0.8)
+                            }
+                        }
+                        .padding(.horizontal, diameter * 0.17)
+                    }
+                VStack(alignment: stacked ? .leading : .center, spacing: 0) {
+                    if stacked {
+                        Text(verbatim: name).font(ForgeFont.caption.weight(.semibold)).foregroundStyle(ForgeColor.text)
+                    }
+                    ForEach([note, showsNight ? night : nil].compactMap { $0 }, id: \.self) { line in
+                        Text(verbatim: line).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    }
+                }
+                .multilineTextAlignment(stacked ? .leading : .center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: stacked ? nil : diameter)
+                .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(LiquidPressStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(Text(verbatim: DomainTheme.rest.productName))
-        .accessibilityValue(Text(verbatim: spoken(score, detail, carried)))
+        .accessibilityLabel(Text(verbatim: name))
+        .accessibilityValue(Text(verbatim: ready
+            ? [value ?? String(localized: "no data yet"), note, spoken, night].compactMap { $0 }.joined(separator: ", ")
+            : String(localized: "loading")))
+        .accessibilityHint(Text("Opens the trend and readings"))
     }
 
-    private var strain: some View {
-        let score = effort.map { ForgeToday.effortText($0, scale: scale) }
-        let detail = strainDetail
-        let range = target.map { t -> String in
+    private var sleepWord: String? {
+        sleepScore.map { ForgeToday.restWord($0).lowercased(with: AppLanguage.activeLocale) }
+    }
+
+    /// The hours slept, or the word for the score while the night itself is not stored.
+    private var sleepNote: String? {
+        guard sleepScore != nil else { return nil }
+        guard let night else { return sleepWord }
+        let total = Int(night.asleepMinutes.rounded())
+        return String(localized: "\(total / 60) h \(total % 60) min")
+    }
+
+    private var chargeNote: String? {
+        guard ready else { return nil }
+        guard let pct = charge.pct else { return charge.emptyRingLines.map { "\($0.title), \($0.subtitle)" } }
+        return ChargeBand.of(score: pct).word.lowercased(with: AppLanguage.activeLocale)
+    }
+
+    private var targetWords: String? {
+        target.map { t in
             let text = ForgeToday.targetText(t, scale: scale)
             return String(localized: "\(DomainTheme.effort.productName) \(text.low) to \(text.high) fits")
         }
-        return NavigationLink(value: ForgeRoute.effort(stored: effort, charge: ownCharge)) {
-            row(name: DomainTheme.effort.productName, detail: detail, note: nil, value: score) {
-                ForgeTodayStrainBar(effort: effort, target: target)
-            }
-        }
-        .buttonStyle(LiquidPressStyle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(Text(verbatim: DomainTheme.effort.productName))
-        .accessibilityValue(Text(verbatim: spoken(score, detail, range)))
     }
 
-    private var strainDetail: String {
-        guard let effort, let target else { return "" }
+    private var strainNote: String? {
+        guard let effort, let target else { return nil }
         switch ForgeToday.position(effortStored: effort, target: target) {
         case .inside: return String(localized: "within target")
         case .above: return String(localized: "above target")
@@ -203,102 +195,166 @@ struct ForgeTodayScores: View {
             return String(localized: "\(left) to go")
         }
     }
+}
 
-    private static func duration(_ minutes: Double) -> String {
-        let total = Int(minutes.rounded())
-        return String(localized: "\(total / 60) h \(total % 60) min")
+/// What one ring has to draw: nothing read yet, no score, or a score as a part of the circle.
+private enum ForgeTodayRingState: Equatable {
+    case loading, empty, value(Double)
+}
+
+/// The night's stages as parts of the whole night, stretches under ten minutes joined to their neighbours. Kept for the
+/// runs they were laid out from, so that happens once per change of the night.
+private final class ForgeTodayNightParts {
+    struct Part {
+        let stage: String
+        /// Where the stretch ends, as a part of the night.
+        let end: Double
     }
 
-    private func spoken(_ score: String?, _ detail: String, _ note: String?) -> String {
-        guard ready else { return String(localized: "loading") }
-        let parts = [score ?? String(localized: "no data yet"), detail, note ?? ""]
-        return parts.filter { !$0.isEmpty }.joined(separator: ", ")
-    }
+    private var runs: [StageRunSmoothing.Run] = []
+    private var parts: [Part] = []
 
-    private func row<Bar: View>(name: String, detail: String, note: String?, value: String?,
-                                @ViewBuilder bar: () -> Bar) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(verbatim: name).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
-                        Text(verbatim: detail).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                    }
-                    if let note {
-                        Text(verbatim: note).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                    }
-                }
-                Spacer(minLength: 4)
-                Text(verbatim: value ?? (ready ? "–" : "00"))
-                    .font(ForgeFont.figure(24)).foregroundStyle(ForgeColor.text)
-                    .redacted(reason: ready ? [] : .placeholder)
-            }
-            bar()
+    func parts(for new: [StageRunSmoothing.Run]) -> [Part] {
+        guard new != runs else { return parts }
+        runs = new
+        let smooth = StageRunSmoothing.smooth(new, minDuration: 600)
+        guard let start = smooth.first?.start, let end = smooth.map(\.end).max(), end > start else {
+            parts = []
+            return parts
         }
-        .padding(16)
-        .contentShape(Rectangle())
+        parts = smooth.map { Part(stage: $0.stage, end: ($0.end - start) / (end - start)) }
+        return parts
     }
 }
 
-/// The night's stages in the order they came, one bar.
-private struct ForgeTodayNightStrip: View {
-    private let runs: [StageRunSmoothing.Run]
+/// One score's ring: fills from nothing the first time after the app starts, then moves from the old score to the new.
+private struct ForgeTodayRing: View {
+    let state: ForgeTodayRingState
+    let tint: Color
+    var parts: [ForgeTodayNightParts.Part] = []
+    var cuts: [Double] = []
+    var band: ClosedRange<Double>? = nil
 
-    init(runs: [StageRunSmoothing.Run]) { self.runs = StageRunSmoothing.smooth(runs, minDuration: 90) }
+    /// Nil when the score itself is drawn; 0 until the first fill.
+    @State private var shown: Double? = ForgeTodayRingsCache.played ? nil : 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let value: Double? = if case .value(let v) = state { min(1, max(0, v)) } else { nil }
+        let drawn = value.map { shown ?? $0 } ?? 0
+        ForgeTodayRingLine(fraction: drawn, whole: value ?? 0, state: state, tint: tint, parts: parts, cuts: cuts,
+                           band: band)
+            .animation(value == nil || reduceMotion ? nil : .easeOut(duration: 0.8), value: drawn)
+            // A score that arrives after loading or "no data" is a new drawing, so it does not fill a second time.
+            .id(value != nil || !ForgeTodayRingsCache.played)
+            .transition(.identity)
+            .onChange(of: value, initial: true) { _, new in
+                guard new != nil else { return }
+                shown = nil
+                ForgeTodayRingsCache.played = true
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// A line of one width on a track of the same width, cut by small gaps: the night into its stages, Recovery at its
+/// bands, Strain at the ends of the range that fits.
+private struct ForgeTodayRingLine: View, Animatable {
+    var fraction: Double
+    /// The score the line is moving to, which the night's stages are scaled to.
+    let whole: Double
+    let state: ForgeTodayRingState
+    let tint: Color
+    let parts: [ForgeTodayNightParts.Part]
+    let cuts: [Double]
+    let band: ClosedRange<Double>?
+
+    var animatableData: Double {
+        get { fraction }
+        set { fraction = newValue }
+    }
 
     var body: some View {
         Canvas { context, size in
-            guard let start = runs.first?.start, let end = runs.map(\.end).max(), end > start else { return }
-            for run in runs {
-                guard let color = Self.color(run.stage) else { continue }
-                let x = CGFloat((run.start - start) / (end - start)) * size.width
-                let width = max(2, CGFloat((run.end - run.start) / (end - start)) * size.width - 1)
-                context.fill(Path(roundedRect: CGRect(x: x, y: 0, width: width, height: size.height),
-                                  cornerRadius: min(2, width / 2)), with: .color(color))
+            let side = min(size.width, size.height)
+            let width = side * 0.086
+            let radius = (side - width) / 2
+            let centre = CGPoint(x: size.width / 2, y: size.height / 2)
+            let length = 2 * .pi * radius
+            let gap = side * 0.019 / length
+            /// How far a cut has to stay from a round end.
+            let clear = width / 2 / length + gap / 2
+            let value = fraction > 0.004 ? min(1, fraction) : 0
+            let scored = state != .loading && state != .empty
+
+            func angle(_ at: Double) -> Angle { .radians(at * 2 * .pi - .pi / 2) }
+            /// From `a` to `b` of the circle, with a round end where asked.
+            func piece(_ a: Double, _ b: Double, roundStart: Bool = false, roundEnd: Bool = false) -> Path {
+                func point(_ at: Double) -> CGPoint {
+                    CGPoint(x: centre.x + radius * cos(angle(at).radians), y: centre.y + radius * sin(angle(at).radians))
+                }
+                var path = Path()
+                path.addArc(center: centre, radius: radius + width / 2, startAngle: angle(a), endAngle: angle(b), clockwise: false)
+                if roundEnd {
+                    path.addArc(center: point(b), radius: width / 2, startAngle: angle(b), endAngle: angle(b) + .degrees(180), clockwise: false)
+                }
+                path.addArc(center: centre, radius: radius - width / 2, startAngle: angle(b), endAngle: angle(a), clockwise: true)
+                if roundStart {
+                    path.addArc(center: point(a), radius: width / 2, startAngle: angle(a) - .degrees(180), endAngle: angle(a), clockwise: false)
+                }
+                path.closeSubpath()
+                return path
             }
-        }
-        .frame(height: 8)
-    }
 
-    private static func color(_ stage: String) -> Color? {
-        switch stage {
-        case "awake", "wake": return StrandPalette.sleepStageColor(.awake)
-        case "rem": return StrandPalette.sleepStageColor(.rem)
-        case "light": return StrandPalette.sleepStageColor(.light)
-        case "deep": return StrandPalette.sleepStageColor(.deep)
-        default: return nil
-        }
-    }
-}
-
-/// Strain so far over the whole scale, with the range that fits marked.
-private struct ForgeTodayStrainBar: View {
-    let effort: Double?
-    let target: ClosedRange<Double>?
-
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            ZStack(alignment: .leading) {
-                Capsule().fill(ForgeColor.fill).frame(height: 8)
-                if let target {
-                    Rectangle().fill(ForgeColor.effort.opacity(ForgeOpacity.band))
-                        .frame(width: w * (target.upperBound - target.lowerBound) / 100, height: 8)
-                        .offset(x: w * target.lowerBound / 100)
-                }
-                if let effort, effort > 0 {
-                    Capsule().fill(ForgeColor.effort).frame(width: max(8, w * min(effort, 100) / 100), height: 8)
-                }
-                if let target {
-                    ForEach([target.lowerBound, target.upperBound], id: \.self) { bound in
-                        Capsule().fill(ForgeColor.effort).frame(width: 2, height: 16)
-                            .offset(x: min(w - 2, w * bound / 100))
+            // The track.
+            let kept = scored ? cuts.filter { cut in
+                cut > gap && cut < 1 - gap && (value == 0 || (cut > clear && abs(cut - value) > clear))
+            } : []
+            var spans: [(Double, Double)] = [(0, 1)]
+            if let first = kept.first {
+                spans = zip(kept, kept.dropFirst() + [first + 1]).map { ($0 + gap / 2, $1 - gap / 2) }
+                for (a, b) in spans where b > a { context.fill(piece(a, b), with: .color(ForgeColor.fill)) }
+            } else {
+                let inset = width / 2
+                context.stroke(Path(ellipseIn: CGRect(x: centre.x - radius, y: centre.y - radius, width: 2 * radius, height: 2 * radius)),
+                               with: .color(ForgeColor.fill),
+                               style: StrokeStyle(lineWidth: width, dash: state == .empty ? [inset * 0.5, inset] : []))
+            }
+            // The range that fits: the track's grey laid on twice more.
+            if scored, let band {
+                for (a, b) in spans {
+                    for turn in [0.0, 1.0] {
+                        let low = max(a, band.lowerBound + turn), high = min(b, band.upperBound + turn)
+                        guard high > low else { continue }
+                        for _ in 0..<2 { context.fill(piece(low, high), with: .color(ForgeColor.fill)) }
                     }
                 }
             }
-            .frame(height: 16)
+
+            // The score.
+            guard value > 0 else { return }
+            let borders = parts.isEmpty ? cuts : parts.dropLast().map { $0.end * whole }
+            let edges = [0] + borders.filter { $0 > clear && $0 < value - clear } + [value]
+            for i in 0..<(edges.count - 1) {
+                let first = i == 0, last = i == edges.count - 2
+                let a = edges[i] + (first ? 0 : gap / 2), b = edges[i + 1] - (last ? 0 : gap / 2)
+                guard b > a else { continue }
+                let middle = (edges[i] + edges[i + 1]) / 2
+                let stage = parts.first { middle < $0.end * whole }?.stage ?? parts.last?.stage
+                let path = piece(a, b, roundStart: first, roundEnd: last)
+                for shade in shades(stage) { context.fill(path, with: .color(shade)) }
+            }
         }
-        .frame(height: 16)
+    }
+
+    /// The line's colour; in the night, darker for deep sleep, lighter for REM and faint while awake.
+    private func shades(_ stage: String?) -> [Color] {
+        switch stage {
+        case "deep": [tint, .black.opacity(0.38)]
+        case "rem": [tint, .white.opacity(0.5)]
+        case "awake", "wake": [tint.opacity(0.35)]
+        default: [tint]
+        }
     }
 }
 

@@ -32,7 +32,7 @@ enum TrainingGuidanceText {
         switch advice.reason {
         case .safety: return String(localized: "Rest today and have it checked")
         case .illness, .strainedRecovery: return String(localized: "Recover today")
-        case .lowCharge, .bothWellAbove: return String(localized: "Take it easy today")
+        case .lowCharge, .feltTired, .bothWellAbove: return String(localized: "Take it easy today")
         case .cardioWellAbove: return String(localized: "Strength rather than cardio today")
         case .strengthWellAbove: return String(localized: "Cardio rather than strength today")
         case .planned: return String(localized: "Your plan fits today")
@@ -69,6 +69,8 @@ enum TrainingGuidanceText {
             return String(localized: "You trained a lot more than usual and your body hasn't caught up. A rest day gives it the time.")
         case .lowCharge:
             return String(localized: "Your body hasn't fully recovered yet. A walk does you good, the hard session can wait until tomorrow.")
+        case .feltTired:
+            return String(localized: "You said you feel tired. An easier day gives you time to recover.")
         case .strengthWellAbove:
             return String(localized: "Your muscles have already had a lot to do this week. An easy round of cardio keeps you moving and gives them time.")
         case .cardioWellAbove:

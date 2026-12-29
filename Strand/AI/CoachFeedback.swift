@@ -89,14 +89,16 @@ enum CoachFeedbackText {
 extension AICoachEngine {
     /// Rate a reply (1 helpful, -1 not, nil clears): kept on the message, and in the conversation ledger as the
     /// wearer's verdict on what the message is about, which the learned page lists and the next prompt reads.
+    /// The message may sit in any conversation (a note rated on Today); the active chat stays the active one.
     func rate(_ messageID: UUID, _ value: Int?) {
-        guard let idx = messages.firstIndex(where: { $0.id == messageID && $0.role == .assistant }) else { return }
-        var msgs = messages
-        msgs[idx] = msgs[idx].rated(value)
-        messages = msgs
+        func matches(_ m: ChatMessage) -> Bool { m.id == messageID && m.role == .assistant }
+        guard let thread = conversations.first(where: { $0.messages.contains(where: matches) }),
+              let idx = thread.messages.firstIndex(where: matches) else { return }
+        let rated = thread.messages[idx].rated(value)
+        updateConversation(thread.id) { $0.messages[idx] = rated }
         // A private chat leaves no trace, its ratings included.
-        guard activeConversation?.isPrivate != true else { return }
-        let topic = CoachFeedbackTopic.of(msgs[idx], chatTopic: activeConversation?.topic)
+        guard !thread.isPrivate else { return }
+        let topic = CoachFeedbackTopic.of(rated, chatTopic: thread.topic)
         let verdict: ConversationFeedback.Verdict? = value.map { $0 > 0 ? .helpful : .notHelpful }
         Task { @MainActor in
             guard let store = await repo.storeHandle() else { return }

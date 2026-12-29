@@ -291,17 +291,14 @@ enum CoreCoach {
             for conversation in coach.conversations {
                 let thread = conversation.messages
                 for (index, m) in thread.enumerated() where m.role == .assistant && m.origin.isCoachInitiated && m.date >= cutoff {
-                    var followUps: [FollowUp] = []
-                    var j = index + 1
-                    while j < thread.count, !(thread[j].role == .assistant && thread[j].origin.isCoachInitiated) {
-                        if thread[j].role == .user, j + 1 < thread.count, thread[j + 1].role == .assistant {
-                            followUps.append(FollowUp(question: thread[j].text, answer: thread[j + 1].text)); j += 2
-                        } else { j += 1 }
-                    }
+                    let followUps = ForgeTimeline.followUps(in: thread, of: index)
+                        .map { FollowUp(question: $0.question, answer: $0.answer) }
                     let split = ForgeTimeline.splitNote(m.text)
                     notes.append(Note(id: m.id.uuidString, date: m.date.timeIntervalSince1970, origin: m.origin.rawValue,
                                       kicker: split.kicker, headline: split.headline, body: split.body, workoutId: m.workoutId,
-                                      basis: m.basis, replies: m.replies, followUps: followUps,
+                                      basis: m.basis,
+                                      replies: m.replies.map { ForgeCoachNotes.spokenAnswer($0).words }.filter { !$0.isEmpty },
+                                      followUps: followUps,
                                       read: {
                                           var seen = Set<String>()
                                           return (m.toolsUsed.map {

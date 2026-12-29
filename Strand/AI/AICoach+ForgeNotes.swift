@@ -143,15 +143,16 @@ extension AICoachEngine {
     /// question is stored as the reader's turn, the answer as the coach's reply, so both show under the note
     /// and in the chat. Figures in the answer pass the same guard as the notes.
     @discardableResult
-    func answerInline(to noteId: UUID, question: String) async -> Bool {
+    func answerInline(to noteId: UUID, question: String, easier: Bool? = nil) async -> Bool {
         guard CoachFeaturePrefs.isEnabled, isConfigured, dataConsent else { return false }
         if sending && !liveTurnAsked { supersedeUnaskedTurn() }
         guard !sending, focusConversation(containing: noteId) else { return false }
+        let note = messages.first { $0.id == noteId }.map { ForgeTimeline.splitNote($0.text).headline }
         let userMessage = ChatMessage(role: .user, text: question)
         appendMessage(userMessage)
         noteTurn = true
         defer { noteTurn = false }
-        let spoke = await runSeededTurnCancellable(instruction: ForgeCoachNotes.inlineAnswerInstruction(question),
+        let spoke = await runSeededTurnCancellable(instruction: ForgeCoachNotes.inlineAnswerInstruction(question, to: note, easier: easier),
                                                    prefix: "", stampKey: ForgeCoachNotes.lastInlineAnswerKey,
                                                    origin: .reply, asked: true)
         if !spoke {

@@ -45,6 +45,22 @@ enum ForgeTimeline {
         let answer: String
     }
 
+    /// What the reader asked after the note at `index` and what the coach answered, until the coach speaks up on its
+    /// own again. An answer tapped under an older note stands under that note: its chips hold the words.
+    static func followUps(in thread: [ChatMessage], of index: Int, skipping: Set<String> = []) -> [FollowUp] {
+        func isNote(_ i: Int) -> Bool { thread[i].role == .assistant && thread[i].origin.isCoachInitiated }
+        func offers(_ i: Int, _ words: String) -> Bool {
+            thread[i].replies.contains { $0.hasPrefix(words) && ForgeCoachNotes.spokenAnswer($0).words == words }
+        }
+        return thread.indices.dropFirst(index + 1).dropLast().compactMap { j in
+            guard thread[j].role == .user, thread[j + 1].role == .assistant, !isNote(j + 1),
+                  !skipping.contains(thread[j + 1].id.uuidString) else { return nil }
+            let notes = thread.indices[..<j].filter(isNote)
+            guard index == notes.last(where: { offers($0, thread[j].text) }) ?? notes.last else { return nil }
+            return FollowUp(question: thread[j].text, answer: thread[j + 1].text)
+        }
+    }
+
     struct Workout: Equatable {
         let id: String
         let start: Date

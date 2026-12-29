@@ -138,8 +138,13 @@ extension Repository {
             input = .init(sessions: sessions, resolution: await cardioLoads(for: sessions), strength: await strength)
         }
         let momentsBefore = TrainingMoments.today(Repository.localDayKey(Date()))
+        let feeling = DayFeelingStore.load(day: Repository.localDayKey(Date()))
         let snapshot = await TrainingGuidanceReader.read(reader: reader, days: days, options: options, precomputed: input)
         guard !Task.isCancelled else { return }
+        // The wearer said how they feel while this read ran: its answer is already old, so read once more.
+        if DayFeelingStore.load(day: Repository.localDayKey(Date())) != feeling {
+            return await refreshTrainingGuidance(precomputed: precomputed)
+        }
         // After a data refresh (`precomputed`) an identical answer is not published again: that would redraw every
         // observer of the repository. A new moment counts as a change, Momentum reads it with the guidance. After
         // the wearer's own change it is always published, since a screen may show the setting itself.
