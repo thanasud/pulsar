@@ -11,22 +11,29 @@ import StrandCore
 
 /// The day's advice and the Strain range that fits, above the rings.
 struct ForgeTodayAdvice: View {
-    let headline: String?
+    let line: TodayLine?
     let target: String?
     let onAdvice: () -> Void
 
     var body: some View {
-        if headline != nil || target != nil {
+        if line != nil || target != nil {
             VStack(alignment: .leading, spacing: 2) {
-                if let headline {
+                if let line {
                     Button(action: onAdvice) {
-                        Text(verbatim: headline).font(.system(.title3, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(minHeight: NoopButtonMetrics.minHitTarget, alignment: .bottomLeading)
-                            .contentShape(Rectangle())
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: line.text).font(.system(.title3, weight: .semibold)).foregroundStyle(ForgeColor.text)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if let by = line.by {
+                                Text("Quote of the day: \(by)").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                            }
+                        }
+                        .frame(minHeight: NoopButtonMetrics.minHitTarget, alignment: .bottomLeading)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .contentTransition(.opacity)
+                    .animation(.easeOut(duration: 0.3), value: line)
                 }
                 if let target {
                     Text(verbatim: target).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)

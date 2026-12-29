@@ -464,12 +464,15 @@ struct ForgeTodayView: View {
 
     @ViewBuilder private var heroSection: some View {
         let hidden = adviceHidden
-        ForgeTodayAdvice(headline: hidden ? nil : adviceHeadline,
-                         target: effortTarget.map { target in
-                             let text = ForgeToday.targetText(target, scale: effortScale)
-                             return String(localized: "\(DomainTheme.effort.productName) \(text.low) to \(text.high) fits")
-                         },
-                         onAdvice: { adviceOpen = true })
+        // The line follows the time of day, so it looks at the clock by itself; nothing else is drawn again for it.
+        TimelineView(.everyMinute) { clock in
+            ForgeTodayAdvice(line: hidden ? nil : todayLine(at: clock.date),
+                             target: effortTarget.map { target in
+                                 let text = ForgeToday.targetText(target, scale: effortScale)
+                                 return String(localized: "\(DomainTheme.effort.productName) \(text.low) to \(text.high) fits")
+                             },
+                             onAdvice: { adviceOpen = true })
+        }
         ForgeTodayRings(ready: snapshot.ringsReady, charge: snapshot.ringsReady ? snapshot.charge : .noData,
                         chargeTint: ForgeScoreTint.shown(.charge, score: chargeScore, style: ScoreRingStyle.resolve(ringStyleRaw)),
                         sleepScore: restScore, night: snapshot.sleepNight, carried: snapshot.restCaption,
@@ -1678,7 +1681,23 @@ struct ForgeTodayView: View {
         }
     }
 
-    /// The advice's headline beside the score; without an advice, the first notice the sheet holds.
+    /// What stands above the rings (`TodayLine`); the sheet behind it keeps the advice in its own words.
+    private func todayLine(at now: Date) -> TodayLine? {
+        guard let advice = repo.trainingGuidance?.advice else { return adviceHeadline.map { TodayLine(text: $0) } }
+        return TodayLine.resolve(.init(
+            now: now, advice: advice, recovery: snapshot.ringsReady ? snapshot.ownCharge : nil,
+            sleep: snapshot.restCaption == nil ? restScore : nil, strain: snapshot.effortStored, target: effortTarget,
+            woke: snapshot.sleepNight?.end, bedtime: ForgeToday.plannedBedtime(now: now),
+            earlierRecovery: {
+                let known = Dictionary(repo.days.suffix(30).map { ($0.day, $0.recovery) }, uniquingKeysWith: { $1 })
+                let today = Repository.logicalDay(now)
+                return (1...13).map { back in
+                    Calendar.current.date(byAdding: .day, value: -back, to: today).flatMap { known[Repository.localDayKey($0)] ?? nil }
+                }
+            }))
+    }
+
+    /// The advice's headline; without an advice, the first notice the sheet holds.
     private var adviceHeadline: String? {
         repo.trainingGuidance.map { TrainingGuidanceText.headline($0.advice) } ?? sheetNotices.first?.notice.headline
     }
