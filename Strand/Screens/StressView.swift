@@ -882,7 +882,8 @@ struct StressView: View {
                         height: NoopMetrics.chartHeight,
                         valueFormat: { stressLevelText($0) },
                         accessibilityLabel: String(localized: "Stress trend"),
-                        yDomain: 0...yTop
+                        yDomain: 0...yTop,
+                        zoomable: true, history: model.fullTrend
                     )
                 } footer: {
                     ChartFooter([

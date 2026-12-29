@@ -23,10 +23,12 @@ struct SleepHRChart: View {
     let selectedStage: SleepStage?
     /// Clock-time formatter for the hover readout; callers pass their axis formatter so both agree.
     let timeFormatter: DateFormatter
+    /// Onset and wake in seconds after the onset, when only a part of the night is on screen; nil draws them at the edges.
+    var edges: [TimeInterval]? = nil
+    /// Set while a finger rests on the line and reads it.
+    var held: Binding<Bool> = .constant(false)
 
     @State private var hoverX: CGFloat? = nil
-    /// True while a touch scrub is engaged, so the engage haptic fires once per scrub (iPhone only).
-    @State private var scrubEngaged = false
 
     var body: some View {
         let nightStartTs = night.onsetDate.timeIntervalSince1970
@@ -120,7 +122,7 @@ struct SleepHRChart: View {
                                style: StrokeStyle(lineWidth: 1.6, lineJoin: .round))
                 }
                 // Dashed onset/wake rules (WHOOP's sleep-window markers).
-                for x in [CGFloat(0.75), size.width - 0.75] {
+                for x in edges?.map({ CGFloat(($0 - origin) / span) * size.width }) ?? [CGFloat(0.75), size.width - 0.75] {
                     var rule = Path()
                     rule.move(to: CGPoint(x: x, y: 0)); rule.addLine(to: CGPoint(x: x, y: size.height))
                     ctx.stroke(rule, with: .color(StrandPalette.textTertiary.opacity(0.5)),
@@ -183,35 +185,10 @@ struct SleepHRChart: View {
             #if os(iOS)
             // The pointer hover above never fires under a finger, so on the iPhone the readout was out of
             // reach. Touch and hold pins the same crosshair under the finger and dragging moves it, as the
-            // Today pulse chart does (`OverviewHRChart.touchScrubGesture`); the hold keeps a plain swipe
+            // Today pulse chart does (`chartHoldToRead`); the hold keeps a plain swipe
             // scrolling the page.
-            .gesture(touchScrubGesture)
+            .chartHoldToRead(true, reading: held) { hoverX = $0 }
             #endif
         }
     }
-
-    #if os(iOS)
-    private var touchScrubGesture: some Gesture {
-        LongPressGesture(minimumDuration: 0.25, maximumDistance: 8)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
-            .onChanged { value in
-                guard case .second(true, let drag) = value else { return }
-                if !scrubEngaged {
-                    scrubEngaged = true
-                    StrandHaptic.selection.play()
-                }
-                if let drag {
-                    var tx = Transaction()
-                    tx.disablesAnimations = true
-                    withTransaction(tx) { hoverX = drag.location.x }
-                }
-            }
-            .onEnded { _ in
-                scrubEngaged = false
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                withTransaction(tx) { hoverX = nil }
-            }
-    }
-    #endif
 }

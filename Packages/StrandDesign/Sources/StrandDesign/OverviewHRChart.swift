@@ -143,9 +143,6 @@ public struct OverviewHRChart: View {
     }
 
     @State private var hoverX: CGFloat? = nil
-    /// The zoom window captured at the start of a magnify/drag gesture, so the gesture is applied
-    /// against a stable anchor instead of compounding each frame.
-    @State private var gestureAnchorDomain: ClosedRange<Date>? = nil
     #if os(iOS)
     /// True while a touch scrub is engaged (the hold completed). Only used to fire the engage haptic
     /// exactly once per scrub — the sequenced gesture can report `.second(true, nil)` more than once.
@@ -231,6 +228,11 @@ public struct OverviewHRChart: View {
     private var xDomain: ClosedRange<Date> {
         // Deep Timeline: the bound zoom window wins over everything (it's what gestures drive).
         if let zoomDomain, zoomDomain.upperBound > zoomDomain.lowerBound { return zoomDomain }
+        return homeDomain
+    }
+
+    /// The window without a zoom.
+    private var homeDomain: ClosedRange<Date> {
         if let xRange, xRange.upperBound > xRange.lowerBound { return xRange }
         let lo = points.first?.date ?? Date(timeIntervalSince1970: 0)
         let hi = points.last?.date ?? lo.addingTimeInterval(3600)
@@ -240,10 +242,7 @@ public struct OverviewHRChart: View {
     /// The hard clamp a zoom/pan window may never escape: the caller-supplied bounds, else the data extent.
     private var zoomClampBounds: ClosedRange<Date> {
         if let zoomBounds, zoomBounds.upperBound > zoomBounds.lowerBound { return zoomBounds }
-        if let xRange, xRange.upperBound > xRange.lowerBound { return xRange }
-        let lo = points.first?.date ?? Date(timeIntervalSince1970: 0)
-        let hi = points.last?.date ?? lo.addingTimeInterval(3600)
-        return hi > lo ? lo...hi : lo...lo.addingTimeInterval(3600)
+        return homeDomain
     }
 
     private func clampX(_ d: Date) -> Date {
@@ -429,37 +428,14 @@ public struct OverviewHRChart: View {
         }
     }
 
-    #if os(iOS)
-    /// Touch-and-hold-then-drag scrub (#979 spin-off). The stationary hold (0.25 s within 8 pt) is the
-    /// gate that separates scrubbing from the pan drag (min 6 pt) and pinch that own immediate movement.
-    /// LongPressGesture reports no location, so the crosshair appears from the drag phase's coordinates —
-    /// in practice the first micro-movement of a held finger, which is immediate; the engage haptic marks
-    /// the mode switch the instant the hold lands. Drives the SAME `hoverX` the Mac pointer hover drives,
-    /// so the readout (crosshair + dot + tooltip) is byte-identical across input methods.
-    private var touchScrubGesture: some Gesture {
-        LongPressGesture(minimumDuration: 0.25, maximumDistance: 8)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
-            .onChanged { value in
-                guard case .second(true, let drag) = value else { return }
-                if !scrubEngaged {
-                    scrubEngaged = true
-                    StrandHaptic.selection.play()
-                }
-                if let drag {
-                    // Non-animating transaction, same reason as hover (TrendChart #104 flicker).
-                    var tx = Transaction()
-                    tx.disablesAnimations = true
-                    withTransaction(tx) { hoverX = drag.location.x }
-                }
-            }
-            .onEnded { _ in
-                scrubEngaged = false
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                withTransaction(tx) { hoverX = nil }
-            }
+    /// A finger rests on the graph and reads it, so a drag must not slide the window as well (#1342).
+    private var scrubHeld: Bool {
+        #if os(iOS)
+        scrubEngaged
+        #else
+        false
+        #endif
     }
-    #endif
 
     // MARK: Body
 
@@ -485,10 +461,19 @@ public struct OverviewHRChart: View {
         .chartXAxis {
             // Manual ticks chosen by visible span (6h down to 1min), matching Android chartTimeTicks.
             // Swift Charts' .automatic(desiredCount:) doesn't guarantee per-minute ticks at deep zoom.
-            AxisMarks(values: xTicks) { _ in
+            let ticks = xTicks
+            let labels = zoomBounds == nil ? nil : ChartTickLabels(ticks, window: xDomain)
+            AxisMarks(values: ticks) { value in
                 AxisGridLine().foregroundStyle(StrandPalette.hairline.opacity(0.4))
-                AxisValueLabel().foregroundStyle(StrandPalette.textTertiary)
-                    .font(StrandFont.footnote)
+                if let labels {
+                    if let date = value.as(Date.self), let format = labels.format(date) {
+                        AxisValueLabel(format: format).foregroundStyle(StrandPalette.textTertiary)
+                            .font(StrandFont.footnote)
+                    }
+                } else {
+                    AxisValueLabel().foregroundStyle(StrandPalette.textTertiary)
+                        .font(StrandFont.footnote)
+                }
             }
         }
         .chartYAxis {
@@ -526,48 +511,17 @@ public struct OverviewHRChart: View {
                 // affordance; cf. CompareView's touch-scrub note). Touch-and-hold claims the touch for
                 // scrubbing, then dragging moves the crosshair; lift clears it. Gating behind the hold is
                 // what keeps zoom/pan untouched: an immediate drag exceeds the hold's max distance and
-                // still pans (ZoomPanModifier), pinch still zooms, double-tap still resets. `.subviews`
-                // masks the gesture entirely on the call sites that don't opt in.
-                .gesture(touchScrubGesture, including: (touchScrub && showsHover) ? .all : .subviews)
+                // still pans (`chartZoom`), pinch still zooms, double-tap still resets.
+                .chartHoldToRead(touchScrub && showsHover, reading: $scrubEngaged) { hoverX = $0 }
                 #endif
             }
         }
         .frame(height: height)
-        // Zoom/pan: active whenever a zoom binding is supplied (the Deep Timeline and the Today HR chart).
-        // Every other call site passes the default `.constant(nil)`, so those static charts keep their exact
-        // gestures. The modifier itself reads Reduce Motion, so the double-tap reset snaps when it's on.
-        // #829 follow-up: keyed on `zoomBounds` (the stable "a zoom binding was supplied" discriminator the
-        // init comment names, set once by the two zooming call sites, nil everywhere else), NOT on the live
-        // `zoomDomain`, which is nil until the user first zooms, so keying on it left the gestures unmounted
-        // in exactly the state where the first pinch has to land. `apply` below normalises a window that
-        // covers the full clamp bounds back to nil, so an un-zoomed drag (a pan of the whole day into
-        // itself) never flips the hint/Reset row into its "Zoomed in" state.
-        .modifier(ZoomPanModifier(
-            isActive: zoomBounds != nil,
-            scrubActive: {
-                #if os(iOS)
-                scrubEngaged
-                #else
-                false
-                #endif
-            },
-            isZoomed: { zoomDomain != nil },
-            current: { xDomain },
-            bounds: zoomClampBounds,
-            anchor: $gestureAnchorDomain,
-            apply: { newDomain in
-                zoomDomain = (newDomain.lowerBound <= zoomClampBounds.lowerBound
-                              && newDomain.upperBound >= zoomClampBounds.upperBound) ? nil : newDomain
-            },
-            reset: { zoomDomain = nil },
-            zoom: { base, scale, frac, bounds in Self.zoomed(base, scale: scale, anchorFraction: frac, bounds: bounds) },
-            pan: { base, dx, plotWidth, bounds in
-                // Map a horizontal drag (points) to seconds across the current visible span.
-                let span = base.upperBound.timeIntervalSince1970 - base.lowerBound.timeIntervalSince1970
-                let secPerPoint = plotWidth > 0 ? span / Double(plotWidth) : 0
-                return Self.panned(base, deltaSeconds: -dx * secPerPoint, bounds: bounds)
-            }
-        ))
+        // Zoom and pan only where a zoom binding is supplied (the full-day page). Keyed on `zoomBounds`, which the call site
+        // sets once, NOT on the live `zoomDomain`, which is nil until the first pinch: keying on that left the gestures
+        // unmounted in exactly the state where the first pinch has to land (#829).
+        .chartZoom($zoomDomain, home: homeDomain, bounds: zoomClampBounds, minSpan: Self.minZoomSpan,
+                   held: scrubHeld, enabled: zoomBounds != nil)
         // Collapse the Charts marks into ONE meaningful VoiceOver element with a summary, instead of
         // letting VoiceOver walk every line/area/rule/rect mark as a separate, contextless axis value
         // (matches the sibling TrendChart). The only datum affordance otherwise is hover, which is
@@ -680,6 +634,33 @@ public func chartTimeTicks(start: Date, end: Date, calendar: Calendar = .current
     return out
 }
 
+/// What stands under each tick of a window that may cross midnight. Swift Charts writes day and hour under every tick
+/// then ("28 Dec at 06"), which prints them over each other. Here midnight carries the day, the ticks between carry the
+/// hour, and beyond a day and a half only the days are written. A label stands to the right of its tick, so the last
+/// stretch of the window has no room for one.
+struct ChartTickLabels {
+    private let crosses: Bool
+    private let daysOnly: Bool
+    private let hours: Date.FormatStyle
+    private let roomUntil: Date
+    private let calendar: Calendar
+
+    init(_ ticks: [Date], window: ClosedRange<Date>, calendar: Calendar = .current) {
+        self.calendar = calendar
+        roomUntil = window.upperBound.addingTimeInterval(-0.12 * window.upperBound.timeIntervalSince(window.lowerBound))
+        let first = ticks.first ?? .distantPast, last = ticks.last ?? .distantPast
+        crosses = !calendar.isDate(first, inSameDayAs: last)
+        daysOnly = last.timeIntervalSince(first) > 36 * 3_600
+        hours = ticks.allSatisfy { calendar.component(.minute, from: $0) == 0 } ? .dateTime.hour() : .dateTime.hour().minute()
+    }
+
+    func format(_ tick: Date) -> Date.FormatStyle? {
+        guard tick <= roomUntil else { return nil }
+        if crosses, calendar.startOfDay(for: tick) == tick { return .dateTime.day().month(.abbreviated) }
+        return daysOnly ? nil : hours
+    }
+}
+
 // MARK: - Marker chrome
 
 /// Sport glyph in a tinted badge, anchored above a workout's HR peak.
@@ -731,91 +712,6 @@ private struct SleepBandLabel: View {
         .background(NoopPanelSurface(cornerRadius: 6, elevated: true, surfaceOpacity: 0.92))
         .fixedSize()
         .allowsHitTesting(false)
-    }
-}
-
-// MARK: - Zoom / pan gesture host
-//
-// Kept as a standalone modifier so the chart body stays readable and so the platform split (pinch on
-// iOS, scroll-to-zoom on macOS; drag-pan on both) lives in one place. No-op when `isActive` is false.
-
-private struct ZoomPanModifier: ViewModifier {
-    let isActive: Bool
-    /// #1342: true while a touch scrub is engaged, so the pan drag is masked off (`.subviews`) and can't
-    /// ALSO slide the window sideways out from under the crosshair. Always false on macOS (no touch scrub).
-    let scrubActive: () -> Bool
-    /// True while the window is zoomed in (a reset is meaningful). Read at double-tap time so a tap on the
-    /// already-full-day chart does nothing rather than re-triggering a no-op animation.
-    let isZoomed: () -> Bool
-    let current: () -> ClosedRange<Date>
-    let bounds: ClosedRange<Date>
-    @Binding var anchor: ClosedRange<Date>?
-    let apply: (ClosedRange<Date>) -> Void
-    /// Drop the zoom window back to the full extent (sets the bound `zoomDomain` to nil).
-    let reset: () -> Void
-    let zoom: (ClosedRange<Date>, Double, Double, ClosedRange<Date>) -> ClosedRange<Date>
-    let pan: (ClosedRange<Date>, CGFloat, CGFloat, ClosedRange<Date>) -> ClosedRange<Date>
-
-    @State private var plotWidth: CGFloat = 1
-    // Reduce Motion: the reset snaps instantly when on, otherwise it eases out (the gesture frames
-    // themselves are never animated, per the per-frame apply below, so only the reset honours this).
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// Reset the window, snapping when Reduce Motion is on and easing otherwise.
-    private func resetZoom() {
-        guard isZoomed() else { return }
-        withAnimation(NoopMotion.gated(StrandMotion.interactive, reduced: reduceMotion)) { reset() }
-    }
-
-    func body(content: Content) -> some View {
-        guard isActive else { return AnyView(content) }
-        // #1342: 10 pt (not 6) so the pan can't start inside the scrub long-press's 8 pt hold window —
-        // the 6–8 pt overlap band is what let a held-then-dragged finger begin panning during a scrub.
-        // Only lock into panning on a clearly horizontal drag so vertical page scrolling never pans/zooms.
-        let drag = DragGesture(minimumDistance: 10)
-            .onChanged { value in
-                if anchor == nil {
-                    guard abs(value.translation.width) > abs(value.translation.height) * 1.2 else { return }
-                    anchor = current()
-                }
-                guard let base = anchor else { return }
-                apply(pan(base, value.translation.width, plotWidth, bounds))
-            }
-            .onEnded { _ in anchor = nil }
-
-        let magnify = MagnificationGesture()
-            .onChanged { scale in
-                let base = anchor ?? current()
-                if anchor == nil { anchor = base }
-                // Pinch zooms about the window centre (we don't get a focal point from MagnificationGesture).
-                apply(zoom(base, Double(scale), 0.5, bounds))
-            }
-            .onEnded { _ in anchor = nil }
-
-        // Double-tap anywhere on the plot resets to the full window: the discoverable "back out" affordance
-        // both platforms share (alongside the explicit Reset button the host shows). It does NOT add an
-        // accessibility action: the chart collapses to one labelled VoiceOver element with a static value, so
-        // a hidden tap gesture here is invisible to VoiceOver and never steals its double-tap-to-activate.
-        let doubleTapReset = TapGesture(count: 2).onEnded { resetZoom() }
-
-        let measured = content.background(
-            GeometryReader { geo in
-                Color.clear.onAppear { plotWidth = geo.size.width }
-                    .onChangeCompat(of: geo.size.width) { plotWidth = $0 }
-            }
-        )
-
-        #if os(macOS)
-        // macOS has no pinch in this context; drag pans. Scroll-to-zoom is handled by the Deep Timeline
-        // host's scroll modifier (it owns the NSEvent monitor); here we wire pan + the double-tap reset.
-        return AnyView(measured.gesture(drag).simultaneousGesture(doubleTapReset))
-        #else
-        // #1342: mask the pan off while a scrub is engaged so a horizontal scrub no longer ALSO slides
-        // the window (the pan is `.simultaneous`, so it otherwise co-recognises alongside the scrub).
-        return AnyView(measured.gesture(magnify)
-            .simultaneousGesture(drag, including: scrubActive() ? .subviews : .all)
-            .simultaneousGesture(doubleTapReset))
-        #endif
     }
 }
 

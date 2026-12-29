@@ -816,7 +816,7 @@ struct StrengthSessionDetailView: View {
                                    dateFormat: { $0.formatted(.dateTime.hour().minute().locale(AppClock.formattingLocale)) },
                                    accessibilityLabel: String(localized: "Heart rate during the session"),
                                    // The session's own window: on the day's axis the curve sat squeezed at its edge.
-                                   workoutTimeAxis: sessionWindow)
+                                   workoutTimeAxis: sessionWindow, zoomable: true)
                     }
                 }
             }

@@ -62,6 +62,11 @@ struct FullDayChartView: View {
     @State private var metricUnsupported = false
 
     @State private var series: Repository.TimelineSeries = .empty
+    /// The window `series` was read for.
+    @State private var seriesWindow: ClosedRange<Date>?
+    /// The three days a pinch or a drag can reach, in ten-minute steps. They fill in what `series` does not hold yet, so a
+    /// graph that is pinched out never stands empty while the wider window is read.
+    @State private var rough: [TrendPoint] = []
     // #979 spin-off — day annotations, mirroring the classic Today's Overview HR markers: the main
     // night's band (labelled with its duration) and each workout's sport glyph. Day-scoped facts, so
     // they're loaded per shown day (NOT per zoom window — the chart clamps them into the visible
@@ -126,6 +131,16 @@ struct FullDayChartView: View {
             zone = .current
         }
         .task(id: taskKey) { await reload() }
+        .task(id: "\(metric.rawValue)|\(Int(dayStart.timeIntervalSince1970))") {
+            rough = []
+            // After the day itself is on screen, and not for a signal that is only passed by.
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            let read = await repo.timelineSeries(metric: metric, from: Int(panBounds.lowerBound.timeIntervalSince1970),
+                                                 to: Int(panBounds.upperBound.timeIntervalSince1970), targetPoints: 432)
+            guard !Task.isCancelled else { return }
+            rough = read.points
+        }
         .task(id: annotationKey) { await reloadAnnotations() }
         .task { await landOnLatestDayIfNeeded() }
         .task(id: "\(metric.rawValue)|\(repo.deviceId)") { await resolveMetricUnsupported() }   // #623
@@ -295,16 +310,26 @@ struct FullDayChartView: View {
     /// domain AND gridlines (which plot the raw value, not `format`'s output) need the converted number,
     /// not just the readout label. The timeline series is the ABSOLUTE skin temp (`skinTempCelsius`), so
     /// the absolute °C→°F conversion (×9/5 + 32) is the right one here — not a deviation rescale.
-    private var displayPoints: [TrendPoint] {
-        guard metric == .skinTemp, temperatureUnit == .fahrenheit else { return series.points }
-        return series.points.map {
-            TrendPoint(date: $0.date, value: UnitFormatter.celsiusToFahrenheit($0.value))
-        }
+    private var displayPoints: [TrendPoint] { shown(series.points) }
+
+    /// `displayPoints`, with the rough line where the visible window is not read yet.
+    private var chartPoints: [TrendPoint] {
+        guard let seriesWindow else { return displayPoints }
+        let window = visibleWindow
+        return shown(rough.filter { $0.date >= window.lowerBound && $0.date < seriesWindow.lowerBound })
+            + displayPoints
+            + shown(rough.filter { $0.date > seriesWindow.upperBound && $0.date <= window.upperBound })
+    }
+
+    private func shown(_ points: [TrendPoint]) -> [TrendPoint] {
+        guard metric == .skinTemp, temperatureUnit == .fahrenheit else { return points }
+        return points.map { TrendPoint(date: $0.date, value: UnitFormatter.celsiusToFahrenheit($0.value)) }
     }
 
     private var chart: some View {
-        OverviewHRChart(
-            points: displayPoints,
+        let points = chartPoints
+        return OverviewHRChart(
+            points: points,
             // #979 spin-off — the same sleep-band + workout-glyph layers the classic Today feeds. Passed
             // on EVERY metric track (they're time annotations, so "when was I asleep / training" reads
             // against skin temp or HRV just as it does against HR); the glyph anchors at the shown
@@ -314,7 +339,7 @@ struct FullDayChartView: View {
             gradient: gradientFor(metric),
             // Heart rate on the one pulse scale (blue at rest to red in zone 5), like every pulse curve.
             pulseLevel: metric == .hr ? PulseColorScale.level(profile: profile, days: repo.days) : nil,
-            valueRange: valueRange(displayPoints),
+            valueRange: valueRange(points),
             xRange: dayBounds,
             height: 280,
             // #979 spin-off — iPhone touch scrub: hold to pin the crosshair, drag to read values under
@@ -383,16 +408,22 @@ struct FullDayChartView: View {
             : String(localized: "Other sources do not keep a reading for every second.")
     }
 
+    /// Closer than the day: a window pinched out over several days is not "zoomed in".
+    private var isZoomedIn: Bool {
+        zoomDomain.map { $0.upperBound.timeIntervalSince($0.lowerBound)
+            < dayBounds.upperBound.timeIntervalSince(dayBounds.lowerBound) * 0.99 } ?? false
+    }
+
     @ViewBuilder private var zoomHint: some View {
         HStack(spacing: NoopMetrics.space2) {
-            Image(systemName: zoomDomain == nil ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
+            Image(systemName: !isZoomedIn ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
                 .font(StrandFont.footnote.weight(.semibold))
             #if os(macOS)
-            Text(zoomDomain == nil ? "Scroll to zoom · drag to pan" : "Zoomed in. Drag to pan")
+            Text(!isZoomedIn ? "Scroll to zoom · drag to pan" : "Zoomed in. Drag to pan")
             #else
             // #979 spin-off: name the hold-to-scrub affordance — a hidden gesture nobody tries is a
             // feature that doesn't exist. (On the Mac the pointer hover is self-discovering.)
-            Text(zoomDomain == nil ? "Pinch to zoom · drag to pan · hold to read" : "Zoomed in. Drag to pan · hold to read")
+            Text(!isZoomedIn ? "Pinch to zoom · drag to pan · hold to read" : "Zoomed in. Drag to pan · hold to read")
             #endif
             Spacer()
             if zoomDomain != nil {
@@ -447,6 +478,7 @@ struct FullDayChartView: View {
         // Guard against a stale task landing after the user moved on.
         guard !Task.isCancelled else { return }
         series = result
+        seriesWindow = window
         loading = false
     }
 

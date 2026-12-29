@@ -72,37 +72,49 @@ public struct TrendPoint: Identifiable, Sendable {
     }
 }
 
-private struct WorkoutTimeAxisModifier: ViewModifier {
+struct WorkoutTimeAxisModifier: ViewModifier {
     let range: ClosedRange<Date>?
+    /// The part a pinch shows; the labels go on counting from the workout's start.
+    let window: ClosedRange<Date>?
 
-    init(_ range: ClosedRange<Date>?) { self.range = range }
+    init(_ range: ClosedRange<Date>?, window: ClosedRange<Date>?) { self.range = range; self.window = window }
 
     func body(content: Content) -> some View {
         if let range {
+            let shown = window ?? range
             content
-                .chartXScale(domain: range)
+                .chartXScale(domain: shown)
                 .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: 5)) { value in
-                    AxisGridLine().foregroundStyle(StrandPalette.hairline.opacity(0.4))
-                    AxisValueLabel {
-                        if let date = value.as(Date.self) {
-                            Text(elapsedLabel(date, start: range.lowerBound))
+                    AxisMarks(values: Self.ticks(over: shown, from: range.lowerBound)) { value in
+                        AxisGridLine().foregroundStyle(StrandPalette.hairline.opacity(0.4))
+                        // A label stands to the right of its line, so the last stretch has no room for one.
+                        if let date = value.as(Date.self),
+                           shown.upperBound.timeIntervalSince(date) > 0.12 * shown.upperBound.timeIntervalSince(shown.lowerBound) {
+                            AxisValueLabel { Text(elapsedLabel(date, start: range.lowerBound)) }
+                                .foregroundStyle(StrandPalette.textTertiary)
+                                .font(StrandFont.footnote)
                         }
                     }
-                    .foregroundStyle(StrandPalette.textTertiary)
-                    .font(StrandFont.footnote)
                 }
-            }
+        } else if let window {
+            content.chartXScale(domain: window)
         } else {
             content
         }
+    }
+
+    /// Whole minutes since the start, at most six of them.
+    static func ticks(over shown: ClosedRange<Date>, from start: Date) -> [Date] {
+        let first = shown.lowerBound.timeIntervalSince(start), last = shown.upperBound.timeIntervalSince(start)
+        let step = [60, 120, 300, 600, 900, 1_800, 3_600].first { (last - first) / $0 <= 5 } ?? 7_200
+        return stride(from: (first / step).rounded(.up) * step, through: last, by: step).map { start.addingTimeInterval($0) }
     }
 
     private func elapsedLabel(_ date: Date, start: Date) -> String {
         let elapsed = max(0, Int(date.timeIntervalSince(start)))
         let minutes = elapsed / 60
         if minutes >= 60 { return String(format: "%d:%02d", minutes / 60, minutes % 60) }
-        return String(format: String(localized: "%lld minutes"), Int64(minutes))
+        return String(format: String(localized: "%lld min"), Int64(minutes))
     }
 }
 
@@ -181,6 +193,14 @@ public struct TrendChart: View {
     public var boundaryDate: Date?
     /// Optional elapsed time window for a workout trace, with workout-relative tick labels.
     public var workoutTimeAxis: ClosedRange<Date>?
+    /// The graph can be pinched, moved and double-tapped (`chartZoom`). Off by default: a small card in a list is not.
+    public var zoomable: Bool
+    /// The whole history when `points` is only a stretch of it, so pinching out shows more days than the chosen range.
+    public var history: [TrendPoint]
+    /// The part of the time axis a pinch shows, nil for the graph's own.
+    @State private var window: ClosedRange<Date>?
+    /// A finger rests on a pinched graph and reads it.
+    @State private var reading = false
 
     /// A SECOND series drawn over the first as a plain line — a baseline, a smoothed trend, a target.
     /// Empty (the default) draws nothing, so every existing caller is unchanged.
@@ -241,8 +261,12 @@ public struct TrendChart: View {
         showsBarValues: Bool = false,
         largeSelection: Bool = false,
         boundaryDate: Date? = nil,
-        scrubsByTouch: Bool = false
+        scrubsByTouch: Bool = false,
+        zoomable: Bool = false,
+        history: [TrendPoint] = []
     ) {
+        self.zoomable = zoomable
+        self.history = history.sorted { $0.date < $1.date }
         self.scrubsByTouch = scrubsByTouch
         self.yAxisLabel = yAxisLabel
         self.segmentColors = segmentColors
@@ -338,7 +362,7 @@ public struct TrendChart: View {
         let relX = x - plot.minX
         guard let date: Date = proxy.value(atX: relX) else { return nil }
         // Find the TrendPoint whose date is closest.
-        return nearestTrendPoint(to: date, in: points)
+        return nearestTrendPoint(to: date, in: window == nil ? points : zoomPoints)
     }
 
     /// The days the x-axis marks, so the marks and their label format agree about which days are shown.
@@ -346,7 +370,77 @@ public struct TrendChart: View {
     /// Spans `displayPoints`, the set the marks are actually built from, rather than `points`. Bucketing
     /// keeps the extremes, so the two agree today; deriving the axis from a collection the chart is not
     /// drawing is the kind of thing that stops being true quietly.
-    private var axisDays: [Date] { ChartAxisDays.spanning(displayPoints.map(\.date)) }
+    private func axisDays(_ drawn: [TrendPoint]) -> [Date] {
+        guard let window else { return ChartAxisDays.spanning(drawn.map(\.date)) }
+        return ChartAxisDays.spanning([window.lowerBound, window.upperBound]).filter { window.contains($0) }
+    }
+
+    private func hasRoom(_ day: Date?) -> Bool {
+        guard let window, let day else { return true }
+        return window.upperBound.timeIntervalSince(day) > 0.15 * window.upperBound.timeIntervalSince(window.lowerBound)
+    }
+
+    // MARK: Zoom
+
+    /// Until it is pinched such a line is read by dragging over it, not moved.
+    private var readsByDrag: Bool { scrubsByTouch && !showsBars && window == nil }
+
+    /// What a pinched graph draws from.
+    private var zoomPoints: [TrendPoint] { history.count > points.count ? history : points }
+
+    private var homeWindow: ClosedRange<Date> {
+        if let workoutTimeAxis, workoutTimeAxis.upperBound > workoutTimeAxis.lowerBound { return workoutTimeAxis }
+        // The first day mark stands at midnight, which can be before the first point.
+        let own = Self.span(points), mark = ChartAxisDays.spanning(displayPoints.map(\.date)).first
+        return min(own.lowerBound, mark ?? own.lowerBound)...own.upperBound
+    }
+
+    /// How far the graph can be pinched out or moved.
+    private var reach: ClosedRange<Date> {
+        let home = homeWindow
+        guard let first = history.first?.date, let last = history.last?.date else { return home }
+        return min(first, home.lowerBound)...max(last, home.upperBound)
+    }
+
+    /// The overlay for the visible window; a caller with a `history` hands in the overlay of all of it.
+    private var drawnOverlay: [TrendPoint] {
+        guard window != nil || !history.isEmpty else { return overlayPoints }
+        return Self.reaching(overlayPoints, over: window ?? homeWindow, beyond: window == nil ? 0 : 1)
+    }
+
+    /// `plotYDomain`, widened where a pinch brings days into view that lie outside the chosen range's scale.
+    private func yDomain(_ drawn: [TrendPoint]) -> ClosedRange<Double> {
+        let base = plotYDomain
+        guard window != nil, !history.isEmpty, let lo = drawn.map(\.value).min(), let hi = drawn.map(\.value).max(),
+              lo < base.lowerBound || hi > base.upperBound else { return base }
+        let room = (hi - lo) * 0.08
+        return (lo < base.lowerBound ? lo - room : base.lowerBound)...(hi > base.upperBound ? hi + room : base.upperBound)
+    }
+
+    private static func span(_ points: [TrendPoint]) -> ClosedRange<Date> {
+        let lo = points.first?.date ?? Date(timeIntervalSince1970: 0), hi = points.last?.date ?? lo
+        return lo...max(hi, lo.addingTimeInterval(1))
+    }
+
+    /// The points of a window and `beyond` more on each side, so a line runs off the edge instead of ending short of it.
+    private static func reaching(_ all: [TrendPoint], over window: ClosedRange<Date>, beyond: Int) -> [TrendPoint] {
+        let first = max(0, (all.firstIndex { $0.date >= window.lowerBound } ?? all.count) - beyond)
+        let last = min(all.count, (all.lastIndex { $0.date <= window.upperBound } ?? -1) + 1 + beyond)
+        return first < last ? Array(all[first..<last]) : []
+    }
+
+    /// The marks for the visible window: its own points and one beyond each edge, so the line runs off the plot.
+    private var drawnPoints: [TrendPoint] {
+        guard let window else { return displayPoints }
+        let shown = Self.reaching(zoomPoints, over: window, beyond: 1)
+        return ChartDownsample.minMaxBucketed(shown, threshold: ChartDownsample.markThreshold,
+                                              targetCount: ChartDownsample.targetVertices)
+    }
+
+    /// No closer than two minutes of a session or three days of a history.
+    private var closest: TimeInterval {
+        homeWindow.upperBound.timeIntervalSince(homeWindow.lowerBound) > 2 * 86_400 ? 3 * 86_400 : 120
+    }
 
     // Map data values onto the unit interval for gradient stops.
     private func unit(_ value: Double) -> Double {
@@ -393,6 +487,8 @@ public struct TrendChart: View {
     public var body: some View {
         // Resolve against current data so the marker and readout never refer to a removed date.
         let currentSelection = selectedPoint.flatMap { selected in points.first { $0.date == selected.date } }
+        let drawn = drawnPoints
+        let axisDays = axisDays(drawn)
         VStack(alignment: .leading, spacing: 8) {
         if largeSelection {
             let point = currentSelection ?? points.last
@@ -425,7 +521,7 @@ public struct TrendChart: View {
                 // point marks are all replaced. The same `displayPoints` feed it, so a dense window is
                 // min/max-bucketed to the vertex budget exactly as the line is; hover, the axes, the domain
                 // and accessibility are unchanged (they read the full `points`).
-                ForEach(displayPoints) { p in
+                ForEach(drawn) { p in
                     BarMark(
                         x: .value("Date", p.date),
                         y: .value("Value", p.value)
@@ -449,7 +545,7 @@ public struct TrendChart: View {
                 }
             } else {
                 if showsArea {
-                    ForEach(displayPoints) { p in
+                    ForEach(drawn) { p in
                         AreaMark(
                             x: .value("Date", p.date),
                             y: .value("Value", p.value),
@@ -469,7 +565,7 @@ public struct TrendChart: View {
                         )
                     }
                 }
-                ForEach(displayPoints) { p in
+                ForEach(drawn) { p in
                     LineMark(
                         x: .value("Date", p.date),
                         y: .value("Value", p.value),
@@ -483,7 +579,7 @@ public struct TrendChart: View {
                 // series identity, and without a distinct one it would join the last primary point to
                 // the first overlay point and draw a single zig-zag through both. Dashed and flat-
                 // coloured so it reads as a derived line over the measurements, not a second metric.
-                ForEach(overlayPoints) { p in
+                ForEach(drawnOverlay) { p in
                     LineMark(
                         x: .value("Date", p.date),
                         y: .value("Value", p.value),
@@ -496,8 +592,8 @@ public struct TrendChart: View {
                 // 18pt dots are invisible on dense series (e.g. a 365-day year) but still cost the
                 // GPU a mark each — hide them past a threshold; the line carries the data there. The gate
                 // stays on the full `points.count` (≤60 is never downsampled, so displayPoints == points).
-                if points.count <= 60 {
-                    ForEach(displayPoints) { p in
+                if (window == nil ? points.count : drawn.count) <= 60 {
+                    ForEach(drawn) { p in
                         PointMark(
                             x: .value("Date", p.date),
                             y: .value("Value", p.value)
@@ -518,7 +614,7 @@ public struct TrendChart: View {
         // height with the real differences squashed into the top. So in bar mode we drop the floor to 0
         // (or below, should a caller ever plot negatives), matching Android's zero-based BarChart. The
         // upper bound (with the caller's headroom) is unchanged, so the line's domain is untouched.
-        .chartYScale(domain: plotYDomain)
+        .chartYScale(domain: yDomain(drawn))
         // Clip the plot to its own bounds. The curves are monotone since 2026-11: a catmullRom line rose
         // above two weigh-ins and fell below the next, drawing a weight nobody had. The clip stays, because
         // an extreme can still sit on the edge, and it once guarded that overshoot on sharp turns, and the AreaMark gradient is drawn UNCLIPPED — so on a spiky HR curve the
@@ -543,6 +639,10 @@ public struct TrendChart: View {
                 withAnimation(.easeOut(duration: 0.75)) { revealed = 1 }
             }
         }
+        // Before the days below: the first axis a chart is given is the one it draws.
+        // Its own span before a pinch too: taking the scale on with the first step would build the chart anew under the
+        // fingers, and the pinch would end there.
+        .modifier(WorkoutTimeAxisModifier(workoutTimeAxis, window: window ?? (zoomable && points.count > 1 ? homeWindow : nil)))
         // Marks are pinned to WHOLE DAYS, not asked for by count (#2431-style label smear on Trends).
         //
         // `.automatic(desiredCount: 5)` is free to choose the stride that best fits the count, and over a
@@ -554,14 +654,16 @@ public struct TrendChart: View {
         // start-of-day instants, so no two can format to the same date, whatever the window. The explicit
         // day-only format keeps a mark from ever printing a time as well.
         .chartXAxis {
-            AxisMarks(values: axisDays) { _ in
+            AxisMarks(values: axisDays) { mark in
                 AxisGridLine().foregroundStyle(StrandPalette.hairline.opacity(0.4))
-                AxisValueLabel(format: ChartAxisDays.labelFormat(for: axisDays))
-                    .foregroundStyle(StrandPalette.textTertiary)
-                    .font(StrandFont.footnote)
+                // Pinched, a day can stand so near the right edge that its label would be cut off.
+                if hasRoom(mark.as(Date.self)) {
+                    AxisValueLabel(format: ChartAxisDays.labelFormat(for: axisDays))
+                        .foregroundStyle(StrandPalette.textTertiary)
+                        .font(StrandFont.footnote)
+                }
             }
         }
-        .modifier(WorkoutTimeAxisModifier(workoutTimeAxis))
         .chartYAxis {
             if let step = yAxisStep, step > 0 {
                 AxisMarks(position: .leading, values: Array(stride(from: 0.0, through: plotYDomain.upperBound, by: step))) { value in
@@ -647,17 +749,15 @@ public struct TrendChart: View {
                         hoverX = largeSelection ? nil : x
                     }
                     .onEnded { _ in holdingBar = false; hoverX = nil },
-                    including: showsHover && showsBars ? .all : .none)
-                // A sideways drag or a tap on a line reads; a vertical drag stays the page's scroll.
-                .simultaneousGesture(DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        let dx = abs(value.translation.width), dy = abs(value.translation.height)
-                        if dy > dx + 12 && dy > 16 { hoverX = nil; return }
-                        guard dx >= dy * 0.6 || (dx < 14 && dy < 14) else { return }
-                        hoverX = min(max(value.location.x, plot.minX), plot.maxX)
-                    }
-                    .onEnded { _ in hoverX = nil },
-                    including: scrubsByTouch && !showsBars ? .all : .subviews)
+                    including: showsHover && showsBars && window == nil ? .all : .none)
+                // A sideways drag or a resting finger reads a line; a drag up or down stays the page's scroll.
+                .modifier(SidewaysDrag(on: readsByDrag, moved: { _, x in hoverX = min(max(x, plot.minX), plot.maxX) },
+                                       ended: { hoverX = nil }))
+                #if os(iOS)
+                .chartHoldToRead(showsHover && (window != nil || readsByDrag), reading: $reading) { x in
+                    hoverX = x.map { min(max($0, plot.minX), plot.maxX) }
+                }
+                #endif
                 .onContinuousHover(coordinateSpace: .local) { phase in
                     guard showsHover else { return }
                     // Update the hover position in a NON-animating transaction. Otherwise entering or
@@ -677,6 +777,8 @@ public struct TrendChart: View {
             }
         }
         .frame(height: height)
+        .chartZoom($window, home: homeWindow, bounds: reach,
+                   minSpan: closest, held: reading || readsByDrag, enabled: zoomable)
         // NOTE: no outer `.clipped()` here. The PLOT is already clipped to its own bounds by
         // `.chartPlotStyle { plotArea.clipped() }` above (that's what contains the catmullRom overshoot +
         // the unclipped AreaMark bleed). An additional clip on the WHOLE chart also cropped the axis-label
@@ -697,7 +799,13 @@ public struct TrendChart: View {
         // it cannot resolve, which is no reason to hide readings from someone listening to them.
         .audioGraph(audioGraphPlan)
         }
+        // The touch that began a pinch was reading a value until then, and its gesture is switched off before it ends.
+        .onChange(of: window == nil) { _ in
+            holdingBar = false
+            hoverX = nil
+        }
         .onChange(of: points.map(\.date)) { _ in
+            window = nil
             selectedPoint = nil
             holdingBar = false
             hoverX = nil

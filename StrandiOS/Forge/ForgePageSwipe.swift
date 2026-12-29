@@ -33,7 +33,10 @@ final class ForgePagerScroll {
 @MainActor
 enum ForgeSideSwipeKeepers {
     /// One row's place. Held weakly: it goes with its row, and stays while a page is pushed over it.
-    fileprivate final class Row { var frame = CGRect.null }
+    fileprivate final class Row {
+        var frame = CGRect.null
+        var on = true
+    }
     private struct Weak { weak var row: Row? }
     private static var rows: [Weak] = []
 
@@ -45,20 +48,23 @@ enum ForgeSideSwipeKeepers {
         row.frame = frame
     }
 
-    static func keep(_ point: CGPoint) -> Bool { rows.contains { $0.row?.frame.contains(point) == true } }
+    static func keep(_ point: CGPoint) -> Bool { rows.contains { $0.row.map { $0.on && $0.frame.contains(point) } == true } }
 }
 
 private struct ForgeKeepsSideSwipe: ViewModifier {
+    let on: Bool
     @State private var row = ForgeSideSwipeKeepers.Row()
 
     func body(content: Content) -> some View {
         content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { ForgeSideSwipeKeepers.note(row, $0) }
+            .onChange(of: on, initial: true) { _, on in row.on = on }
     }
 }
 
 extension View {
     /// For a row that scrolls sideways, or a chart that is dragged, on a page that turns by swiping.
-    func forgeKeepsSideSwipe() -> some View { modifier(ForgeKeepsSideSwipe()) }
+    /// `on` is false while the graph is not pinched and so leaves the swipe to the page.
+    func forgeKeepsSideSwipe(_ on: Bool = true) -> some View { modifier(ForgeKeepsSideSwipe(on: on)) }
 }
 
 /// Follows how far the content is scrolled, without drawing anything again.

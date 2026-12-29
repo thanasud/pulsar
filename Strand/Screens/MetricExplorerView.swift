@@ -2427,12 +2427,15 @@ struct MetricDetailView: View {
                 // announces itself as the generic "Trend", which on a screen that is ENTIRELY about one
                 // metric is the one word that carries no information.
                 accessibilityLabel: stepsAccessibility ?? String(localized: "\(metric.title) trend"),
-                overlayPoints: overlay,
+                overlayPoints: isStepsDetail ? overlay : meanOverlay(series),
                 yAxisLabel: axisInHours ? { vitalReadingDurationText($0) } : nil,
                 yAxisStep: isStepsDetail ? 5000 : nil,
                 showsBarValues: isStepsDetail && (effectiveRange == .week || effectiveRange == .twoWeeks),
                 largeSelection: isStepsDetail,
-                scrubsByTouch: true
+                scrubsByTouch: true,
+                zoomable: true,
+                // Steps are daily, weekly or monthly bars by range, so their history has no one step to widen by.
+                history: isStepsDetail ? [] : trendPoints(chartSeries(series, range: effectiveRange))
             )
             #if os(iOS)
             .forgeKeepsSideSwipe()

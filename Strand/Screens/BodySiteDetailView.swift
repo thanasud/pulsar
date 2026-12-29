@@ -132,7 +132,7 @@ struct BodySiteDetailView: View {
                                                        StrandPalette.metricCyan]),
                            valueRange: valueRange, showsArea: false, height: 190,
                            valueFormat: { "\($0.formatted(.number.precision(.fractionLength(1)))) \(unit)" },
-                           accessibilityLabel: model.label(siteKey))
+                           accessibilityLabel: model.label(siteKey), zoomable: true)
             }
         }
     }

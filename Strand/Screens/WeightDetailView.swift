@@ -81,6 +81,8 @@ struct WeightDetailView: View {
     @State private var editingEvent: WeightEventDraft?
     @State private var showingSettings = false
     @State private var historyRange: HistoryRange = .quarter
+    /// The part of the weight history a pinch shows, nil for the chosen range.
+    @State private var historyZoom: ClosedRange<Date>?
     @State private var reportPeriod: WeightTracker.Period = .month
     @State private var showArchive = false
     /// The shared undo bar (decision 7, 2026-12-17): a deleted weigh-in leaves the logbook at once and is deleted when
@@ -504,8 +506,16 @@ struct WeightDetailView: View {
 
     private func historyChart(_ s: WeightTracker.Snapshot) -> some View {
         let cutoff = historyRange == .all ? Date.distantPast : Date().addingTimeInterval(-Double(historyRange.rawValue) * 86_400)
-        let raw = s.readings.filter { $0.date >= cutoff }
-        let trend = s.trend.filter { $0.date >= cutoff }
+        let dates = (s.readings.map(\.date) + s.trend.map(\.date)).sorted()
+        let last = dates.last ?? Date()
+        let home = min(dates.first { $0 >= cutoff } ?? last, last.addingTimeInterval(-86_400))...last
+        let all = min(dates.first ?? last, home.lowerBound)...last
+        let window = historyZoom ?? home
+        // A little beyond each edge, so the line runs off a pinched graph instead of ending in it.
+        let beyond: TimeInterval = historyZoom == nil ? 0 : 30 * 86_400
+        let near = window.lowerBound.addingTimeInterval(-beyond)...window.upperBound.addingTimeInterval(beyond)
+        let raw = s.readings.filter { near.contains($0.date) }
+        let trend = s.trend.filter { near.contains($0.date) }
         let values = raw.map(\.kg) + (s.goal.map { [$0.target] } ?? [])
         let lo = (values.min() ?? 50) - 1, hi = (values.max() ?? 100) + 1
         return NoopCard {
@@ -530,17 +540,31 @@ struct WeightDetailView: View {
                         }
                         RuleMark(y: .value("Goal", goal.target))
                             .foregroundStyle(StrandPalette.statusPositive).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                            .annotation(position: .top, alignment: .leading) {
+                            // On the inner side of the line, where the edge of the graph does not cut it.
+                            .annotation(position: goal.target > (lo + hi) / 2 ? .bottom : .top, alignment: .leading) {
                                 Text("Goal").font(StrandFont.caption.weight(.semibold)).foregroundStyle(StrandPalette.statusPositive)
                             }
                     }
                 }
+                .chartXScale(domain: window)
+                // A label stands to the right of its line, so the last stretch has no room for one.
+                .chartXAxis { AxisMarks { v in
+                    AxisGridLine()
+                    AxisTick()
+                    if let day = v.as(Date.self), window.upperBound.timeIntervalSince(day) > 0.12 * window.upperBound.timeIntervalSince(window.lowerBound) {
+                        AxisValueLabel()
+                    }
+                } }
                 .chartYScale(domain: lo...hi)
                 .chartYAxis { AxisMarks(position: .leading) { v in
                     AxisGridLine()
                     AxisValueLabel { if let kg = v.as(Double.self) { Text(mass(kg, decimals: 0)) } }
                 } }
+                .chartPlotStyle { $0.clipped() }
                 .frame(height: 220)
+                .contentShape(Rectangle())
+                .chartZoom($historyZoom, home: home, bounds: all, minSpan: 3 * 86_400)
+                .onChangeCompat(of: historyRange) { _ in historyZoom = nil }
                 .spokenChart(String(localized: "Weight history"), [
                     .dated(trend.map { (date: $0.date, value: $0.kg) }, name: String(localized: "Trend")),
                     .dated(raw.map { (date: $0.date, value: $0.kg) }, name: String(localized: "Scale")),

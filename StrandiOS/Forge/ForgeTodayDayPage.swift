@@ -13,12 +13,22 @@ private struct ForgeOpenKey: EnvironmentKey {
     static let defaultValue: ((ForgeRoute) -> Void)? = nil
 }
 
+private struct ForgeOpenTabKey: EnvironmentKey {
+    static let defaultValue: ((TabRoute) -> Void)? = nil
+}
+
 extension EnvironmentValues {
     /// Pushes a page on the tab's stack, for an action that is not a link (a picked day, a swipe). A closure never
     /// compares equal, so only small views read it.
     var forgeOpen: ((ForgeRoute) -> Void)? {
         get { self[ForgeOpenKey.self] }
         set { self[ForgeOpenKey.self] = newValue }
+    }
+
+    /// The same for the pages the redesign shares with the shipped one.
+    var forgeOpenTab: ((TabRoute) -> Void)? {
+        get { self[ForgeOpenTabKey.self] }
+        set { self[ForgeOpenTabKey.self] = newValue }
     }
 }
 

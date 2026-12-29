@@ -29,6 +29,11 @@ struct ForgeStageLanes: View {
     /// Active touch position across the lanes (0...1 along the night), for time and heart-rate readout (T2-S6).
     @State private var scrubFraction: Double?
     @State private var lanesWidth: CGFloat = 1
+    /// The part of the night a pinch shows, for the pulse and the four lanes together; nil for all of it.
+    @State private var zoom: ClosedRange<Date>?
+    @State private var reading = false
+    /// The night's pulse by the minute, read on the first pinch.
+    @State private var minuteHR: [HRBucket] = []
     /// Which chart this card draws, chosen in its header and kept on this device (Android keeps the same
     /// choice under the same key in its preferences).
     @AppStorage(ForgeNightChart.storageKey) private var chartRaw = ForgeNightChart.lanes.rawValue
@@ -118,9 +123,12 @@ struct ForgeStageLanes: View {
     /// no panels inside it.
     private var lanes: some View {
         let smoothed = Self.smoothed(night)
-        let origin = Night.chartOrigin
         let sessionSpan = TimeInterval(max(1, night.session.endTs - night.session.effectiveStartTs))
-        let span = max(sessionSpan, (smoothed.map(\.end).max() ?? 1) - origin)
+        let whole = max(sessionSpan, (smoothed.map(\.end).max() ?? 1) - Night.chartOrigin)
+        let home = night.onsetDate.addingTimeInterval(Night.chartOrigin)...night.onsetDate.addingTimeInterval(Night.chartOrigin + whole)
+        let window = zoom ?? home
+        let origin = window.lowerBound.timeIntervalSince(night.onsetDate)
+        let span = window.upperBound.timeIntervalSince(window.lowerBound)
         let s = night.stages
         return VStack(alignment: .leading, spacing: 16) {
             pulse(smoothed: smoothed, origin: origin, span: span)
@@ -145,6 +153,9 @@ struct ForgeStageLanes: View {
             }
         }
         .contentShape(Rectangle())
+        .chartHoldToRead(zoom != nil, reading: $reading) { x in
+            scrubFraction = x.map { min(max($0 / max(1, lanesWidth), 0), 1) }
+        }
         .simultaneousGesture(
             DragGesture(minimumDistance: 6)
                 .onChanged { value in
@@ -152,8 +163,14 @@ struct ForgeStageLanes: View {
                     guard abs(value.translation.width) >= abs(value.translation.height) * 0.8 else { return }
                     scrubFraction = min(max(value.location.x / max(1, lanesWidth), 0), 1)
                 }
-                .onEnded { _ in scrubFraction = nil }
+                .onEnded { _ in scrubFraction = nil },
+            including: zoom == nil ? .all : .subviews
         )
+        .chartZoom($zoom, home: home, minSpan: 600, held: reading)
+        .task(id: zoom != nil) {
+            guard zoom != nil, minuteHR.isEmpty else { return }
+            minuteHR = await repo.hrBuckets(from: night.session.effectiveStartTs, to: night.session.endTs, bucketSeconds: 60)
+        }
         .forgeCard(radius: ForgeRadius.card, padding: 16)
         .forgeKeepsSideSwipe()
         // Keyed on the window the night now has, so a corrected bed or wake time reloads the line.
@@ -161,9 +178,15 @@ struct ForgeStageLanes: View {
             let read = await repo.hrBuckets(from: night.session.effectiveStartTs, to: night.session.endTs, bucketSeconds: 180)
             guard !Task.isCancelled else { return }
             nightHR = read
+            minuteHR = []
             pulseRead = true
         }
-        .onChange(of: night.session.endTs) { _, _ in scrubFraction = nil }
+        .onChange(of: [night.session.effectiveStartTs, night.session.endTs]) { _, _ in
+            scrubFraction = nil
+            zoom = nil
+        }
+        // The touch that began a pinch was reading a value until then.
+        .onChange(of: zoom == nil) { _, _ in scrubFraction = nil }
     }
 
     private func minutes(_ stage: SleepStage, _ s: Stages) -> Double {
@@ -177,9 +200,15 @@ struct ForgeStageLanes: View {
 
     @ViewBuilder
     private func pulse(smoothed: [SleepInterval], origin: TimeInterval, span: TimeInterval) -> some View {
-        let validHR = nightHR.filter { $0.bpm > 0 }
-        let low = validHR.min { $0.bpm < $1.bpm || ($0.bpm == $1.bpm && $0.ts > $1.ts) }
-        let scrubbedTime = scrubFraction.map { night.onsetDate.addingTimeInterval(span * $0) }
+        let whole = nightHR.filter { $0.bpm > 0 }
+        let start = night.onsetDate.addingTimeInterval(origin), end = start.addingTimeInterval(span)
+        // Up to four hours on screen the curve is drawn by the minute, with a little beyond each edge.
+        let fine = zoom != nil && span <= 4 * 3_600 && !minuteHR.isEmpty
+        let validHR = zoom == nil ? whole : (fine ? minuteHR.filter { $0.bpm > 0 } : whole).filter {
+            Double($0.ts) >= start.timeIntervalSince1970 - 200 && Double($0.ts) <= end.timeIntervalSince1970 + 200
+        }
+        let low = whole.min { $0.bpm < $1.bpm || ($0.bpm == $1.bpm && $0.ts > $1.ts) }
+        let scrubbedTime = scrubFraction.map { start.addingTimeInterval(span * $0) }
         let scrubbedBucket = scrubbedTime.flatMap { t in
             validHR.min { abs(Double($0.ts) - t.timeIntervalSince1970) < abs(Double($1.ts) - t.timeIntervalSince1970) }
         }
@@ -200,12 +229,11 @@ struct ForgeStageLanes: View {
                         .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 }
             }
-            if pulseRead && validHR.isEmpty {
+            if pulseRead && whole.isEmpty {
                 Text("No heart rate for this night")
                     .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
             } else {
-                NightPulseChart(buckets: validHR, low: low,
-                                start: night.onsetDate, end: night.onsetDate.addingTimeInterval(span))
+                NightPulseChart(buckets: validHR, whole: whole, low: low, start: start, end: end)
                     .frame(height: 120)
             }
         }
@@ -273,12 +301,14 @@ struct ForgeStageLanes: View {
     /// minute, on the lanes' own time span so a spike sits right above the stage it happened in.
     private struct NightPulseChart: View {
         let buckets: [HRBucket]
+        /// The whole night, whose range sets the scale and the colours, so both hold still while a part is looked at.
+        let whole: [HRBucket]
         let low: HRBucket?
         let start: Date
         let end: Date
 
         var body: some View {
-            let values = buckets.map(\.bpm)
+            let values = whole.map(\.bpm)
             let sorted = values.sorted()
             let lo = sorted.first ?? 0
             let hi = sorted.last ?? 1
@@ -286,8 +316,11 @@ struct ForgeStageLanes: View {
             // (the 99th percentile), so one brief spike does not leave the rest of the night a single shade.
             // Built once per chart instead of twice per bucket (SP-5).
             let redFrom = sorted.isEmpty ? hi : sorted[min(sorted.count - 1, Int(Double(sorted.count) * 0.99))]
-            let level: (Double) -> Double = { redFrom > lo ? min(1, ($0 - lo) / (redFrom - lo)) * HeartRateColorScale.topLevel : 0 }
-            let gradient = StrandPalette.pulseGradient(lo: lo, hi: hi, level: level)
+            let level: (Double) -> Double = { redFrom > lo ? min(1, max(0, ($0 - lo) / (redFrom - lo))) * HeartRateColorScale.topLevel : 0 }
+            // A line's gradient runs over the line's own height, so it is cut to what is drawn: a beat keeps its colour.
+            let drawn = buckets.map(\.bpm)
+            let drawnLo = drawn.min() ?? lo, drawnHi = drawn.max() ?? hi
+            let gradient = StrandPalette.pulseGradient(lo: drawnLo, hi: drawnHi, level: level)
             let lineGradient = LinearGradient(gradient: gradient, startPoint: .bottom, endPoint: .top)
             let areaGradient = LinearGradient(
                 gradient: Gradient(stops: gradient.stops.map { .init(color: $0.color.opacity(0.18), location: $0.location) }),
@@ -311,7 +344,8 @@ struct ForgeStageLanes: View {
                 }
             }
             .chartXScale(domain: start...end)
-            .chartYScale(domain: (lo - 6)...(hi + 2))
+            .chartYScale(domain: min(lo, drawnLo) - 6...max(hi, drawnHi) + 2)
+            .chartPlotStyle { $0.clipped() }
             // The night's timeline under the curve: the same four marks the lanes below are ruled at.
             .chartXAxis {
                 AxisMarks(values: ForgeStageLanes.ticks(start: start, end: end)) { value in
@@ -395,17 +429,24 @@ struct ForgeStageGraph: View {
     @State private var selected: SleepStage?
     /// One-minute sleeping-pulse buckets for this night, as the Mac's graph reads them.
     @State private var nightHR: [HRBucket] = []
+    /// The part of the night a pinch shows, nil for all of it.
+    @State private var zoom: ClosedRange<Date>?
+    @State private var reading = false
 
     private static let order: [SleepStage] = [.awake, .rem, .light, .deep]
 
     var body: some View {
         let smoothed = ForgeStageLanes.smoothed(night)
-        let origin = Night.chartOrigin
-        let span = max(1, (smoothed.map(\.end).max() ?? 1) - origin)
+        let whole = max(1, (smoothed.map(\.end).max() ?? 1) - Night.chartOrigin)
+        let home = night.onsetDate.addingTimeInterval(Night.chartOrigin)...night.onsetDate.addingTimeInterval(Night.chartOrigin + whole)
+        let window = zoom ?? home
+        let origin = window.lowerBound.timeIntervalSince(night.onsetDate)
+        let span = window.upperBound.timeIntervalSince(window.lowerBound)
         let s = night.stages
         VStack(alignment: .leading, spacing: 10) {
             SleepHRChart(nightHR: nightHR, intervals: smoothed, origin: origin, span: span, night: night,
-                         selectedStage: selected, timeFormatter: ForgeStageLanes.clock)
+                         selectedStage: selected, timeFormatter: ForgeStageLanes.clock,
+                         edges: zoom == nil ? nil : [Night.chartOrigin, Night.chartOrigin + whole], held: $reading)
                 .frame(height: 124)
                 .padding(.horizontal, 10)
                 .padding(.bottom, 2)
@@ -413,17 +454,20 @@ struct ForgeStageGraph: View {
                 row(stage, minutes: Self.minutes(stage, s), percent: s.sharePercent(stage),
                     intervals: smoothed, origin: origin, span: span)
             }
-            axis(span: span)
+            axis(start: window.lowerBound, span: span)
             insight(s)
                 .frame(minHeight: NoopMetrics.compactHintMinHeight, alignment: .topLeading)
                 .padding(.horizontal, 2)
         }
+        .chartZoom($zoom, home: home, minSpan: 600, held: reading)
+        .forgeKeepsSideSwipe(zoom != nil)
         .forgeCard(radius: ForgeRadius.card, padding: 16)
         // Keyed on the window the night now has, so a corrected bed or wake time reloads the line.
         .task(id: [night.session.effectiveStartTs, night.session.endTs]) {
             nightHR = await repo.hrBuckets(from: night.session.effectiveStartTs, to: night.session.endTs, bucketSeconds: 60)
         }
         .onChange(of: night.session.startTs) { _, _ in selected = nil }
+        .onChange(of: [night.session.effectiveStartTs, night.session.endTs]) { _, _ in zoom = nil }
     }
 
     private static func minutes(_ stage: SleepStage, _ s: Stages) -> Double {
@@ -498,15 +542,15 @@ struct ForgeStageGraph: View {
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
-    /// Onset, midpoint and wake under the rows, aligned with their tracks.
-    private func axis(span: TimeInterval) -> some View {
+    /// Onset, midpoint and wake under the rows (or of the pinched part), aligned with their tracks.
+    private func axis(start: Date, span: TimeInterval) -> some View {
         let clock = ForgeStageLanes.clock
         return HStack {
-            Text(verbatim: clock.string(from: night.onsetDate))
+            Text(verbatim: clock.string(from: start))
             Spacer()
-            Text(verbatim: clock.string(from: night.onsetDate.addingTimeInterval(span / 2)))
+            Text(verbatim: clock.string(from: start.addingTimeInterval(span / 2)))
             Spacer()
-            Text(verbatim: clock.string(from: night.onsetDate.addingTimeInterval(span)))
+            Text(verbatim: clock.string(from: start.addingTimeInterval(span)))
         }
         .font(ForgeFont.axis).monospacedDigit()
         .foregroundStyle(ForgeColor.secondary)
