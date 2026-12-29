@@ -44861,8 +44861,756 @@
    "th": "คุณบอกว่าเหนื่อย วันนี้เบาหน่อยจะได้ฟื้นตัว",
    "new": true
   },
+  "Graphs you can open up": {
+   "th": "กราฟที่ถ่างดูใกล้ๆ ได้",
+   "new": true
+  },
   "Three rings and a fuller coach": {
    "th": "สามวงกลับมา และโค้ชที่ตอบเต็มขึ้น",
+   "new": true
+  },
+  "Quote of the day: %@": {
+   "th": "คำคมประจำวัน: %@",
+   "new": true
+  },
+  "%lld strong mornings in a row": {
+   "th": "เช้าที่แรงดีติดกัน %lld วัน",
+   "new": true
+  },
+  "You're in prime": {
+   "th": "วันนี้ท็อปฟอร์ม",
+   "new": true
+  },
+  "All systems go": {
+   "th": "พร้อมทุกระบบ",
+   "new": true
+  },
+  "Fully charged, no cable needed": {
+   "th": "ชาร์จเต็ม ไม่ต้องใช้สาย",
+   "new": true
+  },
+  "Your body says yes": {
+   "th": "ร่างกายบอกว่าได้",
+   "new": true
+  },
+  "Main character energy": {
+   "th": "วันนี้คุณคือตัวเอก",
+   "new": true
+  },
+  "Somebody slept properly": {
+   "th": "มีคนนอนมาเต็มอิ่ม",
+   "new": true
+  },
+  "Slept well, recovered well. Show-off.": {
+   "th": "นอนดี ฟื้นดี อวดได้เลย",
+   "new": true
+  },
+  "Today has your name on it": {
+   "th": "วันนี้เป็นวันของคุณ",
+   "new": true
+  },
+  "Factory settings restored": {
+   "th": "คืนค่าโรงงานเรียบร้อย",
+   "new": true
+  },
+  "Ready before the coffee": {
+   "th": "พร้อมตั้งแต่ก่อนกาแฟ",
+   "new": true
+  },
+  "The good version of you showed up": {
+   "th": "ร่างที่ดีของคุณมาแล้ว",
+   "new": true
+  },
+  "Green light, top to bottom": {
+   "th": "ไฟเขียวตั้งแต่หัวจรดเท้า",
+   "new": true
+  },
+  "You woke up like this": {
+   "th": "ตื่นมาก็ดูดีเลย",
+   "new": true
+  },
+  "Pick something fun today": {
+   "th": "วันนี้เลือกอะไรสนุกๆ ทำ",
+   "new": true
+  },
+  "Recovered and ready": {
+   "th": "ฟื้นแล้ว พร้อมแล้ว",
+   "new": true
+  },
+  "Your body did its homework": {
+   "th": "ร่างกายทำการบ้านมาแล้ว",
+   "new": true
+  },
+  "Green morning. Use it.": {
+   "th": "เช้านี้ไฟเขียว ใช้ให้คุ้ม",
+   "new": true
+  },
+  "Good to go": {
+   "th": "พร้อมลุย",
+   "new": true
+  },
+  "Plenty in the tank today": {
+   "th": "วันนี้แรงเหลือเฟือ",
+   "new": true
+  },
+  "Strong start": {
+   "th": "เริ่มต้นได้แรงดี",
+   "new": true
+  },
+  "Your heart had a good night": {
+   "th": "เมื่อคืนหัวใจได้พักดี",
+   "new": true
+  },
+  "Today can take a bit more": {
+   "th": "วันนี้รับได้มากกว่าปกตินิดหน่อย",
+   "new": true
+  },
+  "Legs loaded, head clear": {
+   "th": "ขาพร้อม หัวโล่ง",
+   "new": true
+  },
+  "The green suits you": {
+   "th": "สีเขียวเหมาะกับคุณ",
+   "new": true
+  },
+  "Your best Recovery in two weeks": {
+   "th": "Recovery ดีที่สุดในสองสัปดาห์",
+   "new": true
+  },
+  "Two-week high. Enjoy it.": {
+   "th": "สูงสุดในสองสัปดาห์ ยินดีด้วย",
+   "new": true
+  },
+  "Best morning in two weeks. What did you do?": {
+   "th": "เช้าที่ดีที่สุดในสองสัปดาห์ ไปทำอะไรมา?",
+   "new": true
+  },
+  "Solid, not spectacular. That works.": {
+   "th": "ไม่หวือหวา แต่ใช้ได้",
+   "new": true
+  },
+  "Steady hands today": {
+   "th": "วันนี้เอานิ่งๆ",
+   "new": true
+  },
+  "Half full is still full enough": {
+   "th": "ครึ่งถังก็ยังไปได้ไกล",
+   "new": true
+  },
+  "Warm up first, decide later": {
+   "th": "วอร์มก่อน ค่อยตัดสินใจ",
+   "new": true
+  },
+  "Middle gear is a gear too": {
+   "th": "เกียร์กลางก็เป็นเกียร์",
+   "new": true
+  },
+  "Not every day is a record day": {
+   "th": "ไม่ต้องทำลายสถิติทุกวัน",
+   "new": true
+  },
+  "Enough in the tank for a normal day": {
+   "th": "แรงพอสำหรับวันปกติ",
+   "new": true
+  },
+  "Slow start, fair finish": {
+   "th": "เริ่มช้า จบสวย",
+   "new": true
+  },
+  "Ease in, then see": {
+   "th": "ค่อยๆ เริ่ม แล้วดูกัน",
+   "new": true
+  },
+  "A good day to be consistent": {
+   "th": "วันดีๆ สำหรับความสม่ำเสมอ",
+   "new": true
+  },
+  "Cruise control is allowed": {
+   "th": "วันนี้เปิดครูซคอนโทรลได้",
+   "new": true
+  },
+  "The sleep was good. That's the hard part.": {
+   "th": "นอนดีแล้ว ส่วนที่ยากผ่านไปแล้ว",
+   "new": true
+  },
+  "Good night banked, steady day ahead": {
+   "th": "นอนดีเก็บเข้าบัญชีแล้ว วันนี้ไปเรื่อยๆ",
+   "new": true
+  },
+  "Go gently today": {
+   "th": "วันนี้เบาๆ นะ",
+   "new": true
+  },
+  "Today is for small wins": {
+   "th": "วันนี้เก็บชัยชนะเล็กๆ",
+   "new": true
+  },
+  "Be the tortoise today": {
+   "th": "วันนี้เป็นเต่าก็พอ",
+   "new": true
+  },
+  "Rest is part of the training": {
+   "th": "พักก็เป็นส่วนหนึ่งของการฝึก",
+   "new": true
+  },
+  "Soft day. No apologies.": {
+   "th": "วันสบายๆ ไม่ต้องขอโทษใคร",
+   "new": true
+  },
+  "A walk, some water, an early night": {
+   "th": "เดินหน่อย ดื่มน้ำหน่อย นอนเร็วหน่อย",
+   "new": true
+  },
+  "Your only job today: take it easy": {
+   "th": "งานเดียวของวันนี้: เบาๆ",
+   "new": true
+  },
+  "Slow is a speed too": {
+   "th": "ช้าก็เป็นความเร็วแบบหนึ่ง",
+   "new": true
+  },
+  "No medals for pushing through today": {
+   "th": "วันนี้ฝืนไปก็ไม่มีเหรียญให้",
+   "new": true
+  },
+  "Save the heroics for another day": {
+   "th": "เก็บความฮีโร่ไว้วันอื่น",
+   "new": true
+  },
+  "Low battery mode, and that's fine": {
+   "th": "โหมดประหยัดแบต ไม่เป็นไรเลย",
+   "new": true
+  },
+  "Recharge first, conquer later": {
+   "th": "ชาร์จก่อน ค่อยไปพิชิตโลก",
+   "new": true
+  },
+  "The day is wide open": {
+   "th": "วันนี้ยังเปิดกว้าง",
+   "new": true
+  },
+  "Water first, world second": {
+   "th": "น้ำก่อน โลกทีหลัง",
+   "new": true
+  },
+  "Go find some daylight": {
+   "th": "ออกไปหาแดดหน่อย",
+   "new": true
+  },
+  "The hardest part is your shoes": {
+   "th": "ส่วนที่ยากที่สุดคือใส่รองเท้า",
+   "new": true
+  },
+  "Just do the first ten minutes": {
+   "th": "ทำแค่สิบนาทีแรกก็พอ",
+   "new": true
+  },
+  "Nobody regrets the walk": {
+   "th": "ไม่มีใครเสียดายที่ได้เดิน",
+   "new": true
+  },
+  "Start before you feel ready": {
+   "th": "เริ่มก่อนที่จะรู้สึกพร้อม",
+   "new": true
+  },
+  "One good decision before noon": {
+   "th": "ตัดสินใจดีๆ สักเรื่องก่อนเที่ยง",
+   "new": true
+  },
+  "Coffee is not a warm-up": {
+   "th": "กาแฟไม่นับเป็นวอร์มอัป",
+   "new": true
+  },
+  "Make it a day worth measuring": {
+   "th": "ทำให้วันนี้น่าวัดผล",
+   "new": true
+  },
+  "Your strap is watching. Kindly.": {
+   "th": "สายรัดมองอยู่ ด้วยความหวังดี",
+   "new": true
+  },
+  "Small steps still count as steps": {
+   "th": "ก้าวเล็กก็นับเป็นก้าว",
+   "new": true
+  },
+  "Stretch like nobody's filming": {
+   "th": "ยืดตัวเหมือนไม่มีใครถ่ายคลิป",
+   "new": true
+  },
+  "Move a little, brag a lot": {
+   "th": "ขยับนิดเดียว อวดได้ทั้งวัน",
+   "new": true
+  },
+  "Monday, meet your match": {
+   "th": "วันจันทร์ เจอคู่ปรับแล้ว",
+   "new": true
+  },
+  "New week, clean page": {
+   "th": "สัปดาห์ใหม่ หน้ากระดาษใหม่",
+   "new": true
+  },
+  "Monday is just a warm-up day": {
+   "th": "วันจันทร์ก็แค่วันวอร์มอัป",
+   "new": true
+  },
+  "Start the week on your feet": {
+   "th": "เริ่มสัปดาห์ด้วยการลุกขึ้นยืน",
+   "new": true
+  },
+  "Be the reason Monday is nervous": {
+   "th": "ทำให้วันจันทร์เป็นฝ่ายกลัว",
+   "new": true
+  },
+  "Weekend legs are the best legs": {
+   "th": "ขาวันหยุดคือขาที่ดีที่สุด",
+   "new": true
+  },
+  "No meetings, just movement": {
+   "th": "ไม่มีประชุม มีแต่ขยับตัว",
+   "new": true
+  },
+  "Weekend: all yours": {
+   "th": "วันหยุด: ของคุณทั้งหมด",
+   "new": true
+  },
+  "Take yourself outside today": {
+   "th": "วันนี้พาตัวเองออกไปข้างนอก",
+   "new": true
+  },
+  "Pancakes first, plans second": {
+   "th": "แพนเค้กก่อน แผนทีหลัง",
+   "new": true
+  },
+  "The afternoon is still yours": {
+   "th": "บ่ายนี้ยังเป็นของคุณ",
+   "new": true
+  },
+  "Ten minutes beats zero": {
+   "th": "สิบนาทีดีกว่าศูนย์",
+   "new": true
+  },
+  "Stairs count. Just saying.": {
+   "th": "ขึ้นบันไดก็นับนะ แค่บอกไว้",
+   "new": true
+  },
+  "Your shoes miss you": {
+   "th": "รองเท้าคิดถึงคุณ",
+   "new": true
+  },
+  "A walk would look good on you": {
+   "th": "เดินสักหน่อยน่าจะเข้ากับคุณ",
+   "new": true
+  },
+  "Window open, shoulders down": {
+   "th": "เปิดหน้าต่าง ผ่อนไหล่",
+   "new": true
+  },
+  "Plenty of day left": {
+   "th": "วันนี้ยังเหลืออีกเยอะ",
+   "new": true
+  },
+  "Beat the slump on foot": {
+   "th": "แก้ง่วงบ่ายด้วยสองเท้า",
+   "new": true
+  },
+  "Your legs are asking what's next": {
+   "th": "ขาถามว่าทำอะไรต่อ",
+   "new": true
+  },
+  "Sitting is not a sport. Yet.": {
+   "th": "การนั่งยังไม่เป็นกีฬา ตอนนี้นะ",
+   "new": true
+  },
+  "There's a workout-shaped hole in today": {
+   "th": "วันนี้มีช่องว่างขนาดพอดีออกกำลังกาย",
+   "new": true
+  },
+  "Snack, stretch, repeat": {
+   "th": "ของว่าง ยืดตัว วนไป",
+   "new": true
+  },
+  "Work done": {
+   "th": "งานเสร็จ",
+   "new": true
+  },
+  "Session in the books": {
+   "th": "บันทึกเข้าสมุดแล้ว",
+   "new": true
+  },
+  "That counts": {
+   "th": "อันนี้นับ",
+   "new": true
+  },
+  "You showed up. That's the trick.": {
+   "th": "คุณมาแล้ว นั่นแหละเคล็ดลับ",
+   "new": true
+  },
+  "Done beats perfect": {
+   "th": "ทำเสร็จดีกว่าทำเพอร์เฟกต์",
+   "new": true
+  },
+  "Sweat now, smug later": {
+   "th": "เหงื่อตอนนี้ ภูมิใจทีหลัง",
+   "new": true
+  },
+  "Signed, sealed, sweated": {
+   "th": "เซ็นชื่อ ปิดผนึก ด้วยเหงื่อ",
+   "new": true
+  },
+  "Now eat something good": {
+   "th": "ทีนี้ไปกินอะไรดีๆ",
+   "new": true
+  },
+  "One more brick laid": {
+   "th": "ก่ออิฐเพิ่มอีกก้อน",
+   "new": true
+  },
+  "Future you says thanks": {
+   "th": "ตัวคุณในอนาคตฝากขอบคุณ",
+   "new": true
+  },
+  "You did the thing": {
+   "th": "คุณทำได้แล้ว",
+   "new": true
+  },
+  "Excuses: 0. You: 1.": {
+   "th": "ข้ออ้าง 0 คุณ 1",
+   "new": true
+  },
+  "Right on target": {
+   "th": "ตรงเป้าพอดี",
+   "new": true
+  },
+  "Sweet spot found": {
+   "th": "เจอจุดที่ลงตัวแล้ว",
+   "new": true
+  },
+  "That's the dose for today": {
+   "th": "นี่แหละปริมาณของวันนี้",
+   "new": true
+  },
+  "Not too much, not too little": {
+   "th": "ไม่มากไป ไม่น้อยไป",
+   "new": true
+  },
+  "Nicely judged": {
+   "th": "กะได้พอดีมาก",
+   "new": true
+  },
+  "Bullseye. Everything else is a bonus.": {
+   "th": "เข้าเป้า ที่เหลือคือโบนัส",
+   "new": true
+  },
+  "Exactly what today asked for": {
+   "th": "ตรงตามที่วันนี้ขอ",
+   "new": true
+  },
+  "Goldilocks would be proud": {
+   "th": "พอดีจนต้องปรบมือ",
+   "new": true
+  },
+  "That was plenty": {
+   "th": "แค่นี้ก็เยอะแล้ว",
+   "new": true
+  },
+  "The rest of today is for recovery": {
+   "th": "ที่เหลือของวันนี้ไว้ฟื้นตัว",
+   "new": true
+  },
+  "You emptied the tank. Now refill it.": {
+   "th": "ใช้จนหมดถัง ทีนี้เติมกลับ",
+   "new": true
+  },
+  "Big day, big dinner, big sleep": {
+   "th": "วันใหญ่ มื้อใหญ่ นอนให้ใหญ่",
+   "new": true
+  },
+  "More than today asked for. Respect.": {
+   "th": "เกินกว่าที่วันนี้ขอ นับถือ",
+   "new": true
+  },
+  "Big day in the books": {
+   "th": "วันใหญ่บันทึกเรียบร้อย",
+   "new": true
+  },
+  "Your legs filed for overtime": {
+   "th": "ขายื่นเบิกโอทีแล้ว",
+   "new": true
+  },
+  "Okay, we get it. You're fit.": {
+   "th": "โอเค รู้แล้วว่าฟิต",
+   "new": true
+  },
+  "You did enough today": {
+   "th": "วันนี้ทำพอแล้ว",
+   "new": true
+  },
+  "Slow down, the day is done": {
+   "th": "ช้าลงหน่อย วันนี้จบแล้ว",
+   "new": true
+  },
+  "Dim the lights, keep the mood": {
+   "th": "หรี่ไฟ เก็บบรรยากาศไว้",
+   "new": true
+  },
+  "Tomorrow starts with tonight": {
+   "th": "พรุ่งนี้เริ่มจากคืนนี้",
+   "new": true
+  },
+  "Nothing left to prove today": {
+   "th": "วันนี้ไม่ต้องพิสูจน์อะไรแล้ว",
+   "new": true
+  },
+  "Take the long way home": {
+   "th": "กลับบ้านทางอ้อมก็ดี",
+   "new": true
+  },
+  "Be boring tonight. In a good way.": {
+   "th": "คืนนี้น่าเบื่อได้ ในแบบที่ดี",
+   "new": true
+  },
+  "Shoulders down, day over": {
+   "th": "ผ่อนไหล่ วันจบแล้ว",
+   "new": true
+  },
+  "Dinner is a team sport": {
+   "th": "มื้อเย็นเป็นกีฬาประเภททีม",
+   "new": true
+  },
+  "The sofa has been patient": {
+   "th": "โซฟารออย่างอดทน",
+   "new": true
+  },
+  "You earned the sofa": {
+   "th": "โซฟานี้คุณได้มาด้วยแรงตัวเอง",
+   "new": true
+  },
+  "Trained today. Feet up tonight.": {
+   "th": "วันนี้ฝึกแล้ว คืนนี้ยกเท้าพัก",
+   "new": true
+  },
+  "An evening walk still counts": {
+   "th": "เดินตอนเย็นก็ยังนับ",
+   "new": true
+  },
+  "Lace up or lie down, both are fine": {
+   "th": "ผูกเชือกรองเท้าหรือนอนเล่น ได้ทั้งคู่",
+   "new": true
+  },
+  "Still time for a short one": {
+   "th": "ยังทันสำหรับรอบสั้นๆ",
+   "new": true
+  },
+  "Friday. You made it.": {
+   "th": "วันศุกร์ คุณรอดมาแล้ว",
+   "new": true
+  },
+  "Friday night, early night? Radical.": {
+   "th": "คืนวันศุกร์ นอนเร็ว? แหวกแนวดี",
+   "new": true
+  },
+  "Friday. Finish it well.": {
+   "th": "วันศุกร์ จบให้สวย",
+   "new": true
+  },
+  "Week done. Exhale.": {
+   "th": "จบสัปดาห์ หายใจออก",
+   "new": true
+  },
+  "Your pillow is calling": {
+   "th": "หมอนเรียกแล้ว",
+   "new": true
+  },
+  "Tomorrow's Recovery starts now": {
+   "th": "Recovery ของพรุ่งนี้เริ่มตอนนี้",
+   "new": true
+  },
+  "Land the plane": {
+   "th": "ได้เวลาเอาเครื่องลงจอด",
+   "new": true
+  },
+  "Go be horizontal": {
+   "th": "ไปอยู่แนวนอนได้แล้ว",
+   "new": true
+  },
+  "Sleep is free. Take lots.": {
+   "th": "การนอนฟรี ตักได้ไม่อั้น",
+   "new": true
+  },
+  "The comeback happens overnight": {
+   "th": "การกลับมาเกิดขึ้นตอนกลางคืน",
+   "new": true
+  },
+  "Close the tabs, also the ones in your head": {
+   "th": "ปิดแท็บ รวมถึงแท็บในหัวด้วย",
+   "new": true
+  },
+  "Cool room, dark room, good night": {
+   "th": "ห้องเย็น ห้องมืด ราตรีสวัสดิ์",
+   "new": true
+  },
+  "Your dreams are buffering": {
+   "th": "ความฝันกำลังโหลด",
+   "new": true
+  },
+  "Phone down, eyes shut": {
+   "th": "วางมือถือ หลับตา",
+   "new": true
+  },
+  "Bed is the best gym tonight": {
+   "th": "คืนนี้เตียงคือยิมที่ดีที่สุด",
+   "new": true
+  },
+  "Nothing good is on after this": {
+   "th": "หลังจากนี้ไม่มีอะไรน่าดูแล้ว",
+   "new": true
+  },
+  "Go to bed like you mean it": {
+   "th": "ไปนอนแบบเอาจริง",
+   "new": true
+  },
+  "Still up? Your bed misses you": {
+   "th": "ยังไม่นอน? เตียงคิดถึงแล้ว",
+   "new": true
+  },
+  "The moon has this covered": {
+   "th": "ตรงนี้พระจันทร์ดูแลเอง",
+   "new": true
+  },
+  "This can wait until daylight": {
+   "th": "เรื่องนี้รอถึงเช้าได้",
+   "new": true
+  },
+  "Bed. Now. With love.": {
+   "th": "ไปนอน เดี๋ยวนี้ ด้วยรัก",
+   "new": true
+  },
+  "Tomorrow you is writing a complaint": {
+   "th": "ตัวคุณพรุ่งนี้กำลังเขียนร้องเรียน",
+   "new": true
+  },
+  "It's never just one more scroll": {
+   "th": "ไม่เคยเลื่อนแค่อีกทีเดียว",
+   "new": true
+  },
+  "Even your phone charges at night": {
+   "th": "มือถือยังชาร์จตอนกลางคืนเลย",
+   "new": true
+  },
+  "Only owls are impressed": {
+   "th": "มีแต่นกฮูกที่ประทับใจ",
+   "new": true
+  },
+  "Whatever it is, it looks better after sleep": {
+   "th": "จะเรื่องอะไร นอนก่อนแล้วจะดูดีขึ้น",
+   "new": true
+  },
+  "The fridge is closed. So are you.": {
+   "th": "ตู้เย็นปิดแล้ว คุณก็ด้วย",
+   "new": true
+  },
+  "“A journey of a thousand miles begins with a single step.”": {
+   "th": "“การเดินทางพันลี้เริ่มจากก้าวแรก”",
+   "new": true
+  },
+  "“Little strokes fell great oaks.”": {
+   "th": "“ฟันทีละนิด ไม้โอ๊กใหญ่ก็ล้ม”",
+   "new": true
+  },
+  "“Energy is eternal delight.”": {
+   "th": "“พลังคือความเบิกบานชั่วนิรันดร์”",
+   "new": true
+  },
+  "“Fall seven times, stand up eight.”": {
+   "th": "“ล้มเจ็ด ลุกแปด”",
+   "new": true
+  },
+  "Japanese proverb": {
+   "th": "สุภาษิตญี่ปุ่น",
+   "new": true
+  },
+  "“The readiness is all.”": {
+   "th": "“ความพร้อมคือทุกสิ่ง”",
+   "new": true
+  },
+  "“Make haste slowly.”": {
+   "th": "“จงรีบอย่างช้าๆ”",
+   "new": true
+  },
+  "“The best way out is always through.”": {
+   "th": "“ทางออกที่ดีที่สุดคือผ่านมันไปเสมอ”",
+   "new": true
+  },
+  "“Well begun is half done.”": {
+   "th": "“เริ่มต้นดี สำเร็จไปครึ่งหนึ่ง”",
+   "new": true
+  },
+  "Greek proverb": {
+   "th": "สุภาษิตกรีก",
+   "new": true
+  },
+  "“I am large, I contain multitudes.”": {
+   "th": "“ฉันยิ่งใหญ่ ในตัวฉันมีคนมากมาย”",
+   "new": true
+  },
+  "“Fortune favours the bold.”": {
+   "th": "“โชคเข้าข้างคนกล้า”",
+   "new": true
+  },
+  "“Nothing great was ever achieved without enthusiasm.”": {
+   "th": "“ไม่มีสิ่งยิ่งใหญ่ใดสำเร็จได้โดยไร้ใจรัก”",
+   "new": true
+  },
+  "“To strive, to seek, to find, and not to yield.”": {
+   "th": "“มุ่งมั่น แสวงหา ค้นพบ และไม่ยอมแพ้”",
+   "new": true
+  },
+  "“A sound mind in a sound body.”": {
+   "th": "“จิตใจดีในร่างกายที่ดี”",
+   "new": true
+  },
+  "“Slow and steady wins the race.”": {
+   "th": "“ช้าแต่มั่นคงย่อมชนะ”",
+   "new": true
+  },
+  "Aesop's tortoise": {
+   "th": "เต่าของอีสป",
+   "new": true
+  },
+  "“I dwell in Possibility.”": {
+   "th": "“ฉันอาศัยอยู่ในความเป็นไปได้”",
+   "new": true
+  },
+  "“The drop hollows the stone.”": {
+   "th": "“น้ำหยดลงหินทุกวัน หินมันยังกร่อน”",
+   "new": true
+  },
+  "“Rome wasn't built in a day.”": {
+   "th": "“กรุงโรมไม่ได้สร้างเสร็จในวันเดียว”",
+   "new": true
+  },
+  "French proverb": {
+   "th": "สุภาษิตฝรั่งเศส",
+   "new": true
+  },
+  "“Seize the day.”": {
+   "th": "“จงคว้าวันนี้ไว้”",
+   "new": true
+  },
+  "“He that can have patience can have what he will.”": {
+   "th": "“ใครอดทนได้ ย่อมได้สิ่งที่ต้องการ”",
+   "new": true
+  },
+  "“Smooth seas never made a skilled sailor.”": {
+   "th": "“ทะเลเรียบไม่เคยสร้างกะลาสีเก่ง”",
+   "new": true
+  },
+  "Proverb": {
+   "th": "สุภาษิต",
+   "new": true
+  },
+  "“If you want to go far, go together.”": {
+   "th": "“อยากไปได้ไกล ให้ไปด้วยกัน”",
    "new": true
   }
  },
