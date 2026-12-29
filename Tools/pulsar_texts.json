@@ -32026,7 +32026,7 @@
    "th": "ตื่น"
   },
   "Woke up": {
-   "th": "ตื่นแล้ว"
+   "th": "ตื่นนอน"
   },
   "Won't last the night": {
    "th": "ไม่พอถึงเช้า"
@@ -44839,6 +44839,30 @@
   },
   "A water log with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in Rhova are not written back.": {
    "th": "บันทึกน้ำดื่ม มีเป้าต่อวันที่เพิ่มตามการออกแรง อ่านน้ำดื่มจาก Apple Health เมื่ออนุญาต น้ำที่บันทึกใน Rhova จะไม่ถูกเขียนกลับไป",
+   "new": true
+  },
+  "Fell asleep": {
+   "th": "เริ่มหลับ",
+   "new": true
+  },
+  "Fell asleep %@, woke up %@": {
+   "th": "เริ่มหลับ %@ ตื่นนอน %@",
+   "new": true
+  },
+  "Saved. Today's advice is easier now.": {
+   "th": "บันทึกแล้ว คำแนะนำวันนี้เบาลง",
+   "new": true
+  },
+  "Saved in your journal.": {
+   "th": "บันทึกลงสมุดแล้ว",
+   "new": true
+  },
+  "You said you feel tired. An easier day gives you time to recover.": {
+   "th": "คุณบอกว่าเหนื่อย วันนี้เบาหน่อยจะได้ฟื้นตัว",
+   "new": true
+  },
+  "Three rings and a fuller coach": {
+   "th": "สามวงกลับมา และโค้ชที่ตอบเต็มขึ้น",
    "new": true
   }
  },
