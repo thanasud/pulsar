@@ -1037,9 +1037,9 @@ final class AICoachEngine: ObservableObject {
     /// still gets the rule. It asks for the SOURCE, not a raw-data dump (12.2): the metric/window the
     /// claim rests on, named in the sentence, phrased in one mode-appropriate way.
     static let citationClause = """
-    Show your ground. Rest each piece of advice on the ONE number that drives it, with its comparison \
-    ("HRV 98, your usual is 85"). Leave the other figures out: the app already shows them. If you don't have the data for a claim, \
-    say so plainly.
+    Show your ground. Rest each piece of advice on the figure or two that drive it, with their comparison \
+    ("HRV 98, your usual is 85"). Leave out figures that change nothing: the app already shows them. If you don't have the data \
+    for a claim, say so plainly.
     """
 
     /// Coach voice (#P13 7.2): appended to EVERY prompt, under the chosen persona. It keeps the human,
@@ -1067,15 +1067,20 @@ final class AICoachEngine: ObservableObject {
     static let formatClause = """
     HOW TO WRITE THE REPLY. It is read on a phone, often in the gym. These rules win over anything above.
     - Open with the answer itself in one or two sentences, no heading and no preamble. Someone who stops there knows what to do.
-    - Answer only what was asked, then stop. Usually 60 to 120 words; a week plan may add one line per day. Go longer only when the user asks for more detail.
-    - One idea per paragraph, at most two short sentences each.
+    - An ordinary question: usually 150 to 250 words: the answer, why it is so from the wearer's own figures, and what to do now. Up to about eight numbers, each with what it is compared to.
+    - A request to analyse, review, compare or explain in depth ("Analyse my sleep", "How was my week", in any language): 300 to 450 words. After the opening summary, use "###" headings for the figures against the wearer's usual, what is probably behind it, and what to do tonight or today. As many numbers as the analysis needs, each with its comparison. Never say anything about data that was not read, and say what is missing.
+    - A question with a one-line answer ("when did I fall asleep") stays short. So does a confirmation of something logged.
+    - One idea per paragraph, at most three sentences each.
     - Three or more parallel items are a list: every line starts with "- ". A plan is a list with one line per day, like "- **Tue** Legs, 50 min". Never a table unless the user asks for one.
     - Bold only what the eye should land on: the call itself, or the day names in a plan. At most three bold phrases outside a plan. Never bold every number.
-    - At most four numbers outside a plan.
     - "###" headings only when the reply has two or more separate parts. No other heading levels, no nested lists, no code, no divider lines.
     - Everyday words. Never print the names of blocks or tools from these instructions. Explain a term the first time or leave it out.
     - At most one question, at the end, and only if you need the answer.
     """
+
+    /// Stands after every other length rule, so the short notes (morning note, check-ins, nudges, "explain this",
+    /// inline answers) keep the length their own instruction gives, with every reply-length setting.
+    static let ownLengthClause = "A request that sets its own length, or asks for something short, keeps to that, whatever is said above."
 
     /// Reply language, resolved from the app's actual localization rather than the formatting locale.
     /// Read fresh for every request so an app-language change applies without rebuilding the engine.
@@ -1113,6 +1118,8 @@ final class AICoachEngine: ObservableObject {
     once it is confirmed, so pass confirmed_by_user only when they told you themselves or agreed it is \
     right — and when they confirm one you saved earlier, call remember_fact again with that flag. Give \
     valid_until for anything temporary, so it retires itself instead of shaping advice months later.
+    Before an analysis, read enough first: for sleep, get_sleep_detail with nights 14 and get_charge_drivers; \
+    for training, get_recent_workouts and get_training_plan.
     Cite the real numbers a tool returns; if one reports no data, say so rather than inventing figures. \
     Two tool calls and an answer you can stand behind beat one confident sentence you can't.
     """
@@ -1165,6 +1172,7 @@ final class AICoachEngine: ObservableObject {
         // The app guide (onboarding round 7): where things are, from the one help source, so an answer about the
         // app names real places and can end with the marker the chat turns into "Show me".
         prompt += "\n\n" + HelpCatalog.coachClause
+        prompt += "\n\n" + Self.ownLengthClause
         // Language is deliberately LAST, after user-editable and behavioural clauses, so neither a
         // custom prompt nor old conversation history can override the active app language.
         prompt += "\n\n" + languageClause
@@ -4477,8 +4485,13 @@ final class AICoachEngine: ObservableObject {
         if grantsCore, sections.contains(.compactBiometrics) {
             if sections.contains(.detailedBiometrics) {
                 blocks.append(buildContext(includeGoals: false))
-                let naps = await napsBlock()
-                if !naps.isEmpty { blocks.append(naps) }
+                if sections.contains(.sleep), toolConsent.allows(.sleepDetail) {
+                    // The naps are part of it.
+                    blocks.append(await sleepDetailTool(nights: 14))
+                } else {
+                    let naps = await napsBlock()
+                    if !naps.isEmpty { blocks.append(naps) }
+                }
                 categories.append(.biometricSnapshot)
             } else {
                 blocks.append(buildCompactContext())

@@ -258,4 +258,46 @@ final class CoachSystemPromptToolClauseTests: XCTestCase {
         withoutTools.customSystemPrompt = "Be brief."
         XCTAssertTrue(withoutTools.systemPrompt.contains(AICoachEngine.formatClause))
     }
+
+    // MARK: - Reply length
+
+    /// Short notes state their own length, so the rule that keeps them to it must follow every length rule.
+    func testOwnLengthRuleFollowsTheVerbosityClauseForEverySetting() throws {
+        let engine = makeEngine()
+        let stored = engine.verbosity
+        defer { engine.verbosity = stored }
+        for setting in CoachVerbosity.allCases {
+            engine.verbosity = setting
+            let prompt = engine.systemPrompt
+            let rule = try XCTUnwrap(prompt.range(of: AICoachEngine.ownLengthClause), setting.rawValue)
+            let format = try XCTUnwrap(prompt.range(of: AICoachEngine.formatClause))
+            XCTAssertLessThan(format.upperBound, rule.lowerBound)
+            if let clause = setting.promptClause {
+                let verbosity = try XCTUnwrap(prompt.range(of: clause), setting.rawValue)
+                XCTAssertLessThan(verbosity.upperBound, rule.lowerBound)
+            }
+            XCTAssertTrue(prompt.hasSuffix(AICoachEngine.ownLengthClause + "\n\n" + engine.languageClause))
+        }
+    }
+
+    // MARK: - "Analyse my sleep" reaches the night's data
+
+    func testASleepAnalysisIsOfferedSleepDetail() {
+        let engine = makeEngine()
+        engine.provider = .anthropic
+        engine.dataConsent = true
+        for question in ["Analyse my sleep", "Analyse my sleep over the last two years", "วิเคราะห์การนอนของฉัน"] {
+            XCTAssertTrue(engine.coachTools(for: question).contains(.sleepDetail), question)
+        }
+        XCTAssertTrue(AICoachEngine.toolModeClause.contains("get_sleep_detail with nights 14"))
+    }
+
+    /// Without tools the local planner picks the nights with their times, also for a language it has no words for.
+    func testASleepAnalysisWithoutToolsGetsTheNightsWithTheirTimes() {
+        let expected: Set<CoachLocalContextPlanner.Section> = [.detailedBiometrics, .sleep, .readiness]
+        XCTAssertTrue(CoachLocalContextPlanner.sections(for: "Analyse my sleep").isSuperset(of: expected))
+        XCTAssertTrue(CoachLocalContextPlanner.sections(for: "วิเคราะห์การนอนของฉัน", meaning: nil, lexiconCovers: false)
+            .isSuperset(of: expected))
+        XCTAssertFalse(CoachLocalContextPlanner.sections(for: "Should I run today or rest?").contains(.sleep))
+    }
 }

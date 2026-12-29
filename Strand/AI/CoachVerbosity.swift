@@ -30,12 +30,13 @@ enum CoachVerbosity: String, CaseIterable, Identifiable, Codable {
     var promptClause: String? {
         switch self {
         case .concise:
-            return "Keep replies short — a few sentences at most. Lead with the prescription or answer, " +
-                "skip preamble, and only add reasoning if it changes what the user should do."
+            return "Keep to about half of the lengths above, an analysis included. Lead with the prescription or " +
+                "answer, skip preamble, and only add reasoning if it changes what the user should do."
         case .normal:
             return nil
         case .detailed:
-            return "You may go past the 60 to 120 word limit."
+            return "Give more depth than the lengths above: about 300 words for an ordinary question, " +
+                "up to 700 for an analysis."
         }
     }
 

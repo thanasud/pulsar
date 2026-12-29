@@ -7,6 +7,8 @@ struct CoachLocalContextPlanner {
     enum Section: Hashable {
         case compactBiometrics
         case detailedBiometrics
+        /// The nights with their clock times, stages and sleep debt, as `get_sleep_detail` gives them.
+        case sleep
         case readiness
         case workouts
         case strength
@@ -42,7 +44,7 @@ struct CoachLocalContextPlanner {
             result.insert(.readiness)
         }
         if intersects(words, ["sleep", "asleep", "bed", "wake", "schlaf", "schlafen", "bett", "wach"]) {
-            result.formUnion([.detailedBiometrics, .readiness])
+            result.formUnion([.detailedBiometrics, .sleep, .readiness])
         }
         if intersects(words, ["trend", "change", "changed", "week", "weeks", "month", "months", "why", "hrv", "rhr", "weight", "steps", "oxygen", "spo2", "verlauf", "anderung", "woche", "monat", "warum", "gewicht", "schritte", "sauerstoff"]) {
             result.insert(.detailedBiometrics)
@@ -75,11 +77,11 @@ struct CoachLocalContextPlanner {
 
     /// The same choice with the routing by meaning (`CoachRouteClassifier`, plan 2026-12-12) on top, for a question
     /// the word lists above do not speak: before, an Italian or Chinese question got the thinnest table whatever it
-    /// asked. It gets the everyday picture (readiness and the detailed nights) and, where its meaning is clear, the
+    /// asked. It gets the everyday picture (readiness and the detailed nights with their times) and, where its meaning is clear, the
     /// sections that route asks for. Only ever adds sections; consent still decides what is sent.
     static func sections(for question: String, meaning: CoachQuestionRouting?, lexiconCovers: Bool) -> Set<Section> {
         var result = sections(for: question)
-        if !lexiconCovers { result.formUnion([.readiness, .detailedBiometrics]) }
+        if !lexiconCovers { result.formUnion([.readiness, .detailedBiometrics, .sleep]) }
         guard let meaning else { return result }
         if meaning.wantsWorkoutHistory { result.formUnion([.workouts, .planning, .trainingPreferences]) }
         if meaning.wantsPersonalLogs { result.insert(.patterns) }

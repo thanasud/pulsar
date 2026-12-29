@@ -47,6 +47,7 @@ final class AICoachPromptAndStressTests: XCTestCase {
         prompt += "\n\n" + AICoachEngine.formatClause
         // The app guide (onboarding round 7): where things are, from the one help source.
         prompt += "\n\n" + HelpCatalog.coachClause
+        prompt += "\n\n" + AICoachEngine.ownLengthClause
         // The strict app-language clause is deliberately last so custom/persona/history language cannot
         // override it.
         prompt += "\n\n" + engine.languageClause
