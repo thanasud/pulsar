@@ -233,6 +233,26 @@ final class StrapSyncHealthTests: XCTestCase {
         }
     }
 
+    /// 2026-12-29: after a restore the strap wrote under a new id. An app that had just started still read the old one and
+    /// said "out of reach since yesterday" beside a heart line that ran up to the minute.
+    func testTheLastContactCountsUnderEveryIdOfTheStrap() async throws {
+        let store = try await WhoopStore.inMemory()
+        let old = Int(ago(hours: 45).timeIntervalSince1970), recent = Int(now.timeIntervalSince1970) - 60
+        try DeviceRegistryStore(dbQueue: store.registryWriter).add(PairedDevice(
+            id: "whoop-new", brand: "WHOOP", model: "5.0", sourceKind: .liveBLE, capabilities: [], status: .active,
+            addedAt: recent, lastSeenAt: recent))
+        try await store.insert(Streams(hr: [HRSample(ts: old, bpm: 60)]), deviceId: "my-whoop")
+        let away = facts(connected: false, connectedFor: nil)
+        let before = await TodayStateLine.strapReading(store: store, deviceId: "my-whoop", facts: away, now: now)
+        XCTAssertEqual(before.warning?.kind, .outOfRange)
+        try await store.insert(Streams(hr: [HRSample(ts: recent, bpm: 60)]), deviceId: "whoop-new")
+        for id in ["my-whoop", "whoop-new"] {
+            let reading = await TodayStateLine.strapReading(store: store, deviceId: id, facts: away, now: now)
+            XCTAssertNil(reading.warning, id)
+            XCTAssertEqual(reading.lastContactTs, recent, id)
+        }
+    }
+
     // MARK: - No Bluetooth
 
     /// Bluetooth switched off for a while is no fault: the strap stores its data. After as long as a strap may be away

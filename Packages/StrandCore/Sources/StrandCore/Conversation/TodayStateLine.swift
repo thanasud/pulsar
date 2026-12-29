@@ -147,6 +147,26 @@ public enum TodayStateLine {
         }
     }
 
+    /// `deviceId` and every WHOOP in the device registry. One strap's data can lie under two ids: a paired-again strap
+    /// writes under a new one, and an app that has just started still reads the old one for a moment.
+    private static func strapIds(store: WhoopStore, deviceId: String) -> [String] {
+        let whoops = ((try? DeviceRegistryStore(dbQueue: store.registryWriter).all()) ?? [])
+            .filter { $0.brand.caseInsensitiveCompare("WHOOP") == .orderedSame }.map(\.id)
+        return StoreReader.rawWhoopSourceIds(activeDeviceId: deviceId, registeredWhoopIds: whoops)
+    }
+
+    /// When the strap was last heard, whichever of its ids holds the newest; nil when the store cannot be read.
+    static func strapTimes(store: WhoopStore, deviceId: String) async -> (history: Int?, live: Int?, arrived: Int?)? {
+        var newest: (history: Int?, live: Int?, arrived: Int?)?
+        for id in strapIds(store: store, deviceId: deviceId) {
+            guard let times = try? await store.latestStrapTimes(deviceId: id) else { return nil }
+            newest = ([newest?.history, times.history].compactMap { $0 }.max(),
+                      [newest?.live, times.live].compactMap { $0 }.max(),
+                      [newest?.arrived, times.arrived].compactMap { $0 }.max())
+        }
+        return newest
+    }
+
     /// The reading for the strap stored under `deviceId` at `now`: one store read of its last history and contact,
     /// judged by `StrapSyncHealth.warning` on the same moment.
     ///
@@ -156,12 +176,15 @@ public enum TodayStateLine {
                                     now: Date) async -> StrapReading {
         let nowTs = Int(now.timeIntervalSince1970)
         guard facts.hasStrap, !HealthPlatformDevice.isHealthPlatform(deviceId), !deviceId.hasPrefix("oura-"),
-              let times = try? await store.latestStrapTimes(deviceId: deviceId) else {
+              let times = await strapTimes(store: store, deviceId: deviceId) else {
             return StrapReading(warning: nil, lastContactTs: nil, nowTs: nowTs)
         }
         // A newly paired strap can spend an hour handing over records from before the pairing. They are set aside, not
         // missing: "no history has arrived" would be wrong while they come in.
-        let heldAt = (try? await store.strapPairing(strapId: deviceId))?.lastHeldAt
+        var heldAt: Int?
+        for id in strapIds(store: store, deviceId: deviceId) {
+            heldAt = [heldAt, (try? await store.strapPairing(strapId: id))?.lastHeldAt].compactMap { $0 }.max()
+        }
         let warning = StrapSyncHealth.warning(
             facts, lastHistoryAt: times.history.map { Date(timeIntervalSince1970: TimeInterval($0)) },
             lastSeenAt: times.live.map { Date(timeIntervalSince1970: TimeInterval($0)) },
