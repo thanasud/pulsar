@@ -45,14 +45,16 @@ final class SleepWindowSettlednessTests: XCTestCase {
 
     // MARK: - wakeLooksEarly
 
-    /// Readings continue for hours past the recorded wake: the strap was on the wrist and recording
-    /// while the wearer was supposedly already up.
-    func testDataContinuingLongPastWakeLooksEarly() {
-        XCTAssertEqual(
-            SleepWindowSettledness.verdict(sessionEndTs: wake, lastHrSampleTs: wake + 3 * 3600,
-                                           nowTs: wake + 4 * 3600, habitualWakeSec: habitualWake,
-                                           offsetSec: offset),
-            .wakeLooksEarly)
+    /// A strap that is worn through the day keeps recording after the wake. That is every ordinary day, and
+    /// reading it as "woke later than recorded" made the coach doubt the night every single day (2026-12-29).
+    func testDataContinuingLongPastWakeIsSettled() {
+        for hours in [1, 3, 14] {
+            XCTAssertEqual(
+                SleepWindowSettledness.verdict(sessionEndTs: wake, lastHrSampleTs: wake + hours * 3600,
+                                               nowTs: wake + hours * 3600 + 60, habitualWakeSec: habitualWake,
+                                               offsetSec: offset),
+                .settled)
+        }
     }
 
     /// Two hours before the learned habit, with the data shape giving nothing away.
@@ -118,9 +120,10 @@ final class SleepWindowSettlednessTests: XCTestCase {
         XCTAssertEqual(s.verdict(sessionEndTs: wake, lastHrSampleTs: wake,
                                  nowTs: wake + s.staleTruncationSeconds - 1,
                                  habitualWakeSec: nil, offsetSec: offset), .settled)
-        // Exactly at the overrun threshold fires.
-        XCTAssertEqual(s.verdict(sessionEndTs: wake, lastHrSampleTs: wake + s.dataOverrunSeconds,
-                                 nowTs: wake + 4 * 3600, habitualWakeSec: nil, offsetSec: offset),
-                       .wakeLooksEarly)
+        // Exactly at the habit threshold fires; a second less does not.
+        XCTAssertEqual(s.verdict(sessionEndTs: wake - s.habitDeviationSeconds, lastHrSampleTs: nil,
+                                 nowTs: wake, habitualWakeSec: habitualWake, offsetSec: offset), .wakeLooksEarly)
+        XCTAssertEqual(s.verdict(sessionEndTs: wake - s.habitDeviationSeconds + 1, lastHrSampleTs: nil,
+                                 nowTs: wake, habitualWakeSec: habitualWake, offsetSec: offset), .settled)
     }
 }

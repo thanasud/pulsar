@@ -4708,6 +4708,8 @@ final class AICoachEngine: ObservableObject {
         // Only last night can be doubted: a newest night from days ago is not "last night", and judging it
         // against today's clock sent a wake-time caution with no night behind it (photo round 2026-12-08).
         guard nowTs - night.endTs < 36 * 3600 else { return .settled }
+        // Times the wearer set or confirmed are not doubted.
+        guard !night.userEdited, !CoachBriefStamp.wakeConfirmed(today: LogicalDay.key(Date())) else { return .settled }
         return SleepWindowSettledness.verdict(
             sessionEndTs: night.endTs,
             lastHrSampleTs: await repo.latestHRSampleTs(),
@@ -4771,10 +4773,9 @@ final class AICoachEngine: ObservableObject {
                 + "Today's Charge is computed on that truncated night. Say so before drawing conclusions "
                 + "from it, and suggest syncing the strap."
         case .wakeLooksEarly:
-            return "CAUTION: last night's recorded wake time looks earlier than this user's own pattern, "
-                + "or their heart rate kept recording long after it. Today's Charge may be computed on a "
-                + "short night. Mention the doubt and invite them to correct the wake time on the Sleep "
-                + "screen before treating the number as settled."
+            return "CAUTION: last night's recorded wake time is far earlier than this user's usual one, so "
+                + "today's Charge may be computed on a short night. Mention the doubt once and invite them "
+                + "to correct the wake time on the Sleep screen if they slept longer."
         }
     }
 

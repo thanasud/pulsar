@@ -27,8 +27,9 @@ public enum SleepWindowSettledness {
         /// The night ends exactly where the raw data ends, and that was a while ago — the strap has
         /// almost certainly not finished offloading. The recorded wake time is an artefact of the sync.
         case awaitingSync
-        /// The data continues well past the recorded wake, and/or the wake sits far earlier than this
-        /// wearer's learned habit. Suspicious rather than provably incomplete.
+        /// The wake sits far earlier than this wearer's learned habit. Suspicious rather than provably
+        /// incomplete. (Data continuing past the wake is no sign of it: a strap that is worn all day keeps
+        /// recording, so that test warned every single day. Removed 2026-12-29.)
         case wakeLooksEarly
     }
 
@@ -42,11 +43,6 @@ public enum SleepWindowSettledness {
     /// may simply be in flight; the wearer has only just woken and nothing is wrong yet.
     public static let staleTruncationSeconds = 45 * 60
 
-    /// How much later than the recorded wake the data must continue before the wake looks early. An hour
-    /// of further readings means the strap was on the wrist and recording while the wearer was supposedly
-    /// already up — possible, but worth flagging rather than scoring silently.
-    public static let dataOverrunSeconds = 60 * 60
-
     /// How far before the learned habitual wake counts as "far earlier". 90 minutes is well outside
     /// ordinary night-to-night variation, so this does not fire on a merely early morning.
     public static let habitDeviationSeconds = 90 * 60
@@ -56,7 +52,7 @@ public enum SleepWindowSettledness {
     /// - Parameters:
     ///   - sessionEndTs: the detected wake (unix seconds).
     ///   - lastHrSampleTs: the newest raw HR sample stored for this device, or nil when unknown. Nil
-    ///     disables the two data-shape checks rather than guessing — an unknown coverage edge is not
+    ///     disables the truncation check rather than guessing — an unknown coverage edge is not
     ///     evidence of anything.
     ///   - nowTs: the current time.
     ///   - habitualWakeSec: the wearer's learned habitual wake as a LOCAL time-of-day in [0, 86400),
@@ -75,7 +71,6 @@ public enum SleepWindowSettledness {
             let dataEndsAtWake = abs(lastHrSampleTs - sessionEndTs) <= truncationToleranceSeconds
             let longEnoughAgo = nowTs - sessionEndTs >= staleTruncationSeconds
             if dataEndsAtWake && longEnoughAgo { return .awaitingSync }
-            if lastHrSampleTs - sessionEndTs >= dataOverrunSeconds { return .wakeLooksEarly }
         }
         if let habitualWakeSec, wakeIsEarlierThanHabit(sessionEndTs: sessionEndTs,
                                                       habitualWakeSec: habitualWakeSec,

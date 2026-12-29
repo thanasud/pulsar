@@ -401,7 +401,7 @@ and the learned habitual wake:
   for real once the data lands. Bounded three ways so the coach can't go quiet indefinitely: the user
   can vouch for the time on the morning card, a ~3 h deadline lets it through, and the card offers a
   one-tap route to the Sleep editor.
-- **`wakeLooksEarly`** — readings continue an hour past the wake, or it sits 90 min before the habit.
+- **`wakeLooksEarly`** — the wake sits 90 min or more before the habit (not when the wearer set or confirmed it).
   A suspicion, not a proof, so the brief runs and leads with the doubt.
 
 Either way the caveat rides on `chargeConfidenceBlock()`, so it reaches every path that quotes a
