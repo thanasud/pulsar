@@ -54,9 +54,10 @@ enum ForgeNightNeed {
     }
 }
 
-/// The head of the Sleep page: the night in words. Time asleep large, the gap to the need under it, and Rest
-/// as a ring beside it. While last night is still syncing or being worked out the head says so on its first
-/// line and keeps the night it already has below, so the page never empties while it waits.
+/// The head of the Sleep page: the night in words. When the wearer fell asleep and woke, large and first; under
+/// them the time asleep, the gap to the need, and Rest as a ring beside it. While last night is still syncing or
+/// being worked out the head says so on its first line and keeps the night it already has below, so the page never
+/// empties while it waits.
 struct ForgeSleepHead: View {
     let night: Night
     /// "Asleep last night" or "Asleep, Thu to Fri": the night the figures belong to.
@@ -77,6 +78,10 @@ struct ForgeSleepHead: View {
         VStack(alignment: .leading, spacing: 14) {
             if showsStatus {
                 SleepFreshnessNote(latestWakeTs: latestWakeTs) { words in statusLine(words) }
+            }
+            if night.session.endTs > night.session.effectiveStartTs {
+                clockRow
+                Rectangle().fill(ForgeColor.separator).frame(height: 0.5)
             }
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: NoopMetrics.gap))
@@ -130,6 +135,41 @@ struct ForgeSleepHead: View {
         }
     }
 
+    /// The two times side by side; one above the other when a 12-hour clock or large text does not fit.
+    private var clockRow: some View {
+        let asleep = clock("Fell asleep", symbol: "moon.fill", time: night.onsetText)
+        let woke = clock("Woke up", symbol: "sun.max.fill", time: night.wakeText)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: NoopMetrics.cardPadding) {
+                asleep
+                Rectangle().fill(ForgeColor.separator).frame(width: 0.5)
+                woke
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: NoopMetrics.gap) {
+                asleep
+                Rectangle().fill(ForgeColor.separator).frame(height: 0.5)
+                woke
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Fell asleep \(night.onsetText), woke up \(night.wakeText)"))
+    }
+
+    private func clock(_ name: LocalizedStringKey, symbol: String, time: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).foregroundStyle(ForgeColor.restInk)
+                Text(name).foregroundStyle(ForgeColor.secondary)
+            }
+            .font(ForgeFont.caption)
+            Text(verbatim: time)
+                .font(ForgeFont.figure(34)).foregroundStyle(ForgeColor.text)
+                .lineLimit(1).fixedSize()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     @ViewBuilder private var durationBlock: some View {
         let asleep = night.stages.asleep
         VStack(alignment: .leading, spacing: 4) {
@@ -137,7 +177,7 @@ struct ForgeSleepHead: View {
             if asleep > 0 {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(verbatim: ForgeTodayView.hoursMinutes(asleep))
-                        .font(ForgeFont.figure(46)).foregroundStyle(ForgeColor.text)
+                        .font(ForgeFont.figure(34)).foregroundStyle(ForgeColor.text)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Text("h").font(.system(.title3, weight: .medium)).foregroundStyle(ForgeColor.secondary)
                 }

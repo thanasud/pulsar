@@ -505,21 +505,16 @@ struct ForgeSleepView: View {
             .accessibilityLabel(Text("Previous night"))
             Spacer()
             // Heading updates in place without cross-fade overlap (T2-S7).
-            VStack(spacing: NoopMetrics.space1) {
-                Text(verbatim: isLastNight ? nightDays(night) : nightDate(night, now: now))
-                    .font(StrandFont.subhead.weight(.semibold))
-                Text(verbatim: "\(night.onsetText) to \(night.wakeText)")
-                    .font(ForgeFont.caption)
-                    .foregroundStyle(ForgeColor.secondary)
-            }
-            .transaction { $0.animation = nil }
-            .multilineTextAlignment(.center)
-            .foregroundStyle(ForgeColor.text)
-            .contentShape(Rectangle())
-            .onTapGesture { pickingNight = true }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint(Text(verbatim: ScoreDayText.pick))
+            Text(verbatim: isLastNight ? nightDays(night) : nightDate(night, now: now))
+                .font(StrandFont.subhead.weight(.semibold))
+                .transaction { $0.animation = nil }
+                .multilineTextAlignment(.center)
+                .foregroundStyle(ForgeColor.text)
+                .frame(minWidth: NoopButtonMetrics.minHitTarget, minHeight: NoopButtonMetrics.minHitTarget)
+                .contentShape(Rectangle())
+                .onTapGesture { pickingNight = true }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint(Text(verbatim: ScoreDayText.pick))
             Spacer()
             // Edit pencil on the right side of the night header (design A, 5.2).
             Button { editor.edit(night) } label: {
@@ -628,11 +623,14 @@ struct ForgeSleepView: View {
         .buttonStyle(LiquidPressStyle())
     }
 
-    /// "Sat to Sun": the two weekdays the night spans.
+    /// "Sat to Sun": the two weekdays the night spans, or the one when it began after midnight.
     private func nightDays(_ night: Night) -> String {
         let start = night.onsetDate
         let end = Date(timeIntervalSince1970: TimeInterval(night.session.endTs))
         let style = Date.FormatStyle.dateTime.weekday(.abbreviated).locale(AppLanguage.activeLocale)
+        if Calendar.current.isDate(start, inSameDayAs: end) {
+            return end.formatted(Date.FormatStyle.dateTime.weekday(.wide).locale(AppLanguage.activeLocale))
+        }
         return String(localized: "\(start.formatted(style)) to \(end.formatted(style))")
     }
 
@@ -645,8 +643,6 @@ struct ForgeSleepView: View {
                 Text(Repository.isLastNight(endTs: night.session.endTs, now: Date()) ? "Last night" : "This night")
                     .font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
                 Spacer()
-                Text("\(night.onsetText) to \(night.wakeText)")
-                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 // The same editor the full Sleep screen opens, here in place.
                 Button { editor.edit(night) } label: {
                     // The plain pencil, as Android draws it: the outlined circle at this size read as a no-entry
