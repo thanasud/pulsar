@@ -41,30 +41,58 @@ final class AlarmWakeTimeLabellingTests: XCTestCase {
                       "the wake time must say when it wakes anybody, next to the field itself")
     }
 
-    /// One wake time on the screen, and the per-day times edited in the same card as it. Two pickers for
-    /// the same idea is the confusion this screen was rebuilt to remove; per-day times in another card is
-    /// how the alarm card ended up reading 10:00 during a week whose Saturday fired at 20:30.
+    /// One wake time per page, and the per-day times sit with it. The iPhone and the Mac have a page each,
+    /// so each page is checked on its own. Two pickers for the same idea is the confusion this screen was
+    /// rebuilt to remove; per-day times in another card is how the alarm card ended up reading 10:00 during
+    /// a week whose Saturday fired at 20:30.
     func testOneWakeTimeAndItsPerDayTimesShareACard() throws {
         let src = try Self.alarmViewSource()
-        XCTAssertEqual(src.components(separatedBy: "selection: wakeBinding").count - 1, 1,
-                       "exactly one picker edits the base wake time")
+        let phone = try Self.phonePageBody(in: src)
+        let other = src.replacingOccurrences(of: phone, with: "")
+        XCTAssertEqual(phone.components(separatedBy: "selection: wakeBinding").count - 1, 1,
+                       "exactly one picker edits the base wake time on the iPhone page")
+        XCTAssertEqual(other.components(separatedBy: "selection: wakeBinding").count - 1, 1,
+                       "exactly one picker edits the base wake time on the other page")
         XCTAssertFalse(src.contains("alarmTimeBinding"), "the alarm must not get its own time back")
-        let card = try Self.body(of: "private var wakeScheduleCard: some View {", in: src)
+        let card = try Self.body(of: "private var wakeScheduleCard: some View {", in: other)
         XCTAssertTrue(card.contains("selection: wakeBinding"), "the base time lives in the wake-time card")
         XCTAssertTrue(card.contains("perDaySection"), "the per-day times sit beside the base time they vary")
-        XCTAssertEqual(src.components(separatedBy: "perDaySection").count - 1, 2,
-                       "declared once and shown once: in the wake-time card, under neither feature")
+        XCTAssertEqual(phone.components(separatedBy: "perDaySection").count - 1, 1,
+                       "perDaySection is shown once on the iPhone page")
+        XCTAssertEqual(other.components(separatedBy: "perDaySection").count - 1, 2,
+                       "declared once and shown once on the other page: in the wake-time card, under neither feature")
     }
 
     /// The schedule is editable with the alarm off, and re-arming then would write a disable to the strap
-    /// on every reminder edit. Every schedule edit goes through the gated helper instead.
+    /// on every reminder edit. The iPhone and the Mac have a page each, and both send schedule edits through
+    /// the gated helper instead.
     func testScheduleEditsOnlyReArmAnAlarmThatIsOn() throws {
         let src = try Self.alarmViewSource()
+        let phone = try Self.phonePageBody(in: src)
+        let other = src.replacingOccurrences(of: phone, with: "")
         let helper = try Self.body(of: "private func rearmStrapAlarmIfOn() {", in: src)
         XCTAssertTrue(helper.contains("if behavior.smartAlarmEnabled { model.applySmartAlarm() }"))
-        // Only the alarm's own switch, its weekday chips and "Use the phone's alarm" call it directly: all three
-        // only matter to the alarm.
-        XCTAssertEqual(src.components(separatedBy: "model.applySmartAlarm()").count - 1, 4,
+        // On each page, only the alarm's own switch, its weekday chips and "Use the phone's alarm" call it
+        // directly: all three only matter to the alarm.
+        XCTAssertEqual(phone.components(separatedBy: "model.applySmartAlarm()").count - 1, 3,
+                       "on the iPhone page, only the three alarm-only handlers may call applySmartAlarm directly")
+        XCTAssertTrue(phone.contains(".onChangeCompat(of: behavior.smartAlarmEnabled) { _ in model.applySmartAlarm() }"),
+                      "the iPhone page's alarm switch calls applySmartAlarm directly")
+        XCTAssertTrue(phone.contains(".onChangeCompat(of: behavior.smartAlarmWeekdays) { _ in model.applySmartAlarm() }"),
+                      "the iPhone page's weekday picker calls applySmartAlarm directly")
+        XCTAssertTrue(phone.contains(".onChangeCompat(of: behavior.smartAlarmFollowsPhone) { _ in model.applySmartAlarm() }"),
+                      "the iPhone page's follow-phone switch calls applySmartAlarm directly")
+        let minutesStart = try XCTUnwrap(phone.range(of: ".onChangeCompat(of: behavior.smartAlarmMinutes) {"),
+                                         "the iPhone page's smartAlarmMinutes handler was not found")
+        let minutesAfter = phone[minutesStart.upperBound...]
+        let minutesEnd = try XCTUnwrap(minutesAfter.range(of: "\n        }"),
+                                       "closing brace of the iPhone page's smartAlarmMinutes handler was not found")
+        let minutesBody = String(minutesAfter[..<minutesEnd.lowerBound])
+        XCTAssertTrue(minutesBody.contains("rearmStrapAlarmIfOn()"),
+                      "the iPhone page's smartAlarmMinutes change must re-arm through rearmStrapAlarmIfOn()")
+        XCTAssertFalse(minutesBody.contains("model.applySmartAlarm()"),
+                       "the iPhone page's smartAlarmMinutes change must not call applySmartAlarm directly")
+        XCTAssertEqual(other.components(separatedBy: "model.applySmartAlarm()").count - 1, 4,
                        "schedule edits must re-arm through rearmStrapAlarmIfOn, not applySmartAlarm")
     }
 
@@ -184,17 +212,32 @@ final class AlarmWakeTimeLabellingTests: XCTestCase {
     }
 
     /// The countdown must tick and must resolve the same next fire as everything else on the card.
+    /// The iPhone and the Mac have a page each, so each page has one live countdown and reads its stamp
+    /// from the same tick.
     ///
     /// Computed once at view build it would freeze at whatever it read when the screen opened, which is
     /// the one failure mode a countdown has. It is also override-aware for the same reason the rest of
     /// this screen is: on a day with its own time, "in 18 hours" has to count to THAT time.
     func testTheCountdownTicksAndHonoursOverrides() throws {
         let src = try Self.alarmViewSource()
-        XCTAssertTrue(src.contains("TimelineView(.periodic(from: .now, by: 60))"),
-                      "the countdown must re-render on a clock, not freeze at the time the screen opened")
-        XCTAssertEqual(src.components(separatedBy: "TimelineView(.periodic(from: .now, by: 60))").count - 1, 1,
-                       "exactly one live countdown: two start the \"which one is real\" question again")
-        XCTAssertTrue(try Self.windowHeroBody(in: src).contains("strapAlarmCountdown(from: tick.date)"),
+        let phone = try Self.phonePageBody(in: src)
+        let other = src.replacingOccurrences(of: phone, with: "")
+        let timeline = "TimelineView(.periodic(from: .now, by: 60))"
+        XCTAssertEqual(phone.components(separatedBy: timeline).count - 1, 1,
+                       "exactly one live countdown on the iPhone page")
+        let phoneTickStart = try XCTUnwrap(phone.range(of: timeline),
+                                           "TimelineView not found on the iPhone page")
+        let phoneTickAfter = phone[phoneTickStart.upperBound...]
+        let phoneTickEnd = try XCTUnwrap(phoneTickAfter.range(of: "\n            }"),
+                                         "closing brace of the iPhone page's TimelineView not found")
+        let phoneTickBody = String(phoneTickAfter[..<phoneTickEnd.lowerBound])
+        XCTAssertTrue(phoneTickBody.contains("strapAlarmCountdown(from: tick.date)"),
+                      "the iPhone page's countdown must read from tick.date")
+        XCTAssertTrue(phoneTickBody.contains("nextStrapAlarmStamp(from: tick.date)"),
+                      "the iPhone page's stamp must read from the same tick.date as its countdown")
+        XCTAssertEqual(other.components(separatedBy: timeline).count - 1, 1,
+                       "exactly one live countdown on the other page: two start the \"which one is real\" question again")
+        XCTAssertTrue(try Self.windowHeroBody(in: other).contains("strapAlarmCountdown(from: tick.date)"),
                       "the countdown belongs in the hero, where a glance lands, not six rows into a card")
         guard let range = src.range(of: "private func strapAlarmCountdown(from now: Date) -> String? {") else {
             return XCTFail("strapAlarmCountdown not found")
@@ -248,6 +291,11 @@ final class AlarmWakeTimeLabellingTests: XCTestCase {
             rest = after[close.upperBound...]
         }
         return out
+    }
+
+    /// The body of `phonePage`, bounded at its own closing brace.
+    private static func phonePageBody(in src: String) throws -> String {
+        try body(of: "@ViewBuilder private var phonePage: some View {", in: src)
     }
 
     /// The body of `windowHero`, bounded at its own closing brace.
