@@ -44887,10 +44887,6 @@
    "th": "ช่วงปกติ สัดส่วนที่วัดได้ และแต่ละตัวเลข",
    "new": true
   },
-  "Darker means more minutes. Empty days are rest or no workout.": {
-   "th": "สีเข้มคือเล่นนานกว่า วันว่างคือพักหรือไม่ได้ออกกำลัง",
-   "new": true
-  },
   "This provider takes no photos": {
    "th": "ผู้ให้บริการนี้ไม่รับรูป",
    "new": true
@@ -44934,6 +44930,10 @@
   },
   "You said you feel tired. An easier day gives you time to recover.": {
    "th": "คุณบอกว่าเหนื่อย วันนี้เบาหน่อยจะได้ฟื้นตัว",
+   "new": true
+  },
+  "Everything in its place": {
+   "th": "ทุกอย่างอยู่ในที่ของมัน",
    "new": true
   },
   "Graphs you can open up": {
@@ -46364,6 +46364,206 @@
   },
   "Your best and history for each": {
    "th": "สถิติดีที่สุดและประวัติของแต่ละท่า",
+   "new": true
+  },
+  "%lld weeks in a row with 2 workouts": {
+   "th": "ซ้อมสัปดาห์ละ 2 ครั้ง %lld สัปดาห์ติด",
+   "new": true
+  },
+  "%lld hours of training": {
+   "th": "ซ้อมรวม %lld ชั่วโมง",
+   "new": true
+  },
+  "%@ km in total": {
+   "th": "รวม %@ กม.",
+   "new": true
+  },
+  "%lld different sports": {
+   "th": "%lld กีฬา",
+   "new": true
+  },
+  "%@ tonnes lifted": {
+   "th": "ยกรวม %@ ตัน",
+   "new": true
+  },
+  "First strength record": {
+   "th": "ทำลายสถิติเวทครั้งแรก",
+   "new": true
+  },
+  "%lld strength records": {
+   "th": "ทำลายสถิติเวท %lld ครั้ง",
+   "new": true
+  },
+  "First night of 7 hours": {
+   "th": "คืนแรกที่นอนครบ 7 ชั่วโมง",
+   "new": true
+  },
+  "%lld nights of 7 hours": {
+   "th": "นอนครบ 7 ชั่วโมง %lld คืน",
+   "new": true
+  },
+  "%lld nights of 7 hours in a row": {
+   "th": "นอนครบ 7 ชั่วโมง %lld คืนติด",
+   "new": true
+  },
+  "First recovery of 70 or more": {
+   "th": "Recovery 70 ขึ้นไปครั้งแรก",
+   "new": true
+  },
+  "%lld recoveries of 70 or more": {
+   "th": "Recovery 70 ขึ้นไป %lld วัน",
+   "new": true
+  },
+  "%lld days with your strap": {
+   "th": "ใส่สาย %lld วัน",
+   "new": true
+  },
+  "Training weeks in a row": {
+   "th": "สัปดาห์ที่ซ้อมต่อเนื่อง",
+   "new": true
+  },
+  "Hours of training": {
+   "th": "ชั่วโมงซ้อมรวม",
+   "new": true
+  },
+  "Kilometres in total": {
+   "th": "ระยะทางรวม (กม.)",
+   "new": true
+  },
+  "Different sports": {
+   "th": "จำนวนกีฬา",
+   "new": true
+  },
+  "Tonnes lifted": {
+   "th": "น้ำหนักยกรวม (ตัน)",
+   "new": true
+  },
+  "Strength records": {
+   "th": "สถิติเวท",
+   "new": true
+  },
+  "Nights of 7 hours": {
+   "th": "คืนที่นอนครบ 7 ชั่วโมง",
+   "new": true
+  },
+  "Nights of 7 hours in a row": {
+   "th": "นอนครบ 7 ชั่วโมงติดกัน",
+   "new": true
+  },
+  "High recovery": {
+   "th": "Recovery สูง",
+   "new": true
+  },
+  "Days with your strap": {
+   "th": "วันที่ใส่สาย",
+   "new": true
+  },
+  "Special days": {
+   "th": "วันพิเศษ",
+   "new": true
+  },
+  "Early bird": {
+   "th": "ซ้อมแต่เช้า",
+   "new": true
+  },
+  "Long night": {
+   "th": "หลับยาว",
+   "new": true
+  },
+  "Fully charged": {
+   "th": "ฟื้นเต็มที่",
+   "new": true
+  },
+  "Long haul": {
+   "th": "ซ้อมยาว",
+   "new": true
+  },
+  "Two sports": {
+   "th": "สองกีฬา",
+   "new": true
+  },
+  "Active weekend": {
+   "th": "เสาร์อาทิตย์ไม่พัก",
+   "new": true
+  },
+  "Comeback": {
+   "th": "กลับมาแล้ว",
+   "new": true
+  },
+  "New year": {
+   "th": "รับปีใหม่",
+   "new": true
+  },
+  "A workout before 7 in the morning": {
+   "th": "ซ้อมก่อน 7 โมงเช้า",
+   "new": true
+  },
+  "A night of 9 hours or more": {
+   "th": "นอน 9 ชั่วโมงขึ้นไปในคืนเดียว",
+   "new": true
+  },
+  "A recovery of 90 or more": {
+   "th": "Recovery 90 ขึ้นไป",
+   "new": true
+  },
+  "10,000 steps, a workout and 7 hours of sleep in one day": {
+   "th": "เดิน 10,000 ก้าว ซ้อม และนอนครบ 7 ชั่วโมงในวันเดียว",
+   "new": true
+  },
+  "A workout of 2 hours or more": {
+   "th": "ซ้อม 2 ชั่วโมงขึ้นไปในครั้งเดียว",
+   "new": true
+  },
+  "Two different sports in one day": {
+   "th": "เล่น 2 กีฬาในวันเดียว",
+   "new": true
+  },
+  "A workout on Saturday and on Sunday": {
+   "th": "ซ้อมทั้งวันเสาร์และวันอาทิตย์",
+   "new": true
+  },
+  "A workout after two weeks without one": {
+   "th": "กลับมาซ้อมหลังหยุดไป 2 สัปดาห์",
+   "new": true
+  },
+  "A workout on 1 January": {
+   "th": "ซ้อมวันที่ 1 มกราคม",
+   "new": true
+  },
+  "Next at %@, now %@": {
+   "th": "เหรียญถัดไปที่ %1$@ ตอนนี้ %2$@",
+   "new": true
+  },
+  "All earned": {
+   "th": "ได้ครบแล้ว",
+   "new": true
+  },
+  "Badges, records and your year": {
+   "th": "เหรียญ สถิติ และตารางทั้งปี",
+   "new": true
+  },
+  "Food badges": {
+   "th": "เหรียญอาหาร",
+   "new": true
+  },
+  "Shows the badges": {
+   "th": "แสดงเหรียญ",
+   "new": true
+  },
+  "Hides the badges": {
+   "th": "ซ่อนเหรียญ",
+   "new": true
+  },
+  "All in one day": {
+   "th": "ครบในวันเดียว",
+   "new": true
+  },
+  "A stronger colour means more minutes. Empty days are rest or no workout.": {
+   "th": "สียิ่งเข้มยิ่งซ้อมนาน ช่องว่างคือวันพักหรือไม่ได้ซ้อม",
+   "new": true
+  },
+  "badges": {
+   "th": "เหรียญ",
    "new": true
   }
  },

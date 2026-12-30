@@ -7,7 +7,7 @@ enum AppChangelog {
 
     /// Bump this when you add a release below. The "What's New" sheet shows automatically when the
     /// stored last-seen version is behind this. (Decoupled from the bundle version on purpose.)
-    static let currentVersion = "13.7.0"
+    static let currentVersion = "13.8.0"
 
     struct Release: Identifiable {
         let version: String
@@ -28,6 +28,20 @@ enum AppChangelog {
 
     /// Newest first.
     static let releases: [Release] = [
+        Release(
+            version: "13.8.0",
+            title: "Everything in its place",
+            date: "December 2026",
+            items: [
+                "**Menus you can guess.** Every page has one name and one home. Search lists all pages by tab before you type, so nothing has to be hunted for.",
+                "**Training has three parts.** Workout starts one, Plan holds the week, routines, exercises and programs, Progress holds history, muscles and load. Plans and exercises, Training Studio and Race moved into Plan.",
+                "**Sleep and Health.** The alarm stands in Sleep, Tonight with its own switch, and the Night test is now Light sleep wake test inside Alarm. Heart rate, live readings and rhythm share one page in Health.",
+                "**Today and Settings.** Day log, Journal, Goals and What matters today stand at the foot of Today. Settings shows every group at once, with your strap and your data in groups of their own.",
+                "**107 badges, drawn anew.** Each is a window onto a place that grows with you. A new one shows itself when you open the app, and all of them are in Achievements.",
+                "**Your year at a glance.** The map of training days counts every workout, and opens from your profile through Achievements.",
+                "**A wake test that hears your heart.** The test at night now reads the heart rate this strap sends. Leave it on for two or three nights.",
+            ]
+        ),
         Release(
             version: "13.7.0",
             title: "Graphs you can open up",
