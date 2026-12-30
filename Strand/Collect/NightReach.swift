@@ -39,6 +39,9 @@ struct NightReach: Codable, Equatable, Identifiable {
 
     func reached(within minutes: Int) -> Int { heartRates.filter { $0 <= minutes }.count }
 
+    /// Whether `LightSleepRule` had enough to go on. Without it, silence says nothing about the wearer's sleep.
+    var couldTell: Bool { heartRates.count >= LightSleepRule.minReadings && reached(within: Self.windowMinutes) > 0 }
+
     /// The longest run of minutes without a heart rate in the last `minutes` before the alarm.
     func longestGap(within minutes: Int) -> Int {
         var longest = 0, run = 0

@@ -6,14 +6,22 @@ import WhoopStore
 /// The night test (`NightReach`): the switch, and what each night showed. Reads only; it wakes nobody.
 struct NightReachView: View {
     @EnvironmentObject private var repo: Repository
+    @EnvironmentObject private var behavior: BehaviorStore
     @AppStorage(NightReachRecorder.enabledKey) private var on = false
     @State private var lines: [NightReachReport.Night] = []
     @State private var past: NightReachReport.Past?
     @State private var loaded = false
 
     var body: some View {
-        ScreenScaffold(title: "Night test", subtitle: "Can your phone wake you in light sleep?") {
+        ScreenScaffold(title: "Light sleep wake test", subtitle: "Can your phone wake you in light sleep?") {
             VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
+                if !behavior.smartAlarmEnabled {
+                    Label("The alarm is off, so there is nothing to test tonight. Turn it on in Sleep, Tonight.",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(StrandFont.subhead)
+                        .foregroundStyle(StrandPalette.statusWarningForeground)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 StrandCard(padding: 16) {
                     VStack(alignment: .leading, spacing: 8) {
                         Toggle(isOn: $on) {
@@ -168,6 +176,8 @@ enum NightReachReport {
             case "awake": out.append(String(localized: "Would have woken you at \(time), when you were already awake."))
             default: out.append(String(localized: "Would have woken you at \(time). The sleep stage is not known yet."))
             }
+        } else if !night.couldTell {
+            out.append(String(localized: "Too little heart rate arrived to tell whether it would have woken you."))
         } else if ring.hasHeartRate {
             out.append(String(localized: "Would have let you sleep until your alarm."))
         } else {

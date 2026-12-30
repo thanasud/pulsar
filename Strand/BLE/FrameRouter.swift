@@ -23,6 +23,8 @@ public final class FrameRouter {
     var onSyncTrigger: (() -> Void)?
     /// What the strap's alarm readback says about the last arm. BLEManager sends a refused arm again.
     var onAlarmVerdict: ((AlarmReadback.Verdict) -> Void)?
+    /// A plausible heart rate arrived on the strap's own channel. Some 5.0 straps never use the standard one.
+    var onReadableHeartRate: (() -> Void)?
     /// #1706: which strap this connection is talking to, so an alarm readback can be attributed to a
     /// device. Set per connection by BLEManager immediately AFTER `family`, whose didSet clears this —
     /// a path that sets the family and forgets the id then attributes nothing rather than carrying the
@@ -127,7 +129,10 @@ public final class FrameRouter {
             // BLE_REALTIME_HR_ON, so the UI can consume it even though persistence still ignores raw43.
             // live perf: skip the publish when HR is unchanged — the raw flood carries the same HR
             // byte across many frames, so an unguarded write re-renders the whole console for nothing.
-            if let hr = parsed.parsed["heart_rate"]?.intValue, hr >= 30, hr <= 220 { state.noteReadableHeartRate() }
+            if let hr = parsed.parsed["heart_rate"]?.intValue, hr >= 30, hr <= 220 {
+                state.noteReadableHeartRate()
+                onReadableHeartRate?()
+            }
             if let hr = parsed.parsed["heart_rate"]?.intValue, hr >= 30, hr <= 220, state.heartRate != hr {
                 state.heartRate = hr
                 // Sleep & Rest test mode (Group E): bank the live HR sample for the readout's HR-density

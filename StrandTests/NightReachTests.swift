@@ -29,6 +29,31 @@ final class NightReachTests: XCTestCase {
         XCTAssertEqual(night.longestGap(within: 60), 5)
     }
 
+    func testANightWithoutHeartRateSaysItCannotTell() {
+        var night = NightReach(alarmTs: alarm)
+        let cannotTell = "Too little heart rate arrived to tell whether it would have woken you."
+        let slept = NightReachReport.Ring(hasHeartRate: true)
+        XCTAssertEqual(NightReachReport.lines(night, slept).last, cannotTell)
+        night.heartRates = Set(31...90)
+        XCTAssertEqual(NightReachReport.lines(night, slept).last, cannotTell, "nothing in the last half hour")
+        night.heartRates = Set(1...60)
+        XCTAssertEqual(NightReachReport.lines(night, slept).last, "Would have let you sleep until your alarm.")
+    }
+
+    /// A WHOOP 5.0 may send its live heart rate only as REALTIME_DATA, never on the standard profile.
+    func testTheStrapsOwnHeartRateIsReported() {
+        let hex = "aa1800ff28020f3de10128663c0000000000000000000000da855212"
+        let frame = stride(from: 0, to: hex.count, by: 2).map { i -> UInt8 in
+            let start = hex.index(hex.startIndex, offsetBy: i)
+            return UInt8(hex[start..<hex.index(start, offsetBy: 2)], radix: 16)!
+        }
+        let router = FrameRouter(state: LiveState())
+        var reported = 0
+        router.onReadableHeartRate = { reported += 1 }
+        router.handle(frame: frame)
+        XCTAssertEqual(reported, 1)
+    }
+
     func testBatteryUsedIsUnknownWhileCharging() {
         var night = NightReach(alarmTs: alarm)
         XCTAssertNil(night.batteryUsed)

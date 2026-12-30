@@ -1567,6 +1567,7 @@ public final class BLEManager: NSObject, ObservableObject {
         router.onSyncTrigger = { [weak self] in self?.requestSync(.strap) }
         router.onStrapSerial = { [weak self] serial in self?.noteHarvardSerial(serial) }   // #1193
         router.onAlarmVerdict = { [weak self] verdict in self?.repeatRefusedArm(verdict) }
+        router.onReadableHeartRate = { [weak self] in self?.noteNightReach(heartRate: true) }
         // #78 hole-4: a paused-for-bond-loop strap gets one bounded salvage attempt per app-foreground.
         installForegroundSalvageProbe()
     }
@@ -1823,6 +1824,7 @@ public final class BLEManager: NSObject, ObservableObject {
         router.onSyncTrigger = { [weak self] in self?.requestSync(.strap) }
         router.onStrapSerial = { [weak self] serial in self?.noteHarvardSerial(serial) }   // #1193
         router.onAlarmVerdict = { [weak self] verdict in self?.repeatRefusedArm(verdict) }
+        router.onReadableHeartRate = { [weak self] in self?.noteNightReach(heartRate: true) }
         // #78 hole-4: a paused-for-bond-loop strap gets one bounded salvage attempt per app-foreground.
         installForegroundSalvageProbe()
     }
