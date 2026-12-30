@@ -46,4 +46,30 @@ final class CoreGoalNoticesTests: XCTestCase {
         let again = try await CoreGoalNotices.evaluate(reader: reader, settings: settings, host: host, now: now)
         XCTAssertTrue(again.messages.isEmpty)
     }
+
+    /// A badge counts every day on record, however old, but only one earned this week is news.
+    func testABadgeFromLongAgoIsEarnedButNotTold() async throws {
+        let store = try await WhoopStore.inMemory()
+        let reader = StoreReader(store: store, activeDeviceId: "my-whoop", registeredWhoopIds: [])
+        let now = Calendar.current.startOfDay(for: Date()).addingTimeInterval(12 * 3_600)
+        let host = CoreGoalNotices.Host(kinds: ["badge"], quiet: false, eveningMinute: 19 * 60, workoutInProgress: false,
+                                        appIsActive: false, state: nil)
+        func night(_ daysAgo: Int, minutes: Double) async throws -> String {
+            let day = LogicalDay.key(now.addingTimeInterval(-Double(daysAgo) * 86_400))
+            _ = try await store.upsertDailyMetrics([
+                DailyMetric(day: day, totalSleepMin: minutes, efficiency: 0.9, deepMin: 90, remMin: 100, lightMin: 260,
+                            disturbances: 3, restingHr: 52, avgHrv: 70, recovery: 60, strain: 30, exerciseCount: 0),
+            ], deviceId: "my-whoop")
+            return day
+        }
+        let old = try await night(700, minutes: 450)
+        let output = try await CoreGoals.snapshot(reader: reader, settings: settings, now: now)
+        XCTAssertEqual(output.motivation?.badges.first { $0.id == "goodNights.1" }?.earnedOn, old)
+        let quiet = try await CoreGoalNotices.evaluate(reader: reader, settings: settings, host: host, now: now)
+        XCTAssertTrue(quiet.messages.isEmpty)
+
+        _ = try await night(0, minutes: 550)
+        let told = try await CoreGoalNotices.evaluate(reader: reader, settings: settings, host: host, now: now)
+        XCTAssertEqual(told.messages.first?.body, "Long night")
+    }
 }

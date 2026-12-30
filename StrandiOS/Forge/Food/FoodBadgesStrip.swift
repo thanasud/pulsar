@@ -11,14 +11,14 @@ struct FoodBadgesStrip: View {
         Button(action: open) {
             HStack(spacing: 12) {
                 if summary.earned.isEmpty {
-                    Image(systemName: "rosette").font(.title2).foregroundStyle(ForgeColor.tertiary)
+                    ForgeBadgeArt(name: "badge-food-firstFullWeek-ahead", size: 46)
                     Text("Badges come from logging, eating well and keeping habits.")
                         .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                         .multilineTextAlignment(.leading)
                 } else {
-                    HStack(spacing: -8) {
+                    HStack(spacing: 0) {
                         ForEach(summary.earned.suffix(4).reversed(), id: \.badge) { earned in
-                            FoodBadgeMedal(badge: earned.badge, earned: true, size: 40)
+                            FoodBadgeMedal(badge: earned.badge, earned: true, size: 46)
                         }
                     }
                     Text("\(summary.earned.count) of \(FoodText.allBadges.count) badges")

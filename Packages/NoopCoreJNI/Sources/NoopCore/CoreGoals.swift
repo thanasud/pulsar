@@ -227,9 +227,7 @@ public enum CoreGoals {
     }
 
     static func motivation(_ m: GoalMotivationSnapshot) -> Motivation {
-        let next = GoalMotivation.BadgeFamily.allCases
-            .compactMap { GoalMotivation.nextBadge(in: $0, badges: m.badges, progressValue: m.progressValue(for: $0)) }
-            .max { $0.fraction < $1.fraction }
+        let next = m.next.first
         let r = m.records
         return Motivation(
             badges: m.badges.map {
@@ -665,6 +663,8 @@ public enum CoreGoals {
             days = merged
             return merged
         }
+
+        func goalDayHistory() async -> [DailyMetric] { await reader.mergedDayHistory() }
 
         func goalStore() async -> WhoopStore? { reader.store }
 

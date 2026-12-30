@@ -164,7 +164,11 @@ struct GoalsTodaySection: View {
         if let badge = tracking.motivation?.unseen.first, !forge {
             NavigationLink(value: TabRoute.goals) {
                 HStack(spacing: 10) {
+                    #if os(iOS)
+                    BadgeMedal(badge: badge, diameter: 38, showsCaption: false)
+                    #else
                     BadgeMedal(badge: badge, diameter: 30, showsCaption: false)
+                    #endif
                     Text(String(localized: "New badge: \(badge.title)"))
                         .font(StrandFont.footnote.weight(.semibold)).foregroundStyle(StrandPalette.textPrimary)
                         .lineLimit(2)

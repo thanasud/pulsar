@@ -122,6 +122,12 @@ public struct StoreReader: Sendable {
         return byDay.values.sorted { $0.day < $1.day }
     }
 
+    /// Every day on record, imported rows over computed ones, for what counts a lifetime (badges).
+    public func mergedDayHistory() async -> [DailyMetric] {
+        Self.mergeDaily(imported: await unionDailyMetrics(from: "0000-01-01", to: "9999-12-31"),
+                        computed: await unionComputedDailyMetrics(from: "0000-01-01", to: "9999-12-31"))
+    }
+
     /// Computed ("-noop") daily-metric rows across the computed union, DEDUPED per day (active strap's
     /// computed sibling wins over the canonical computed sibling).
     public func unionComputedDailyMetrics(from: String, to: String) async -> [DailyMetric] {

@@ -1,6 +1,7 @@
 import SwiftUI
 import StrandDesign
 import StrandAnalytics
+import StrandTraining
 
 // MARK: - The "My goals" pieces (plan §17e)
 //
@@ -547,16 +548,46 @@ extension GoalMotivation.BadgeFamily {
         case .stepStreak: return "flame.fill"
         case .weeksReached: return "calendar.badge.checkmark"
         case .workouts: return "figure.run"
+        case .trainingWeeks: return "calendar"
+        case .trainingHours: return "stopwatch.fill"
+        case .distance: return "road.lanes"
+        case .sports: return "sportscourt.fill"
+        case .weightLifted: return "dumbbell.fill"
+        case .strengthRecords: return "trophy.fill"
+        case .goodNights: return "moon.stars.fill"
+        case .nightStreak: return "moon.zzz.fill"
+        case .highRecovery: return "bolt.heart.fill"
+        case .daysWorn: return "sensor.tag.radiowaves.forward.fill"
+        case .specialDays: return "star.fill"
         }
     }
     func tint(appleColors: Bool) -> Color {
         guard appleColors else { return StrandPalette.accent }
         switch self {
-        case .dailySteps: return AppleInspiredColorRole.teal.color
-        case .lifetimeSteps: return AppleInspiredColorRole.green.color
-        case .stepStreak: return AppleInspiredColorRole.orange.color
-        case .weeksReached: return AppleInspiredColorRole.indigo.color
-        case .workouts: return AppleInspiredColorRole.pink.color
+        case .dailySteps, .lifetimeSteps, .daysWorn, .sports: return AppleInspiredColorRole.blue.color
+        case .weeksReached: return AppleInspiredColorRole.teal.color
+        case .stepStreak, .workouts, .trainingWeeks, .trainingHours, .distance, .weightLifted, .strengthRecords, .specialDays:
+            return AppleInspiredColorRole.orange.color
+        case .goodNights, .nightStreak: return AppleInspiredColorRole.purple.color
+        case .highRecovery: return AppleInspiredColorRole.green.color
+        }
+    }
+}
+
+extension GoalMotivation.Badge {
+    /// The family's symbol; a special day has its own.
+    var symbol: String {
+        guard let special else { return family.symbol }
+        switch special {
+        case .earlyBird: return "sunrise.fill"
+        case .longNight: return "bed.double.fill"
+        case .topRecovery: return "battery.100"
+        case .fullDay: return "checkmark.seal.fill"
+        case .longWorkout: return "hourglass"
+        case .twoSports: return "figure.mixed.cardio"
+        case .fullWeekend: return "sun.max.fill"
+        case .comeback: return "arrow.uturn.up"
+        case .newYear: return "party.popper.fill"
         }
     }
 }
@@ -567,56 +598,96 @@ struct BadgeMedal: View {
     var diameter: CGFloat = 58
     var showsCaption = true
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    #if !os(iOS)
     @AppStorage(AppleInspiredColorsPrefs.enabledKey)
     private var appleColors = AppleInspiredColorsPrefs.defaultEnabled
+    #endif
 
     var body: some View {
-        let tint = badge.family.tint(appleColors: appleColors)
         VStack(spacing: 5) {
+            #if os(iOS)
+            ForgeBadgeArt(
+                name: badge.artName,
+                size: diameter,
+                label: badge.special == nil ? badge.shortValue : nil,
+                earned: badge.isEarned,
+                plaqueY: badge.family.plaqueY
+            )
+            #else
+            let tint = badge.family.tint(appleColors: appleColors)
             ZStack {
                 if badge.isEarned {
                     Circle().fill(tint)
                     Circle().strokeBorder(StrandPalette.onDarkPrimary.opacity(0.35), lineWidth: 2).padding(4)
-                    VStack(spacing: 0) {
-                        Image(systemName: badge.family.symbol)
-                            .font(.system(size: diameter * 0.3, weight: .bold))
-                        Text(badge.shortValue)
-                            .font(.system(size: diameter * 0.17, weight: .heavy, design: .rounded))
-                            .lineLimit(1).minimumScaleFactor(0.4)
-                            .frame(maxWidth: diameter * 0.78)
-                    }
-                    .foregroundStyle(StrandPalette.onDarkPrimary)
+                    figure(symbolSize: 0.3, symbolWeight: .bold, valueSize: 0.17, valueWeight: .heavy)
+                        .foregroundStyle(StrandPalette.onDarkPrimary)
                 } else {
                     Circle().strokeBorder(StrandPalette.hairlineStrong, style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
-                    VStack(spacing: 0) {
-                        Image(systemName: badge.family.symbol)
-                            .font(.system(size: diameter * 0.28, weight: .semibold))
-                        Text(badge.shortValue)
-                            .font(.system(size: diameter * 0.16, weight: .bold, design: .rounded))
-                            .lineLimit(1).minimumScaleFactor(0.4)
-                            .frame(maxWidth: diameter * 0.78)
-                    }
-                    .foregroundStyle(StrandPalette.textTertiary)
+                    figure(symbolSize: 0.28, symbolWeight: .semibold, valueSize: 0.16, valueWeight: .bold)
+                        .foregroundStyle(StrandPalette.textTertiary)
                 }
             }
             .frame(width: diameter, height: diameter)
+            #endif
             if showsCaption {
                 Text(badge.title)
                     .font(StrandFont.caption)
                     .foregroundStyle(badge.isEarned ? StrandPalette.textPrimary : StrandPalette.textTertiary)
-                    .multilineTextAlignment(.center).lineLimit(2)
+                    .multilineTextAlignment(.center).lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
                     .fixedSize(horizontal: false, vertical: true)
                 if let day = badge.earnedOn, let date = PeriodGoalTracker.date(day, calendar: .autoupdatingCurrent) {
                     Text(date.formatted(.dateTime.day().month(.abbreviated).year()))
                         .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
+                } else if let special = badge.special {
+                    Text(special.rule).font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(badge.isEarned ? String(localized: "Badge: \(badge.title)")
                                                 : String(localized: "Badge ahead: \(badge.title)")))
+        .accessibilityHint(Text(verbatim: badge.special?.rule ?? ""))
     }
+
+    #if !os(iOS)
+    /// The symbol over its figure; a special day has no figure, so its symbol takes the room.
+    private func figure(symbolSize: CGFloat, symbolWeight: Font.Weight, valueSize: CGFloat,
+                        valueWeight: Font.Weight) -> some View {
+        VStack(spacing: 0) {
+            Image(systemName: badge.symbol)
+                .font(.system(size: diameter * (badge.special == nil ? symbolSize : 0.4), weight: symbolWeight))
+            if badge.special == nil {
+                Text(badge.shortValue)
+                    .font(.system(size: diameter * valueSize, weight: valueWeight, design: .rounded))
+                    .lineLimit(1).minimumScaleFactor(0.4)
+                    .frame(maxWidth: diameter * 0.78)
+            }
+        }
+    }
+    #endif
 }
+
+#if os(iOS)
+private let bannerMedalSize: CGFloat = 50
+private let latestMedalSize: CGFloat = 76
+private let nextMedalSize: CGFloat = 50
+private let achievementsMedalSize: CGFloat = 46
+private let achievementsMedalSpacing: CGFloat = 0
+private let familyRowMedalSize: CGFloat = 58
+private let gridMedalSize: CGFloat = 88
+private let gridMedalMin: CGFloat = 96
+#else
+private let bannerMedalSize: CGFloat = 40
+private let latestMedalSize: CGFloat = 56
+private let nextMedalSize: CGFloat = 40
+private let achievementsMedalSize: CGFloat = 38
+private let achievementsMedalSpacing: CGFloat = -10
+private let familyRowMedalSize: CGFloat = 48
+private let gridMedalSize: CGFloat = 60
+private let gridMedalMin: CGFloat = 92
+#endif
 
 /// "New badge" at the top of the goals page; dismissing it marks the badges as seen.
 struct NewBadgeBanner: View {
@@ -630,7 +701,7 @@ struct NewBadgeBanner: View {
             HStack(spacing: NoopMetrics.space3) {
                 NavigationLink(value: GoalsRoute.badges) {
                     HStack(spacing: NoopMetrics.space3) {
-                        if let first = badges.first { BadgeMedal(badge: first, diameter: 40, showsCaption: false) }
+                        if let first = badges.first { BadgeMedal(badge: first, diameter: bannerMedalSize, showsCaption: false) }
                         VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                             Text(badges.count == 1 ? String(localized: "New badge") : String(localized: "\(badges.count) new badges"))
                                 .font(StrandFont.subhead.weight(.semibold)).foregroundStyle(StrandPalette.textPrimary)
@@ -658,18 +729,9 @@ struct NewBadgeBanner: View {
     }
 }
 
-/// The badges card on the goals page: the latest earned, and the next one with how far it is.
+/// The top of the achievements page: the latest badges earned, and the three nearest with how far they are.
 struct BadgesCard: View {
     let motivation: GoalMotivationSnapshot
-    /// The "All" link; off on the achievements page, which is where it leads.
-    var showsAllLink = true
-
-    private var next: (badge: GoalMotivation.Badge, fraction: Double)? {
-        GoalMotivation.BadgeFamily.allCases
-            .compactMap { GoalMotivation.nextBadge(in: $0, badges: motivation.badges,
-                                                   progressValue: motivation.progressValue(for: $0)) }
-            .max { $0.fraction < $1.fraction }
-    }
 
     var body: some View {
         NoopCard(padding: 14) {
@@ -679,16 +741,6 @@ struct BadgesCard: View {
                     Text("\(motivation.earned.count)/\(motivation.badges.count)")
                         .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
                     Spacer()
-                    if showsAllLink {
-                        NavigationLink(value: GoalsRoute.badges) {
-                            HStack(spacing: 3) {
-                                Text("All").font(StrandFont.caption)
-                                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
-                            }
-                            .foregroundStyle(StrandPalette.controlStyle)
-                        }
-                        .buttonStyle(.plain)
-                    }
                 }
                 if motivation.earned.isEmpty {
                     Text("Your first badge comes with your first 10,000-step day or your first reached weekly goal.")
@@ -697,14 +749,14 @@ struct BadgesCard: View {
                 } else {
                     HStack(alignment: .top, spacing: 8) {
                         ForEach(motivation.earned.prefix(3)) { badge in
-                            BadgeMedal(badge: badge, diameter: 56).frame(maxWidth: .infinity)
+                            BadgeMedal(badge: badge, diameter: latestMedalSize).frame(maxWidth: .infinity)
                         }
                     }
                 }
-                if let next {
-                    Divider().overlay(StrandPalette.hairline)
+                if !motivation.next.isEmpty { Divider().overlay(StrandPalette.hairline) }
+                ForEach(motivation.next.prefix(3), id: \.badge.id) { next in
                     HStack(spacing: 12) {
-                        BadgeMedal(badge: next.badge, diameter: 40, showsCaption: false)
+                        BadgeMedal(badge: next.badge, diameter: nextMedalSize, showsCaption: false)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(String(localized: "Next: \(next.badge.title)"))
                                 .font(StrandFont.footnote.weight(.semibold)).foregroundStyle(StrandPalette.textPrimary)
@@ -774,10 +826,14 @@ struct AchievementsCard: View {
         NavigationLink(value: GoalsRoute.badges) {
             NoopCard(padding: 14) {
                 HStack(spacing: 12) {
-                    HStack(spacing: -10) {
+                    HStack(spacing: achievementsMedalSpacing) {
                         ForEach(Array(motivation.earned.prefix(3))) { badge in
-                            BadgeMedal(badge: badge, diameter: 38, showsCaption: false)
+                            #if os(iOS)
+                            BadgeMedal(badge: badge, diameter: achievementsMedalSize, showsCaption: false)
+                            #else
+                            BadgeMedal(badge: badge, diameter: achievementsMedalSize, showsCaption: false)
                                 .background(Circle().fill(StrandPalette.surfaceRaised).padding(-2))
+                            #endif
                         }
                     }
                     VStack(alignment: .leading, spacing: 2) {
@@ -807,39 +863,123 @@ struct AchievementsCard: View {
     }
 }
 
+/// The groups of the achievements page.
+enum BadgeArea: CaseIterable {
+    case steps, training, sleep, habits, special
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .steps: return "Steps"
+        case .training: return "Training"
+        case .sleep: return "Sleep and recovery"
+        case .habits: return "Habits"
+        case .special: return "Special days"
+        }
+    }
+}
+
+extension GoalMotivation.BadgeFamily {
+    var area: BadgeArea {
+        switch self {
+        case .dailySteps, .lifetimeSteps, .stepStreak: return .steps
+        case .workouts, .trainingWeeks, .trainingHours, .distance, .sports, .weightLifted, .strengthRecords: return .training
+        case .goodNights, .nightStreak, .highRecovery: return .sleep
+        case .weeksReached, .daysWorn: return .habits
+        case .specialDays: return .special
+        }
+    }
+}
+
+/// One family in one row: the highest badge earned, how many, and how far the next one is. A tap opens all of them
+/// below it; the special days stand open, for each is a badge of its own.
+private struct BadgeFamilyRow: View {
+    let family: GoalMotivation.BadgeFamily
+    let motivation: GoalMotivationSnapshot
+    @State private var isOpen = false
+
+    var body: some View {
+        let items = motivation.badges.filter { $0.family == family }
+        VStack(alignment: .leading, spacing: 14) {
+            if family != .specialDays {
+                Button { withAnimation(.snappy) { isOpen.toggle() } } label: { summary(items) }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint(Text(isOpen ? "Hides the badges" : "Shows the badges"))
+            }
+            if isOpen || family == .specialDays {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: gridMedalMin), spacing: 10, alignment: .top)], spacing: 14) {
+                    ForEach(items) { BadgeMedal(badge: $0, diameter: gridMedalSize) }
+                }
+            }
+        }
+    }
+
+    private func summary(_ items: [GoalMotivation.Badge]) -> some View {
+        HStack(spacing: 12) {
+            if let shown = items.last(where: \.isEarned) ?? items.first {
+                BadgeMedal(badge: shown, diameter: familyRowMedalSize, showsCaption: false)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(family.title).font(StrandFont.subhead.weight(.semibold)).foregroundStyle(StrandPalette.textPrimary)
+                    Spacer(minLength: 8)
+                    Text("\(items.filter(\.isEarned).count)/\(items.count)")
+                        .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary).monospacedDigit()
+                }
+                if let next = motivation.next(in: family) {
+                    PaceTrack(fraction: next.fraction, tint: family.tint(appleColors: true), height: 6)
+                    Text("Next at \(next.badge.threshold.formatted()), now \(Int(motivation.progressValue(for: family)).formatted())")
+                        .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary).monospacedDigit()
+                } else {
+                    Text("All earned").font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
+                }
+            }
+            Image(systemName: "chevron.down").font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
+                .rotationEffect(.degrees(isOpen ? 180 : 0)).accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
 /// Every badge, by family: earned ones in colour with their date, the rest as outlines.
 struct GoalBadgesView: View {
     @ObservedObject private var tracking = GoalTrackingStore.shared
+    @EnvironmentObject private var repo: Repository
+    @AppStorage(TrainingPreferences.weekStartKey) private var weekStart = TrainingWeekStart.monday.rawValue
+    @State private var year: [TrainingActivityDay] = []
 
     var body: some View {
         ScreenScaffold(title: "Achievements", subtitle: classicOnlySubtitle("Earned from your own data, on this device."),
                        topBackground: liquidScaffoldSky()) {
             if let motivation = tracking.motivation {
-                RecordsCard(motivation: motivation)
-                BadgesCard(motivation: motivation, showsAllLink: false)
-                ForEach(GoalMotivation.BadgeFamily.allCases, id: \.self) { family in
-                    let items = motivation.badges.filter { $0.family == family }
+                BadgesCard(motivation: motivation)
+                if !year.isEmpty { TrainingActivityHeatmap(days: year) }
+                ForEach(BadgeArea.allCases, id: \.self) { area in
+                    SectionHeader(area.title)
                     NoopCard(padding: 14) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack {
-                                Text(family.title).strandOverline()
-                                Spacer()
-                                Text("\(items.filter(\.isEarned).count)/\(items.count)")
-                                    .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
+                        VStack(alignment: .leading, spacing: 14) {
+                            ForEach(GoalMotivation.BadgeFamily.allCases.filter { $0.area == area }, id: \.self) { family in
+                                BadgeFamilyRow(family: family, motivation: motivation)
                             }
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 10, alignment: .top)],
-                                      spacing: 14) {
-                                ForEach(items) { BadgeMedal(badge: $0, diameter: 60) }
-                            }
+                            #if os(iOS)
+                            if area == .habits { FoodBadgesRow() }
+                            #endif
                         }
                     }
                 }
+                RecordsCard(motivation: motivation)
             } else {
                 Text("Badges are switched off in the goal settings.")
                     .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
             }
         }
-        .pagePicture("trophy.fill", accent: "star.fill", tint: .yellow)
+        .pagePicture("trophy.fill", accent: "star.fill", tint: .yellow, asset: "badge-specialDays-4")
+        .task(id: "\(repo.reloadKey(.workouts))|\(weekStart)") {
+            let rows = await repo.goalWorkoutRows(days: 371)
+            let start = TrainingWeekStart(rawValue: weekStart) ?? .monday
+            let days = await Task.detached { TrainingActivityDay.pastYear(workouts: rows, weekStart: start) }.value
+            if !Task.isCancelled { year = days }
+        }
         .onAppear {
             if let motivation = tracking.motivation { GoalPrefs.markBadgesSeen(motivation.earned.map(\.id)) }
         }

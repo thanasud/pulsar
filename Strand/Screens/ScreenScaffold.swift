@@ -193,9 +193,13 @@ struct ScreenScaffold<Content: View, Trailing: View>: View {
             trailing()
             #if os(iOS)
             if NoopVisualStyle.skin == .forge, let pagePicture, !pagePicture.forgeUsesBanner {
-                CoachPicture(main: pagePicture.symbol, accentA: pagePicture.accent, accentB: "sparkle",
-                             tint: pagePicture.tint)
-                    .frame(width: CoachPictureSize.medium, height: CoachPictureSize.medium)
+                if let asset = pagePicture.asset {
+                    ForgeBadgeArt(name: asset, size: CoachPictureSize.medium)
+                } else {
+                    CoachPicture(main: pagePicture.symbol, accentA: pagePicture.accent, accentB: "sparkle",
+                                 tint: pagePicture.tint)
+                        .frame(width: CoachPictureSize.medium, height: CoachPictureSize.medium)
+                }
             }
             #endif
         }
@@ -243,6 +247,8 @@ struct PagePicture {
     let tint: Color
     /// The page opens with the centred symbol head of a Settings page instead of this picture.
     var forgeUsesBanner = false
+    /// Asset-catalog picture shown in place of the symbol circle when set.
+    var asset: String? = nil
 }
 
 private struct PagePictureKey: EnvironmentKey {
@@ -259,8 +265,10 @@ extension EnvironmentValues {
 extension View {
     /// Gives the `ScreenScaffold` page inside this view its picture beside the title (new design only):
     /// every page carries a picture of what it is about, not only a title over text.
-    func pagePicture(_ symbol: String, accent: String = "sparkle", tint: Color, forgeUsesBanner: Bool = false) -> some View {
-        environment(\.pagePicture, PagePicture(symbol: symbol, accent: accent, tint: tint, forgeUsesBanner: forgeUsesBanner))
+    func pagePicture(_ symbol: String, accent: String = "sparkle", tint: Color,
+                     forgeUsesBanner: Bool = false, asset: String? = nil) -> some View {
+        environment(\.pagePicture, PagePicture(symbol: symbol, accent: accent, tint: tint,
+                                               forgeUsesBanner: forgeUsesBanner, asset: asset))
     }
 }
 

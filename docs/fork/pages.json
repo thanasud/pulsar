@@ -1139,6 +1139,15 @@
       "android": {"status": "missing", "reason": "a page of its own on the iPhone since 13.8.0"}
     },
     {
+      "id": "achievements",
+      "title": "Achievements",
+      "group": "today",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:achievements"},
+      "android": {"status": "missing", "reason": "reached from the You page and from Goals"}
+    },
+    {
       "id": "exercises",
       "title": "Exercises",
       "group": "training",

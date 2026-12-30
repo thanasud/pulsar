@@ -23,6 +23,7 @@ class GoalTrackingModel: ObservableObject {
         var periodInputs: PeriodGoalInputs
         var levelSeries: [LongTermMetric: [GoalMilestones.Sample]]
         var calendar: Calendar
+        var badgeFacts = GoalMotivation.BadgeFacts()
     }
 
     @Published private(set) var snapshots: [GoalTrackingSnapshot] = []
@@ -101,7 +102,7 @@ class GoalTrackingModel: ObservableObject {
             motivation = GoalMotivationBuilder.build(
                 actions: actions, stepsByDay: stepsByDay, days: source.days, activeKcalByDay: activeKcalByDay,
                 workouts: source.allWorkouts, periodSnapshots: computed, frozen: PeriodGoalStore.shared.results,
-                periodGoals: periodGoals, now: now, calendar: calendar)
+                periodGoals: periodGoals, badgeFacts: source.badgeFacts, now: now, calendar: calendar)
         } else {
             motivation = nil
         }

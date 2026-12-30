@@ -262,35 +262,6 @@ enum FoodText {
         }
     }
 
-    static func badgeSymbol(_ badge: FoodBadges.Badge) -> String {
-        switch badge {
-        case .firstFullWeek: "calendar.badge.checkmark"
-        case .days30: "30.circle.fill"
-        case .days100: "rosette"
-        case .goodWeek: "star.circle.fill"
-        case .goodMonth: "star.square.on.square.fill"
-        case .habit(let component): habitSymbol(component)
-        }
-    }
-
-    /// A habit badge's symbol, one per part, so the medals can be told apart (Android `habitIcon`).
-    static func habitSymbol(_ component: FoodScore.Component) -> String {
-        switch component {
-        case .vegetables: "carrot.fill"
-        case .fruit: "basket.fill"
-        case .wholeGrains: "fork.knife"
-        case .nutsLegumes: "leaf.fill"
-        case .redMeat: "flame.fill"
-        case .processedMeat: "takeoutbag.and.cup.and.straw.fill"
-        case .fishOmega3: "fish.fill"
-        case .freeSugar: "cube.fill"
-        case .satFat: "drop.fill"
-        case .sodium: "circle.grid.3x3.fill"
-        case .alcohol: "wineglass.fill"
-        case .fiber: "leaf.circle.fill"
-        }
-    }
-
     /// Every badge there is, in the order the collection shows them.
     static var allBadges: [FoodBadges.Badge] {
         [.firstFullWeek, .days30, .days100, .goodWeek, .goodMonth]

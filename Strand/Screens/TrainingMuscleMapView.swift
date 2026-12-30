@@ -108,7 +108,8 @@ struct TrainingActivityHeatmap: View {
         let activeDays = values.filter { $0.minutes > 0 }.count
         let totalMinutes = values.reduce(0) { $0 + $1.minutes }
         VStack(alignment: .leading, spacing: NoopMetrics.gap) {
-            SectionHeader("Consistency", overline: "Past year")
+            SectionHeader("Consistency", overline: "Past year",
+                          trailing: NoopVisualStyle.skin == .forge ? String(localized: "Past year") : nil)
             NoopCard {
                 VStack(alignment: .leading, spacing: 8) {
                     // Each column is one calendar week starting on the chosen training week start, so a
@@ -133,7 +134,7 @@ struct TrainingActivityHeatmap: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("Training days in the past year: \(activeDays). Time logged: \(durationText(totalMinutes))."))
                     Text(NoopVisualStyle.skin == .forge
-                         ? String(localized: "Darker means more minutes. Empty days are rest or no workout.")
+                         ? String(localized: "A stronger colour means more minutes. Empty days are rest or no workout.")
                          : String(localized: "Darker squares mean more time logged. Empty days are rest or no workout."))
                         .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
                 }

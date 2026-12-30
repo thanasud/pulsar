@@ -485,7 +485,8 @@ struct ForgeTodayView: View {
             ? shown.flatMap(\.entries).filter { !hidden.contains($0.id) && $0.date.timeIntervalSince1970 > seenAt }.count : 0
         return ForgeTodayLinks(entries: entries.count, new: new,
                                momentum: openMomentum?.headline ?? String(localized: "What is next"),
-                               goals: goalsOnTrack)
+                               goals: goalsOnTrack,
+                               badges: goalTracking.motivation.map { ($0.earned.count, $0.unseen.count) })
     }
 
     private var goalsOnTrack: (onTrack: Int, all: Int)? {

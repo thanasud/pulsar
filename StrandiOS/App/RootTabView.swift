@@ -67,6 +67,8 @@ struct RootTabView: View {
     private var showMorningJournal: Bool { moment != nil || editedWorkout != nil }
     /// A letter from the coach that opens by itself once (`CoachLetterMode.popup`), when no question window did.
     @State private var poppedLetter: AppMessage?
+    /// Badges earned since the wearer last looked, shown once when the app opens.
+    @State private var newBadges: NewBadges?
     /// What to do once the sheets of this shell are closed (`closeSheets`).
     @State private var pendingAfterDismiss: (() -> Void)?
     /// The workout whose times are changed from the window that asked how hard it was.
@@ -140,7 +142,7 @@ struct RootTabView: View {
         // Same for the redesign's pushed pages and sheets, which the board comparison captures one by one.
         if let i = args.firstIndex(of: "--demo-route"), i + 1 < args.count {
             // Effort and Rest take Today's values, so they are opened from the rings instead.
-            let routes: [String: ForgeRoute] = ["charge": .charge, "weekly": .weeklyReport, "forgestrength": .strength, "muscles": .muscles, "forgeworkouts": .workouts, "weekplan": .weekPlan, "search": .search, "forgeageless": .ageless, "forgecycle": .cycle, "forgefood": .food, "forgefoodadd": .foodAdd(), "fitnessprogress": .fitnessProgress, "jetlag": .jetLag, "strengthchanges": .strengthChanges, "endurancestrength": .enduranceStrength, "trainingstudio": .trainingStudio, "race": .race, "heart": .heart(.day), "live": .heart(.live), "daylog": .dayLog, "exercises": .exercises, "programs": .programs, "trainingimport": .trainingImport, "sleepsettings": .settings(.sleep), "nutritionsettings": .settings(.nutrition)]
+            let routes: [String: ForgeRoute] = ["charge": .charge, "weekly": .weeklyReport, "forgestrength": .strength, "muscles": .muscles, "forgeworkouts": .workouts, "weekplan": .weekPlan, "search": .search, "forgeageless": .ageless, "forgecycle": .cycle, "forgefood": .food, "forgefoodadd": .foodAdd(), "fitnessprogress": .fitnessProgress, "jetlag": .jetLag, "strengthchanges": .strengthChanges, "endurancestrength": .enduranceStrength, "trainingstudio": .trainingStudio, "race": .race, "heart": .heart(.day), "live": .heart(.live), "daylog": .dayLog, "achievements": .achievements, "exercises": .exercises, "programs": .programs, "trainingimport": .trainingImport, "sleepsettings": .settings(.sleep), "nutritionsettings": .settings(.nutrition)]
             // The cycle demo turns cycle tracking on; the seeder adds the cycle with `--demo-cycle`.
             if args.contains("--demo-cycle"), !UserDefaults.standard.bool(forKey: AppModel.cycleAwarenessKey) {
                 UserDefaults.standard.set(true, forKey: AppModel.cycleAwarenessKey)
@@ -334,7 +336,8 @@ struct RootTabView: View {
         }
         .sheet(item: $moment, onDismiss: runPendingAfterDismiss) { momentSheet($0) }
         .sheet(item: $editedWorkout, onDismiss: runPendingAfterDismiss) { ForgeWorkoutEditor(target: $0) }
-        .modifier(SelfOpeningWindows(moment: $moment, letter: $poppedLetter, isReady: homeScreenQuickActionsEnabled,
+        .sheet(item: $newBadges, onDismiss: runPendingAfterDismiss) { badgesSheet($0) }
+        .modifier(SelfOpeningWindows(moment: $moment, letter: $poppedLetter, badges: $newBadges, isReady: homeScreenQuickActionsEnabled,
                                      isClear: { nothingPresented }, repo: model.repo))
         .fullScreenCover(item: $poppedLetter, onDismiss: runPendingAfterDismiss) { letter in
             letterCover(letter)
@@ -736,7 +739,7 @@ struct RootTabView: View {
     /// You (All features). An open sheet closes first: iOS drops a sheet asked for while another is leaving.
     private func presentYou() {
         let other = quickAction != nil || showDevices || routedPillar != nil
-            || poppedLetter != nil || moment != nil || editedWorkout != nil
+            || poppedLetter != nil || moment != nil || newBadges != nil || editedWorkout != nil
         if other {
             closeSheets { showAllFeatures = true }
         } else {
@@ -747,7 +750,7 @@ struct RootTabView: View {
     /// A quick action. Replacing one quick action stays in the same sheet. Any other open sheet closes first.
     private func presentQuick(_ action: QuickAction) {
         let other = showAllFeatures || showDevices || routedPillar != nil
-            || poppedLetter != nil || moment != nil || editedWorkout != nil
+            || poppedLetter != nil || moment != nil || newBadges != nil || editedWorkout != nil
         if other {
             closeSheets { withAnimation(Self.sheetEase) { quickAction = action } }
         } else {
@@ -759,7 +762,7 @@ struct RootTabView: View {
     /// does `action` once they are gone: iOS drops a page asked for while another one is still leaving.
     private func closeSheets(then action: @escaping () -> Void) {
         let isOpen = quickAction != nil || showAllFeatures || showDevices || routedPillar != nil
-            || poppedLetter != nil || moment != nil || editedWorkout != nil
+            || poppedLetter != nil || moment != nil || newBadges != nil || editedWorkout != nil
         pendingAfterDismiss = action
         quickAction = nil
         showAllFeatures = false
@@ -767,13 +770,14 @@ struct RootTabView: View {
         routedPillar = nil
         poppedLetter = nil
         moment = nil
+        newBadges = nil
         editedWorkout = nil
         if !isOpen { runPendingAfterDismiss() }
     }
 
     private func runPendingAfterDismiss() {
         guard quickAction == nil, !showAllFeatures, !showDevices, routedPillar == nil,
-              poppedLetter == nil, moment == nil, editedWorkout == nil,
+              poppedLetter == nil, moment == nil, newBadges == nil, editedWorkout == nil,
               let action = pendingAfterDismiss else { return }
         pendingAfterDismiss = nil
         action()
@@ -791,6 +795,12 @@ struct RootTabView: View {
             || router.requestedHelpTarget != nil || router.quickActionsRequested
             || ActivitySuggestionCenter.shared.openRequest != nil || model.pendingShortcutHealthImport != nil
         return !sheets && !workout && !asked
+    }
+
+    /// Closing it, by a button or a swipe, is having seen them.
+    private func badgesSheet(_ new: NewBadges) -> some View {
+        ForgeBadgeCelebration(new: new) { closeSheets { openTab(0, pushing: ForgeRoute.achievements) } }
+            .onDisappear { GoalPrefs.markBadgesSeen(new.badges.map(\.id)) }
     }
 
     private func letterCover(_ letter: AppMessage) -> some View {
@@ -895,6 +905,7 @@ struct RootTabView: View {
             // A push on the Today stack, like the battery row, not a sheet.
             homeScreenQuickActions.consume(action)
             moment = nil
+            newBadges = nil
             showDevices = false
             routedPillar = nil
             quickAction = nil

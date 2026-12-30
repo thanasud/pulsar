@@ -11,6 +11,7 @@ import WhoopStore
 struct SelfOpeningWindows: ViewModifier {
     @Binding var moment: JournalMomentWindow?
     @Binding var letter: AppMessage?
+    @Binding var badges: NewBadges?
     /// False while a launch page (What's New, onboarding, terms) is up.
     let isReady: Bool
     /// Nothing of the shell is open or about to open.
@@ -21,15 +22,23 @@ struct SelfOpeningWindows: ViewModifier {
     @EnvironmentObject private var router: NavRouter
     /// Used up by the first window, or by whatever else this opening of the app brought; back after the background.
     @State private var mayOpen = true
+    /// When the app came up without a window of its own, for a badge the opening's sync brings; nil otherwise.
+    @State private var openedFreeAt: Date?
 
     /// A letter waits this long after a window was closed.
     private static let letterGap = 10 * 60
+    /// A badge that comes in this soon after the app opened is still shown; a later one waits for the next opening.
+    private static let badgeGrace: TimeInterval = 60
 
     private struct Key: Equatable { let phase: ScenePhase; let isReady: Bool }
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: phase) { _, new in if new == .background { mayOpen = true } }
+            .onChange(of: phase) { _, new in if new == .background { mayOpen = true; openedFreeAt = nil } }
+            .onReceive(GoalTrackingStore.shared.$motivation) { motivation in
+                guard let openedFreeAt, Date().timeIntervalSince(openedFreeAt) < Self.badgeGrace else { return }
+                if celebrate(motivation) { self.openedFreeAt = nil }
+            }
             .task(id: Key(phase: phase, isReady: isReady)) { await openNext() }
     }
 
@@ -50,6 +59,7 @@ struct SelfOpeningWindows: ViewModifier {
         guard !Task.isCancelled else { return }
         // A tapped notification opens its own page; no window over it.
         guard isReady, isNothingOpen, !router.openedByNotification() else { mayOpen = false; return }
+        if celebrate(GoalTrackingStore.shared.motivation) { mayOpen = false; return }
         let moments = JournalMomentStore.shared
         let next = await moments.next(repo: repo, isBusy: { !isNothingOpen })
         // Interrupted, by a call or the notification centre: the app coming back starts over.
@@ -68,13 +78,24 @@ struct SelfOpeningWindows: ViewModifier {
         guard isNothingOpen else { return }
         moments.update { $0.recordOpened(at: nowTs) }
         let closed = moments.memory.lastClosedTs ?? 0
-        guard nowTs - closed >= Self.letterGap else { return }
-        letter = UpdateStore.shared.nextLetter()
+        if nowTs - closed >= Self.letterGap { letter = UpdateStore.shared.nextLetter() }
+        if letter == nil {
+            openedFreeAt = Date()
+            // The goals may have been read while the questions were looked up.
+            if celebrate(GoalTrackingStore.shared.motivation) { openedFreeAt = nil }
+        }
+    }
+
+    /// Opens the window of the badges not looked at yet; false when there is none or something else is open.
+    private func celebrate(_ motivation: GoalMotivationSnapshot?) -> Bool {
+        guard let unseen = motivation?.unseen, !unseen.isEmpty, phase == .active, isNothingOpen else { return false }
+        badges = NewBadges(badges: unseen)
+        return true
     }
 
     /// Also what the shell does not own: a page's sheet, a dialog, an alert, the store's long first migration.
     private var isNothingOpen: Bool {
-        guard !Task.isCancelled, moment == nil, letter == nil, isClear(),
+        guard !Task.isCancelled, moment == nil, letter == nil, badges == nil, isClear(),
               !StoreMigrationStatus.current.worthShowing else { return false }
         let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
         return windows.allSatisfy { $0.rootViewController?.presentedViewController == nil }

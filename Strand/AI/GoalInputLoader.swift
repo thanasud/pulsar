@@ -23,6 +23,8 @@ struct GoalHostState {
 protocol GoalInputReading: AnyObject {
     /// The merged daily metrics the host has loaded (`Repository.days`).
     func goalDays() async -> [DailyMetric]
+    /// The same for every day on record: badges count a lifetime, not the days a dashboard keeps loaded.
+    func goalDayHistory() async -> [DailyMetric]
     func goalStore() async -> WhoopStore?
     func goalWorkoutRows(days: Int) async -> [WorkoutRow]
     func goalWeightDailyValues(days: Int) async -> [(day: String, value: Double)]
@@ -81,7 +83,8 @@ enum GoalInputLoader {
         let stress = await reader.goalSeries(key: "stress", source: "my-whoop", days: 365)
         let hardSets = await hardSetsPerWeek(reader: reader, now: now)
         let activeKcal = await reader.goalActiveEnergyByDay(days: 400)
-        let steps = GoalMotivationBuilder.stepsByDay(days: days, apple: await reader.goalAppleDailyRows(days: 4000))
+        let history = host.motivationEnabled ? await reader.goalDayHistory() : days
+        let steps = GoalMotivationBuilder.stepsByDay(days: history, apple: await reader.goalAppleDailyRows(days: 4000))
         let journal: [JournalEntry]
         if actions.contains(where: { if case .journal = $0.requirement { return $0.isActive } else { return false } }) {
             journal = await reader.goalJournalEntries(days: 400)
@@ -89,12 +92,29 @@ enum GoalInputLoader {
         let periodInputs = await periodInputs(reader: reader, days: days, workouts: workouts,
                                               activeKcalByDay: activeKcal, goals: periodGoals, now: now)
         let allWorkouts = host.motivationEnabled ? await reader.goalWorkoutRows(days: 4000) : []
+        let badgeFacts = host.motivationEnabled
+            ? await badgeFacts(reader: reader, history: history, workouts: allWorkouts, stepsByDay: steps) : .init()
         let metrics = Set(goals.compactMap { $0.measure?.metric })
         let levels = await reader.goalLevelSeries(metrics: metrics)
         return GoalTrackingModel.Source(workouts: workouts, allWorkouts: allWorkouts, weights: weights, stress: stress,
             days: days, hardSetsPerWeek: hardSets, activeKcalByDay: activeKcal, stepsByDay: steps,
             journalByDay: Dictionary(grouping: journal, by: \.day), periodInputs: periodInputs,
-            levelSeries: levels, calendar: TrainingPreferences.weekCalendar)
+            levelSeries: levels, calendar: TrainingPreferences.weekCalendar, badgeFacts: badgeFacts)
+    }
+
+    /// What the badges beyond steps, goals and the number of workouts are read from. Off the main actor: it walks
+    /// the whole history with every set.
+    private static func badgeFacts(reader: GoalInputReading, history: [DailyMetric], workouts: [WorkoutRow],
+                                   stepsByDay: [String: Int]) async -> GoalMotivation.BadgeFacts {
+        let lifting = await reader.goalStrengthHistory(days: 4000)
+        let calendar = TrainingPreferences.weekCalendar
+        return await Task.detached(priority: .utility) {
+            GoalMotivation.BadgeFacts.read(daily: history, workouts: workouts, lifting: lifting.workouts,
+                                           templates: lifting.templates, stepsByDay: stepsByDay, calendar: calendar) {
+                let key = WorkoutSource.sportKey($0)
+                return ["", "activity", "other", "workout"].contains(key) ? nil : key
+            }
+        }.value
     }
 
     /// The inputs period goals need. Sources only some goals use (lifting log per day, hydration, the journal) are

@@ -89,7 +89,7 @@ class ProfilePhotoPickerTest(unittest.TestCase):
         # The row lives inside the card.
         self.assertIn("profilePhotoRow", property_body(self.page, "profileCard"))
         # The head is drawn only on the Profile page, whose cards are the profile card.
-        self.assertRegex(self.page, r"if initialPage == \.profile \{ forgeProfileHead \}")
+        self.assertRegex(self.page, r"if initialPage == \.profile \{\s*forgeProfileHead\b[^}]*\}")
         catalog = CATALOG.read_text(encoding="utf-8")
         self.assertRegex(catalog, r"case \.profile: return \[\.profile\]")
         self.assertRegex(self.page, r"case \.profile: profileCard")

@@ -75,9 +75,10 @@ final class TrainingHubModel: ObservableObject {
         async let feedbackRead = repo.muscleFeedback()
         async let trackerRead = repo.nativeTrainingTrackers()
         async let resolvedRead = repo.resolvedStrengthHistory(days: ResolvedStrengthHistory.allHistoryDays)
+        async let yearRead = repo.goalWorkoutRows(days: 371)
         let exercises = await exerciseRead, plan = await planRead, programs = await programRead
         let workouts = await workoutRead, trackers = await trackerRead, resolved = await resolvedRead
-        let feedback = await feedbackRead
+        let feedback = await feedbackRead, year = await yearRead
         var skipped = skippedToday
         if let store = await repo.storeHandle() {
             skipped = await PlanSkipping.skipped(store: store, day: Repository.localDayKey(Date()))
@@ -85,7 +86,7 @@ final class TrainingHubModel: ObservableObject {
         // Both walk the whole history, so they are worked out off the main actor.
         let (performance, days) = await Task.detached(priority: .userInitiated) {
             (TrainingPerformanceHistory(native: workouts, resolved: resolved, exercises: exercises),
-             TrainingActivityDay.pastYear(sessions: resolved.sessions, weekStart: weekStartsOn))
+             TrainingActivityDay.pastYear(workouts: year, weekStart: weekStartsOn))
         }.value
         // A cancelled load has read nothing; the page's next one publishes instead.
         guard !Task.isCancelled else { return }

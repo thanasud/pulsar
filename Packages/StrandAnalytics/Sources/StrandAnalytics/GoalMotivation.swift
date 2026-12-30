@@ -70,6 +70,28 @@ public enum GoalMotivation {
         case weeksReached
         /// N workouts recorded.
         case workouts
+        /// N weeks in a row with two workouts or more.
+        case trainingWeeks
+        /// Hours of training added up.
+        case trainingHours
+        /// Kilometres of the workouts added up.
+        case distance
+        /// N different sports.
+        case sports
+        /// Tonnes lifted, added up.
+        case weightLifted
+        /// N times a lift beat its own earlier best.
+        case strengthRecords
+        /// N nights of `BadgeFacts.goodNightHours` or more.
+        case goodNights
+        /// N such nights in a row.
+        case nightStreak
+        /// N days with a recovery of `BadgeFacts.highRecovery` or more.
+        case highRecovery
+        /// N days with a reading from the strap.
+        case daysWorn
+        /// One badge per `SpecialDay`; the threshold is its number, not an amount.
+        case specialDays
     }
 
     public struct Badge: Identifiable, Equatable, Sendable {
@@ -93,6 +115,17 @@ public enum GoalMotivation {
         .stepStreak: [3, 7, 14, 30, 60, 100, 200, 365],
         .weeksReached: [1, 5, 10, 25, 52, 100],
         .workouts: [10, 25, 50, 100, 250, 500, 1_000],
+        .trainingWeeks: [2, 4, 8, 12, 26, 52],
+        .trainingHours: [10, 25, 50, 100, 250, 500, 1_000],
+        .distance: [10, 50, 100, 250, 500, 1_000, 2_500],
+        .sports: [2, 3, 5, 8, 10],
+        .weightLifted: [10, 50, 100, 250, 500, 1_000, 2_500],
+        .strengthRecords: [1, 5, 10, 25, 50, 100],
+        .goodNights: [1, 7, 30, 60, 100, 200, 365],
+        .nightStreak: [3, 5, 7, 14, 21, 30],
+        .highRecovery: [1, 10, 25, 50, 100, 200],
+        .daysWorn: [7, 30, 100, 200, 365, 730],
+        .specialDays: SpecialDay.allCases.map(\.rawValue),
     ]
 
     /// Every badge with the day it was earned (or nil), in family order and rising threshold.
@@ -101,8 +134,9 @@ public enum GoalMotivation {
     /// - `stepStreak`: the daily step goal's streak (its `firstReached` dates).
     /// - `reachedWeeks`: the end day of each reached goal-week, one entry per goal and week.
     /// - `workoutDays`: the day of each recorded workout, one entry per workout.
-    public static func badges(stepsByDay: [String: Int], stepStreak: Streak?,
-                              reachedWeeks: [String], workoutDays: [String]) -> [Badge] {
+    /// - `facts`: what every other family is read from.
+    public static func badges(stepsByDay: [String: Int], stepStreak: Streak?, reachedWeeks: [String],
+                              workoutDays: [String], facts: BadgeFacts = BadgeFacts()) -> [Badge] {
         let days = stepsByDay.keys.sorted()
         var result: [Badge] = []
 
@@ -135,6 +169,29 @@ public enum GoalMotivation {
         for level in thresholds[.workouts] ?? [] {
             result.append(Badge(family: .workouts, threshold: level,
                                 earnedOn: workouts.count >= level ? workouts[level - 1] : nil))
+        }
+
+        for family in BadgeFamily.allCases {
+            if let days = facts.days[family] {
+                for level in thresholds[family] ?? [] {
+                    result.append(Badge(family: family, threshold: level,
+                                        earnedOn: days.count >= level ? days[level - 1] : nil))
+                }
+            } else if let amounts = facts.amounts[family] {
+                var total = 0.0
+                var reached: [(day: String, total: Double)] = []
+                for day in amounts.keys.sorted() {
+                    total += amounts[day] ?? 0
+                    reached.append((day, total))
+                }
+                for level in thresholds[family] ?? [] {
+                    result.append(Badge(family: family, threshold: level,
+                                        earnedOn: reached.first { $0.total >= Double(level) }?.day))
+                }
+            }
+        }
+        for special in SpecialDay.allCases {
+            result.append(Badge(family: .specialDays, threshold: special.rawValue, earnedOn: facts.specials[special]))
         }
         return result
     }

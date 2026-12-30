@@ -341,6 +341,19 @@ extension SettingsPageContent {
         .padding(.vertical, 8)
     }
 
+    #if os(iOS)
+    /// The way from the wearer's own page to what they have reached: the badges, the records and the year.
+    var forgeProfileAchievements: some View {
+        SettingsList {
+            NavigationLink(value: ForgeRoute.achievements) {
+                ForgeHubRowLabel(icon: SettingsIcon("medal.fill", hue: .orange), title: Text(verbatim: AppPages.title(.achievements)),
+                                 subtitle: Text("Badges, records and your year"))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+    #endif
+
     /// Compact profile-photo control kept inside the Profile card so the optional avatar does not
     /// consume a second top-level settings section. PhotosUI works on both supported platforms.
     var profilePhotoRow: some View {

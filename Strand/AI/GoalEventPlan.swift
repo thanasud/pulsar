@@ -68,6 +68,9 @@ enum GoalEventPlan {
         }
         told.formUnion(freshBadges.map(\.id))
         state.toldBadges = told.sorted()
+        // Only what was just earned is news: a new kind of badge finds a long history already behind it.
+        let lastWeek = GoalActionEvaluator.dayKey(now.addingTimeInterval(-7 * 86_400), calendar: calendar)
+        let newsBadges = freshBadges.filter { ($0.earnedOn ?? "") >= lastWeek }
 
         guard !context.kinds.isEmpty, !context.workoutInProgress, !context.appIsActive else { return (nil, state) }
         let minute = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
@@ -85,12 +88,12 @@ enum GoalEventPlan {
                 }
             }
         }
-        if context.kinds.contains(.badge), !freshBadges.isEmpty {
+        if context.kinds.contains(.badge), !newsBadges.isEmpty {
             if title == nil {
-                title = freshBadges.count == 1 ? String(localized: "New badge")
-                                               : String(localized: "\(freshBadges.count) new badges")
+                title = newsBadges.count == 1 ? String(localized: "New badge")
+                                              : String(localized: "\(newsBadges.count) new badges")
             }
-            lines.append(freshBadges.prefix(2).map(\.title).joined(separator: " · "))
+            lines.append(newsBadges.prefix(2).map(\.title).joined(separator: " · "))
         }
         if let title {
             let message = Message(id: "goal-event-\(day)-\(state.sent)", title: title, body: lines.joined(separator: " "))
@@ -267,12 +270,34 @@ extension GoalMotivation.Badge {
             return threshold == 1 ? String(localized: "First weekly goal reached")
                                   : String(localized: "\(threshold) weekly goals reached")
         case .workouts: return String(localized: "\(threshold) workouts")
+        case .trainingWeeks: return String(localized: "\(threshold) weeks in a row with 2 workouts")
+        case .trainingHours: return String(localized: "\(threshold) hours of training")
+        case .distance: return String(localized: "\(threshold.formatted()) km in total")
+        case .sports: return String(localized: "\(threshold) different sports")
+        case .weightLifted: return String(localized: "\(threshold.formatted()) tonnes lifted")
+        case .strengthRecords:
+            return threshold == 1 ? String(localized: "First strength record")
+                                  : String(localized: "\(threshold) strength records")
+        case .goodNights:
+            return threshold == 1 ? String(localized: "First night of 7 hours")
+                                  : String(localized: "\(threshold) nights of 7 hours")
+        case .nightStreak: return String(localized: "\(threshold) nights of 7 hours in a row")
+        case .highRecovery:
+            return threshold == 1 ? String(localized: "First recovery of 70 or more")
+                                  : String(localized: "\(threshold) recoveries of 70 or more")
+        case .daysWorn: return String(localized: "\(threshold) days with your strap")
+        case .specialDays: return special?.title ?? ""
         }
+    }
+
+    var special: GoalMotivation.SpecialDay? {
+        family == .specialDays ? GoalMotivation.SpecialDay(rawValue: threshold) : nil
     }
 
     /// The short figure on the medal. Some locales (German among them) do not abbreviate thousands, so
     /// from 100,000 on a figure the locale left whole is written with the SI "k": "500.000" did not fit.
     var shortValue: String {
+        guard special == nil else { return "" }
         guard threshold >= 1_000 else { return "\(threshold)" }
         let compact = threshold.formatted(.number.notation(.compactName))
         guard threshold >= 100_000, !compact.contains(where: \.isLetter) else { return compact }
@@ -288,6 +313,48 @@ extension GoalMotivation.BadgeFamily {
         case .stepStreak: return String(localized: "Step goal streaks")
         case .weeksReached: return String(localized: "Weekly goals reached")
         case .workouts: return String(localized: "Workouts")
+        case .trainingWeeks: return String(localized: "Training weeks in a row")
+        case .trainingHours: return String(localized: "Hours of training")
+        case .distance: return String(localized: "Kilometres in total")
+        case .sports: return String(localized: "Different sports")
+        case .weightLifted: return String(localized: "Tonnes lifted")
+        case .strengthRecords: return String(localized: "Strength records")
+        case .goodNights: return String(localized: "Nights of 7 hours")
+        case .nightStreak: return String(localized: "Nights of 7 hours in a row")
+        case .highRecovery: return String(localized: "High recovery")
+        case .daysWorn: return String(localized: "Days with your strap")
+        case .specialDays: return String(localized: "Special days")
+        }
+    }
+}
+
+extension GoalMotivation.SpecialDay {
+    var title: String {
+        switch self {
+        case .earlyBird: return String(localized: "Early bird")
+        case .longNight: return String(localized: "Long night")
+        case .topRecovery: return String(localized: "Fully charged")
+        case .fullDay: return String(localized: "All in one day")
+        case .longWorkout: return String(localized: "Long haul")
+        case .twoSports: return String(localized: "Two sports")
+        case .fullWeekend: return String(localized: "Active weekend")
+        case .comeback: return String(localized: "Comeback")
+        case .newYear: return String(localized: "New year")
+        }
+    }
+
+    /// What earns it.
+    var rule: String {
+        switch self {
+        case .earlyBird: return String(localized: "A workout before 7 in the morning")
+        case .longNight: return String(localized: "A night of 9 hours or more")
+        case .topRecovery: return String(localized: "A recovery of 90 or more")
+        case .fullDay: return String(localized: "10,000 steps, a workout and 7 hours of sleep in one day")
+        case .longWorkout: return String(localized: "A workout of 2 hours or more")
+        case .twoSports: return String(localized: "Two different sports in one day")
+        case .fullWeekend: return String(localized: "A workout on Saturday and on Sunday")
+        case .comeback: return String(localized: "A workout after two weeks without one")
+        case .newYear: return String(localized: "A workout on 1 January")
         }
     }
 }

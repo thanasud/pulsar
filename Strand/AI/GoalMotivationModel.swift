@@ -18,6 +18,8 @@ struct GoalMotivationSnapshot: Equatable {
     var stepStreakCurrent: Int = 0
     var reachedWeekCount: Int = 0
     var workoutCount: Int = 0
+    /// What the other badge families are counted from.
+    var badgeFacts = GoalMotivation.BadgeFacts()
 
     var earned: [GoalMotivation.Badge] {
         badges.filter(\.isEarned).sorted { ($0.earnedOn ?? "", $0.threshold) > ($1.earnedOn ?? "", $1.threshold) }
@@ -37,7 +39,19 @@ struct GoalMotivationSnapshot: Equatable {
         case .stepStreak: return Double(max(stepStreakCurrent, records.longestStepStreak))
         case .weeksReached: return Double(reachedWeekCount)
         case .workouts: return Double(workoutCount)
+        default: return badgeFacts.progress(family)
         }
+    }
+
+    /// The next badge of a family with how far it is; nil once the family is complete. A special day has no way there.
+    func next(in family: GoalMotivation.BadgeFamily) -> (badge: GoalMotivation.Badge, fraction: Double)? {
+        guard family != .specialDays else { return nil }
+        return GoalMotivation.nextBadge(in: family, badges: badges, progressValue: progressValue(for: family))
+    }
+
+    /// The next badge of every family, the nearest first.
+    var next: [(badge: GoalMotivation.Badge, fraction: Double)] {
+        GoalMotivation.BadgeFamily.allCases.compactMap { next(in: $0) }.sorted { $0.fraction > $1.fraction }
     }
 }
 
@@ -74,7 +88,8 @@ enum GoalMotivationBuilder {
     static func build(actions: [GoalAction], stepsByDay: [String: Int], days: [DailyMetric],
                       activeKcalByDay: [String: Double], workouts: [WorkoutRow],
                       periodSnapshots: [PeriodGoalSnapshot], frozen: [PeriodGoalResult],
-                      periodGoals: [PeriodGoal], now: Date, calendar: Calendar) -> GoalMotivationSnapshot {
+                      periodGoals: [PeriodGoal], badgeFacts: GoalMotivation.BadgeFacts,
+                      now: Date, calendar: Calendar) -> GoalMotivationSnapshot {
         let today = GoalActionEvaluator.dayKey(now, calendar: calendar)
         var snapshot = GoalMotivationSnapshot()
         let sleepByDay = Dictionary(days.compactMap { d in d.totalSleepMin.map { (d.day, $0 / 60) } },
@@ -134,7 +149,9 @@ enum GoalMotivationBuilder {
         }.filter { $0 <= today }
 
         snapshot.badges = GoalMotivation.badges(stepsByDay: stepsByDay, stepStreak: stepStreak,
-                                                reachedWeeks: Array(reached.values), workoutDays: workoutDays)
+                                                reachedWeeks: Array(reached.values), workoutDays: workoutDays,
+                                                facts: badgeFacts)
+        snapshot.badgeFacts = badgeFacts
         snapshot.records = GoalMotivation.records(stepsByDay: stepsByDay, workoutDays: workoutDays,
                                                   firstWeekday: calendar.firstWeekday,
                                                   longestStepStreak: stepStreak.best)

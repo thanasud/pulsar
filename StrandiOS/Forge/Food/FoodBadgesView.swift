@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import StrandCore
+import StrandDesign
 import WhoopStore
 
 /// Every badge: what earns it, and when it was earned.
@@ -41,6 +42,38 @@ struct FoodBadgesView: View {
         .background(ForgeColor.canvas)
         .navigationTitle("Badges")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// The food badges on the achievements page: they are counted from the food log, so they stay on a page of their own.
+struct FoodBadgesRow: View {
+    var body: some View {
+        NavigationLink {
+            FoodBadgesPage()
+        } label: {
+            HStack(spacing: 12) {
+                ForgeBadgeArt(name: "badge-food-goodWeek", size: 58)
+                Text("Food badges").font(StrandFont.subhead.weight(.semibold)).foregroundStyle(StrandPalette.textPrimary)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct FoodBadgesPage: View {
+    @EnvironmentObject private var repo: Repository
+    @EnvironmentObject private var profile: ProfileStore
+    @State private var model = ForgeFoodModel.tabModel
+
+    var body: some View {
+        Group {
+            if let summary = model.badges { FoodBadgesView(summary: summary) } else { ForgePageLoading() }
+        }
+        .task { await model.load(repo: repo, profile: Repository.analyticsProfile(profile)) }
     }
 }
 #endif

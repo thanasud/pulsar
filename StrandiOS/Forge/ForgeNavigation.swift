@@ -60,6 +60,7 @@ extension AppPages.ID {
         case .momentum: return "bolt.horizontal"
         case .messages: return "bell"
         case .dayLog: return "list.bullet.clipboard"
+        case .achievements: return "medal"
         case .exercises: return "figure.strengthtraining.functional"
         case .programs: return "square.stack"
         case .trainingImport: return "square.and.arrow.up.on.square"
@@ -124,6 +125,7 @@ extension AppPages.ID {
         case .programs: return .forge(.programs)
         case .trainingImport: return .forge(.trainingImport)
         case .dayLog: return .forge(.dayLog)
+        case .achievements: return .forge(.achievements)
         case .arrangeToday: return .forge(.arrangeToday)
         case .goals: return .tab(.goals)
         case .workouts: return .forge(.workouts)

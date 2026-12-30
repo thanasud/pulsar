@@ -499,6 +499,8 @@ struct ForgeTodayLinks: View {
     let momentum: String
     /// The week's and month's goals that are on track, of all open ones; nil without any.
     let goals: (onTrack: Int, all: Int)?
+    /// The badges earned, and those not looked at yet; nil while badges are switched off.
+    let badges: (earned: Int, new: Int)?
     @EnvironmentObject private var repo: Repository
     /// The journal's questions still open today, and whether it asks any.
     @State private var journal: (open: Int, asked: Int)?
@@ -523,6 +525,12 @@ struct ForgeTodayLinks: View {
                              subtitle: String(localized: "Week, month and long term"),
                              value: goals.map { String(localized: "\($0.onTrack) of \($0.all)") },
                              unit: goals == nil ? nil : String(localized: "on track"))
+                }
+                ForgeRowDivider(inset: 56)
+                NavigationLink(value: ForgeRoute.achievements) {
+                    ForgeRow(systemImage: "medal", tint: ForgeColor.secondary, title: AppPages.title(.achievements),
+                             subtitle: String(localized: "Badges, records and your year"), value: badges.map { "\($0.earned)" },
+                             unit: badges.map { $0.new > 0 ? String(localized: "\($0.new) new") : String(localized: "badges") })
                 }
                 ForgeRowDivider(inset: 56)
                 NavigationLink(value: MoreDestination.momentum) {

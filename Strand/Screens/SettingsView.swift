@@ -381,7 +381,12 @@ struct SettingsPageContent: View, Equatable {
                 if let initialPage {
                     if NoopVisualStyle.skin == .forge {
                         // The profile opens on the wearer, not on a banner describing the page.
-                        if initialPage == .profile { forgeProfileHead } else { SettingsPageBanner(page: initialPage) }
+                        if initialPage == .profile {
+                            forgeProfileHead
+                            forgeProfileAchievements
+                        } else {
+                            SettingsPageBanner(page: initialPage)
+                        }
                     }
                     settingsPageContent(initialPage)
                 } else {

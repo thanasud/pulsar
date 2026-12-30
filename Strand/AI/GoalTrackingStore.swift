@@ -70,6 +70,10 @@ final class GoalTrackingStore: GoalTrackingModel {
 /// The Apple host of the shared goal loader: the Repository's own reads, unchanged.
 extension Repository: GoalInputReading {
     func goalDays() async -> [DailyMetric] { days }
+    func goalDayHistory() async -> [DailyMetric] {
+        guard let store = await storeHandle() else { return [] }
+        return await storeReader(store).mergedDayHistory()
+    }
     func goalStore() async -> WhoopStore? { await storeHandle() }
     /// The fused sessions Training shows (`countableRows`), so a pair the wearer merged counts once in a
     /// goal as well; the raw cross-source list kept counting both.

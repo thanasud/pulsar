@@ -25,7 +25,7 @@ enum AppPages {
         case food, journal, coach, scoringModel, valuesBySource, devices, dataSources, strap, powerSaving, backup, automations
         case intervalsICU, appleHealth, siri
         // Pages of their own on the iPhone only (13.8.0). On Android they are parts of `routines` and of Today.
-        case dayLog, exercises, programs, trainingImport
+        case dayLog, exercises, programs, trainingImport, achievements
 
         /// An action of its tab (arranging it, a settings sheet) with no page the search could open.
         var isAction: Bool { [.arrangeToday, .trainingSettings, .foodData, .addSleep].contains(self) }
@@ -150,6 +150,7 @@ enum AppPages {
         case .exercises: return String(localized: "Exercises")
         case .programs: return String(localized: "Programs")
         case .trainingImport: return String(localized: "Import and export")
+        case .achievements: return String(localized: "Achievements")
         }
     }
 
@@ -157,7 +158,7 @@ enum AppPages {
     /// pages by it and the coach tells the way by it, so neither can name a place the page has left.
     static func home(_ id: ID) -> Tab? {
         switch id {
-        case .charge, .momentum, .messages, .arrangeToday, .dayLog, .journal, .goals, .coach: return .today
+        case .charge, .momentum, .messages, .arrangeToday, .dayLog, .journal, .goals, .achievements, .coach: return .today
         case .trainingStudio, .race, .weekPlan, .routines, .exercises, .programs, .trainingImport, .workouts, .strength,
              .muscles, .endurance, .trainingLoad, .fitness:
             return .training
@@ -175,7 +176,7 @@ enum AppPages {
     /// Where Android's search says a page lives.
     static func place(_ id: ID) -> String {
         switch id {
-        case .charge, .momentum, .messages, .arrangeToday, .dayLog: return String(localized: "Today")
+        case .charge, .momentum, .messages, .arrangeToday, .dayLog, .achievements: return String(localized: "Today")
         case .trainingStudio, .race, .weekPlan, .routines, .goals, .workouts, .strength, .muscles, .endurance, .trainingLoad, .fitness,
              .trainingSettings, .exercises, .programs, .trainingImport:
             return String(localized: "Training")
@@ -252,6 +253,7 @@ enum AppPages {
         case .exercises: return ["exercise library", "create an exercise", "muscle", "technique"]
         case .programs: return ["program", "template", "block", "training plan", "walking plan", "running plan"]
         case .trainingImport: return ["hevy", "opengym", "csv", "gpx", "tcx", "fit", "pdf", "share a plan"]
+        case .achievements: return ["badge", "badges", "medal", "record", "personal best", "streak", "heat map", "consistency"]
         case .arrangeToday: return ["arrange page", "tiles", "widgets"]
         case .trainingSettings: return ["rest timer", "warm-up", "plates", "RPE", "RIR"]
         case .foodData: return ["food data", "food sources", "meal reminders", "calorie targets"]
