@@ -7,40 +7,41 @@ import StrandCore
 // several. Each row opens the page that already holds those controls, so no setting moves or disappears;
 // only the index gets shorter.
 
-/// Strap: the one entry for the strap (navigation round 2026-12-17): syncing its history, the connection,
-/// recording and battery, what it does on a double-tap, the devices and heart-rate sharing. Before, these were
-/// four rows in Settings, and "Sync now" stood only on the Health Monitor.
-struct ForgeStrapSettingsView<DeviceRow: View>: View {
-    @ViewBuilder var deviceRow: () -> DeviceRow
+/// Strap and devices: syncing the strap's history, its battery, the connection, recording, what it does on a double-tap,
+/// the other devices and heart-rate sharing. With a watch as the source the strap's own parts are left out.
+struct ForgeStrapSettingsView: View {
     @EnvironmentObject private var watch: WatchSessionBridge
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                SyncStatusSection()
-                SettingsView(embedded: [.strap])
-                PowerSavingView(embedded: true)
+                StrapOnly { SyncStatusSection() }
                 SettingsList {
-                    link(.settingsPage(.strapActions), SettingsPage.strapActions.menuIcon, "Strap Actions",
-                         subtitle: Text(SettingsPage.strapActions.subtitle))
-                    link(.devices, SettingsIcon("sensor.tag.radiowaves.forward", topic: .device), "Devices",
-                         subtitle: Text("Strap, chest strap, ring, Apple Watch"))
-                    NavigationLink(value: ForgeSettingsRoute.devicesSources) {
-                        ForgeHubRowLabel(icon: SettingsIcon("square.and.arrow.down", hue: .mint),
-                                         title: Text("Data sources"),
-                                         subtitle: Text("Imports, Apple Health and where steps come from"))
+                    StrapOnly {
+                        NavigationLink(value: TabRoute.battery) {
+                            ForgeHubRowLabel(icon: SettingsIcon("battery.75percent", topic: .food), title: Text("Battery"),
+                                             subtitle: Text("Level, time left and charging"))
+                        }
+                        .buttonStyle(.plain)
+                        link(.settingsPage(.strapActions), SettingsPage.strapActions.menuIcon, Text(verbatim: AppPages.title(.automations)),
+                             subtitle: Text(SettingsPage.strapActions.subtitle))
                     }
-                    .buttonStyle(.plain)
+                    link(.devices, SettingsIcon("sensor.tag.radiowaves.forward", topic: .device), Text(verbatim: AppPages.title(.devices)),
+                         subtitle: Text("Strap, chest strap, ring, Apple Watch"))
                     if watch.hasPairedWatch {
-                        NavigationLink(value: ForgeSettingsRoute.appleWatch) {
-                            ForgeHubRowLabel(icon: SettingsIcon("applewatch", topic: .device),
-                                             title: Text("Apple Watch"),
-                                             subtitle: Text("Start page, zones, splits, animations"))
+                        NavigationLink(value: ForgeRoute.settings(.appleWatch)) {
+                            ForgeHubRowLabel(icon: SettingsIcon("applewatch", hue: .indigo),
+                                             title: Text(verbatim: ForgeSettingsPage.appleWatch.title),
+                                             subtitle: Text(verbatim: ForgeSettingsPage.appleWatch.subtitle))
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                SettingsView(embedded: [.heartRateSharing])
+                StrapOnly {
+                    SettingsView(embedded: [.strap])
+                    PowerSavingView(embedded: true)
+                    SettingsView(embedded: [.heartRateSharing])
+                }
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
@@ -48,21 +49,19 @@ struct ForgeStrapSettingsView<DeviceRow: View>: View {
         }
         .background(ForgeColor.canvas.ignoresSafeArea())
         .environment(\.settingsTint, .blue)
-        .settingsHeader("Strap")
+        .settingsHeader("Strap and devices")
     }
 
-    private func link(_ destination: MoreDestination, _ icon: SettingsIcon, _ title: LocalizedStringKey,
-                      subtitle: Text) -> some View {
+    private func link(_ destination: MoreDestination, _ icon: SettingsIcon, _ title: Text, subtitle: Text) -> some View {
         NavigationLink(value: destination) {
-            ForgeHubRowLabel(icon: icon, title: Text(title), subtitle: subtitle)
+            ForgeHubRowLabel(icon: icon, title: title, subtitle: subtitle)
         }
         .buttonStyle(.plain)
     }
 }
 
-/// Data sources: the imports and readers that feed NOOP and where the steps come from. The devices themselves are
-/// under Strap.
-struct ForgeDevicesSourcesView: View {
+/// Data and backup: what feeds Rhova and where the steps come from, the backup, and the wearer's data to export or delete.
+struct ForgeDataSettingsView: View {
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var intelligence: IntelligenceEngine
     @AppStorage(StepsSource.defaultsKey) private var stepsSourceRaw = StepsSource.automatic.rawValue
@@ -73,13 +72,15 @@ struct ForgeDevicesSourcesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                // Devices are one tap from Strap, their one home (navigation round 2026-12-17).
-                SettingsListGroup(title: "Bring in history") {
-                    // Apple Health holds the water topic here, so the imports take indigo.
-                    link(.dataSources, SettingsIcon("square.and.arrow.down.fill", hue: .indigo), Text("Imports"))
-                    link(.appleHealth, SettingsIcon("heart.fill", topic: .water), Text(verbatim: "Apple Health"))
-                    link(.fusedRecord, SettingsIcon("square.stack.3d.up.fill", topic: .coach), Text("Values by source"))
+                SettingsView(embedded: [.dataConnections])
+                SettingsList {
+                    NavigationLink(value: MoreDestination.intervalsICU) {
+                        ForgeHubRowLabel(icon: SettingsIcon("figure.run", topic: .training), title: Text(verbatim: AppPages.title(.intervalsICU)),
+                                         subtitle: Text("Workouts and wellness, both ways"))
+                    }
+                    .buttonStyle(.plain)
                 }
+                SettingsView(embedded: [.backup])
                 wearablePicker
                 stepsSourcePicker
                 SettingsView(embedded: [.steps])
@@ -90,15 +91,7 @@ struct ForgeDevicesSourcesView: View {
         }
         .background(ForgeColor.canvas.ignoresSafeArea())
         .environment(\.settingsTint, .teal)
-        .settingsHeader("Data sources")
-    }
-
-    private func link(_ destination: MoreDestination, _ icon: SettingsIcon, _ title: Text,
-                      info: Text? = nil) -> some View {
-        NavigationLink(value: destination) {
-            SettingsLinkLabel(icon: icon, title: title, info: info)
-        }
-        .buttonStyle(.plain)
+        .settingsHeader("Data and backup")
     }
 
     /// Which wearable NOOP reads from Apple Health in place of a strap (`HealthWearableSource`): automatic or one
@@ -159,35 +152,6 @@ struct ForgeDevicesSourcesView: View {
     }
 }
 
-/// Alerts and shortcuts: notifications and Siri & Shortcuts on one page.
-struct ForgeAlertsSettingsView: View {
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                SettingsList {
-                    link(.notifications)
-                    link(.siri)
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .padding(.bottom, 32)
-        }
-        .background(ForgeColor.canvas.ignoresSafeArea())
-        .environment(\.settingsTint, .red)
-        .settingsHeader("Notifications")
-    }
-
-    private func link(_ page: SettingsPage, title: LocalizedStringKey? = nil) -> some View {
-        NavigationLink(value: MoreDestination.settingsPage(page)) {
-            ForgeHubRowLabel(icon: SettingsIcon(page.icon, tint: page.forgeTint),
-                             title: title.map { Text($0) } ?? Text(page.title),
-                             subtitle: Text(page.subtitle))
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 /// Look and language: Appearance link with the colour profile, then Today cards, language and units.
 struct ForgeLookSettingsView: View {
     @AppStorage(NoopVisualStyle.ForgeColorProfile.storageKey) private var profileRaw = NoopVisualStyle.ForgeColorProfile.colorful.rawValue
@@ -227,28 +191,36 @@ struct ForgeLookSettingsView: View {
     }
 }
 
-/// Data and scores: Calculations and Lab links, then backup and data connections.
-struct ForgeDataSettingsView: View {
+/// How scores are worked out: the model and its guide, the calculation's own settings, where each value came from and
+/// the Lab.
+struct ForgeScoresSettingsView: View {
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                SettingsList {
-                    link(.calculations)
-                    link(.lab)
+            SettingsList {
+                NavigationLink(value: ForgeRoute.settings(.scoringModel)) {
+                    ForgeHubRowLabel(icon: ForgeSettingsPage.scoringModel.icon, title: Text(verbatim: ForgeSettingsPage.scoringModel.title),
+                                     subtitle: Text(verbatim: ForgeSettingsPage.scoringModel.subtitle))
                 }
-                SettingsView(embedded: [.backup, .dataConnections])
+                .buttonStyle(.plain)
+                link(.calculations)
+                NavigationLink(value: MoreDestination.fusedRecord) {
+                    ForgeHubRowLabel(icon: SettingsIcon("square.stack.3d.up.fill", topic: .device), title: Text(verbatim: AppPages.title(.valuesBySource)),
+                                     subtitle: Text("Which device or import each value came from"))
+                }
+                .buttonStyle(.plain)
+                link(.lab)
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
             .padding(.bottom, 32)
         }
         .background(ForgeColor.canvas.ignoresSafeArea())
-        .environment(\.settingsTint, .teal)
-        .settingsHeader("Data and scores")
+        .environment(\.settingsTint, .mint)
+        .settingsHeader("How scores are worked out")
     }
 
     private func link(_ page: SettingsPage) -> some View {
-        NavigationLink(value: page) {
+        NavigationLink(value: MoreDestination.settingsPage(page)) {
             ForgeHubRowLabel(icon: SettingsIcon(page.icon, tint: page.forgeTint),
                              title: Text(page.title),
                              subtitle: Text(page.subtitle))
@@ -274,29 +246,28 @@ struct ForgeHelpSettingsView: View {
     }
 }
 
-/// How NOOP scores: the guide in words and the model working on this iPhone, as two tabs of one page.
-/// Before, the guide was "How scores work" in Settings and the model "How Scoring Works" in More.
+/// How the scores are made: the model working on this iPhone and the guide in words, as two tabs of one page.
 struct ForgeHowScoresView: View {
-    let onClose: () -> Void
+    @Environment(\.dismiss) private var dismiss
     @State private var part = 0
 
     var body: some View {
         VStack(spacing: 0) {
             Picker("Part", selection: $part) {
-                Text("Explained").tag(0)
-                Text("Your model").tag(1)
+                Text("Your model").tag(0)
+                Text("Explained").tag(1)
             }
             .pickerStyle(.segmented)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             if part == 0 {
-                ScoringGuideView(onClose: onClose, showsHeader: false)
-            } else {
                 IntelligenceView()
+            } else {
+                ScoringGuideView(onClose: { dismiss() }, showsHeader: false)
             }
         }
         .background(ForgeColor.canvas.ignoresSafeArea())
-        .navigationTitle(Text("How Rhova scores"))
+        .navigationTitle(Text("Your scoring model"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

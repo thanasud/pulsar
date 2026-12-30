@@ -20,6 +20,28 @@ final class CoreAppPagesTests: XCTestCase {
         XCTAssertEqual(Set(pages.map(AppPages.title)).count, pages.count, "two pages share a name")
     }
 
+    /// The menus of 13.8.0 gave pages new names and new places. No two pages share a name, whichever phone shows them.
+    func testEveryNameStandsForOnePage() {
+        let names = AppPages.ID.allCases.filter { !$0.isAction || $0 == .addSleep }.map(AppPages.title)
+        XCTAssertEqual(Set(names).count, names.count, "\(Dictionary(grouping: names, by: { $0 }).filter { $1.count > 1 }.keys)")
+    }
+
+    /// Whoever types the name a page had before 13.8.0 still finds it.
+    func testOldNamesStillFindTheirPage() {
+        let old: [(String, AppPages.ID)] = [
+            ("momentum", .momentum), ("inbox", .messages), ("training studio", .trainingStudio), ("race", .race),
+            ("plans and exercises", .routines), ("workouts", .workouts), ("endurance", .endurance),
+            ("fitness and progress", .fitness), ("energy", .energyDay), ("energy plan", .energyPlan),
+            ("hydration", .water), ("food data", .foodData), ("alarms", .alarms), ("night test", .alarms),
+            ("live readings", .live), ("ageless", .ageless), ("what works", .whatWorks), ("all metrics", .allMetrics),
+            ("compare", .compare), ("breathe", .breathe), ("body", .body), ("automations", .automations),
+        ]
+        for (name, page) in old {
+            let words = AppPages.keywords(page).map { $0.lowercased() } + [AppPages.title(page).lowercased()]
+            XCTAssertTrue(words.contains { $0.contains(name) }, "\(name) no longer finds \(page)")
+        }
+    }
+
     func testNoPageStandsTwiceAndNoColourTwiceInOneGroup() {
         let hue: [AppPages.Topic: AppPages.Hue] = [.heart: .red, .sleep: .indigo, .training: .orange, .food: .green, .water: .teal,
                                                    .coach: .purple, .body: .pink, .device: .blue, .mind: .mint, .journal: .brown,

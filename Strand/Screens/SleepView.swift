@@ -2149,7 +2149,7 @@ struct SleepMarkCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.gap) {
-            SectionHeader("Sleep marks", overline: "Tap to log")
+            SectionHeader(NoopVisualStyle.skin == .forge ? "Mark it yourself" : "Sleep marks", overline: "Tap to log")
             NoopCard(tint: StrandPalette.restColor) {
                 VStack(alignment: .leading, spacing: NoopMetrics.cardInnerSpacing) {
                     // Routed through the unified NoopButton system so the two marks sit identically

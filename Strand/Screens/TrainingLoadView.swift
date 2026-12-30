@@ -42,7 +42,7 @@ struct TrainingLoadView: View {
     }
 
     var body: some View {
-        ScreenScaffold(title: page == .fitness ? "Fitness & progress" : "Training Load",
+        ScreenScaffold(title: page == .fitness ? "Fitness" : "Training load",
                        subtitle: page == .fitness ? nil
                                                   : classicOnlySubtitle("Your last seven days, compared with your own training history."),
                        onRefresh: { await model.load(repo: repo) }) {

@@ -24,7 +24,7 @@ struct InsightsHubView: View {
     @State private var outcome: InsightsHubViewModel.Outcome = .recovery
 
     var body: some View {
-        ScreenScaffold(title: "What works",
+        ScreenScaffold(title: NoopVisualStyle.skin == .forge ? "What affects your scores" : "What works",
                        subtitle: "Patterns in your own data: association, not cause.",
                        // PERF (scroll): lazy column — byte-identical layout (LazyVStack == eager VStack
                        // alignment/spacing/header). The content is one inner eager VStack, so the staggered
@@ -36,6 +36,18 @@ struct InsightsHubView: View {
                 VStack(alignment: .leading, spacing: NoopMetrics.sectionSpacing) {
                     moversSection
                     doseSection
+                    #if os(iOS)
+                    if NoopVisualStyle.skin == .forge {
+                        ForgeGroup {
+                            NavigationLink { LearnedAboutYouView() } label: {
+                                ForgeRow(systemImage: "text.book.closed", tint: ForgeColor.tabTint(.health),
+                                         title: String(localized: "What Rhova learned"),
+                                         subtitle: String(localized: "The same patterns in words, and what to do with them"))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    #endif
                     methodNote
                 }
             }

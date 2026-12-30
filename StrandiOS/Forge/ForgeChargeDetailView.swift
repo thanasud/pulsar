@@ -24,7 +24,12 @@ enum ForgeRoute: Hashable, Codable {
     case strength
     case muscles
     case workouts
+    /// The Plan tab's parts as pages of their own, for the search and the links from other tabs.
     case weekPlan
+    case routines
+    case exercises
+    case programs
+    case trainingImport
     case search
     /// Today's whole timeline, and the page that moves, removes and adds what Today shows.
     case dayLog
@@ -45,6 +50,8 @@ enum ForgeRoute: Hashable, Codable {
     case food
     /// The food log with its add sheet open: Today's Log sheet and the Health card's button.
     case foodAdd(notKept: NotKeptAcrossLaunch = .init())
+    /// What to eat for the weight goal: the diet plan, or the pace of the goal while none runs.
+    case calorieGoal
     /// Training › Fitness & progress: what the training builds (design round 2026-12-02).
     case fitnessProgress
     /// The jet-lag plan: a trip's days of light and sleep, or the form for one ahead (Forge wave 2).
@@ -57,6 +64,17 @@ enum ForgeRoute: Hashable, Codable {
     case trainingStudio
     /// The race of the followed plan, or the way to one.
     case race
+    /// Heart rate: the day, live and beat to beat, as the three parts of one page.
+    case heart(ForgeHeartPart)
+    case mood
+    /// One page of Settings.
+    case settings(ForgeSettingsPage)
+    case yourData
+    case achievements
+    /// What the habits went with, in words, behind "What affects your scores".
+    case learned
+    /// Can the phone wake the wearer in light sleep? Behind Alarm.
+    case lightSleepTest
 }
 
 extension View {
@@ -78,6 +96,10 @@ extension View {
             case .muscles: ForgeMusclesView()
             case .workouts: ForgeWorkoutsView()
             case .weekPlan: ForgeWeekPlanView(onAsk: onAsk)
+            case .routines: ForgePlanPage(part: .routines)
+            case .exercises: ForgeExercisesPage()
+            case .programs: ForgePlanPage(part: .programs)
+            case .trainingImport: ForgePlanPage(part: .transfer)
             case .search: ForgeSearchView()
             case .dayLog: ForgeDayLogPage()
             case .arrangeToday: ForgeTodayArrange()
@@ -89,10 +111,18 @@ extension View {
             case .cycle: ForgeCycleView()
             case .food: ForgeFoodView(onAsk: onAsk)
             case .foodAdd: ForgeFoodView(onAsk: onAsk, opensAdd: true)
+            case .calorieGoal: ForgeCalorieGoalPage(onAsk: onAsk)
             case .fitnessProgress: TrainingLoadView(page: .fitness)
             case .jetLag: ForgeJetLagView()
             case .trainingStudio: StudioHomePage(kind: .studio, onAsk: onAsk)
             case .race: StudioHomePage(kind: .race, onAsk: onAsk)
+            case .heart(let part): ForgeHeartPage(part: part)
+            case .mood: ForgeMoodPage()
+            case .settings(let page): page.destination
+            case .yourData: YourDataView()
+            case .achievements: GoalBadgesView()
+            case .learned: LearnedAboutYouView()
+            case .lightSleepTest: NightReachView()
             }
         }
     }

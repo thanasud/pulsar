@@ -36,7 +36,7 @@ struct MomentumView: View {
     @State private var openMessage: String?
 
     var body: some View {
-        ScreenScaffold(title: "Momentum",
+        ScreenScaffold(title: NoopVisualStyle.skin == .forge ? "What matters today" : "Momentum",
                        subtitle: classicOnlySubtitle("What matters most for you right now")) {
             if !isResolved {
                 unresolvedState

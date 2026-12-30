@@ -47,7 +47,7 @@ struct HydrationView: View {
     private var percent: Int { min(100, Int((fraction * 100).rounded(.towardZero))) }
 
     var body: some View {
-        ScreenScaffold(title: "Hydration",
+        ScreenScaffold(title: NoopVisualStyle.skin == .forge ? "Water" : "Hydration",
                        subtitle: classicOnlySubtitle("Your fluid intake today, on \(Platform.deviceNounPhrase) only."),
                        onRefresh: { await reload() },
                        // Liquid finish: the same full-bleed day-of-sky backdrop Today + the other liquid

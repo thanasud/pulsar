@@ -58,7 +58,8 @@ struct SettingsNavRow: View {
     @ViewBuilder
     private var label: some View {
         if NoopVisualStyle.skin == .forge {
-            SettingsLinkLabel(icon: icon.map { SettingsIcon($0.symbol, topic: topic, hue: hue) }, title: Text(title))
+            SettingsLinkLabel(icon: icon.map { SettingsIcon($0.symbol, topic: topic, hue: hue) }, title: Text(title),
+                              subtitle: subtitle.map { Text($0) })
         } else {
             classicLabel
         }

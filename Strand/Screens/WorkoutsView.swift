@@ -280,7 +280,7 @@ struct WorkoutsView: View {
         let trendRows = recoveryTrendRows(from: unscopedRows)
         // The new design opens this page as "Manage sessions" under its own Workouts overview, so it names
         // what it holds rather than repeating that title.
-        return ScreenScaffold(title: NoopVisualStyle.skin == .forge ? "All sessions" : "Workouts",
+        return ScreenScaffold(title: NoopVisualStyle.skin == .forge ? "Manage sessions" : "Workouts",
                        subtitle: classicOnlySubtitle("Every session, threaded together."),
                        onRefresh: { await repo.refresh() },
                        // PERF: the column ends in the full "All Sessions" log (the breakdown grid, the

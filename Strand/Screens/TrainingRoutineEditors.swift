@@ -386,6 +386,9 @@ struct TrainingRoutinePreviewView: View {
     let routine: TrainingRoutine
     let exercises: [String: TrainingExercise]
     let weekdays: Set<TrainingWeekday>
+    /// Set where this page is the way to a routine; nil hides the buttons.
+    var onEdit: (() -> Void)?
+    var onDuplicate: (() -> Void)?
     let onStart: () -> Void
 
     private var scheduledDays: String {
@@ -470,6 +473,10 @@ struct TrainingRoutinePreviewView: View {
         }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+            ToolbarItemGroup(placement: .primaryAction) {
+                if let onDuplicate { Button("Duplicate") { dismiss(); onDuplicate() } }
+                if let onEdit { Button("Edit") { dismiss(); onEdit() } }
+            }
         }
     }
 }
@@ -651,7 +658,8 @@ struct TrainingScheduleEditorView: View {
             }
         }
         .forgeListBackground()
-        .navigationTitle(planTitle.map { Text(verbatim: $0) } ?? Text("Weekly schedule"))
+        .navigationTitle(NoopVisualStyle.skin == .forge
+                         ? Text("Every week") : planTitle.map { Text(verbatim: $0) } ?? Text("Weekly schedule"))
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {

@@ -33,13 +33,13 @@ extension SettingsPageContent {
     }
 
     /// In the new design the steps live with the data sources, so the Strap page only points there. The
-    /// Devices and data sources page embeds the controls themselves (`embedded`).
+    /// Data and backup page embeds the controls themselves (`embedded`).
     @ViewBuilder
     var stepsSection: some View {
         #if os(iOS)
         if NoopVisualStyle.skin == .forge && embedded == nil {
             SettingsSubGroup(title: "Steps") {
-                SettingsSubLink(title: "Steps live with your data sources") { ForgeDevicesSourcesView() }
+                SettingsSubLink(title: "Steps live with your data sources") { ForgeDataSettingsView() }
             }
         } else {
             stepsCard

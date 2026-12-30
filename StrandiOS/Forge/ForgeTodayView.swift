@@ -77,8 +77,6 @@ struct ForgeTodayView: View {
     @State private var rowWidth: CGFloat = 0
     /// The page is on screen; only then it reads.
     @State private var onScreen = false
-    /// A pull has ended: the search field stands under the header until Today is left.
-    @State private var showsSearch = false
     @State private var adviceOpen = false
     private struct OpenedGoal: Identifiable {
         let id: UUID
@@ -337,7 +335,6 @@ struct ForgeTodayView: View {
         content
             .refreshable {
                 await ForgeConnectedRefresh.shared.pull(); await repo.refresh(); await load()
-                if page == .today { withAnimation(.snappy) { showsSearch = true } }
             }
             // `task` also starts over each time the page comes back into view, so what was just logged on another page
             // is read then. A reload waits for the page's transition and for the rest of a burst of changes.
@@ -383,7 +380,6 @@ struct ForgeTodayView: View {
             }
             .onDisappear {
                 onScreen = false
-                showsSearch = false
                 if page == .dayLog { seenAt = Date().timeIntervalSince1970 }
             }
             .coachDashboardPresentations(showCoach: $showCoachSheet, showPlan: $showPlan)
@@ -391,25 +387,11 @@ struct ForgeTodayView: View {
 
     // MARK: - Today's sections
 
-    /// Title, date and status, then bell, plus and profile. The logical day, as the page's values: past midnight the
-    /// evening's day is still "Today".
+    /// The logical day, as the page's values: past midnight the evening's day is still "Today".
     private var todayHeader: some View {
-        VStack(alignment: .leading, spacing: NoopMetrics.gap) {
-            ForgeLargeHeader(title: "Today",
-                             subtitle: Repository.logicalDay(Date()).formatted(
-                                 .dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(AppLanguage.activeLocale)),
-                             showsStatus: true,
-                             showsBattery: false,
-                             onProfile: onProfile) {
-                ForgeBellButton()
-                addMenu
-                ForgeCoachButton(page: .today, day: Repository.logicalDayKey(Date()))
-            }
-            if showsSearch {
-                ForgeTodaySearchField().padding(.horizontal, NoopMetrics.todayMargin)
-            }
-        }
-        .padding(.bottom, NoopMetrics.gap)
+        ForgeLargeHeader(title: "Today", page: .today, day: Repository.logicalDayKey(Date()), showsStatus: true,
+                         onProfile: onProfile)
+            .padding(.bottom, NoopMetrics.gap)
     }
 
     /// The cards that come on their own.
@@ -503,7 +485,12 @@ struct ForgeTodayView: View {
             ? shown.flatMap(\.entries).filter { !hidden.contains($0.id) && $0.date.timeIntervalSince1970 > seenAt }.count : 0
         return ForgeTodayLinks(entries: entries.count, new: new,
                                momentum: openMomentum?.headline ?? String(localized: "What is next"),
-                               onCoach: coachFeatureEnabled ? onCoach : nil)
+                               goals: goalsOnTrack)
+    }
+
+    private var goalsOnTrack: (onTrack: Int, all: Int)? {
+        let open = goalTracking.periodSnapshots.filter { ![.noData, .starting, .protected].contains($0.state) }
+        return open.isEmpty ? nil : (open.filter { [.onTrack, .ahead, .achieved].contains($0.state) }.count, open.count)
     }
 
     private var mealMarks: [ForgeDayCurveMark] {
@@ -528,12 +515,12 @@ struct ForgeTodayView: View {
     /// Which of the cards that come on their own stand at the top and move with an animation: the tour's step.
     private var topCards: [String] { [tourActive ? tourDone : "-"] }
 
-    /// The plus opens the Add entry sheet at once (owner 2026-12-06). Starting a workout is its first entry.
+    /// The design prototypes' own Log button; the shipped header has `ForgeTabActions`.
     private var addMenu: some View {
         Button(action: { HelpTour.mark(.logEntry, coachAvailable: CoachFeaturePrefs.isEnabled); onLog() }) {
-            ForgeHeaderIcon(symbol: "plus", prominent: true)
+            ForgeHeaderIcon(symbol: "plus", label: "Log", prominent: true)
         }
-        .accessibilityLabel(Text("Add entry"))
+        .accessibilityLabel(Text("Log"))
     }
 
     // MARK: - Hero

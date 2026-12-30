@@ -24,6 +24,7 @@ struct ForgeWeekPlanView: View {
     /// The sessions and the plans have been read once: until then a day without either loads, it is not "No workout".
     @State private var read = ForgeWeekPlanView.kept != nil
     @State private var scrolledPast = false
+    @State private var editingDay: TrainingDaySelection?
     /// Heavy leg days too close before a key run (Q73), each with the day that would suit better.
     @State private var conflicts: [HybridWeek.Conflict] = ForgeWeekPlanView.kept?.conflicts ?? []
     /// The routines' titles by day from the last read, drawn until this visit's plan library is read.
@@ -106,18 +107,16 @@ struct ForgeWeekPlanView: View {
                 ForgeGroup {
                     ForEach(Array(week.enumerated()), id: \.element.id) { index, day in
                         if index > 0 { ForgeRowDivider() }
-                        dayRow(day, isNext: day.id == next)
+                        Button { editingDay = TrainingDaySelection(date: day.date) } label: {
+                            dayRow(day, isNext: day.id == next)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(Text("Change this day"))
                     }
                 }
                 if week.contains(where: { ($0.effort ?? 0) > 0 || ($0.plannedEffort ?? 0) > 0 }) {
                     effortColumns(week)
                 }
-                NavigationLink(value: MoreDestination.training) {
-                    ForgeRow(systemImage: "calendar", tint: ForgeColor.trainingAccent, title: String(localized: "Schedule and routines"),
-                             subtitle: String(localized: "Choose which routine goes on which day"))
-                        .forgeCard(radius: ForgeRadius.card, padding: 0)
-                }
-                .buttonStyle(.plain)
                 if coachFeatureEnabled {
                     ForgeChip(title: String(localized: "Change the plan with the coach"), systemImage: "bubble.left.and.text.bubble.right",
                               prominent: true) {
@@ -130,6 +129,13 @@ struct ForgeWeekPlanView: View {
         }
         .background(ForgeBackground(tab: .training))
         .forgeDetailBar(title: String(localized: "This week's plan"), showsTitle: scrolledPast)
+        .sheet(item: $editingDay) { selection in
+            NavigationStack {
+                TrainingDayEditorView(date: selection.date, plan: hub.plan,
+                    onSave: { override in Task { await hub.saveOverride(override, repo: repo) } },
+                    onReset: { day in Task { await hub.clearOverride(day: day, repo: repo) } })
+            }
+        }
         .task(id: repo.refreshSeq) {
             // The plan library and the sessions read side by side; the conflicts need the library.
             let repo = repo, hub = hub, session = session, weekStart = weekStart
@@ -261,8 +267,12 @@ struct ForgeWeekPlanView: View {
             }
             Spacer(minLength: 8)
             if let tag { ForgeBadge(text: tag.0, tone: tag.1) }
+            Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold))
+                .foregroundStyle(ForgeColor.tertiary).accessibilityHidden(true)
         }
+        .multilineTextAlignment(.leading)
         .padding(.horizontal, 14).padding(.vertical, 12)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }

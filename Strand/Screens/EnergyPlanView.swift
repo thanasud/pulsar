@@ -69,7 +69,9 @@ struct EnergyPlanView: View {
                 HStack {
                     // The new design's page head, as on Strength and Cardio.
                     if NoopVisualStyle.skin == .forge {
-                        Text("Energy plan").font(StrandFont.title1).foregroundStyle(StrandPalette.textPrimary)
+                        // While a diet plan sets the goal, this page is what lies under it.
+                        Text(planSetsGoal ? LocalizedStringKey("How much you burn a day") : LocalizedStringKey("Calorie goal"))
+                            .font(StrandFont.title1).foregroundStyle(StrandPalette.textPrimary)
                             .accessibilityAddTraits(.isHeader)
                     } else {
                         SectionHeader("Energy", overline: "Planning")
@@ -82,6 +84,7 @@ struct EnergyPlanView: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(StrandPalette.metricCyan)
                 }
+                if goalLeads { planCard }
                 corridorCard
                 // Today's balance sits directly under the corridor because it is the only thing on
                 // this page that is actionable TODAY. Everything below it is reference: how each of
@@ -94,13 +97,18 @@ struct EnergyPlanView: View {
                 case .calculated: calculatedPage
                 case .measured:   measuredPage
                 }
-                planCard
+                if !goalLeads && !(NoopVisualStyle.skin == .forge && planSetsGoal) { planCard }
                 #if os(iOS)
                 NavigationLink(value: TabRoute.energy) {
                     NoopCard {
                         HStack {
-                            Label("Energy today", systemImage: "flame").font(StrandFont.headline)
-                                .foregroundStyle(StrandPalette.textPrimary)
+                            Label {
+                                NoopVisualStyle.skin == .forge ? Text(verbatim: AppPages.title(.energyDay)) : Text("Energy today")
+                            } icon: {
+                                Image(systemName: "flame")
+                            }
+                            .font(StrandFont.headline)
+                            .foregroundStyle(StrandPalette.textPrimary)
                             Spacer(minLength: NoopMetrics.space2)
                             Image(systemName: "chevron.right").font(StrandFont.caption.weight(.semibold))
                                 .foregroundStyle(StrandPalette.textTertiary).accessibilityHidden(true)
@@ -852,6 +860,11 @@ struct EnergyPlanView: View {
         let sign = rounded < 0 ? "\u{2212}" : "+"
         return "\(sign)\(abs(rounded).formatted(.number.grouping(.automatic))) kcal"
     }
+
+    private var planSetsGoal: Bool { DietPlan.decode(dietPlanRaw) != nil }
+
+    /// The page is called after the goal, so the goal comes first; the ways to the burn follow.
+    private var goalLeads: Bool { NoopVisualStyle.skin == .forge && !planSetsGoal }
 
     private var planCard: some View {
         NoopCard(tint: StrandPalette.metricCyan) {

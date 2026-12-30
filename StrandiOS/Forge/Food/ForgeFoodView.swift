@@ -52,10 +52,10 @@ struct ForgeFoodView: View {
     /// The page always opens on the day; the shown date holds for both views.
     @State private var section = Part.day
     enum Part: Hashable { case day, history }
-    @State private var showSettings = false
     /// The first-visit setup (owner, 2026-11-09), shown while `FoodProductDataPrefs.setupNeeded`.
     @State private var showSetup = false
-    @State private var setupAfterSettings = false
+    @State private var addAfterSetup = false
+    @EnvironmentObject private var router: NavRouter
     /// The one page pushed from Food. A single destination: two `isPresented` destinations on one view let
     /// SwiftUI open the wrong page (a tap on the score opened the nutrients).
     @State private var subpage: Subpage?
@@ -85,9 +85,7 @@ struct ForgeFoodView: View {
                     // No day beside the title: the day row right below already names it, and two readouts of one
                     // fact must not be able to disagree.
                     // The same header as every tab (decision 11); Food data is listed under "All in Nutrition".
-                    ForgeLargeHeader(title: "Nutrition", subtitle: "", onProfile: onProfile) {
-                        ForgeTabActions(tab: .nutrition, page: .nutrition, day: model.day)
-                    }
+                    ForgeLargeHeader(title: "Nutrition", page: .nutrition, day: model.day, onProfile: onProfile)
                     .padding(.horizontal, -16)
                     // Once the page scrolls, the status bar gets the tabs' backdrop; at rest the picture keeps the
                     // top to itself (design critique 2026-11-28: text ran under the clock here only).
@@ -133,9 +131,7 @@ struct ForgeFoodView: View {
                 .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: section)
                 // As the tab's root only: pushed from elsewhere the page is one day's food, not the tab.
                 if onProfile != nil {
-                    // Today's page already has the energy and water card, so the list does not offer them twice.
-                    ForgeAllInFooter(tab: .nutrition, groups: ForgeAllIn.groups(.nutrition, actions: [.foodData: openSettings],
-                                                                                hidden: model.isToday ? [.energyDay, .water] : []))
+                    foot
                 }
             }
             .padding(.horizontal, 16)
@@ -162,8 +158,13 @@ struct ForgeFoodView: View {
         .onDisappear { if subpage == nil { section = .day } }
         .forgeDetailBar(title: String(localized: "Nutrition"), showsTitle: scrolledPast)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Food data", systemImage: "gearshape", action: openSettings).labelStyle(.iconOnly)
+            // Pushed from elsewhere only: as a tab its header has Settings, and the page's own settings stand at its foot.
+            if onProfile == nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink(value: ForgeRoute.settings(.nutrition)) {
+                        Label("Nutrition settings", systemImage: "gearshape").labelStyle(.iconOnly)
+                    }
+                }
             }
         }
         #if DEBUG
@@ -197,14 +198,21 @@ struct ForgeFoodView: View {
         .onChange(of: scenePhase) { _, phase in if phase == .active { followToday() } }
         .onChange(of: model.day) { Task { await model.reload(repo: repo) } }
         .sheet(isPresented: $planning, onDismiss: celebrateNewBadge) { DietPlannerView(model: model).environmentObject(repo) }
+        .onChange(of: router.presentFoodAdd) { _, asked in if asked, onProfile != nil { openAskedAdd() } }
+        // The tab may be drawn for the first time by the very request that selects it.
+        .onAppear { if router.presentFoodAdd, onProfile != nil { openAskedAdd() } }
         .sheet(isPresented: $showAdd, onDismiss: celebrateNewBadge) { FoodAddSheet(model: model).environmentObject(repo) }
         .sheet(item: $inboxBlock, onDismiss: openNextInboxSoon) {
             FoodBlockPreviewSheet(model: model, text: $0.text).environmentObject(repo)
         }
         .onChange(of: inboxRevision, initial: true) { _, _ in openNextInbox() }
         .sheet(item: $addSlot, onDismiss: celebrateNewBadge) { FoodAddSheet(model: model, slot: $0).environmentObject(repo) }
-        .sheet(isPresented: $showSettings, onDismiss: settingsClosed) {
-            FoodDataSettingsView(openSetup: askSetup, todayKcal: model.calories?.kcal).environmentObject(repo)
+        .onReceive(NotificationCenter.default.publisher(for: FoodDataSettingsView.closed)) { _ in
+            reloadGoals()
+            celebrateNewBadge()
+        }
+        .onChange(of: model.calories?.kcal, initial: true) { _, kcal in
+            ForgeLastValues.keep(kcal, ForgeLastValues.dayKey(FoodDataSettingsView.goalKey))
         }
         .sheet(isPresented: $showSetup, onDismiss: setupClosed) { FoodSetupSheet() }
         .sheet(item: $editing, onDismiss: celebrateNewBadge) { FoodEntrySheet(entry: $0, model: model).environmentObject(repo) }
@@ -247,6 +255,34 @@ struct ForgeFoodView: View {
     private var dayCards: [Bool] {
         [model.dayNote != nil, model.plan != nil, model.otherIntake != nil,
          !model.savedMeals.isEmpty || !model.favouriteFoods.isEmpty]
+    }
+
+    /// The tab's other pages, in one card. Today's own card already has water and the calories in and out.
+    private var foot: some View {
+        ForgeGroup {
+            if !model.isToday || section == .history {
+                footRow(TabRoute.hydration, .water, String(localized: "What you drank, and your goal"))
+                ForgeRowDivider()
+                footRow(TabRoute.energy, .energyDay, String(localized: "Eaten and burned, hour by hour"))
+                ForgeRowDivider()
+            }
+            // With a diet plan its line at the top of the page opens it.
+            if model.plan == nil {
+                footRow(ForgeRoute.calorieGoal, .energyPlan, String(localized: "How much to eat for your weight goal"),
+                        value: model.calories.map { Int($0.kcal.rounded()).formatted(.number.locale(AppLanguage.activeLocale)) })
+                ForgeRowDivider()
+            }
+            footRow(ForgeRoute.settings(.nutrition), .foodData, ForgeSettingsPage.nutrition.subtitle)
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 16)
+    }
+
+    private func footRow<R: Hashable>(_ route: R, _ page: AppPages.ID, _ subtitle: String, value: String? = nil) -> some View {
+        NavigationLink(value: route) {
+            ForgeRow(systemImage: page.symbol, tint: ForgeColor.nutritionInk, title: AppPages.title(page), subtitle: subtitle,
+                     value: value, unit: value == nil ? nil : "kcal")
+        }
     }
 
     /// How the day stands, then everything that is entered or changed.
@@ -437,6 +473,11 @@ struct ForgeFoodView: View {
         model.shiftDay(by: value.translation.width < 0 ? 1 : -1)
     }
 
+    /// The Log's "Food" on the tab: the add sheet, or the first-visit setup and then the sheet.
+    private func openAskedAdd() {
+        router.presentFoodAdd = false
+        if FoodProductDataPrefs.setupNeeded || showSetup { addAfterSetup = true } else { showAdd = true }
+    }
     private func openAdd() { showAdd = true }
     /// The add sheet a route asked for, once: after the setup when that came first.
     private func openAddOnArrival() {
@@ -444,18 +485,10 @@ struct ForgeFoodView: View {
         openedAdd = true
         showAdd = true
     }
-    private func askSetup() { setupAfterSettings = true }
-    private func settingsClosed() {
-        reloadGoals()
-        if setupAfterSettings {
-            setupAfterSettings = false
-            showSetup = true
-        }
-        celebrateNewBadge()
-    }
     private func setupClosed() {
         UserDefaults.standard.set(true, forKey: FoodProductDataPrefs.setupDoneKey)
         reloadGoals()
+        if addAfterSetup { addAfterSetup = false; showAdd = true }
         openAddOnArrival()
         celebrateNewBadge()
     }
@@ -476,7 +509,6 @@ struct ForgeFoodView: View {
         }
     }
     private func reloadGoals() { Task { await model.reloadGoals(repo: repo, profile: Repository.analyticsProfile(profile)) } }
-    private func openSettings() { showSettings = true }
 
     /// A page showing today moves to the new today once the date has changed; another day stays where it was put.
     private func followToday() {
@@ -499,7 +531,7 @@ struct ForgeFoodView: View {
     private func declineReminders() { reminderInvited = true }
     /// Something of this page is open; a badge waits until it is closed and is asked for again then.
     private var hasSheet: Bool {
-        planning || showAdd || addSlot != nil || showSettings || showSetup || editing != nil || copying != nil
+        planning || showAdd || addSlot != nil || showSetup || editing != nil || copying != nil
             || recipeFrom != nil || mealEditor != nil || favouritePick != nil || askingKeepName
     }
     /// The newest badge not celebrated yet. The first time the page sees badges at all (a long log from before

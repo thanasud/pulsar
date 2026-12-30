@@ -36,13 +36,13 @@
   ],
   "not_pages": {
     "ios": {
-      "tab:more": "the new design has no More tab (tag 4); every screen is listed under its tab's All in list (2026-12-17)"
+      "tab:more": "the new design has no More tab (tag 4); every screen has a row on its tab and search lists them all (13.8.0)"
     },
     "android": {}
   },
   "unrouted": [
-    {"ios": "ForgeYouRoute.badges (GoalBadgesView)", "android": "-", "note": "badges page behind You; needs a push of ForgeYouRoute, not a table entry"},
-    {"ios": "ForgeSettingsRoute.appleWatch (ForgeWatchSettingsView)", "android": "n/a", "note": "listed only with a paired watch"},
+    {"ios": "GoalsRoute.badges (GoalBadgesView)", "android": "-", "note": "badges page behind Goals"},
+    {"ios": "ForgeSettingsPage.appleWatch (ForgeWatchSettingsView)", "android": "n/a", "note": "listed only with a paired watch"},
     {"ios": "TabRoute.sleepAdd, workoutDetail, periodGoal, metricSourced, effort", "android": "-", "note": "need a stored record or a readout; reached by taps"},
     {"ios": "ForgeRoute.workout(startTs:sport:)", "android": "ForgeTrainingSessionDetailPage", "note": "needs a stored workout"},
     {"ios": "-", "android": "ForgeSettingsSub: StepsCalibration, StrapConnection, FusedRecord, Charge, HowNoopWorks, HowScores, ModelComparison, TestCentreModes, TestCentreCollector, TestCentreProtocol, TestCentreDiagnostics, TestCentreExport, TestCentreExperimental, ClassicTestCentre, HealthWellness, Advanced, WhatsNew, Acknowledgements, HrZones, ProjectRoadmap, ProjectProblems, ProjectWishes, RawDonation, AllSettings, WristAlerts, NapDetection, Rhythm", "note": "Android Settings screens one level down without a start route; each is one settingsSubs entry once iOS has a route of the same name"},
@@ -106,10 +106,10 @@
     {
       "id": "you",
       "title": "You (behind the profile photo)",
-      "group": "you",
+      "group": "settings",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:you", "aliases": ["route:settings"]},
+      "ios": {"status": "missing", "reason": "the You page left with 13.8.0: Settings is one level, and its other pages stand on their tabs"},
       "android": {"status": "opens", "launch": "route:you"}
     },
     {
@@ -118,7 +118,7 @@
       "group": "settings",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:settings-hub", "aliases": ["screen:forgesettings"]},
+      "ios": {"status": "opens", "launch": "route:settings", "aliases": ["route:settings-hub", "route:you", "route:allfeatures", "screen:forgesettings"]},
       "android": {"status": "opens", "launch": "route:settings-hub", "aliases": ["route:settings"]}
     },
     {
@@ -127,7 +127,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "missing", "reason": "removed 2026-12-17: every screen is listed under its tab's All in list, and search finds them"},
+      "ios": {"status": "missing", "reason": "removed 2026-12-17: every screen has one tab, and search lists them all"},
       "android": {"status": "opens", "launch": "tab:more"}
     },
     {
@@ -664,7 +664,7 @@
     {
       "id": "tab-battery",
       "title": "Strap battery",
-      "group": "you",
+      "group": "settings",
       "tier": "extended",
       "scrolls": true,
       "ios": {"status": "opens", "launch": "route:tab-battery"},
@@ -991,7 +991,7 @@
       "group": "energy",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:energyplan", "aliases": ["route:more-energyplan", "screen:energyplan"], "args": ["--demo-skip-energy-onboarding"]},
+      "ios": {"status": "opens", "launch": "route:energyplan", "aliases": ["route:caloriegoal", "route:more-energyplan", "screen:energyplan"], "args": ["--demo-skip-energy-onboarding"]},
       "android": {"status": "missing", "reason": "energyplan opens the one Energy page on Android"}
     },
     {
@@ -1128,6 +1128,69 @@
       "scrolls": true,
       "ios": {"status": "opens", "launch": "route:weekplan"},
       "android": {"status": "opens", "launch": "route:weekplan"}
+    },
+    {
+      "id": "daylog",
+      "title": "Day log",
+      "group": "today",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:daylog"},
+      "android": {"status": "missing", "reason": "a page of its own on the iPhone since 13.8.0"}
+    },
+    {
+      "id": "exercises",
+      "title": "Exercises",
+      "group": "training",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:exercises"},
+      "android": {"status": "missing", "reason": "a page of its own on the iPhone since 13.8.0"}
+    },
+    {
+      "id": "programs",
+      "title": "Programs",
+      "group": "training",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:programs"},
+      "android": {"status": "missing", "reason": "a page of its own on the iPhone since 13.8.0"}
+    },
+    {
+      "id": "trainingimport",
+      "title": "Import and export",
+      "group": "training",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:trainingimport"},
+      "android": {"status": "missing", "reason": "a page of its own on the iPhone since 13.8.0"}
+    },
+    {
+      "id": "heart",
+      "title": "Heart rate",
+      "group": "health",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:heart"},
+      "android": {"status": "missing", "reason": "a page of its own on the iPhone since 13.8.0"}
+    },
+    {
+      "id": "nutritionsettings",
+      "title": "Nutrition settings",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:nutritionsettings"},
+      "android": {"status": "missing", "reason": "a page of its own on the iPhone since 13.8.0"}
+    },
+    {
+      "id": "sleepsettings",
+      "title": "Sleep settings",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:sleepsettings"},
+      "android": {"status": "missing", "reason": "a page of its own on the iPhone since 13.8.0"}
     },
     {
       "id": "live",

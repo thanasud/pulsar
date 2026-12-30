@@ -70,7 +70,7 @@ struct ForgeWorkoutsView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
-                ForgeDetailHeader(overline: nil, title: String(localized: "Workouts"),
+                ForgeDetailHeader(overline: nil, title: AppPages.title(.workouts),
                                   scrolledPast: $scrolledPast)
                 actions
                 calendarCard
@@ -119,7 +119,7 @@ struct ForgeWorkoutsView: View {
             .padding(.bottom, 32)
         }
         .background(ForgeBackground(tab: .training))
-        .forgeDetailBar(title: String(localized: "Workouts"), showsTitle: scrolledPast)
+        .forgeDetailBar(title: AppPages.title(.workouts), showsTitle: scrolledPast)
         .environment(\.forgeWorkoutDelete, { deleteWithUndo($0) })
         .forgeUndoBar(undo)
         .task(id: repo.refreshSeq) { await load() }
@@ -169,7 +169,7 @@ struct ForgeWorkoutsView: View {
     private var actions: some View {
         HStack(spacing: 8) {
             Button { editor = .init() } label: {
-                ForgeWorkoutActionChip(title: "Add workout", symbol: "plus", prominent: true)
+                ForgeWorkoutActionChip(title: "Past workout", symbol: "plus", prominent: true)
             }
             .buttonStyle(.plain)
             NavigationLink(value: TabRoute.workouts) {

@@ -1,10 +1,13 @@
-"""Both phones draw the tabs' "All in" lists and search the app's pages from one table (`AppPages`, Strand/Data).
+"""Android's "All in" lists, the iPhone's own rows and the searches of both draw the app's pages from one table (`AppPages`).
 
 On 2026-12-23 seven rows were missing from Android's lists and seven pages were found by neither search ("Weekly report"
 among them), because each list was kept by hand. The names, words, order and colours are the table's now. What a phone
 still adds is how a page opens: the iPhone's switch over the ids does not compile when one is missing, and this test
-says the same for Android's `MoreDest`. The actions of the lists (a sheet of the tab) are handed over by each tab, which
-no compiler checks on either phone.
+says the same for Android's `MoreDest`. Android's lists have actions too (a sheet of the tab), handed over by each tab,
+which no compiler checks.
+
+Since 13.8.0 the iPhone has no "All in" list: every page is kept on one tab (`AppPages.home`) and has a row there. This
+test holds each page to its row, so a page cannot be left with the search as its only way in.
 """
 import re
 import unittest
@@ -35,37 +38,48 @@ class AllInLists(unittest.TestCase):
         self.assertEqual(set(pages) - ids, set(), "a page id the table does not have")
         self.assertEqual(listed - actions - set(pages), set(), "a row Android's lists would leave out")
 
-    def test_each_action_is_handed_over_on_both_phones(self):
+    def test_each_action_is_handed_over_on_android(self):
         _, listed, actions = table()
         self.assertEqual(actions - listed, set())
-        ios = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "StrandiOS/Forge").rglob("*.swift"))
         android = "".join(p.read_text(encoding="utf-8") for p in FORGE.glob("*.kt") if p.name != "ForgeAllIn.kt")
         icons = (FORGE / "ForgeAllIn.kt").read_text(encoding="utf-8")
         for action in sorted(actions):
-            self.assertRegex(ios, rf"\.{action}: ", f"the iPhone's list would leave out {action}")
             self.assertIn(f'"{action}" to {{', android, f"Android's list would leave out {action}")
             self.assertIn(f'"{action}" to Icons', icons)
 
-    def test_every_tab_draws_its_list(self):
-        ios = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "StrandiOS/Forge").rglob("*.swift"))
+    def test_every_android_tab_draws_its_list(self):
         android = "".join(p.read_text(encoding="utf-8") for p in FORGE.glob("*.kt"))
         for tab in ("today", "training", "nutrition", "sleep", "health"):
-            if tab != "today":
-                self.assertIn(f"ForgeAllIn.groups(.{tab}", ios)
             self.assertRegex(android, rf"ForgeAllInFooter\(\s*AllInTab\.{tab}\b")
 
-    def test_the_iphones_today_still_opens_every_page_of_its_list(self):
-        """Since 13.5.0 the iPhone's Today has a short list of its own at its foot, so each row of the table is opened there,
-        by the score, or by the bell."""
-        rows = re.search(r"case \.today:\s+return \[Group\((.*?)\]\)\]", read("Strand/Data/AppPages.swift"), re.S)[1]
-        hero = read("StrandiOS/Forge/ForgeTodayHero.swift")
-        links = hero[hero.index("struct ForgeTodayLinks"):]
-        today = read("StrandiOS/Forge/ForgeTodayView.swift") + hero
-        opened = {"charge": "ForgeRoute.charge" in today, "momentum": "MoreDestination.momentum" in links,
-                  "messages": "ForgeBellButton()" in today,
-                  "arrangeToday": "ForgeRoute.arrangeToday" in links}
-        self.assertEqual(set(re.findall(r"Row\(id: \.(\w+)", rows)), set(opened))
-        self.assertEqual([page for page, there in opened.items() if not there], [])
+    def test_every_iphone_page_has_a_row_on_its_tab(self):
+        """Each page's row by its id in the table (`AppPages.title(.x)`, or a helper that takes the id). The search does
+        not count. The pages without a row of that kind are named with what opens them instead."""
+        files = {
+            "today": "ForgeTodayView ForgeTodayHero ForgeActivityStatus ForgeCoachButton ForgeTheme",
+            "training": "ForgeTrainingView ForgePlanView",
+            "nutrition": "Food/ForgeFoodView Food/FoodEnergyWaterCard Food/Plan/DietPlanView",
+            "sleep": "ForgeSleepView",
+            "health": "ForgeHealthView ForgeCycleFertile ForgeHealthEveryday ForgeHeartPage ForgeTrendsView ForgeVitalsCard",
+        }
+        otherwise = {
+            "charge": "ForgeRoute.charge", "messages": "Messages ", "coach": "struct ForgeCoachButton",
+            "arrangeToday": "ForgeRoute.arrangeToday", "food": "struct ForgeFoodView",
+            "vitals": "ForgeRoute.vitalBands", "live": "case .live", "heartRhythm": "case .rhythm", "cycle": "ForgeRoute.cycle",
+        }
+        text = read("Strand/Data/AppPages.swift")
+        body = text[text.index("static func home("):]
+        body = body[:body.index("static func place(")]
+        kept = {tab: re.findall(r"\.(\w+)", cases)
+                for cases, tab in re.findall(r"case ((?:\.\w+,?\s*)+):\s*return \.(\w+)", body)}
+        self.assertEqual(set(kept), set(files), "the table was not read")
+        self.assertGreater(sum(map(len, kept.values())), 35)
+        for tab, pages in kept.items():
+            source = "".join(p.read_text(encoding="utf-8") for name in files[tab].split()
+                             if (p := ROOT / f"StrandiOS/Forge/{name}.swift").exists())
+            for page in pages:
+                found = otherwise[page] in source if page in otherwise else re.search(rf"\.{page}[,)]", source)
+                self.assertTrue(found, f"{page} has no row on the {tab} tab")
 
     def test_an_android_overlay_page_can_open_another_tab(self):
         """The host draws overlay pages outside the place that opened them, so the tab switch has to be handed over."""

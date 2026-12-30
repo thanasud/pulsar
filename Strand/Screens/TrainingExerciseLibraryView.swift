@@ -38,6 +38,8 @@ struct TrainingExerciseLibraryView: View {
     var onPick: ((TrainingExercise) -> Void)?
     /// Saving new or imported exercises; without it the library offers no creation or import.
     var onSave: ((TrainingExercise) -> Void)?
+    /// A page of its own instead of a sheet: the back button closes it, and it is called what its row is called.
+    var pushed = false
 
     @State private var query = ""
     @State private var equipment = "all"
@@ -63,6 +65,15 @@ struct TrainingExerciseLibraryView: View {
         #endif
     }
 
+    /// Always in sight on the iPhone: looking an exercise up is what the page is for.
+    private var searchPlacement: SearchFieldPlacement {
+        #if os(iOS)
+        .navigationBarDrawer(displayMode: .always)
+        #else
+        .automatic
+        #endif
+    }
+
     private var isSearching: Bool {
         !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -76,8 +87,9 @@ struct TrainingExerciseLibraryView: View {
             }
         }
         .forgeListBackground()
-        .navigationTitle(Text("Exercise library"))
-        .searchable(text: $query, prompt: Text(isForgeIOS ? "Name, muscle or machine" : "Exercise, muscle or equipment"))
+        .navigationTitle(pushed ? Text("Exercises") : Text("Exercise library"))
+        .searchable(text: $query, placement: searchPlacement,
+                    prompt: Text(isForgeIOS ? "Name, muscle or machine" : "Exercise, muscle or equipment"))
         .safeAreaInset(edge: .top) {
             if !isForgeIOS {
                 filterChips
@@ -87,7 +99,7 @@ struct TrainingExerciseLibraryView: View {
         }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button(mode == .browse ? "Done" : "Cancel") { dismiss() }
+                if !pushed { Button(mode == .browse ? "Done" : "Cancel") { dismiss() } }
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -439,7 +451,8 @@ struct TrainingExerciseLibraryView: View {
             }
         }
         .padding(.vertical, 2)
-        .swipeActions(edge: .leading) {
+        // On its own page the swipe from the left edge goes back.
+        .swipeActions(edge: pushed ? .trailing : .leading) {
             Button {
                 toggleFavorite(exercise.id)
             } label: {

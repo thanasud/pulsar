@@ -3,7 +3,7 @@ import SwiftUI
 import StrandDesign
 
 /// The redesign's one search (prototype board "Search"): metrics, screens and settings in one list, with
-/// the last searches kept on this iPhone. Metrics come from `MetricCatalog`, settings from
+/// the last searches kept on this iPhone. Before a word is typed it lists every page by its tab (13.8.0). Metrics come from `MetricCatalog`, settings from
 /// `SettingsSearchCatalog`, screens from `AppPages`, the table Android's search reads too.
 struct ForgeSearchView: View {
     @EnvironmentObject private var repo: Repository
@@ -28,32 +28,28 @@ struct ForgeSearchView: View {
         case forge(ForgeRoute)
         case tab(TabRoute)
         case more(MoreDestination)
-
-        /// The same page as an "All in" row's target.
-        var entry: ForgeAllInEntry.Target {
-            switch self {
-            case .forge(let r): return .forge(r)
-            case .tab(let r): return .tab(r)
-            case .more(let r): return .more(r)
-            }
-        }
     }
 
     struct Screen: Identifiable {
-        let id: AppPages.ID
+        let id: String
         let title: String
-        let place: String
+        /// The tab the page is kept under; nil is Settings.
+        let home: AppPages.Tab?
         let symbol: String
         let target: Target
         let keywords: [String]
+
+        var place: String { home?.title ?? String(localized: "Settings") }
     }
 
-    /// Every page of the app by the words a person would type, from the table both phones share (`AppPages`).
+    /// Every page of the app, by the words a person would type: the table's own (`AppPages`), then the settings pages.
     static func screens(_ switches: AppPages.Switches = AppPages.Switches()) -> [Screen] {
-        AppPages.searchable(switches).compactMap { id in
-            guard let target = id.target else { return nil }
-            return Screen(id: id, title: AppPages.title(id), place: AppPages.place(id), symbol: id.symbol, target: target,
-                          keywords: AppPages.keywords(id))
+        AppPages.ID.allCases.filter { switches.shows($0) && !ForgeSettingsPage.standsFor.contains($0) }.map { id in
+            Screen(id: id.rawValue, title: AppPages.title(id), home: AppPages.home(id), symbol: id.symbol, target: id.target,
+                   keywords: AppPages.keywords(id))
+        } + ForgeSettingsPage.allCases.map { page in
+            Screen(id: "settings." + page.rawValue, title: page.title, home: nil, symbol: page.symbol,
+                   target: .forge(.settings(page)), keywords: page.keywords)
         }
     }
 
@@ -67,6 +63,7 @@ struct ForgeSearchView: View {
                 field
                 if q.isEmpty {
                     recentSection
+                    allPages
                 } else {
                     results(q)
                 }
@@ -77,7 +74,6 @@ struct ForgeSearchView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(ForgeBackground(tab: .health))
         .forgeDetailBar(title: String(localized: "Search"), showsTitle: scrolledPast)
-        .onAppear { focused = true }
         .onChangeCompat(of: query) { LiveNotificationSettingsCard.searched = $0 }
         .task(id: rhythmAgeEnabled) { dailyRhythmShown = RhythmAgeFeature.isShown(repo: repo, enabled: rhythmAgeEnabled) }
     }
@@ -149,8 +145,8 @@ struct ForgeSearchView: View {
             ForgeGroup {
                 ForEach(Array(settings.enumerated()), id: \.offset) { index, entry in
                     if index > 0 { ForgeRowDivider() }
-                    // The page that holds the setting, in the new design; the old settings menu is gone from search.
-                    NavigationLink(value: MoreDestination.settingsPage(entry.page)) {
+                    // The page that holds the setting today (`SettingsPage.target`).
+                    link(entry.page.target) {
                         ForgeRow(systemImage: "gearshape.fill", tint: .gray, title: String(localized: entry.title),
                                  subtitle: String(localized: entry.page.title))
                     }
@@ -179,16 +175,30 @@ struct ForgeSearchView: View {
                     ForgeChip(title: r) { query = r }
                 }
             }
-        } else {
-            VStack(spacing: 14) {
-                CoachPicture(main: "magnifyingglass", accentA: "sparkle", accentB: "star.fill", tint: ForgeColor.accent)
-                    .frame(width: CoachPictureSize.large, height: CoachPictureSize.large)
-                Text("Search for a metric like HRV, a screen like Workouts, or a setting like the alarm.")
-                    .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
-                    .multilineTextAlignment(.center)
+        }
+    }
+
+    // MARK: Every page
+
+    /// The whole app as one list, tab by tab, then Settings: nothing has to be guessed to be found.
+    private var allPages: some View {
+        let pages = Self.screens(switches)
+        return ForEach(AppPages.Tab.allCases.map(Optional.some) + [nil], id: \.self) { home in
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: home?.title ?? String(localized: "Settings"))
+                    .font(ForgeFont.section).foregroundStyle(ForgeColor.text)
+                    .padding(.horizontal, 4)
+                    .accessibilityAddTraits(.isHeader)
+                ForgeGroup {
+                    ForEach(Array(pages.filter { $0.home == home }.enumerated()), id: \.element.id) { index, s in
+                        if index > 0 { ForgeRowDivider(inset: 56) }
+                        link(s.target) {
+                            ForgeRow(systemImage: s.symbol, tint: ForgeColor.secondary, title: s.title, compact: true)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 24)
         }
     }
 
@@ -196,21 +206,6 @@ struct ForgeSearchView: View {
         let term = q.trimmingCharacters(in: .whitespaces)
         guard !term.isEmpty else { return }
         recentRaw = ([term] + recents.filter { $0.caseInsensitiveCompare(term) != .orderedSame }).prefix(8).joined(separator: "|")
-    }
-}
-/// The magnifier every redesigned tab carries in its header: one search for metrics, screens and settings.
-struct ForgeSearchButton: View {
-    var body: some View {
-        NavigationLink(value: ForgeRoute.search) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(.body, weight: .semibold))
-                .foregroundStyle(ForgeColor.text)
-                .frame(width: 36, height: 36)
-                .forgeGlassCapsule()
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel(Text("Search"))
     }
 }
 #endif

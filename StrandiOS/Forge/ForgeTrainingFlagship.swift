@@ -358,32 +358,15 @@ struct ForgeTrainingFlagship: View {
     }
 }
 
-/// "Your body" (§9.7): going easy on a body part and "Not feeling well?", always in reach on the Training tab but
-/// below the week, since they are needed rarely (design check 2026-12-02: they sat between the plans and the week).
-struct ForgeTrainingBodySection: View {
+/// Going easy on a body part and "Not feeling well?" (§9.7), under the day status on the one page for being sick or
+/// injured (`ActivityStatusQuickSheet`).
+struct ForgeTrainingBodyGroup: View {
     let guidance: TrainingGuidanceReader.Snapshot?
-    /// Today's page keeps only what is urgent: the marks being spared and "Not feeling well?"; the rest sits in More.
-    var onlyUrgent = false
-    /// More keeps going easy on a body part only; "Not feeling well?" lives on Today's page.
-    var showUnwell = true
     @EnvironmentObject private var repo: Repository
     @State private var unwell = false
     @State private var caring = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if !onlyUrgent {
-                Text(TrainingFlagshipText.yourBody).font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.horizontal, 4).padding(.top, 12)
-            }
-            bodyGroup
-        }
-        .sheet(isPresented: $unwell) { TrainingUnwellSheet() }
-        .sheet(isPresented: $caring) { BodyCareSheet() }
-    }
-
-    private var bodyGroup: some View {
         ForgeGroup {
             ForEach(guidance?.bodyCare ?? [], id: \.part) { mark in
                 HStack(spacing: 12) {
@@ -402,22 +385,20 @@ struct ForgeTrainingBodySection: View {
                 .padding(.horizontal, 16).padding(.vertical, 6)
                 ForgeRowDivider(inset: 56)
             }
-            if !onlyUrgent {
-                Button { caring = true } label: {
-                    ForgeRow(systemImage: "bandage", tint: ForgeColor.effort, title: TrainingFlagshipText.goEasyOn,
-                             subtitle: TrainingFlagshipText.goEasyRowCaption, plainMark: true)
-                }
-                if showUnwell { ForgeRowDivider(inset: 56) }
+            Button { caring = true } label: {
+                ForgeRow(systemImage: "bandage", tint: ForgeColor.effort, title: TrainingFlagshipText.goEasyOn,
+                         subtitle: TrainingFlagshipText.goEasyRowCaption, plainMark: true)
             }
-            if showUnwell {
-                Button { unwell = true } label: {
-                    ForgeRow(systemImage: "cross.case.fill", tint: ForgeColor.cyclePeriod,
-                             title: TrainingFlagshipText.unwellTitle, subtitle: TrainingFlagshipText.unwellRowCaption,
-                             plainMark: true)
-                }
+            ForgeRowDivider(inset: 56)
+            Button { unwell = true } label: {
+                ForgeRow(systemImage: "cross.case.fill", tint: ForgeColor.cyclePeriod,
+                         title: TrainingFlagshipText.unwellTitle, subtitle: TrainingFlagshipText.unwellRowCaption,
+                         plainMark: true)
             }
         }
         .buttonStyle(.plain)
+        .sheet(isPresented: $unwell) { TrainingUnwellSheet() }
+        .sheet(isPresented: $caring) { BodyCareSheet() }
     }
 }
 
@@ -1292,7 +1273,10 @@ struct ForgeEnoughWeekCard: View {
                     ].compactMap { $0 }
                     if !notes.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
-                            ForEach(notes, id: \.self) { Text($0).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary) }
+                            ForEach(notes, id: \.self) {
+                                Text($0).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                     }
                 }

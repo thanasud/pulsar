@@ -20,8 +20,8 @@ class RouteParserFloorTests(unittest.TestCase):
         self.assertGreaterEqual(sum(k.startswith("tab:") for k in items), 7)
         self.assertGreaterEqual(sum(k.startswith("route:") for k in items), 200)
         self.assertGreaterEqual(sum(k.startswith("screen:") for k in items), 40)
-        self.assertEqual(items["route:settings"], "ForgeYouView")
-        self.assertEqual(items["route:settings-hub"], "ForgeYouRoute.settings")
+        self.assertEqual(items["route:settings"], "ForgeSettingsView")
+        self.assertEqual(items["route:settings-hub"], "ForgeSettingsView")
         self.assertEqual(items["route:goals"], "TabRoute.goals")
         self.assertEqual(items["route:page-languageunits"], "SettingsPage.languageUnits")
 
@@ -84,11 +84,11 @@ class RegistryTests(unittest.TestCase):
         today = registry.by_id(self.reg)["tab:today"]
         self.assertEqual(registry.android_extras(today), ["--es", "demo_tab", "today"])
 
-    def test_the_settings_name_is_kept_apart(self):
-        # "settings" opens the You page on iOS and the Settings hub on Android; the registry pairs pages, not names.
+    def test_the_settings_name_is_one_page(self):
+        # Until 13.8.0 "settings" opened the You page on iOS; since then it is Settings on both.
         ids = registry.by_id(self.reg)
-        self.assertIn("route:settings", registry.items_of(ids["you"], "ios"))
-        self.assertIn("route:settings", registry.items_of(ids["settings-hub"], "android"))
+        for platform in ("ios", "android"):
+            self.assertIn("route:settings", registry.items_of(ids["settings-hub"], platform))
 
     def test_dedupe_by_destination_keeps_the_first(self):
         pages = [{"id": "a", "android": {"launch": "route:x"}}, {"id": "b", "android": {"launch": "route:y"}},

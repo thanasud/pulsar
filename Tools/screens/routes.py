@@ -125,10 +125,10 @@ def ios_routes(text: str | None = None, settings_pages: list[str] | None = None,
     switch = block[sw_start:sw_start + sw_end]
     for m in re.finditer(r'\n\s*case ((?:"[a-z0-9-]+",?\s*)+):(.*?)(?=\n\s*case |\Z)', switch, re.S):
         names, body = re.findall(r'"([a-z0-9-]+)"', m.group(1)), m.group(2)
-        if "let sub: [String: ForgeSettingsRoute]" in body:
-            table = dict(re.findall(r'"([a-z0-9-]+)"\s*:\s*\.(\w+)', _dict_body(body, "let sub: [String: ForgeSettingsRoute] =", ROOT_TAB_VIEW)))
+        if "let sub: [String: ForgeSettingsPage]" in body:
+            table = dict(re.findall(r'"([a-z0-9-]+)"\s*:\s*\.(\w+)', _dict_body(body, "let sub: [String: ForgeSettingsPage] =", ROOT_TAB_VIEW)))
             for name in names:
-                put(name, f"ForgeSettingsRoute.{table[name]}" if name in table else "ForgeYouView")
+                put(name, f"ForgeSettingsPage.{table[name]}" if name in table else "ForgeSettingsView")
             continue
         push = re.search(r"paths\[4\]\.append\((\w+\.\w+)\)", body)
         quick = re.search(r"_quickAction = State\(initialValue: \.(\w+)\)", body)
@@ -137,7 +137,7 @@ def ios_routes(text: str | None = None, settings_pages: list[str] | None = None,
         elif quick:
             dest = f"QuickAction.{quick.group(1)}"
         elif "_showAllFeatures" in body:
-            dest = "ForgeYouView"
+            dest = "ForgeSettingsView"
         else:
             dest = " ".join(body.split())[:60]
         for name in names:

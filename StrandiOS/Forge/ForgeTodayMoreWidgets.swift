@@ -148,7 +148,7 @@ struct ForgeBreatheWidget: View {
 
     var body: some View {
         Button { router.openBreathe() } label: {
-            ForgeTodayTile(label: String(localized: "Breathe"), symbol: "wind", value: "2", unit: String(localized: "min"),
+            ForgeTodayTile(label: AppPages.title(.breathe), symbol: "wind", value: "2", unit: String(localized: "min"),
                            caption: String(localized: "Tap to start"), tint: ForgeColor.charge)
         }
         .buttonStyle(LiquidPressStyle())

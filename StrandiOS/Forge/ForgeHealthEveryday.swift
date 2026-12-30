@@ -16,7 +16,6 @@ struct ForgeHealthHomeRows: View {
     @State private var fat: (day: String, percent: Double)?
     @State private var stress: StressMath.Daily?
     @State private var moodToday: Int?
-    @State private var loggingMood = false
     @State private var read = false
 
     var body: some View {
@@ -30,37 +29,18 @@ struct ForgeHealthHomeRows: View {
         .background {
             ForgeHealthAppear { Task { await reloadMood() } }
         }
-        .sheet(isPresented: $loggingMood) {
-            ForgeMoodDaySheet(current: moodToday) { value in
-                let day = Repository.logicalDayKey(Date())
-                guard await repo.saveMood(day: day, value: value) else { return }
-                moodToday = value
-            }
-        }
     }
 
     private var heartGroup: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForgeGroup {
-                NavigationLink(value: TabRoute.fullDayChart) {
-                    ForgeRow(systemImage: "heart.fill", tint: ForgeColor.tabTint(.health),
-                             title: String(localized: "Heart rate"),
-                             subtitle: heart.map { Self.dayNote($0.day) },
-                             value: heart.map { String($0.bpm) }, unit: heart == nil ? nil : "bpm")
-                }
-                .buttonStyle(LiquidPressStyle())
-                if !repo.activeDeviceIsAppleWatch {
-                    ForgeRowDivider(inset: 56)
-                    NavigationLink(value: MoreDestination.rhythm) {
-                        ForgeRow(systemImage: "waveform.path", tint: ForgeColor.tabTint(.health),
-                                 title: String(localized: "Heart rhythm"),
-                                 subtitle: String(localized: "Beat to beat, experimental"))
-                    }
-                    .buttonStyle(LiquidPressStyle())
-                }
+        ForgeGroup {
+            NavigationLink(value: ForgeRoute.heart(.day)) {
+                ForgeRow(systemImage: "heart.fill", tint: ForgeColor.tabTint(.health),
+                         title: AppPages.title(.heartDay),
+                         subtitle: String(localized: "The day, live now, and beat to beat"),
+                         value: heart.map { String($0.bpm) },
+                         unit: heart.map { String(localized: "average") + ", " + Self.dayNote($0.day) })
             }
-            // Its own row, under heart rate. It shows nothing live and starts no strap stream.
-            ForgeLiveReadingsRow()
+            .buttonStyle(LiquidPressStyle())
         }
     }
 
@@ -70,27 +50,25 @@ struct ForgeHealthHomeRows: View {
             ForgeGroup {
                 NavigationLink(value: TabRoute.weight) {
                     ForgeRow(systemImage: "scalemass", tint: ForgeColor.tabTint(.health),
-                             title: String(localized: "Weight"),
+                             title: AppPages.title(.weight), subtitle: String(localized: "Trend and goal"),
                              value: weightText, unit: weekNote)
                 }
-                .buttonStyle(LiquidPressStyle())
                 ForgeRowDivider(inset: 56)
                 NavigationLink(value: MoreDestination.body) {
                     ForgeRow(systemImage: "figure.stand", tint: ForgeColor.tabTint(.health),
-                             title: String(localized: "Measurements"),
-                             subtitle: fat.map { Self.dayNote($0.day) },
-                             value: fat.map { Self.oneDecimal($0.percent) },
-                             unit: fat == nil ? nil : "%")
+                             title: AppPages.title(.body),
+                             subtitle: String(localized: "Body fat, waist and more"),
+                             value: fat.map { Self.oneDecimal($0.percent) + " %" },
+                             unit: fat.map { String(localized: "body fat") + ", " + Self.dayNote($0.day) })
                 }
-                .buttonStyle(LiquidPressStyle())
                 ForgeRowDivider(inset: 56)
                 NavigationLink(value: MoreDestination.labBook) {
                     ForgeRow(systemImage: "testtube.2", tint: ForgeColor.tabTint(.health),
-                             title: String(localized: "Health records"),
+                             title: AppPages.title(.healthRecords),
                              subtitle: String(localized: "Blood tests, blood pressure"))
                 }
-                .buttonStyle(LiquidPressStyle())
             }
+            .buttonStyle(LiquidPressStyle())
         }
     }
 
@@ -100,28 +78,26 @@ struct ForgeHealthHomeRows: View {
             ForgeGroup {
                 NavigationLink(value: TabRoute.stress) {
                     ForgeRow(systemImage: "bolt.heart", tint: ForgeColor.tabTint(.health),
-                             title: String(localized: "Stress"),
-                             subtitle: stress.map { Self.dayNote($0.day) },
+                             title: AppPages.title(.stress), subtitle: String(localized: "Calm and tense hours"),
                              value: stress.map { Self.oneDecimal($0.score) },
-                             unit: stress.map { ForgeMeasureWidget.stressWord($0.score) })
+                             unit: stress.map { ForgeMeasureWidget.stressWord($0.score) + ", " + Self.dayNote($0.day) })
                 }
-                .buttonStyle(LiquidPressStyle())
                 ForgeRowDivider(inset: 56)
-                Button { loggingMood = true } label: {
+                NavigationLink(value: ForgeRoute.mood) {
                     ForgeRow(systemImage: "face.smiling", tint: ForgeColor.tabTint(.health),
-                             title: String(localized: "Mood"),
-                             value: moodToday.map { Self.oneDecimal(Double($0)) } ?? (read ? String(localized: "Log today") : nil),
-                             unit: moodToday == nil ? nil : "/5")
+                             title: AppPages.title(.mood),
+                             subtitle: read && moodToday == nil ? String(localized: "Not yet today")
+                                : String(localized: "How your days felt"),
+                             value: moodToday.map { "\($0) / 5" }, unit: moodToday == nil ? nil : String(localized: "today"))
                 }
-                .buttonStyle(LiquidPressStyle())
                 ForgeRowDivider(inset: 56)
                 NavigationLink(value: MoreDestination.breathe) {
                     ForgeRow(systemImage: "wind", tint: ForgeColor.tabTint(.health),
-                             title: String(localized: "Breathe"),
-                             value: String(localized: "1 min"))
+                             title: AppPages.title(.breathe),
+                             subtitle: String(localized: "Guided, as long as you like"))
                 }
-                .buttonStyle(LiquidPressStyle())
             }
+            .buttonStyle(LiquidPressStyle())
         }
     }
 
@@ -155,12 +131,12 @@ struct ForgeHealthHomeRows: View {
         v.formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.activeLocale))
     }
 
-    /// "now" for today, otherwise the day, so a stale figure is not read as live.
+    /// "today", otherwise the day, so an old figure is not read as today's.
     private static func dayNote(_ key: String) -> String {
         let today = Repository.logicalDayKey(Date())
-        if key == today { return String(localized: "now") }
+        if key == today { return String(localized: "today") }
         guard let d = StoreReader.localDay(fromKey: key) else { return key }
-        if Calendar.current.isDateInYesterday(d) { return String(localized: "Yesterday") }
+        if Calendar.current.isDateInYesterday(d) { return String(localized: "yesterday") }
         return d.formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.activeLocale))
     }
 
@@ -207,6 +183,31 @@ struct ForgeHealthHomeRows: View {
         let next = await repo.mood(day: day)
         guard !Task.isCancelled else { return }
         moodToday = next
+    }
+}
+
+/// Mood over time, with the way to answer for today on the page itself.
+struct ForgeMoodPage: View {
+    @EnvironmentObject private var repo: Repository
+    @State private var today: Int?
+    @State private var logging = false
+
+    var body: some View {
+        if let metric = MetricCatalog.metric(key: "mood", source: "noop-mood") {
+            MetricDetailView(metric: metric)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(today == nil ? String(localized: "Log today") : String(localized: "Change today")) { logging = true }
+                    }
+                }
+                .task(id: repo.reloadKey(.journal, .series)) { today = await repo.mood(day: Repository.logicalDayKey(Date())) }
+                .sheet(isPresented: $logging) {
+                    ForgeMoodDaySheet(current: today) { value in
+                        guard await repo.saveMood(day: Repository.logicalDayKey(Date()), value: value) else { return }
+                        today = value
+                    }
+                }
+        }
     }
 }
 

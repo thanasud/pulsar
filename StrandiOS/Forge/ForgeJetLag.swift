@@ -217,7 +217,7 @@ struct ForgeJetLagView: View {
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 32)
         }
         .background(ForgeBackground(tab: .sleep))
-        .forgeDetailBar(title: String(localized: "Time zone change"), showsTitle: true)
+        .forgeDetailBar(title: AppPages.title(.jetLag), showsTitle: true)
         .task(id: repo.refreshSeq) { await load() }
         .sheet(isPresented: $entering) {
             ForgeJetLagEntrySheet { destination, start in

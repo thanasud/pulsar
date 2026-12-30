@@ -25,7 +25,7 @@ struct ForgeAgeLessView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                ForgeDetailHeader(overline: nil, title: "AgeLess", scrolledPast: $scrolledPast, picture: PagePicture(symbol: "hourglass", accent: "heart.fill", tint: ForgeColor.charge))
+                ForgeDetailHeader(overline: nil, title: AppPages.title(.ageless), scrolledPast: $scrolledPast, picture: PagePicture(symbol: "hourglass", accent: "heart.fill", tint: ForgeColor.charge))
                 if let snapshot, !snapshot.weeks.isEmpty {
                     let shown = min(max(index ?? snapshot.weeks.count - 1, 0), snapshot.weeks.count - 1)
                     let week = snapshot.weeks[shown]
@@ -66,7 +66,7 @@ struct ForgeAgeLessView: View {
             .padding(.bottom, 32)
         }
         .background(ForgeBackground(tab: .health))
-        .forgeDetailBar(title: "AgeLess", showsTitle: scrolledPast)
+        .forgeDetailBar(title: AppPages.title(.ageless), showsTitle: scrolledPast)
         .toolbar { ToolbarItem(placement: .primaryAction) { HealthspanInfoButton().labelStyle(.iconOnly) } }
         .task(id: repo.refreshSeq) {
             guard let sex = HealthspanEngine.Sex(profileValue: profile.sex) else { snapshot = nil; read = true; return }
@@ -204,12 +204,14 @@ struct ForgeAgeLessView: View {
             .chartXAxis(.hidden)
             .chartOverlay { proxy in
                 GeometryReader { geo in
+                    // A tap or a resting finger picks a week; a swipe up or down stays the page's.
+                    let pick: (CGFloat) -> Void = { at in
+                        guard let plot = proxy.plotFrame else { return }
+                        if let i: Int = proxy.value(atX: at - geo[plot].origin.x) { index = min(max(i, 0), snapshot.weeks.count - 1) }
+                    }
                     Rectangle().fill(.clear).contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance: 0).onChanged { g in
-                            guard let plot = proxy.plotFrame else { return }
-                            let x = g.location.x - geo[plot].origin.x
-                            if let i: Int = proxy.value(atX: x) { index = min(max(i, 0), snapshot.weeks.count - 1) }
-                        })
+                        .onTapGesture { pick($0.x) }
+                        .chartHoldToRead(true, reading: .constant(false)) { if let x = $0 { pick(x) } }
                 }
             }
             .frame(height: 140)

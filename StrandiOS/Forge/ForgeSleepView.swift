@@ -165,9 +165,8 @@ struct ForgeSleepView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    ForgeLargeHeader(title: "Sleep", onProfile: onProfile) {
-                        ForgeTabActions(tab: .sleep, page: .sleep, day: wakeKey)
-                    }.id("forge-sleep-top")
+                    ForgeLargeHeader(title: "Sleep", page: .sleep, day: wakeKey, onProfile: onProfile)
+                        .id("forge-sleep-top")
                     Picker("Page", selection: Binding(get: { page }, set: { turn(to: $0) })) {
                         ForEach(Page.allCases) { Text($0.title).tag($0) }
                     }
@@ -814,7 +813,7 @@ struct ForgeSleepView: View {
             }
             editor.startAdding(dayStart: anchor, hasMainSleep: hasMain)
         } label: {
-            Label("Add a sleep", systemImage: "plus")
+            Label(AppPages.title(.addSleep), systemImage: "plus")
                 .font(.system(.subheadline, weight: .medium))
                 .foregroundStyle(ForgeColor.restInk)
                 .padding(.horizontal, 14)
@@ -1100,10 +1099,16 @@ struct ForgeSleepView: View {
     /// Hours asleep night by night with the sleep need as a dotted line, as in the prototype.
     private var history: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("Range", selection: $historyRange) {
-                ForEach(HistoryRange.allCases) { Text($0.label).tag($0) }
+            // A menu, not a second row of tabs under Last night, Tonight and History.
+            HStack {
+                ForgeSectionTitle(title: "Your nights")
+                Spacer(minLength: 8)
+                Picker("Range", selection: $historyRange) {
+                    ForEach(HistoryRange.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.menu)
+                .tint(ForgeColor.secondary)
             }
-            .pickerStyle(.segmented)
             SleepTrendMetricPicker(selection: $historyMetric)
             if repo.days.count > 1 {
                 SleepTrendChart(metric: historyMetric, days: repo.days, consistency: consistencyByDay,
@@ -1125,16 +1130,16 @@ struct ForgeSleepView: View {
 
     // MARK: Tonight (design A, 5.3)
 
-    private var reminderTimeLabel: String {
-        guard WindDownNudge.isEnabled, let bed = ForgeToday.plannedBedtime(now: Date()) else {
-            return String(localized: "Off")
-        }
+    private func reminderLine(bed: Date?) -> String? {
+        guard let bed else { return nil }
+        let bedText = NextStrapAlarm.Style.app.format(bed)
+        guard windDownOn else { return String(localized: "Off, bed at \(bedText)") }
         let at = bed.addingTimeInterval(TimeInterval(-WindDownNudge.leadMinutes * 60))
-        return String(localized: "Starts \(NextStrapAlarm.Style.app.format(at))")
+        return String(localized: "\(NextStrapAlarm.Style.app.format(at)), for bed at \(bedText)")
     }
 
-    /// Tonight as one clean page matching design A (5.3): Bedtime and Alarm side by side with the honest strap
-    /// truth right below, need & sleep debt, tomorrow's Recovery estimate, Wind down toggle, and Going to sleep.
+    /// Tonight, everything about the night ahead in one place (menus 13.8.0): the alarm with its switch and what the
+    /// strap says, the bedtime reminder, how much sleep is needed, tomorrow's Recovery, the marks by hand and the rest.
     private var tonight: some View {
         let now = Date()
         let bed = ForgeToday.plannedBedtime(now: now)
@@ -1142,59 +1147,13 @@ struct ForgeSleepView: View {
         let debtMin = model.map { max(0, -$0.sleepDebtLedger.balanceMin) } ?? 0
         let totalNeed = baseNeed + debtMin
         return VStack(alignment: .leading, spacing: 14) {
-            NavigationLink(value: MoreDestination.alarms) {
-                ForgeComingNightAlarm { alarmText in
-                    tonightAlarmCard(bed: bed, alarmText: alarmText)
-                }
-            }
-            .buttonStyle(LiquidPressStyle())
-
-            if let model, let presentation {
-                NavigationLink {
-                    ForgeSleepDebtView(groups: presentation.groups, habitualMidsleepSec: presentation.habitualMidsleepSec,
-                                       napMinByDay: model.napSleepMinByDay)
-                } label: {
-                    HStack(alignment: .center, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("You need").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                            if debtMin >= 1 {
-                                Text(verbatim: String(localized: "\(Self.durationText(baseNeed)), plus \(Int(debtMin.rounded())) min of sleep debt"))
-                                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                            } else {
-                                Text("No sleep debt")
-                                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                            }
-                        }
-                        Spacer(minLength: 8)
-                        Text(verbatim: Self.durationText(totalNeed))
-                            .font(ForgeFont.figure(20)).foregroundStyle(ForgeColor.text)
-                        Image(systemName: "chevron.right")
-                            .font(.system(.footnote, weight: .semibold))
-                            .foregroundStyle(ForgeColor.tertiary)
-                            .accessibilityHidden(true)
-                    }
-                    .forgeCard(radius: ForgeRadius.card, padding: 16)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(LiquidPressStyle())
-                .accessibilityHint(Text("Opens your sleep debt over time"))
-            }
-
-            ForgeTomorrowChargeCard()
+            ForgeTonightAlarmCard()
 
             ForgeGroup {
                 HStack(spacing: 12) {
-                    Image(systemName: "moon.fill")
-                        .font(.system(.body, weight: .semibold))
-                        .foregroundStyle(ForgeColor.rest)
-                        .frame(width: 30)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Wind down").font(.system(.body, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                        Text(verbatim: reminderTimeLabel).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                    }
-                    Spacer()
-                    Toggle("Wind down", isOn: Binding(
+                    ForgeRow(systemImage: "moon.fill", tint: ForgeColor.rest, title: String(localized: "Bedtime reminder"),
+                             subtitle: reminderLine(bed: bed), showsChevron: false)
+                    Toggle("Bedtime reminder", isOn: Binding(
                         get: { windDownOn },
                         set: { on in
                             WindDownNudge.setEnabled(on) { outcome in
@@ -1210,48 +1169,98 @@ struct ForgeSleepView: View {
                     ))
                     .labelsHidden()
                     .tint(ForgeColor.rest)
+                    .padding(.trailing, 16)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                ForgeRowDivider(inset: 56)
-                SleepMarkCard()
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                ForgeRowDivider(inset: 56)
-                NavigationLink(value: ForgeRoute.jetLag) {
-                    ForgeRow(systemImage: "airplane", tint: ForgeColor.rest,
-                             title: String(localized: "Plan a time zone change"))
+            }
+
+            if let model, let presentation {
+                NavigationLink {
+                    ForgeSleepDebtView(groups: presentation.groups, habitualMidsleepSec: presentation.habitualMidsleepSec,
+                                       napMinByDay: model.napSleepMinByDay)
+                } label: {
+                    ForgeGroup {
+                        ForgeRow(systemImage: "clock", tint: ForgeColor.rest,
+                                 title: String(localized: "You need \(Self.durationText(totalNeed))"),
+                                 subtitle: debtMin >= 1
+                                    ? String(localized: "\(Self.durationText(baseNeed)), plus \(Int(debtMin.rounded())) min of sleep debt")
+                                    : String(localized: "No sleep debt"))
+                    }
                 }
                 .buttonStyle(LiquidPressStyle())
+                .accessibilityHint(Text("Opens your sleep debt over time"))
             }
+
+            ForgeTomorrowChargeCard()
+
+            SleepMarkCard()
+
+            ForgeGroup {
+                NavigationLink(value: ForgeRoute.jetLag) {
+                    ForgeRow(systemImage: "airplane", tint: ForgeColor.rest, title: AppPages.title(.jetLag),
+                             subtitle: String(localized: "Light and sleep times for a trip"))
+                }
+                ForgeRowDivider(inset: 56)
+                NavigationLink(value: ForgeRoute.settings(.sleep)) {
+                    ForgeRow(systemImage: "gearshape", tint: ForgeColor.secondary, title: String(localized: "Sleep settings"),
+                             subtitle: ForgeSettingsPage.sleep.subtitle)
+                }
+            }
+            .buttonStyle(LiquidPressStyle())
+        }
+    }
+}
+
+/// The alarm on Sleep's Tonight page: the time, whether the strap has it, and the switch. The row beneath changes it.
+private struct ForgeTonightAlarmCard: View {
+    @Environment(\.dashboardAppModel) private var appModel
+    @EnvironmentObject private var behavior: BehaviorStore
+    @EnvironmentObject private var repo: Repository
+
+    var body: some View {
+        ForgeGroup {
+            HStack(spacing: 14) {
+                Image(systemName: "alarm")
+                    .font(.system(.body, weight: .semibold))
+                    .foregroundStyle(ForgeColor.rest)
+                    .frame(width: 30)
+                    .accessibilityHidden(true)
+                ForgeComingNightAlarm { alarmText in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: behavior.smartAlarmEnabled ? alarmText : NextStrapAlarm.Style.app.format(usualWake))
+                            .font(ForgeFont.figure(38))
+                            .foregroundStyle(behavior.smartAlarmEnabled ? ForgeColor.text : ForgeColor.tertiary)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        if repo.activeDeviceIsAppleWatch {
+                            Text(behavior.smartAlarmEnabled ? "On your Apple Watch" : "Off")
+                                .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                        } else {
+                            ForgeComingNightAlarmStatus(now: Date())
+                        }
+                    }
+                }
+                Spacer(minLength: 8)
+                Toggle("Alarm", isOn: Binding(get: { behavior.smartAlarmEnabled }, set: { on in
+                    guard let appModel else { return }
+                    SmartAlarmView.setAlarm(on, model: appModel, watchActive: repo.activeDeviceIsAppleWatch)
+                    appModel.applySmartAlarm()
+                }))
+                .labelsHidden()
+                .tint(ForgeColor.rest)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 14)
+            ForgeRowDivider(inset: 56)
+            NavigationLink(value: MoreDestination.alarms) {
+                ForgeRow(systemImage: "slider.horizontal.3", tint: ForgeColor.rest, title: AppPages.title(.alarms),
+                         subtitle: String(localized: "Time, days, sound, light sleep test"))
+            }
+            .buttonStyle(LiquidPressStyle())
         }
     }
 
-    private func tonightAlarmCard(bed: Date?, alarmText: String) -> some View {
-        let now = Date()
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Bedtime").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                    Text(verbatim: bed.map { NextStrapAlarm.Style.app.format($0) } ?? "–")
-                        .font(ForgeFont.figure(38)).foregroundStyle(ForgeColor.text)
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "arrow.right")
-                    .font(.system(.body, weight: .semibold))
-                    .foregroundStyle(ForgeColor.tertiary)
-                    .accessibilityHidden(true)
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("Alarm").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                    Text(verbatim: alarmText)
-                        .font(ForgeFont.figure(38)).foregroundStyle(ForgeColor.text)
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            }
-            Rectangle().fill(ForgeColor.separator).frame(height: 0.5)
-            ForgeComingNightAlarmStatus(now: now)
-        }
-        .forgeCard(radius: ForgeRadius.card, padding: 16)
+    /// The time the alarm would use when switched on.
+    private var usualWake: Date {
+        Calendar.current.date(bySettingHour: behavior.smartAlarmMinutes / 60, minute: behavior.smartAlarmMinutes % 60,
+                              second: 0, of: Date()) ?? Date()
     }
 }
 
@@ -1319,12 +1328,8 @@ private struct ForgeComingNightAlarmStatus: View {
                 .accessibilityHidden(true)
             Text(verbatim: t.text)
                 .font(.system(.subheadline, weight: .medium))
-                .foregroundStyle(ForgeColor.text)
-            Spacer(minLength: 8)
-            Image(systemName: "chevron.right")
-                .font(.system(.footnote, weight: .semibold))
-                .foregroundStyle(ForgeColor.tertiary)
-                .accessibilityHidden(true)
+                .foregroundStyle(t.tint)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
@@ -1613,6 +1618,37 @@ private struct SleepArrangeBoard: View {
         .padding(.horizontal, NoopMetrics.rowSpacing)
         .forgeCard(padding: 4)
         .contentShape(Rectangle())
+    }
+}
+/// Sleep's own settings: how much sleep the scores ask for, and whether naps are looked for.
+struct ForgeSleepSettingsView: View {
+    @AppStorage(NapReviewPrefs.enabledKey) private var napCheck = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                ForgeGroup {
+                    ForgeRow(systemImage: "clock", tint: ForgeColor.rest, title: String(localized: "Sleep need"),
+                             subtitle: WindDownNudge.hasLearnedSleepNeed ? String(localized: "Learned from your nights")
+                                : String(localized: "A usual value until Rhova has learned yours"),
+                             value: ForgeSleepView.durationText(Double(WindDownNudge.sleepNeedMinutes)), showsChevron: false)
+                    ForgeRowDivider(inset: 56)
+                    HStack(spacing: 12) {
+                        ForgeRow(systemImage: "zzz", tint: ForgeColor.rest, title: String(localized: "Look for naps after a sync"),
+                                 subtitle: String(localized: "A found nap asks on Today"), showsChevron: false)
+                        Toggle("Look for naps after a sync", isOn: $napCheck)
+                            .labelsHidden().tint(ForgeColor.rest)
+                            .padding(.trailing, 16)
+                            .onChange(of: napCheck) { _, on in
+                                if on { NapReviewPrefs.setHighWater(Int(Date().timeIntervalSince1970)) }
+                            }
+                    }
+                }
+            }
+            .padding(16)
+        }
+        .background(ForgeColor.canvas.ignoresSafeArea())
+        .settingsHeader("Sleep settings")
     }
 }
 #endif

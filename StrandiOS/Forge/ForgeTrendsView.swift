@@ -529,6 +529,18 @@ struct ForgeTrendsView: View {
         VStack(alignment: .leading, spacing: 10) {
             ForgeSectionTitle(title: "More")
             ForgeGroup {
+                NavigationLink(value: MoreDestination.explore) {
+                    ForgeRow(systemImage: AppPages.ID.allMetrics.symbol, tint: ForgeColor.tabTint(.health),
+                             title: AppPages.title(.allMetrics), subtitle: String(localized: "One by one, over any time"))
+                }
+                .buttonStyle(.plain)
+                ForgeRowDivider(inset: 56)
+                NavigationLink(value: MoreDestination.compare) {
+                    ForgeRow(systemImage: AppPages.ID.compare.symbol, tint: ForgeColor.tabTint(.health),
+                             title: AppPages.title(.compare), subtitle: String(localized: "Two measures side by side"))
+                }
+                .buttonStyle(.plain)
+                ForgeRowDivider(inset: 56)
                 TrainingHistoryLink(focus: .all) {
                     ForgeRow(systemImage: "calendar.badge.clock", tint: StrandPalette.effortColor,
                              title: String(localized: "Training history"),

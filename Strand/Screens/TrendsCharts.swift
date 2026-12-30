@@ -18,22 +18,9 @@ private struct TrendsScrub: ViewModifier {
             .contentShape(Rectangle())
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             #if os(iOS)
-            .gesture(
-                LongPressGesture(minimumDuration: 0.25, maximumDistance: 8)
-                    .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
-                    .onChanged { value in
-                        guard case .second(true, let drag) = value else { return }
-                        if !engaged {
-                            engaged = true
-                            StrandHaptic.selection.play()
-                        }
-                        if let drag { select(drag.location.x) }
-                    }
-                    .onEnded { _ in
-                        engaged = false
-                        set(nil)
-                    }
-            )
+            .chartHoldToRead(true, reading: $engaged) { x in
+                if let x { select(x) } else { set(nil) }
+            }
             #else
             .onContinuousHover { phase in
                 switch phase {

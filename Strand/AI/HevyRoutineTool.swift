@@ -27,7 +27,7 @@ extension AICoachEngine {
         guard let store = await repo.storeHandle() else { return "The local store isn't available." }
         let catalogue = (try? await store.hevyExerciseTemplates()) ?? [:]
         guard !catalogue.isEmpty else {
-            return "No Hevy exercise catalogue is synced yet. The user connects Hevy in Data Sources; "
+            return "No Hevy exercise catalogue is synced yet. The user connects Hevy in Settings, Data and backup; "
                 + "until then you cannot name specific exercises by id and must not invent any."
         }
 
@@ -129,7 +129,7 @@ extension AICoachEngine {
         let catalogue = (try? await store.hevyExerciseTemplates()) ?? [:]
         guard !catalogue.isEmpty else {
             return "Nothing drafted: no Hevy exercise catalogue is synced, so no exercise id can be "
-                + "verified. Ask the user to connect Hevy in Data Sources first."
+                + "verified. Ask the user to connect Hevy in Settings, Data and backup, first."
         }
 
         let title = ((input["title"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

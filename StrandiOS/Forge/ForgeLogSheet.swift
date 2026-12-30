@@ -12,18 +12,15 @@ enum ForgeLogChoice: Hashable {
     case coachWrite, coachSpeak
     /// A photo for the coach to read (PNG, base64), when the provider can read one.
     case coachPhoto(String)
-    case workout, weight, journal, drink, energy, sleep, labMarkers, breathe, liveHeartRate
+    case workout, weight, journal, drink, energy, sleep, labMarkers
     /// The fasting timer: the sheet starts or ends the fast itself, the shell then shows it on the Nutrition page.
     case fasting
     /// A live session now, or back to the one running; `workout` adds one that already happened.
     case startWorkout
-    /// The wearer's own day status: active, sick, injured or on a break.
-    case status
 }
 
-/// The redesign's "Log" sheet: the last entry again on top, a water counter when water is tracked, mood and
-/// medication with one tap (`ForgeQuickLogCard`), logging
-/// through the coach (when it is on), then the direct forms as round symbols.
+/// The redesign's "Log" sheet (menus 13.8.0): everything that writes something down, and nothing else. Mood and medication
+/// with one tap first (`ForgeQuickLogCard`), the forms by subject, then logging through the coach and the journal's sets.
 struct ForgeLogSheet: View {
     let onPick: (ForgeLogChoice) -> Void
     /// Whether the coach's provider can read a photo; the Photo button only shows when it can.
@@ -40,6 +37,8 @@ struct ForgeLogSheet: View {
     @State private var appliedStack: String?
     @State private var stackFailed = false
     @State private var endingFast: Item?
+    /// The quick card already lists the wearer's medication, so Body does not offer it a second time.
+    @State private var medicationShown = false
     /// What is happening to the picked photo, or why nothing came of it.
     @State private var photoNote: LocalizedStringKey?
     /// The one fast the core stores, so the entry reads "Start fast" or "End fast".
@@ -56,39 +55,84 @@ struct ForgeLogSheet: View {
         let hue: AppleInspiredColorRole
     }
 
-    /// The prototype's order. Blood pressure and biomarkers open the lab book (blood pressure is one of its
-    /// paired markers); mood and medication open the journal, where both are logged. Each entry takes its topic's
-    /// hue (menu colours, 2026-12-18); fifteen entries are more than there are hues, so the two repeats sit far
-    /// apart in the grid: Breathe shares cyan with Fasting, Live heart rate orange with Start workout.
-    private var direct: [Item] {
+    private struct Group: Identifiable {
+        let id: String
+        let title: LocalizedStringKey
+        let items: [Item]
+    }
+
+    /// By subject, each entry in its topic's hue. Blood pressure and blood tests open the health records (blood pressure is
+    /// one of their paired markers); medication opens the journal, where it is kept. The ids are what older versions stored
+    /// as the last entry, so they stay.
+    private var groups: [Group] {
         [
-            Item(id: "startWorkout", choice: .startWorkout, title: String(localized: "Start workout"), systemImage: "figure.run", hue: MenuTopic.training.role),
-            Item(id: "workout", choice: .workout, title: String(localized: "Add workout"), systemImage: "figure.walk", hue: .yellow),
-            Item(id: "weight", choice: .weight, title: String(localized: "Weight"), systemImage: "figure.stand", hue: MenuTopic.body.role),
-            Item(id: "status", choice: .status, title: String(localized: "Status"), systemImage: "bolt.fill", hue: MenuTopic.neutral.role),
-            Item(id: "journal", choice: .journal, title: String(localized: "Journal"), systemImage: "book.fill", hue: MenuTopic.journal.role),
-            Item(id: "drink", choice: .drink, title: String(localized: "Drink"), systemImage: "drop.fill", hue: MenuTopic.water.role),
-            Item(id: "food", choice: .energy, title: String(localized: "Food"), systemImage: "fork.knife", hue: MenuTopic.food.role),
-            Item(id: "fasting", choice: .fasting,
-                 title: fasting.running == nil ? String(localized: "Start fast") : String(localized: "End fast"),
-                 systemImage: "timer", hue: .cyan),
-            Item(id: "sleep", choice: .sleep, title: String(localized: "Sleep"), systemImage: "moon.fill", hue: MenuTopic.sleep.role),
-            Item(id: "bloodPressure", choice: .labMarkers, title: String(localized: "Blood pressure"), systemImage: "drop.fill", hue: MenuTopic.heart.role),
-            Item(id: "records", choice: .labMarkers, title: String(localized: "Health records"), systemImage: "flask.fill", hue: .purple),
-            Item(id: "medication", choice: .journal, title: String(localized: "Medication"), systemImage: "cross.case.fill", hue: .blue),
-            Item(id: "breathe", choice: .breathe, title: String(localized: "Breathe"), systemImage: "wind", hue: .cyan),
-            Item(id: "liveHR", choice: .liveHeartRate, title: String(localized: "Live heart rate"), systemImage: "heart.fill", hue: .orange),
+            Group(id: "training", title: "Training", items: [
+                Item(id: "startWorkout", choice: .startWorkout, title: String(localized: "Start workout"), systemImage: "figure.run", hue: MenuTopic.training.role),
+                Item(id: "workout", choice: .workout, title: String(localized: "Past workout"), systemImage: "clock", hue: MenuTopic.training.role),
+            ]),
+            Group(id: "food", title: "Food and drink", items: [
+                Item(id: "food", choice: .energy, title: String(localized: "Food"), systemImage: "fork.knife", hue: MenuTopic.food.role),
+                Item(id: "fasting", choice: .fasting,
+                     title: fasting.running == nil ? String(localized: "Start fast") : String(localized: "End fast"),
+                     systemImage: "timer", hue: MenuTopic.food.role),
+            ] + (hydrationEnabled ? [] : [Self.water])),
+            Group(id: "body", title: "Body", items: [
+                Item(id: "weight", choice: .weight, title: String(localized: "Weight"), systemImage: "scalemass", hue: MenuTopic.body.role),
+                Item(id: "bloodPressure", choice: .labMarkers, title: String(localized: "Blood pressure"), systemImage: "heart", hue: MenuTopic.body.role),
+            ] + (medicationShown ? [] : [Self.medication]) + [
+                Item(id: "records", choice: .labMarkers, title: String(localized: "Blood test"), systemImage: "testtube.2", hue: MenuTopic.body.role),
+            ]),
+            Group(id: "sleep", title: "Sleep and journal", items: [
+                Item(id: "sleep", choice: .sleep, title: AppPages.title(.addSleep), systemImage: "moon", hue: MenuTopic.sleep.role),
+                Item(id: "journal", choice: .journal, title: String(localized: "Journal"), systemImage: "book.closed", hue: MenuTopic.journal.role),
+            ]),
         ]
+    }
+
+    private static var water: Item {
+        Item(id: "drink", choice: .drink, title: AppPages.title(.water), systemImage: "drop", hue: MenuTopic.water.role)
+    }
+
+    private static var medication: Item {
+        Item(id: "medication", choice: .journal, title: String(localized: "Medication"), systemImage: "pills", hue: MenuTopic.body.role)
+    }
+
+    /// The entry logged last, offered again first: most days a wearer logs the same thing they did before.
+    private var again: Item? {
+        (groups.flatMap(\.items) + [Self.water, Self.medication]).first { $0.id == lastItemID }
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if let last = direct.first(where: { $0.id == lastItemID }) {
-                    againRow(last)
+                HStack(alignment: .center, spacing: 12) {
+                    Text("Log something").font(.system(.title2, weight: .bold)).foregroundStyle(ForgeColor.text)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 8)
+                    if let again {
+                        Button { pick(again) } label: {
+                            Text("Again: \(again.title)")
+                                .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
+                                .lineLimit(1)
+                                .padding(.horizontal, 14).frame(minHeight: 36)
+                                .background(Capsule().fill(ForgeColor.fill))
+                                .tapArea(4)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                if hydrationEnabled { waterCounter }
-                ForgeQuickLogCard()
+                ForgeQuickLogCard(showsMedication: $medicationShown)
+                ForEach(groups) { group in
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(group.title).font(ForgeFont.section).foregroundStyle(ForgeColor.text)
+                            .accessibilityAddTraits(.isHeader)
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 4),
+                                  spacing: 12) {
+                            ForEach(group.items) { button($0) }
+                        }
+                        if group.id == "food", hydrationEnabled { waterCounter }
+                    }
+                }
                 if coachFeatureEnabled {
                     Text("Log with the coach").font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
                     HStack(spacing: 0) {
@@ -106,10 +150,9 @@ struct ForgeLogSheet: View {
                         Text(photoNote).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Rectangle().fill(ForgeColor.separator).frame(height: 0.5).padding(.vertical, 2)
                 }
                 if !stacks.isEmpty {
-                    Text("Your sets").font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
+                    Text("Journal sets").font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
                     FlowRows(spacing: 8) {
                         ForEach(stacks, id: \.id) { stack in
                             Button { Task { await apply(stack) } } label: {
@@ -131,34 +174,6 @@ struct ForgeLogSheet: View {
                     }
                     if stackFailed { SaveFailedNote() }
                 }
-                Text("Log yourself").font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 4),
-                          spacing: 16) {
-                    ForEach(direct) { item in
-                        Button { pick(item) } label: {
-                            VStack(spacing: 6) {
-                                // Each symbol in its own hue (menu colours, 2026-12-18) on the neutral disc, which keeps
-                                // the grid's entries reading as buttons.
-                                Image(systemName: item.systemImage)
-                                    .font(.system(.title3, weight: .semibold))
-                                    .foregroundStyle(MenuHues.color(item.hue, enabled: colouredIcons))
-                                    .frame(width: 56, height: 56)
-                                    .background(Circle().fill(ForgeColor.card))
-                                // Every label keeps a two-line box, so a label that wraps
-                                // ("Health records") does not push its row out of line with the others.
-                                Text(item.title)
-                                    .font(.system(.caption, weight: .medium))
-                                    .foregroundStyle(ForgeColor.text)
-                                    .multilineTextAlignment(.center)
-                                    .lineLimit(2, reservesSpace: true)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
             }
             .padding(20)
             .padding(.top, 8)
@@ -178,6 +193,27 @@ struct ForgeLogSheet: View {
             guard hydrationEnabled else { return }
             waterML = await repo.hydrationTotal(day: Repository.logicalDayKey(Date()))
         }
+    }
+
+    private func button(_ item: Item) -> some View {
+        Button { pick(item) } label: {
+            VStack(spacing: 6) {
+                Image(systemName: item.systemImage)
+                    .font(.system(.title3, weight: .semibold))
+                    .foregroundStyle(MenuHues.color(item.hue, enabled: colouredIcons))
+                    .frame(width: 56, height: 56)
+                    .background(Circle().fill(ForgeColor.fill))
+                Text(verbatim: item.title)
+                    .font(.system(.caption, weight: .medium))
+                    .foregroundStyle(ForgeColor.text)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     /// Enters the set's entries for today at the current time. Its check mark comes only once they are stored.
@@ -212,61 +248,55 @@ struct ForgeLogSheet: View {
         onPick(item.choice)
     }
 
-    /// Opening a live view is not logging, so it must not become "Log again".
+    /// Starting a workout or writing to the coach is no entry to offer again.
     private static func isALog(_ choice: ForgeLogChoice) -> Bool {
         switch choice {
-        case .breathe, .liveHeartRate, .startWorkout, .coachWrite, .coachSpeak, .coachPhoto:
+        case .startWorkout, .coachWrite, .coachSpeak, .coachPhoto:
             return false
         default:
             return true
         }
     }
 
-    /// The entry logged last, offered again first: most days a wearer logs the same thing they did before.
-    private func againRow(_ item: Item) -> some View {
-        Button { pick(item) } label: {
-            HStack(spacing: 12) {
-                Image(systemName: item.systemImage)
-                    .font(.system(.body, weight: .semibold))
-                    .foregroundStyle(MenuHues.color(item.hue, enabled: colouredIcons))
-                    .frame(width: 40, height: 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Log again").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                    Text(item.title).font(.system(.body, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "arrow.clockwise").foregroundStyle(ForgeColor.tertiary)
-            }
-            .frame(minHeight: 52)
-            .forgeCard(radius: ForgeRadius.card, padding: 12)
-        }
-        .buttonStyle(.plain)
-    }
-
     /// Water counted in place: the day's total and two taps that add a cup or a bottle, the same amounts and
     /// the same store the water page logs through.
     private var waterCounter: some View {
         HStack(spacing: 12) {
-            Image(systemName: "drop.fill")
-                .font(.system(.body, weight: .semibold))
-                .foregroundStyle(StrandPalette.metricCyan)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(StrandPalette.metricCyan.opacity(0.14)))
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Hydration today").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                Text(verbatim: Measurement(value: HydrationGoal.litres(fromML: waterML ?? 0), unit: UnitVolume.liters)
-                    .formatted(.measurement(width: .abbreviated, usage: .asProvided,
-                                            numberFormatStyle: .number.precision(.fractionLength(1)))
-                        .locale(AppLanguage.activeLocale)))
-                    .font(.system(.body, weight: .semibold)).monospacedDigit().foregroundStyle(ForgeColor.text)
-                    .contentTransition(.numericText())
+            // The name opens the Water page, for another amount or drink.
+            Button { pick(Self.water) } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "drop")
+                        .font(.system(.body, weight: .semibold))
+                        .foregroundStyle(MenuHues.color(MenuTopic.water.role, enabled: colouredIcons))
+                        .frame(width: 24)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 4) {
+                            Text(verbatim: AppPages.title(.water)).font(ForgeFont.body).foregroundStyle(ForgeColor.text)
+                            Image(systemName: "chevron.right").font(.system(.caption2, weight: .semibold))
+                                .foregroundStyle(ForgeColor.tertiary).accessibilityHidden(true)
+                        }
+                        Text("\(waterText) today").font(ForgeFont.caption).monospacedDigit()
+                            .foregroundStyle(ForgeColor.secondary)
+                            .contentTransition(.numericText())
+                    }
+                }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             Spacer(minLength: 8)
             addWater("+ Cup", ml: HydrationStore.localCupML)
             addWater("+ Bottle", ml: HydrationGoal.bottleML)
         }
         .frame(minHeight: 52)
         .forgeCard(radius: ForgeRadius.card, padding: 12)
+    }
+
+    private var waterText: String {
+        Measurement(value: HydrationGoal.litres(fromML: waterML ?? 0), unit: UnitVolume.liters)
+            .formatted(.measurement(width: .abbreviated, usage: .asProvided,
+                                    numberFormatStyle: .number.precision(.fractionLength(1)))
+                .locale(AppLanguage.activeLocale))
     }
 
     private func addWater(_ title: LocalizedStringKey, ml: Int) -> some View {

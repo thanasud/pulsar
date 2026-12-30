@@ -472,150 +472,84 @@ extension View {
 
 // MARK: - Header
 
-/// The strap's ring in a page header, on the same glass as its neighbours, and only while it needs attention or charges (owner
-/// 2026-11-28 and 2026-12-03: `StrapBatteryDisplayState.needsAttention`). Otherwise it takes no room at all.
-struct ForgeHeaderBattery: View {
-    @EnvironmentObject private var live: LiveState
-
-    var body: some View {
-        if DashboardBatteryButton.state(live).needsAttention(hoursRemaining: live.batteryEstimate?.hoursRemaining) {
-            DashboardBatteryButton(size: 36, plainGround: true, showsPercent: false, percentInside: true)
-                .forgeGlassCapsule()
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
-        }
-    }
-}
-
-/// The round control of a page header (owner 2026-11-28: one style for all of them): a symbol on the glass circle the
-/// other controls use, or on the accent for the one control that leads (the coach). 36 points inside a 44-point target.
-/// Something new behind it (the bell with unread notifications) shows as a small dot on the circle: the calm-chrome round
-/// (owner 2026-12-14) took away the amber fill, the glow and the pulse it had before.
+/// One control of a tab's header: a symbol on the glass circle with its name under it (menu round 2026-12-30: a bare
+/// symbol left the wearer guessing). The name keeps one size, as the tab bar's do; a long press shows it large.
 struct ForgeHeaderIcon: View {
     let symbol: String
+    let label: LocalizedStringKey
     var prominent = false
-    /// Marks the control while there is something new behind it.
-    var glowing = false
 
     var body: some View {
-        // Smaller and all the same glass (owner, 2026-12-18): the filled blue plus was the loudest thing in the
-        // header. The prominent one keeps its place by its glyph's colour.
-        Image(systemName: symbol)
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(prominent ? ForgeColor.accent : ForgeColor.text)
-            .frame(width: 32, height: 32)
-            .modifier(ForgeHeaderGlass(enabled: true))
-            .overlay(alignment: .topTrailing) {
-                if glowing {
-                    Circle().fill(Self.glow)
-                        .frame(width: 9, height: 9)
-                        .overlay(Circle().strokeBorder(ForgeColor.canvas, lineWidth: 1.5))
-                        .offset(x: 1, y: -1)
-                        .accessibilityHidden(true)
-                }
-            }
-            .frame(width: 44, height: 44)
-            .contentShape(Rectangle())
-    }
-
-    /// The colour of the new-items dot.
-    static let glow = StrandPalette.metricAmber
-}
-
-private struct ForgeHeaderGlass: ViewModifier {
-    let enabled: Bool
-    func body(content: Content) -> some View {
-        if enabled { content.forgeGlassCapsule() } else { content }
+        ForgeHeaderSlot(label: label) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(prominent ? ForgeColor.accent : ForgeColor.text)
+                .frame(width: 36, height: 36)
+                .forgeGlassCapsule()
+        }
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: symbol) }
     }
 }
 
-/// A tab's header in one row: the title with the date beside it, the strap's ring, optional extra buttons and
-/// the gear that opens the You page. One row leaves the height to the page. The date gives way first when space runs out.
-struct ForgeLargeHeader<Trailing: View>: View {
+/// The place one header control takes, the same width for all four so they stand alike on every tab.
+struct ForgeHeaderSlot<Mark: View>: View {
+    let label: LocalizedStringKey
+    @ViewBuilder let mark: () -> Mark
+
+    var body: some View {
+        VStack(spacing: 2) {
+            mark()
+            Text(label)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(ForgeColor.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .accessibilityHidden(true)
+        }
+        .frame(width: 47)
+        .contentShape(Rectangle())
+    }
+}
+
+/// A tab's header: the title and the same four named controls on every tab (`ForgeTabActions`). Today carries the
+/// date, the wearer's status and the messages on a line of their own under it.
+struct ForgeLargeHeader: View {
     let title: LocalizedStringKey
-    var subtitle: String? = nil
-    /// Today's header (owner 2026-11-28): the date and the wearer's status on a line of their own under the title,
-    /// the status tappable (`ForgeStatusChip`).
+    let page: CoachEntryPage.Kind
+    /// The day the page shows, `yyyy-MM-dd`, for the coach.
+    var day: String? = nil
     var showsStatus = false
-    /// The strap's ring while it needs attention; Today leaves it to Devices and the strap warning card.
-    var showsBattery = true
     let onProfile: () -> Void
-    @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            topRow
-            // Today's date and status take a row of their own, so the chip keeps its words when the
-            // header carries four buttons beside the title.
-            if showsStatus { statusRow }
-        }
-    }
-
-    private var topRow: some View {
-        HStack(alignment: .center, spacing: 0) {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 0) {
+                Text(title)
+                    .font(ForgeFont.headerTitle)
+                    .foregroundStyle(ForgeColor.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .accessibilityAddTraits(.isHeader)
+                    .legibleOnPhoto()
+                Spacer(minLength: 8)
+                ForgeTabActions(page: page, day: day, onSettings: onProfile)
+            }
+            .padding(.leading, 20)
+            .padding(.trailing, 8)
             if showsStatus {
-                titleText.legibleOnPhoto()
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        titleText
-                        dateText
-                    }
-                    titleText
+                FlowRows(spacing: 6) {
+                    ForgeTodayDate(text: dateLine).legibleOnPhoto()
+                    ForgeStatusChip()
+                    ForgeMessagesPill()
                 }
-                .legibleOnPhoto()
+                .padding(.leading, 20)
+                .padding(.trailing, 12)
             }
-            Spacer(minLength: 8)
-            // Only while it needs attention (owner 2026-11-28): a strap that is not connected or will not last the
-            // night. The level inside the ring, the size of the other controls.
-            if showsBattery { ForgeHeaderBattery() }
-            trailing()
-            // A gear rather than the wearer's picture (owner 2026-12-06): the page it opens holds the settings, and
-            // a gear is where people look for them.
-            Button(action: onProfile) {
-                ForgeHeaderIcon(symbol: "gearshape")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Profile and settings"))
         }
-        .padding(.leading, 20)
-        .padding(.trailing, 12)
-    }
-
-    private var statusRow: some View {
-        HStack(spacing: 8) {
-            ForgeTodayDate(text: dateLine).legibleOnPhoto()
-            ForgeStatusChip()
-            Spacer(minLength: 0)
-        }
-        .padding(.leading, 20)
-        .padding(.trailing, 12)
-        .padding(.top, -6)
     }
 
     private var dateLine: String {
-        subtitle ?? Repository.logicalDay(Date()).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(AppLanguage.activeLocale))
-    }
-
-    private var dateText: some View {
-        Text(dateLine)
-            .font(.system(.footnote, design: .rounded, weight: .medium))
-            .foregroundStyle(ForgeColor.text.opacity(0.75))
-            .lineLimit(1)
-    }
-
-    private var titleText: some View {
-        Text(title)
-            .font(ForgeFont.headerTitle)
-            .foregroundStyle(ForgeColor.text)
-            .lineLimit(1)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-extension ForgeLargeHeader where Trailing == EmptyView {
-    init(title: LocalizedStringKey, subtitle: String? = nil, onProfile: @escaping () -> Void) {
-        self.init(title: title, subtitle: subtitle, showsStatus: false, onProfile: onProfile, trailing: { EmptyView() })
+        Repository.logicalDay(Date()).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(AppLanguage.activeLocale))
     }
 }
 

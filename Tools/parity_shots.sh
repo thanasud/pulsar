@@ -19,7 +19,7 @@
 set -euo pipefail
 
 # Page ids from docs/fork/pages.json; Tools/test_parity_shots.py checks they open on both platforms.
-DEFAULT_PAGES="tab:today tab:health tab:sleep tab:training tab:nutrition insights trends goals sub-applehealth settings-hub you ageless forgecycle weight energy stress"
+DEFAULT_PAGES="tab:today tab:health tab:sleep tab:training tab:nutrition insights trends goals sub-applehealth settings-hub ageless forgecycle weight energy stress"
 
 UDID="6CA5E90A-C0CC-4208-B35C-EE3FE1DE70C2"
 # The iOS bundle id follows BUNDLE_ID_PREFIX (project.yml): the private prefix from the ignored

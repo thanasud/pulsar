@@ -121,6 +121,16 @@ ROUTE_WITNESS = {
     "trainingStudio": "StudioHomePage", "race": "StudioHomePage",
     # Pages of their own on iPhone since 13.5.0, still parts of the Today page on Android.
     "dayLog": "ForgeTodayTimeline", "arrangeToday": "ForgeTodayWidgetArea",
+    "yourData": "YourDataPage", "learned": "ForgeLearnedPage", "achievements": "GoalBadgesPage",
+}
+# Pages the iPhone's menus of 13.8.0 gave a place of their own. Android shows the same content elsewhere, so far without
+# a page for each: routines, exercises, programs and imports in its training hub, the day's heart rate, the live readings
+# and the rhythm as three pages, the mood as a sheet, and Settings as its own hub.
+ROUTE_APPLE_ONLY = {
+    "routines": "Android's training hub", "exercises": "Android's training hub", "programs": "Android's training hub",
+    "trainingImport": "Android's training hub", "heart": "three pages on Android", "mood": "a sheet on Android",
+    "calorieGoal": "Android's Energy page",
+    "settings": "Android's Settings hub", "lightSleepTest": "the test runs on the iPhone only",
 }
 
 # iOS `SettingsPage` (Strand/Screens/SettingsSearchCatalog.swift).
@@ -180,7 +190,7 @@ class AndroidIOSParityTest(unittest.TestCase):
         src = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / FORGE).glob("*.kt"))
                         if p.name != "ForgeDemoStart.kt")
         witness = {n: (lambda c=c: re.search(r"(?<!fun )\b%s\(" % c, src) is not None) for n, c in ROUTE_WITNESS.items()}
-        self.check(ios, witness, {}, set(), "Forge route")
+        self.check(ios, witness, ROUTE_APPLE_ONLY, set(), "Forge route")
 
     def test_settings_pages(self):
         ios = swift_cases("Strand/Screens/SettingsSearchCatalog.swift", "SettingsPage")

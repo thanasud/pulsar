@@ -134,20 +134,24 @@ struct SettingsRowLabel: View {
     var icon: SettingsIcon? = nil
     let title: Text
     var info: Text? = nil
+    var subtitle: Text? = nil
 
     var body: some View {
         HStack(spacing: SettingsListMetrics.gap) {
             if let icon { SettingsTile(icon: icon) }
-            HStack(spacing: 2) {
-                title
-                    .font(.system(.body))
-                    .foregroundStyle(StrandPalette.textPrimary)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let info {
-                    // Without the row's name: it stands right beside the symbol that opened this.
-                    SettingsInfoButton(text: info)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 2) {
+                    title
+                        .font(.system(.body))
+                        .foregroundStyle(StrandPalette.textPrimary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let info {
+                        // Without the row's name: it stands right beside the symbol that opened this.
+                        SettingsInfoButton(text: info)
+                    }
                 }
+                subtitle?.settingsCaption().multilineTextAlignment(.leading)
             }
         }
     }
@@ -175,10 +179,11 @@ struct SettingsLinkLabel: View {
     let title: Text
     var info: Text? = nil
     var value: String? = nil
+    var subtitle: Text? = nil
 
     var body: some View {
         HStack(spacing: 8) {
-            SettingsRowLabel(icon: icon, title: title, info: info)
+            SettingsRowLabel(icon: icon, title: title, info: info, subtitle: subtitle)
             Spacer(minLength: 8)
             if let value {
                 Text(value).font(.system(.body)).foregroundStyle(StrandPalette.textSecondary).lineLimit(1)
@@ -433,7 +438,7 @@ private struct SettingsCloseButton: View {
     let close: () -> Void
 
     var body: some View {
-        Button(action: close) { Image(systemName: "chevron.left") }
+        Button(action: close) { Image(systemName: "xmark") }
             .accessibilityLabel(Text("Done"))
     }
 }

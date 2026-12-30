@@ -10,12 +10,15 @@ import StrandDesign
 //
 // Analysis migration required: no. This sets an input the app already read; no stored derived value changes.
 
-/// The Log sheet's "Status" entry: the shared sheet, with the stored status loaded into it.
+/// "Sick or injured", from the chip on Today and the row on Training: the day status, then going easy on one body
+/// part and the warning signs, which stood on another tab before (menus 13.8.0).
 struct ActivityStatusQuickSheet: View {
+    @EnvironmentObject private var repo: Repository
     @State private var status = ActivityStatusStore.load()
 
     var body: some View {
-        SharedActivityStatusSheet(status: $status)
+        SharedActivityStatusSheet(status: $status, title: "Sick, injured or on a break",
+                                  more: AnyView(ForgeTrainingBodyGroup(guidance: repo.trainingGuidance)))
             .background(StrandPalette.surfaceBase.ignoresSafeArea())
     }
 }
@@ -36,7 +39,8 @@ struct ForgeStatusChip: View {
         Button { editing = true } label: {
             HStack(spacing: 4) {
                 Image(systemName: status.state.symbolName).font(.system(size: 11, weight: .semibold))
-                Text(active ? status.state.displayName : status.state.displayName + " · " + Self.holdsUntil(status))
+                Text(active ? String(localized: "Status: \(status.state.displayName)")
+                     : status.state.displayName + " · " + Self.holdsUntil(status))
                     .lineLimit(1)
             }
             .font(.system(.caption, design: .rounded, weight: .semibold))
@@ -70,31 +74,33 @@ struct ForgeStatusChip: View {
 #endif
 
 #if os(iOS)
-/// The bell in Today's header (owner 2026-11-28): the notifications page (`UpdatesInboxView`) had no way in from the new
-/// design at all. It glows while something is unread.
-struct ForgeBellButton: View {
+/// The way to the messages, always under Today's title: quiet while nothing is new, amber with the number while
+/// something is.
+struct ForgeMessagesPill: View {
     @EnvironmentObject private var updates: UpdateStore
     @EnvironmentObject private var router: NavRouter
     @State private var open = false
 
     var body: some View {
         let unread = updates.unreadCount
-        // Shown only while something is new (owner, 2026-12-18); the inbox stays reachable from search, and the
-        // sheet below stays attached, so a help topic's "Show me" still opens it.
         Button { HelpTour.mark(.bell, coachAvailable: CoachFeaturePrefs.isEnabled); open = true } label: {
-            if unread > 0 {
-                ForgeHeaderIcon(symbol: "bell.fill", glowing: true)
-            } else {
-                Color.clear.frame(width: 0, height: 0)
+            HStack(spacing: 4) {
+                Image(systemName: unread > 0 ? "bell.fill" : "bell").font(.system(size: 11, weight: .semibold))
+                Text(unread > 0 ? String(localized: "Messages \(unread)") : String(localized: "Messages")).lineLimit(1)
             }
+            .font(.system(.caption, design: .rounded, weight: .semibold))
+            .foregroundStyle(unread > 0 ? StrandPalette.metricAmber : ForgeColor.text.opacity(0.75))
+            .padding(.horizontal, 8)
+            .frame(minHeight: 22)
+            .background(Capsule().fill(ForgeColor.fill))
+            .frame(minHeight: 32)
+            .tapArea(6)
         }
         .buttonStyle(.plain)
-        .disabled(unread == 0)
-        .accessibilityHidden(unread == 0)
-        .accessibilityLabel(Text("Inbox"))
+        .accessibilityLabel(Text("Messages"))
         .accessibilityValue(unread > 0 ? Text("\(unread) unread") : Text(""))
         .sheet(isPresented: $open) { UpdatesInboxView(onClose: { open = false }) }
-        // A help topic's "Show me" for the bell, or a tapped notification, which may have asked before Today was up.
+        // A help topic's "Show me" for the messages, or a tapped notification, which may have asked before Today was up.
         .onChange(of: router.presentUpdatesInbox, initial: true) { _, asked in
             guard asked else { return }
             router.presentUpdatesInbox = false

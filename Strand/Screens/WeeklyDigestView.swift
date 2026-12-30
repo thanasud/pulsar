@@ -93,7 +93,7 @@ struct WeeklyDigestView: View {
     @EnvironmentObject var router: NavRouter
 
     var body: some View {
-        ScreenScaffold(title: "Week in review",
+        ScreenScaffold(title: NoopVisualStyle.skin == .forge ? "Weekly report" : "Week in review",
                        subtitle: "Your Monday-to-Sunday, read in one glance.",
                        // PERF: chart-heavy column (per-score summary cards with gauges, the metric grid
                        // and the focal-points list, all inside WeeklyDigestContent). The LazyVStack path

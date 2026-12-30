@@ -628,8 +628,8 @@
    "th": "วันที่มีสิ่งนี้ สูงขึ้น %@"
   },
   "%@ holds your AgeLess age up more than anything else.": {
-   "en": "%@ raises your AgeLess age the most.",
-   "th": "%@ ทำให้อายุ AgeLess สูงมากที่สุด"
+   "en": "%@ raises your body age the most.",
+   "th": "%@ ทำให้อายุ Body age สูงมากที่สุด"
   },
   "%@ improved the most.": {
    "th": "%@ ดีขึ้นมากที่สุด"
@@ -673,11 +673,12 @@
    "th": "%@ ไม่ต่างจากปกติในวันที่บันทึก"
   },
   "%@ is helping your AgeLess age.": {
-   "th": "%@ ช่วยให้อายุ AgeLess ดีขึ้น"
+   "th": "%@ ช่วยให้อายุ Body age ดีขึ้น",
+   "en": "%@ is helping your body age."
   },
   "%@ is holding your AgeLess age up a little.": {
-   "en": "%@ raises your AgeLess age a little.",
-   "th": "%@ ทำให้อายุ AgeLess สูงขึ้นเล็กน้อย"
+   "en": "%@ raises your body age a little.",
+   "th": "%@ ทำให้อายุ Body age สูงขึ้นเล็กน้อย"
   },
   "%@ is larger than the %@ NOOP restores without asking. That limit guards against a malicious archive expanding to fill this %@ — a backup you exported yourself is not that. Restoring it needs the space the database will take. You'll be asked to choose the file again.": {
    "en": "%1$@ is over the %2$@ limit for restoring without asking. If you exported it yourself, go on. Your %3$@ needs the free space; choose the file again.",
@@ -3445,8 +3446,8 @@
    "th": "ชีพจรพักสูงขึ้นอาจล้า เครียด ดื่ม หรือเป็นหวัด วันนี้เบาๆ"
   },
   "A rough estimate: at walking pace it barely followed measured VO₂max in a lab check, and a pulse raised by medication or a meal reads as effort. AgeLess and goals do not use it.": {
-   "en": "A rough estimate, weak at walking pace. AgeLess and goals don't use it.",
-   "th": "ค่าประมาณคร่าวๆ ตอนเดินไม่ค่อยแม่น ไม่ใช้กับ AgeLess และเป้าหมาย"
+   "en": "A rough estimate, weak at walking pace. Body age and goals don't use it.",
+   "th": "ค่าประมาณคร่าวๆ ตอนเดินไม่ค่อยแม่น ไม่ใช้กับ Body age และเป้าหมาย"
   },
   "A routine drafted for your review — not sent to Hevy": {
    "en": "A routine for your review, not sent to Hevy",
@@ -3693,7 +3694,8 @@
    "th": "เวิร์กเอาต์ต้องอย่างน้อย 1 นาที"
   },
   "A younger AgeLess": {
-   "th": "AgeLess ที่อ่อนลง"
+   "th": "Body age ที่อ่อนลง",
+   "en": "A younger body age"
   },
   "ACCELERATING": {
    "th": "เร็วขึ้น"
@@ -3837,7 +3839,8 @@
    "th": "กิจกรรมปานกลางราว 650-1,300 นาทีต่อเดือน"
   },
   "About AgeLess": {
-   "th": "เกี่ยวกับ AgeLess"
+   "th": "เกี่ยวกับ Body age",
+   "en": "About Body age"
   },
   "About Apple Watch data": {
    "th": "ข้อมูล Apple Watch"
@@ -4313,7 +4316,8 @@
    "th": "ใส่อายุและเพศด้านล่างเพื่อดู Fitness Age"
   },
   "Add your body fat on the Body page.": {
-   "th": "เพิ่มค่าไขมันในหน้าร่างกาย"
+   "th": "เพิ่มค่าไขมันในหน้าร่างกาย",
+   "en": "Add your body fat on the Measurements page."
   },
   "Add your height and weight to calculate a basal rate.": {
    "th": "ใส่ส่วนสูงและน้ำหนักเพื่อคิดพลังงานพื้นฐาน"
@@ -4557,37 +4561,44 @@
    "th": "แก่ตัวอย่างแข็งแรง"
   },
   "AgeLess": {
-   "th": "AgeLess"
+   "th": "Body age",
+   "en": "Body age"
   },
   "AgeLess age": {
-   "th": "อายุ AgeLess"
+   "th": "อายุ Body age",
+   "en": "Body age"
   },
   "AgeLess age %@": {
-   "th": "อายุ AgeLess %@"
+   "th": "อายุ Body age %@",
+   "en": "Body age %@"
   },
   "AgeLess age by week; dashed line is your actual age": {
-   "th": "อายุ AgeLess รายสัปดาห์ เส้นประคืออายุจริง"
+   "th": "อายุ Body age รายสัปดาห์ เส้นประคืออายุจริง",
+   "en": "Body age by week; dashed line is your actual age"
   },
   "AgeLess age over time": {
-   "th": "อายุ AgeLess ตามเวลา"
+   "th": "อายุ Body age ตามเวลา",
+   "en": "Body age over time"
   },
   "AgeLess age · actual %@": {
-   "th": "อายุ AgeLess · อายุจริง %@"
+   "th": "อายุ Body age · อายุจริง %@",
+   "en": "Body age · actual %@"
   },
   "AgeLess counts your steps. The rhythm age also sees the hours between your walks. If you walk a lot but sit for long stretches in between, AgeLess rates you well and the rhythm age less so.": {
-   "en": "AgeLess counts steps; the rhythm age also sees the hours you sit in between.",
-   "th": "AgeLess นับก้าว ส่วนอายุจังหวะดูช่วงที่นั่งนานด้วย เดินเยอะแต่นั่งนานจึงได้ผลต่างกัน"
+   "en": "Body age counts steps; the rhythm age also sees the hours you sit in between.",
+   "th": "Body age นับก้าว ส่วนอายุจังหวะดูช่วงที่นั่งนานด้วย เดินเยอะแต่นั่งนานจึงได้ผลต่างกัน"
   },
   "AgeLess needs your daily steps. Bring them in from Apple Health, or set up the step estimate in Settings.": {
-   "en": "AgeLess needs steps: from Apple Health or the step estimate in Settings.",
-   "th": "AgeLess ต้องใช้ก้าว นำเข้าจาก Apple Health หรือเปิดการประมาณ"
+   "en": "Body age needs steps: from Apple Health or the step estimate in Settings.",
+   "th": "Body age ต้องใช้ก้าว นำเข้าจาก Apple Health หรือเปิดการประมาณ"
   },
   "AgeLess shows how old your body seems, measured by sleep, movement and fitness. Sleep well, move a lot, stay fit, and the number gets younger.": {
    "en": "How old your body seems, from sleep, movement and fitness.",
-   "th": "AgeLess บอกว่าร่างกายดูอายุเท่าไร นอนดี ขยับ และฟิต ตัวเลขจะลดลง"
+   "th": "Body age บอกว่าร่างกายดูอายุเท่าไร นอนดี ขยับ และฟิต ตัวเลขจะลดลง"
   },
   "AgeLess still needs: %@": {
-   "th": "AgeLess ยังต้องการ: %@"
+   "th": "Body age ยังต้องการ: %@",
+   "en": "Body age still needs: %@"
   },
   "AgeLess will not guess from a partial picture. It names an age once all of this is there.": {
    "en": "Shows an age once all of this is there.",
@@ -4644,7 +4655,8 @@
    "th": "เวลาปลุก"
   },
   "Alarms": {
-   "th": "ปลุก"
+   "th": "ปลุก",
+   "en": "Alarm"
   },
   "Alcohol": {
    "th": "แอลกอฮอล์"
@@ -4713,8 +4725,8 @@
    "th": "ความสัมพันธ์ทั้งหมด (%lld)"
   },
   "All seen for today. The Momentum page keeps them.": {
-   "en": "All seen today. Momentum keeps them.",
-   "th": "ดูครบแล้ววันนี้ ดูย้อนหลังได้ในหน้า Momentum"
+   "en": "All seen today. What matters today keeps them.",
+   "th": "ดูครบแล้ววันนี้ ดูย้อนหลังได้ในหน้า What matters today"
   },
   "All sessions": {
    "th": "ทุกครั้ง"
@@ -8075,7 +8087,8 @@
    "th": "เชื่อม Hevy หรือนำเข้าไฟล์เพื่อดูเซ็ต น้ำหนัก และภาระกล้ามเนื้อ"
   },
   "Connect Hevy under More, Data sources to import its routines.": {
-   "th": "เชื่อม Hevy ในแหล่งข้อมูลเพื่อนำเข้าโปรแกรม"
+   "th": "เชื่อม Hevy ในแหล่งข้อมูลเพื่อนำเข้าโปรแกรม",
+   "en": "Connect Hevy in Settings, Data and backup, to import its routines."
   },
   "Connect a WHOOP, a chest strap or a gym machine and see every beat as it happens. Your history from WHOOP, Apple Health, Oura, Fitbit or Garmin comes along.": {
    "en": "Connect your strap, see every beat and bring your history.",
@@ -8097,7 +8110,7 @@
    "th": "เชื่อมต่ออุปกรณ์หรือเซ็นเซอร์"
   },
   "Connect a wearable to begin collecting live vitals and history. Existing records can still be imported from Data Sources.": {
-   "en": "Connect a wearable, or import records in Data Sources.",
+   "en": "Connect a wearable, or import records in Data and backup.",
    "th": "เชื่อมต่อสายเพื่อเก็บข้อมูล หรือนำเข้าได้ในแหล่งข้อมูล"
   },
   "Connect the coach and ask it": {
@@ -8799,7 +8812,8 @@
    "th": "ข้อมูลและการสำรอง"
   },
   "Data Sources": {
-   "th": "แหล่งข้อมูล"
+   "th": "แหล่งข้อมูล",
+   "en": "Data sources"
   },
   "Data access": {
    "th": "การเข้าถึงข้อมูล"
@@ -11438,7 +11452,8 @@
    "th": "ความฟิต"
   },
   "Fitness & progress": {
-   "th": "ความฟิตและความก้าวหน้า"
+   "th": "ความฟิตและความก้าวหน้า",
+   "en": "Fitness"
   },
   "Fitness Age": {
    "th": "Fitness Age"
@@ -11566,7 +11581,8 @@
    "th": "อาหารและน้ำหนัก"
   },
   "Food data": {
-   "th": "ข้อมูลอาหาร"
+   "th": "ข้อมูลอาหาร",
+   "en": "Nutrition settings"
   },
   "Food log": {
    "th": "บันทึกอาหาร"
@@ -11622,8 +11638,8 @@
    "th": "ใช้คิดแคลอรีขณะพักและความฟิต"
   },
   "For calories at rest, the max heart rate estimate and AgeLess.": {
-   "en": "For resting calories, max heart rate and AgeLess.",
-   "th": "ใช้คิดแคลอรีขณะพัก ชีพจรสูงสุด และ AgeLess"
+   "en": "For resting calories, max heart rate and Body age.",
+   "th": "ใช้คิดแคลอรีขณะพัก ชีพจรสูงสุด และ Body age"
   },
   "For calories burned, your food targets and the fitness estimate.": {
    "en": "For calories burned, food targets and fitness.",
@@ -11659,8 +11675,8 @@
    "th": "สำหรับปริมาณด้านบน ไม่แสดงสารอาหารที่ไม่มีข้อมูล"
   },
   "For the calorie and Effort formulas, your water goal and AgeLess.": {
-   "en": "For calories, Strain, your water goal and AgeLess.",
-   "th": "ใช้คิดแคลอรี Strain เป้าน้ำ และ AgeLess"
+   "en": "For calories, Strain, your water goal and Body age.",
+   "th": "ใช้คิดแคลอรี Strain เป้าน้ำ และ Body age"
   },
   "For the sport you play": {
    "th": "สำหรับกีฬาที่คุณเล่น"
@@ -12019,7 +12035,8 @@
    "th": "จากอุณหภูมิตอนกลางคืน"
   },
   "From your own AgeLess.": {
-   "th": "จาก AgeLess ของคุณ"
+   "th": "จาก Body age ของคุณ",
+   "en": "From your own body age."
   },
   "From your profile": {
    "th": "จากโปรไฟล์"
@@ -12857,7 +12874,7 @@
    "th": "แชร์ชีพจร"
   },
   "Heart rate sharing with other devices is in Settings, under Strap.": {
-   "en": "Sharing heart rate with other devices is in Settings, under Strap.",
+   "en": "Sharing heart rate with other devices is in Settings, under Strap and devices.",
    "th": "แชร์ชีพจรให้เครื่องอื่นอยู่ในตั้งค่า หัวข้อสาย"
   },
   "Heart rate since last night": {
@@ -13024,7 +13041,8 @@
    "th": "ซ่อนอยู่"
   },
   "Hidden in Momentum for today. It can come back tomorrow.": {
-   "th": "ซ่อนใน Momentum วันนี้ พรุ่งนี้กลับมาได้"
+   "th": "ซ่อนใน What matters today วันนี้ พรุ่งนี้กลับมาได้",
+   "en": "Hidden for today. It can come back tomorrow."
   },
   "Hidden items remain available here and can be restored at any time.": {
    "th": "ที่ซ่อนไว้อยู่ตรงนี้ เอากลับได้"
@@ -13762,7 +13780,8 @@
    "th": "Recovery มีแนวโน้มอย่างไร"
   },
   "Hydration": {
-   "th": "การดื่มน้ำ"
+   "th": "การดื่มน้ำ",
+   "en": "Water"
   },
   "Hydration days": {
    "th": "วันที่ดื่มน้ำครบ"
@@ -13891,10 +13910,12 @@
    "th": "ถ้าเลือกข้อใด จะหยุดคำแนะนำจนกว่าจะตรวจหรือหาย ถ้ารุนแรงให้โทร 1669"
   },
   "If you train like this, AgeLess stays about the same by the numbers.": {
-   "th": "ฝึกแบบนี้ AgeLess จะเท่าเดิม"
+   "th": "ฝึกแบบนี้ Body age จะเท่าเดิม",
+   "en": "If you train like this, Body age stays about the same by the numbers."
   },
   "If you train like this: AgeLess about %@ years younger by the numbers.": {
-   "th": "ฝึกแบบนี้ AgeLess จะอ่อนลงราว %@ ปี"
+   "th": "ฝึกแบบนี้ Body age จะอ่อนลงราว %@ ปี",
+   "en": "If you train like this: Body age about %@ years younger by the numbers."
   },
   "If you're still seated, buzz again this often.": {
    "th": "ถ้ายังนั่งอยู่ ให้สั่นซ้ำทุก"
@@ -14249,7 +14270,8 @@
    "th": "เตือนเมื่อนั่งนาน"
   },
   "Inbox only": {
-   "th": "เฉพาะในกล่องข้อความ"
+   "th": "เฉพาะในกล่องข้อความ",
+   "en": "Messages only"
   },
   "Included in the offline starter library.": {
    "th": "อยู่ในคลังที่มากับแอป"
@@ -14925,7 +14947,8 @@
    "th": "แล็บ"
   },
   "Lab Book": {
-   "th": "สมุดผลแล็บ"
+   "th": "สมุดผลแล็บ",
+   "en": "Health records"
   },
   "Lab Book keeps your own numbers. It doesn't test, read, or judge them, and it's not medical advice. Everything stays on %@.": {
    "en": "Keeps your own numbers and doesn't judge them. All stays on %@.",
@@ -16507,7 +16530,8 @@
    "th": "วัด"
   },
   "Measure body fat or your waist on the Body page now and then.": {
-   "th": "วัดไขมันหรือรอบเอวในหน้าร่างกายบ้าง"
+   "th": "วัดไขมันหรือรอบเอวในหน้าร่างกายบ้าง",
+   "en": "Measure body fat or your waist on the Measurements page now and then."
   },
   "Measure these to estimate body fat:": {
    "th": "วัดสิ่งเหล่านี้เพื่อประมาณไขมัน:"
@@ -16792,19 +16816,23 @@
    "th": "นาทีต่อครั้ง: %lld ถึง %lld"
   },
   "Minutes at 40 to 80 % of your heart-rate reserve, as AgeLess measures them.": {
-   "th": "นาทีที่ 40-80 % ของชีพจรสำรอง"
+   "th": "นาทีที่ 40-80 % ของชีพจรสำรอง",
+   "en": "Minutes at 40 to 80 % of your heart-rate reserve, as Body age measures them."
   },
   "Minutes at a high heart rate, as AgeLess measures them.": {
-   "th": "นาทีที่ชีพจรสูง"
+   "th": "นาทีที่ชีพจรสูง",
+   "en": "Minutes at a high heart rate, as Body age measures them."
   },
   "Minutes at a moderate heart rate, as AgeLess measures them.": {
-   "th": "นาทีที่ชีพจรปานกลาง"
+   "th": "นาทีที่ชีพจรปานกลาง",
+   "en": "Minutes at a moderate heart rate, as Body age measures them."
   },
   "Minutes count from 40 % of your heart-rate range, measured against your own heart, so the same rule holds for every body. Vigorous minutes count double. The targets are for adults and are not adjusted for pregnancy.": {
    "th": "นับนาทีเมื่อชีพจรเกินร้อยละ 40 ของช่วงคุณ นาทีหนักนับสองเท่า"
   },
   "Minutes from 80 % of your heart-rate reserve, as AgeLess measures them.": {
-   "th": "นาทีที่เกิน 80 % ของชีพจรสำรอง"
+   "th": "นาทีที่เกิน 80 % ของชีพจรสำรอง",
+   "en": "Minutes from 80 % of your heart-rate reserve, as Body age measures them."
   },
   "Minutes in heart-rate zone 2 and above.": {
    "th": "นาทีในโซน 2 ขึ้นไป"
@@ -16896,25 +16924,28 @@
    "th": "ทำเครื่องหมายแล้ว"
   },
   "Momentum": {
-   "th": "Momentum"
+   "th": "What matters today",
+   "en": "What matters today"
   },
   "Momentum counts down to it during the day. Not set, it compares your day with your own recent normal.": {
-   "en": "Momentum counts down to it; without one it uses your normal day.",
-   "th": "Momentum นับถอยหลังไปหาเป้านี้ ถ้าไม่ตั้งจะเทียบกับปกติของคุณ"
+   "en": "What matters today counts down to it; without one it uses your normal day.",
+   "th": "What matters today นับถอยหลังไปหาเป้านี้ ถ้าไม่ตั้งจะเทียบกับปกติของคุณ"
   },
   "Momentum counts down to this goal during the day": {
-   "th": "Momentum นับถอยหลังไปหาเป้านี้"
+   "th": "What matters today นับถอยหลังไปหาเป้านี้",
+   "en": "Today counts down to this goal during the day"
   },
   "Momentum gathers what stands out about you right now, such as a better night or a goal coming closer. Swipe a row on the tile to put it away for today; the Momentum page keeps everything.": {
-   "en": "Momentum gathers what stands out now. Open a row on its page and tap Done to put it away for today.",
-   "th": "Momentum รวมสิ่งที่เด่นตอนนี้ เปิดแถวในหน้า Momentum แล้วแตะ Done เพื่อเก็บไปสำหรับวันนี้"
+   "en": "What matters today gathers what stands out now. Open a row on its page and tap Done to put it away for today.",
+   "th": "What matters today รวมสิ่งที่เด่นตอนนี้ เปิดแถวในหน้า What matters today แล้วแตะ Done เพื่อเก็บไปสำหรับวันนี้"
   },
   "Momentum stays quiet when there's nothing worth acting on. Wear the strap and log your day, and it fills in.": {
    "en": "Nothing to act on yet. Wear the strap and log your day.",
    "th": "ยังไม่มีอะไรต้องทำ ใส่สายและบันทึกวันไว้"
   },
   "Momentum — open all %lld insights": {
-   "th": "Momentum เปิดทั้งหมด %lld ข้อ"
+   "th": "What matters today เปิดทั้งหมด %lld ข้อ",
+   "en": "What matters today — open all %lld insights"
   },
   "Mon": {
    "th": "จ."
@@ -17757,7 +17788,8 @@
    "th": "จากนี้ต้องนอนคืนละ %@ ชม."
   },
   "Needs AgeLess": {
-   "th": "ต้องใช้ AgeLess"
+   "th": "ต้องใช้ Body age",
+   "en": "Needs Body age"
   },
   "Needs a body-fat reading": {
    "th": "ต้องมีค่าไขมัน"
@@ -18222,7 +18254,7 @@
    "th": "ยังไม่มีค่าร่างกาย"
   },
   "No body fat measurement yet. Forge reckons protein on your weight; a reading from Apple Health or the tape measure on the Body page makes it more precise.": {
-   "en": "No body fat value yet, so protein goes by weight. Measure on the Body page.",
+   "en": "No body fat value yet, so protein goes by weight. Measure on the Measurements page.",
    "th": "ยังไม่มีค่าไขมัน จึงคิดโปรตีนจากน้ำหนัก วัดในหน้าร่างกายให้แม่นขึ้น"
   },
   "No brief yet": {
@@ -18829,7 +18861,7 @@
    "th": "สัปดาห์นี้ไม่ได้เล่นเวต"
   },
   "No stress history yet. Import your WHOOP export in Data Sources to see it.": {
-   "en": "No stress history yet. Import your WHOOP export in Data Sources.",
+   "en": "No stress history yet. Import your WHOOP export in Data and backup.",
    "th": "ยังไม่มีประวัติความเครียด นำเข้าข้อมูล WHOOP ได้ในแหล่งข้อมูล"
   },
   "No suggestion yet. One comes at most once a week, from a pattern the days after it confirmed.": {
@@ -18937,7 +18969,7 @@
    "th": "ยังไม่มีเวิร์กเอาต์"
   },
   "No workouts yet. They come from your WHOOP and Apple Health history. Import in Data Sources to bring them in, or add one you tracked elsewhere.": {
-   "en": "No workouts yet. Import in Data Sources or add one.",
+   "en": "No workouts yet. Import in Data and backup or add one.",
    "th": "ยังไม่มีเวิร์กเอาต์ นำเข้าในแหล่งข้อมูลหรือเพิ่มเอง"
   },
   "No zone": {
@@ -19373,7 +19405,7 @@
    "th": "ยังไม่มีอะไร แตะเปิดใช้ Apple Health ด้านบน"
   },
   "Nothing here yet. This sideloaded install can't read Apple Health directly. Import a Health export .zip in Data Sources, or turn on Shortcuts Export to bring your strap data into Health.": {
-   "en": "This install can't read Apple Health. Import a Health .zip in Data Sources.",
+   "en": "This install can't read Apple Health. Import a Health .zip in Data and backup.",
    "th": "แอปนี้อ่าน Apple Health ตรงๆ ไม่ได้ นำเข้าไฟล์ .zip ในแหล่งข้อมูล"
   },
   "Nothing hidden": {
@@ -20239,14 +20271,15 @@
    "th": "เปิดหน้าสำรองและซิงก์ไปโฟลเดอร์"
   },
   "Open Data Sources": {
-   "th": "เปิดแหล่งข้อมูล"
+   "th": "เปิดแหล่งข้อมูล",
+   "en": "Open Data and backup"
   },
   "Open Data Sources and connect Apple Health or Hevy. Workouts recorded there then show up in NOOP by themselves.": {
-   "en": "Open Data Sources and connect Apple Health or Hevy; workouts then come in by themselves.",
+   "en": "Open Data and backup and connect Apple Health or Hevy; workouts then come in by themselves.",
    "th": "เปิดแหล่งข้อมูลแล้วเชื่อมต่อ Apple Health หรือ Hevy เวิร์กเอาต์จะเข้ามาเอง"
   },
   "Open Data Sources to bring in your past from a WHOOP export, Apple Health and other apps. NOOP then has your history from the first day.": {
-   "en": "Open Data Sources to bring in your past from WHOOP or Apple Health.",
+   "en": "Open Data and backup to bring in your past from WHOOP or Apple Health.",
    "th": "เปิดแหล่งข้อมูลเพื่อนำประวัติจาก WHOOP หรือ Apple Health เข้ามา"
   },
   "Open Devices": {
@@ -20274,7 +20307,8 @@
    "th": "เปิดเป้าหมายแล้วเลือกสิ่งที่อยากได้ Rhova บอกทุกวันว่าใกล้แค่ไหน"
   },
   "Open Momentum for today's recommendations": {
-   "th": "ดูคำแนะนำวันนี้ใน Momentum"
+   "th": "ดูคำแนะนำวันนี้ใน What matters today",
+   "en": "See what matters today"
   },
   "Open NOOP for your readiness and today's plan.": {
    "th": "เปิด Rhova เพื่อดูความพร้อมและแผนวันนี้"
@@ -20505,7 +20539,8 @@
    "th": "ใส่รอบเอวที่สะดือเพื่อให้ VO₂max แม่นขึ้น"
   },
   "Optional: import now, or continue and return to Data Sources later.": {
-   "th": "นำเข้าตอนนี้หรือทีหลังในแหล่งข้อมูลก็ได้"
+   "th": "นำเข้าตอนนี้หรือทีหลังในแหล่งข้อมูลก็ได้",
+   "en": "Optional: import now, or continue and return to Data and backup later."
   },
   "Optional: turning this on sends a finished chat to your provider. Without it, saved facts and local chat history still remain on your device.": {
    "en": "Optional: sends finished chats to your provider.",
@@ -22202,7 +22237,8 @@
    "th": "กำลังอ่าน %@…"
   },
   "Reading your AgeLess age…": {
-   "th": "กำลังอ่านอายุ AgeLess…"
+   "th": "กำลังอ่านอายุ Body age…",
+   "en": "Reading your body age…"
   },
   "Reading your Apple Health history…": {
    "th": "กำลังอ่านประวัติ Apple Health…"
@@ -23849,7 +23885,7 @@
    "th": "บันทึกที่ %1$@ แล้ว คัดลอกไปที่ %2$@ อีกเครื่องแล้วกดนำเข้า"
   },
   "Saved to %@. The zip re-imports into NOOP (Data Sources → WHOOP Export) on any Mac, iPhone, or Android device.": {
-   "en": "Saved to %@. Import it again in Data Sources.",
+   "en": "Saved to %@. Import it again in Data and backup.",
    "th": "บันทึกที่ %@ แล้ว นำเข้ากลับได้ในแหล่งข้อมูล"
   },
   "Saved to %@. Your database is %@, over the %@ NOOP restores without asking — the backup is complete and valid, and restoring it will ask you to confirm once.": {
@@ -24420,7 +24456,8 @@
    "th": "ตั้งโซนเอง"
   },
   "Set your sex in your profile to see your AgeLess age.": {
-   "th": "เลือกเพศในโปรไฟล์เพื่อดูอายุ AgeLess"
+   "th": "เลือกเพศในโปรไฟล์เพื่อดูอายุ Body age",
+   "en": "Set your sex in your profile to see your body age."
   },
   "Set yourself a weekly goal": {
    "th": "ตั้งเป้าสัปดาห์"
@@ -25255,8 +25292,8 @@
    "th": "ก้าวเล็กๆ ก็ช่วยลดอายุได้"
   },
   "Small steps count. AgeLess shows you which one helps you most.": {
-   "en": "Small steps count. AgeLess shows which helps you most.",
-   "th": "ทีละนิดก็มีผล AgeLess บอกว่าอะไรช่วยคุณมากสุด"
+   "en": "Small steps count. Body age shows which helps you most.",
+   "th": "ทีละนิดก็มีผล Body age บอกว่าอะไรช่วยคุณมากสุด"
   },
   "Small steps, big impact": {
    "th": "ทีละนิด ได้ผลมาก"
@@ -25274,7 +25311,8 @@
    "th": "เล็ก · ที่เหลือของวันนี้"
   },
   "Small · your AgeLess age": {
-   "th": "เล็ก · อายุ AgeLess"
+   "th": "เล็ก · อายุ Body age",
+   "en": "Small · your body age"
   },
   "Smaller waist": {
    "th": "เอวเล็กลง"
@@ -26051,7 +26089,8 @@
    "th": "สาย"
   },
   "Strap & Devices": {
-   "th": "สายและอุปกรณ์"
+   "th": "สายและอุปกรณ์",
+   "en": "Strap and devices"
   },
   "Strap Actions": {
    "th": "คำสั่งสาย"
@@ -29256,7 +29295,8 @@
    "th": "การฝึกและชีวิตประจำวัน"
   },
   "Training Load": {
-   "th": "ภาระการฝึก"
+   "th": "ภาระการฝึก",
+   "en": "Training load"
   },
   "Training Load judges your training against this. Automatic reads your diet plan and your goals.": {
    "en": "Training Load is judged against this. Automatic reads diet and goals.",
@@ -29480,7 +29520,7 @@
    "th": "แนวโน้มหลายสัปดาห์หรือหลายเดือน"
   },
   "Trends need history to draw. Import your WHOOP export in Data Sources to see weeks, months and years instantly.": {
-   "en": "No history yet. Import your WHOOP export in Data Sources.",
+   "en": "No history yet. Import your WHOOP export in Data and backup.",
    "th": "ยังไม่มีประวัติ นำเข้าข้อมูล WHOOP ได้ที่แหล่งข้อมูล"
   },
   "Trends report": {
@@ -31357,7 +31397,8 @@
    "th": "สิ่งที่เกิดพร้อมกัน ไม่ได้แปลว่าเป็นสาเหตุ"
   },
   "What works": {
-   "th": "อะไรได้ผล"
+   "th": "อะไรได้ผล",
+   "en": "What affects your scores"
   },
   "What works for you": {
    "th": "อะไรได้ผลกับคุณ"
@@ -31886,7 +31927,8 @@
    "th": "กว้าง · เป้าหมายสัปดาห์นี้"
   },
   "Wide · your AgeLess age on the age line": {
-   "th": "กว้าง · อายุ AgeLess บนเส้นอายุ"
+   "th": "กว้าง · อายุ Body age บนเส้นอายุ",
+   "en": "Wide · your body age on the age line"
   },
   "Wide · your heart rate as a curve": {
    "th": "กว้าง · กราฟชีพจร"
@@ -32199,7 +32241,8 @@
    "th": "ควรสังเกต"
   },
   "Worth about %@ years in AgeLess": {
-   "th": "มีค่าราว %@ ปีใน AgeLess"
+   "th": "มีค่าราว %@ ปีใน Body age",
+   "en": "Worth about %@ years of body age"
   },
   "Worth adding": {
    "th": "น่าเพิ่ม"
@@ -32391,16 +32434,19 @@
    "th": "ใช้ API key ของคุณ ผู้ให้บริการ (%@) เป็นผู้รับข้อมูล เลือกที่ไว้ใจ"
   },
   "You can also do this later in Settings under Data & Backup.": {
-   "th": "ทำทีหลังได้ในตั้งค่า หัวข้อข้อมูลและสำรอง"
+   "th": "ทำทีหลังได้ในตั้งค่า หัวข้อข้อมูลและสำรอง",
+   "en": "You can also do this later in Settings under Data and backup."
   },
   "You can also do this later in the coach's settings under Memory.": {
    "th": "ทำทีหลังได้ในตั้งค่าโค้ช หัวข้อความจำ"
   },
   "You can also reach it in Settings under Dashboard style.": {
-   "th": "เข้าถึงได้ในตั้งค่า หัวข้อรูปแบบหน้าหลัก"
+   "th": "เข้าถึงได้ในตั้งค่า หัวข้อรูปแบบหน้าหลัก",
+   "en": "You can also reach it in Settings under Look and language."
   },
   "You can change all of this later under Food data.": {
-   "th": "เปลี่ยนได้ทั้งหมดทีหลังในข้อมูลอาหาร"
+   "th": "เปลี่ยนได้ทั้งหมดทีหลังในข้อมูลอาหาร",
+   "en": "You can change all of this later under Nutrition settings."
   },
   "You can change it later.": {
    "th": "แก้ทีหลังได้"
@@ -32417,7 +32463,7 @@
    "th": "วิ่งเบาได้ราว 45 นาที"
   },
   "You can still bring your data in by importing a Health export from Data Sources. A build from the App Store, or one signed with a paid Apple Developer account, connects directly.": {
-   "en": "You can still import a Health export from Data Sources.",
+   "en": "You can still import a Health export from Data and backup.",
    "th": "ยังนำเข้าไฟล์สุขภาพได้จากแหล่งข้อมูล"
   },
   "You carried more Charge than you spent this week, so there is room to push if you want it.": {
@@ -32730,22 +32776,24 @@
    "th": "เด็กกว่า แต่กำลังเร็วขึ้น"
   },
   "Your AgeLess age appears after 30 nights of sleep data.": {
-   "th": "อายุ AgeLess จะขึ้นหลังนอน 30 คืน"
+   "th": "อายุ Body age จะขึ้นหลังนอน 30 คืน",
+   "en": "Your body age appears after 30 nights of sleep data."
   },
   "Your AgeLess age appears after 30 nights of sleep data. %lld so far.": {
-   "en": "Your AgeLess age needs 30 nights. %lld so far.",
-   "th": "อายุ AgeLess จะขึ้นหลังนอน 30 คืน ตอนนี้ %lld"
+   "en": "Your body age needs 30 nights. %lld so far.",
+   "th": "อายุ Body age จะขึ้นหลังนอน 30 คืน ตอนนี้ %lld"
   },
   "Your AgeLess age is below your actual age and your pace is steady or slowing. %@ helps you most; keep it up.": {
-   "en": "Your AgeLess age is below your real age and steady. %@ helps most.",
-   "th": "อายุ AgeLess ต่ำกว่าอายุจริงและคงที่ %@ ช่วยมากที่สุด"
+   "en": "Your body age is below your real age and steady. %@ helps most.",
+   "th": "อายุ Body age ต่ำกว่าอายุจริงและคงที่ %@ ช่วยมากที่สุด"
   },
   "Your AgeLess age is rising faster than the calendar. Start with %@; it is your strongest lever.": {
-   "en": "Your AgeLess age rises faster than the calendar. Start with %@.",
-   "th": "อายุ AgeLess เพิ่มเร็วกว่าปฏิทิน เริ่มจาก %@"
+   "en": "Your body age rises faster than the calendar. Start with %@.",
+   "th": "อายุ Body age เพิ่มเร็วกว่าปฏิทิน เริ่มจาก %@"
   },
   "Your AgeLess is still settling until it has half a year of data.": {
-   "th": "AgeLess จะนิ่งเมื่อมีข้อมูลครึ่งปี"
+   "th": "Body age จะนิ่งเมื่อมีข้อมูลครึ่งปี",
+   "en": "Your body age is still settling until it has half a year of data."
   },
   "Your Apple Watch as a device": {
    "th": "Apple Watch ในฐานะอุปกรณ์"
@@ -32806,7 +32854,7 @@
    "th": "HRV ต่ำกว่าปกติมา %lld วัน"
   },
   "Your Health data can still come in: import a Health export .zip in Data Sources, or turn on Shortcuts Export to send your strap data to Health.": {
-   "en": "Import a Health .zip in Data Sources, or turn on Shortcuts Export.",
+   "en": "Import a Health .zip in Data and backup, or turn on Shortcuts Export.",
    "th": "นำเข้าไฟล์ Health .zip ในแหล่งข้อมูล หรือเปิดส่งออกผ่านคำสั่งลัด"
   },
   "Your Monday-to-Sunday, read in one glance.": {
@@ -32839,8 +32887,8 @@
    "th": "บันทึกคำตอบใน Journal แล้ว"
   },
   "Your answers stay on this phone. Your own AgeLess replaces them once it has enough nights.": {
-   "en": "Answers stay here until your own AgeLess has enough nights.",
-   "th": "คำตอบอยู่ในเครื่องนี้ AgeLess ของคุณจะมาแทนเมื่อข้อมูลพอ"
+   "en": "Answers stay here until your own body age has enough nights.",
+   "th": "คำตอบอยู่ในเครื่องนี้ Body age ของคุณจะมาแทนเมื่อข้อมูลพอ"
   },
   "Your answers to suggestions": {
    "th": "คำตอบของคุณต่อคำแนะนำ"
@@ -32857,7 +32905,8 @@
    "th": "ก้าวเฉลี่ยต่อวันใน 4 สัปดาห์"
   },
   "Your average heart rate over the whole night, as AgeLess reads it.": {
-   "th": "ชีพจรเฉลี่ยทั้งคืน"
+   "th": "ชีพจรเฉลี่ยทั้งคืน",
+   "en": "Your average heart rate over the whole night, as Body age reads it."
   },
   "Your average heart-rate variability over four weeks.": {
    "th": "HRV เฉลี่ยใน 4 สัปดาห์"
@@ -33085,7 +33134,8 @@
    "th": "สายที่ใช้อยู่"
   },
   "Your current training counts for more in AgeLess than this plan.": {
-   "th": "การฝึกตอนนี้ดีต่อ AgeLess มากกว่าแผนนี้"
+   "th": "การฝึกตอนนี้ดีต่อ Body age มากกว่าแผนนี้",
+   "en": "Your current training counts for more in Body age than this plan."
   },
   "Your daily brief — the coach got in touch": {
    "th": "สรุปประจำวัน โค้ชส่งข้อความมา"
@@ -33226,7 +33276,8 @@
    "th": "บันทึกอาหารของคุณ"
   },
   "Your full Momentum recommendation and feed.": {
-   "th": "คำแนะนำและรายการ Momentum ทั้งหมด"
+   "th": "คำแนะนำและรายการ What matters today ทั้งหมด",
+   "en": "What matters today, in full."
   },
   "Your goal": {
    "th": "เป้าหมายของคุณ"
@@ -33294,7 +33345,7 @@
    "th": "ชีพจรต่อกิโลเมตรของคุณ"
   },
   "Your height is not recorded yet. The Body page is where it goes, along with everything else that has a date.": {
-   "en": "Your height is missing. Add it on the Body page.",
+   "en": "Your height is missing. Add it on the Measurements page.",
    "th": "ยังไม่มีส่วนสูง ใส่ได้ในหน้าร่างกาย"
   },
   "Your history": {
@@ -33500,17 +33551,19 @@
    "th": "ตัวเลข สาย และการทำงานของ Rhova ทั้งหมดบน %@"
   },
   "Your own AgeLess in %lld nights.": {
-   "th": "AgeLess ของคุณในอีก %lld คืน"
+   "th": "Body age ของคุณในอีก %lld คืน"
   },
   "Your own AgeLess needs %@ first.": {
-   "th": "AgeLess ของคุณต้องมี %@ ก่อน"
+   "th": "Body age ของคุณต้องมี %@ ก่อน",
+   "en": "Your own body age needs %@ first."
   },
   "Your own body first; harder variations and more repetitions instead of more weight.": {
    "en": "Bodyweight: harder variations and more reps instead of weight.",
    "th": "ใช้น้ำหนักตัว ท่ายากขึ้นและครั้งมากขึ้นแทนน้ำหนัก"
   },
   "Your own fixed goal. You can change it in Food data.": {
-   "th": "เป้าคงที่ของคุณ เปลี่ยนได้ในข้อมูลอาหาร"
+   "th": "เป้าคงที่ของคุณ เปลี่ยนได้ในข้อมูลอาหาร",
+   "en": "Your own fixed goal. You can change it in Nutrition settings."
   },
   "Your own food.": {
    "th": "อาหารของคุณเอง"
@@ -33641,8 +33694,8 @@
    "th": "เหตุผลของคุณ: “%@”"
   },
   "Your recent habits beat your six-month average, so your AgeLess age is coming down. Your strongest next step: %@.": {
-   "en": "Your AgeLess age is coming down. Strongest next step: %@.",
-   "th": "30 วันล่าสุดดีกว่าเฉลี่ยหกเดือน อายุ AgeLess กำลังลด ต่อไป: %@"
+   "en": "Your body age is coming down. Strongest next step: %@.",
+   "th": "30 วันล่าสุดดีกว่าเฉลี่ยหกเดือน อายุ Body age กำลังลด ต่อไป: %@"
   },
   "Your recent nights have covered your need.": {
    "th": "คืนที่ผ่านมานอนพอแล้ว"
@@ -37551,7 +37604,8 @@
    "th": "ความตึงจังหวะหัวใจ"
   },
   "Move to Inbox": {
-   "th": "ย้ายไปกล่องข้อความ"
+   "th": "ย้ายไปกล่องข้อความ",
+   "en": "Move to Messages"
   },
   "Estimate only: a higher HRV while you breathe slowly usually means your body is switching to rest. It is not a clinical reading; the trend over a session matters more than any single number.": {
    "th": "เป็นค่าประมาณเท่านั้น HRV ที่สูงขึ้นตอนหายใจช้ามักแปลว่าร่างกายกำลังเข้าสู่โหมดพัก ไม่ใช่ผลตรวจทางการแพทย์ ให้ดูแนวโน้มแทนค่าเดี่ยว"
@@ -37569,7 +37623,8 @@
    "th": "วัดตามสั่ง · ชีพจรวันนี้"
   },
   "Once a day, NOOP asks GitHub for the latest version number and puts a note in your Inbox if there's a newer one. Nothing about you is sent, and it never installs anything.": {
-   "th": "วันละครั้ง Rhova จะเช็กเลขเวอร์ชันล่าสุดจาก GitHub และแจ้งในกล่องข้อความถ้ามีรุ่นใหม่ ไม่ส่งข้อมูลของคุณและไม่ติดตั้งเอง"
+   "th": "วันละครั้ง Rhova จะเช็กเลขเวอร์ชันล่าสุดจาก GitHub และแจ้งใน Messages ถ้ามีรุ่นใหม่ ไม่ส่งข้อมูลของคุณและไม่ติดตั้งเอง",
+   "en": "Once a day, Rhova asks GitHub for the latest version number and puts a note in Messages if there's a newer one. Nothing about you is sent, and it never installs anything."
   },
   "The part of your heart rhythm that grows when your body rests. Exact method: HF power.": {
    "th": "ส่วนของจังหวะหัวใจที่เพิ่มขึ้นตอนร่างกายพัก วิธีคำนวณ: HF power"
@@ -37602,10 +37657,12 @@
    "th": "ภาระคาร์ดิโอรวมเวลาออกกำลังกายกับความหนักของหัวใจเป็นค่ารวม โดยเทียบกับคาร์ดิโอล่าสุดของคุณเอง"
   },
   "Inbox": {
-   "th": "กล่องข้อความ"
+   "th": "กล่องข้อความ",
+   "en": "Messages"
   },
   "Inbox, %lld unread": {
-   "th": "กล่องข้อความ ยังไม่อ่าน %lld รายการ"
+   "th": "กล่องข้อความ ยังไม่อ่าน %lld รายการ",
+   "en": "Messages, %lld unread"
   },
   "What cardio load means": {
    "th": "ภาระคาร์ดิโอคืออะไร"
@@ -38514,7 +38571,8 @@
    "th": "เบา, %lld"
   },
   "Energy plan": {
-   "th": "แผนพลังงาน"
+   "th": "แผนพลังงาน",
+   "en": "Calorie goal"
   },
   "Every kind of record as a file you can open, in one ZIP.": {
    "th": "ข้อมูลทุกประเภทเป็นไฟล์ที่เปิดได้ รวมใน ZIP เดียว"
@@ -38700,7 +38758,8 @@
    "th": "บันทึกน้ำ %lld มล. แล้ว วันนี้รวม %lld มล."
   },
   "Logged in your Lab Book: %@ %@%@, %@": {
-   "th": "บันทึกในสมุดแล็บแล้ว: %@ %@%@, %@"
+   "th": "บันทึกในสมุดแล็บแล้ว: %@ %@%@, %@",
+   "en": "Logged in your health records: %@ %@%@, %@"
   },
   "Logged in your journal: %@ %@, %@": {
    "th": "บันทึกในไดอารีแล้ว: %@ %@, %@"
@@ -39840,7 +39899,8 @@
    "th": "%@ เป็นความพร้อม"
   },
   "%@ has kept failing. Open Data sources, intervals.icu to see why.": {
-   "th": "%@ ล้มเหลวติดต่อกัน เปิดแหล่งข้อมูล intervals.icu เพื่อดูสาเหตุ"
+   "th": "%@ ล้มเหลวติดต่อกัน เปิดแหล่งข้อมูล intervals.icu เพื่อดูสาเหตุ",
+   "en": "%@ has kept failing. Open Data and backup, intervals.icu to see why."
   },
   "%lld fetched, %lld skipped": {
    "th": "ดึงมา %lld ข้าม %lld"
@@ -40272,7 +40332,8 @@
    "th": "ตั้งค่าอุปกรณ์ แผน รูปแบบหน้าจอ และข้อมูลของคุณ"
   },
   "Skip this and import Oura's export under Data Sources later.": {
-   "th": "ข้ามขั้นนี้แล้วนำเข้าไฟล์ส่งออก Oura ในหน้าแหล่งข้อมูลทีหลังได้"
+   "th": "ข้ามขั้นนี้แล้วนำเข้าไฟล์ส่งออก Oura ในหน้าแหล่งข้อมูลทีหลังได้",
+   "en": "Skip this and import Oura's export under Data and backup later."
   },
   "Sleep restlessness": {
    "th": "ความกระสับกระส่ายตอนหลับ"
@@ -43556,6 +43617,10 @@
    "th": "จะปลุกคุณตอน %@ ยังไม่รู้ระยะการนอน",
    "new": true
   },
+  "Too little heart rate arrived to tell whether it would have woken you.": {
+   "th": "ชีพจรมาถึงน้อยเกินไป บอกไม่ได้ว่าจะปลุกคุณหรือไม่",
+   "new": true
+  },
   "Would have let you sleep until your alarm.": {
    "th": "จะให้คุณนอนต่อจนถึงเวลาปลุก",
    "new": true
@@ -43655,7 +43720,8 @@
   },
   "The Body page has \"Import a scan\", which reads a PDF or photo on the phone, shows the values to check, then saves them.": {
    "new": true,
-   "th": "หน้าร่างกายมีปุ่ม \"นำเข้าผลสแกน\" อ่านไฟล์ PDF หรือรูปในเครื่อง ให้ตรวจค่าก่อน แล้วจึงบันทึก"
+   "th": "หน้าร่างกายมีปุ่ม \"นำเข้าผลสแกน\" อ่านไฟล์ PDF หรือรูปในเครื่อง ให้ตรวจค่าก่อน แล้วจึงบันทึก",
+   "en": "The Measurements page has \"Import a scan\", which reads a PDF or photo on the phone, shows the values to check, then saves them."
   },
   "What would you like to know?": {
    "new": true,
@@ -43938,12 +44004,14 @@
    "new": true
   },
   "Adds a water counter to the plus menu": {
-   "th": "เพิ่มตัวนับน้ำในเมนูเครื่องหมายบวก",
-   "new": true
+   "th": "เพิ่มตัวนับน้ำในปุ่ม Log",
+   "new": true,
+   "en": "Adds a water counter to Log"
   },
   "A water counter in the plus menu, with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in NOOP are not written back.": {
-   "th": "ตัวนับน้ำในเมนูเครื่องหมายบวก พร้อมเป้าหมายรายวันที่ปรับตามความหนักของวัน และอ่านข้อมูลน้ำจาก Apple Health เมื่ออนุญาต ไม่เขียนกลับ",
-   "new": true
+   "th": "ตัวนับน้ำในปุ่ม Log มีเป้าต่อวันที่เพิ่มตามการออกแรง อ่านน้ำดื่มจาก Apple Health เมื่ออนุญาต น้ำที่บันทึกใน Rhova จะไม่ถูกเขียนกลับไป",
+   "new": true,
+   "en": "A water counter in Log, with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in Rhova are not written back."
   },
   "During the session the strap only buzzes when you leave your heart-rate range. Beta.": {
    "th": "ระหว่างฝึก สายรัดจะสั่นเฉพาะเมื่อชีพจรออกนอกช่วงที่ตั้งไว้ เบตา",
@@ -44082,8 +44150,9 @@
    "new": true
   },
   "AgeLess age reads all your habits together. Fitness age below reads your fitness alone.": {
-   "th": "อายุ AgeLess ดูจากนิสัยทั้งหมดรวมกัน ส่วนอายุฟิตเนสด้านล่างดูจากความฟิตอย่างเดียว",
-   "new": true
+   "th": "อายุ Body age ดูจากนิสัยทั้งหมดรวมกัน ส่วนอายุฟิตเนสด้านล่างดูจากความฟิตอย่างเดียว",
+   "new": true,
+   "en": "Body age reads all your habits together. Fitness age below reads your fitness alone."
   },
   "This week your nights average %@ ms. Your usual range is %@ to %@ ms, the same as the chart above.": {
    "th": "สัปดาห์นี้ค่ากลางคืนเฉลี่ย %@ ms ช่วงปกติของคุณคือ %@ ถึง %@ ms เท่ากับในกราฟด้านบน",
@@ -44131,7 +44200,8 @@
   },
   "Days left out because you already had data: %lld. Their older records stay set aside under Settings > Strap.": {
    "th": "วันที่ข้ามไปเพราะมีข้อมูลแล้ว: %lld ข้อมูลเก่ายังเก็บแยกไว้ที่ การตั้งค่า > สาย",
-   "new": true
+   "new": true,
+   "en": "Days left out because you already had data: %lld. Their older records stay set aside under Settings, Strap and devices."
   },
   "not learned yet": {
    "th": "ยังไม่ได้เรียนรู้",
@@ -44391,7 +44461,8 @@
   },
   "Supports GPX, TCX and FIT workout files from watches and apps. For Hevy, Strong, FitNotes, OpenGym or training plans, open Plans and exercises.": {
    "th": "รองรับไฟล์ออกกำลังกาย GPX, TCX และ FIT จากนาฬิกาหรือแอปอื่น สำหรับ Hevy, Strong, FitNotes, OpenGym หรือแผนการฝึก ให้เปิดที่ แผนและท่าออกกำลังกาย",
-   "new": true
+   "new": true,
+   "en": "Supports GPX, TCX and FIT workout files from watches and apps. For Hevy, Strong, FitNotes, OpenGym or training plans, open Training, Plan."
   },
   "%@, set %lld": {
    "th": "%@ เซตที่ %lld",
@@ -44459,7 +44530,8 @@
   },
   "Plans and exercises": {
    "th": "แผนและท่า",
-   "new": true
+   "new": true,
+   "en": "Training, Plan"
   },
   "Plans, routines, library, import": {
    "th": "แผน รูทีน คลังท่า นำเข้า",
@@ -44670,12 +44742,14 @@
    "new": true
   },
   "AgeLess, small": {
-   "th": "AgeLess แบบเล็ก",
-   "new": true
+   "th": "Body age แบบเล็ก",
+   "new": true,
+   "en": "Body age, small"
   },
   "AgeLess, wide": {
-   "th": "AgeLess แบบกว้าง",
-   "new": true
+   "th": "Body age แบบกว้าง",
+   "new": true,
+   "en": "Body age, wide"
   },
   "Live heart rate, small": {
    "th": "หัวใจสด แบบเล็ก",
@@ -44834,8 +44908,9 @@
    "new": true
   },
   "A water counter in the plus menu, with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in Rhova are not written back.": {
-   "th": "ตัวนับน้ำในเมนูบวก มีเป้าต่อวันที่เพิ่มตามการออกแรง อ่านน้ำดื่มจาก Apple Health เมื่ออนุญาต น้ำที่บันทึกใน Rhova จะไม่ถูกเขียนกลับไป",
-   "new": true
+   "th": "ตัวนับน้ำในปุ่ม Log มีเป้าต่อวันที่เพิ่มตามการออกแรง อ่านน้ำดื่มจาก Apple Health เมื่ออนุญาต น้ำที่บันทึกใน Rhova จะไม่ถูกเขียนกลับไป",
+   "new": true,
+   "en": "A water counter in Log, with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in Rhova are not written back."
   },
   "A water log with a daily goal that grows with your effort. Also reads water from Apple Health when allowed; drinks logged in Rhova are not written back.": {
    "th": "บันทึกน้ำดื่ม มีเป้าต่อวันที่เพิ่มตามการออกแรง อ่านน้ำดื่มจาก Apple Health เมื่ออนุญาต น้ำที่บันทึกใน Rhova จะไม่ถูกเขียนกลับไป",
@@ -45611,6 +45686,684 @@
   },
   "“If you want to go far, go together.”": {
    "th": "“อยากไปได้ไกล ให้ไปด้วยกัน”",
+   "new": true
+  },
+  "About Lab Book": {
+   "en": "About health records"
+  },
+  "AgeLess age %@ · actual %@": {
+   "en": "Body age %@ · actual %@"
+  },
+  "AgeLess: an age from nine measures of sleep, activity and fitness over six months, built on large health studies, with Aging speed and the steps that would help most. Takes Body Age's place on Health. Needs 30 nights of sleep data. A motivation tool, not a medical age. Off by default.": {
+   "en": "Body age: an age from nine measures of sleep, activity and fitness over six months, built on large health studies, with Aging speed and the steps that would help most. Takes Body Age's place on Health. Needs 30 nights of sleep data. A motivation tool, not a medical age. Off by default."
+  },
+  "Also share my patterns & Lab Book": {
+   "en": "Also share my patterns & health records"
+  },
+  "Also share my patterns and Lab Book with the coach": {
+   "en": "Also share my patterns and health records with the coach"
+  },
+  "Connect Hevy first: paste your API key in Data Sources.": {
+   "en": "Connect Hevy first: paste your API key in Data and backup."
+  },
+  "Lab Book is a private notebook, not a medical service. NOOP stores and lines up the numbers you confirm. It can recognise text locally for review, but it doesn't test, diagnose, or advise. Your records never leave %@; there's no account or cloud, so it isn't \"HIPAA-covered.\" Always rely on your doctor or pharmacist to interpret results.": {
+   "en": "Health records is a private notebook, not a medical service. Rhova stores and lines up the numbers you confirm. It can recognise text locally for review, but it doesn't test, diagnose, or advise. Your records never leave %@; there's no account or cloud, so it isn't \"HIPAA-covered.\" Always rely on your doctor or pharmacist to interpret results."
+  },
+  "Momentum uses this for its \"steps to go\" read. Left unset, it compares your day against your own recent normal instead of a target you didn't choose.": {
+   "en": "What matters today uses this for its \"steps to go\" read. Left unset, it compares your day against your own recent normal instead of a target you didn't choose."
+  },
+  "New in Lab: AgeLess": {
+   "en": "New in Lab: Body age"
+  },
+  "No WHOOP? You can still continue. Pair a heart-rate strap (Polar, Wahoo, Coospo, Garmin HRM…) or a gym machine under Devices, or import from WHOOP, Apple Health, Oura, Fitbit, Garmin and more under Data Sources. You can do either any time.": {
+   "en": "No WHOOP? You can still continue. Pair a heart-rate strap (Polar, Wahoo, Coospo, Garmin HRM…) or a gym machine under Devices, or import from WHOOP, Apple Health, Oura, Fitbit, Garmin and more under Data and backup. You can do either any time."
+  },
+  "Nothing imported yet. In Data Sources, choose your Mi Fitness export (a .zip of the Mi Fitness app folder from the Files app) to bring in your steps, heart rate, sleep stages, SpO₂ and stress.": {
+   "en": "Nothing imported yet. In Data and backup, choose your Mi Fitness export (a .zip of the Mi Fitness app folder from the Files app) to bring in your steps, heart rate, sleep stages, SpO₂ and stress."
+  },
+  "Off: only your core metrics are shared, not your patterns or Lab Book.": {
+   "en": "Off: only your core metrics are shared, not your patterns or health records."
+  },
+  "Read the full Lab Book note": {
+   "en": "Read the full health records note"
+  },
+  "Reading and logging caffeine, journal entries and Lab Book markers.": {
+   "en": "Reading and logging caffeine, journal entries and health records."
+  },
+  "Saved %lld reviewed readings to your Lab Book.": {
+   "en": "Saved %lld reviewed readings to your health records."
+  },
+  "To get your Apple Health data in anyway: import a Health export .zip in Data Sources, or turn on Shortcuts Export to feed your strap data into Health without the entitlement. (A build installed from the App Store or signed with a paid Apple Developer account connects directly.)": {
+   "en": "To get your Apple Health data in anyway: import a Health export .zip in Data and backup, or turn on Shortcuts Export to feed your strap data into Health without the entitlement. (A build installed from the App Store or signed with a paid Apple Developer account connects directly.)"
+  },
+  "View Momentum": {
+   "en": "See what matters today"
+  },
+  "What Lab Book is (and isn't)": {
+   "en": "What health records are (and are not)"
+  },
+  "What matters today": {
+   "th": "สิ่งสำคัญวันนี้",
+   "new": true
+  },
+  "Plan for several sports": {
+   "th": "แผนหลายกีฬา",
+   "new": true
+  },
+  "Plan for a race": {
+   "th": "แผนแข่ง",
+   "new": true
+  },
+  "Calories in and out": {
+   "th": "แคลอรีเข้าและออก",
+   "new": true
+  },
+  "Calorie goal": {
+   "th": "เป้าแคลอรี",
+   "new": true
+  },
+  "Nutrition settings": {
+   "th": "ตั้งค่าโภชนาการ",
+   "new": true
+  },
+  "Add sleep": {
+   "th": "เพิ่มการนอน",
+   "new": true
+  },
+  "Breathing exercise": {
+   "th": "ฝึกหายใจ",
+   "new": true
+  },
+  "Body age": {
+   "th": "อายุร่างกาย",
+   "new": true
+  },
+  "What affects your scores": {
+   "th": "อะไรมีผลกับคะแนน",
+   "new": true
+  },
+  "Compare two": {
+   "th": "เทียบสองค่า",
+   "new": true
+  },
+  "Strap actions": {
+   "th": "การทำงานของสาย",
+   "new": true
+  },
+  "Import and export": {
+   "th": "นำเข้าและส่งออก",
+   "new": true
+  },
+  "Where things moved": {
+   "th": "อะไรย้ายไปไหน",
+   "new": true
+  },
+  "What matters today gathers what stands out about you right now, such as a better night or a goal coming closer. It stands at the foot of Today.": {
+   "th": "สิ่งสำคัญวันนี้รวมเรื่องที่เด่นตอนนี้ เช่น คืนที่นอนดีขึ้นหรือเป้าที่ใกล้ถึง อยู่ท้ายหน้า Today",
+   "new": true
+  },
+  "Messages stands beside the date on Today. It shows a number when something new is waiting. Tap it to read letters from the coach and messages from Rhova.": {
+   "th": "ข้อความอยู่ข้างวันที่ในหน้า Today มีตัวเลขเมื่อมีเรื่องใหม่ แตะเพื่ออ่านจดหมายจากโค้ชและข้อความจาก Rhova",
+   "new": true
+  },
+  "Tap Status beside the date on Today, or Sick or injured under Training, to say you are sick, injured or on a break. Rhova then stops pushing you to train and reads your values with that in mind.": {
+   "th": "แตะสถานะข้างวันที่ในหน้า Today หรือป่วยหรือบาดเจ็บในแท็บ Training เพื่อบอกว่าป่วย บาดเจ็บ หรือพัก แล้ว Rhova จะไม่เร่งให้ซ้อมและอ่านค่าโดยคำนึงถึงเรื่องนี้",
+   "new": true
+  },
+  "Tap Log at the top of any tab and choose what to note: a workout, food, water, weight, sleep or your mood.": {
+   "th": "แตะ Log ด้านบนของแท็บไหนก็ได้ แล้วเลือกสิ่งที่จะจด: เวิร์กเอาต์ อาหาร น้ำ น้ำหนัก การนอน หรืออารมณ์",
+   "new": true
+  },
+  "Open Settings, Strap and devices, Battery while the battery pack sits on the strap. Its charge stands beside the strap's own, and appears a few minutes after the pack is attached.": {
+   "th": "เปิดตั้งค่า สายและอุปกรณ์ แบตเตอรี่ ตอนที่แบตเสริมอยู่บนสาย ระดับแบตเสริมจะอยู่ข้างของสาย และขึ้นหลังติดไม่กี่นาที",
+   "new": true
+  },
+  "Make sure Bluetooth is on and the strap has charge, then open Settings, Strap and devices, Devices and tap Connect. If no other app is holding the strap, it usually connects within a minute.": {
+   "th": "เช็คว่าเปิดบลูทูธและสายมีแบต แล้วเปิดตั้งค่า สายและอุปกรณ์ อุปกรณ์ แตะเชื่อมต่อ ถ้าไม่มีแอปอื่นจับสายอยู่ มักต่อได้ในหนึ่งนาที",
+   "new": true
+  },
+  "Open Sleep and choose Tonight: Bedtime reminder names the time to be in bed for a full night, and the row Next on Today names it too. It counts back from the wake time of your alarm. The Sleep ring only explains last night.": {
+   "th": "เปิด Sleep แล้วเลือกคืนนี้: เตือนเข้านอนบอกเวลาที่ควรเข้านอนให้ครบคืน และช่องถัดไปในหน้า Today ก็บอก โดยนับถอยจากเวลาปลุก วงแหวนการนอนบอกแค่คืนที่แล้ว",
+   "new": true
+  },
+  "Open Sleep and choose Tonight. The switch turns the alarm on, the row Alarm under it sets the time and days. The strap buzzes at that time; it does not look for light sleep. Light sleep wake test on the Alarm page checks at night whether your phone could do that.": {
+   "th": "เปิด Sleep แล้วเลือกคืนนี้ สวิตช์ใช้เปิดนาฬิกาปลุก แถวนาฬิกาปลุกข้างใต้ใช้ตั้งเวลาและวัน สายสั่นตามเวลานั้น ไม่ได้หาช่วงหลับตื้น ส่วนการทดสอบปลุกตอนหลับตื้นในหน้านาฬิกาปลุกจะเช็คตอนกลางคืนว่ามือถือทำได้ไหม",
+   "new": true
+  },
+  "Open Health, Measurements. \"Import a scan\" there reads a PDF or photo on the phone, shows the values to check, then saves them.": {
+   "th": "เปิด Health รอบวัด แล้วใช้ \"Import a scan\" อ่าน PDF หรือรูปในเครื่อง แสดงค่าให้ตรวจ แล้วบันทึก",
+   "new": true
+  },
+  "Open Training and tap Start on today's workout, or tap Log and choose Start workout. Your strap records heart rate and strain while you train.": {
+   "th": "เปิด Training แล้วแตะเริ่มที่เวิร์กเอาต์วันนี้ หรือแตะ Log แล้วเลือกเริ่มเวิร์กเอาต์ สายจะบันทึกชีพจรและความหนักระหว่างซ้อม",
+   "new": true
+  },
+  "Open Settings, Data and backup, and connect Apple Health or Hevy. Workouts recorded there then show up in Rhova by themselves. A single file goes through Training, Plan, Import and export.": {
+   "th": "เปิดตั้งค่า ข้อมูลและสำรอง แล้วเชื่อม Apple Health หรือ Hevy เวิร์กเอาต์จากที่นั่นจะเข้ามาเอง ถ้าเป็นไฟล์เดียวให้ไปที่ Training แผน นำเข้าและส่งออก",
+   "new": true
+  },
+  "Open Goals at the foot of Today and choose what you want to reach, such as a weight, more strength days or better sleep. Rhova shows each day how close you are.": {
+   "th": "เปิดเป้าหมายท้ายหน้า Today แล้วเลือกสิ่งที่อยากไปถึง เช่น น้ำหนัก วันเวทมากขึ้น หรือนอนดีขึ้น Rhova จะบอกทุกวันว่าใกล้แค่ไหน",
+   "new": true
+  },
+  "The coach needs a key from an AI provider. Add it in Settings, Coach settings, then tap Coach at the top of any tab and ask what you like.": {
+   "th": "โค้ชต้องใช้ key จากผู้ให้บริการ AI ใส่ในตั้งค่า ตั้งค่าโค้ช แล้วแตะ Coach ด้านบนของแท็บไหนก็ได้เพื่อถาม",
+   "new": true
+  },
+  "Everything Rhova stores stays on this phone. Choose a backup folder in Settings, Data and backup, so a lost or new phone does not mean lost data.": {
+   "th": "ทุกอย่างที่ Rhova เก็บอยู่ในเครื่องนี้ เลือกโฟลเดอร์สำรองในตั้งค่า ข้อมูลและสำรอง เพื่อไม่ให้ข้อมูลหายเมื่อเครื่องหายหรือเปลี่ยนเครื่อง",
+   "new": true
+  },
+  "Open Settings, Data and backup, to bring in your past from a WHOOP export, Apple Health and other apps. Rhova then has your history from the first day.": {
+   "th": "เปิดตั้งค่า ข้อมูลและสำรอง เพื่อนำข้อมูลเก่าจากไฟล์ WHOOP, Apple Health และแอปอื่นเข้ามา Rhova จะมีประวัติตั้งแต่วันแรก",
+   "new": true
+  },
+  "When something goes wrong, open Settings, Help and about, and export the strap log. It helps find the cause.": {
+   "th": "ถ้ามีอะไรผิดปกติ เปิดตั้งค่า ช่วยเหลือและเกี่ยวกับ แล้วส่งออกบันทึกของสาย จะช่วยหาสาเหตุ",
+   "new": true
+  },
+  "Every tab has the same four buttons at the top: Search, Log, Coach and Settings. Search lists every page before you type, and old names still find it.": {
+   "th": "ทุกแท็บมีสี่ปุ่มเหมือนกันด้านบน: Search, Log, Coach และ Settings ส่วน Search แสดงทุกหน้าก่อนพิมพ์ และชื่อเก่าก็ยังค้นเจอ",
+   "new": true
+  },
+  "Bell: Messages, beside the date on Today.": {
+   "th": "กระดิ่ง: ข้อความ ข้างวันที่ในหน้า Today",
+   "new": true
+  },
+  "Profile photo: Settings, one level, on every tab.": {
+   "th": "รูปโปรไฟล์: ตั้งค่า ชั้นเดียว มีทุกแท็บ",
+   "new": true
+  },
+  "Momentum: What matters today, at the foot of Today, with Day log, Journal and Goals.": {
+   "th": "Momentum: สิ่งสำคัญวันนี้ ท้ายหน้า Today อยู่กับบันทึกของวัน สมุดบันทึก และเป้าหมาย",
+   "new": true
+  },
+  "Plans, routines, exercises, programs: Training, Plan.": {
+   "th": "แผน รูทีน ท่า โปรแกรม: Training แผน",
+   "new": true
+  },
+  "Strength, muscles, cardio, load, fitness: Training, Progress.": {
+   "th": "ความแข็งแรง กล้ามเนื้อ คาร์ดิโอ ภาระ ความฟิต: Training ความคืบหน้า",
+   "new": true
+  },
+  "Energy and Energy plan: Calories in and out, and Calorie goal, under Nutrition.": {
+   "th": "Energy และ Energy plan: แคลอรีเข้าและออก กับเป้าแคลอรี ในแท็บ Nutrition",
+   "new": true
+  },
+  "Alarms and Night test: Sleep, Tonight, Alarm. The test is called Light sleep wake test.": {
+   "th": "Alarms และ Night test: Sleep คืนนี้ นาฬิกาปลุก การทดสอบชื่อทดสอบปลุกตอนหลับตื้น",
+   "new": true
+  },
+  "Live readings, the day's heart rate and the rhythm: Heart rate, under Health.": {
+   "th": "ค่าสด ชีพจรของวัน และจังหวะหัวใจ: ชีพจร ในแท็บ Health",
+   "new": true
+  },
+  "AgeLess: Body age. What works: What affects your scores. Both under Health.": {
+   "th": "AgeLess: อายุร่างกาย ส่วน What works: อะไรมีผลกับคะแนน อยู่ใน Health ทั้งคู่",
+   "new": true
+  },
+  "All metrics and Compare: at the foot of Trends, under Health.": {
+   "th": "ค่าทั้งหมดและเทียบสองค่า: ท้ายหน้าแนวโน้ม ในแท็บ Health",
+   "new": true
+  },
+  "What Rhova learned": {
+   "th": "สิ่งที่ Rhova เรียนรู้",
+   "new": true
+  },
+  "The same patterns in words, and what to do with them": {
+   "th": "รูปแบบเดียวกันเป็นคำพูด และเอาไปใช้ยังไง",
+   "new": true
+  },
+  "Past workout": {
+   "th": "เวิร์กเอาต์ที่ทำไปแล้ว",
+   "new": true
+  },
+  "Light sleep wake test": {
+   "th": "ทดสอบปลุกตอนหลับตื้น",
+   "new": true
+  },
+  "The alarm is off, so there is nothing to test tonight. Turn it on in Sleep, Tonight.": {
+   "th": "นาฬิกาปลุกปิดอยู่ คืนนี้เลยไม่มีอะไรให้ทดสอบ เปิดได้ที่ Sleep คืนนี้",
+   "new": true
+  },
+  "Mark it yourself": {
+   "th": "กดบอกเอง",
+   "new": true
+  },
+  "Rings on your Apple Watch, as a plain alarm": {
+   "th": "ดังบน Apple Watch เป็นนาฬิกาปลุกธรรมดา",
+   "new": true
+  },
+  "Buzzes on your wrist even if Rhova is closed": {
+   "th": "สั่นที่ข้อมือแม้ปิด Rhova อยู่",
+   "new": true
+  },
+  "The alarm follows your phone's alarm instead": {
+   "th": "นาฬิกาปลุกตามของมือถือแทน",
+   "new": true
+  },
+  "Wake in light sleep": {
+   "th": "ปลุกตอนหลับตื้น",
+   "new": true
+  },
+  "This works on many 5.0 and MG straps but is not certain yet, so keep a second alarm for anything you cannot miss.": {
+   "th": "ใช้ได้กับสาย 5.0 และ MG หลายเส้นแต่ยังไม่แน่นอน เรื่องที่พลาดไม่ได้ให้ตั้งปลุกอีกตัวไว้ด้วย",
+   "new": true
+  },
+  "Checks at night if your strap can do it": {
+   "th": "เช็คตอนกลางคืนว่าสายทำได้ไหม",
+   "new": true
+  },
+  "Needs the alarm on": {
+   "th": "ต้องเปิดนาฬิกาปลุก",
+   "new": true
+  },
+  "Phone rings too": {
+   "th": "มือถือดังด้วย",
+   "new": true
+  },
+  "What you drank, and your goal": {
+   "th": "ดื่มไปเท่าไร และเป้าของคุณ",
+   "new": true
+  },
+  "Eaten and burned, hour by hour": {
+   "th": "กินและเผาผลาญ รายชั่วโมง",
+   "new": true
+  },
+  "How much to eat for your weight goal": {
+   "th": "ควรกินเท่าไรตามเป้าน้ำหนัก",
+   "new": true
+  },
+  "Sick, injured or on a break": {
+   "th": "ป่วย บาดเจ็บ หรือพัก",
+   "new": true
+  },
+  "Messages %lld": {
+   "th": "ข้อความ %lld",
+   "new": true
+  },
+  "The day, live now, and beat to beat": {
+   "th": "ทั้งวัน สดตอนนี้ และทีละจังหวะ",
+   "new": true
+  },
+  "Trend and goal": {
+   "th": "แนวโน้มและเป้า",
+   "new": true
+  },
+  "Body fat, waist and more": {
+   "th": "ไขมัน รอบเอว และอื่น ๆ",
+   "new": true
+  },
+  "body fat": {
+   "th": "ไขมัน",
+   "new": true
+  },
+  "Calm and tense hours": {
+   "th": "ชั่วโมงที่สงบและตึง",
+   "new": true
+  },
+  "Not yet today": {
+   "th": "วันนี้ยังไม่ได้จด",
+   "new": true
+  },
+  "Guided, as long as you like": {
+   "th": "มีคนนำ นานเท่าที่อยากทำ",
+   "new": true
+  },
+  "Change today": {
+   "th": "แก้ของวันนี้",
+   "new": true
+  },
+  "Every measure over months": {
+   "th": "ทุกค่าในหลายเดือน",
+   "new": true
+  },
+  "Your last week in one page": {
+   "th": "สัปดาห์ที่แล้วในหน้าเดียว",
+   "new": true
+  },
+  "Habits on better and worse days": {
+   "th": "นิสัยในวันที่ดีและแย่",
+   "new": true
+  },
+  "Against your real age": {
+   "th": "เทียบกับอายุจริง",
+   "new": true
+  },
+  "Food and drink": {
+   "th": "อาหารและเครื่องดื่ม",
+   "new": true
+  },
+  "Blood test": {
+   "th": "ผลเลือด",
+   "new": true
+  },
+  "Sleep and journal": {
+   "th": "การนอนและสมุดบันทึก",
+   "new": true
+  },
+  "Log something": {
+   "th": "จดอะไรดี",
+   "new": true
+  },
+  "Again: %@": {
+   "th": "อีกครั้ง: %@",
+   "new": true
+  },
+  "Journal sets": {
+   "th": "ชุดคำถามบันทึก",
+   "new": true
+  },
+  "%@ today": {
+   "th": "วันนี้ %@",
+   "new": true
+  },
+  "Level, time left and charging": {
+   "th": "ระดับ เวลาที่เหลือ และการชาร์จ",
+   "new": true
+  },
+  "Workouts and wellness, both ways": {
+   "th": "เวิร์กเอาต์และสุขภาพ ไปและกลับ",
+   "new": true
+  },
+  "What is stored, export everything, delete": {
+   "th": "เก็บอะไรไว้ ส่งออกทั้งหมด ลบ",
+   "new": true
+  },
+  "Data and backup": {
+   "th": "ข้อมูลและสำรอง",
+   "new": true
+  },
+  "Which device or import each value came from": {
+   "th": "แต่ละค่ามาจากอุปกรณ์หรือไฟล์ไหน",
+   "new": true
+  },
+  "How scores are worked out": {
+   "th": "คะแนนคิดมายังไง",
+   "new": true
+  },
+  "Sleep settings": {
+   "th": "ตั้งค่าการนอน",
+   "new": true
+  },
+  "Age, height, heart rate zones": {
+   "th": "อายุ ส่วนสูง โซนชีพจร",
+   "new": true
+  },
+  "Connection, battery, watch and other devices": {
+   "th": "การเชื่อมต่อ แบตเตอรี่ นาฬิกา และอุปกรณ์อื่น",
+   "new": true
+  },
+  "What may buzz you, and when": {
+   "th": "อะไรเตือนได้ และเมื่อไร",
+   "new": true
+  },
+  "Name, model and tone": {
+   "th": "ชื่อ โมเดล และน้ำเสียง",
+   "new": true
+  },
+  "Log by voice": {
+   "th": "จดด้วยเสียง",
+   "new": true
+  },
+  "Colours, units, text": {
+   "th": "สี หน่วย ตัวอักษร",
+   "new": true
+  },
+  "Targets, food sources, reminders": {
+   "th": "เป้า แหล่งอาหาร การเตือน",
+   "new": true
+  },
+  "Sleep need and naps": {
+   "th": "ชั่วโมงที่ต้องนอนและงีบ",
+   "new": true
+  },
+  "Apple Health, backup, export, delete": {
+   "th": "Apple Health สำรอง ส่งออก ลบ",
+   "new": true
+  },
+  "Recovery, strain and sleep": {
+   "th": "การฟื้นตัว ความหนัก และการนอน",
+   "new": true
+  },
+  "Guides, reporting a problem and version": {
+   "th": "คู่มือ แจ้งปัญหา และเวอร์ชัน",
+   "new": true
+  },
+  "What your scores are made of": {
+   "th": "คะแนนมาจากอะไร",
+   "new": true
+  },
+  "Search every page and setting": {
+   "th": "ค้นทุกหน้าและทุกตั้งค่า",
+   "new": true
+  },
+  "Your nights": {
+   "th": "คืนของคุณ",
+   "new": true
+  },
+  "Off, bed at %@": {
+   "th": "ปิดอยู่ เข้านอน %@",
+   "new": true
+  },
+  "%@, for bed at %@": {
+   "th": "%1$@ เพื่อเข้านอน %2$@",
+   "new": true
+  },
+  "Bedtime reminder": {
+   "th": "เตือนเข้านอน",
+   "new": true
+  },
+  "You need %@": {
+   "th": "ต้องนอน %@",
+   "new": true
+  },
+  "On your Apple Watch": {
+   "th": "บน Apple Watch",
+   "new": true
+  },
+  "Time, days, sound, light sleep test": {
+   "th": "เวลา วัน เสียง ทดสอบหลับตื้น",
+   "new": true
+  },
+  "Learned from your nights": {
+   "th": "เรียนรู้จากคืนของคุณ",
+   "new": true
+  },
+  "A usual value until Rhova has learned yours": {
+   "th": "ค่าทั่วไปจนกว่า Rhova จะรู้ของคุณ",
+   "new": true
+  },
+  "A found nap asks on Today": {
+   "th": "เจองีบแล้วจะถามในหน้า Today",
+   "new": true
+  },
+  "Your log and goals": {
+   "th": "บันทึกและเป้าของคุณ",
+   "new": true
+  },
+  "Everything you logged today": {
+   "th": "ทุกอย่างที่จดวันนี้",
+   "new": true
+  },
+  "Your habits": {
+   "th": "นิสัยของคุณ",
+   "new": true
+  },
+  "on track": {
+   "th": "ตามแผน",
+   "new": true
+  },
+  "%lld to answer": {
+   "th": "รอตอบ %lld",
+   "new": true
+  },
+  "Alarm off": {
+   "th": "นาฬิกาปลุกปิดอยู่",
+   "new": true
+  },
+  "Opens the plan": {
+   "th": "เปิดแผน",
+   "new": true
+  },
+  "Start another workout": {
+   "th": "เริ่มเวิร์กเอาต์อื่น",
+   "new": true
+  },
+  "Empty, a routine, a run or a ride": {
+   "th": "เปล่า รูทีน วิ่ง หรือปั่น",
+   "new": true
+  },
+  "Add one you already did": {
+   "th": "เพิ่มอันที่ทำไปแล้ว",
+   "new": true
+  },
+  "Sick or injured": {
+   "th": "ป่วยหรือบาดเจ็บ",
+   "new": true
+  },
+  "Lighter training, or a day off": {
+   "th": "ซ้อมเบาลง หรือพักหนึ่งวัน",
+   "new": true
+  },
+  "So far this week": {
+   "th": "สัปดาห์นี้จนถึงตอนนี้",
+   "new": true
+  },
+  "Progress by area": {
+   "th": "ความคืบหน้าแต่ละด้าน",
+   "new": true
+  },
+  "Look back, edit or delete": {
+   "th": "ดูย้อน แก้ หรือลบ",
+   "new": true
+  },
+  "Records and volume": {
+   "th": "สถิติและปริมาณ",
+   "new": true
+  },
+  "What you train most": {
+   "th": "ฝึกส่วนไหนมากสุด",
+   "new": true
+  },
+  "Too much or too little": {
+   "th": "มากไปหรือน้อยไป",
+   "new": true
+  },
+  "One by one, over any time": {
+   "th": "ทีละค่า ช่วงเวลาไหนก็ได้",
+   "new": true
+  },
+  "Two measures side by side": {
+   "th": "สองค่าเทียบกัน",
+   "new": true
+  },
+  "Change this day": {
+   "th": "แก้วันนี้",
+   "new": true
+  },
+  "Tap a day to change it": {
+   "th": "แตะวันเพื่อแก้",
+   "new": true
+  },
+  "Day by day, done and planned": {
+   "th": "รายวัน ทำแล้วและวางไว้",
+   "new": true
+  },
+  "Which routine on which weekday": {
+   "th": "รูทีนไหนวันไหน",
+   "new": true
+  },
+  "Empty routine": {
+   "th": "รูทีนเปล่า",
+   "new": true
+  },
+  "Empty or from a template": {
+   "th": "เปล่าหรือจากแบบสำเร็จ",
+   "new": true
+  },
+  "Exercises and programs": {
+   "th": "ท่าและโปรแกรม",
+   "new": true
+  },
+  "Look up or create one": {
+   "th": "ค้นหาหรือสร้างเอง",
+   "new": true
+  },
+  "In use, paused and ready-made": {
+   "th": "ใช้อยู่ พักไว้ และสำเร็จรูป",
+   "new": true
+  },
+  "in use": {
+   "th": "ใช้อยู่",
+   "new": true
+  },
+  "Your plan, other apps and watch files": {
+   "th": "แผนของคุณ แอปอื่น และไฟล์นาฬิกา",
+   "new": true
+  },
+  "From your goal, days and equipment": {
+   "th": "จากเป้า จำนวนวัน และอุปกรณ์",
+   "new": true
+  },
+  "Proven programs to start from": {
+   "th": "โปรแกรมที่พิสูจน์แล้วให้เริ่ม",
+   "new": true
+  },
+  "Fill it with your own routines": {
+   "th": "ใส่รูทีนของคุณเอง",
+   "new": true
+  },
+  "A file another phone can import": {
+   "th": "ไฟล์ที่เครื่องอื่นนำเข้าได้",
+   "new": true
+  },
+  "To print or to read": {
+   "th": "ไว้พิมพ์หรืออ่าน",
+   "new": true
+  },
+  "Import plans and routines": {
+   "th": "นำเข้าแผนและรูทีน",
+   "new": true
+  },
+  "A plan file shared from this app": {
+   "th": "ไฟล์แผนที่แชร์จากแอปนี้",
+   "new": true
+  },
+  "Read from your Hevy account": {
+   "th": "อ่านจากบัญชี Hevy ของคุณ",
+   "new": true
+  },
+  "An OpenGym plan file": {
+   "th": "ไฟล์แผน OpenGym",
+   "new": true
+  },
+  "Import past workouts": {
+   "th": "นำเข้าเวิร์กเอาต์เก่า",
+   "new": true
+  },
+  "A CSV file with your sets": {
+   "th": "ไฟล์ CSV ที่มีเซตของคุณ",
+   "new": true
+  },
+  "Not started": {
+   "th": "ยังไม่เริ่ม",
+   "new": true
+  },
+  "All changes": {
+   "th": "การเปลี่ยนแปลงทั้งหมด",
+   "new": true
+  },
+  "Your calories and macros come from your diet plan.": {
+   "th": "แคลอรีและสารอาหารมาจากแผนอาหารของคุณ",
+   "new": true
+  },
+  "By formula, by strap and by scale": {
+   "th": "จากสูตร จากสาย และจากตาชั่ง",
+   "new": true
+  },
+  "Your best and history for each": {
+   "th": "สถิติดีที่สุดและประวัติของแต่ละท่า",
    "new": true
   }
  },

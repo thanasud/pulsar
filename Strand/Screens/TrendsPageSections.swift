@@ -288,7 +288,7 @@ struct TrendsChangesSection: View {
         VStack(spacing: 0) {
             Button { withAnimation(StrandMotion.interactive) { showsAll.toggle() } } label: {
                 HStack {
-                    Text("All measures").font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary)
+                    Text("All changes").font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary)
                     Spacer()
                     Image(systemName: "chevron.down").font(StrandFont.footnote.weight(.semibold))
                         .foregroundStyle(StrandPalette.textTertiary)

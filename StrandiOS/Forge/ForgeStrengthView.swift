@@ -6,7 +6,7 @@ import StrandTraining
 import WhoopStore
 
 /// The redesign's Strength page (prototype board "StrengthHub"): the next planned routine ready to start,
-/// weekly volume, the latest sessions and the way into routines, muscles and the full strength analysis.
+/// weekly volume, the latest sessions and the way into the exercises and the full strength analysis.
 /// Every number comes from the same `StrengthModel` the shipped Strength screen reads; that screen stays
 /// one row away, so nothing it shows is lost.
 struct ForgeStrengthView: View {
@@ -26,6 +26,14 @@ struct ForgeStrengthView: View {
                 ForgeDetailHeader(overline: nil, title: String(localized: "Strength"),
                                   scrolledPast: $scrolledPast, picture: PagePicture(symbol: "dumbbell.fill", accent: "flame.fill", tint: ForgeColor.trainingData))
                 nextUp
+                // Someone who wants "my bench press" looks here, so the exercises stand on the first screen.
+                ForgeGroup {
+                    NavigationLink(value: ForgeRoute.exercises) {
+                        ForgeRow(systemImage: AppPages.ID.exercises.symbol, tint: ForgeColor.trainingAccent,
+                                 title: AppPages.title(.exercises), subtitle: String(localized: "Your best and history for each"))
+                    }
+                }
+                .buttonStyle(.plain)
                 StrengthOffersCard(model: round)
                 if let week = round.cards?.week, !week.rows.isEmpty { StrengthWeekCard(week: week) }
                 if model.loaded {
@@ -86,7 +94,7 @@ struct ForgeStrengthView: View {
             }
             .forgeCard(radius: ForgeRadius.card, padding: 16)
         } else if hub.loaded {
-            NavigationLink(value: MoreDestination.training) {
+            NavigationLink(value: ForgeRoute.routines) {
                 ForgeRow(systemImage: "calendar.badge.plus", tint: ForgeColor.trainingAccent, title: String(localized: "Plan a strength day"),
                          subtitle: String(localized: "Pick routines for the days you train"))
                     .forgeCard(radius: ForgeRadius.card, padding: 0)
@@ -182,22 +190,12 @@ struct ForgeStrengthView: View {
         return parts.joined(separator: " · ")
     }
 
-    // MARK: Plan and library
+    // MARK: More
 
     private var library: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForgeSectionTitle(title: "Plan and library")
+            ForgeSectionTitle(title: "More")
             ForgeGroup {
-                NavigationLink(value: MoreDestination.training) {
-                    ForgeRow(systemImage: "calendar", tint: ForgeColor.trainingAccent, title: String(localized: "Routines and exercises"),
-                             subtitle: hub.loaded ? String(localized: "\(hub.plan.routines.count) routines") : nil)
-                }
-                ForgeRowDivider()
-                NavigationLink(value: ForgeRoute.muscles) {
-                    ForgeRow(systemImage: "figure.strengthtraining.traditional", tint: ForgeColor.trainingAccent,
-                             title: String(localized: "Muscles"), subtitle: String(localized: "Balance, fatigue and strength on a body map"))
-                }
-                ForgeRowDivider()
                 NavigationLink(value: ForgeRoute.enduranceStrength) {
                     ForgeRow(systemImage: "figure.run", tint: ForgeColor.trainingAccent, title: String(localized: "Strength for endurance"),
                              subtitle: String(localized: "For runners and cyclists, up to the race"))

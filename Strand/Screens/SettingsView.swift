@@ -508,7 +508,7 @@ struct SettingsPageContent: View, Equatable {
         case .scoringGuide:
             #if os(iOS)
             if NoopVisualStyle.skin == .forge {
-                NavigationStack { ForgeHowScoresView(onClose: dismissPresentedSheet) }
+                NavigationStack { ForgeHowScoresView() }
             } else {
                 ScoringGuideView(onClose: dismissPresentedSheet)
             }

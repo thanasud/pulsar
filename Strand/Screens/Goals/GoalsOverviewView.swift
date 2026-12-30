@@ -25,7 +25,7 @@ struct GoalsOverviewScreen: View {
     @State private var showIntro = false
 
     var body: some View {
-        ScreenScaffold(title: "My goals",
+        ScreenScaffold(title: NoopVisualStyle.skin == .forge ? "Goals" : "My goals",
                        onRefresh: { await GoalTrackingStore.shared.refresh(repo: repo) },
                        topBackground: liquidScaffoldSky(),
                        pinnedHeader: AnyView(GoalsFilterBar()),

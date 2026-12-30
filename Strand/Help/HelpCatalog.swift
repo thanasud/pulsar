@@ -10,6 +10,10 @@ import Foundation
 ///
 /// Analysis migration required: no. Presentation only.
 enum HelpTopic: String, CaseIterable, Codable, Sendable {
+    #if os(iOS)
+    // The menus of 13.8.0 are the iPhone's, so this stays out of the shared core and the Mac.
+    case movedMenus
+    #endif
     // Today
     case editTiles, arrangePages, rings, todayAdvice, momentum, bell, status, logEntry
     // Strap
@@ -44,6 +48,9 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
 
     var section: Section {
         switch self {
+        #if os(iOS)
+        case .movedMenus: return .today
+        #endif
         case .editTiles, .arrangePages, .rings, .todayAdvice, .momentum, .bell, .status, .logEntry: return .today
         case .strapWearCharge, .packCharge, .strapNotConnecting, .whoopApp: return .strap
         case .firstDays, .bedtime, .wakeAlarm, .fixNight, .hrvRestingHR: return .values
@@ -57,7 +64,13 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
     }
 
     var title: String {
+        #if os(iOS)
+        if let own = iPhoneTitle { return own }
+        #endif
         switch self {
+        #if os(iOS)
+        case .movedMenus: return String(localized: "Where things moved")
+        #endif
         case .editTiles: return String(localized: "Change your Today tiles")
         case .arrangePages: return String(localized: "Arrange Sleep, Training and Health")
         case .rings: return String(localized: "What Charge, Rest and Effort tell you")
@@ -90,7 +103,13 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
 
     /// One or two sentences: where it is and how it goes, in plain words.
     var body: String {
+        #if os(iOS)
+        if let own = iPhoneBody { return own }
+        #endif
         switch self {
+        #if os(iOS)
+        case .movedMenus: return Self.movedMenusText
+        #endif
         case .editTiles:
             return String(localized: "Hold any tile on Today until the page switches to editing. Drag tiles to move them, use the corner buttons to resize or remove one. Add more with Add a widget.")
         case .arrangePages:
@@ -146,9 +165,77 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    #if os(iOS)
+    /// The words for places that have another name on the iPhone since 13.8.0. Every other topic keeps the shared text.
+    private var iPhoneTitle: String? {
+        switch self {
+        case .momentum: return String(localized: "What matters today")
+        case .bell: return String(localized: "Your messages")
+        default: return nil
+        }
+    }
+
+    private var iPhoneBody: String? {
+        switch self {
+        case .momentum:
+            return String(localized: "What matters today gathers what stands out about you right now, such as a better night or a goal coming closer. It stands at the foot of Today.")
+        case .bell:
+            return String(localized: "Messages stands beside the date on Today. It shows a number when something new is waiting. Tap it to read letters from the coach and messages from Rhova.")
+        case .status:
+            return String(localized: "Tap Status beside the date on Today, or Sick or injured under Training, to say you are sick, injured or on a break. Rhova then stops pushing you to train and reads your values with that in mind.")
+        case .logEntry:
+            return String(localized: "Tap Log at the top of any tab and choose what to note: a workout, food, water, weight, sleep or your mood.")
+        case .packCharge:
+            return String(localized: "Open Settings, Strap and devices, Battery while the battery pack sits on the strap. Its charge stands beside the strap's own, and appears a few minutes after the pack is attached.")
+        case .strapNotConnecting:
+            return String(localized: "Make sure Bluetooth is on and the strap has charge, then open Settings, Strap and devices, Devices and tap Connect. If no other app is holding the strap, it usually connects within a minute.")
+        case .bedtime:
+            return String(localized: "Open Sleep and choose Tonight: Bedtime reminder names the time to be in bed for a full night, and the row Next on Today names it too. It counts back from the wake time of your alarm. The Sleep ring only explains last night.")
+        case .wakeAlarm:
+            return String(localized: "Open Sleep and choose Tonight. The switch turns the alarm on, the row Alarm under it sets the time and days. The strap buzzes at that time; it does not look for light sleep. Light sleep wake test on the Alarm page checks at night whether your phone could do that.")
+        case .bodyScan:
+            return String(localized: "Open Health, Measurements. \"Import a scan\" there reads a PDF or photo on the phone, shows the values to check, then saves them.")
+        case .startWorkout:
+            return String(localized: "Open Training and tap Start on today's workout, or tap Log and choose Start workout. Your strap records heart rate and strain while you train.")
+        case .importWorkouts:
+            return String(localized: "Open Settings, Data and backup, and connect Apple Health or Hevy. Workouts recorded there then show up in Rhova by themselves. A single file goes through Training, Plan, Import and export.")
+        case .setGoal:
+            return String(localized: "Open Goals at the foot of Today and choose what you want to reach, such as a weight, more strength days or better sleep. Rhova shows each day how close you are.")
+        case .coach:
+            return String(localized: "The coach needs a key from an AI provider. Add it in Settings, Coach settings, then tap Coach at the top of any tab and ask what you like.")
+        case .backup:
+            return String(localized: "Everything Rhova stores stays on this phone. Choose a backup folder in Settings, Data and backup, so a lost or new phone does not mean lost data.")
+        case .importHistory:
+            return String(localized: "Open Settings, Data and backup, to bring in your past from a WHOOP export, Apple Health and other apps. Rhova then has your history from the first day.")
+        case .reportProblem:
+            return String(localized: "When something goes wrong, open Settings, Help and about, and export the strap log. It helps find the cause.")
+        default: return nil
+        }
+    }
+
+    /// Old place, new place, one line each. Also a page of What's new.
+    static var movedMenusText: String {
+        [String(localized: "Every tab has the same four buttons at the top: Search, Log, Coach and Settings. Search lists every page before you type, and old names still find it."),
+         String(localized: "Bell: Messages, beside the date on Today."),
+         String(localized: "Profile photo: Settings, one level, on every tab."),
+         String(localized: "Momentum: What matters today, at the foot of Today, with Day log, Journal and Goals."),
+         String(localized: "Plans, routines, exercises, programs: Training, Plan."),
+         String(localized: "Strength, muscles, cardio, load, fitness: Training, Progress."),
+         String(localized: "Energy and Energy plan: Calories in and out, and Calorie goal, under Nutrition."),
+         String(localized: "Alarms and Night test: Sleep, Tonight, Alarm. The test is called Light sleep wake test."),
+         String(localized: "Live readings, the day's heart rate and the rhythm: Heart rate, under Health."),
+         String(localized: "AgeLess: Body age. What works: What affects your scores. Both under Health."),
+         String(localized: "All metrics and Compare: at the foot of Trends, under Health.")]
+            .joined(separator: "\n\n")
+    }
+    #endif
+
     /// A symbol for the row. SF Symbols on Apple; Android maps the same names to its own icons.
     var symbol: String {
         switch self {
+        #if os(iOS)
+        case .movedMenus: return "arrow.triangle.branch"
+        #endif
         case .editTiles: return "square.grid.2x2"
         case .arrangePages: return "hand.tap"
         case .rings: return "circle.circle"
@@ -182,6 +269,9 @@ enum HelpTopic: String, CaseIterable, Codable, Sendable {
     /// Where "Show me" leads, or nil when the topic is a piece of advice with no place of its own.
     var target: HelpTarget? {
         switch self {
+        #if os(iOS)
+        case .movedMenus: return nil
+        #endif
         case .editTiles: return .todayEdit
         case .rings, .todayAdvice, .firstDays: return .today
         case .momentum: return .momentum
@@ -260,6 +350,19 @@ enum HelpCatalog {
     static var pagesBlock: String {
         let switches = AppPages.Switches()
         var lines = [String(localized: "PAGES")]
+        #if os(iOS)
+        // On the iPhone a page is kept where `home` says, and three tabs have parts of their own.
+        let parts: [AppPages.Tab: String] = [.training: "Workout, Plan, Progress", .nutrition: "Day, History",
+                                             .sleep: "Last night, Tonight, History"]
+        for tab in AppPages.Tab.allCases {
+            let ids = AppPages.ID.allCases.filter { !$0.isAction && switches.shows($0) && AppPages.home($0) == tab }
+            let name = parts[tab].map { "\(tab.title) (\($0))" } ?? tab.title
+            lines.append("\(name): \(ids.map { AppPages.title($0) }.joined(separator: ", "))")
+        }
+        lines.append("\(String(localized: "Settings")): "
+                     + ForgeSettingsPage.groups.flatMap { $0 }.map(\.title).joined(separator: ", "))
+        return lines.joined(separator: "\n")
+        #else
         var inATab = Set<AppPages.ID>()
         for tab in AppPages.Tab.allCases {
             let ids = AppPages.list(tab, switches).flatMap(\.rows).map(\.id).filter { !$0.isAction }
@@ -272,6 +375,7 @@ enum HelpCatalog {
         #endif
         lines.append("\(String(localized: "Search")): \(search.map { AppPages.title($0) }.joined(separator: ", "))")
         return lines.joined(separator: "\n")
+        #endif
     }
 
     /// Splits a coach reply into the text to show and the topic its marker names. The marker is removed even

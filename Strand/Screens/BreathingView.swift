@@ -184,7 +184,7 @@ private struct BreathingContent: View {
     }
 
     var body: some View {
-        ScreenScaffold(title: "Breathe",
+        ScreenScaffold(title: NoopVisualStyle.skin == .forge ? "Breathing exercise" : "Breathe",
                        subtitle: classicOnlySubtitle("Haptic-paced breathing · find your pace · calm down"),
                        // Liquid finish: the same full-bleed day-of-sky backdrop Today + the other liquid
                        // tabs carry, so Breathe sits in one atmosphere.

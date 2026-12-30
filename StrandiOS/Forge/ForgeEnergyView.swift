@@ -96,7 +96,7 @@ struct ForgeEnergyView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                ForgeDetailHeader(overline: nil, title: String(localized: "Energy"), scrolledPast: $scrolledPast, picture: PagePicture(symbol: "flame.fill", accent: "bolt.fill", tint: StrandPalette.forgeEnergyActive))
+                ForgeDetailHeader(overline: nil, title: AppPages.title(.energyDay), scrolledPast: $scrolledPast, picture: PagePicture(symbol: "flame.fill", accent: "bolt.fill", tint: StrandPalette.forgeEnergyActive))
                 dayStepper
                 if !loaded {
                     HStack(spacing: 10) {
@@ -125,8 +125,8 @@ struct ForgeEnergyView: View {
                 if loaded, let summary { calculation(summary) }
                 // What to eat for the goal, one tap from what the day burned; the plan links back the same way.
                 if loaded {
-                    NavigationLink(value: MoreDestination.energyPlan) {
-                        ForgeRow(systemImage: "target", tint: ForgeColor.secondary, title: String(localized: "Energy plan"))
+                    NavigationLink(value: ForgeRoute.calorieGoal) {
+                        ForgeRow(systemImage: "target", tint: ForgeColor.secondary, title: AppPages.title(.energyPlan))
                             .forgeCard(radius: ForgeRadius.card, padding: 0)
                     }
                     .buttonStyle(.plain)
@@ -136,7 +136,7 @@ struct ForgeEnergyView: View {
             .padding(.bottom, 32)
         }
         .background(ForgeBackground(tab: .health, wash: ForgeColor.energyWash))
-        .forgeDetailBar(title: String(localized: "Energy"), showsTitle: scrolledPast)
+        .forgeDetailBar(title: AppPages.title(.energyDay), showsTitle: scrolledPast)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ExplainerInfoButton(

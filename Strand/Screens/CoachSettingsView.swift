@@ -1143,7 +1143,7 @@ private extension View {
     @ViewBuilder
     func coachRootHead(_ isSettingsPage: Bool) -> some View {
         if isSettingsPage {
-            environment(\.settingsTint, .purple).settingsHeader("AI Coach")
+            environment(\.settingsTint, .purple).settingsHeader("Coach settings")
         } else {
             self
         }

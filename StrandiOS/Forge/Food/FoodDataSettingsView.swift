@@ -7,9 +7,13 @@ import StrandAnalytics
 /// iPhone, filling missing nutrients, Apple Health writing and the sources' credits. Nothing goes online before
 /// the wearer picks a mode here (decision 2026-11-08).
 struct FoodDataSettingsView: View {
-    /// Asks the food log to show its first-visit setup once these settings have closed.
-    var openSetup: (() -> Void)?
-    var todayKcal: Double? = nil
+    /// A page of Settings and of Nutrition; as a sheet (from a food search) it brings its own bar.
+    var pushed = false
+    /// Says the settings were left, wherever they were opened, so Nutrition reads its goals again.
+    static let closed = Notification.Name("rhova.foodSettingsClosed")
+    /// Today's calorie goal as Nutrition last showed it, under this name in `ForgeLastValues`.
+    static let goalKey = "food.goal"
+    @State private var showSetup = false
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var repo: Repository
     @AppStorage(FoodProductDataPrefs.modeKey) private var modeRaw = FoodProductDataMode.none.rawValue
@@ -35,98 +39,107 @@ struct FoodDataSettingsView: View {
     private var mode: FoodProductDataMode { FoodProductDataMode(rawValue: modeRaw) ?? .none }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if !FoodGoalAuthority.planSetsGoals(planRaw: planRaw) {
-                    FoodGoalsSection(fixedKcal: $fixedKcal, protein: $proteinPercent, carbs: $carbsPercent, fat: $fatPercent, todayKcal: todayKcal)
-                } else {
-                    Section("Goals") {
-                        Text("Your calories and macros come from your diet plan. Change them on the plan page at the top of Nutrition.")
-                            .foregroundStyle(ForgeColor.secondary)
-                    }
-                }
-                Section {
-                    Picker("Branded products", selection: $modeRaw) {
-                        Text("Off").tag(FoodProductDataMode.none.rawValue)
-                        Text("Search online").tag(FoodProductDataMode.online.rawValue)
-                        Text("Download for offline").tag(FoodProductDataMode.packs.rawValue)
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                } header: {
-                    Text("Branded products")
-                } footer: {
-                    Text(modeFooter)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if mode == .online {
-                    FoodCountriesSection(offered: packs.manifest?.usable.map(\.country))
-                }
-                if mode == .packs {
-                    FoodPacksSection(packs: packs)
-                    Section {
-                        Toggle(isOn: $unknownBarcodesOnline) {
-                            Text("Look up unknown barcodes online")
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    } footer: {
-                        Text("Only the barcode number goes to Open Food Facts, and only for a product that is not on this iPhone.")
-                    }
-                }
-                if coachFeatureEnabled {
-                    Section {
-                        Toggle(isOn: $estimateMissing) {
-                            Text("Fill in missing nutrients")
-                            Text("Recommended")
-                        }
-                    } footer: {
-                        Text("When a product leaves out vitamins and minerals, your coach finds the most similar food in the German Nutrient Database and Forge takes the missing values from it. If none is close enough, your coach estimates them. Label values always stay, and every estimate is marked. The product's name and stated values go to your coach's provider, once per product.")
-                    }
-                }
-                Section {
-                    Toggle("Write meals to Apple Health", isOn: $writeHealth)
-                } footer: {
-                    Text("Each meal goes to Apple Health with its nutrients. Forge does not read its own meals back, so nothing is counted twice.")
-                }
-                Section {
-                    Toggle("Meal pictures", isOn: $mealPictures)
-                } footer: {
-                    Text("A picture above each meal: your own photo, or a drawing of its main food.")
-                }
-                Section {
-                    Toggle("Morning look back", isOn: $morningOn)
-                        .onChange(of: morningOn) { _, on in apply(FoodReminders.morningKey, on: on) }
-                    Toggle("Evening reminder", isOn: $eveningOn)
-                        .onChange(of: eveningOn) { _, on in apply(FoodReminders.eveningKey, on: on) }
-                    Toggle("Warn while logging", isOn: $warnOn)
-                } header: {
-                    Text("Reminders")
-                } footer: {
-                    Text("Each morning a look back on yesterday's note and goal, on Mondays on the week. In the evening only when one meal can still close a gap. The warning appears while you log, only when you are losing weight and an entry takes the day more than a fifth over your goal.")
-                }
-                if let openSetup {
-                    Section {
-                        Button("Show the setup again") { openSetup(); dismiss() }
-                    }
-                }
-                Section("Sources") {
-                    Text("German Nutrient Database (Bundeslebensmittelschlüssel) 4.0, Max Rubner-Institut, CC BY 4.0.")
-                    Text("Open Food Facts, openfoodfacts.org, ODbL 1.0. Product values are entered by volunteers.")
-                }
-                .font(.footnote)
+        if pushed {
+            form
+        } else {
+            NavigationStack {
+                form.toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) } }
             }
-            .alert("Notifications are off", isPresented: $remindersDenied) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("Allow notifications for Forge in the iPhone's Settings to get the reminders.")
-            }
-            .navigationTitle("Food data")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) } }
-            .task(id: modeRaw) { await packs.refresh(fetchManifest: mode != .none) }
-            .task { await loadGoal() }
-            .onChange(of: fixedKcal) { _, kcal in saveGoal(kcal) }
         }
+    }
+
+    private var form: some View {
+        Form {
+            if !FoodGoalAuthority.planSetsGoals(planRaw: planRaw) {
+                FoodGoalsSection(fixedKcal: $fixedKcal, protein: $proteinPercent, carbs: $carbsPercent, fat: $fatPercent, todayKcal: ForgeLastValues.value(ForgeLastValues.dayKey(Self.goalKey)))
+            } else {
+                Section("Goals") {
+                    Text("Your calories and macros come from your diet plan.").foregroundStyle(ForgeColor.secondary)
+                    if pushed { NavigationLink(AppPages.title(.energyPlan), value: ForgeRoute.calorieGoal) }
+                }
+            }
+            Section {
+                Picker("Branded products", selection: $modeRaw) {
+                    Text("Off").tag(FoodProductDataMode.none.rawValue)
+                    Text("Search online").tag(FoodProductDataMode.online.rawValue)
+                    Text("Download for offline").tag(FoodProductDataMode.packs.rawValue)
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } header: {
+                Text("Branded products")
+            } footer: {
+                Text(modeFooter)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if mode == .online {
+                FoodCountriesSection(offered: packs.manifest?.usable.map(\.country))
+            }
+            if mode == .packs {
+                FoodPacksSection(packs: packs)
+                Section {
+                    Toggle(isOn: $unknownBarcodesOnline) {
+                        Text("Look up unknown barcodes online")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                } footer: {
+                    Text("Only the barcode number goes to Open Food Facts, and only for a product that is not on this iPhone.")
+                }
+            }
+            if coachFeatureEnabled {
+                Section {
+                    Toggle(isOn: $estimateMissing) {
+                        Text("Fill in missing nutrients")
+                        Text("Recommended")
+                    }
+                } footer: {
+                    Text("When a product leaves out vitamins and minerals, your coach finds the most similar food in the German Nutrient Database and Forge takes the missing values from it. If none is close enough, your coach estimates them. Label values always stay, and every estimate is marked. The product's name and stated values go to your coach's provider, once per product.")
+                }
+            }
+            Section {
+                Toggle("Write meals to Apple Health", isOn: $writeHealth)
+            } footer: {
+                Text("Each meal goes to Apple Health with its nutrients. Forge does not read its own meals back, so nothing is counted twice.")
+            }
+            Section {
+                Toggle("Meal pictures", isOn: $mealPictures)
+            } footer: {
+                Text("A picture above each meal: your own photo, or a drawing of its main food.")
+            }
+            Section {
+                Toggle("Morning look back", isOn: $morningOn)
+                    .onChange(of: morningOn) { _, on in apply(FoodReminders.morningKey, on: on) }
+                Toggle("Evening reminder", isOn: $eveningOn)
+                    .onChange(of: eveningOn) { _, on in apply(FoodReminders.eveningKey, on: on) }
+                Toggle("Warn while logging", isOn: $warnOn)
+            } header: {
+                Text("Reminders")
+            } footer: {
+                Text("Each morning a look back on yesterday's note and goal, on Mondays on the week. In the evening only when one meal can still close a gap. The warning appears while you log, only when you are losing weight and an entry takes the day more than a fifth over your goal.")
+            }
+            Section {
+                Button("Show the setup again") { showSetup = true }
+            }
+            Section("Sources") {
+                Text("German Nutrient Database (Bundeslebensmittelschlüssel) 4.0, Max Rubner-Institut, CC BY 4.0.")
+                Text("Open Food Facts, openfoodfacts.org, ODbL 1.0. Product values are entered by volunteers.")
+            }
+            .font(.footnote)
+        }
+        .alert("Notifications are off", isPresented: $remindersDenied) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Allow notifications for Forge in the iPhone's Settings to get the reminders.")
+        }
+        .navigationTitle("Nutrition settings")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showSetup, onDismiss: { UserDefaults.standard.set(true, forKey: FoodProductDataPrefs.setupDoneKey) }) {
+            FoodSetupSheet()
+        }
+        .onDisappear { if !showSetup { NotificationCenter.default.post(name: Self.closed, object: nil) } }
+        .task(id: modeRaw) { await packs.refresh(fetchManifest: mode != .none) }
+        .task { await loadGoal() }
+        .onChange(of: fixedKcal) { _, kcal in saveGoal(kcal) }
     }
 
     private func loadGoal() async {

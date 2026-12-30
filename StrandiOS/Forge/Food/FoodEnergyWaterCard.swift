@@ -25,7 +25,7 @@ struct FoodEnergyWaterCard: View {
         ForgeGroup {
             NavigationLink(value: TabRoute.energy) {
                 ForgeRow(systemImage: "flame.fill", tint: StrandPalette.forgeEnergyActive,
-                         title: String(localized: "Energy"),
+                         title: AppPages.title(.energyDay),
                          subtitle: ForgeEnergyWidget.partsLine(energy),
                          value: (burned ?? energy?.totalBurnedSoFar).map { Self.number($0) }, unit: "kcal")
             }
@@ -33,7 +33,7 @@ struct FoodEnergyWaterCard: View {
             ForgeRowDivider(inset: 56)
             NavigationLink(value: TabRoute.hydration) {
                 ForgeRow(systemImage: "drop.fill", tint: StrandPalette.metricCyan,
-                         title: String(localized: "Hydration"), subtitle: waterGoalLine,
+                         title: AppPages.title(.water), subtitle: waterGoalLine,
                          value: totalML.map { UnitFormatter.localizedMark(String(format: "%.1f", HydrationGoal.litres(fromML: $0))) },
                          unit: "L")
             }

@@ -87,9 +87,7 @@ struct ForgeHealthView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    ForgeLargeHeader(title: "Health", onProfile: onProfile) {
-                        ForgeTabActions(tab: .health, page: .health, day: Repository.logicalDayKey(Date()))
-                    }
+                    ForgeLargeHeader(title: "Health", page: .health, day: Repository.logicalDayKey(Date()), onProfile: onProfile)
                     .id("forge-health-top")
                     // Everything on the page follows the vitals, so it waits for them and arrives in one piece.
                     LoadingFade(loaded: vitals.snapshot != nil && repo.loaded) {
@@ -307,63 +305,35 @@ struct ForgeHealthView: View {
         .contentShape(Rectangle())
     }
 
-    /// AgeLess, Trends and the pages that used to sit only in the foot list.
+    /// The long view: what months of data say. Every measure and the comparison stand behind Trends.
     private var longTermRows: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForgeSectionTitle(title: "Long term")
             ForgeGroup {
+                longTermRow(TabRoute.trends, .trends, String(localized: "Every measure over months"))
+                ForgeRowDivider(inset: 56)
+                longTermRow(ForgeRoute.weeklyReport, .weeklyReport, String(localized: "Your last week in one page"))
+                ForgeRowDivider(inset: 56)
+                longTermRow(MoreDestination.insightsHub, .whatWorks, String(localized: "Habits on better and worse days"))
                 if healthspanEnabled {
-                    NavigationLink(value: ForgeRoute.ageless) {
-                        ForgeRow(systemImage: AppPages.ID.ageless.symbol, tint: ForgeColor.tabTint(.health),
-                                 title: AppPages.title(.ageless),
-                                 value: agelessFigure?.value, unit: agelessFigure?.unit)
-                    }
-                    .buttonStyle(LiquidPressStyle())
                     ForgeRowDivider(inset: 56)
+                    longTermRow(ForgeRoute.ageless, .ageless, String(localized: "Against your real age"),
+                                value: agelessFigure?.value, unit: agelessFigure?.unit)
                 }
-                NavigationLink(value: TabRoute.trends) {
-                    ForgeRow(systemImage: AppPages.ID.trends.symbol, tint: ForgeColor.tabTint(.health),
-                             title: AppPages.title(.trends),
-                             subtitle: String(localized: "Last 30 days"),
-                             value: recoveryAverage.map(String.init))
-                }
-                .buttonStyle(LiquidPressStyle())
-                ForgeRowDivider(inset: 56)
-                NavigationLink(value: ForgeRoute.weeklyReport) {
-                    ForgeRow(systemImage: AppPages.ID.weeklyReport.symbol, tint: ForgeColor.tabTint(.health),
-                             title: AppPages.title(.weeklyReport))
-                }
-                .buttonStyle(LiquidPressStyle())
-                ForgeRowDivider(inset: 56)
-                NavigationLink(value: MoreDestination.insightsHub) {
-                    ForgeRow(systemImage: AppPages.ID.whatWorks.symbol, tint: ForgeColor.tabTint(.health),
-                             title: AppPages.title(.whatWorks),
-                             subtitle: String(localized: "What went together with your scores"))
-                }
-                .buttonStyle(LiquidPressStyle())
-                ForgeRowDivider(inset: 56)
-                NavigationLink(value: MoreDestination.explore) {
-                    ForgeRow(systemImage: AppPages.ID.allMetrics.symbol, tint: ForgeColor.tabTint(.health),
-                             title: AppPages.title(.allMetrics))
-                }
-                .buttonStyle(LiquidPressStyle())
-                ForgeRowDivider(inset: 56)
-                NavigationLink(value: MoreDestination.compare) {
-                    ForgeRow(systemImage: AppPages.ID.compare.symbol, tint: ForgeColor.tabTint(.health),
-                             title: AppPages.title(.compare),
-                             subtitle: String(localized: "Measures side by side"))
-                }
-                .buttonStyle(LiquidPressStyle())
                 if showDailyRhythm {
                     ForgeRowDivider(inset: 56)
-                    NavigationLink(value: MoreDestination.rhythmAge) {
-                        ForgeRow(systemImage: AppPages.ID.dailyRhythm.symbol, tint: ForgeColor.tabTint(.health),
-                                 title: AppPages.title(.dailyRhythm),
-                                 subtitle: String(localized: "Your rhythm age"))
-                    }
-                    .buttonStyle(LiquidPressStyle())
+                    longTermRow(MoreDestination.rhythmAge, .dailyRhythm, String(localized: "Your rhythm age"))
                 }
             }
+            .buttonStyle(LiquidPressStyle())
+        }
+    }
+
+    private func longTermRow<R: Hashable>(_ route: R, _ page: AppPages.ID, _ subtitle: String,
+                                          value: String? = nil, unit: String? = nil) -> some View {
+        NavigationLink(value: route) {
+            ForgeRow(systemImage: page.symbol, tint: ForgeColor.tabTint(.health), title: AppPages.title(page),
+                     subtitle: subtitle, value: value, unit: unit)
         }
     }
 
@@ -375,15 +345,6 @@ struct ForgeHealthView: View {
             return (HealthspanSection.years(gap), String(localized: "years younger"))
         }
         return (HealthspanSection.years(week.result.healthspanAge), String(localized: "years"))
-    }
-
-    /// Mean Charge over the last 30 stored days, the same 0–100 figure the rings draw.
-    private var recoveryAverage: Int? {
-        // 30 calendar days, not the last 30 stored rows, which can reach back months after a gap.
-        let from = CycleSnapshot.add(-29, to: Repository.logicalDayKey(Date())) ?? ""
-        let values = repo.days.filter { $0.day >= from }.compactMap(\.recovery)
-        guard !values.isEmpty else { return nil }
-        return Int((values.reduce(0, +) / Double(values.count)).rounded())
     }
 
     /// The strap's blood-oxygen figure is an estimate, not a calibrated reading, and the tile says so.
@@ -445,7 +406,7 @@ extension ForgeHealthView {
             return Self.plainLabel(r)
         }
         switch t {
-        case .ageless: return "AgeLess"
+        case .ageless: return AppPages.title(.ageless)
         case .vo2max: return String(localized: "VO₂ Max")
         case .weight: return String(localized: "Weight")
         case .stress: return String(localized: "Stress")
@@ -527,7 +488,7 @@ extension ForgeHealthView {
             }
         } else if t == .ageless {
             NavigationLink(value: ForgeRoute.ageless) {
-                ForgeMetricTile(label: "AgeLess",
+                ForgeMetricTile(label: AppPages.title(.ageless),
                                 value: healthspan.map { HealthspanSection.years($0.result.healthspanAge) },
                                 unit: String(localized: "years"),
                                 tint: ForgeColor.accent,
@@ -612,33 +573,6 @@ extension ForgeHealthView {
 #endif
 
 #if os(iOS)
-/// "Live readings" as one slim row at the top of Health (owner 2026-12-12): it shows nothing live and streams nothing
-/// itself, so opening Health never starts the strap's realtime feed. The page behind it streams as before. The live
-/// pulse as a figure stays available as a Dashboard tile.
-struct ForgeLiveReadingsRow: View {
-    var body: some View {
-        NavigationLink(value: MoreDestination.live) {
-            HStack(spacing: 12) {
-                Image(systemName: "waveform.path.ecg")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(ForgeColor.food)
-                    .frame(width: 24, height: 30)
-                    .accessibilityHidden(true)
-                Text("Live readings").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right").font(.system(.caption, weight: .bold))
-                    .foregroundStyle(ForgeColor.secondary).accessibilityHidden(true)
-            }
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            // The same surface as every other card on the page (it was a flat fill that read whiter than its neighbours).
-            .background(ForgeCardSurface(radius: ForgeRadius.card))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(LiquidPressStyle())
-    }
-}
-
 /// Local arrange board for Health's active sections, excluding the empty `"areas"` section so it
 /// cannot act as the last visible section and blank the tab.
 private struct HealthArrangeBoard: View {

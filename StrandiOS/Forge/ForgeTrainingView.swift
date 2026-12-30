@@ -6,9 +6,8 @@ import StrandCore
 import StrandTraining
 import WhoopStore
 
-/// The redesign's Training tab (2026-11): this week at a glance, starting a session, routines, recent
-/// activities and the analysis screens. The full planner (schedule, library, imports, past sessions) is
-/// still the shipped Training hub, one tap away under "Plan and library", so no feature is lost.
+/// The Training tab in three pages by time: Workout (now), Plan (next) and Progress (so far). Every planning page
+/// of the app stands under Plan (`ForgePlanContent`), every look back under Progress.
 struct ForgeTrainingView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let onProfile: () -> Void
@@ -36,23 +35,21 @@ struct ForgeTrainingView: View {
         UnitPrefs.resolveDistance(system: UnitSystem(rawValue: unitSystemRaw) ?? .metric, override: distanceSystemRaw)
     }
 
-    /// The Training tab's three pages (owner 2026-12-05): training itself (start, plans, body, week), then
-    /// understanding it, then the sessions that happened. It always opens on "Workouts". The former "More" page
-    /// is gone: the plan library and the body rows moved to Workouts, the interval timer into the start menu,
-    /// Breathe to the "You" page and the plus menu.
     private enum Page: String, CaseIterable, Identifiable {
-        case workouts, analysis, history
+        case workout, plan, progress
         var id: String { rawValue }
         var title: LocalizedStringKey {
             switch self {
-            case .workouts: return "Workouts"
-            case .analysis: return "Analysis"
-            case .history: return "History"
+            case .workout: return "Workout"
+            case .plan: return "Plan"
+            case .progress: return "Progress"
             }
         }
     }
     @ObservedObject private var layoutStore = ForgePageLayoutStore.training
-    @State private var page = Page.workouts
+    @State private var page = Page.workout
+    @State private var settingStatus = false
+    @AppStorage(ActivityStatusStore.key) private var storedStatus: Data?
     /// Each page keeps its place while another one is open. Only the open page exists: the others are neither built
     /// nor read before they are shown.
     @State private var pageScroll = ForgePagerScroll()
@@ -64,24 +61,14 @@ struct ForgeTrainingView: View {
     @State private var muscleHistory: ResolvedStrengthHistory? = ForgeLastValues.value(ForgeLastValues.dayKey("training.muscles"))
 
     /// The last 30 days' sessions, from the last read in this run while the next read runs.
-    @State private var recent: [WorkoutRow] = ForgeLastValues.value(ForgeLastValues.dayKey("training.recent")) ?? [] {
-        didSet { weeksMemo.key = nil }
-    }
-    /// `historyWeeks` kept until `recent` or the first weekday changes: the page re-renders on every published
-    /// change of the models it observes, and grouping a month of sessions by week each time was wasted.
-    @State private var weeksMemo = WeeksMemo()
-    private final class WeeksMemo {
-        var key: Int?
-        var weeks: [(start: Date, rows: [WorkoutRow])] = []
-    }
+    @State private var recent: [WorkoutRow] = ForgeLastValues.value(ForgeLastValues.dayKey("training.recent")) ?? []
     /// Skips re-reading 30-day workouts and 120-day strength history when data and day did not change (SP-2).
     @State private var loadMemo = LoadMemo()
     private final class LoadMemo {
         var key: String?
     }
-    /// On iPhone, "plans" and "library" are no longer arrangeable sections (4.4).
-    fileprivate static let allowedSections: [String] = ["advice", "muscles", "body", "week"]
-    fileprivate static let excludedAnalysisIds: Set<AppPages.ID> = [.trainingLoad, .fitness, .strength, .endurance]
+    /// The Workout page's own sections; the rest of the shared layout's names moved to Plan and Progress.
+    fileprivate static let allowedSections: [String] = ["advice", "muscles"]
     /// Yesterday's workout and how the night after it went, from this morning on (`SessionEcho`).
     @State private var morning: SessionEchoMorning?
     /// False until the first read: "nothing recorded" and "0 workouts" only once that is known, not while loading.
@@ -107,14 +94,8 @@ struct ForgeTrainingView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    // The same header as every tab (decision 11); the training settings moved from a sliders button
-                    // here into "All in Training" at the foot of the page.
-                    ForgeLargeHeader(title: "Training", onProfile: onProfile) {
-                        ForgeTabActions(tab: .training, page: .training, day: Repository.logicalDayKey(Date()))
-                    }.id("forge-training-top")
-                    // The tab is for acting (design round 2026-12-02): start, today's advice, every plan, the week,
-                    // routines and recent sessions. Understanding lives one tap away, on Training Load and on
-                    // Fitness & progress.
+                    ForgeLargeHeader(title: "Training", page: .training, day: Repository.logicalDayKey(Date()), onProfile: onProfile)
+                    .id("forge-training-top")
                     Picker("Page", selection: Binding(get: { page }, set: { turn(to: $0) })) {
                         ForEach(Page.allCases) { Text($0.title).tag($0) }
                     }
@@ -125,10 +106,10 @@ struct ForgeTrainingView: View {
                     // The three pages take turns in one place, so a switch fades in instead of cutting.
                     ZStack(alignment: .top) {
                         switch page {
-                        case .workouts:
+                        case .workout:
                             VStack(alignment: .leading, spacing: 14) {
-                                // Design A: today's plan with Start on top, This week row, quick actions, then
-                                // arrangeable sections (advice, muscles, body, week).
+                                // Today's plan with Start on top, the week, the other ways to train, then the
+                                // arrangeable sections (advice, muscles).
                                 todayPlanCard
                                 thisWeekCompactCard
                                 quickActionsCard
@@ -150,14 +131,10 @@ struct ForgeTrainingView: View {
                                 }
                             }
                             .transition(.fadeIn)
-                        case .analysis:
-                            VStack(alignment: .leading, spacing: 14) {
-                                analysis
-                                ForgeAllInFooter(tab: .training, groups: filteredAllInGroups)
-                            }
-                            .transition(.fadeIn)
-                        case .history:
-                            history.transition(.fadeIn)
+                        case .plan:
+                            TrainingHubView(part: .plan, model: hub, trainedDays: trainedDays).transition(.fadeIn)
+                        case .progress:
+                            progress.transition(.fadeIn)
                         }
                     }
                     .animation(NoopMotion.gated(StrandMotion.fade, reduced: reduceMotion), value: page)
@@ -173,7 +150,7 @@ struct ForgeTrainingView: View {
             .forgeDemoScrollAnchor()
             // Swiping turns one page (#128); the picker above stays the way without a gesture, for VoiceOver too.
             // Not while arranging, where a card is dragged.
-            .simultaneousGesture(pageSwipe, including: page == .workouts && layoutStore.arranging ? .subviews : .all)
+            .simultaneousGesture(pageSwipe, including: page == .workout && layoutStore.arranging ? .subviews : .all)
             .sensoryFeedback(.selection, trigger: page)
             .onChange(of: page) { _, new in
                 ForgePagerScroll.trainingPage = Self.index(of: new)
@@ -194,6 +171,10 @@ struct ForgeTrainingView: View {
         .overlay(alignment: .top) { ForgeRefreshStrips() }
         .forgeShownTask(id: "\(repo.reloadKey(.strength, .workouts, .soreness, .profile, .daily))|\(weekStartRaw)|\(Repository.localDayKey(Date()))") { await load() }
         .sheet(isPresented: $addingWorkout) { ForgeWorkoutEditor() }
+        .sheet(isPresented: $settingStatus) {
+            ActivityStatusQuickSheet()
+                .presentationDetents([.medium, .large]).solidSheet().presentationDragIndicator(.visible)
+        }
         .liveSessionCover(isPresented: $showLiveSession)
         .sheet(item: $editing) { ForgeWorkoutEditor(target: $0) }
         .onChange(of: session.hasLiveSession) { _, live in
@@ -299,16 +280,6 @@ struct ForgeTrainingView: View {
     private var visibleSections: [String] {
         let filtered = layoutStore.layout.visible.filter { Self.allowedSections.contains($0) }
         return filtered.isEmpty ? Self.allowedSections : filtered
-    }
-
-    private var filteredAllInGroups: [ForgeAllInGroup] {
-        ForgeAllIn.groups(.training).compactMap { group in
-            let entries = group.entries.filter { entry in
-                let excludedTitles = Set(Self.excludedAnalysisIds.map(AppPages.title))
-                return !excludedTitles.contains(entry.title)
-            }
-            return entries.isEmpty ? nil : ForgeAllInGroup(title: group.title, entries: entries)
-        }
     }
 
     /// 4.1: Today's plan with its exercises and one orange Start button; holds its place while loading (T1-73).
@@ -486,20 +457,23 @@ struct ForgeTrainingView: View {
         return core
     }
 
-    /// 4.2: Compact one-row week card that opens the week plan.
+    /// The days of this week with a workout, as day keys.
+    private var trainedDays: Set<String> {
+        Set(weekWorkouts.map { Repository.localDayKey(Date(timeIntervalSince1970: TimeInterval($0.startTs))) })
+    }
+
+    /// The week at a glance; it turns to the Plan page, where a day can be changed.
     private var thisWeekCompactCard: some View {
-        let workouts = weekWorkouts
-        let cal = Calendar.current
+        let trained = trainedDays
         let planned = weekDays.filter(isPlanned)
-        let donePlanned = planned.filter { day in
-            workouts.contains { cal.isDate(Date(timeIntervalSince1970: TimeInterval($0.startTs)), inSameDayAs: day) }
-        }.count
+        let donePlanned = planned.filter { trained.contains(Repository.localDayKey($0)) }.count
+        let workouts = weekWorkouts.count
         let trailing: String = {
             if !recentLoaded { return "" }
             if !planned.isEmpty { return String(localized: "\(donePlanned) of \(planned.count) done") }
-            return workouts.count == 1 ? String(localized: "1 workout") : String(localized: "\(workouts.count) workouts")
+            return workouts == 1 ? String(localized: "1 workout") : String(localized: "\(workouts) workouts")
         }()
-        return NavigationLink(value: ForgeRoute.weekPlan) {
+        return Button { turn(to: .plan) } label: {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("This week")
@@ -516,95 +490,49 @@ struct ForgeTrainingView: View {
                         .foregroundStyle(ForgeColor.tertiary)
                         .accessibilityHidden(true)
                 }
-                HStack(spacing: 0) {
-                    ForEach(weekDays, id: \.self) { day in
-                        let first = workouts.first { cal.isDate(Date(timeIntervalSince1970: TimeInterval($0.startTs)), inSameDayAs: day) }
-                        let done = first != nil
-                        let isToday = cal.isDateInToday(day)
-                        let plannedOpen = !done && isPlanned(day)
-                        VStack(spacing: 5) {
-                            Circle()
-                                .fill(done ? ForgeColor.trainingAccent.opacity(ForgeOpacity.band) : ForgeColor.fill)
-                                .overlay(Circle().strokeBorder(isToday ? ForgeColor.trainingAccent : (plannedOpen ? .clear : ForgeColor.hairline),
-                                                               lineWidth: isToday ? 1.5 : 1))
-                                .overlay {
-                                    if plannedOpen, !isToday {
-                                        Circle().strokeBorder(ForgeColor.trainingAccent.opacity(0.6),
-                                                              style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
-                                    }
-                                }
-                                .frame(width: 36, height: 36)
-                                .overlay {
-                                    if let first {
-                                        WorkoutTypeIcon(workoutType: first.sport, size: 14, weight: .semibold, color: ForgeColor.trainingAccent)
-                                    } else if plannedOpen {
-                                        Image(systemName: "dumbbell.fill")
-                                            .font(.system(size: 13, weight: .semibold))
-                                            .foregroundStyle(ForgeColor.trainingAccent)
-                                            .accessibilityHidden(true)
-                                    } else {
-                                        Text(verbatim: "–")
-                                            .font(.system(.caption, weight: .semibold))
-                                            .foregroundStyle(ForgeColor.tertiary)
-                                    }
-                                }
-                            Text(day, format: .dateTime.weekday(.narrow).locale(AppLanguage.activeLocale))
-                                .font(.system(.caption, weight: isToday ? .bold : .regular))
-                                .foregroundStyle(isToday ? ForgeColor.text : ForgeColor.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text(day.formatted(.dateTime.weekday(.wide).locale(AppLanguage.activeLocale))))
-                        .accessibilityValue(Text(done ? String(localized: "Trained")
-                                                 : plannedOpen ? String(localized: "Planned")
-                                                 : recentLoaded ? String(localized: "No workout") : String(localized: "loading")))
-                    }
-                }
+                ForgePlanWeekStrip(days: weekDays, trained: trained, isPlanned: isPlanned)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .forgeCard(radius: ForgeRadius.card, padding: 16)
             .contentShape(Rectangle())
         }
         .buttonStyle(LiquidPressStyle())
+        .accessibilityHint(Text("Opens the plan"))
     }
 
-    /// 4.2: Another workout, Log a past workout, Plans and exercises.
+    /// The other ways to train today, in one card.
     private var quickActionsCard: some View {
-        ForgeGroup {
+        let status = ActivityStatusStore.decode(storedStatus)
+        return ForgeGroup {
             Button(action: onStartWorkout) {
                 ForgeRow(systemImage: "dumbbell.fill", tint: ForgeColor.trainingAccent,
-                         title: String(localized: "Another workout"),
-                         subtitle: String(localized: "Empty, a routine, run or ride"),
-                         compact: true, plainMark: true)
+                         title: String(localized: "Start another workout"),
+                         subtitle: String(localized: "Empty, a routine, a run or a ride"))
             }
-            .buttonStyle(.plain)
-            ForgeRowDivider(inset: ForgeRowDivider.menuInset)
+            ForgeRowDivider()
             // The same page as the Coach menu's entry (CO-5), shown while "Guided training" is on.
             if liveSessionsBeta {
                 Button { showLiveSession = true } label: {
                     ForgeRow(systemImage: "waveform.path.ecg", tint: ForgeColor.secondary,
                              title: String(localized: "Guided session"),
-                             subtitle: String(localized: "The strap buzzes when you leave your range"),
-                             compact: true, plainMark: true)
+                             subtitle: String(localized: "The strap buzzes when you leave your range"))
                 }
-                .buttonStyle(.plain)
-                ForgeRowDivider(inset: ForgeRowDivider.menuInset)
+                ForgeRowDivider()
             }
             Button { addingWorkout = true } label: {
                 ForgeRow(systemImage: "clock", tint: ForgeColor.secondary,
-                         title: String(localized: "Log a past workout"),
-                         compact: true, plainMark: true)
+                         title: String(localized: "Past workout"),
+                         subtitle: String(localized: "Add one you already did"))
             }
-            .buttonStyle(.plain)
-            ForgeRowDivider(inset: ForgeRowDivider.menuInset)
-            NavigationLink(value: MoreDestination.training) {
-                ForgeRow(systemImage: "list.bullet", tint: ForgeColor.secondary,
-                         title: String(localized: "Plans and exercises"),
-                         subtitle: String(localized: "Plans, routines, library, import"),
-                         compact: true, plainMark: true)
+            ForgeRowDivider()
+            Button { settingStatus = true } label: {
+                ForgeRow(systemImage: "bandage", tint: status.state == .active ? ForgeColor.secondary : ForgeColor.effort,
+                         title: String(localized: "Sick or injured"),
+                         subtitle: status.state == .active ? String(localized: "Lighter training, or a day off")
+                            : status.state.displayName + " · " + ForgeStatusChip.holdsUntil(status))
             }
-            .buttonStyle(.plain)
         }
+        .buttonStyle(.plain)
     }
 
     /// One row the morning after a workout; the workout's own page has the whole card.
@@ -631,48 +559,22 @@ struct ForgeTrainingView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The prototype's quick-start chip: a light glass capsule with a dark icon and title.
-    private func chipLabel(_ title: LocalizedStringKey, _ image: String) -> some View {
-        Label(title, systemImage: image)
-            .font(.system(.subheadline, weight: .semibold))
-            .foregroundStyle(ForgeColor.text)
-            // Two lines rather than an ellipsis where a translation is long.
-            .lineLimit(2).minimumScaleFactor(0.85)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 14).padding(.vertical, 6)
-            .frame(maxWidth: .infinity, minHeight: 46)
-            .background(Capsule().fill(ForgeColor.card.opacity(0.75)))
-    }
-
     // MARK: The week
 
-    /// "Your week" is one subject read together, so it is one card: the days, then the two measures of "enough",
-    /// divided by a hairline and not by a second card (design round 2026-12-05). The week's single goals live on
-    /// the Goals page, one tap away from the heading.
-    private var yourWeek: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            sectionHeader("Your week", link: "Goals", route: TabRoute.goals)
-            VStack(alignment: .leading, spacing: 16) {
+    /// The week in one card: how much was trained, then the two measures of "enough", which open the weekly goal.
+    private var weekSoFar: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("So far this week").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 weekHero
-                if let guidance = repo.trainingGuidance, guidance.thisWeek != nil {
-                    Rectangle().fill(ForgeColor.separator).frame(height: 0.5).accessibilityHidden(true)
-                    ForgeEnoughWeekCard(guidance: guidance, embedded: true)
-                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .forgeCard(radius: ForgeRadius.card, padding: 16)
-        }
-    }
-
-    private func sectionHeader<R: Hashable>(_ title: LocalizedStringKey, link: LocalizedStringKey, route: R) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title).font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
-            Spacer()
-            NavigationLink(value: route) {
-                Text(link).font(.system(.subheadline)).foregroundStyle(ForgeColor.trainingAccent)
+            if let guidance = repo.trainingGuidance, guidance.thisWeek != nil {
+                Rectangle().fill(ForgeColor.separator).frame(height: 0.5).accessibilityHidden(true)
+                ForgeEnoughWeekCard(guidance: guidance, embedded: true)
             }
         }
-        .padding(.horizontal, 4).padding(.top, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .forgeCard(radius: ForgeRadius.card, padding: 16)
     }
 
     // MARK: Sections
@@ -686,8 +588,6 @@ struct ForgeTrainingView: View {
                 ForgeLinesLoading(lines: 2).forgeCard(radius: ForgeRadius.card, padding: 16)
             }
         case "muscles": bodyCard
-        case "body": ForgeTrainingBodySection(guidance: repo.trainingGuidance)
-        case "week": yourWeek
         default: EmptyView()
         }
     }
@@ -709,111 +609,63 @@ struct ForgeTrainingView: View {
         }
     }
 
-    // MARK: Routines
+    // MARK: Progress
 
-    /// The library of routines, one quiet row under the plans: the strip of cards repeated what the plan card already
-    /// shows for today (design round 2026-12-05).
-    @ViewBuilder private var routines: some View {
-        if hub.loaded, !hub.plan.routines.isEmpty {
-            ForgeGroup {
-                NavigationLink(value: MoreDestination.training) {
-                    ForgeRow(systemImage: "list.bullet", tint: ForgeColor.trainingData, title: String(localized: "Plan and library"),
-                             plainMark: true)
+    /// The look back: the week so far, the last workouts, and each area of training on its own page.
+    private var progress: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            weekSoFar
+            GoalsContextCard(context: .training)
+            ForgeSectionTitle(title: "Workouts")
+            workouts
+            ForgeSectionTitle(title: "Progress by area")
+            areas
+            if hub.loaded { TrainingActivityHeatmap(days: hub.activityDays).padding(.top, 12) }
+        }
+    }
+
+    /// The last workouts; the whole list stands behind the last row.
+    @ViewBuilder private var workouts: some View {
+        if recent.isEmpty, !recentLoaded { ForgePageLoading(cards: 1) }
+        ForgeGroup {
+            ForEach(Array(recent.prefix(4).enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 0) {
+                    NavigationLink(value: ForgeRoute.workout(startTs: row.startTs, sport: row.sport)) { workoutRow(row) }
+                    // Holding a row opens nothing: holding is for arranging pages (package 9), the button is the menu.
+                    ForgeWorkoutActionsButton(row: row).padding(.trailing, 4)
                 }
+                ForgeRowDivider()
             }
-            .buttonStyle(.plain)
-        }
-    }
-
-    // MARK: History
-
-    /// Every session of the last 30 days, a week at a time with the week's count and time at its head, newest
-    /// first. The full list stays one tap away under "All".
-    @ViewBuilder private var history: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Last 30 days").font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
-                Spacer()
-                NavigationLink(value: ForgeRoute.workouts) {
-                    Text("All").font(.system(.subheadline)).foregroundStyle(ForgeColor.trainingAccent)
-                }
-            }
-            .padding(.horizontal, 4).padding(.top, 12)
-            if recent.isEmpty, !recentLoaded { ForgePageLoading(cards: 2) }
-            if recent.isEmpty, recentLoaded {
-                Text("Workouts you record or import appear here.")
-                    .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary).padding(.horizontal, 4)
-            }
-            ForEach(historyWeeks, id: \.start) { week in
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(weekTitle(week.start))
-                            .font(StrandFont.subhead.weight(.semibold))
-                            .foregroundStyle(ForgeColor.secondary)
-                        Spacer(minLength: 8)
-                        Text(weekSummary(week.rows))
-                            .font(StrandFont.caption).monospacedDigit()
-                            .foregroundStyle(ForgeColor.tertiary)
-                    }
-                    .padding(.horizontal, 6).padding(.top, 10)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-                    ForgeGroup {
-                        ForEach(Array(week.rows.enumerated()), id: \.offset) { index, row in
-                            if index > 0 { ForgeRowDivider() }
-                            HStack(spacing: 0) {
-                                NavigationLink(value: ForgeRoute.workout(startTs: row.startTs, sport: row.sport)) {
-                                    workoutRow(row)
-                                }
-                                .buttonStyle(.plain)
-                                // Visible, as in the shipped list: the redesign had no way to delete from here. Holding a
-                                // row opens nothing: holding is for arranging pages (package 9), the button is the menu.
-                                ForgeWorkoutActionsButton(row: row).padding(.trailing, 4)
-                            }
-                        }
-                    }
-                }
+            NavigationLink(value: ForgeRoute.workouts) {
+                ForgeRow(systemImage: "list.bullet", tint: ForgeColor.secondary, title: AppPages.title(.workouts),
+                         subtitle: recent.isEmpty && recentLoaded ? String(localized: "Workouts you record or import appear here.")
+                            : String(localized: "Look back, edit or delete"),
+                         value: recent.isEmpty ? nil : recent.count.formatted(),
+                         unit: recent.isEmpty ? nil : String(localized: "in 30 days"))
             }
         }
+        .buttonStyle(.plain)
     }
 
-    /// `recent` cut into the training weeks it falls in, newest week first.
-    private var historyWeeks: [(start: Date, rows: [WorkoutRow])] {
-        let key = weekStart == .sunday ? 1 : 2
-        if weeksMemo.key == key { return weeksMemo.weeks }
-        let weeks = groupedWeeks()
-        weeksMemo.key = key
-        weeksMemo.weeks = weeks
-        return weeks
-    }
-
-    private func groupedWeeks() -> [(start: Date, rows: [WorkoutRow])] {
-        var cal = Calendar.current
-        cal.firstWeekday = weekStart == .sunday ? 1 : 2
-        let grouped = Dictionary(grouping: recent) { row -> Date in
-            let day = Date(timeIntervalSince1970: TimeInterval(row.startTs))
-            return cal.dateInterval(of: .weekOfYear, for: day)?.start ?? cal.startOfDay(for: day)
+    private var areas: some View {
+        ForgeGroup {
+            area(ForgeRoute.strength, .strength, String(localized: "Records and volume"))
+            ForgeRowDivider()
+            area(ForgeRoute.muscles, .muscles, String(localized: "What you train most"))
+            ForgeRowDivider()
+            area(TabRoute.cardio, .endurance, String(localized: "Pace, distance and endurance"))
+            ForgeRowDivider()
+            area(TabRoute.trainingLoad, .trainingLoad, String(localized: "Too much or too little"))
+            ForgeRowDivider()
+            area(ForgeRoute.fitnessProgress, .fitness, String(localized: "What your training builds"))
         }
-        return grouped.keys.sorted(by: >).map { ($0, grouped[$0]!.sorted { $0.startTs > $1.startTs }) }
+        .buttonStyle(.plain)
     }
 
-    private func weekTitle(_ start: Date) -> String {
-        var cal = Calendar.current
-        cal.firstWeekday = weekStart == .sunday ? 1 : 2
-        let thisWeek = cal.dateInterval(of: .weekOfYear, for: Date())?.start
-        if start == thisWeek { return String(localized: "This week") }
-        if let thisWeek, let last = cal.date(byAdding: .weekOfYear, value: -1, to: thisWeek), start == last {
-            return String(localized: "Last week")
+    private func area<R: Hashable>(_ route: R, _ page: AppPages.ID, _ subtitle: String) -> some View {
+        NavigationLink(value: route) {
+            ForgeRow(systemImage: page.symbol, tint: ForgeColor.trainingData, title: AppPages.title(page), subtitle: subtitle)
         }
-        let end = cal.date(byAdding: .day, value: 6, to: start) ?? start
-        let style = Date.FormatStyle.dateTime.day().month(.abbreviated).locale(AppLanguage.activeLocale)
-        return "\(start.formatted(style)) – \(end.formatted(style))"
-    }
-
-    private func weekSummary(_ rows: [WorkoutRow]) -> String {
-        let minutes = rows.reduce(0.0) { $0 + ($1.durationS ?? Double(max($1.endTs - $1.startTs, 0))) } / 60
-        let count = rows.count == 1 ? String(localized: "1 workout") : String(localized: "\(rows.count) workouts")
-        return count + " · " + String(localized: "\(Int(minutes.rounded())) min")
     }
 
     /// One session: its sport icon in a tinted circle, name, when and how long, and its Effort.
@@ -854,56 +706,6 @@ struct ForgeTrainingView: View {
         return parts.joined(separator: " · ")
     }
 
-    // MARK: Analysis
-
-    /// The pages for understanding as four tiles, each in its lane's colour with one line of what it answers
-    /// (owner 2026-12-05: its own page, and nicer than a list). Training Load reads the week's load; Fitness &
-    /// progress what it builds; Strength and Cardio the two lanes in depth.
-    private var analysis: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-            analysisTile(TabRoute.trainingLoad, symbol: "chart.bar.fill", tint: ForgeColor.food,
-                         title: String(localized: "Training Load"), caption: String(localized: "How much you train"))
-            analysisTile(ForgeRoute.fitnessProgress, symbol: "chart.line.uptrend.xyaxis", tint: ForgeColor.charge,
-                         title: TrainingFlagshipText.fitnessProgress, caption: String(localized: "What your training builds"))
-            analysisTile(ForgeRoute.strength, symbol: "dumbbell.fill", tint: TrainingLane.strength.color,
-                         title: String(localized: "Strength"), caption: String(localized: "Sets, volume and records"))
-            analysisTile(TabRoute.cardio, symbol: "figure.run", tint: TrainingLane.cardio.color,
-                         title: String(localized: "Cardio"), caption: String(localized: "Pace, distance and endurance"))
-        }
-        .padding(.top, 12)
-    }
-
-    private func analysisTile<R: Hashable>(_ route: R, symbol: String, tint: Color, title: String, caption: String) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        return NavigationLink(value: route) {
-            VStack(alignment: .leading, spacing: 6) {
-                Image(systemName: symbol)
-                    .font(.system(size: 34, weight: .regular))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(tint)
-                    .frame(height: 44, alignment: .leading)
-                    .accessibilityHidden(true)
-                Spacer(minLength: 12)
-                Text(title)
-                    .font(.system(.headline, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                    .lineLimit(2).minimumScaleFactor(0.85)
-                Text(caption)
-                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                    .lineLimit(2, reservesSpace: true)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, minHeight: 168, alignment: .leading)
-            .background {
-                ForgeCardSurface(radius: 24)
-                    .overlay(shape.fill(LinearGradient(colors: [tint.opacity(0.22), tint.opacity(0.03)],
-                                                       startPoint: .top, endPoint: .bottom)))
-            }
-            .contentShape(shape)
-        }
-        .buttonStyle(LiquidPressStyle())
-        .accessibilityElement(children: .combine)
-    }
-
     // MARK: Load
 
     /// The three reads run side by side; skipped when nothing changed since the last read (SP-2).
@@ -935,7 +737,7 @@ struct ForgeTrainingView: View {
     }
 }
 
-/// Local arrange board for Training's 4 allowed iPhone sections (4.4), avoiding edits to shared
+/// Local arrange board for the Workout page's own sections, avoiding edits to shared
 /// `ForgePageArrange` and `PageSectionLayout`.
 private struct TrainingArrangeBoard: View {
     @ObservedObject var store: ForgePageLayoutStore

@@ -8,6 +8,8 @@ import WhoopStore
 /// enters it for now, and the line below takes it back. The rules are the core's (`QuickLog`), shared with the Log
 /// widget and the Shortcuts. A medication nobody uses yet is not shown; the grid's Medication entry opens the journal.
 struct ForgeQuickLogCard: View {
+    /// Whether the card lists medication of its own.
+    @Binding var showsMedication: Bool
     @EnvironmentObject private var repo: Repository
     @State private var items: [QuickLog.Item] = []
     /// Each entry's token for its next tap; a new one once it is stored.
@@ -108,6 +110,7 @@ struct ForgeQuickLogCard: View {
     private func load() async {
         guard let board = await QuickLogWidgetBridge.board(repo: repo) else { return }
         items = board.items
+        showsMedication = !medications.isEmpty
         for item in items where tokens[item.id] == nil { tokens[item.id] = UUID().uuidString }
     }
 

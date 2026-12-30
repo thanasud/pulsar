@@ -149,6 +149,8 @@ final class NavRouter: ObservableObject {
     /// One-shot, consumed by the Sleep tab: open its "Add a sleep" sheet (Plus › Sleep and the tab's own list). The
     /// shell selects the Sleep tab first, so adding a sleep never goes through the old sleep page.
     @Published var presentSleepAdd = false
+    /// The Log's "Food": the Nutrition tab opens its add sheet and clears this.
+    @Published var presentFoodAdd = false
 
     func open(help target: HelpTarget) { requestedHelpTarget = target }
 

@@ -14,14 +14,19 @@ import StrandDesign
 
 struct SharedActivityStatusSheet: View {
     @Binding var status: ActivityStatus
+    private let title: LocalizedStringKey
+    /// More about the same subject, under Apply.
+    private let more: AnyView?
     @Environment(\.dismiss) private var dismiss
 
     @State private var pendingState: ActivityStatus.State
     @State private var pendingDuration: DurationChoice = .untilChanged
     @State private var customDate = Date()
 
-    init(status: Binding<ActivityStatus>) {
+    init(status: Binding<ActivityStatus>, title: LocalizedStringKey = "Activity status", more: AnyView? = nil) {
         _status = status
+        self.title = title
+        self.more = more
         _pendingState = State(initialValue: status.wrappedValue.state)
     }
 
@@ -54,7 +59,7 @@ struct SharedActivityStatusSheet: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 4) {
-                Text("Activity status")
+                Text(title)
                     .font(StrandFont.headline)
                     .foregroundStyle(StrandPalette.textPrimary)
                     .padding(.bottom, 12)
@@ -75,6 +80,7 @@ struct SharedActivityStatusSheet: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 18)
+                if let more { more.padding(.top, 18) }
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 10)

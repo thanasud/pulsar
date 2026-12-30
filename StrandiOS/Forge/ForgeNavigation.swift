@@ -5,7 +5,7 @@ import StrandAnalytics
 import StrandCore
 
 // The navigation round of 2026-12-17 (package F): every function has one home and one page. This file holds the
-// pieces every tab shares: the header's buttons, the "All in <tab>" list at the foot of each tab, the quiet
+// pieces every tab shares: the header's buttons, each page's symbol and route, the quiet
 // "From the Lab" note and the few pages the round needed (the vitals against the usual, one strength session).
 
 /// The plus in every tab's header. A closure in the environment never compares equal, so it is wrapped as the
@@ -21,118 +21,33 @@ extension EnvironmentValues {
     @Entry var forgeOpenLog: ForgeLogOpener? = nil
 }
 
-/// The buttons every tab's header carries (decision 11): search, plus and the coach, the bell on Today only. The
-/// gear is `ForgeLargeHeader`'s own and opens the "You" page. One view, so the five headers cannot drift apart.
+/// The four controls every tab's header carries, named and in the same place everywhere: Search, Log, Coach (while it
+/// is on) and Settings.
 struct ForgeTabActions: View {
-    let tab: ForgeTab
     let page: CoachEntryPage.Kind
     /// The day the page shows, `yyyy-MM-dd`, for the coach.
     var day: String? = nil
+    let onSettings: () -> Void
     @Environment(\.forgeOpenLog) private var openLog
 
     var body: some View {
-        if tab == .today { ForgeBellButton() }
-        ForgeSearchButton()
-        if let openLog {
-            Button {
-                HelpTour.mark(.logEntry, coachAvailable: CoachFeaturePrefs.isEnabled)
-                openLog()
-            } label: {
-                ForgeHeaderIcon(symbol: "plus", prominent: true)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Add entry"))
-        }
-        ForgeCoachButton(page: page, day: day)
-    }
-}
-
-// MARK: - All in <tab>
-
-/// One row of a tab's "All in" list: a page by the route its stack already knows, or an action of the tab itself.
-struct ForgeAllInEntry: Identifiable {
-    enum Target {
-        case forge(ForgeRoute)
-        case tab(TabRoute)
-        case more(MoreDestination)
-        case action(() -> Void)
-    }
-    let title: String
-    let subtitle: String
-    let symbol: String
-    let target: Target
-    /// The topic whose colour the symbol takes.
-    let topic: MenuTopic
-    /// A Lab feature: the row says so before its subtitle.
-    var lab = false
-    /// A free hue in place of the topic's, where another row of the same list already shows that colour.
-    var hue: AppleInspiredColorRole? = nil
-    var id: String { title }
-}
-
-struct ForgeAllInGroup: Identifiable {
-    /// Nil for a short list that needs no headings.
-    let title: String?
-    let entries: [ForgeAllInEntry]
-    var id: String { title ?? entries.first?.title ?? "" }
-}
-
-/// "All in <tab>" (package F, item 6): everything a tab holds, one tap each, as one quiet list at the foot of its
-/// start page. Each tab builds its groups below; this view only draws them, so the five lists look alike.
-struct ForgeAllInFooter: View {
-    let tab: ForgeTab
-    let groups: [ForgeAllInGroup]
-    /// Whole titles, one key each, so a language can word "All in" per tab.
-    private var title: LocalizedStringKey {
-        switch tab {
-        case .today: return "All in Today"
-        case .training: return "All in Training"
-        case .sleep: return "All in Sleep"
-        case .health: return "All in Health"
-        case .nutrition: return "All in Nutrition"
-        }
-    }
-
-    var body: some View {
-        let shown = groups.filter { !$0.entries.isEmpty }
-        if !shown.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                ForgeSectionTitle(title: title)
-                ForEach(shown) { group in
-                    VStack(alignment: .leading, spacing: 8) {
-                        if let title = group.title {
-                            Text(title).font(.system(.footnote, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
-                                .padding(.horizontal, 4)
-                                .accessibilityAddTraits(.isHeader)
-                        }
-                        ForgeGroup {
-                            ForEach(Array(group.entries.enumerated()), id: \.element.id) { i, e in
-                                if i > 0 { ForgeRowDivider(inset: ForgeRowDivider.menuInset) }
-                                row(e)
-                            }
-                        }
-                    }
+        HStack(alignment: .top, spacing: 0) {
+            NavigationLink(value: ForgeRoute.search) { ForgeHeaderIcon(symbol: "magnifyingglass", label: "Search") }
+                .accessibilityLabel(Text("Search"))
+            if let openLog {
+                Button {
+                    HelpTour.mark(.logEntry, coachAvailable: CoachFeaturePrefs.isEnabled)
+                    openLog()
+                } label: {
+                    ForgeHeaderIcon(symbol: "plus", label: "Log", prominent: true)
                 }
+                .accessibilityLabel(Text("Log"))
             }
-            .padding(.top, 8)
+            ForgeCoachButton(page: page, day: day)
+            Button(action: onSettings) { ForgeHeaderIcon(symbol: "gearshape", label: "Settings") }
+                .accessibilityLabel(Text("Settings"))
         }
-    }
-
-    @ViewBuilder private func row(_ e: ForgeAllInEntry) -> some View {
-        // Each symbol on the menu tile in its topic's colour (menu colours, 2026-12-18).
-        let role = e.hue ?? e.topic.role
-        let label = ForgeRow(systemImage: e.symbol, tint: role.color,
-                             title: e.title,
-                             subtitle: e.lab ? String(localized: "From the Lab · \(e.subtitle)") : e.subtitle,
-                             compact: true, menuRole: role)
-        switch e.target {
-        case .forge(let r): NavigationLink(value: r) { label }.buttonStyle(.plain)
-        case .tab(let r): NavigationLink(value: r) { label }.buttonStyle(.plain)
-        case .more(let r): NavigationLink(value: r) { label }.buttonStyle(.plain)
-        case .action(let run): Button(action: run) { label }.buttonStyle(.plain)
-        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -144,6 +59,10 @@ extension AppPages.ID {
         case .charge: return "bolt.heart"
         case .momentum: return "bolt.horizontal"
         case .messages: return "bell"
+        case .dayLog: return "list.bullet.clipboard"
+        case .exercises: return "figure.strengthtraining.functional"
+        case .programs: return "square.stack"
+        case .trainingImport: return "square.and.arrow.up.on.square"
         case .arrangeToday, .allMetrics: return "square.grid.2x2"
         case .trainingStudio: return "wand.and.stars"
         case .race: return "flag.checkered"
@@ -192,8 +111,7 @@ extension AppPages.ID {
         }
     }
 
-    /// Nil for an action, which its tab hands over (`ForgeAllIn.groups`).
-    var target: ForgeSearchView.Target? {
+    var target: ForgeSearchView.Target {
         switch self {
         case .charge: return .forge(.charge)
         case .momentum: return .more(.momentum)
@@ -201,7 +119,12 @@ extension AppPages.ID {
         case .trainingStudio: return .forge(.trainingStudio)
         case .race: return .forge(.race)
         case .weekPlan: return .forge(.weekPlan)
-        case .routines: return .more(.training)
+        case .routines: return .forge(.routines)
+        case .exercises: return .forge(.exercises)
+        case .programs: return .forge(.programs)
+        case .trainingImport: return .forge(.trainingImport)
+        case .dayLog: return .forge(.dayLog)
+        case .arrangeToday: return .forge(.arrangeToday)
         case .goals: return .tab(.goals)
         case .workouts: return .forge(.workouts)
         case .strength: return .forge(.strength)
@@ -210,20 +133,21 @@ extension AppPages.ID {
         case .trainingLoad: return .tab(.trainingLoad)
         case .fitness: return .forge(.fitnessProgress)
         case .energyDay: return .tab(.energy)
-        case .energyPlan: return .more(.energyPlan)
+        case .energyPlan: return .forge(.calorieGoal)
         case .water: return .tab(.hydration)
         case .alarms: return .more(.alarms)
+        case .addSleep: return .tab(.sleepAdd())
         case .jetLag: return .forge(.jetLag)
         case .vitals: return .forge(.vitalBands)
-        case .live: return .more(.live)
-        case .heartDay: return .tab(.fullDayChart)
-        case .heartRhythm: return .more(.rhythm)
+        case .live: return .forge(.heart(.live))
+        case .heartDay: return .forge(.heart(.day))
+        case .heartRhythm: return .forge(.heart(.rhythm))
         case .weight: return .tab(.weight)
         case .body: return .more(.body)
         case .healthRecords: return .more(.labBook)
         case .cycle: return .forge(.cycle)
         case .stress: return .tab(.stress)
-        case .mood: return .tab(.metricSourced(key: "mood", source: "noop-mood"))
+        case .mood: return .forge(.mood)
         case .breathe: return .more(.breathe)
         case .ageless: return .forge(.ageless)
         case .trends: return .tab(.trends)
@@ -235,65 +159,19 @@ extension AppPages.ID {
         case .food: return .forge(.food)
         case .journal: return .more(.insights)
         case .coach: return .more(.coach)
-        case .scoringModel: return .more(.intelligence)
+        case .scoringModel: return .forge(.settings(.scoringModel))
         case .valuesBySource: return .more(.fusedRecord)
         case .devices: return .more(.devices)
         case .dataSources: return .more(.dataSources)
-        case .strap: return .more(.settingsPage(.strap))
-        case .powerSaving: return .more(.settingsPage(.batteryRecording))
+        case .strap, .powerSaving: return .forge(.settings(.strap))
         case .backup: return .more(.backupSync)
-        case .automations: return .more(.automations)
+        case .automations: return .more(.settingsPage(.strapActions))
         case .intervalsICU: return .more(.intervalsICU)
         case .appleHealth: return .more(.appleHealth)
-        case .siri: return .more(.siriShortcuts)
-        case .trainingSettings: return .more(.settingsPage(.training))
-        case .arrangeToday, .foodData, .addSleep: return nil
+        case .siri: return .forge(.settings(.siri))
+        case .trainingSettings: return .forge(.settings(.training))
+        case .foodData: return .forge(.settings(.nutrition))
         }
-    }
-}
-
-/// A tab's "All in" list: the rows both phones share (`AppPages.list`), with this phone's symbols and routes.
-enum ForgeAllIn {
-    /// `actions` are the rows the tab itself carries out: its sheets, and a page it presents in its own way.
-    static func groups(_ tab: AppPages.Tab, _ switches: AppPages.Switches = AppPages.Switches(),
-                       actions: [AppPages.ID: () -> Void] = [:], hidden: Set<AppPages.ID> = []) -> [ForgeAllInGroup] {
-        AppPages.list(tab, switches).map { group in
-            ForgeAllInGroup(title: group.title, entries: group.rows.filter { !hidden.contains($0.id) }.compactMap { row in
-                let target: ForgeAllInEntry.Target
-                if let action = actions[row.id] {
-                    target = .action(action)
-                } else if let page = row.id.target {
-                    target = page.entry
-                } else {
-                    return nil
-                }
-                return ForgeAllInEntry(title: AppPages.title(row.id), subtitle: row.subtitle, symbol: row.id.symbol, target: target,
-                                       topic: MenuTopic(rawValue: row.topic.rawValue) ?? .neutral, lab: row.lab,
-                                       hue: row.hue.flatMap { AppleInspiredColorRole(rawValue: $0.rawValue) })
-            })
-        }
-    }
-}
-
-/// Health's list with the switches it reads. Its own view so a Lab switch flipped elsewhere redraws only this list.
-struct ForgeHealthAllIn: View {
-    @EnvironmentObject private var repo: Repository
-    @EnvironmentObject private var profile: ProfileStore
-    @AppStorage(RhythmAgeFeature.defaultsKey) private var rhythmAgeEnabled = false
-    @AppStorage(AppModel.cycleAwarenessKey) private var cycleEnabled = false
-    @AppStorage(AppModel.cycleAwarenessHiddenKey) private var cycleHidden = false
-    /// Daily rhythm's door, by `RhythmAgeFeature.isShown`: read once per refresh, not on every redraw.
-    @State private var dailyRhythm = false
-
-    var body: some View {
-        ForgeAllInFooter(tab: .health, groups: ForgeAllIn.groups(.health, AppPages.Switches(
-            cycle: !cycleHidden && (cycleEnabled || profile.cycleAwarenessApplies),
-            ageless: HealthspanFeature.isEnabled,
-            dailyRhythm: dailyRhythm, beatToBeat: !repo.activeDeviceIsAppleWatch)))
-            // empty-card: Health's groups always hold entries
-            .task(id: "\(repo.refreshSeq)|\(rhythmAgeEnabled)") {
-                dailyRhythm = RhythmAgeFeature.isShown(repo: repo, enabled: rhythmAgeEnabled)
-            }
     }
 }
 
@@ -305,15 +183,6 @@ struct ForgeInboxPage: View {
     var body: some View {
         UpdatesInboxView(onClose: { dismiss() })
             .toolbar(.hidden, for: .navigationBar)
-    }
-}
-
-/// Sleep's list. "Add a sleep" asks the Sleep tab to open its add sheet (`forgeSleepAddRequest`).
-struct ForgeSleepAllIn: View {
-    @EnvironmentObject private var router: NavRouter
-
-    var body: some View {
-        ForgeAllInFooter(tab: .sleep, groups: ForgeAllIn.groups(.sleep, actions: [.addSleep: { router.presentSleepAdd = true }]))
     }
 }
 

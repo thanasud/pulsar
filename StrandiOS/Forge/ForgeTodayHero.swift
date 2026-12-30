@@ -490,59 +490,67 @@ struct ForgeTodayAdviceSheet: View {
     }
 }
 
-/// The list at the foot of Today: the day log, Momentum, the coach and arranging the page.
+/// The foot of Today (menus 13.8.0): what the wearer writes down and works towards, each with where it stands, then the
+/// way to arrange the page. The coach is in the header.
 struct ForgeTodayLinks: View {
     let entries: Int
     /// Entries since the day log was last open.
     let new: Int
     let momentum: String
-    /// Nil while the coach is off.
-    let onCoach: (() -> Void)?
+    /// The week's and month's goals that are on track, of all open ones; nil without any.
+    let goals: (onTrack: Int, all: Int)?
+    @EnvironmentObject private var repo: Repository
+    /// The journal's questions still open today, and whether it asks any.
+    @State private var journal: (open: Int, asked: Int)?
 
     var body: some View {
-        VStack(spacing: 0) {
-            NavigationLink(value: ForgeRoute.dayLog) {
-                row("list.bullet", String(localized: "Day log"),
-                    detail: entries == 1 ? String(localized: "1 entry") : String(localized: "\(entries) entries"),
-                    badge: new > 0 ? String(localized: "\(new) new") : nil)
-            }
-            .buttonStyle(.plain)
-            ForgeTodayDivider()
-            NavigationLink(value: MoreDestination.momentum) {
-                row("bolt", String(localized: "Momentum"), detail: momentum)
-            }
-            .buttonStyle(.plain)
-            if let onCoach {
-                ForgeTodayDivider()
-                Button(action: onCoach) {
-                    row("bubble.left.and.text.bubble.right", String(localized: "Coach"), detail: nil)
+        VStack(alignment: .leading, spacing: 10) {
+            ForgeSectionTitle(title: "Your log and goals")
+            ForgeGroup {
+                NavigationLink(value: ForgeRoute.dayLog) {
+                    ForgeRow(systemImage: "list.bullet", tint: ForgeColor.secondary, title: AppPages.title(.dayLog),
+                             subtitle: String(localized: "Everything you logged today"), value: "\(entries)",
+                             unit: new > 0 ? String(localized: "\(new) new") : nil)
                 }
-                .buttonStyle(.plain)
+                ForgeRowDivider(inset: 56)
+                NavigationLink(value: MoreDestination.insights) {
+                    ForgeRow(systemImage: "book.closed", tint: ForgeColor.secondary, title: AppPages.title(.journal),
+                             subtitle: String(localized: "Your habits"), value: journalValue)
+                }
+                ForgeRowDivider(inset: 56)
+                NavigationLink(value: TabRoute.goals) {
+                    ForgeRow(systemImage: "flag", tint: ForgeColor.secondary, title: AppPages.title(.goals),
+                             subtitle: String(localized: "Week, month and long term"),
+                             value: goals.map { String(localized: "\($0.onTrack) of \($0.all)") },
+                             unit: goals == nil ? nil : String(localized: "on track"))
+                }
+                ForgeRowDivider(inset: 56)
+                NavigationLink(value: MoreDestination.momentum) {
+                    ForgeRow(systemImage: "lightbulb", tint: ForgeColor.secondary, title: AppPages.title(.momentum),
+                             subtitle: momentum)
+                }
             }
-            ForgeTodayDivider()
+            .buttonStyle(LiquidPressStyle())
             NavigationLink(value: ForgeRoute.arrangeToday) {
-                row("square.grid.2x2", String(localized: "Arrange Today"), detail: nil)
+                Text(verbatim: AppPages.title(.arrangeToday)).font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
-        .forgeCard(radius: ForgeRadius.card, padding: 0)
+        .task(id: repo.reloadKey(.journal)) {
+            guard let store = await repo.storeHandle() else { return }
+            let today = JournalBookModel.today
+            let page = await JournalBook.dayPage(reader: repo.storeReader(store), day: today, today: today,
+                                                 languageTag: JournalLanguage.tag)
+            guard !Task.isCancelled else { return }
+            journal = (page.asked - page.answered, page.asked)
+        }
     }
 
-    private func row(_ symbol: String, _ title: String, detail: String?, badge: String? = nil) -> some View {
-        HStack(spacing: 8) {
-            ForgeTodayRowLead(symbol: symbol, tint: ForgeColor.secondary, title: title, detail: detail)
-            Spacer(minLength: 4)
-            if let badge {
-                Text(verbatim: badge).font(ForgeFont.caption.weight(.semibold)).foregroundStyle(ForgeColor.accent)
-            }
-            Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold))
-                .foregroundStyle(ForgeColor.tertiary)
-                .accessibilityHidden(true)
-        }
-        .frame(minHeight: 44)
-        .padding(.horizontal, 16).padding(.vertical, 10)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+    private var journalValue: String? {
+        guard let journal, journal.asked > 0 else { return nil }
+        return journal.open > 0 ? String(localized: "\(journal.open) to answer") : String(localized: "Done")
     }
 }
 
@@ -560,26 +568,6 @@ struct ForgeDayLogPage: View {
     @Environment(\.forgeDayLog) private var opener
 
     var body: some View { opener?.page() }
-}
-
-/// The search field that stands under the header after a pull.
-struct ForgeTodaySearchField: View {
-    var body: some View {
-        NavigationLink(value: ForgeRoute.search) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").accessibilityHidden(true)
-                Text("Search")
-                Spacer(minLength: 0)
-            }
-            .font(ForgeFont.body)
-            .foregroundStyle(ForgeColor.secondary)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 44)
-            .background(Capsule().fill(ForgeColor.card))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-    }
 }
 
 /// The tab stack's way to push a page, kept for actions that are not links. A reference, so keeping it redraws nothing.

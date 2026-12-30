@@ -635,7 +635,7 @@ struct CoachView: View {
                     Label("Conversation history", systemImage: "clock.arrow.circlepath")
                 }
                 Button { activeSheet = .goal } label: {
-                    Label("My goals", systemImage: "target")
+                    Label(NoopVisualStyle.skin == .forge ? "Goals" : "My goals", systemImage: "target")
                 }
                 Button { activeSheet = .settings } label: {
                     Label("Coach settings", systemImage: "gearshape")

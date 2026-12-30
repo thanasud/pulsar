@@ -47,6 +47,7 @@ struct SmartAlarmView: View {
     @AppStorage(PuffinExperiment.defaultsKey) private var whoop5AlarmAllowed = false
     /// Same key as Calculations → Nap check. One store; this row is the place people look.
     @AppStorage(NapReviewPrefs.enabledKey) private var napDetectionEnabled = false
+    @AppStorage(NightReachRecorder.enabledKey) private var lightSleepTestOn = false
     @AppStorage("alarm.lastArmSentEpoch") private var alarmLastArmSentEpoch = 0
     @AppStorage("alarm.lastArmAt") private var alarmLastArmAt = 0.0
     @AppStorage("alarm.lastArmDeviceId") private var alarmLastArmDeviceId = ""
@@ -60,12 +61,17 @@ struct SmartAlarmView: View {
     var body: some View {
         // #766: retitled to "Alarms" because it now holds BOTH the strap's silent wake-alarm and the
         // evening wind-down reminder, so naming it "Wind-Down" undersold it. One surface, clearly labelled.
-        ScreenScaffold(title: "Alarms",
+        ScreenScaffold(title: Self.forgePhone ? "Alarm" : "Alarms",
                        subtitle: classicOnlySubtitle("Your strap wake-alarm and the evening wind-down reminder, in one place.")) {
             // The wake schedule comes first because both features below are read from it: the strap alarm
             // buzzes at it, the reminder is timed back from it. The honesty note closes the screen rather
             // than splitting the two features, and still sits below the alarm it describes.
             VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
+                if Self.forgePhone {
+                    #if os(iOS)
+                    phonePage
+                    #endif
+                } else {
                 windowHero
                 strapNotSwitchedOnCard
                 if Self.forge {
@@ -93,9 +99,6 @@ struct SmartAlarmView: View {
                     }
                     .tint(StrandPalette.textSecondary)
                     }
-                    #if os(iOS)
-                    if behavior.smartAlarmEnabled && model.whoop5Detected && strapAlarmWillArm && !watchActive { nightTestRow }
-                    #endif
                 } else {
                     wakeScheduleCard
                     strapAlarmCard
@@ -103,6 +106,7 @@ struct SmartAlarmView: View {
                     if behavior.smartAlarmEnabled && strapAlarmWillArm && !watchActive { strapAlarmLimitsCard }
                     windDownCard
                     honestyCard
+                }
                 }
             }
         }
@@ -130,26 +134,147 @@ struct SmartAlarmView: View {
     // sleep, so it reads in the Rest world (indigo) rather than the brand-green chrome below.
     private static var forge: Bool { NoopVisualStyle.skin == .forge }
 
-    private var nightTestRow: some View {
-        NavigationLink {
-            NightReachView()
-        } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Night test").font(StrandFont.subhead.weight(.semibold))
-                        .foregroundStyle(StrandPalette.textPrimary)
-                    Text("Can your phone wake you in light sleep?").font(StrandFont.footnote)
-                        .foregroundStyle(StrandPalette.textSecondary)
+    /// The new design on the iPhone, where the evening reminder and the nap check have pages of their own.
+    private static var forgePhone: Bool {
+        #if os(iOS)
+        forge
+        #else
+        false
+        #endif
+    }
+
+    #if os(iOS)
+    /// The alarm on the iPhone (menus 13.8.0): the switch and the time first, what the strap answered under them, then
+    /// the choices. The evening reminder stands on Sleep's Tonight page, the nap check in Sleep settings.
+    @ViewBuilder private var phonePage: some View {
+        strapNotSwitchedOnCard
+        if !watchActive { strapRejectedCard }
+        VStack(alignment: .leading, spacing: 10) {
+            StrandCard(padding: 16) {
+                VStack(alignment: .leading, spacing: 14) {
+                    phoneRow("Alarm", watchActive ? "Rings on your Apple Watch, as a plain alarm"
+                                                  : "Buzzes on your wrist even if Rhova is closed") {
+                        Toggle("Alarm", isOn: strapAlarmSwitch).labelsHidden().appleInspiredTint("alarms")
+                    }
+                    Divider().overlay(StrandPalette.hairline)
+                    phoneRow("Wake time", followsPhoneAlarm ? "The alarm follows your phone's alarm instead" : nil) {
+                        DatePicker("Wake time", selection: wakeBinding, displayedComponents: .hourAndMinute)
+                            .labelsHidden().datePickerStyle(.compact)
+                    }
+                    if behavior.smartAlarmEnabled && !followsPhoneAlarm {
+                        Divider().overlay(StrandPalette.hairline)
+                        alarmWeekdayPicker
+                    }
                 }
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(StrandPalette.textTertiary)
-                    .accessibilityHidden(true)
             }
-            .frame(minHeight: 44)
+            // The countdown and its date from one clock, redrawn once a minute.
+            TimelineView(.periodic(from: .now, by: 60)) { tick in
+                if let countdown = strapAlarmCountdown(from: tick.date), let stamp = nextStrapAlarmStamp(from: tick.date) {
+                    Text(verbatim: countdown + ", " + stamp)
+                        .font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, 4)
+            if behavior.smartAlarmEnabled && strapAlarmWillArm && !watchActive { strapAnswer.padding(.horizontal, 4) }
+        }
+        .onChangeCompat(of: behavior.smartAlarmEnabled) { _ in model.applySmartAlarm() }
+        .onChangeCompat(of: behavior.smartAlarmWeekdays) { _ in model.applySmartAlarm() }
+        .onChangeCompat(of: behavior.smartAlarmFollowsPhone) { _ in model.applySmartAlarm() }
+        .onChangeCompat(of: behavior.smartAlarmMinutes) { minutes in
+            WindDownNudge.setWakeMinutes(minutes)
+            rearmStrapAlarmIfOn()
+        }
+        StrandCard(padding: 16) {
+            VStack(alignment: .leading, spacing: 14) {
+                perDaySection
+                if loudAlarmOffered {
+                    Divider().overlay(StrandPalette.hairline)
+                    loudPhoneAlarmRow
+                }
+                if behavior.smartAlarmEnabled {
+                    Divider().overlay(StrandPalette.hairline)
+                    followPhoneAlarmSection
+                }
+            }
+        }
+        if model.whoop5Detected && !watchActive {
+            VStack(alignment: .leading, spacing: 8) {
+                ForgeSectionHeading("Wake in light sleep")
+                NavigationLink { NightReachView() } label: { lightSleepRow }.buttonStyle(.plain)
+            }
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            if behavior.smartAlarmEnabled && strapAlarmWillArm && !watchActive {
+                ForgeSectionHeading("When the strap will not wake you")
+                strapAlarmLimitsCard
+            }
+            if !loudAlarmOnAndShown {
+                DisclosureGroup {
+                    honestyCard
+                } label: {
+                    Text(watchActive ? "The watch alarm is a plain alarm" : "The strap alarm is a silent buzz, not a sound")
+                        .font(StrandFont.subhead.weight(.semibold))
+                        .foregroundStyle(StrandPalette.textPrimary)
+                }
+                .tint(StrandPalette.textSecondary)
+            }
+        }
+    }
+
+    private func phoneRow<Control: View>(_ title: LocalizedStringKey, _ detail: LocalizedStringKey?,
+                                         @ViewBuilder control: () -> Control) -> some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(StrandFont.body).foregroundStyle(StrandPalette.textPrimary)
+                if let detail {
+                    Text(detail).font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+            control()
+        }
+        .frame(minHeight: 42)
+    }
+
+    /// What the strap itself says it has stored, and the way to ask again.
+    @ViewBuilder private var strapAnswer: some View {
+        if model.whoop5Detected {
+            if let expected = nextStrapAlarm() {
+                Whoop5AlarmStatus(answer: whoop5AlarmAnswer(expected: expected),
+                                  answeredAt: max(alarmLastReportedAt, alarmLastReportedNoneAt),
+                                  onSend: rearmStrapAlarmIfOn)
+            }
+            Text("This works on many 5.0 and MG straps but is not certain yet, so keep a second alarm for anything you cannot miss.")
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Button { model.ble.getStrapAlarm() } label: { Text("Check what the strap has stored") }
+                .buttonStyle(NoopButtonStyle(.secondary, fullWidth: true))
+            Text("The answer from the strap appears in your strap log and debug export, with the raw bytes it replied with.")
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// The way to the light sleep test, there whether the alarm is on or not: hidden, it could not be found again.
+    private var lightSleepRow: some View {
+        StrandCard(padding: 16) {
+            phoneRow("Light sleep wake test", behavior.smartAlarmEnabled ? "Checks at night if your strap can do it"
+                                                                         : "Needs the alarm on") {
+                HStack(spacing: 8) {
+                    Text(lightSleepTestOn ? "On" : "Off").font(StrandFont.body).foregroundStyle(StrandPalette.textSecondary)
+                    Image(systemName: "chevron.right").foregroundStyle(StrandPalette.textTertiary)
+                        .accessibilityHidden(true)
+                }
+            }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
     }
+    #endif
 
     private var windowHero: some View {
         ZStack {
@@ -350,7 +475,7 @@ struct SmartAlarmView: View {
     private var loudPhoneAlarmRow: some View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Loud alarm on this iPhone")
+                Text("Phone rings too")
                     .font(StrandFont.body)
                     .foregroundStyle(StrandPalette.textPrimary)
                 Text("Rings 2 minutes after the strap, even in silent mode or Focus. Stop it on the phone or tap the strap twice.")
@@ -361,7 +486,7 @@ struct SmartAlarmView: View {
             Spacer()
             Toggle("", isOn: loudAlarmSwitch)
                 .labelsHidden().toggleStyle(.switch).appleInspiredTint("alarms")
-                .accessibilityLabel("Loud alarm on this iPhone")
+                .accessibilityLabel("Phone rings too")
         }
         .frame(minHeight: 42)
     }
@@ -369,10 +494,14 @@ struct SmartAlarmView: View {
     /// Switching the alarm on is the wearer's yes to it, on a 5.0/MG too: a switch that read "on" and armed nothing
     /// let them sleep through. What is not certain yet about it is said under the switch.
     private var strapAlarmSwitch: Binding<Bool> {
-        Binding(get: { behavior.smartAlarmEnabled }, set: { on in
-            if on, model.whoop5Detected, !watchActive { whoop5AlarmAllowed = true }
-            behavior.smartAlarmEnabled = on
-        })
+        Binding(get: { behavior.smartAlarmEnabled }, set: { Self.setAlarm($0, model: model, watchActive: watchActive) })
+    }
+
+    /// The one way to switch the alarm, for this page and Sleep's Tonight. Whoever calls it from elsewhere sends the
+    /// change to the strap with `applySmartAlarm()`; this page does so when the setting changes.
+    static func setAlarm(_ on: Bool, model: AppModel, watchActive: Bool) {
+        if on, model.whoop5Detected, !watchActive { UserDefaults.standard.set(true, forKey: PuffinExperiment.defaultsKey) }
+        model.behavior.smartAlarmEnabled = on
     }
 
     // The opt-in first stood three pages away under a developer's name, then below the weekday picker, under a switch

@@ -139,7 +139,7 @@ struct BodyView: View {
     @ViewBuilder private var header: some View {
         if NoopVisualStyle.skin == .forge {
             HStack(alignment: .center, spacing: 14) {
-                Text("Body").font(StrandFont.title1).foregroundStyle(StrandPalette.textPrimary)
+                Text(verbatim: AppPages.title(.body)).font(StrandFont.title1).foregroundStyle(StrandPalette.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 // The page's picture: a figure with a tape, in the body measurements' colour.

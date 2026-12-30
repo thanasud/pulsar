@@ -19,10 +19,11 @@ struct ForgeCoachButton: View {
             }) {
                 // The coach's own face, where a sparkle stood (calm-chrome round, 2026-12-14): the one header
                 // control that is a person, so it leads by being a face rather than by an accent fill.
-                CoachAvatarView(size: 36)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-                    .overlay(alignment: .topTrailing) { ForgeCoachUnseenDot().padding(4) }
+                ForgeHeaderSlot(label: "Coach") {
+                    CoachAvatarView(size: 36)
+                        .overlay(alignment: .topTrailing) { ForgeCoachUnseenDot() }
+                }
+                .accessibilityShowsLargeContentViewer { Label("Coach", systemImage: "bubble.left.and.text.bubble.right") }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Coach"))

@@ -203,7 +203,7 @@ struct StrengthView: View {
     private var analysisHeader: some View {
         TrainingAnalysisHeader(
             lane: .strength,
-            title: "Strength",
+            title: NoopVisualStyle.skin == .forge ? "All strength details" : "Strength",
             subtitle: "See how much you lifted, which muscles did the work and whether your key exercises are improving."
         )
     }

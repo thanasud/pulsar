@@ -24,6 +24,8 @@ enum AppPages {
         // In no tab's list: found by the search, and from the pages they belong to
         case food, journal, coach, scoringModel, valuesBySource, devices, dataSources, strap, powerSaving, backup, automations
         case intervalsICU, appleHealth, siri
+        // Pages of their own on the iPhone only (13.8.0). On Android they are parts of `routines` and of Today.
+        case dayLog, exercises, programs, trainingImport
 
         /// An action of its tab (arranging it, a settings sheet) with no page the search could open.
         var isAction: Bool { [.arrangeToday, .trainingSettings, .foodData, .addSleep].contains(self) }
@@ -90,46 +92,46 @@ enum AppPages {
     static func title(_ id: ID) -> String {
         switch id {
         case .charge: return String(localized: "Charge")
-        case .momentum: return String(localized: "Momentum")
+        case .momentum: return String(localized: "What matters today")
         case .messages: return String(localized: "Messages")
         case .arrangeToday: return String(localized: "Arrange Today")
-        case .trainingStudio: return "Training Studio"
-        case .race: return String(localized: "Race")
+        case .trainingStudio: return String(localized: "Plan for several sports")
+        case .race: return String(localized: "Plan for a race")
         case .weekPlan: return String(localized: "This week's plan")
-        case .routines: return String(localized: "Routines and exercises")
+        case .routines: return String(localized: "Routines")
         case .goals: return String(localized: "Goals")
-        case .workouts: return String(localized: "Workouts")
+        case .workouts: return String(localized: "All workouts")
         case .strength: return String(localized: "Strength")
         case .muscles: return String(localized: "Muscles")
-        case .endurance: return String(localized: "Endurance")
+        case .endurance: return String(localized: "Cardio")
         case .trainingLoad: return String(localized: "Training load")
-        case .fitness: return String(localized: "Fitness and progress")
+        case .fitness: return String(localized: "Fitness")
         case .trainingSettings: return TrainingFlagshipText.trainingSettings
-        case .energyDay: return String(localized: "Energy")
-        case .energyPlan: return String(localized: "Energy plan")
+        case .energyDay: return String(localized: "Calories in and out")
+        case .energyPlan: return String(localized: "Calorie goal")
         case .water: return String(localized: "Water")
-        case .foodData: return String(localized: "Food data")
-        case .alarms: return String(localized: "Alarms")
-        case .addSleep: return String(localized: "Add a sleep")
+        case .foodData: return String(localized: "Nutrition settings")
+        case .alarms: return String(localized: "Alarm")
+        case .addSleep: return String(localized: "Add sleep")
         case .jetLag: return String(localized: "Plan a time zone change")
         case .vitals: return String(localized: "Your vitals")
-        case .live: return String(localized: "Live readings")
+        case .live: return String(localized: "Live heart rate")
         case .heartDay: return String(localized: "Heart rate")
         case .heartRhythm: return String(localized: "Heart rhythm")
         case .weight: return String(localized: "Weight")
-        case .body: return String(localized: "Body")
+        case .body: return String(localized: "Measurements")
         case .healthRecords: return String(localized: "Health records")
         case .cycle: return String(localized: "Cycle")
         case .stress: return String(localized: "Stress")
         case .mood: return String(localized: "Mood")
-        case .breathe: return String(localized: "Breathe")
-        case .ageless: return "AgeLess"
+        case .breathe: return String(localized: "Breathing exercise")
+        case .ageless: return String(localized: "Body age")
         case .trends: return String(localized: "Trends")
         case .weeklyReport: return String(localized: "Weekly report")
         case .dailyRhythm: return String(localized: "Daily rhythm")
-        case .whatWorks: return String(localized: "What works")
-        case .allMetrics: return String(localized: "All metrics")
-        case .compare: return String(localized: "Compare")
+        case .whatWorks: return String(localized: "What affects your scores")
+        case .allMetrics: return String(localized: "All measures")
+        case .compare: return String(localized: "Compare two")
         case .food: return String(localized: "Nutrition")
         case .journal: return String(localized: "Journal")
         case .coach: return String(localized: "Coach")
@@ -140,19 +142,42 @@ enum AppPages {
         case .strap: return String(localized: "Strap")
         case .powerSaving: return String(localized: "Power saving")
         case .backup: return String(localized: "Backup")
-        case .automations: return String(localized: "Automations")
+        case .automations: return String(localized: "Strap actions")
         case .intervalsICU: return "intervals.icu"
         case .appleHealth: return "Apple Health"
         case .siri: return String(localized: "Siri and Shortcuts")
+        case .dayLog: return String(localized: "Day log")
+        case .exercises: return String(localized: "Exercises")
+        case .programs: return String(localized: "Programs")
+        case .trainingImport: return String(localized: "Import and export")
         }
     }
 
-    /// Where the search says a page lives.
+    /// The one tab a page is kept under on the iPhone since 13.8.0; nil is the Settings sheet. The search lists the
+    /// pages by it and the coach tells the way by it, so neither can name a place the page has left.
+    static func home(_ id: ID) -> Tab? {
+        switch id {
+        case .charge, .momentum, .messages, .arrangeToday, .dayLog, .journal, .goals, .coach: return .today
+        case .trainingStudio, .race, .weekPlan, .routines, .exercises, .programs, .trainingImport, .workouts, .strength,
+             .muscles, .endurance, .trainingLoad, .fitness:
+            return .training
+        case .energyDay, .energyPlan, .water, .food: return .nutrition
+        case .alarms, .addSleep, .jetLag: return .sleep
+        case .vitals, .live, .heartDay, .heartRhythm, .weight, .body, .healthRecords, .cycle, .stress, .mood, .breathe,
+             .ageless, .trends, .weeklyReport, .dailyRhythm, .whatWorks, .allMetrics, .compare:
+            return .health
+        case .trainingSettings, .foodData, .scoringModel, .valuesBySource, .devices, .dataSources, .strap, .powerSaving,
+             .backup, .automations, .intervalsICU, .appleHealth, .siri:
+            return nil
+        }
+    }
+
+    /// Where Android's search says a page lives.
     static func place(_ id: ID) -> String {
         switch id {
-        case .charge, .momentum, .messages, .arrangeToday: return String(localized: "Today")
+        case .charge, .momentum, .messages, .arrangeToday, .dayLog: return String(localized: "Today")
         case .trainingStudio, .race, .weekPlan, .routines, .goals, .workouts, .strength, .muscles, .endurance, .trainingLoad, .fitness,
-             .trainingSettings:
+             .trainingSettings, .exercises, .programs, .trainingImport:
             return String(localized: "Training")
         case .energyDay, .energyPlan, .water, .foodData, .food: return String(localized: "Nutrition")
         case .alarms, .addSleep, .jetLag: return String(localized: "Sleep")
@@ -170,44 +195,44 @@ enum AppPages {
     static func keywords(_ id: ID) -> [String] {
         switch id {
         case .charge: return ["recovery", "charge", "readiness"]
-        case .momentum: return ["priority", "what matters", "levers", "today"]
+        case .momentum: return ["momentum", "priority", "what matters", "levers", "today"]
         case .messages: return ["inbox", "letters", "coach letter", "updates", "notifications", "news", "messages"]
-        case .trainingStudio: return ["studio", "plan builder", "training plan", "new plan", "hybrid"]
+        case .trainingStudio: return ["training studio", "studio", "plan builder", "training plan", "new plan", "hybrid"]
         case .race: return ["race", "competition", "marathon", "half marathon", "triathlon", "target time", "pacing", "taper",
                             "fuelling", "running shoes", "sweat test"]
         case .weekPlan: return ["plan", "schedule", "week"]
-        case .routines: return ["routine", "exercise library", "import", "hevy", "training plan"]
+        case .routines: return ["routine", "routines and exercises", "plans and exercises", "exercise library", "import", "hevy", "training plan"]
         case .goals: return ["target", "milestone", "weekly goal", "monthly goal", "journey", "progress"]
-        case .workouts: return ["sessions", "history", "activity", "activities", "exercise", "training"]
+        case .workouts: return ["workouts", "manage sessions", "sessions", "history", "activity", "activities", "exercise", "training"]
         case .strength: return ["lifting", "gym", "volume", "routine", "records", "sessions", "muscle load", "strength analysis",
                                 "hevy", "sets", "reps", "1rm", "soreness"]
         case .muscles: return ["body map", "fatigue", "balance", "soreness"]
-        case .endurance: return ["cardio", "running", "pace", "ride", "cycling", "swimming", "rowing", "distance", "speed", "km"]
+        case .endurance: return ["endurance", "running", "pace", "ride", "cycling", "swimming", "rowing", "distance", "speed", "km"]
         case .trainingLoad: return ["load", "injury", "acute", "chronic", "session RPE", "training stress", "strength load", "cardio load"]
-        case .fitness: return ["fitness test", "walk test", "vo2max", "progress"]
-        case .energyDay: return ["calories", "kcal", "food", "eaten", "burned"]
-        case .energyPlan: return ["maintenance", "deficit", "diet", "tdee", "surplus", "bmr", "calories", "kcal", "intake"]
+        case .fitness: return ["fitness and progress", "fitness test", "walk test", "vo2max", "progress"]
+        case .energyDay: return ["energy", "calories", "kcal", "food", "eaten", "burned"]
+        case .energyPlan: return ["energy plan", "weight goal", "maintenance", "deficit", "diet", "tdee", "surplus", "bmr", "calories", "kcal", "intake"]
         case .water: return ["hydration", "drink", "fluid"]
-        case .alarms: return ["alarm", "smart alarm", "wake", "wake-up window", "nap"]
+        case .alarms: return ["alarms", "smart alarm", "wake", "wake-up window", "night test", "light sleep", "nap"]
         case .jetLag: return ["jet lag", "time zone", "travel", "trip", "flight"]
         case .vitals: return ["heart and vitals", "usual range", "hrv", "resting heart rate", "blood oxygen", "skin temperature"]
-        case .live: return ["live heart rate", "live", "zones", "bpm", "now"]
+        case .live: return ["live readings", "live", "zones", "bpm", "now"]
         case .heartDay: return ["the whole day", "day chart", "timeline"]
         case .heartRhythm: return ["beat rhythm", "beat-to-beat", "irregular", "beta", "R-R", "regularity", "experimental"]
         case .weight: return ["weigh-in", "kg", "lb", "scale", "forecast"]
-        case .body: return ["photos", "waist", "measurements", "blood pressure", "body fat", "composition", "tape", "circumference", "weight", "scale"]
+        case .body: return ["body", "photos", "waist", "measurements", "blood pressure", "body fat", "composition", "tape", "circumference", "weight", "scale"]
         case .healthRecords: return ["lab book", "biomarkers", "blood tests", "blood pressure", "cholesterol", "imaging", "appointment", "lab results"]
         case .cycle: return ["cycle awareness", "period"]
         case .stress: return ["tension", "calm", "strain"]
         case .mood: return ["mood", "feeling"]
-        case .breathe: return ["breathing", "box breathing", "calm", "relax", "biofeedback"]
-        case .ageless: return ["age", "healthspan", "fitness age", "biological age", "levers"]
+        case .breathe: return ["breathe", "breathing", "box breathing", "calm", "relax", "biofeedback"]
+        case .ageless: return ["AgeLess", "age", "healthspan", "fitness age", "biological age", "levers"]
         case .trends: return ["months", "history", "recap"]
         case .weeklyReport: return ["weekly report", "week in review", "recap", "summary"]
         case .dailyRhythm: return ["rhythm age", "circadian", "CosinorAge", "daily rhythm", "day and night"]
-        case .whatWorks: return ["insights", "habits", "alcohol", "patterns", "effects", "correlations", "weekly review"]
-        case .allMetrics: return ["explore", "metrics", "every signal", "history", "trends"]
-        case .compare: return ["correlation", "two metrics", "overlay"]
+        case .whatWorks: return ["what works", "what Rhova learned", "insights", "habits", "alcohol", "patterns", "effects", "correlations", "weekly review"]
+        case .allMetrics: return ["all metrics", "explore", "metrics", "every signal", "history", "trends"]
+        case .compare: return ["compare", "correlation", "two metrics", "overlay"]
         case .food: return ["food", "nutrition", "meal", "diary", "protein", "barcode", "calories"]
         case .journal: return ["log", "behaviour", "experiment", "caffeine", "alcohol", "supplement", "medication", "mood", "habit"]
         case .coach: return ["chat", "ask", "ai", "svea"]
@@ -219,11 +244,18 @@ enum AppPages {
         case .strap: return ["sync now", "sync", "connection", "strap actions", "heart rate sharing"]
         case .powerSaving: return ["battery", "recording"]
         case .backup: return ["restore", "export", "icloud"]
-        case .automations: return ["shortcuts", "rules"]
+        case .automations: return ["automations", "double-tap", "buzz", "shortcuts", "rules"]
         case .intervalsICU: return ["intervals", "icu", "wellness", "upload", "training plan", "activities", "sync"]
         case .appleHealth: return ["health app", "sync", "import"]
         case .siri: return ["voice", "shortcut"]
-        case .arrangeToday, .trainingSettings, .foodData, .addSleep: return []
+        case .dayLog: return ["log", "entries", "timeline", "today's entries"]
+        case .exercises: return ["exercise library", "create an exercise", "muscle", "technique"]
+        case .programs: return ["program", "template", "block", "training plan", "walking plan", "running plan"]
+        case .trainingImport: return ["hevy", "opengym", "csv", "gpx", "tcx", "fit", "pdf", "share a plan"]
+        case .arrangeToday: return ["arrange page", "tiles", "widgets"]
+        case .trainingSettings: return ["rest timer", "warm-up", "plates", "RPE", "RIR"]
+        case .foodData: return ["food data", "food sources", "meal reminders", "calorie targets"]
+        case .addSleep: return ["missed sleep", "add a sleep", "nap"]
         }
     }
 

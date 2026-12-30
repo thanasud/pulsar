@@ -111,12 +111,14 @@ struct ForgeTodayNext: View {
             let bed = ForgeToday.plannedBedtime(now: now)
             Button { router.openAlarms() } label: {
                 HStack(spacing: 12) {
+                    // The page it opens comes first, the bedtime that follows from it below (13.8.0).
                     ForgeTodayRowLead(
-                        symbol: "moon", tint: ForgeColor.secondary,
-                        title: tripBedMinute.map { String(localized: "Bed around \(JetLagText.clock($0))") }
+                        symbol: "alarm", tint: ForgeColor.secondary,
+                        title: fire.map { String(localized: "Alarm \(NextStrapAlarm.Style.app.format($0))") }
+                            ?? String(localized: "Alarm off"),
+                        detail: tripBedMinute.map { String(localized: "Bed around \(JetLagText.clock($0))") }
                             ?? bed.map { String(localized: "Bed around \(NextStrapAlarm.Style.app.format($0))") }
-                            ?? String(localized: "Set a wake time to plan the night."),
-                        detail: bed == nil ? nil : NextStrapAlarm.statement(for: fire, now: now))
+                            ?? String(localized: "Set a wake time to plan the night."))
                     Spacer(minLength: 4)
                     ForgeTodayChevron()
                 }

@@ -181,7 +181,10 @@ struct ManualWorkoutSheet: View {
         #endif
     }
 
-    private var title: LocalizedStringKey { editing == nil ? "Add Workout" : "Edit Workout" }
+    private var title: LocalizedStringKey {
+        if editing != nil { return "Edit Workout" }
+        return NoopVisualStyle.skin == .forge ? "Past workout" : "Add Workout"
+    }
     private var saveTitle: LocalizedStringKey { editing == nil ? "Add" : "Save" }
 
     #if os(iOS)

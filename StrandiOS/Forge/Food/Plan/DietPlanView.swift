@@ -3,6 +3,23 @@ import SwiftUI
 import StrandDesign
 import StrandCore
 
+/// "Calorie goal", the same page from every way in: the diet plan while one runs, else the goal and its pace.
+struct ForgeCalorieGoalPage: View {
+    var onAsk: (String) -> Void = { _ in }
+    @EnvironmentObject private var repo: Repository
+    @EnvironmentObject private var profile: ProfileStore
+    @AppStorage(DietPlan.storageKey) private var planRaw = ""
+
+    var body: some View {
+        if DietPlan.decode(planRaw) == nil {
+            EnergyPlanView()
+        } else {
+            DietPlanView(model: .tabModel, onAsk: onAsk)
+                .task { await ForgeFoodModel.tabModel.load(repo: repo, profile: Repository.analyticsProfile(profile)) }
+        }
+    }
+}
+
 /// The plan page under Nutrition (decision 2026-11-09): what the plan is, where it is heading, this week's look,
 /// and every choice open to change. It replaces the old energy plan page in the redesign; the burn's derivation
 /// stays one tap deeper.
@@ -23,6 +40,10 @@ struct DietPlanView: View {
             VStack(alignment: .leading, spacing: 16) {
                 if let plan = model.plan, let r = model.planResult {
                     header(plan, r)
+                    FoodSectionHeader(title: String(localized: "Every day"))
+                    // What the page is named after, so it comes first. The numbers in force today: a break week or the step
+                    // down to holding changes them for a while.
+                    numbers(plan, model.result(for: Repository.logicalDayKey(.now)) ?? r)
                     if !plan.hideNumbers, let progress = model.progress {
                         DietProgressCard(progress: progress,
                                          forecastLine: model.forecast().flatMap { DietForecastText.goal($0, hasGoal: r.goalWeightKg != nil) },
@@ -50,10 +71,17 @@ struct DietPlanView: View {
                         }
                         .forgeCard(padding: 14)
                     }
-                    if !plan.hideNumbers, plan.steering != .manual { DietBurnCard(model: model) }
-                    FoodSectionHeader(title: String(localized: "Every day"))
-                    // The numbers in force today: a break week or the step down to holding changes them for a while.
-                    numbers(plan, model.result(for: Repository.logicalDayKey(.now)) ?? r)
+                    if !plan.hideNumbers {
+                        if plan.steering != .manual { DietBurnCard(model: model) }
+                        ForgeGroup {
+                            NavigationLink(value: MoreDestination.energyPlan) {
+                                ForgeRow(systemImage: "flame", tint: ForgeColor.secondary,
+                                         title: String(localized: "How much you burn a day"),
+                                         subtitle: String(localized: "By formula, by strap and by scale"))
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
                     FoodSectionHeader(title: String(localized: "Foods that suit it"))
                     fits(plan)
                     ForEach(r.notes, id: \.self) { n in
@@ -82,8 +110,11 @@ struct DietPlanView: View {
             }
         }
         #endif
-        .navigationTitle("Plan")
+        .navigationTitle(Text(verbatim: AppPages.title(.energyPlan)))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if model.plan != nil { ToolbarItem(placement: .primaryAction) { Button("Change") { editing = true } } }
+        }
         .sheet(isPresented: $showProteinFoods) {
             if let plan = model.plan, let r = model.planResult {
                 DietProteinSheet(goalG: r.proteinG, meanG: model.proteinMean7, addon: plan.addon)
@@ -360,7 +391,12 @@ struct DietPlanLine: View {
         .buttonStyle(.plain)
     }
 
+    /// Named like its page; the goal and its pace stand below.
     private var title: String {
+        model.plan == nil || (model.loaded && model.planResult == nil) ? String(localized: "Plan your diet") : AppPages.title(.energyPlan)
+    }
+
+    private var goal: String {
         guard let plan = model.plan else { return String(localized: "Plan your diet") }
         // The figures are read after the page is up; until then the plan's own goal names it.
         guard let r = model.planResult else {
@@ -372,7 +408,7 @@ struct DietPlanLine: View {
 
     private var detail: String {
         guard let plan = model.plan else { return String(localized: "Goal, pace, way of eating and a forecast") }
-        var parts = [DietText.form(plan.form)]
+        var parts = [goal, DietText.form(plan.form)]
         if let week = model.planWeek {
             parts.append(week.hold == .onPlan ? String(localized: "on plan") : week.hold == nil ? String(localized: "new goal this week") : String(localized: "watching"))
         }

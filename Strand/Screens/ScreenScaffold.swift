@@ -47,6 +47,7 @@ struct ScreenScaffold<Content: View, Trailing: View>: View {
     /// The page's picture beside its title in the new design, set with `.pagePicture(_:tint:)`.
     @Environment(\.pagePicture) private var pagePicture
     @Environment(\.settingsInlineTitle) private var settingsInlineTitle
+    @Environment(\.pageInsidePage) private var pageInsidePage
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -160,7 +161,7 @@ struct ScreenScaffold<Content: View, Trailing: View>: View {
     }
 
     /// A Settings page of the new design names itself beside the back button instead of in the column.
-    private var showsHeader: Bool { !settingsInlineTitle && (title != nil || subtitle != nil) }
+    private var showsHeader: Bool { !settingsInlineTitle && !pageInsidePage && (title != nil || subtitle != nil) }
 
     private var header: some View {
         // Which title colours read over the top backdrop. The scaffold sky (`liquidScaffoldSky`) is a pale
@@ -213,11 +214,21 @@ private struct SettingsInlineTitle: ViewModifier {
     }
 }
 
+private struct PageInsidePageKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 private struct SettingsInlineTitleKey: EnvironmentKey {
     static let defaultValue = false
 }
 
 extension EnvironmentValues {
+    /// Set on a page shown as one part of another, which carries the title: the heart rate page's parts.
+    var pageInsidePage: Bool {
+        get { self[PageInsidePageKey.self] }
+        set { self[PageInsidePageKey.self] = newValue }
+    }
+
     /// Set on a Settings page of the new design: the scaffold's title moves beside the back button.
     var settingsInlineTitle: Bool {
         get { self[SettingsInlineTitleKey.self] }

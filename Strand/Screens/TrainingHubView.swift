@@ -15,7 +15,7 @@ struct TrainingHubView: View {
     // most expensive in the app. The session controller changes only when a session starts or ends.
     @EnvironmentObject private var session: ActiveSessionController
     @EnvironmentObject private var repo: Repository
-    @StateObject private var model = TrainingHubModel()
+    @StateObject private var model: TrainingHubModel
     @State private var showingStarterPlans = false
     /// The page's own title has scrolled up under the floating back button (new design, iOS).
     @State private var headerUnderBar = false
@@ -41,8 +41,23 @@ struct TrainingHubView: View {
     @UnobservedAppModel private var appModel: AppModel
     @State private var importingFiles = false
     @State private var fileImportSummary: ForgeWorkoutImport.Summary?
+    /// The iPhone's training pages each draw one part (`ForgePlanContent`) inside a page of their own; the sheets,
+    /// importers and alerts stay here. nil draws the whole screen, as on the Mac.
+    private let part: ForgePlanPart?
+    /// The days already trained this week, for the Plan tab's week.
+    private let trainedDays: Set<String>
     #endif
     @AppStorage("training.weekStartsOn") private var weekStartRaw = TrainingWeekStart.monday.rawValue
+
+    #if os(iOS)
+    init(part: ForgePlanPart? = nil, model: TrainingHubModel? = nil, trainedDays: Set<String> = []) {
+        self.part = part
+        self.trainedDays = trainedDays
+        _model = StateObject(wrappedValue: model ?? TrainingHubModel())
+    }
+    #else
+    init() { _model = StateObject(wrappedValue: TrainingHubModel()) }
+    #endif
 
     var body: some View {
         // The plan and routine sheets hang off wrappers rather than one chain: with string extraction
@@ -65,7 +80,9 @@ struct TrainingHubView: View {
         .sheet(item: $previewRoutine) { routine in
             NavigationStack {
                 TrainingRoutinePreviewView(routine: routine, exercises: model.exerciseById,
-                    weekdays: RoutineEditing.weekdays(of: routine.id, in: model.plan.schedule)) {
+                    weekdays: RoutineEditing.weekdays(of: routine.id, in: model.plan.schedule),
+                    onEdit: { editingRoutine = .existing(routine) },
+                    onDuplicate: { Task { await model.duplicateRoutine(routine, repo: repo) } }) {
                     previewRoutine = nil
                     start([routine])
                 }
@@ -130,7 +147,54 @@ struct TrainingHubView: View {
         }
     }
 
-    private var hubBody: some View {
+    /// The screen's own page, or the one part of it an iPhone page asked for.
+    @ViewBuilder private var hubContent: some View {
+        #if os(iOS)
+        if let part {
+            ForgePlanContent(part: part, hub: model, trainedDays: trainedDays, weekDates: weekDates,
+                             programs: sortedPrograms, subtitle: planSubtitle, coachContext: coachContext,
+                             importing: importingFiles, open: open)
+        } else {
+            wholePage
+        }
+        #else
+        wholePage
+        #endif
+    }
+
+    #if os(iOS)
+    /// What a row of `ForgePlanContent` opens.
+    private func open(_ door: ForgePlanDoor) {
+        switch door {
+        case .day(let date): editingDay = TrainingDaySelection(date: date)
+        case .weeklySchedule: showingSchedule = true
+        case .routine(let routine): previewRoutine = routine
+        case .newRoutine: editingRoutine = .new(in: model.activeStrengthProgram?.id)
+        case .routineTemplate: showingStarterPlans = true
+        case .buildProgram: showingPlanBuilder = true
+        case .programTemplates: showingTemplates = true
+        case .emptyProgram: editingProgram = TrainingProgram(title: "")
+        case .sharePlan: exportPlan()
+        case .planPDF: exportPlanPDF()
+        case .importPlan: showingPlanImporter = true
+        case .importHistory: showingHistoryImporter = true
+        case .importHevy: Task { await model.prepareHevyImport(repo: repo) }
+        case .importOpenGym: showingOpenGymImporter = true
+        case .importFiles: importWorkoutFiles()
+        }
+    }
+
+    private func importWorkoutFiles() {
+        guard !importingFiles else { return }
+        importingFiles = true
+        Task {
+            fileImportSummary = await ForgeWorkoutImport.run(repo: repo, model: appModel)
+            importingFiles = false
+        }
+    }
+    #endif
+
+    private var wholePage: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 // Not lazy: a few tall cards of changing height made the lazy stack's size estimate loop for good.
@@ -179,6 +243,10 @@ struct TrainingHubView: View {
         }
         // The new design's head names the page itself, so the bar stays empty.
         .navigationTitle(NoopVisualStyle.skin == .forge ? Text(verbatim: "") : Text("Training"))
+    }
+
+    private var hubBody: some View {
+        hubContent
         .task(id: "\(repo.refreshSeq)|\(weekStartRaw)") {
             await model.load(repo: repo, session: session, weekStartsOn: weekStart)
         }
@@ -579,14 +647,7 @@ struct TrainingHubView: View {
                     }
                     .buttonStyle(.plain)
                     Divider().overlay(StrandPalette.hairline)
-                    Button {
-                        guard !importingFiles else { return }
-                        importingFiles = true
-                        Task {
-                            fileImportSummary = await ForgeWorkoutImport.run(repo: repo, model: appModel)
-                            importingFiles = false
-                        }
-                    } label: {
+                    Button(action: importWorkoutFiles) {
                         analysisRow(importingFiles ? "Importing…" : "Import workout files",
                                     "GPX, TCX and FIT files from watches and apps",
                                     "square.and.arrow.down")
@@ -822,7 +883,7 @@ struct TrainingHubView: View {
     }
 }
 
-private struct TrainingDaySelection: Identifiable {
+struct TrainingDaySelection: Identifiable {
     let date: Date
     var id: TimeInterval { date.timeIntervalSinceReferenceDate }
 }

@@ -210,10 +210,10 @@ extension ForgeTodayWidget {
             return (d?.icon ?? "chart.xyaxis.line", d?.title ?? key ?? "")
         case .trainingLoad: return ("chart.bar.fill", String(localized: "Training load"))
         case .goals: return ("flag.fill", String(localized: "Goals"))
-        case .energy: return ("flame.fill", String(localized: "Energy"))
+        case .energy: return ("flame.fill", AppPages.title(.energyDay))
         case .nutrition: return ("fork.knife", String(localized: "Nutrition"))
         case .lastWorkout: return ("figure.run", String(localized: "Latest workout"))
-        case .ageless: return ("hourglass", "AgeLess")
+        case .ageless: return ("hourglass", AppPages.title(.ageless))
         case .lastNight: return ("moon.fill", String(localized: "Last night"))
         case .sleepWeek: return ("bed.double.fill", String(localized: "Sleep duration"))
         case .weekPlan: return ("calendar", String(localized: "This week's plan"))
@@ -222,12 +222,12 @@ extension ForgeTodayWidget {
         case .tonight: return ("moon.stars.fill", String(localized: "Tonight"))
         case .nextSession: return ("dumbbell.fill", String(localized: "Next session"))
         case .changes: return ("chart.line.uptrend.xyaxis", String(localized: "What changed"))
-        case .whatWorks: return ("lightbulb.fill", String(localized: "What works"))
-        case .breathe: return ("wind", String(localized: "Breathe"))
+        case .whatWorks: return ("lightbulb.fill", AppPages.title(.whatWorks))
+        case .breathe: return ("wind", AppPages.title(.breathe))
         case .strap: return ("battery.75percent", String(localized: "Strap"))
         case .cycle: return ("drop.fill", String(localized: "Cycle"))
-        case .momentum: return ("sparkles", String(localized: "Momentum"))
-        case .water: return ("drop.fill", String(localized: "Hydration"))
+        case .momentum: return ("sparkles", AppPages.title(.momentum))
+        case .water: return ("drop.fill", AppPages.title(.water))
         case .liveHeart: return (wide == true ? "waveform.path.ecg" : "heart.fill", String(localized: "Live heart rate"))
         case .dayHeart: return ("heart.text.square.fill", String(localized: "Heart rate through the day"))
         }
@@ -640,7 +640,7 @@ struct ForgeWaterWidget: View {
     var body: some View {
         NavigationLink(value: TabRoute.hydration) {
             let goal = Double(repo.hydrationGoalML(profileSex: profile.sex))
-            ForgeTodayTile(label: String(localized: "Hydration"), symbol: "drop.fill",
+            ForgeTodayTile(label: AppPages.title(.water), symbol: "drop.fill",
                            value: totalML.map(Self.litres),
                            unit: "L",
                            caption: detailed && average > 0 ? String(localized: "\(Self.litres(average) + " L") a day") : nil,
@@ -1075,7 +1075,7 @@ struct ForgeMomentumWidget: View {
         let rows = open.filter { !hidden.contains($0.kind.rawValue) }
         VStack(alignment: .leading, spacing: 12) {
             NavigationLink(value: MoreDestination.momentum) {
-                ForgeTileHeader(symbol: "sparkles", title: String(localized: "Momentum"), tint: Self.identity)
+                ForgeTileHeader(symbol: "sparkles", title: AppPages.title(.momentum), tint: Self.identity)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -1945,7 +1945,7 @@ struct ForgeAgeLessWidget: View {
 
     var body: some View {
         NavigationLink(value: ForgeRoute.ageless) {
-            ForgeTodayTile(label: "AgeLess", symbol: "hourglass",
+            ForgeTodayTile(label: AppPages.title(.ageless), symbol: "hourglass",
                            value: week.map { HealthspanSection.years($0.result.healthspanAge) },
                            unit: String(localized: "years"),
                            caption: week.map { String(localized: "Age \(HealthspanSection.years($0.result.chronologicalAge))") },
@@ -2087,7 +2087,7 @@ struct ForgeEnergyWidget: View {
 
     var body: some View {
         if let compact {
-            ForgeCardTile(symbol: "flame.fill", label: String(localized: "Energy"),
+            ForgeCardTile(symbol: "flame.fill", label: AppPages.title(.energyDay),
                           value: summary?.totalBurnedSoFar.map(Self.whole), unit: "kcal",
                           caption: compact == .medium ? Self.partsLine(summary) : String(localized: "Burned so far"),
                           tint: StrandPalette.forgeEnergyActive, route: Optional<ForgeRoute>.none, tabRoute: TabRoute.energy,
@@ -2117,7 +2117,7 @@ struct ForgeEnergyWidget: View {
     @ViewBuilder private var full: some View {
         NavigationLink(value: TabRoute.energy) {
             VStack(alignment: .leading, spacing: 12) {
-                ForgeTileHeader(symbol: "flame.fill", title: String(localized: "Energy"), tint: StrandPalette.forgeEnergyActive)
+                ForgeTileHeader(symbol: "flame.fill", title: AppPages.title(.energyDay), tint: StrandPalette.forgeEnergyActive)
                 if let summary, let total = summary.totalBurnedSoFar {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -2273,7 +2273,7 @@ struct ForgeWidgetGallery: View {
             subtitle: String(localized: "Wide · both lanes against your usual"), widget: .init(kind: .trainingLoad)))
         out.append(Card(symbol: "flag.fill", title: String(localized: "Goals"),
             subtitle: String(localized: "Wide · this week's goals"), widget: .init(kind: .goals)))
-        out.append(Card(symbol: "flame.fill", title: String(localized: "Energy"),
+        out.append(Card(symbol: "flame.fill", title: AppPages.title(.energyDay),
             subtitle: String(localized: "Wide · what you burned today and its parts"), widget: .init(kind: .energy)))
         // Offered only once something has been eaten, as the cycle card is offered only to the
         // people it is for: an empty Nutrition tile is a goal with nothing to weigh against it.
@@ -2301,15 +2301,15 @@ struct ForgeWidgetGallery: View {
         }
         out.append(Card(symbol: "chart.line.uptrend.xyaxis", title: String(localized: "What changed"),
             subtitle: String(localized: "Wide · this week against last, in a word"), widget: .init(kind: .changes)))
-        out.append(Card(symbol: "lightbulb.fill", title: String(localized: "What works"),
+        out.append(Card(symbol: "lightbulb.fill", title: AppPages.title(.whatWorks),
             subtitle: String(localized: "Wide · the habit that moves your Charge most"), widget: .init(kind: .whatWorks)))
-        out.append(Card(symbol: "wind", title: String(localized: "Breathe"),
+        out.append(Card(symbol: "wind", title: AppPages.title(.breathe),
             subtitle: String(localized: "Small · two calm minutes, one tap away"), widget: .init(kind: .breathe)))
         if cycleEnabled, ForgeCycleAudience.applies(sex: profile.sex, bodyFormulaSex: profile.bodyFormulaSex) {
             out.append(Card(symbol: "drop.fill", title: String(localized: "Cycle"),
                 subtitle: String(localized: "Wide · cycle day and phase"), widget: .init(kind: .cycle)))
         }
-        out.append(Card(symbol: "drop.fill", title: String(localized: "Hydration"),
+        out.append(Card(symbol: "drop.fill", title: AppPages.title(.water),
             subtitle: String(localized: "Small · water today against your goal"), widget: .init(kind: .water)))
         out.append(Card(symbol: "heart.fill", title: String(localized: "Live heart rate, small"),
             subtitle: String(localized: "Small · a heart beating with your pulse"), widget: .init(kind: .liveHeart)))
